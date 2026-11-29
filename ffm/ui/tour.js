@@ -28,8 +28,8 @@ const TOUR = [
     text: "Land, equity and other grants are the three figures only the manager knows; everything else the money counts with is a dated, cited assumption. Then one button runs the rules. A run made here is a draft until it is marked issued. Here the walkthrough opens the demo case's own memo instead, R1, as Council approved it, so it makes no draft." },
   { target: ".answers", fallback: "#memo", title: "The four answers", before: () => { if (guide.over) backToMemo(); selectTab("answers", { scroll: false }); },
     text: "Is it allowed? Does it fit the funders? What is still unsure, and who resolves it? Does the money work? Every finding prints the numbers it used and links the clause it came from; the third answer names a person for each open item. Once a memo is in, the route folds to the left edge so the memo has the width." },
-  { target: "#memo-actions", fallback: "#step-export", title: "Download PDF, and mark it issued",
-    text: "Download PDF is the memo for the board, laid out for paper. Mark issued to the architect, in the top bar beside the revision, gives a draft the site's next revision number and records your name and a note; the architect's layout on this machine shows it, and they mark it issued back when the plans are drawn. To reach someone elsewhere, send the link or the PDF." },
+  { target: "#memo-actions", fallback: "#step-export", title: "Download PDF, and issue it",
+    text: "Download PDF is the memo for the board, laid out for paper. First Read sends nothing: email the PDF or the link. Issue to the architect, in the top bar beside the revision, then records it: a draft takes the site's next revision number, with your name and a note; the architect's layout on this machine shows it, and they issue it back when the plans are drawn." },
   { target: "#memo-tabs", fallback: "#memo", title: "The memo, one part at a time",
     text: "Answers, Drawings and areas, Clauses, Ledger, Inputs and sources: each part is a tab under a strip that stays in reach as you scroll, and the comparison is a tab of its own while two memos are compared. The arrow keys move between them, and the link names the tab, so it can be sent." },
   { target: ".mode", title: "The architect, the reader and the operator",
@@ -42,11 +42,11 @@ const OPERATOR_TOUR = [
   { target: "#operator-desk", fallback: "#memo", title: "The operator's figures", before: toTab("operating"),
     text: "What it takes to run the building for the years after it opens: rents by tier, vacancy, the running cost a home and a bed, support staffing, the operating subsidy and its term. Each figure you enter stands over the screen's placeholder; blank keeps the placeholder, and the memo says which it used." },
   { target: "#op-sign", fallback: "#operator-desk", title: "Sign them as yours", before: toTab("operating"),
-    text: "Your name and organization go on the memo beside the figures once you Run again. Change a figure after signing and the signature is withdrawn at once, so the memo never reads an edited figure as signed." },
-  { target: "#operator-desk h3", fallback: "#operator-desk", title: "What an operator checks on the plans", before: toTab("operating"),
-    text: "The area schedule, then a checklist read off the first plans: the elevators, a desk that sees the entry, laundry, the services room and the accessible homes. The plans are the tool's first layout, not the architect's, so a missing item is a question for the architect." },
+    text: "Your name and organization go on the memo beside the figures once you Run again, with how many you left as the screen's placeholders; with none of your own there is nothing to sign. Change a figure after signing and the signature is withdrawn at once, so the memo never reads an edited figure as signed." },
+  { target: "#op-checks-h", fallback: "#operator-desk", title: "What an operator checks on the plans", before: toTab("operating"),
+    text: "A checklist read off the first plans: the elevators, a desk that sees the entry, laundry, the services room and the accessible homes; the plans and the area schedule are in the Drawings and areas tab. The plans are the tool's first layout, not the architect's, so a missing item is a question for the architect." },
   { target: ".answers", fallback: "#memo", title: "Then the memo", before: toTab("answers"),
-    text: "The four answers, as every reader has them, in the Answers tab; the money's operating page reads your figures once you Run again. Mark it issued back to the development manager when the figures are yours." },
+    text: "The four answers, as every reader has them, in the Answers tab; the money's operating page reads your figures once you Run again. Issue it back to the development manager when the figures are yours." },
 ];
 
 /* The reader's walkthrough: the memo as it is on their screen, without switching them to the manager's layout

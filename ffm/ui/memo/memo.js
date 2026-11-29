@@ -6,14 +6,14 @@ import { $, $$, cap, fmtNum, h, REV, scrollBehavior, toast, todayISO } from "../
 import { state, STATIC } from "../core/state.js";
 import { optWord } from "../fields.js";
 import { syncStaleBand } from "../files.js";
-import { byRev, isDraft, nextRev, openRun, rev, runName } from "../runs.js";
+import { byRev, isDraft, nextRev, openRun, rev, rulesChangedBy, runName } from "../runs.js";
 import { answerAllowed, answerFunders, answerMoney, answerUnsure, unverifiedLine, wireMoneyFold } from "./answers.js";
 import { renderClauses, UNIT_WORD, withPlans } from "./clauses.js";
 import { renderLedger, wireLedger } from "./ledger.js";
 import { compareFoldLine, compareResult, renderSideBySide, wireSideBySide } from "./side-by-side.js";
 import { changesPhrase, renderChanges } from "./changes.js";
 import { wordsHtml } from "./words.js";
-import { frontHtml } from "./front.js";
+import { frontHtml, wireFront } from "./front.js";
 
 /* A date as a reader writes it, "23 Oct 2026", in the title block, the answers and the paper (20 Nov 2026: ISO dates
    read as machine text); a time, where there is one and it is asked for, follows: "18 Nov 2026, 14:03". The machine's
@@ -44,6 +44,7 @@ import { foot, renderStage } from "../route-stage.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
+import { guidelinesHtml } from "./guidelines.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
 whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
@@ -135,7 +136,7 @@ export function renderMemo(run) {
     <div class="memo-meta">
       <div class="opt-cell${fullName.length > 90 ? " long" : ""}"><b>Option</b><span>${h(shortOpt)}${shortOpt !== fullName ? `<span class="opt-full">${h(fullName)}</span>` : ""}</span></div>
       <div><b>Proponent</b><span>${opt.proponent ? h(opt.proponent) : "<i>not named</i>"}${opt.proponent_type ? ` <span class="cont">· ${h(optWord("option", "proponent_type", opt.proponent_type))}</span>` : ""}</span></div>
-      <div><b>Rules as of</b><span>${h(dateWords(L.run.as_of))}<span class="cont next-asof" id="memo-next-asof">${nextAsOfWords(L.run.as_of)}</span></span></div>
+      <div><b>Rules as of</b><span>${h(dateWords(L.run.as_of))}<span class="cont next-asof" id="memo-next-asof">${nextAsOfWords(run)}</span></span></div>
       <div><b>Revision</b><span><b class="rev-no">${h(rev(run.run_id))}</b>${isDraft(run.run_id) ? ` <span class="cont">· not issued; ${STATIC ? "a draft in this tab" : `issuing makes it ${h(nextRev())}`}${run.made_by ? `; made by ${h(run.made_by)}` : ""}</span>` : ""}${issuedLine(run)}</span></div>
       ${cmpCell}
     </div>
@@ -186,7 +187,7 @@ export function renderMemo(run) {
     </section>
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
     <section class="memo-panel" id="panel-drawings" data-tab="drawings">${figures}${areas ? `<div class="memo-areas">${areas}</div>` : ""}</section>
-    <section class="memo-panel" id="panel-clauses" data-tab="clauses"><div class="memo-clauses">${renderClauses(res, L, changed, run)}</div></section>
+    <section class="memo-panel" id="panel-clauses" data-tab="clauses">${guidelinesHtml(run)}<div class="memo-clauses">${renderClauses(res, L, changed, run)}</div></section>
     <section class="memo-panel" id="panel-ledger" data-tab="ledger">${rest[0]}</section>
     <section class="memo-panel" id="panel-inputs" data-tab="inputs"><div class="inputs-grid">${rest.slice(1).join("\n")}</div></section>
   </div>`);
@@ -215,6 +216,7 @@ export function renderMemo(run) {
   applyModeToMemo();
   wireMoneyFold();
   wireOperatorDesk();
+  wireFront(() => renderMemo(run));
   wireAreaSchedule(run);
   setPrintFooter(run);
   syncStaleBand();
@@ -269,6 +271,8 @@ function wireJumps(memoEl) {
     t.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
     t.focus({ preventScroll: true });
+    // a rule's row, reached from its reference, is marked for a moment so the eye finds it in the table
+    if (t.matches("tr")) { t.classList.add("is-landed"); setTimeout(() => t.classList.remove("is-landed"), 2400); }
   });
 }
 
@@ -292,14 +296,17 @@ function issuedLine(run) {
 
 /* Beside the memo's own rules date, the next run's where the top bar's differs (26 Nov 2026, Kai: opening a memo no
    longer resets the top bar's date). The reader runs nothing, so the line is not theirs (app.css hides it). */
-const nextAsOfWords = memoAsOf => {
+const nextAsOfWords = run => {
   const next = $("#as-of").value || todayISO();
-  return next !== memoAsOf ? ` · the next run reads ${h(dateWords(next))}` : "";
+  if (next === run.as_of) return "";
+  // whether that matters, in the same breath (26 Nov 2026): a rule this memo read with another version by then, or none
+  const n = rulesChangedBy(run, next).length;
+  return ` · the next run reads ${h(dateWords(next))}: ${n ? `${n} rule${n === 1 ? "" : "s"} this memo read ${n === 1 ? "has" : "have"} another version by then` : `no rule this memo read has changed by then`}`;
 };
 
 export function syncNextAsOf() {
   const el = $("#memo-next-asof");
-  if (el && state.run) el.innerHTML = nextAsOfWords(state.run.as_of);
+  if (el && state.run) el.innerHTML = nextAsOfWords(state.run);
 }
 
 /* An option's name as the reader knows it. */
@@ -371,7 +378,12 @@ export function memoRefs(res) {
 
 export const refOf = id => (state.refOf && state.refOf[id]) || "";
 
-export const refTagOf = id => (refOf(id) ? `<b class="ref">${h(refOf(id))}</b> ` : "");
+/* A rule's reference, A1 and on, as a link to its row in the ledger: its numbers, its version and its source (26 Nov 2026,
+   an architect's session: tracing A3 to its clause took the answer, the Clauses tab and the Ledger tab, by eye). The
+   ledger row links to nothing but its source. */
+export const refTagOf = (id, self = false) => (!refOf(id) ? ""
+  : self ? `<b class="ref">${h(refOf(id))}</b> `
+  : `<a class="ref jump" href="#rule-${h(id)}" title="${h(refOf(id))} in the ledger: its numbers and its source">${h(refOf(id))}</a> `);
 
 /* A rule id with a break allowed after each dot and underscore, so a narrow column wraps it between its words. */
 export const idBreak = id => h(id).replace(/([._])/g, "$1<wbr>");

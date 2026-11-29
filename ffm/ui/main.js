@@ -12,6 +12,8 @@ import { renderForm, setRailTab, syncCards } from "./schedule.js";
 import { loadSites, onOptionChange, saveAs, saveNow, selectOption, selectSite } from "./files.js";
 import { applyCompare, fillRunSelects, followHistory, isDraft, loadRuns, nextRev, openRun, rev, runRules, syncRunButton } from "./runs.js";
 import { dateWords, renderNoMemo, renderQuiet, syncNextAsOf } from "./memo/memo.js";
+import { keptDecision } from "./memo/front.js";
+import { selectTab } from "./memo/tabs.js";
 import { closeExportPanel, renderExportPanel } from "./revit.js";
 import { offerTour, startTour } from "./tour.js";
 import { enterOption, renderGuide, renderStage, stageShown } from "./route-stage.js";
@@ -21,6 +23,7 @@ import {
   firstOpenStep, initialMode, initTheme, MODES, placeModeThumb, RAIL_KEY, setMode, setStep, showInputs, watchSteps
 } from "./modes.js";
 import { loadPaper } from "./core/lazy.js";
+import { initRoles } from "./roles.js";
 
 async function init() {
   $("#as-of").value = todayISO();
@@ -68,6 +71,8 @@ async function init() {
   // who is reading: the switch in the top bar; the mode from the link or the last visit applies before the inputs load
   $$("#mode-switch button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   setMode(initialMode(), false, false);
+  // who the person is: a kept role lays the page out; a first visit that no link steers is asked (roles.js)
+  initRoles();
   initTheme();
   // the thumb is measured: again once the web font is in, and whenever the bar re-wraps (the issue chip arriving
   // wraps it without a window resize, which once left the thumb under the wrong reader)
@@ -196,31 +201,35 @@ function boardPdf() {
   const stated = String(((run.ledger.inputs || {}).option || {}).decision_sought || "").trim();
   // a draft prints as one, not as a revision: said, never blocking (26 Nov 2026)
   const draft = isDraft(run.run_id) && !STATIC;
-  const draftLine = draft ? `A draft: the board PDF prints ${rev(run.run_id)}, not issued. Mark it issued first to print it as ${nextRev()}.` : "";
-  if (stated) { download(null); if (draft) setStatus(`${draftLine} (Mark issued, in the top bar.)`, "info"); return; }
-  const kept = String((state.option || {}).decision_sought || "").trim();
-  panel.innerHTML = `<form class="issue-panel board-form" aria-label="The decision the board is asked for">
-      ${draft ? `<p class="board-draft">${h(draftLine)} <button type="button" class="btn btn-quiet btn-small" data-board-issue>Mark issued first</button></p>` : ""}
-      <label class="field"><span class="label">What should the board decide?</span><input type="text" name="decision" value="${h(kept)}" maxlength="200" placeholder="e.g. approve $250,000 for pre-development design"></label>
-      <div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Add it and download</button><button type="button" class="btn btn-quiet btn-small" data-board-skip>Download without it</button><button type="button" class="btn btn-quiet btn-small" data-board-cancel>Not now</button></div>
-      <p class="help">${h(rev(run.run_id))} states no decision. What you type is printed on this PDF and kept in the option for the next run; ${h(rev(run.run_id))} itself does not change.</p>
-    </form>`;
+  const draftLine = draft ? `A draft: the board PDF prints ${rev(run.run_id)}, not issued. Issue it first to print it as ${nextRev()}.` : "";
+  if (stated) { download(null); if (draft) setStatus(`${draftLine} (Issue, in the top bar.)`, "info"); return; }
+  // the decision the manager typed in the ask goes straight onto the PDF; anyone but the manager downloads it as the
+  // memo stands, its line saying the board sets the decision (26 Nov 2026, the critique: a Reader was asked what the
+  // board should decide, and the answer was written into the option)
+  const kept = keptDecision(run);
+  if (kept || state.mode !== "manager") { download(kept || null); if (draft) setStatus(`${draftLine} (Issue, in the top bar.)`, "info"); return; }
+  // the decision is typed in one place, the ask (26 Nov 2026, the second critique and a manager's session: this panel
+  // asked it a second time while the ask's own field stood beside it); the panel says so and takes the manager there
+  panel.innerHTML = `<div class="issue-panel board-form" role="group" aria-label="The decision the board is asked for">
+      ${draft ? `<p class="board-draft">${h(draftLine)} <button type="button" class="btn btn-quiet btn-small" data-board-issue>Issue it first</button></p>` : ""}
+      <p class="board-ask-line">${h(rev(run.run_id))} states no decision for the board. Type it in the ask, beside the answers, and the board PDF prints it; or print a line for the board to write it on.</p>
+      <div class="form-actions"><button type="button" class="btn btn-primary btn-small" data-board-type>Type it in the ask</button><button type="button" class="btn btn-quiet btn-small" data-board-skip>Download with a blank line</button><button type="button" class="btn btn-quiet btn-small" data-board-cancel>Not now</button></div>
+    </div>`;
   const toIssue = $("[data-board-issue]", panel);
   if (toIssue) toIssue.addEventListener("click", () => { close(); openIssuePanel(); });
   panel.hidden = false;
   btn.setAttribute("aria-expanded", "true");
-  const form = $("form", panel), inp = $("input", form);
-  inp.focus();
-  form.addEventListener("submit", e => {
-    e.preventDefault();
-    const text = inp.value.trim();
-    if (text && state.option) { state.option.decision_sought = text; state.optionDirty = true; $("#option-dirty").hidden = false; }
+  const typeBtn = $("[data-board-type]", panel);
+  typeBtn.focus();
+  typeBtn.addEventListener("click", () => {
     close();
-    download(text || null);
+    selectTab("answers", { scroll: false });
+    const field = $("#ask-wanted-in");
+    if (field) { field.scrollIntoView({ block: "center", behavior: scrollBehavior() }); field.focus({ preventScroll: true }); }
   });
-  $("[data-board-skip]", form).addEventListener("click", () => { close(); download(null); });
-  $("[data-board-cancel]", form).addEventListener("click", () => close(true));
-  form.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(true); } });
+  $("[data-board-skip]", panel).addEventListener("click", () => { close(); download(null); });
+  $("[data-board-cancel]", panel).addEventListener("click", () => close(true));
+  panel.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(true); } });
 }
 
 // ?tour=1 starts the walkthrough; ?run=<site>/<folder>&compare=<site>/<folder> opens a past run and compares it

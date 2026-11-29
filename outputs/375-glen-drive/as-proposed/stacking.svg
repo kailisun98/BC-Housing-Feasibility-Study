@@ -167,7 +167,7 @@
 <rect x="359.5" y="514" width="78.6" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
 <text x="363.5" y="531.0" font-size="10" fill="#1f2933">Spare</text>
 <rect x="438.0" y="514" width="210.0" height="26" fill="#e6dfd0" stroke="#ffffff" stroke-width="1"/>
-<text x="442.0" y="531.0" font-size="10" fill="#1f2933">other</text>
+<text x="442.0" y="531.0" font-size="10" fill="#1f2933">A space from the brief</text>
 <line x1="650" y1="540" x2="656" y2="540" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="543.0" font-size="9.5" fill="#5f6672">+3.05 m</text>
 <text x="48" y="565.0" font-size="11" fill="#5f6672">Ground floor</text>
@@ -182,7 +182,7 @@
 <rect x="453.1" y="548" width="2.9" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
 <rect x="455.9" y="548" width="13.0" height="26" fill="#d9e6d2" stroke="#ffffff" stroke-width="1"/>
 <rect x="468.9" y="548" width="179.1" height="26" fill="#e6dfd0" stroke="#ffffff" stroke-width="1"/>
-<text x="472.9" y="565.0" font-size="10" fill="#1f2933">other</text>
+<text x="472.9" y="565.0" font-size="10" fill="#1f2933">A space from the brief</text>
 <line x1="650" y1="574" x2="656" y2="574" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="577.0" font-size="9.5" fill="#5f6672">+0.0 m</text>
 <g transform="translate(0.0 600.0)">

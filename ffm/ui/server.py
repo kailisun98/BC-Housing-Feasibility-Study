@@ -317,7 +317,7 @@ def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str 
             issues = []
     return {"run_id": f"{site_id}/{out.name}", "folder": out.name, "folder_abs": str(out),
             "as_of": ledger["run"]["as_of"], "stamp": stamp, "ledger": ledger, "massing": m, "svg": svg, "diff": d, "proforma": pf,
-            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out),
+            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out), "guidelines": _guidelines(ledger),
             "massing_note": massing_note, "revit": revit_summary(out, stamp),
             "files": {"massing_json": str(out / "massing.json") if m else None, "ledger_json": str(out / "ledger.json"),
                       "script": str(ROOT / "revit" / "ffm_massing_pyrevit.py")}}
@@ -531,6 +531,34 @@ def do_lookup(q: Any) -> dict:
         raise ApiError(404, str(e))
     except OSError as e:
         raise ApiError(502, f"The lookup could not reach its sources: {e}")
+
+
+def _guidelines(ledger: dict) -> dict | None:
+    """The district's limits as a table, from the ledger (ffm.package.guidelines); None for a ledger it cannot read."""
+    from .. import package
+    try:
+        return package.guidelines(ledger)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def do_assemble(body: Any) -> dict:
+    """Several looked-up lots as one site (ffm.assembly); lots that do not adjoin are refused with the reason."""
+    if not isinstance(body, dict) or not isinstance(body.get("sites"), list) or not all(isinstance(s, dict) for s in body["sites"]):
+        raise ApiError(400, "Send {sites: [{...}, {...}]}, each found by its address.")
+    from .. import assembly
+    try:
+        return {"site": assembly.assemble_sites(body["sites"])}
+    except ValueError as e:
+        raise ApiError(422, str(e))
+
+
+def do_package(body: Any) -> dict:
+    """The package for a run on screen (ffm.package): {ledger, massing?, layout?, proforma?, made?}. Nothing written."""
+    if not isinstance(body, dict) or not isinstance(body.get("ledger"), dict):
+        raise ApiError(400, "Send {ledger, massing?, layout?, proforma?, made?}.")
+    from .. import package
+    return package.build(body["ledger"], body.get("massing"), body.get("layout"), body.get("proforma"), body.get("made") if isinstance(body.get("made"), dict) else None)
 
 
 def _site_and_date(body: Any) -> tuple[dict, date]:
@@ -810,6 +838,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(do_suggest(body))
             if path == "/api/layout":
                 return self._json(do_layout(body))
+            if path == "/api/assemble":
+                return self._json(do_assemble(body))
+            if path == "/api/package":
+                return self._json(do_package(body))
             if path == "/api/propose/site":
                 return self._json(do_propose_site(body))
             if path == "/api/propose/rule":

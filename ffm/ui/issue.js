@@ -34,7 +34,7 @@ function markIssueSeen(id) { const s = seenIssues(); s.add(id); try { localStora
    there before carries over. */
 function issueName() { try { return localStorage.getItem(ISSUE_NAME_KEY) || ""; } catch (e) { return guide.issueName || ""; } }
 
-function setIssueName(n) { try { if (n) localStorage.setItem(ISSUE_NAME_KEY, n); else localStorage.removeItem(ISSUE_NAME_KEY); } catch (e) { guide.issueName = n; } syncMe(); }
+export function setIssueName(n) { try { if (n) localStorage.setItem(ISSUE_NAME_KEY, n); else localStorage.removeItem(ISSUE_NAME_KEY); } catch (e) { guide.issueName = n; } syncMe(); }
 
 export const myName = () => issueName().trim();
 
@@ -81,10 +81,12 @@ function issueFormHtml(scope) {
   // a draft takes the site's next revision number as it goes (runs.js noteRevisions); an issued memo keeps its own, and
   // is issued "again" only where it has been issued before (26 Nov 2026: a committed R2 never issued said "again")
   const draft = isDraft(state.run.run_id);
-  const label = draft ? `Mark issued as ${nextRev()}` : `Mark ${rev(state.run.run_id)} issued${(state.run.issues || []).length ? " again" : ""}`;
-  // what it does, said plainly (24 Nov 2026: "They see it in their top bar" promised a delivery; nothing leaves this
-  // machine, and the board was offered a top bar it does not have)
+  const label = draft ? `Record it as ${nextRev()}` : `Record ${rev(state.run.run_id)} as issued${(state.run.issues || []).length ? " again" : ""}`;
+  // what it does, said plainly and first (24 Nov 2026: "They see it in their top bar" promised a delivery; 26 Nov, a
+  // manager's and an architect's sessions: "Will that send it right now?" and "So I still email the PDF": nothing leaves
+  // this machine, so the form opens on how to send it, then records the issue)
   return `<form class="issue-panel" data-issue="${h(scope)}" aria-label="${h(label)} to ${h(ISSUE_WORD[to])}">
+    <p class="issue-lead">First Read sends nothing. To send ${h(rev(state.run.run_id))}: <button type="button" class="linkish" data-issue-pdf>Download PDF</button> or <button type="button" class="linkish" data-issue-link>Copy the link</button>, and email it. Then record it here as issued, so this machine knows who has which revision.</p>
     ${(ISSUE_ALSO[state.mode] || []).length ? "" : `<input type="hidden" name="to" value="${h(to)}">`}
     <div class="issue-row">
       <label class="field"><span class="label">From</span><input type="text" name="name" value="${h(myName())}" placeholder="your name" autocomplete="name" maxlength="80"></label>
@@ -95,8 +97,7 @@ function issueFormHtml(scope) {
     </div>
     <label class="field"><span class="label">A note</span><textarea name="note" rows="2" maxlength="600" placeholder="What changed, and what you want checked"></textarea></label>
     <div class="form-actions"><button class="btn btn-primary btn-small" type="submit">${h(label)}</button><button class="btn btn-quiet btn-small" type="button" data-issue-cancel>Not now</button></div>
-    <p class="help">${draft ? `The draft becomes ${h(nextRev())}. ` : ""}Recorded on this machine: it shows in the top bar of the browser that gives their name (or, with no name, in ${h(ISSUE_WORD[to])}'s layout), with your note under the memo's title.</p>
-    <p class="issue-send">To send it: <button type="button" class="linkish" data-issue-pdf>Download PDF</button> · <button type="button" class="linkish" data-issue-link>Copy the link</button></p>
+    <p class="help">${draft ? `The draft becomes ${h(nextRev())}. ` : ""}On this machine, the issue shows in the top bar for whoever gives that name (with no name, in ${h(ISSUE_WORD[to])}'s layout), and your note under the memo's title.</p>
   </form>`;
 }
 
@@ -150,7 +151,9 @@ export function syncIssueButton() {
   const s = issueState();
   wrap.hidden = !s;
   if (!s) { closeIssuePanel(); return; }
-  btn.textContent = `Mark issued to ${BTN_WORD[to] || ISSUE_WORD[to]}`;
+  // "Issue to …": a form follows, which says first that nothing is sent (26 Nov 2026: "Mark issued to the architect"
+  // read as the act itself, and a manager hesitated to press it)
+  btn.textContent = `Issue to ${BTN_WORD[to] || ISSUE_WORD[to]}…`;
   btn.setAttribute("aria-disabled", String(!s.ok));
   btn.classList.toggle("draft", !!s.draft);
   const why = s.ok ? s.note : s.why;
@@ -218,7 +221,7 @@ export function openIssuePanel() {
     pop.dataset.run = state.run.run_id;
     pop.innerHTML = issueFormHtml("bar");
     const form = $("form", pop);
-    pop.setAttribute("aria-label", form ? form.getAttribute("aria-label") : "Mark issued");
+    pop.setAttribute("aria-label", form ? form.getAttribute("aria-label") : "Issue");
     wireIssueForm(form, closeIssuePanel);
   }
   document.addEventListener("pointerdown", outsideClose, true);

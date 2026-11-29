@@ -264,7 +264,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tree-row .x { border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; min-height: 24px; padding: 0; }
 .tree-row .x:hover { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); box-shadow: none; }
 .tree-head { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
-.form-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
 .dirty { font-size: 12px; color: var(--s-uncertain-text); font-weight: 500; }
 
 /* ------------------------------------------------------------------ buttons: dark ink, secondary group; hover lifts, press sinks */
@@ -374,9 +374,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head-disclaimer, [data-mode="reader"] .panel-disclaimer { display: none; }
 .panel-disclaimer { margin: 4px 2px 0; font-size: 12px; color: var(--muted); max-width: 72ch; }
 /* a jump lands its target below the sticky bars and the tab strip */
-.memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--bars-h) + var(--tabs-h) + 8px); }
+/* (26 Nov 2026: "The four answers" jumps to `.answers`, a column inside the grid, which had no margin and landed 128 px
+   under the bars and the strip; the ledger's rows are reached from every reference) */
+.memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure, .memo-panel .answers, .ledger tr[id^="rule-"] { scroll-margin-top: calc(var(--bars-h) + var(--tabs-h) + 8px); }
 [data-mode="reader"] { --tabs-h: 0px; }
-@media (max-width: 760px) { .memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--tabs-h) + 8px); } }
+@media (max-width: 760px) { .memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure, .memo-panel .answers, .ledger tr[id^="rule-"] { scroll-margin-top: calc(var(--tabs-h) + 8px); } }
 
 /* ------------------------------------------------------------------ the memo's tabs (26 Nov 2026, memo/tabs.js)
    Manager, Architect and Operator read one part at a time under a strip that sticks under the bars; it reads as a
@@ -964,6 +966,19 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .side .side-lead code { font-size: 11px; color: var(--muted); }
 .side .side-head { margin-bottom: 10px; }
 /* a verdict in the comparison is a word in its status's text colour; the pill shape stays the six statuses' own */
+/* A verdict in its own words with its status's mark before it (util.js marked; the Marked Word Rule): the pill's 14px
+   round glyph without the pill's wash, so it sits in a sentence, a list or a table cell. */
+.mw { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; color: var(--mwt, var(--s-na-text)); }
+.mw::before { content: "–"; flex: none; align-self: center; display: inline-flex; width: 14px; height: 14px; border-radius: 50%; align-items: center; justify-content: center; font: 700 9.5px/1 var(--sans); color: var(--on-signal); background: var(--mwm, var(--s-na)); }
+/* each glyph twice: the second with empty alternative text, so a screen reader reads the word and not "ballot x" (the
+   second critique); a browser without the syntax keeps the first */
+.mw-pass { --mwt: var(--s-pass-text); --mwm: var(--s-pass); } .mw-pass::before { content: "✓"; content: "✓" / ""; }
+.mw-conditional { --mwt: var(--s-conditional-text); --mwm: var(--s-conditional); } .mw-conditional::before { content: "!"; content: "!" / ""; color: var(--on-warn); }
+.mw-fail { --mwt: var(--s-fail-text); --mwm: var(--s-fail); } .mw-fail::before { content: "✗"; content: "✗" / ""; }
+.mw-uncertain { --mwt: var(--s-uncertain-text); --mwm: var(--s-uncertain); } .mw-uncertain::before { content: "?"; content: "?" / ""; color: var(--amber-ink); box-shadow: inset 0 0 0 1px var(--amber); }
+.mw-info { --mwt: var(--s-info-text); --mwm: var(--s-info); } .mw-info::before { content: "i"; content: "i" / ""; font-family: var(--mono); }
+.mw-na::before { content: "–"; content: "–" / ""; }
+@media print { .mw::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .vword { font-weight: 600; color: var(--vw, var(--ink)); }
 .vword.vw-pass { --vw: var(--s-pass-text); } .vword.vw-conditional { --vw: var(--s-conditional-text); }
 .vword.vw-fail { --vw: var(--s-fail-text); } .vword.vw-uncertain { --vw: var(--s-uncertain-text); } .vword.vw-na { --vw: var(--muted); }
@@ -1002,6 +1017,11 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .found-site .cont { color: var(--muted); }
 .reading-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .reading-list li { display: flex; align-items: center; gap: 8px; }
+/* the district's uses, each status in a column of its own so the kinds line up (26 Nov 2026) */
+.lot-uses { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 12.5px; line-height: 1.45; }
+.lot-uses li { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+.lot-uses .mw { font-size: 12px; }
+@media (max-width: 520px) { .lot-uses li { grid-template-columns: minmax(0, 1fr); } }
 /* the site read before the run: a plain word for whether a rule applies, never a status pill (the verdicts are the memo's) */
 .rmark { flex: 0 0 auto; display: inline-block; min-width: 104px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; white-space: nowrap; }
 .rmark.rm-needs { border-style: dashed; color: var(--ink); }
@@ -1127,6 +1147,20 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .me-panel input { width: 100%; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
 .me-panel .help { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .me-panel .form-actions { margin-top: 8px; }
+/* below 760 px (where the bar wraps and stops sticking) the name panel and the Issue form hang from the bar's edge with
+   the page's 16 px gutters (26 Nov 2026: anchored to their buttons, the name panel stood 2 px from the screen's left edge
+   at 390 px and the Issue form ran 133 px off it, its "Mark R2 issued" unreachable) */
+@media (max-width: 759.98px) {
+  .topbar { position: relative; }
+  /* (prefixed: the Issue form's own rules come later in this file and would otherwise win) */
+  .topbar .me, .topbar .issue-top { position: static; }
+  .topbar .me-panel, .topbar .issue-pop { left: 16px; right: 16px; width: auto; top: calc(100% - 2px); }
+}
+.issue-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.45; max-width: 64ch; }
+/* the forms that drop from the bar are paper, not chrome: their one primary is Ink, as everywhere off the bar (DESIGN.md
+   Buttons; 26 Nov 2026: the Issue form's took the bar's signal blue) */
+.topbar .issue-pop .btn-primary, .topbar .me-panel .btn-primary { background: var(--ink); color: var(--panel); padding: 6px 14px; }
+.topbar .issue-pop .btn-primary:hover:not([disabled]), .topbar .me-panel .btn-primary:hover:not([disabled]) { background: var(--ink); color: var(--panel); box-shadow: none; opacity: .9; }
 @media (pointer: coarse) { .me-btn { min-height: 44px; } }
 @media print { .me { display: none; } }
 .issue-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--b-amber-night); box-shadow: 0 0 0 3px color-mix(in srgb, var(--b-amber-night) 30%, transparent); }
@@ -1196,6 +1230,12 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 /* a reference chip on the theme's own group fill (17 Nov 2026: `--panel-2` was never defined, so the chip kept a light
    fallback under night ink, 1.06:1) */
 .ref { font: 600 11px/1 var(--mono); color: var(--ink); background: var(--group); border-radius: 3px; padding: 2px 5px; margin-right: 4px; white-space: nowrap; }
+/* a reference that links to its ledger row: the same tag, its link shown by a rule under it on hover and focus */
+a.ref { text-decoration: none; cursor: pointer; }
+a.ref:hover { text-decoration: underline; text-underline-offset: 2px; }
+a.ref:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* the ledger row a reference lands on, marked for a moment, and clear of the bars and the tab strip */
+.ledger tr[id^="rule-"]:target, .ledger tr.is-landed { background: color-mix(in srgb, var(--blue) 10%, transparent); }
 .bnd-edges { margin: 6px 0 0; font-size: 12px; }
 .bnd-edges input { width: 90px; }
 [data-mode="reader"] .memo-head h1 { font-size: 34px; }
@@ -1302,6 +1342,8 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
    designer's brief): the decision first, every default in words, the rest on request, Continue always in reach */
 /* the questions as two columns, who answers said after the question where it is not the manager */
 .ask-table.ask-two tbody th { width: 52%; }
+/* stacked on a phone, the question takes the row (26 Nov 2026: it kept 52% and wrapped at about 20 characters) */
+@media (max-width: 640px) { .ask-table.ask-two tbody th { width: auto; } }
 .ask-who-note { font-weight: 400; color: var(--muted); font-size: 12px; }
 /* For: one sentence that opens */
 .for-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
@@ -1313,6 +1355,9 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .lot-line { margin: 0; font-size: 12.5px; color: var(--muted); }
 .ask-fold[open] { display: flex; flex-direction: column; gap: 10px; }
 /* Continue in reach at every width: the card's foot sticks to the window's foot */
+/* a field the keyboard reaches is scrolled clear of the sticky foot (26 Nov 2026: a capital source row tabbed into at
+   1440 × 900 landed entirely behind it) */
+html:has(#stage-card .stage-foot) { scroll-padding-bottom: 84px; }
 .stage-foot { position: sticky; bottom: 0; z-index: 2; margin: 18px -20px -16px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-panel) var(--r-panel); }
 /* what the lot and the rules allow: beside the card from 1600 px, open; under it, folded, below */
 .stage-aside { padding: 12px 16px; }
@@ -1443,6 +1488,9 @@ button.fig4-v:hover::after { background: var(--ink); }
   .ask-table thead { display: none; }
   .ask-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ask-table tbody th, .ask-table td { border: 0; padding: 2px 0; }
+  /* (26 Nov 2026: `.ask-table tbody th { width: 40% }` outweighed the reset above, so at 390 px the questions wrapped at
+     about 20 characters while 60% of the row stood empty) */
+  .ask-table tbody th { width: auto; }
   .ask-table .ask-who { width: auto; }
 }
 
@@ -1529,6 +1577,8 @@ button.fig4-v:hover::after { background: var(--ink); }
 
 /* the top bar's Run for the manager: quiet, Run again, live only once the memo is out of date */
 .topbar .btn-primary.btn-again { background: transparent; color: var(--on-chrome); border-color: var(--chrome-line); }
+/* a date moved where no rule this memo read has changed: offered, never urged (26 Nov 2026) */
+.topbar .btn-primary.btn-again.is-quiet { color: var(--on-chrome-muted); border-style: dashed; }
 .topbar .btn-primary.btn-again:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .08); color: #fff; box-shadow: none; }
 
 /* the memo's actions in its title block; the export footer keeps the note and the Revit panel, and shows only
@@ -1863,11 +1913,23 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .op-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .op-checks li { padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; }
 .op-checks li[data-status="missing"] { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
-.pill-mini { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.op-checks li .mw { margin: 0 4px; font-size: 12.5px; }
+/* what signing vouches for (26 Nov 2026): the operator's own figures against the screen's placeholders, then what it means */
+.op-tally { margin: 10px 0 2px; font-size: 13px; line-height: 1.45; }
+.op-attest { margin: 0 0 10px; font-size: 12.5px; max-width: 60ch; }
+.op-sign-msg { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; max-width: 60ch; }
+.op-sign-msg:empty { display: none; }
+/* still pressable, so a press says why beside it (the base rule takes pointer events away) */
+#op-sign[aria-disabled="true"] { opacity: .55; cursor: not-allowed; pointer-events: auto; }
 .area-schedule h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+/* a heading with a sub-line: the sub-line goes under it, not beside it (26 Nov 2026: `.card h2` is a flex row, so at
+   390 px "The operator's figures" stood 90 px wide beside its sub-line, and "Area schedule" 72 px) */
+.operator-desk h2, .area-schedule h2 { flex-wrap: wrap; }
+.operator-desk h2 .cont, .area-schedule h2 .cont { flex-basis: 100%; }
 .area-table td.num, .area-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .area-table tr.total th, .area-table tr.total td { font-weight: 600; border-top: 1px solid var(--ink); }
 .table-scroll { overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (pointer: coarse) { .op-fields input, .op-sign input { min-height: 44px; } }
 
 /* The program brief's table (24 Nov 2026) */
@@ -1886,11 +1948,23 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .ask-dl dd { margin: 0; font-size: 14px; line-height: 1.5; max-width: 72ch; }
 .ask-verdicts, .routes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .ask-k { font-size: 12px; color: var(--muted); }
-.ask-verdicts b, .routes b { font-weight: 600; }
-[data-st="pass"] > b, b[data-st="pass"] { color: var(--s-pass-text); }
-[data-st="conditional"] > b, b[data-st="conditional"] { color: var(--s-conditional-text); }
-[data-st="fail"] > b, b[data-st="fail"] { color: var(--s-fail-text); }
-[data-st="uncertain"] > b, b[data-st="uncertain"] { color: var(--s-uncertain-text); }
+/* the decision wanted leads the ask as a verdict leads an answer (26 Nov 2026, the critique: it was row 5 of 7) */
+.ask-head { padding: 2px 0 12px; margin: 0 0 2px; border-bottom: 1px solid var(--line); }
+.ask-head-k { display: block; font: 600 11px/1.5 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.ask-wanted { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 400; color: var(--ink); max-width: 40ch; text-wrap: balance; }
+.ask-wanted.is-blank { font-size: 15px; color: var(--muted); }
+.ask-wanted:focus { outline: none; }
+.ask-wanted-form { display: grid; gap: 6px; }
+.ask-wanted-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+/* the app's own field at night as by day (26 Nov 2026: unstyled, it took the browser's grey, its placeholder 2.43:1) */
+.ask-wanted-form textarea { width: 100%; min-height: 3.2em; resize: vertical; font: 400 15px/1.4 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: var(--r-control); padding: 7px 9px; }
+.ask-wanted-form textarea::placeholder { color: var(--muted); }
+.ask-wanted-form textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.ask-wanted-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-wanted-note .linkish { margin-left: 4px; }
+.board-ask-line { margin: 0 0 4px; font-size: 13px; max-width: 72ch; }
+.ask-wanted-note { margin: 6px 0 0; font-size: 12.5px; max-width: 64ch; }
+.ask-verdicts li, .routes li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .ask-open { margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 3px; }
 .ask-open li { font-size: 13.5px; }
 .routes { margin: 2px 0 12px; flex-direction: column; gap: 3px; }
@@ -1899,9 +1973,7 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .src-table th[scope="row"] { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
 .src-table th.num, .src-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .src-table tr.src-out th, .src-table tr.src-out td.num { color: var(--muted); }
-.src-st { font-weight: 600; }
-.src-st[data-st="pass"] { color: var(--s-pass-text); } .src-st[data-st="conditional"] { color: var(--s-conditional-text); }
-.src-st[data-st="uncertain"] { color: var(--s-uncertain-text); } .src-st[data-st="fail"] { color: var(--s-fail-text); }
+.src-table td .mw { font-size: 12px; }
 .src-editor { margin-top: 12px; display: grid; gap: 6px; justify-items: start; }
 .src-edit { width: 100%; }
 .src-edit input, .src-edit select { width: 100%; min-width: 0; min-height: 36px; }
@@ -1913,5 +1985,63 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
   .src-edit thead { display: none; }
   .src-edit tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .src-edit td { width: auto !important; padding: 0; }
+  .src-edit td[data-label]::before { content: attr(data-label); display: block; margin: 0 0 2px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .src-edit input, .src-edit select { min-height: 44px; }
 }
 @media print { .memo-ask { break-inside: avoid; } }
+
+/* ---- Who are you? (29 Nov 2026, roles.js): the role's button in the bar and the question's dialog */
+.role-btn { margin-left: 4px; }
+.role-btn:not(.unset)::before { content: "I am a "; color: var(--on-chrome-muted); font-weight: 400; }
+.role-dialog { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 20px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(20, 30, 40, .28); }
+.role-dialog::backdrop { background: rgba(20, 30, 40, .45); }
+.role-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.role-head h2 { margin: 0; font: 600 24px/1.2 var(--serif); }
+.role-lede { margin: 6px 0 14px; max-width: 64ch; }
+.role-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.role-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 12px; min-height: 148px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--field); color: var(--ink); cursor: pointer; font: inherit; }
+.role-card:hover { border-color: var(--ink); }
+.role-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.role-card.chosen { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--panel); }
+.role-name { font: 600 15px/1.2 var(--sans); }
+.role-line { font-size: 12px; line-height: 1.4; color: var(--muted); flex: 1; }
+.role-built { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.role-built.is-drawn { color: var(--s-uncertain-text); }
+.role-built.is-built { color: var(--s-pass-text); }
+.role-detail { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.role-detail h3 { margin: 0 0 6px; font: 600 14px/1.3 var(--sans); }
+.role-steps { margin: 0 0 8px; padding-left: 20px; font-size: 13px; line-height: 1.5; columns: 2; column-gap: 28px; }
+.role-note { margin: 0 0 10px; max-width: 70ch; }
+@media (max-width: 560px) { .role-steps { columns: 1; } .role-card { min-height: 0; } }
+
+/* ---- the district's limits as one table (memo/guidelines.js), heading the Clauses tab */
+.guidelines { margin-bottom: 14px; }
+.guidelines h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.gl-basis { font: 500 11px/1 var(--sans); padding: 3px 8px; border-radius: 999px; background: var(--s-na-wash); color: var(--s-na-text); }
+.gl-basis.gl-tested { background: var(--s-conditional-wash); color: var(--s-conditional-text); }
+.gl-note { margin: 0 0 8px; }
+.gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gl-table th, .gl-table td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.gl-table thead th { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.gl-table tbody th { font-weight: 600; white-space: nowrap; }
+.gl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gl-table td.num:nth-child(2) { white-space: normal; }
+.gl-kind { color: var(--muted); font-size: 11px; }
+.gl-clause { color: var(--muted); font-size: 12px; }
+.gl-ref a { font-family: var(--mono); font-size: 11px; }
+.gl-unverified { font-size: 11px; color: var(--s-uncertain-text); }
+
+/* ---- more than one lot, and the district the run reads (route-stage.js lotsAndZoning) */
+.stage-lots { margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.lots-line { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.lots-warn { margin: 0 0 8px; font-size: 13px; }
+.lots-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.lots-row .field { display: flex; flex-direction: column; gap: 4px; }
+.lots-row .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.lots-add-row { display: flex; gap: 6px; }
+.lots-add-row input { flex: 1; min-width: 0; }
+.lots-row input, .lots-row select { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; min-height: 32px; }
+.lots-row .help { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* ---- a reader in plain words (a homeowner): the funders and the ledger wait a click away, not on the first screen */
+:root[data-plain="1"] .pill { white-space: normal; }

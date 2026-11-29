@@ -1,0 +1,373 @@
+"""Several lots as one site: adjoining parcels merged into one outline, so the yards, the envelope and the floor area
+are read across the lot lines between them (29 Nov 2026, the generalist plan's WP3).
+
+    merge_rings(rings_m)          the outline of rings that share lot lines, in metres; refuses lots that do not touch
+    merge_lonlat(polygons)        the same for [lon, lat] rings as the City publishes them
+    assemble_sites(sites)         one site file from several looked-up ones: the merged parcel, its area, an equivalent
+                                  rectangle, the context re-placed on the merged lot, and `assembly`, the record of the
+                                  lots it was made from
+
+Open-data lot lines do not always meet exactly, so corners within `tol_m` of each other are taken as one point and a
+corner that lies on a neighbour's lot line splits that line there. Two lots adjoin where they then share at least
+`MIN_SHARED_M` of lot line; lots that meet only at a corner, or across a lane, are refused with the gap between them.
+Nothing here is a rule: an assembly is a proposal a person confirms, and the engine lists the consolidation as an open
+item (`coverage.assembly`). Pure standard library; no network.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+from .boundary import _context_frame, _to_lot, point_in, signed_area, simplify
+from .lookup import parcel_metrics, project
+
+Point = tuple[float, float]
+
+TOL_M = 0.3            # corners closer than this are one point; a corner this close to a lot line lies on it
+MIN_SHARED_M = 1.0     # lots adjoin where they share at least this much lot line
+MAX_LOTS = 12
+
+
+def _open(ring: list) -> list[Point]:
+    pts = [(float(p[0]), float(p[1])) for p in ring]
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts = pts[:-1]
+    return pts
+
+
+def _seg_param(p: Point, a: Point, b: Point) -> tuple[float, float]:
+    """(distance from p to the segment a-b, where along it the nearest point is, 0 at a and 1 at b)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    if L2 == 0:
+        return math.hypot(p[0] - a[0], p[1] - a[1]), 0.0
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2
+    tc = max(0.0, min(1.0, t))
+    return math.hypot(p[0] - (a[0] + tc * dx), p[1] - (a[1] + tc * dy)), t
+
+
+def ring_gap(a: list[Point], b: list[Point]) -> float:
+    """The shortest distance between two rings' outlines, in their units."""
+    best = float("inf")
+    for r, s in ((a, b), (b, a)):
+        for p in r:
+            for i in range(len(s)):
+                best = min(best, _seg_param(p, s[i], s[(i + 1) % len(s)])[0])
+    return best
+
+
+def merge_rings(rings_m: list[list], tol_m: float = TOL_M, min_shared_m: float = MIN_SHARED_M) -> dict[str, Any]:
+    """The outline of lots that share lot lines.
+
+    Returns {"ring": [[x, y], ...] counter-clockwise and open, "area_m2", "areas_m2" (each lot's own), "shared":
+    [{"a", "b", "length_m"}] (which lots share how much line), "holes" (enclosed gaps left out of the outline, in m²),
+    "overlap_m2" (how far the outline's area falls short of the lots' sum: lots that overlap, not adjoin)}.
+    Raises ValueError, in words a person can act on, where a lot touches no other."""
+    rings = [_open(r) for r in rings_m]
+    if len(rings) < 2:
+        raise ValueError("An assembly needs at least two lots.")
+    if len(rings) > MAX_LOTS:
+        raise ValueError(f"An assembly of more than {MAX_LOTS} lots is not merged here.")
+    if any(len(r) < 3 for r in rings):
+        raise ValueError("A lot with fewer than three corners cannot be merged.")
+
+    # one point for corners that nearly coincide
+    reps: list[Point] = []
+
+    def rep(p: Point) -> int:
+        for i, q in enumerate(reps):
+            if math.hypot(p[0] - q[0], p[1] - q[1]) <= tol_m:
+                return i
+        reps.append(p)
+        return len(reps) - 1
+
+    idx = [[rep(p) for p in r] for r in rings]
+    # a corner on another lot's line splits that line there
+    split: list[list[int]] = []
+    for ids in idx:
+        ids = [v for i, v in enumerate(ids) if v != ids[i - 1]] if len(ids) > 1 else ids
+        out: list[int] = []
+        for i, u in enumerate(ids):
+            v = ids[(i + 1) % len(ids)]
+            out.append(u)
+            on = []
+            for k, q in enumerate(reps):
+                if k in (u, v):
+                    continue
+                d, t = _seg_param(q, reps[u], reps[v])
+                if d <= tol_m and 0.0 < t < 1.0:
+                    # the corner is moved onto the line it lies on, so the outline keeps no kink the width of the gap
+                    a, b = reps[u], reps[v]
+                    reps[k] = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+                    on.append((t, k))
+            out += [k for _, k in sorted(on)]
+        split.append(out)
+    # every ring counter-clockwise, so a shared line runs one way in one lot and the other way in its neighbour
+    for i, ids in enumerate(split):
+        if signed_area([reps[k] for k in ids]) < 0:
+            split[i] = ids[::-1]
+    areas = [abs(signed_area([reps[k] for k in ids])) for ids in split]
+
+    edges: dict[tuple[int, int], list[int]] = {}
+    for i, ids in enumerate(split):
+        for j, u in enumerate(ids):
+            v = ids[(j + 1) % len(ids)]
+            if u != v:
+                edges.setdefault((u, v), []).append(i)
+    shared: dict[tuple[int, int], float] = {}
+    kept: list[tuple[int, int]] = []
+    for (u, v), owners in edges.items():
+        back = edges.get((v, u))
+        if back:
+            for a in owners:
+                for b in back:
+                    if a < b:
+                        shared[(a, b)] = shared.get((a, b), 0.0) + math.hypot(reps[u][0] - reps[v][0], reps[u][1] - reps[v][1])
+            continue
+        kept.append((u, v))
+
+    # which lots hang together through a shared line
+    parent = list(range(len(rings)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for (a, b), length in shared.items():
+        if length >= min_shared_m:
+            parent[find(a)] = find(b)
+    loose = [i for i in range(len(rings)) if find(i) != find(0)]
+    if loose:
+        i = loose[0]
+        together = [j for j in range(len(rings)) if find(j) == find(0)]
+        gap = min(ring_gap(rings[i], rings[j]) for j in together)
+        touch = max((length for (a, b), length in shared.items() if i in (a, b)), default=0.0)
+        why = (f"it meets the others only along {touch:.1f} m of lot line" if touch > 0 else
+               "it meets the others only at a corner" if gap <= tol_m else f"the nearest of the others is {gap:.1f} m away (a lane or a street lies between)")
+        raise ValueError(f"Lot {i + 1} does not adjoin the others: {why}. Only lots that share a lot line are merged.")
+
+    # the lines no neighbour shares are the outline: chained into loops, the largest is the assembled lot
+    nxt: dict[int, list[int]] = {}
+    for u, v in kept:
+        nxt.setdefault(u, []).append(v)
+    loops: list[list[int]] = []
+    while nxt:
+        start = next(iter(nxt))
+        loop, u = [], start
+        while True:
+            outs = nxt.get(u)
+            if not outs:
+                break
+            v = outs.pop()
+            if not outs:
+                del nxt[u]
+            loop.append(u)
+            u = v
+            if u == start:
+                break
+        if len(loop) >= 3:
+            loops.append(loop)
+    if not loops:
+        raise ValueError("The lots' outlines did not close into one lot; check the parcels.")
+    loops.sort(key=lambda lp: -abs(signed_area([reps[k] for k in lp])))
+    outer = [reps[k] for k in loops[0]]
+    if signed_area(outer) < 0:
+        outer = outer[::-1]
+    outer = simplify(outer, angle_tol_deg=1.0, short_edge_m=0.05)
+    area = abs(signed_area(outer))
+    holes = [round(abs(signed_area([reps[k] for k in lp])), 1) for lp in loops[1:] if abs(signed_area([reps[k] for k in lp])) > 0.5]
+    total = sum(areas)
+    short = total + sum(holes) - area
+    return {
+        "ring": [[round(x, 3), round(y, 3)] for x, y in outer],
+        "area_m2": round(area, 1), "areas_m2": [round(a, 1) for a in areas],
+        "shared": [{"a": a, "b": b, "length_m": round(length, 1)} for (a, b), length in sorted(shared.items())],
+        "holes": holes,
+        "overlap_m2": round(short, 1) if abs(short) > max(1.0, 0.01 * total) else 0.0,
+    }
+
+
+def merge_lonlat(polygons: list[list], tol_m: float = TOL_M) -> dict[str, Any]:
+    """`merge_rings` for [lon, lat] rings: projected about their common centre, merged, and handed back as
+    `polygon_lonlat` (closed, as the City's are) beside the metric result."""
+    rings = [_open(p) for p in polygons]
+    pts = [p for r in rings for p in r]
+    if not pts:
+        raise ValueError("No parcel polygons to merge.")
+    lon0, lat0 = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    P = project(lat0, lon0)
+    m_lon, m_lat = P(lon0 + 1.0, lat0 + 1.0)
+    res = merge_rings([[P(lon, lat) for lon, lat in r] for r in rings], tol_m)
+    ll = [[round(lon0 + x / m_lon, 8), round(lat0 + y / m_lat, 8)] for x, y in res["ring"]]
+    res["polygon_lonlat"] = ll + [ll[0]]
+    return res
+
+
+def _same(values: list) -> Any:
+    """The value every lot agrees on, else None (a person answers for the assembly)."""
+    return values[0] if values and all(v == values[0] for v in values) else None
+
+
+def _short_address(site: dict) -> str:
+    return re.sub(r",\s*Vancouver.*$", "", str(site.get("address") or site.get("id") or "a lot")).strip()
+
+
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def _replace_context(first: dict, merged: dict) -> dict | None:
+    """The first lot's context block (streets, buildings, trees) moved into the assembled lot's frame: the same x
+    axis, the origin at the front-left of the assembled outline. Buildings standing on the assembled lot leave the
+    drawing, as a single lot's do. None where the first lot carries no context."""
+    osm = first.get("osm")
+    fr1 = _context_frame(first)
+    poly = (merged.get("parcel") or {}).get("polygon_lonlat")
+    if not osm or not fr1 or not poly:
+        return None
+    ll = _open(poly)
+    c = {"lat": sum(p[1] for p in ll) / len(ll), "lon": sum(p[0] for p in ll) / len(ll)}
+    block = {k: v for k, v in osm.items() if k not in ("roads", "buildings", "trees", "center", "frame", "counts", "buildings_on_site_omitted")}
+    block["center"] = {**(osm.get("center") or {}), "lat": round(c["lat"], 6), "lon": round(c["lon"], 6)}
+    frame = {k: v for k, v in (osm.get("frame") or {}).items() if k != "snapped_m"}
+    frame["snapped_m"] = {"x": 0.0, "y": 0.0, "cross_street": ((osm.get("frame") or {}).get("snapped_m") or {}).get("cross_street")}
+    block["frame"] = frame
+    probe = {"osm": block, "frontage_m": merged["frontage_m"], "depth_m": merged["depth_m"]}
+    fr0 = _context_frame(probe)
+    ring0 = [_to_lot(fr0, lon, lat) for lon, lat in ll]
+    # the frame is moved so the outline starts at x = 0, y = 0: the front-left of the assembled lot
+    frame["snapped_m"]["x"] = round(min(p[0] for p in ring0), 2)
+    frame["snapped_m"]["y"] = round(min(p[1] for p in ring0), 2)
+    frame["origin"] = "front-left of the assembled lots' outline, in the first lot's street frame"
+    fr2 = _context_frame(probe)
+    ring = [_to_lot(fr2, lon, lat) for lon, lat in ll]
+
+    def move(pt) -> list[float]:
+        e = fr1["origin"][0] + pt[0] * fr1["x_axis"][0] + pt[1] * fr1["y_axis"][0]
+        n = fr1["origin"][1] + pt[0] * fr1["x_axis"][1] + pt[1] * fr1["y_axis"][1]
+        x, y = _to_lot(fr2, fr1["lon0"] + e / fr1["k_lon"], fr1["lat0"] + n / fr1["k_lat"])
+        return [round(x, 1), round(y, 1)]
+
+    roads = [{**r, "points": [move(p) for p in r.get("points") or []]} for r in osm.get("roads") or []]
+    buildings, on_site = [], list(osm.get("buildings_on_site_omitted") or [])
+    for b in osm.get("buildings") or []:
+        pg = [move(p) for p in b.get("polygon") or []]
+        if len(pg) < 3:
+            continue
+        cx, cy = sum(p[0] for p in pg) / len(pg), sum(p[1] for p in pg) / len(pg)
+        if point_in((cx, cy), ring):
+            on_site.append({k: b.get(k) for k in ("id", "name", "building", "height_m")})
+        else:
+            buildings.append({**b, "polygon": pg})
+    trees = []
+    for t in osm.get("trees") or []:
+        x, y = move((t.get("x") or 0.0, t.get("y") or 0.0))
+        trees.append({**t, "x": x, "y": y})
+    block.update({"roads": roads, "buildings": buildings, "trees": trees, "buildings_on_site_omitted": on_site,
+                  "counts": {"roads": len(roads), "buildings": len(buildings), "trees": len(trees), "buildings_on_site_omitted": len(on_site)}})
+    return block
+
+
+def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
+    """One site file from several looked-up ones (each with `parcel.polygon_lonlat`), the first lot giving the front
+    street and the context. Raises ValueError where a lot has no parcel polygon or does not adjoin the others.
+
+    The result keeps what every lot agrees on (district, transit tier, owner) and leaves the rest for a person. Lots
+    in different districts give `zoning_district` None and `assembly.districts` lists them: nothing is tested until a
+    district is chosen (`tested_district`) or the lots are run one by one."""
+    if len(sites) < 2:
+        raise ValueError("An assembly needs at least two lots.")
+    whole = sites       # as handed in: the first gives the street and the context, and all give their answers
+    # a site that is already an assembly is taken as its lots, so a third lot joins two (its own context is kept)
+    sites = []
+    for s in whole:
+        lots_in = (s.get("assembly") or {}).get("lots") if isinstance(s.get("assembly"), dict) else None
+        if lots_in:
+            sites += [{"address": x.get("address"), "id": x.get("id"), "municipality": s.get("municipality"), "zoning_district": x.get("zoning_district"),
+                       "cd1_bylaw_number": x.get("cd1_bylaw_number"), "parcel": {"polygon_lonlat": x.get("polygon_lonlat"), "site_id": x.get("site_id")}} for x in lots_in]
+        else:
+            sites.append(s)
+    polys = []
+    for i, s in enumerate(sites):
+        poly = (s.get("parcel") or {}).get("polygon_lonlat")
+        if not poly or len(poly) < 3:
+            raise ValueError(f"Lot {i + 1} ({_short_address(s)}) has no parcel polygon; find it by its address first.")
+        polys.append(poly)
+    ids = [(s.get("parcel") or {}).get("site_id") for s in sites]
+    if len({i for i in ids if i}) < len([i for i in ids if i]):
+        raise ValueError("The same lot is in the assembly twice.")
+    try:
+        res = merge_lonlat(polys, tol_m)
+    except ValueError as e:
+        # name the lot by its address, not its place in the list
+        m = re.match(r"Lot (\d+) ", str(e))
+        raise ValueError(str(e).replace(f"Lot {m.group(1)} ", f"{_short_address(sites[int(m.group(1)) - 1])} ", 1) if m else str(e)) from None
+    first = whole[0]
+    street = (first.get("parcel") or {}).get("street") or {}
+    metrics = parcel_metrics(res["polygon_lonlat"], street.get("bearing_deg"))
+    shape = None
+    try:
+        from .parcel_shapes import classify
+        c = classify([res["polygon_lonlat"]])
+        shape = {"class": c["class"], "note": c["note"], "rectangularity": round(c["rectangularity"], 3), "vertices": c["vertices"],
+                 "confidence": round(c["confidence"], 2), "alternative": c["alternative"]}
+    except (ValueError, ImportError):
+        pass
+    from .rules_loader import in_force_district_of
+    districts = [in_force_district_of(s) or None for s in sites]
+    same_district = _same(districts)
+    names = [_short_address(s) for s in sites]
+    lots = [{"address": s.get("address"), "id": s.get("id"), "site_id": (s.get("parcel") or {}).get("site_id"),
+             "zoning_district": s.get("zoning_district"), "cd1_bylaw_number": s.get("cd1_bylaw_number"),
+             "site_area_m2": res["areas_m2"][i], "polygon_lonlat": polys[i]} for i, s in enumerate(sites)]
+    notes = [f"An assembly of {len(sites)} lots ({'; '.join(names)}), merged by First Read along {sum(x['length_m'] for x in res['shared']):.1f} m of shared lot line: "
+             f"{res['area_m2']:,.1f} m² in all. The lots are separate parcels until they are consolidated."]
+    if not same_district:
+        notes.append("The lots are in different districts (" + ", ".join(sorted({d or "none found" for d in districts})) + "): no one schedule covers the assembly, "
+                     "so nothing is tested until a district is chosen to test, or each lot is run by itself.")
+    if res["holes"]:
+        notes.append(f"The lots enclose a gap of {sum(res['holes']):,.1f} m² that belongs to none of them; it is left out of the area.")
+    if res["overlap_m2"]:
+        notes.append(f"The parcels overlap by about {res['overlap_m2']:,.1f} m² in the City's data; the area is the outline's, to confirm on a survey.")
+    site: dict[str, Any] = {
+        "id": _slug(" ".join(names))[:80] or "assembly",
+        "address": " and ".join(names) + ", Vancouver, BC",
+        "municipality": _same([s.get("municipality") for s in sites]) or first.get("municipality"),
+        "zoning_district": sites[0].get("zoning_district") if same_district else None,
+        "site_area_m2": res["area_m2"], "frontage_m": metrics["frontage_m"], "depth_m": metrics["depth_m"],
+        "notes": " ".join(notes),
+        "parcel": {"polygon_lonlat": res["polygon_lonlat"], "metrics": metrics, "shape": shape, "street": street or None,
+                   "source": (first.get("parcel") or {}).get("source")},
+        "assembly": {"lots": lots, "shared": res["shared"], "districts": districts, "one_district": bool(same_district),
+                     "holes_m2": res["holes"], "overlap_m2": res["overlap_m2"], "tolerance_m": tol_m},
+    }
+    if same_district and sites[0].get("cd1_bylaw_number") is not None:
+        site["cd1_bylaw_number"] = sites[0]["cd1_bylaw_number"]
+    # what a person already answered on one lot is kept unless another lot answers differently
+    for k in ("in_former_community_vision_area", "in_transit_oriented_area", "toa_tier", "frequent_bus_stop_within_400m",
+              "has_water_and_sewer", "owner_type", "owner", "land_tenure_plan", "area_plan", "tested_district", "keep_existing_buildings"):
+        if any(k in s for s in whole):
+            given = [s.get(k) for s in whole if s.get(k) is not None]
+            site[k] = _same(given) if given else None
+    site["existing_trees_on_site"] = [t for s in whole for t in (s.get("existing_trees_on_site") or [])]
+    for k in ("street_trees", "context"):
+        if first.get(k) is not None:
+            site[k] = first[k]
+    seen, sources = set(), []
+    for s in whole:
+        for src in s.get("sources") or []:
+            key = str(src)
+            if key not in seen:
+                seen.add(key)
+                sources.append(src)
+    site["sources"] = sources
+    block = _replace_context(first, site)
+    if block:
+        site["osm"] = block
+    else:
+        site["notes"] += " The streets and buildings around the lots are not drawn: find the first lot with its context to place them."
+    return site

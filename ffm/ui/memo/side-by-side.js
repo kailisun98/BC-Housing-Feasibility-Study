@@ -6,7 +6,7 @@
    by Council", "R2 · What-if (hypothetical)"); every difference reads right less left ("Change"); numbers and their
    headers are right-aligned in fixed columns; one overlaid section replaces the two separate ones. */
 
-import { $, cap, fmtNum, h, pill, verdictStatus } from "../core/util.js";
+import { $, cap, fmtNum, h, marked, pill, verdictStatus } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
@@ -192,8 +192,9 @@ export function renderSideBySide(run) {
   const kind = d ? compareKind(d) : "options";
   const ans = L => L.summary.answers;
   // a verdict is a word in its status colour, not a status pill: the pills carry the six statuses and nothing else
-  // (24 Nov 2026, critique: "Yes", "No" and "6 open" sat in pills beside the memo's Pass and Fail)
-  const vword = (status, words) => `<span class="vword vw-${h(status || "na")}">${h(words)}</span>`;
+  // (24 Nov 2026, critique: "Yes", "No" and "6 open" sat in pills beside the memo's Pass and Fail); since 26 Nov the word
+  // wears its status's mark too, as the ask's and answer 1's do (the second critique: colour without a mark)
+  const vword = (status, words) => marked(status, words);
   const verdictCell = w => vword(verdictStatus(w), cap(w));
   // outright as written: a run that carries the three verdicts gives its own, so the Director's discretion reads "no"
   const outrightOf = a => ((a.routes || {}).outright || {}).verdict || a.outright.verdict;
@@ -228,7 +229,7 @@ export function renderSideBySide(run) {
   };
   const fsr = s => (s.opt.gfa_m2 && s.L.inputs.site.site_area_m2 ? s.opt.gfa_m2 / s.L.inputs.site.site_area_m2 : null);
   const fam = o => (Number((o.units || {}).two_bed) || 0) + (Number((o.units || {}).three_bed_plus) || 0);
-  const yards = o => `${(o.setbacks_m || {}).front ?? "—"} / ${(o.setbacks_m || {}).rear ?? "—"} / ${(o.setbacks_m || {}).side ?? "—"} m`;
+  const yards = o => `${(o.setbacks_m || {}).front ?? "—"} / ${(o.setbacks_m || {}).rear ?? "—"} / ${(o.setbacks_m || {}).side ?? "—"}${(o.setbacks_m || {}).lane != null ? ` / lane ${o.setbacks_m.lane}` : ""} m`;
   const pfv = (s, f) => (s.pf ? f(s.pf) : null);
   const moneyRows = [
     ["Storeys", s => s.opt.storeys, "", 0],

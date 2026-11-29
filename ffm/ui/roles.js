@@ -1,0 +1,157 @@
+/* Who are you? (29 Nov 2026, the generalist plan's WP0.) First Read began as one case, a non-profit's manager and
+   their architect; this is the question that opens it to five kinds of person. The answer is a role, kept per browser
+   like the name. A role is a profile over the same engine: it picks the layout the page opens in (modes.js), how much
+   of each part is shown, the words a status is said in, and who a run is handed to next. Nothing a role does changes
+   a number: the same run opened under two roles carries the same stamp.
+
+   Each role's `depth` says how much of each function its flow shows: "plain" (one sentence and a drawing), "summary"
+   (the figures and a short list), "full" (the arithmetic and the clauses), "off" (computed, one click away, not shown
+   first). `built` is false for a flow that is drawn in docs/generalist-plan.md and not built yet: the page says so and
+   opens the nearest layout that works. */
+
+import { $, h, setStatus } from "./core/util.js";
+import { state } from "./core/state.js";
+import { setMode } from "./modes.js";
+
+const ROLE_KEY = "ffm.role";
+
+export const ROLES = {
+  developer: {
+    label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
+    line: "One lot or several, as zoned or with a district tested, a target mix, then the run issued to an architect.",
+    steps: ["Enter the address, or several to assemble", "Keep the zoning, or test a district", "See what the site takes", "Set the homes and sizes", "Run the rules", "Issue to the architect"],
+    depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
+  },
+  architect: {
+    label: "Architect", who: "an architect", mode: "architect", built: true, hands_to: "manager",
+    line: "The site plan and section, the district's limits in one table, the blocks on the plates, options compared, then DXF or Revit.",
+    steps: ["Start a site, or open a package issued to you", "Site plan, section and the district guidelines", "Load the program", "Place the blocks", "Compare options", "Export, or issue back"],
+    depth: { site: "full", zoning: "full", envelope: "full", program: "full", massing: "full", checks: "full", money: "off", area: "summary", handoff: "export" },
+  },
+  homeowner: {
+    label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
+    line: "Your own lot: what the rules read here say it can take, in plain words, and who to ask about the rest.",
+    steps: ["Enter your address", "See your lot and what fits", "Add the homes", "Run the rules", "Download, and ask an architect"],
+    depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "off", area: "plain", handoff: "download" },
+    note: "Converting the house and a laneway house are not in the rules yet: the multiplex the district allows is.",
+  },
+  planner: {
+    label: "City planner", who: "a city planner", mode: "architect", built: false, hands_to: null,
+    line: "Districts on a map, the largest envelopes over what stands today, and what a rezoning does to homes and people.",
+    steps: ["Open the map", "See the envelopes in 3D", "Select lots", "Test a rezoning", "See the change", "Compare scenarios"],
+    depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
+    note: "The map and the neighbourhood figures are not built. One lot or one assembly can be read as zoned and with a district tested, and the two compared.",
+  },
+  cohousing: {
+    label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: false, hands_to: "architect", no_funders: true,
+    line: "One lot or several, reuse or new build, households and shared spaces, and what each household carries.",
+    steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
+    depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
+    note: "Shared spaces and cost per household are not built. A multiplex or an apartment building can be read on the lots, with no public funding sought.",
+  },
+};
+
+/* A role with `plain` reads the six statuses in plain words (core/util.js PLAIN_STATUS_WORD, through `pill`): none
+   says "approved", because nothing here is an approval. */
+
+export const currentRole = () => (state.role && ROLES[state.role] ? state.role : null);
+export const roleProfile = () => ROLES[currentRole()] || null;
+
+export function initialRole() {
+  try {
+    const q = new URLSearchParams(location.search).get("role");
+    if (q && ROLES[q]) return q;
+    const kept = localStorage.getItem(ROLE_KEY);
+    if (kept && ROLES[kept]) return kept;
+  } catch (e) { /* storage off: asked each visit */ }
+  return null;
+}
+
+/* A link that opens a run, a tour or a layout knows what it wants on screen: the question waits for the bar's button. */
+export function linkDecides() {
+  try {
+    const q = new URLSearchParams(location.search);
+    return ["run", "tour", "demo", "mode", "site", "option", "tab"].some(k => q.has(k));
+  } catch (e) { return false; }
+}
+
+function syncRoleButton() {
+  const b = $("#role-btn");
+  if (!b) return;
+  const r = roleProfile();
+  b.textContent = r ? r.label : "Who are you?";
+  b.classList.toggle("unset", !r);
+  b.title = r ? `You are reading as ${r.who}. Change it here.` : "Say who you are: the page lays itself out for you.";
+}
+
+/* Takes the role: the layout it opens in, the words, and what the page offers first. `layout: false` keeps the layout
+   on screen (a link asked for one). */
+export function setRole(id, { remember = true, announce = true, layout = true } = {}) {
+  if (!ROLES[id]) return;
+  const r = ROLES[id];
+  state.role = id;
+  document.documentElement.dataset.role = id;
+  document.documentElement.dataset.plain = r.plain ? "1" : "";
+  if (remember) { try { localStorage.setItem(ROLE_KEY, id); } catch (e) { /* the choice lasts this visit */ } }
+  syncRoleButton();
+  if (layout) setMode(r.mode, true, false);
+  if (announce) {
+    setStatus(r.built
+      ? `Laid out for ${r.who}: ${r.line}`
+      : `The ${r.label.toLowerCase()}'s flow is drawn, not built yet. ${r.note} The page is laid out as the nearest flow that works.`, r.built ? "info" : "busy");
+  }
+}
+
+function cardHtml(id, r, chosen) {
+  return `<button type="button" class="role-card${chosen ? " chosen" : ""}" data-role="${h(id)}" aria-pressed="${chosen ? "true" : "false"}">
+    <span class="role-name">${h(r.label)}</span>
+    <span class="role-line">${h(r.line)}</span>
+    <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${r.built ? "Works today" : "Drawn, not built yet"}</span>
+  </button>`;
+}
+
+function detailHtml(id) {
+  const r = ROLES[id];
+  if (!r) return `<p class="quiet">Choose one. You can change it at any time from the top bar; nothing you have entered is lost.</p>`;
+  return `<h3>${h(r.label)}: the flow</h3>
+    <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
+    ${r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
+    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
+}
+
+let pick = null;      // the card in hand while the question is open
+
+function drawDialog(dlg) {
+  $("#role-cards", dlg).innerHTML = Object.entries(ROLES).map(([id, r]) => cardHtml(id, r, id === pick)).join("");
+  $("#role-detail", dlg).innerHTML = detailHtml(pick);
+}
+
+export function openRoleDialog() {
+  const dlg = $("#role-dialog");
+  if (!dlg) return;
+  pick = currentRole();
+  drawDialog(dlg);
+  if (!dlg.dataset.wired) {
+    dlg.dataset.wired = "1";
+    dlg.addEventListener("click", e => {
+      const card = e.target.closest(".role-card");
+      if (card) { pick = card.dataset.role; drawDialog(dlg); const go = $("#role-go", dlg); if (go) go.focus(); return; }
+      const go = e.target.closest("#role-go");
+      if (go) { dlg.close(); setRole(go.dataset.role); return; }
+      if (e.target.closest("#role-close")) dlg.close();
+    });
+  }
+  if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+}
+
+/* Wires the bar's button and takes the kept role. The question opens by itself only on a first visit that no link
+   steers; a link's layout is kept, and the role is read from it where none was chosen. */
+export function initRoles() {
+  const b = $("#role-btn");
+  if (b) b.addEventListener("click", openRoleDialog);
+  const kept = initialRole();
+  const steered = linkDecides();
+  if (kept) setRole(kept, { remember: false, announce: false, layout: !steered });
+  else if (!steered) openRoleDialog();
+  syncRoleButton();
+}

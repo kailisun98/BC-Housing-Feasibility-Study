@@ -24,6 +24,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from . import boundary
 from .massing import MIDRISE_MAX_STOREYS, date_words
 from .suggest import ASSUMPTIONS
 
@@ -98,7 +99,8 @@ TONES = {
     "design_space": "#d9e6d2", "commercial": "#f3c9b5", "void": "#ffffff",
 }
 BLOCK_LABEL = {"corridor": "Corridor", "core": "Core (stairs, elevator)", "services": "Services, bicycles", "amenity": "Amenity", "non_residential": "Non-residential", "spare": "Spare",
-               "design_space": "Design space", "commercial": "Commercial", "void": "Cut-out", **UNIT_LABEL}
+               "design_space": "Design space", "commercial": "Commercial", "void": "Cut-out",
+               "other": "A space from the brief", **UNIT_LABEL}
 
 
 def _find(results: list[dict], check: str | None = None, rule_id: str | None = None) -> dict | None:
@@ -226,6 +228,39 @@ def _plate(massing: dict) -> tuple[dict, float, float, float, float, int, float]
     ring = [pm["plate_origin"]] if pm.get("plate_origin") else pm["footprint"]
     # a plate is never negative (a massing.json from before 16 Nov 2026 can carry one where the yards exceeded the lot)
     return pm, float(ring[0][0]), float(ring[0][1]), max(0.0, float(pm["plate_width_m"])), max(0.0, float(pm["plate_depth_m"])), int(pm["storeys"]), float(pm["floor_to_floor_m"])
+
+
+# The lane, where the architect set it (26 Nov 2026, after `site.lot_edges`; Kai: "yes" to the plans putting the core and
+# the services on the lane side wherever the lane is). Before, the plans took the lane to be behind the plate.
+_PLATE_SIDES = {"front": (0.0, -1.0), "rear": (0.0, 1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}
+
+
+def lane_side(massing: dict) -> str | None:
+    """The side of the plate the lane runs along, in the plate's own frame ("rear", "left" or "right"): the side the
+    architect set as the lane (massing's `lot.sides`, from `site.lot_edges`), turned with a mass turned on the lot
+    (`angle_deg`). None where no lane is set, or where the turn puts it on the street side; the plans then take the
+    rear, as they always have. Pure."""
+    sides = (massing.get("lot") or {}).get("sides") or {}
+    s = next((k for k in ("rear", "left", "right") if sides.get(k) == "lane"), None)
+    if s is None:
+        return None
+    pm = next((x for x in massing.get("masses") or [] if x.get("name") == "proposed"), None) or {}
+    ang = math.radians(float(pm.get("angle_deg") or 0.0))
+    if abs(ang) < 1e-9:
+        return s
+    n = _PLATE_SIDES[s]
+    c, sn = math.cos(-ang), math.sin(-ang)
+    v = (n[0] * c - n[1] * sn, n[0] * sn + n[1] * c)
+    best = max(_PLATE_SIDES, key=lambda k: v[0] * _PLATE_SIDES[k][0] + v[1] * _PLATE_SIDES[k][1])
+    return None if best == "front" else best
+
+
+def _lane_end(lane: str | None, across: bool) -> str:
+    """Where the lane is in the frame `_solve` lays a plate out in: along a strip ("y0" the front strip's outer face,
+    "y1" the rear's) or at an end of the strips ("x0", "x1"). The corridor along the street: the rear is y1, the left
+    x0, the right x1. The corridor across the plate (the plate turned a quarter, the street at x0): the rear is x1, the
+    left y0, the right y1. No lane set reads as the rear. Pure."""
+    return ({"rear": "x1", "left": "y0", "right": "y1"} if across else {"rear": "y1", "left": "x0", "right": "x1"})[lane or "rear"]
 
 
 # A point tower's plate: no longer than this many times its width (a longer one reads as a slab, its corridor through
@@ -1095,6 +1130,16 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
                 or (not (too_deep(cross) and not too_deep(slab)) and ((cross["units_placed"] > slab["units_placed"] and rank(cross) <= rank(slab))
                                                                       or (cross["units_placed"] == slab["units_placed"] and rank(cross) < rank(slab))))):
             slab = cross
+    # a lane at an end of the corridor (where the architect set it): the main core moved toward it, all the way to the exit
+    # stair at that end or half of it, kept where it places as many homes with exits no worse (`_solve`, `lane_pull`)
+    if lane_side(massing) is not None and not lay_spec.get("cores"):
+        across = slab["plate"].get("corridor") == "across"
+        if _lane_end(lane_side(massing), across) in ("x0", "x1"):
+            for pull in (1.0, 0.5):
+                moved = _solve(site, option, ledger, massing, copy.deepcopy(prog), None, across=across, lane_pull=pull)
+                if moved["units_placed"] >= slab["units_placed"] and rank(moved) <= rank(slab):
+                    slab = moved
+                    break
     # a low building is also tried as a walk-up (`_walkup_geometries`); one is kept only where it places more homes, its
     # exits no worse, or where the corridor plan places none
     best = slab
@@ -1187,14 +1232,22 @@ def _square_small_rooms(fl: dict) -> None:
             run = [z] if (z is not None and z["w"] < ROOM_MIN_WIDTH_M) else []
 
 
-def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, point: dict | None, across: bool = False) -> dict[str, Any]:
+def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, point: dict | None, across: bool = False, lane_pull: float = 0.0) -> dict[str, Any]:
     """One arrangement of the plates: along a corridor (`point` None), or the point tower `_point_geometry` drew.
     `across`: the corridor run from the street to the lane. The plate is laid out turned a quarter (its depth taken as
     its width), where everything below holds as written, and the record is turned back at the end (`_turn_back`):
-    the strip nearest the lot's left side is this frame's "front", and the street is at the low end of x."""
+    the strip nearest the lot's left side is this frame's "front", and the street is at the low end of x.
+
+    The lane (`lane_side`, where the architect set one): the core stands on the lane's side of the corridor where the
+    lane runs along it, and the services against the lane on the ground floor. Where the lane is at an end of the
+    corridor, `lane_pull` (0 to 1) moves the main core from the middle toward the exit stair at that end; `_solve_plate`
+    keeps a pull only where the exits are no worse. No lane set: the rear, as before."""
     pm, x0, y0, W, D, storeys, f2f = _plate(massing)
     if across:
         x0, y0, W, D = y0, x0, D, W
+    lane = lane_side(massing)
+    lane_end = _lane_end(lane, across)
+    street_end = "x0" if across else "y0"
     corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
     core_w, _ = LAYOUT_ASSUMPTIONS["core_bay_m"]
     warnings: list[str] = []
@@ -1223,7 +1276,9 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     dead_lim = float(ev.get("dead_end_max_m") or 6.0)
     # the exits' separation the floor needs (3.4.2.3), as egress() reads it: half the diagonal, not more than 9 m
     sep_need = round(min(float(ev.get("separation_min_m") or 9.0), float(ev.get("separation_share_of_diagonal") or 0.5) * math.hypot(W, D)), 2)
-    core_y, core_d = (corr_y, D - strip) if double else (y0, D)
+    # the core and the corridor on the lane's strip: the rear one, unless the lane runs along the front strip (the corridor
+    # across the plate, the lane on the lot's left)
+    core_y, core_d = ((y0 if lane_end == "y0" else corr_y), D - strip) if double else (y0, D)
     if given:
         cores = given
     else:
@@ -1266,6 +1321,18 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             if nw > main["w"] + 1e-6:
                 main["x"] = x0 + (round(max(0.0, (W - nw) / 2) / mod) * mod if grid else (W - nw) / 2)
                 main["w"] = nw
+        # a lane at an end of the corridor: the main core moved toward the exit stair at that end, by `lane_pull` of the
+        # way (only with a stair at each end; without them the core stands where the dead ends need it)
+        if lane_pull > 0 and lane is not None and lane_end in ("x0", "x1") and len(cores) >= 3:
+            main = cores[1]
+            lo, hi = cores[0]["x"] + cores[0]["w"], cores[-1]["x"] - main["w"]
+            if hi > lo + 1e-6:
+                nx = main["x"] + ((lo if lane_end == "x0" else hi) - main["x"]) * min(1.0, lane_pull)
+                if grid:
+                    nx = x0 + round((nx - x0) / mod) * mod
+                nx = min(hi, max(lo, nx))
+                if abs(nx - main["x"]) > 0.05:
+                    main["x"], main["toward"] = nx, "lane"
     def band_runs(side: str, y: float) -> list[dict]:
         """The runs one strip offers: the lengths of it the cores leave free, each filled outward from a core. A run
         lies along x (`edge` where it is filled from, `at` the strip's y, `depth` the strip's): see _run_rect."""
@@ -1309,7 +1376,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             floors.append({"level": lv, "name": "Ground floor" if lv == 0 else f"Level {lv + 1}", "z": _floor_z(option, lv, f2f), "zones": zones, "runs": runs, "spare_m2": 0.0})
             continue
         zones = [{"block": "core", "label": BLOCK_LABEL["core"], "x": round(c["x"], 2), "y": round(c["y"], 2), "w": round(c["w"], 2), "d": round(c["d"], 2), "area_m2": round(c["w"] * c["d"], 1),
-                  **({"stairs": "scissor"} if c.get("stairs") == "scissor" else {})} for c in cores]
+                  **({"stairs": "scissor"} if c.get("stairs") == "scissor" else {}), **({"toward": "lane"} if c.get("toward") else {})} for c in cores]
         zones.append({"block": "corridor", "label": "Corridor", "x": round(x0, 2), "y": round(corr_y, 2), "w": round(W, 2), "d": corr, "area_m2": round(W * corr, 1), "through": "core"})
         # the runs a floor offers: on the street side, then (a double-loaded plate) on the lane side
         runs = band_runs("front", y0)
@@ -1322,23 +1389,32 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
 
     def place(floor: dict, block: str, label: str, area: float, prefer: list[tuple[str, str]], extra: dict | None = None, at: str | None = None, whole: float | None = None) -> float:
         """Put `area` of a block into the floor's runs, preferring the named (side, end) runs; returns what did not fit.
-        `at` (the corridor across the plate only): "street" or "lane", the end of a strip the room must stand at; the
-        runs that reach that end are taken first, and the room is put at that end of them."""
+        `at`: "street", "lane", or an end of this frame ("x0", "x1"). Where it is an end of the strips (the street or the
+        lane with the corridor across the plate, the lane at an end of the corridor along the street), the runs that reach
+        that end are taken first and the room is put at that end of them; a strip's face is the `prefer` list's to find."""
         left = area
         order = [r for p in prefer for r in floor["runs"] if (r["side"], r["end"]) == p] + [r for r in floor["runs"] if (r["side"], r["end"]) not in prefer]
         ends: dict[int, bool] = {}       # id(run) -> whether the room goes at the run's far end
-        if across and at:
+        end = {"street": street_end, "lane": lane_end}.get(at, at) if at else None
+        if end in ("x0", "x1") and not point:
             def reach(r: dict) -> bool | None:
                 lo = r["edge"] if r["dir"] > 0 else r["edge"] - r["len"]
                 hi = r["edge"] + r["len"] if r["dir"] > 0 else r["edge"]
-                if at == "street" and abs(lo - x0) < 0.05:
-                    return r["dir"] < 0          # filled toward the street: its far end; filled from the street: its near end
-                if at == "lane" and abs(hi - (x0 + W)) < 0.05:
+                if end == "x0" and abs(lo - x0) < 0.05:
+                    return r["dir"] < 0          # filled toward that end: its far end; filled from it: its near end
+                if end == "x1" and abs(hi - (x0 + W)) < 0.05:
                     return r["dir"] > 0
                 return None
-            near = [r for r in floor["runs"] if reach(r) is not None]
+            # in the floor's order (the street's strip first), as before; where the architect set the lane, in the order
+            # preferred, so the services take the strip away from the street
+            near = [r for r in (order if lane is not None else floor["runs"]) if reach(r) is not None]
             ends = {id(r): bool(reach(r)) for r in near}
             order = near + [r for r in order if id(r) not in ends]
+        elif at == "lane" and across and lane is not None and end in ("y0", "y1"):
+            # the corridor across the plate, the lane along a strip: the room along the lane's strip, as far from the
+            # street (x0) as the strip has room, so it stands behind the core rather than by the entry
+            lane_strip = "front" if end == "y0" else "rear"
+            order = sorted(order, key=lambda r: (r["side"] != lane_strip, -r["edge"]))
         for r in order:
             if left <= 0.05:
                 break
@@ -1371,15 +1447,29 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     # the entry: a lobby on the street side of the ground floor (23 Nov 2026: a building with a shop across its whole
     # front had no way in, and the entry arrow pointed into the shop). Not in a walk-up, whose stair is its entry.
     lobby_m2, _ = LAYOUT_ASSUMPTIONS["lobby_m2"]
+    # a lane at an end of the corridor along the street: the entry at the street's other end, the lane's end left to the
+    # services
+    lobby_at = {"x0": "x1", "x1": "x0"}.get(lane_end, "street") if (lane is not None and not across) else "street"
     if not walkup and prog["units_total"] and (strip or point) and not prog.get("no_lobby"):
-        place(ground, "design_space", "Lobby (entry)", lobby_m2, [("front", "left"), ("front", "right")], {"entry": True}, at="street")
+        place(ground, "design_space", "Lobby (entry)", lobby_m2, [("front", "left"), ("front", "right")], {"entry": True}, at=lobby_at)
     # a brief's space that belongs beside the entry (a staffed desk) comes straight after the lobby, so it stands by it
     for b in [b for b in prog["blocks"] if b["key"] == "other" and b.get("next_to") == "entry"]:
         rest = place(ground, "other", b["label"], b["area_m2"], [("front", "left"), ("front", "right")], at="street")
         if rest > 0.05:
             shortfall.append({"block": "other", "label": b["label"], "area_m2": round(rest, 1)})
-    # the ground floor's other uses, by their rules
-    for key, prefer in (("non_residential", [("front", "left"), ("front", "right")]), ("amenity", [("front", "right"), ("front", "left")]), ("services", [("rear", "left"), ("rear", "right"), ("rear", "mid")])):
+    # the ground floor's other uses, by their rules; the services against the lane where the architect set where it runs
+    # (a point tower's strips are named by the side they face, so its lane strip is the lane's side)
+    serv_prefer = [("rear", "left"), ("rear", "right"), ("rear", "mid")]
+    if lane is not None and not walkup:
+        serv_prefer = ({"left": [("left", "mid")], "right": [("right", "mid")]}.get(lane, []) + serv_prefer if point else
+                       {"y0": [("front", "right"), ("front", "mid"), ("front", "left")], "x0": [("rear", "left"), ("front", "left"), ("rear", "mid")],
+                        # across the plate the street is at x0, so along the lane's strip the services keep away from it
+                        **({"y1": [("rear", "right"), ("rear", "mid"), ("rear", "left")]} if across else {}),
+                        "x1": [("rear", "right"), ("front", "right"), ("rear", "mid")]}.get(lane_end, serv_prefer))
+    uses = [("non_residential", [("front", "left"), ("front", "right")]), ("amenity", [("front", "right"), ("front", "left")]), ("services", serv_prefer)]
+    if lane is not None and lane_end in ("x0", "x1") and not (point or walkup):
+        uses = uses[-1:] + uses[:-1]      # the lane's end of the strips first, before the street's rooms fill it
+    for key, prefer in uses:
         b = by_key.get(key)
         if not b:
             continue
@@ -1387,7 +1477,8 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         # a ground floor that is full spills upward, and the check will say so; except the services, which go below
         # grade with the parking instead of onto a floor of homes (23 Nov 2026: bicycle storage on level 2)
         for fl in (floors[:1] if key == "services" else floors):
-            rest = place(fl, key, b["label"], rest, prefer, at="lane" if key == "services" else "street", whole=b["area_m2"])
+            # the amenity beside the entry, which a lane at an end of the corridor sends to the street's other end
+            rest = place(fl, key, b["label"], rest, prefer, at={"services": "lane", "amenity": lobby_at}.get(key, "street"), whole=b["area_m2"])
             if rest <= 0.05:
                 break
         if rest > 0.05 and key == "services":
@@ -1593,8 +1684,25 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         del fl["runs"]
         _square_small_rooms(fl)
 
+    # where the architect set the lane: each services room says whether it stands against it (the adjacency check reads
+    # it), and the warnings say where the core and the services went
+    if lane is not None and floors:
+        touch = {"x0": lambda z: abs(z["x"] - x0) < 0.05, "x1": lambda z: abs(z["x"] + z["w"] - (x0 + W)) < 0.05,
+                 "y0": lambda z: abs(z["y"] - y0) < 0.05, "y1": lambda z: abs(z["y"] + z["d"] - (y0 + D)) < 0.05}[lane_end]
+        serv = [z for z in floors[0]["zones"] if z["block"] == "services"]
+        for z in serv:
+            z["lane"] = bool(touch(z))
+        serv_words = ("the services stand against it on the ground floor" if serv and all(z["lane"] for z in serv)
+                      else "the services could not all stand against it: the ground floor has no room left at that side" if serv else "no services room is on the ground floor")
+        if not walkup:
+            pulled = any(z.get("toward") == "lane" for z in floors[0]["zones"] if z["block"] == "core")
+            core_words = ("" if point else (", and the core on the lane's side of the corridor" if lane_end in ("y0", "y1") and double
+                                            else ", and the core moved toward it, as far as the exits allow" if pulled
+                                            else "; the core stays where the exits need it, at the middle of the corridor"))
+            warnings.append(f"The lane runs along the plate's {lane} side: {serv_words}{core_words}.")
+
     plate = {"x": round(x0, 2), "y": round(y0, 2), "width_m": round(W, 2), "depth_m": round(D, 2), "storeys": storeys, "floor_to_floor_m": f2f, "double_loaded": double, "unit_depth_m": round(strip, 2),
-             "arrangement": "double" if double else "single", "stacking": stacking}
+             "arrangement": "double" if double else "single", "stacking": stacking, **({"lane": lane} if lane is not None else {})}
     if walkup:
         plate.update(arrangement="walkup", double_loaded=False, unit_depth_m=round(D, 2), walkup={"layout": point["layout"], "stair_m": point["stair_m"],
                                                                                                  "homes_per_floor": point["homes_per_floor"]})
@@ -2315,6 +2423,12 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
         out.update(status="pass" if ok else "conditional", note="on the ground floor beside the core, where the entry is" if ok else "part of the amenity is above the ground floor")
     elif key == "services":
         zs = [(fl, z) for fl, z in zones if z["block"] == key]
+        if any("lane" in z for _, z in zs):
+            # the lane where the architect set it (`_solve` marks each services room standing against it)
+            ok = all(fl["level"] == 0 and z.get("lane") for fl, z in zs)
+            out.update(status="pass" if ok else "conditional", note="on the ground floor, against the lane" if ok else (
+                "on the ground floor, but not all of it against the lane: no room was left at that side" if all(fl["level"] == 0 for fl, _ in zs) else "services could not all stay on the ground floor"))
+            return out
         ok = bool(zs) and all(fl["level"] == 0 and z.get("side") == "rear" for fl, z in zs)
         # why they face the street, from the plate itself (17 Nov 2026: "single-loaded" was said of a double-loaded plate)
         double = any(z.get("side") == "rear" for fl, z in zones)
@@ -2334,7 +2448,8 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
         ringed = bool(sc) and _ringed(sc[1], [z for z in sc[0]["zones"] if z["block"] == "corridor"])
         out.update(status="pass", note=(f"one {sc[1]['w']:g} × {sc[1]['d']:g} m core at the centre of every floor holding a scissor stair, the corridor round it and the homes round that"
                                         if ringed else f"one core at the centre of every floor, {sc[1]['w']:g} m along the corridor to hold a scissor stair, the corridor along it"
-                                        if sc else "one core bay at the centre of every floor, the corridor through it")
+                                        if sc else ("one core bay toward the lane on every floor, the corridor through it" if any(z.get("toward") == "lane" for _, z in zones if z["block"] == "core")
+                                                    else "one core bay at the centre of every floor, the corridor through it"))
                    + (", and an exit stair at each end of the corridor" if n_cores >= 3 else ""))
     elif key == "units":
         sides = {z.get("side") for fl, z in zones if z.get("unit")}
@@ -2864,6 +2979,10 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
                if eg and not gor else []),
              _stamp_line(L)]
     keys = ["non_residential", "amenity", "services", "core", "corridor", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
+    # and every other kind the sheet draws, so no short name on a plan goes unexplained (26 Nov 2026, an architect's
+    # session: "DS" on 998's ground floor and thirteen "OT" blocks on Glen Drive's were in no key)
+    drawn = {z["block"] for fl in L.get("floors") or [] for z in fl.get("zones") or []}
+    keys += [k for k in ("design_space", "commercial", "other", "void") if k in drawn and k in TONES and k not in keys]
     legend, leg_h = _legend(pad, 0, keys, inner, short=True)
     ly = pad + 24 + len(levels) * row + 14
     bar_y = ly + leg_h + 22
@@ -3138,11 +3257,27 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     area = float(lot["area_m2"] or 0) or 1.0
     rows.append(("Site coverage", f'{foot / area * 100:.0f}% ({foot:,.0f} m²)', f'{cov_rule["values"].get("max_site_coverage", 0) * 100:.0f}% maximum' if cov_rule else "no schedule in the stack", ("pass" if foot / area <= cov_rule["values"].get("max_site_coverage", 1) else "conditional") if cov_rule else "info"))
     yards = _find(results, check="district_setbacks")
-    for k in ("front", "rear", "side"):
-        mn = (yards or {}).get("values", {}).get(f"min_{k}_yard_m") if yards else None
+    # the streets and the lane the architect set along the lot (site.lot_edges, massing's envelope.sides): every street
+    # takes the front yard, the lane its own row; a rear or side no edge takes has no row
+    sides = env.get("sides") or {}
+    lane_at = next((s for s in ("rear", "left", "right") if sides.get(s) == "lane"), None)
+
+    def yard_row(label: str, v, mn) -> tuple:
         # with no yard rule in the stack the yards are the option's own figures, unchecked: the same Uncertain answer 3
         # gives coverage.yards (24 Nov 2026; this row read "placeholder · info" beside answer 3's "not checked")
-        rows.append((f"{k.capitalize()} yard", f'{sb.get(k)} m', f'{mn} m minimum' if mn is not None else ("not checked: no yard rule in the rules" if not yards else "not given"), ("pass" if sb.get(k, 0) + 1e-9 >= mn else "conditional") if mn is not None else ("uncertain" if not yards else "info")))
+        return (label, f'{v} m', f'{mn} m minimum' if mn is not None else ("not checked: no yard rule in the rules" if not yards else "not given"),
+                ("pass" if (v or 0) + 1e-9 >= mn else "conditional") if mn is not None else ("uncertain" if not yards else "info"))
+    for k in ("front", "rear", "side"):
+        if sides and k == "rear" and sides.get("rear") in ("street", "lane"):
+            continue
+        if sides and k == "side" and all(sides.get(s) in ("street", "lane") for s in ("left", "right")):
+            continue
+        mn = (yards or {}).get("values", {}).get(f"min_{k}_yard_m") if yards else None
+        more = k == "front" and any(sides.get(s) == "street" for s in ("rear", "left", "right"))
+        rows.append(yard_row(f"{k.capitalize()} yard" + (", every street" if more else ""), sb.get(k), mn))
+    if lane_at:
+        mn = (yards or {}).get("values", {}).get(f"min_{'rear' if lane_at == 'rear' else 'side'}_yard_m") if yards else None
+        rows.append(yard_row("Lane yard" + ("" if lane_at == "rear" else f", {lane_at} side"), boundary.yard_for("rear", "lane", sb), mn))
     trees = massing.get("trees") or {}
     rows.append(("Trees", f'{trees.get("after", "?")} after development', f'Schedule C requires {trees.get("required", "?")}', "pass" if trees and (trees.get("shortfall") or 0) == 0 else "conditional") if trees else ("Trees", "no survey on file", "", "uncertain"))
     ans = ledger["summary"]["answers"]["allowed"]
@@ -3226,15 +3361,24 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         lot_h, env_h = _cuts(lot_ring, my, "y"), _cuts(env_ring, my, "y")
         dims = []
         if lot_v and env_v:
-            dims.append(("front", (mx, lot_v[0]), (mx, env_v[0])))
-            dims.append(("rear", (mx, env_v[-1]), (mx, lot_v[-1])))
+            dims.append(("front", "front", (mx, lot_v[0]), (mx, env_v[0])))
+            dims.append(("rear", "rear", (mx, env_v[-1]), (mx, lot_v[-1])))
         if lot_h and env_h:
-            dims.append(("side", (lot_h[0], my), (env_h[0], my)))
-            dims.append(("side", (env_h[-1], my), (lot_h[-1], my)))
+            dims.append(("side", "left", (lot_h[0], my), (env_h[0], my)))
+            dims.append(("side", "right", (env_h[-1], my), (lot_h[-1], my)))
+        # a yard's words: its kind and setback, or, where the architect set the lot's edges, "street" or "lane" and the
+        # yard that side takes (massing's envelope.yards_m)
+        ym = env.get("yards_m")
+
+        def yard_words(k: str, s: str) -> str:
+            if not ym:
+                return f"{k} {sb.get(k)} m"
+            role = sides.get(s) if s != "front" else None
+            return f"{role if role in ('street', 'lane') else k} {ym[s]:g} m"
         # a dimension runs up the sheet (its label beside it) or across it (its label by the side-label rule); street
         # down, the front and rear run up and the sides across, as before the turn
         upright = lambda a, b: abs(T(*a)[0] - T(*b)[0]) < abs(T(*a)[1] - T(*b)[1])
-        across = [f"{k} {sb.get(k)} m" for k, a, b in dims if not upright(a, b)]
+        across = [yard_words(k, s) for k, s, a, b in dims if not upright(a, b)]
         side_w = max((_tw(t, 9.5) for t in across), default=0.0)
         env_page = [T(x, y)[0] for x, y in env_ring]
         env_px = max(env_page) - min(env_page)
@@ -3242,13 +3386,13 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         # the street's side, where its name stands), else one above the other; never across the lot line
         outside_ok = not street_dir[0] and min(ox - pad, width - pad - (ox + pw)) >= side_w + 6
         side_mode = "inside" if 2 * side_w + 16 <= env_px else ("outside" if outside_ok else "stagger")
-        for k, a, b in dims:
+        for k, s, a, b in dims:
             (x1, y1), (x2, y2) = T(*a), T(*b)
             if abs(x1 - x2) + abs(y1 - y2) < 2:
                 continue
             tone = TONES["envelope"]
             out.append(f'<path d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{tone}" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>')
-            lab = f"{k} {sb.get(k)} m"
+            lab = yard_words(k, s)
             if upright(a, b):
                 # beside the line, inside the lot
                 out.append(f'<text x="{x1 + 4:.1f}" y="{(y1 + y2) / 2 + 3.5:.1f}" font-size="9.5" fill="{tone}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke">{_esc(lab)}</text>')

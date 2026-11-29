@@ -22,8 +22,10 @@
   <!-- the wordmark is not a heading: the pane's own title (the memo's address, the stage's site) is the page's one h1
        (24 Nov 2026: two h1s on every screen) -->
   <p class="wordmark"><a href="./" title="Back to the home page"><svg class="fr-mark" aria-hidden="true"><use href="brand/mark.svg#mark"/></svg>First Read</a> <em>a funding-fit memo for BC non-profit housing</em></p>
+  <!-- who the person is (29 Nov 2026): a role, kept per browser; it picks the layout beside it and the words -->
+  <button id="role-btn" class="me-btn role-btn unset" type="button" aria-haspopup="dialog">Who are you?</button>
   <div class="mode" role="group" aria-label="Who is reading">
-    <span class="eyebrow" id="mode-key">For the</span>
+    <span class="eyebrow" id="mode-key">Laid out for the</span>
     <div class="seg-mode" id="mode-switch">
       <span class="seg-thumb" aria-hidden="true"></span>
       <button type="button" data-mode="manager" aria-pressed="true" title="Development manager: site and option in, the four answers and the PDF for the board out">Manager</button>
@@ -48,7 +50,7 @@
     </div>
     <!-- issuing sits beside the revision it numbers, in reach from every tab (26 Nov 2026); its form drops under it -->
     <div class="issue-top" id="issue-top" hidden>
-      <button id="issue-btn" class="issue-btn" type="button" aria-expanded="false" aria-controls="issue-pop" aria-describedby="issue-why">Mark issued to the architect</button>
+      <button id="issue-btn" class="issue-btn" type="button" aria-expanded="false" aria-controls="issue-pop" aria-describedby="issue-why">Issue to the architect…</button>
       <span id="issue-why" class="sr-only"></span>
       <div id="issue-pop" class="issue-pop" hidden></div>
     </div>
@@ -66,6 +68,16 @@
 
 <div id="status" class="strip"><span class="dot"></span><span id="status-text" role="status" aria-live="polite">Loading the sites, options and rules…</span><a href="#" id="tour-link" class="tour-link">Walkthrough</a></div>
 </div>
+
+<dialog id="role-dialog" class="role-dialog" aria-labelledby="role-h">
+  <div class="role-head">
+    <h2 id="role-h">Who are you?</h2>
+    <button type="button" id="role-close" class="btn" aria-label="Close without choosing">Close</button>
+  </div>
+  <p class="quiet role-lede">The rules and the arithmetic are the same for everyone. Your answer decides what the page shows first and how much detail it opens with.</p>
+  <div id="role-cards" class="role-cards"></div>
+  <div id="role-detail" class="role-detail" aria-live="polite"></div>
+</dialog>
 
 <main class="panes">
   <aside class="inputs" id="inputs" aria-label="Inputs">

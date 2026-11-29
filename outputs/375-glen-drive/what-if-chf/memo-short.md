@@ -10,18 +10,18 @@
 
 | | |
 |---|---|
+| The decision wanted | This memo states no decision. |
 | Who is housed | 110 homes, independent rental (social housing), 25 of them supportive homes: 33 at market rent, 55 rent geared to income, 22 deep subsidy |
 | Who operates | Not named |
-| Which program | the Community Housing Fund. Passes this screen's eligibility checks for the Community Housing Fund |
+| Which program | the Community Housing Fund |
 | The amount | Capital cost $70.9M. Asked: Community Housing Fund grant, $19.6M (illustrative). Still to find: $45.7M (64% of the cost). |
-| The decision wanted | not stated |
-| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not yet confirmed · The funders' criteria: Passes this screen's eligibility checks for the Community Housing Fund · The money: Needs more sources |
+| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not needed · The funders' criteria: Passes the screen · The money: Needs more sources |
 | The top 3 of 7 open items | 1. District schedule figures entered unverified (CD-1 (819)) (uncertain). 2. Yards not checked: no CD-1 (819) yard rule in the rules (uncertain). 3. Parts of the building the funders answer does not test (uncertain). |
 
 *The short memo: the full memo (memo.md) adds the massing, the layout, every rule in force and the version stamp's files.*
 
 ## 1. Is it allowed?
-**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not yet confirmed**
+**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not needed** (allowed outright: no rezoning is needed to build it)
 
 **Outright, under CD-1 (819): yes.** FSR 5.09 (10,857 m² over 2,134.4 m², the site area the by-law fixes for its FSR) is within the outright maximum of 6.9. (cov.cd1_819.outright_fsr) Height 45.75 m is within the outright maximum of 51.0 m. (cov.cd1_819.outright_height)
 

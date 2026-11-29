@@ -217,6 +217,12 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     lot = {"polygon": _rect(0, 0, W, D), "frontage_m": W, "depth_m": D, "area_m2": area, "street_side": "y = 0"}
     if oriented:
         lot.update({"front_face": oriented["front_face"], "orientation": oriented["orientation"], "front_edge": oriented["edge"]})
+    # the streets and the lane along the lot as the architect set them (site.lot_edges): a street takes the front setback
+    roles = boundary.edge_roles(site)
+    if roles:
+        lot.update({"edge_roles": roles["roles"], "sides": roles["sides"]})
+        warnings.extend(roles["problems"])
+    yards = boundary.side_yards(sb, roles)
     ring = boundary.lot_ring(site)
     if ring and oriented:
         ring = {k: oriented[k] for k in ("ring", "source", "frame", "note")}
@@ -232,7 +238,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                     "polygon_area_m2": round(poly_area, 1), "shape": boundary.shape_summary(ring["ring"]), "note": ring["note"]})
         if area and abs(poly_area - area) / area > 0.05:
             warnings.append(f"The lot polygon measures {poly_area:,.0f} m² against a recorded site area of {area:,.0f} m²; the FSR uses the recorded area, the plan the polygon. Check which is the development site.")
-        env_poly = boundary.inset(ring["ring"], sb)
+        env_poly = boundary.inset(ring["ring"], sb, roles)
         # the plate box: square to the frontage, or to the lot's longest edge where that holds at least a tenth more
         # (boundary.turned_rect); where the architect placed the mass (option.massing) the box stays square to the front
         if env_poly:
@@ -264,25 +270,30 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             warnings.append(f"The plate box is turned {abs(turn):g}° to run along the lot's longest side: square to the frontage the largest rectangle inside the setbacks is much smaller. "
                             "The plans are drawn in the plate's own frame; the site plan shows it turned.")
         env = {"polygon": env_poly, "width_m": round(env_w, 2), "depth_m": round(env_d, 2), "area_m2": round(env_area, 1), "setbacks_m": sb,
-               "box": shown, "note": "the lot polygon inset by the setbacks (front for edges facing the street, rear for edges facing away, side for the rest); the plate box is the largest rectangle inside it"
-                                     + (", turned to the lot's longest side" if turn else "")}
+               "box": shown, "note": "the lot polygon inset by the setbacks (front for edges facing the street, rear for edges facing away, side for the rest"
+                                     + ("; every street frontage the front setback and the lane the lane setback, else the rear" if roles else "")
+                                     + "); the plate box is the largest rectangle inside it" + (", turned to the lot's longest side" if turn else "")}
         plate_cap = box["area_m2"]
     else:
-        env_w = W - 2 * float(sb.get("side", 0))
-        env_d = D - float(sb.get("front", 0)) - float(sb.get("rear", 0))
+        env_w = W - yards["left"] - yards["right"]
+        env_d = D - yards["front"] - yards["rear"]
         # yards wider or deeper than the lot leave nothing, never a negative plate (16 Nov 2026: RT-3's 20 m rear
         # yard on 609 Heatley Ave, 15.2 m deep, gave a -6.6 m envelope, a negative FSR and negative rects in the sheets)
         if env_d <= 0:
-            warnings.append(f"The setbacks leave no envelope: a front yard of {float(sb.get('front', 0)):g} m and a rear yard of {float(sb.get('rear', 0)):g} m "
+            warnings.append(f"The setbacks leave no envelope: a front yard of {yards['front']:g} m and a rear yard of {yards['rear']:g} m "
                             f"on a lot {D:g} m deep. The masses are drawn with no plate; the yards, or which street is the front, must change before one fits.")
         if env_w <= 0:
-            warnings.append(f"The setbacks leave no envelope: two side yards of {float(sb.get('side', 0)):g} m on a lot {W:g} m wide. "
+            two = f"two side yards of {yards['left']:g} m" if yards["left"] == yards["right"] else f"yards of {yards['left']:g} m on the left and {yards['right']:g} m on the right"
+            warnings.append(f"The setbacks leave no envelope: {two} on a lot {W:g} m wide. "
                             "The masses are drawn with no plate; the yards must change before one fits.")
         env_w, env_d = max(0.0, env_w), max(0.0, env_d)
         env_area = env_w * env_d
-        env = {"polygon": _rect(sb.get("side", 0), sb.get("front", 0), env_w, env_d), "width_m": round(env_w, 2), "depth_m": round(env_d, 2), "area_m2": round(env_area, 1), "setbacks_m": sb}
-        box = {"x": float(sb.get("side", 0)), "y": float(sb.get("front", 0)), "w": env_w, "d": env_d, "area_m2": round(env_area, 1)}
+        env = {"polygon": _rect(yards["left"], yards["front"], env_w, env_d), "width_m": round(env_w, 2), "depth_m": round(env_d, 2), "area_m2": round(env_area, 1), "setbacks_m": sb}
+        box = {"x": float(yards["left"]), "y": float(yards["front"]), "w": env_w, "d": env_d, "area_m2": round(env_area, 1)}
         plate_cap = env_area
+    if roles:
+        env["yards_m"] = yards      # the yard on each side of the lot as fronted, for the drawings' dimensions
+        env["sides"] = roles["sides"]
 
     masses: list[dict[str, Any]] = []
 

@@ -40,12 +40,28 @@ def cd1_number(district: Optional[str], given: Any = None) -> Optional[str]:
     return s.upper()
 
 
-def district_of(site: dict) -> str:
-    """The site's district as the rules read it: "CD-1 (324)" for a CD-1 site whose number is known (from
-    `cd1_bylaw_number` or the district itself), else `zoning_district` as written."""
+def tested_district(site: dict) -> Optional[str]:
+    """The district a person chose to test in place of the zoning in force (`site.tested_district`, 29 Nov 2026): a
+    rezoning to an existing district schedule, read as if Council had passed it. None where the lot is read as zoned.
+    A site-specific CD-1 is negotiated, not picked, so a CD-1 is never a tested district."""
+    t = str((site or {}).get("tested_district") or "").strip()
+    if not t or _CD1.match(t) or t.upper() == in_force_district_of(site).upper():
+        return None
+    return t
+
+
+def in_force_district_of(site: dict) -> str:
+    """The district the lot is zoned today, as the rules read it: "CD-1 (324)" for a CD-1 site whose number is known
+    (from `cd1_bylaw_number` or the district itself), else `zoning_district` as written."""
     d = (site or {}).get("zoning_district") or ""
     n = cd1_number(d, (site or {}).get("cd1_bylaw_number"))
     return f"CD-1 ({n})" if n else d
+
+
+def district_of(site: dict) -> str:
+    """The district whose schedule the run reads: the tested district where a person chose one (`tested_district`),
+    else the district in force (`in_force_district_of`)."""
+    return tested_district(site) or in_force_district_of(site)
 
 
 @dataclass
@@ -103,6 +119,12 @@ class Rule:
         return False
 
     def applies_to_site(self, site: dict) -> bool:
+        """Whether the rule is read on this site. A district's own schedule (layer A) follows the tested district
+        where one is chosen; every other rule, the City's rezoning policies among them, is read against the zoning
+        in force, which is what a rezoning starts from."""
+        t = tested_district(site)
+        if t and self.layer == "A":
+            return self.applies_to(t)
         return self.applies_to((site or {}).get("zoning_district") or "", (site or {}).get("cd1_bylaw_number"))
 
     def written_for(self) -> str:

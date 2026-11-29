@@ -214,7 +214,7 @@ class ApprovedAndPermitted(unittest.TestCase):
     def test_the_front_sheet_counts_the_homes_the_plans_hold(self):
         L = evaluate(SITE, OPTION, AS_OF)
         fs = memo.front_sheet(L, None, {"units_total": 105, "units_placed": 70})
-        self.assertIn("70 of the 105 fit the first plans", fs["housed"])
+        self.assertIn("the first plans place 70 of the 105", fs["housed"])
 
 
 class TheTowerSaysItsParts(unittest.TestCase):

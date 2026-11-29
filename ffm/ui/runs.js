@@ -16,6 +16,7 @@ import { closeExportPanel } from "./revit.js";
 import { backToMemo, progress, renderGuide, renderRoute, renderStage, stageShown } from "./route-stage.js";
 import { myName, syncIssueButton } from "./issue.js";
 import { MODES, setMode, setStep, showInputs } from "./modes.js";
+import { roleProfile } from "./roles.js";
 
 /* The top bar's Run. The architect's is the one loud button. The manager runs from the card at 03, so theirs waits
    until there is a memo, then reads Run again, quiet, live only once an edit has left the memo out of date. */
@@ -31,10 +32,14 @@ export function syncRunButton() {
     // a date off the memo's own is said on the button, where the run will use it, and makes the run worth asking for
     // (24 Nov 2026; since 26 Nov the date is no longer reset when a memo opens, nor does it mark the memo out of date)
     const moved = dateMovedFrom(state.run);
-    b.textContent = state.running ? "Running…" : moved ? `Run again as of ${dateWords(asOf)}` : "Run again";
+    // a moved date says whether a rule this memo read has changed by then; only then, or after an edit, does the button
+    // name the date (26 Nov 2026: "Run again as of 26 Nov 2026" on every memo opened read as "this memo is out of date")
+    const changed = moved ? rulesChangedBy(state.run, asOf).length : 0;
+    b.textContent = state.running ? "Running…" : moved && changed ? `Run again as of ${dateWords(asOf)}` : "Run again";
     const ok = !!((state.runStale || moved) && p.site && p.option);
     b.setAttribute("aria-disabled", String(!ok));
-    b.title = ok ? `Run the rules again as of ${dateWords(asOf)}${state.runStale ? `: ${state.runStale} changed` : ""} (Ctrl+Enter)` : "Nothing has changed since this run";
+    b.classList.toggle("is-quiet", ok && !state.runStale && !changed);
+    b.title = ok ? `Run the rules again as of ${dateWords(asOf)}${state.runStale ? `: ${state.runStale} changed` : changed ? `: ${changed} rule${changed === 1 ? "" : "s"} this memo read ${changed === 1 ? "has" : "have"} another version by then` : moved ? `: no rule this memo read has changed since ${dateWords(state.run.as_of)}` : ""} (Ctrl+Enter)` : "Nothing has changed since this run";
     return;
   }
   b.hidden = false;
@@ -57,6 +62,19 @@ function runRefused() {
 
 /* Whether the next run would read the rules on another date than the memo on screen. */
 export const dateMovedFrom = run => !!run && ($("#as-of").value || todayISO()) !== run.as_of;
+
+/* The rules this memo read that have another version on the next run's date, from the versions its fingerprint holds:
+   one that ends before a later date, or begins after an earlier one (26 Nov 2026, the second critique and a manager's
+   session: every memo opened offered "Run again as of …" without a word on whether anything that applies had changed).
+   Rules added to the stack since are not in the fingerprint, so the words say "this memo read". */
+export function rulesChangedBy(run, next = $("#as-of").value || todayISO()) {
+  const L = run && run.ledger;
+  if (!L || !next || next === run.as_of) return [];
+  const st = (L.run || {}).stamp || {};
+  const applying = new Set((L.results || []).filter(r => r.status !== "not_applicable").map(r => r.rule_id));
+  return (Array.isArray(st.rule_versions) ? st.rule_versions : []).filter(v => applying.has(v.rule_id) && (next > run.as_of
+    ? (v.version_effective_to && v.version_effective_to < next) : (v.version_effective_from && v.version_effective_from > next))).map(v => v.rule_id);
+}
 
 export async function loadRuns(siteId = null) {
   const sid = siteId || state.siteId || (state.site && state.site.id);
@@ -139,6 +157,10 @@ export async function runRules() {
   setStatus("Running the rules…", "busy");
   try {
     if (STATIC && !engine) { setStatus("Loading the rules engine in your browser…", "busy"); await loadEngine(); }
+    // a role that seeks no public funding (a homeowner, a cohousing group) says so on an option that has not answered,
+    // so the funders' criteria are not read as its open items; the Option schedule's "Public funding" row changes it
+    const role = roleProfile();
+    if (role && role.no_funders && state.option.public_funding == null) state.option.public_funding = false;
     const body = { site: state.site, option: tidyOption(state.option), as_of: $("#as-of").value || todayISO(), previous_run: state.compareRun || null, made_by: myName() || null };
     const t0 = performance.now();
     const run = await postJSON("/api/run", body);

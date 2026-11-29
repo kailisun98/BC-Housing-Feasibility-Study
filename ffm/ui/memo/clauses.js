@@ -16,7 +16,11 @@ const flatWords = v => Object.entries(v || {}).filter(([, x]) => x !== null && x
 
 /* The ask where the option is over the district's own limit: not allowed outright, a rezoning required (20 Nov 2026: the
    engine reads this as fail now); where a rezoning path is stated, answer 1 reads the option by it. */
-const outrightAsk = (what, path) => `${what} above the outright limit: not allowed outright; a rezoning is required${path ? ` (${path}), which answer 1 reads` : ""}.`;
+// a rezoning Council approved has settled it (26 Nov 2026, the second critique: on the approved R1 this column still read
+// "a rezoning is required" and "to be negotiated with staff" while answer 1 said the rezoning was approved)
+const outrightAsk = (what, path, approved) => approved ? `${what} above the outright limit: settled by the rezoning Council approved (answer 1 says when).`
+  : `${what} above the outright limit: not allowed outright; a rezoning is required${path ? ` (${path}), which answer 1 reads` : ""}.`;
+const approvedOf = L => ((((L.summary || {}).answers || {}).allowed || {}).by_rezoning || {}).verdict === "approved";
 
 const num = x => (x === null || x === undefined ? "—" : fmtNum(x));
 
@@ -42,13 +46,14 @@ export function splitValues(r, L) {
   // a rule that does not apply says why, in the ledger's words (25 Nov 2026: the Glen Drive comparison read "Not
   // applicable · unit mix not given" where the Downtown Eastside Plan's own target applies instead)
   if (r.status === "not_applicable") return { proposed: r.finding || "not applicable here", permitted: "—", ask: "" };
+  const approved = approvedOf(L);
   switch (r.check) {
     case "district_outright_fsr":
       return { proposed: `FSR ${num(v.fsr && Number(v.fsr).toFixed(2))} (${num(v.gfa_m2)} m² on ${num(v.site_area_m2)} m²)`, permitted: `FSR ${num(v.max_fsr_outright)} outright`,
-               ask: v.fsr > v.max_fsr_outright ? outrightAsk("Density", path) : (r.status !== "pass" ? ask : "") };
+               ask: v.fsr > v.max_fsr_outright ? outrightAsk("Density", path, approved) : (r.status !== "pass" ? ask : "") };
     case "district_outright_height":
       return { proposed: `${num(v.height_m)} m, ${num(v.storeys)} storeys`, permitted: `${num(v.max_height_m_outright)} m outright`,
-               ask: v.height_m > v.max_height_m_outright ? outrightAsk("Height", path) : (r.status !== "pass" ? ask : "") };
+               ask: v.height_m > v.max_height_m_outright ? outrightAsk("Height", path, approved) : (r.status !== "pass" ? ask : "") };
     case "rezoning_policy_social_housing": {
       const b = v.benchmark_height_m || [];
       // where the policy is not yet known to apply, the check carries no figures: the option's own, and the condition
@@ -57,7 +62,7 @@ export function splitValues(r, L) {
       const height = v.height_m ?? opt.height_m, fsr = v.fsr ?? (opt.gfa_m2 && site.site_area_m2 ? opt.gfa_m2 / site.site_area_m2 : null);
       return { proposed: height != null || fsr != null ? [height != null ? `${num(height)} m` : "", fsr != null ? `FSR ${num(Number(fsr).toFixed(2))}` : ""].filter(Boolean).join(", ") : "height and floor area not given",
                permitted: b[0] != null ? `staff benchmark ${num(b[0])} to ${num(b[1])} m, about FSR ${num(v.benchmark_fsr)} (negotiated, no maximum)` : "applies inside a former Community Vision area; height and density negotiated, no maximum",
-               ask: b[1] && v.height_m > b[1] ? `${(v.height_m - b[1]).toFixed(1)} m above the benchmark: to be negotiated with staff.` : (b[1] && v.fsr > v.benchmark_fsr ? "Density above the benchmark: to be negotiated with staff." : ask) };
+               ask: b[1] && v.height_m > b[1] ? `${(v.height_m - b[1]).toFixed(1)} m above the benchmark: ${approved ? "settled by the rezoning Council approved" : "to be negotiated with staff"}.` : (b[1] && v.fsr > v.benchmark_fsr ? `Density above the benchmark: ${approved ? "settled by the rezoning Council approved" : "to be negotiated with staff"}.` : ask) };
     }
     case "parking_minimums": {
       const said = (x, what) => (x == null ? "" : `${num(x)} ${what}`);

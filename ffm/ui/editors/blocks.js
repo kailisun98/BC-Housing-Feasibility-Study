@@ -553,6 +553,15 @@ function renderEditor() {
         ${editor.added ? `<button type="button" class="btn btn-small btn-quiet" id="ed-dellevel" title="Take the top level off again, with its blocks">− Level</button>` : ""}
         <span class="help${cap.fsr_limit != null && !canAdd ? " warn-text" : ""}">${h(capNote)}${cap.height_limit_m != null ? ` · height ${h(cap.height_m)} of ${h(cap.height_limit_m)} m` : ""}</span></span>`;
   box.classList.toggle("ed-wide", wide);
+  // the side-by-side layout is chosen by the box's width, so a window narrowed (or widened) past it draws again (26 Nov
+  // 2026: opened wide and narrowed to 390 px, the plan stood 54 × 28 px beside a 260 px program column)
+  if (!box._edResize && typeof ResizeObserver === "function") {
+    box._edResize = new ResizeObserver(() => {
+      if (!editor.open || editor.dragging || !box.isConnected || !box.firstElementChild) return;
+      if ((Math.max(320, box.clientWidth || 600) >= 760) !== box.classList.contains("ed-wide")) renderEditor();
+    });
+    box._edResize.observe(box);
+  }
   box.innerHTML = `
     <div class="ed-bar">
       <span class="label" title="The floor shown, and the homes placed on each">Floor · homes</span>
@@ -1464,9 +1473,19 @@ function withPlate(opt) {
 function oversOf(cap) {
   const out = [];
   if (!cap) return out;
-  if (cap.fsr_limit != null && cap.fsr > cap.fsr_limit + 0.005) out.push(`FSR ${Number(cap.fsr).toFixed(2)} against ${Number(cap.fsr_limit).toFixed(2)} (${cap.limit_from})`);
-  if (cap.height_limit_m != null && cap.height_m > cap.height_limit_m + 0.05) out.push(`height ${cap.height_m} m against ${cap.height_limit_m} m (${cap.height_from})`);
+  // the staff benchmark is negotiated, not a limit (answer 1 says so; 26 Nov 2026, the second critique and an architect's
+  // session: the editor alone called it "a limit"), so a figure past it is said as past the benchmark
+  const bench = from => /benchmark/i.test(String(from || ""));
+  if (cap.fsr_limit != null && cap.fsr > cap.fsr_limit + 0.005) out.push(`FSR ${Number(cap.fsr).toFixed(2)} ${bench(cap.limit_from) ? "past the staff benchmark's" : "against"} ${Number(cap.fsr_limit).toFixed(2)} (${cap.limit_from}${bench(cap.limit_from) ? ", negotiated" : ""})`);
+  if (cap.height_limit_m != null && cap.height_m > cap.height_limit_m + 0.05) out.push(`height ${cap.height_m} m ${bench(cap.height_from) ? "past the staff benchmark's" : "against"} ${cap.height_limit_m} m (${cap.height_from}${bench(cap.height_from) ? ", negotiated" : ""})`);
   return out;
+}
+
+/* "Over a limit: …" where one is a limit; "Past the staff benchmark: …" where all are the benchmark. */
+function oversWords(cap) {
+  const o = oversOf(cap);
+  if (!o.length) return "";
+  return `${o.every(x => /benchmark/.test(x)) ? "Past the staff benchmark, to be negotiated" : "Over a limit"}: ${o.join("; ")}. `;
 }
 
 /* A new plate (or, with null, the plate the floor area and the storeys give again): the program is laid out on
@@ -1511,7 +1530,7 @@ async function setPlate(w, d, anchor) {
   const kind = L.plate.arrangement, changed = was && was.kind && kind && was.kind !== kind;
   const before = was ? was.homes.unitsNeed - was.homes.unitsLeft : null;
   const turnNote = changed ? ` At this size the engine lays it out as ${ARRANGEMENT[kind] || kind}, where it was ${ARRANGEMENT[was.kind] || was.kind}${before != null && onPlate < before ? `: that holds ${before - onPlate} fewer homes here (${before} before). Undo, or a plate nearer square, keeps the tower` : ""}.` : (before != null && onPlate < before ? ` That is ${before - onPlate} fewer than before (${before}): deeper or wider strips make each home larger, by its minimum width and proportion.` : "");
-  say(`The plate is ${L.plate.width_m} × ${L.plate.depth_m} m, ${fmtNum(Math.round(L.plate.width_m * L.plate.depth_m))} m² a floor${w == null ? ", as the floor area and the storeys give it" : ""}${c.fsr != null ? `: FSR ${Number(c.fsr).toFixed(2)}${c.fsr_limit != null ? ` of ${Number(c.fsr_limit).toFixed(2)}` : ""}` : ""}. The program is laid out on it again: ${onPlate} of ${trk.unitsNeed} homes placed${left > 0 ? `, ${left} left to place` : ""}.${turnNote} ${oversOf(c).length ? `Over a limit: ${oversOf(c).join("; ")}. ` : ""}Undo brings back the plate as it was; Apply writes it into the option.`, left > 0 || oversOf(c).length ? "busy" : "ok");
+  say(`The plate is ${L.plate.width_m} × ${L.plate.depth_m} m, ${fmtNum(Math.round(L.plate.width_m * L.plate.depth_m))} m² a floor${w == null ? ", as the floor area and the storeys give it" : ""}${c.fsr != null ? `: FSR ${Number(c.fsr).toFixed(2)}${c.fsr_limit != null ? ` of ${Number(c.fsr_limit).toFixed(2)}` : ""}` : ""}. The program is laid out on it again: ${onPlate} of ${trk.unitsNeed} homes placed${left > 0 ? `, ${left} left to place` : ""}.${turnNote} ${oversWords(c)}Undo brings back the plate as it was; Apply writes it into the option.`, left > 0 || oversOf(c).length ? "busy" : "ok");
 }
 
 /* The levels added in the editor, on an option: a storey each, and (where the option states them) a plate more of
@@ -1541,7 +1560,7 @@ async function addLevel() {
   const now = editor.result;
   if (now.floors[lv]) { editor.level = lv; renderEditor(); }
   const c = now.capacity || {}, left = programTracker(now, editor.zones).unitsLeft;
-  say(`${floorName(lv)} is added: ${now.floors.length} storeys, FSR ${Number(c.fsr).toFixed(2)}${c.fsr_limit != null ? ` of ${Number(c.fsr_limit).toFixed(2)} (${c.limit_from})` : ""}. It has the cores and the corridor of the level under it${left ? `; ${left} units are left to place: drag them on, or Suggest a grid plan lays the program out over all ${now.floors.length} levels` : ""}. ${oversOf(c).length ? `Over a limit: ${oversOf(c).join("; ")}. ` : ""}Apply writes the storeys, floor area and height into the option.`, oversOf(c).length ? "busy" : "ok");
+  say(`${floorName(lv)} is added: ${now.floors.length} storeys, FSR ${Number(c.fsr).toFixed(2)}${c.fsr_limit != null ? ` of ${Number(c.fsr_limit).toFixed(2)} (${c.limit_from})` : ""}. It has the cores and the corridor of the level under it${left ? `; ${left} units are left to place: drag them on, or Suggest a grid plan lays the program out over all ${now.floors.length} levels` : ""}. ${oversWords(c)}Apply writes the storeys, floor area and height into the option.`, oversOf(c).length ? "busy" : "ok");
 }
 
 async function removeLevel() {

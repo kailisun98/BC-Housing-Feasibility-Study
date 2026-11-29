@@ -14,6 +14,9 @@ Three pure pieces, standard library only:
                           rectangular masses and the layout's plates are placed in
     oriented_ring(site)   the lot turned so the face `site.front_face` names is the street side, with the affine
                           transform (`rotate_deg`, `tx`, `ty`) that takes the old lot frame to the new one
+    edge_roles(site)      what runs along each lot edge as the architect set it (`site.lot_edges`): a street (a
+                          full frontage, which takes the front setback), the lane (the lane setback, else the
+                          rear), or a neighbour; `side_yards` gives the yard on each side of the lot as fronted
 
 Coordinates follow massing.json: metres, origin at the front-left corner of the equivalent rectangle.
 """
@@ -318,6 +321,132 @@ def oriented_ring(site: dict) -> dict[str, Any] | None:
             "note": (base["note"] + "; " if base else "") + f"turned so lot edge {i} is the front (front_face {ff})"}
 
 
+# ---------------------------------------------------------------- the streets and the lane along the lot
+
+# What runs along a lot edge, as the architect sets it in `site.lot_edges` (26 Nov 2026, Kai: "allow architects to set
+# multiple primary full street frontages and define lane location"; on 183 E Georgia St two streets and the lane behind
+# need no setback, and the engine read the second street as a side yard and the lane as whatever faced away):
+#   street     a full street frontage: it takes the front setback, as the front does
+#   lane       the lane: it takes the option's lane setback (`setbacks_m.lane`), else the rear setback
+#   neighbour  a neighbouring lot: the rear or side setback its position gives, as an edge nobody named
+EDGE_ROLES = ("street", "lane", "neighbour")
+SIDES = ("front", "rear", "left", "right")
+
+
+def _base_corners(site: dict) -> list[Point] | None:
+    """The lot's corners in the frame as found (before any turn to `front_face`), as `oriented_ring` numbers them."""
+    base = lot_ring(site)
+    if base:
+        return lot_corners([(float(p[0]), float(p[1])) for p in base["ring"]])
+    W, D = float(site.get("frontage_m") or 0), float(site.get("depth_m") or 0)
+    if not W or not D:
+        return None
+    return [(0.0, 0.0), (W, 0.0), (W, D), (0.0, D)]
+
+
+def side_of(a: Point, b: Point) -> str:
+    """Which side of the lot as fronted an edge a -> b of a counter-clockwise ring is on: the side its outward normal is
+    nearest (front faces the street, y < 0; left is x < 0, standing on the street looking into the lot)."""
+    nrm = _outward(a, b)
+    return max(SIDES, key=lambda s: nrm[0] * SIDE_NORMALS[s][0] + nrm[1] * SIDE_NORMALS[s][1])
+
+
+def edge_roles(site: dict) -> dict[str, Any] | None:
+    """What runs along each lot edge, read from `site.lot_edges`, or None where the site sets nothing.
+
+    `site.lot_edges` maps a side of the lot as fronted ("front", "rear", "left", "right": every edge on that side) or a
+    lot edge's number (as `lot.corners` numbers them, the number `front_face {edge}` takes; it wins over its side) to
+    "street", "lane" or "neighbour"; a blank leaves the edge as before. Left and right are as seen from the front street,
+    looking into the lot. The front is always a street.
+
+    Returns {"corners": the corners in the frame the massing draws (turned to `front_face`), "roles": a role or None
+    per edge (corner i to corner i + 1), "sides": the role on each side (that of its longest edge; front "street"),
+    "problems": what could not be read}. A bad `front_face` raises, as `oriented_ring` does."""
+    spec = site.get("lot_edges")
+    if not isinstance(spec, dict) or not any(v for v in spec.values()):
+        return None
+    base = _base_corners(site)
+    if not base:
+        return None
+    o = oriented_ring(site)
+    corners = [(float(p[0]), float(p[1])) for p in o["corners"]] if o else base
+    n = len(corners)
+    on_side = [side_of(corners[i], corners[(i + 1) % n]) for i in range(n)]
+    roles: list[str | None] = [None] * n
+    problems: list[str] = []
+    numbered: dict[int, str] = {}
+    for key, role in spec.items():
+        if role in (None, ""):
+            continue
+        if role not in EDGE_ROLES:
+            problems.append(f"lot_edges {key!r}: {role!r} is not one of street, lane, neighbour; left as before.")
+            continue
+        if str(key) in SIDES:
+            for i in range(n):
+                if on_side[i] == key:
+                    roles[i] = role
+            continue
+        try:
+            i = int(key)
+        except (TypeError, ValueError):
+            problems.append(f"lot_edges {key!r} is neither a side (front, rear, left, right) nor a lot edge's number; left as before.")
+            continue
+        if not 0 <= i < n:
+            problems.append(f"lot_edges edge {i} is not an edge of the lot: it has {n} edges, numbered 0 to {n - 1}; left as before.")
+            continue
+        numbered[i] = role
+    for i, role in numbered.items():      # an edge named by its number wins over its side
+        roles[i] = role
+    for i in range(n):
+        if on_side[i] == "front" and roles[i] not in (None, "street"):
+            problems.append(f"Lot edge {i} faces the front street, so it is read as a street, not a {roles[i]}.")
+            roles[i] = "street"
+    if roles.count("lane") and len({on_side[i] for i in range(n) if roles[i] == "lane"}) > 1:
+        problems.append("The lane is named on more than one side of the lot; each takes the lane setback.")
+    sides: dict[str, str | None] = {}
+    for s in SIDES:
+        idx = [i for i in range(n) if on_side[i] == s]
+        sides[s] = roles[max(idx, key=lambda i: math.dist(corners[i], corners[(i + 1) % n]))] if idx else None
+    sides["front"] = "street"
+    return {"corners": [[round(x, 2), round(y, 2)] for x, y in corners], "roles": roles, "sides": sides, "problems": problems}
+
+
+def yard_for(kind: str, role: str | None, sb: dict | None) -> float:
+    """The setback an edge takes: the front's on a street, the lane's (else the rear's) on the lane, and otherwise the
+    one its position gives (`kind`: front, rear or side)."""
+    sb = sb or {}
+    # a figure as the option gives it (an int stays an int, so a massing.json made before roles reads the same)
+    f = lambda k: sb[k] if isinstance(sb.get(k), (int, float)) and not isinstance(sb.get(k), bool) else float(sb.get(k) or 0)
+    if role == "street":
+        return f("front")
+    if role == "lane":
+        return f("lane") if sb.get("lane") is not None else f("rear")
+    return f(kind)
+
+
+def side_yards(sb: dict | None, roles: dict | None = None) -> dict[str, float]:
+    """The yard on each side of the lot as fronted (front, rear, left, right), from the option's setbacks and the edge
+    roles (`edge_roles`); without roles, the front, the rear and the side setback twice, as before."""
+    sides = (roles or {}).get("sides") or {}
+    return {"front": yard_for("front", None, sb), "rear": yard_for("rear", sides.get("rear"), sb),
+            "left": yard_for("side", sides.get("left"), sb), "right": yard_for("side", sides.get("right"), sb)}
+
+
+def _role_at(a: Point, b: Point, roles: dict | None) -> str | None:
+    """The role of the lot edge an edge a -> b of the (finer) ring lies on: the corner edge nearest its midpoint, within
+    a metre. None where no roles are set or none is near."""
+    if not roles:
+        return None
+    cs = [(float(p[0]), float(p[1])) for p in roles["corners"]]
+    m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    best, bd = None, math.inf
+    for i in range(len(cs)):
+        d, _ = _dist_seg(m, cs[i], cs[(i + 1) % len(cs)])
+        if d < bd:
+            best, bd = i, d
+    return roles["roles"][best] if best is not None and bd <= 1.0 else None
+
+
 # ---------------------------------------------------------------- geometry
 
 def signed_area(pts: list[Point]) -> float:
@@ -408,22 +537,23 @@ def edge_kind(a: Point, b: Point) -> str:
     return "side"
 
 
-def inset(ring: list, sb: dict | None) -> list[list[float]] | None:
+def inset(ring: list, sb: dict | None, roles: dict | None = None) -> list[list[float]] | None:
     """The setback envelope of a counter-clockwise ring: each edge moved inward by the setback of its kind, the
-    corners where consecutive moved edges meet. None where the result folds over itself or vanishes."""
+    corners where consecutive moved edges meet. None where the result folds over itself or vanishes. `roles`
+    (`edge_roles`, in the ring's frame): an edge on a street takes the front setback, on the lane the lane's (else the
+    rear's), whatever way it faces."""
     sb = sb or {}
     pts = simplify(_ccw(_open(ring)))
     n = len(pts)
     if n < 3:
         return None
-    dist = {"front": float(sb.get("front") or 0), "rear": float(sb.get("rear") or 0), "side": float(sb.get("side") or 0)}
     lines = []
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
         dx, dy = b[0] - a[0], b[1] - a[1]
         L = math.hypot(dx, dy) or 1.0
         inward = (-dy / L, dx / L)
-        s = dist[edge_kind(a, b)]
+        s = yard_for(edge_kind(a, b), _role_at(a, b, roles), sb)
         lines.append(((a[0] + inward[0] * s, a[1] + inward[1] * s), (dx / L, dy / L)))
 
     def corners(ls: list) -> list[Point]:

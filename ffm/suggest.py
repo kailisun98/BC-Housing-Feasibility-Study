@@ -28,7 +28,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .checks import (LANE_TO_CENTRE_LINE_M, _schedule_c_required, corner_streets, district_setbacks, fsr_limit, height_limit, lot_as_fronted,
+from .checks import (LANE_TO_CENTRE_LINE_M, _schedule_c_required, corner_streets, district_setbacks, fsr_limit, height_limit, lot_as_fronted, lot_edge_roles,
                      other_front, yard_minimums)
 from .engine import evaluate
 from .rules_loader import RULES_DIR, Rule, district_of, load_rules, stamp
@@ -157,11 +157,12 @@ def _plate(site: dict, sb: dict[str, float]) -> dict[str, Any] | None:
     """The setback envelope's plate box, as ffm.massing finds it: the largest rectangle inside the lot polygon inset
     by the setbacks, else the equivalent rectangle less the yards. None when the site has neither, or when the yards
     leave nothing. The lot is turned to `site.front_face` where one is named, as the massing turns it."""
+    from . import boundary
+    roles = lot_edge_roles(site)      # the streets and the lane along the lot (site.lot_edges): a street takes the front yard
     try:
-        from . import boundary
         ring = boundary.oriented_ring(site) or boundary.lot_ring(site)
         if ring:
-            env_poly = boundary.inset(ring["ring"], sb)
+            env_poly = boundary.inset(ring["ring"], sb, roles)
             box = boundary.turned_rect(env_poly, PLATE_GRID_M) if env_poly else None      # as massing.build finds it for a suggestion
             if box and box.get("area_m2"):
                 return {"w": round(box["w"], 1), "d": round(box["d"], 1), "area": round(box["area_m2"], 1),
@@ -171,8 +172,9 @@ def _plate(site: dict, sb: dict[str, float]) -> dict[str, Any] | None:
     W, D = lot_as_fronted(site)
     if not W or not D:
         return None
-    w = W - 2 * float(sb.get("side", 0))
-    d = D - float(sb.get("front", 0)) - float(sb.get("rear", 0))
+    y = boundary.side_yards(sb, roles)
+    w = W - y["left"] - y["right"]
+    d = D - y["front"] - y["rear"]
     if w <= 0 or d <= 0:
         return None
     return {"w": round(w, 1), "d": round(d, 1), "area": round(w * d, 1), "how": "the frontage and depth less the setbacks"}

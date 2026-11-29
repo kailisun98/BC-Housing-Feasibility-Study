@@ -1,7 +1,7 @@
 /* The memo's four answers: allowed outright and by rezoning, what the funders ask, what is still open, and whether
    the money works. */
 
-import { cap, fmtNum, h, leadCont, pill, VERDICT_OUTRIGHT, verdictStatus, withoutRepeat } from "../core/util.js";
+import { cap, fmtNum, h, leadCont, marked, pill, VERDICT_OUTRIGHT, verdictStatus, withoutRepeat } from "../core/util.js";
 import { state } from "../core/state.js";
 import { refOf, refTagOf } from "./memo.js";
 import { withPlans } from "./clauses.js";
@@ -39,7 +39,11 @@ export function answerAllowed(L, run = null) {
   // a path that says there is no rezoning (a development permit under an official development plan, "none: …") is an
   // approval route, not a rezoning; and an outright scheme that proposes none needs none (23 Nov 2026, checks.proposes_rezoning)
   const route = ans.allowed.approval_route || "";
-  const proposes = route === "rezoning" || (!["development_permit", "outright"].includes(route) && !!path && !/^(none|no rezoning|not a rezoning)/i.test(String(path).trim()));
+  // an option the rules allow outright needs no rezoning to be read by, whatever its path says, unless the option names
+  // rezoning as its route (26 Nov 2026, the second critique and an architect's session: Glen Drive and Expo's 12 storeys
+  // read "Allowed outright. By rezoning: not yet confirmed." under an uncertain wash)
+  const outrightOk = ["yes", "yes, with conditions"].includes(o.verdict);
+  const proposes = route === "rezoning" || (!outrightOk && !["development_permit", "outright"].includes(route) && !!path && !/^(none|no rezoning|not a rezoning)/i.test(String(path).trim()));
   const notNeeded = bz.verdict === "not needed";
   // within the Director's discretion is not outright (25 Nov 2026): the three verdicts under this line say which
   const discretion = ((ans.allowed.routes || {}).discretion || {}).verdict === "possible";
@@ -49,7 +53,7 @@ export function answerAllowed(L, run = null) {
   const outSaid = approved ? "Not outright." : discretion ? "Not outright: within what the Director of Planning may allow." : outrightWords(o, outLines);
   let verdict = proposes ? h(outSaid) : `<em>${h(outSaid)}</em>`;
   if (proposes) verdict += ` By rezoning: <em>${h(bz.verdict)}${approvedOn ? `, ${h(approvedOn)}` : ""}</em>.`;
-  else if (notNeeded) verdict += " No rezoning needed.";
+  else if (notNeeded || (outrightOk && route !== "rezoning")) verdict += " No rezoning needed.";
   const district = districtOf(site) || "the district";
   let body = "";
   // nothing was tested: say why, in the words answer 3 repeats with the person who settles it
@@ -59,20 +63,25 @@ export function answerAllowed(L, run = null) {
   // (24 Nov 2026, critique), so the heading says what the limits are and what replaces them when a rezoning is proposed
   const outSub = `Outright under ${h(district)} <span class="cont">· the limits without a rezoning${approved ? "; the rezoning below, approved, sets them now" : proposes && outLines.some(r => r.status === "fail") ? "; going past them is what the rezoning below is for" : ""}</span>`;
   if (outLines.length) {
+    // under an approved rezoning the outright limits are history, not failures: their rows wear the neutral mark and say
+    // what settled them (26 Nov 2026, the second critique: "two red Fail pills on a rezoning Council approved")
+    const item = r => approved && r.status === "fail" && isOutrightLimit(r)
+      ? `<li><span class="fl-marks"><span class="pill pill-not_applicable">Rezoned</span>${refTagOf(r.rule_id).trim()}</span><span>${leadCont(r.finding)} <span class="cont">(${h(r.title)}; the approved rezoning sets the limit now)</span></span></li>`
+      : ruleItem(r, `${leadCont(r.finding)} <span class="cont">(${h(r.title)})</span>`);
     body += `<p class="path ans-sub">${outSub}</p>
-      <ul class="finding-list rule-list">${outLines.map(r => ruleItem(r, `${leadCont(r.finding)} <span class="cont">(${h(r.title)})</span>`)).join("")}</ul>`;
+      <ul class="finding-list rule-list">${outLines.map(item).join("")}</ul>`;
   } else if (!o.why) body += `<p class="path ans-sub">${outSub}</p>`;
-  if (path) {
+  if (path && (proposes || approved || !outrightOk)) {
     // a rezoning Council has approved is said as decided (25 Nov 2026, the funder-side reader)
     body += `<p class="path ans-sub">${approved ? `By rezoning, approved by Council${approvedOn ? ` on ${h(approvedOn)}` : ""}` : proposes ? "By rezoning" : "Approval route, no rezoning"}: ${h(path)}${approved ? ` <span class="cont">· it sets the limits now${policy.length ? "; what the City's rules still read of the scheme is listed below" : ""}</span>` : ""}</p>`;
     if (policy.length) body += `<ul class="finding-list rule-list">${policy.map(r => ruleItem(r, `<span class="title">${h(r.title)}:</span> <span class="cont">${h(r.finding)}</span>`)).join("")}</ul>`;
   } else {
     // "allowed outright" only where the outright answer says so (25 Nov 2026: a permit route on a lot whose yards leave
     // no plate read "Allowed outright" under "Outright: not yet confirmed"); else the route's own reason
-    const outOk = ["yes", "yes, with conditions"].includes(o.verdict);
-    const said = !notNeeded ? "No rezoning path stated"
+    const outOk = outrightOk;
+    const said = outOk ? `Allowed outright; no rezoning is needed${path ? ` (the option's path: ${path})` : ""}`
+      : !notNeeded ? "No rezoning path stated"
       : discretion ? "Within what the Director of Planning may allow; no rezoning is proposed or needed"
-      : outOk ? "Allowed outright; no rezoning is proposed or needed"
       : `No rezoning proposed: ${bz.why || "the option names another approval route"}`;
     body += `<p class="path ans-sub">${h(said)}</p>`;
   }
@@ -93,7 +102,7 @@ export function answerAllowed(L, run = null) {
    The verdict sentence takes the engine's own words (summary.answers.funded.words, engine.funders_words: "Passes this
    screen's eligibility checks for the Community Housing Fund and BC Builds"); a cell or a mark takes the short form
    below, which keeps the same verb, so the funders' answer has one wording everywhere (24 Nov 2026). */
-export const FUNDED_WORD = { yes: "Passes the screen", "yes, with conditions": "Passes the screen, with conditions", no: "Does not pass the screen", "not yet confirmed": "Screen not yet confirmed", "not assessed": "Not assessed" };
+export const FUNDED_WORD = { yes: "Passes the screen", "yes, with conditions": "Passes the screen, with conditions", no: "Does not pass the screen", "not yet confirmed": "Not yet confirmed", "not assessed": "Not assessed" };
 export function fundedWord(f, long = false) {
   const own = long && f && typeof f.words === "string" && f.words ? f.words : null;
   return own ? cap(own) : FUNDED_WORD[f && f.verdict] || cap((f && f.verdict) || "");
@@ -387,13 +396,17 @@ export const CONTRIBUTION_WORD = { committed: "committed", applied: "applied for
   entered: "entered, status not given", sized: "sized by this screen", "in kind": "in kind", "not counted": "not counted", "to find": "to find" };
 // a row outside the funding total says so, unless its status already does
 export const outOfTotal = r => !r.counted && !["not counted", "to find"].includes(r.status);
-const CONTRIBUTION_ST = { committed: "pass", applied: "conditional", assumed: "uncertain", illustrative: "uncertain", entered: "info", sized: "info", "in kind": "info", "not counted": "na", "to find": "fail" };
+// each status with its mark (26 Nov 2026, the critique: coloured words with no mark, "to find" in fail red, which the
+// 17 Nov softening of answer 4 had kept out; what is still to find is pending, not a failure)
+const CONTRIBUTION_ST = { committed: "pass", applied: "conditional", assumed: "uncertain", illustrative: "uncertain", entered: "info", sized: "info", "in kind": "info", "not counted": "na", "to find": "conditional" };
 export function sourcesTable(pf) {
   const rows = ((pf || {}).funding || {}).sources || [];
   if (!rows.length) return "";
+  // a grant left out says why in its own row (it was two paragraphs above the table)
+  const whyOut = r => r.status === "not counted" ? (((pf.funding || {}).not_counted || []).find(x => x.label === r.label) || {}).why || "" : "";
   return `<details class="pf-lines src-page" open><summary>Where the money comes from <span class="cont">· each source with its status</span></summary>
       <table class="plain src-table"><thead><tr><th scope="col">Source</th><th scope="col" class="num">Amount</th><th scope="col">Status</th></tr></thead><tbody>
-      ${rows.map(r => `<tr class="src-${h(r.kind)}${r.counted ? "" : " src-out"}"><th scope="row">${h(r.label)}</th><td class="num">${h(money(r.value))}</td><td><span class="src-st" data-st="${h(CONTRIBUTION_ST[r.status] || "")}">${h(CONTRIBUTION_WORD[r.status] || r.status)}</span>${outOfTotal(r) ? ' <span class="cont">· not in the funding total</span>' : ""}</td></tr>`).join("")}
+      ${rows.map(r => `<tr class="src-${h(r.kind)}${r.counted ? "" : " src-out"}"><th scope="row">${h(r.label)}</th><td class="num">${h(money(r.value))}</td><td>${marked(CONTRIBUTION_ST[r.status] || "", cap(CONTRIBUTION_WORD[r.status] || r.status))}${outOfTotal(r) ? ' <span class="cont">· not in the funding total</span>' : ""}${whyOut(r) ? ` <span class="cont">· ${h(whyOut(r))}</span>` : ""}</td></tr>`).join("")}
       </tbody></table>
       <p class="cont">Name a source and its status at 03 ("Capital sources"); a stack that closes only with sources not yet committed reads Unsure.</p>
     </details>`;
@@ -427,7 +440,7 @@ export function answerMoney(run) {
     <dl class="pf-four">
       <div><dt>Capital cost</dt><dd><b>${h(money(c.total))}</b><span class="cont">hard ${h(money(c.hard))} (escalated ×${h(c.escalation)}), soft ${h(money(c.soft))}, contingency ${h(money(c.contingency))}, land ${h(money(c.land))}</span></dd></div>
       <div><dt>Net operating income</dt><dd><b>${h(money(o.noi))} a year</b><span class="cont">rent ${h(money(o.gross))} less vacancy, operating cost and reserve</span></dd></div>
-      <div><dt>Funding</dt><dd><b>${h(money(f.total))}</b><span class="cont">grants ${h(money(grants))}, equity ${h(money(f.equity))}, debt ${h(money(f.debt.supportable))} at ${h(f.debt.rate_pct)}% over ${h(f.debt.amortization_years)} years, ${h(Number(f.debt.dcr).toFixed(2))} coverage${pf.inputs && pf.inputs.units_total ? `; ${h(pf.inputs.units_total)} homes as entered${run.layout && run.layout.units_placed != null && run.layout.units_placed < pf.inputs.units_total ? ` (${h(run.layout.units_placed)} fit the plate: answer 3)` : ""}` : ""}</span></dd></div>
+      <div><dt>Funding</dt><dd><b>${h(money(f.total))}</b><span class="cont">grants ${h(money(grants))}, equity ${h(money(f.equity))}, debt ${h(money(f.debt.supportable))} at ${h(f.debt.rate_pct)}% over ${h(f.debt.amortization_years)} years, ${h(Number(f.debt.dcr).toFixed(2))} coverage${pf.inputs && pf.inputs.units_total ? `; ${pf.inputs.homes_basis === "placed" ? `${h(pf.inputs.units_total)} homes placed by the first plans, of ${h(pf.inputs.units_entered)} entered (answer 3)` : `${h(pf.inputs.units_total)} homes as entered${run.layout && run.layout.units_placed != null && run.layout.units_placed < pf.inputs.units_total ? ` (${h(run.layout.units_placed)} fit the plate: answer 3)` : ""}`}` : ""}</span></dd></div>
       <div><dt>Gap</dt><dd><b>${h(money(g.value))}</b><span class="cont">${g.share_of_capital != null ? `${h(Math.round(g.share_of_capital * 100))}% of the capital cost; a negative gap is headroom` : ""}</span></dd></div>
     </dl></div>
     ${moneyWords(pf, run)}
@@ -448,7 +461,8 @@ export function answerMoney(run) {
     : body;
   return `<section class="card answer money" data-verdict="${MONEY_STATUS[v.word] || "uncertain"}">
     <h2><span class="badge">4</span> Does the money work?</h2>
-    <p class="verdict"><em>${h(moneyWord(v))}.</em> ${h(v.why[0] ? v.why[0][0].toUpperCase() + v.why[0].slice(1) + "." : "")}</p>
+    <p class="verdict"><em>${h(moneyWord(v))}.</em></p>
+    ${v.why[0] ? `<p class="finding verdict-words">${h(v.why[0][0].toUpperCase() + v.why[0].slice(1) + ".")}</p>` : ""}
     ${fold}
   </section>`;
 }

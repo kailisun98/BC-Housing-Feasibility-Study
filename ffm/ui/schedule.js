@@ -306,7 +306,11 @@ export function envelopeLive(option) {
   let plate = null, how = "";
   if (m && m.envelope && m.envelope.box) { plate = m.envelope.box.w * m.envelope.box.d; how = `the plate box ${m.envelope.box.w} × ${m.envelope.box.d} m inside the setback envelope`; }
   else if (site.frontage_m && site.depth_m) {
-    const w = site.frontage_m - 2 * (Number(sb.side) || 0), d = site.depth_m - (Number(sb.front) || 0) - (Number(sb.rear) || 0);
+    // a side the Site schedule sets as a street takes the front setback, the lane the lane's (else the rear's), as
+    // boundary.yard_for reads them
+    const n = k => Number(sb[k]) || 0;
+    const yard = s => { const r = (site.lot_edges || {})[s]; return r === "street" ? n("front") : r === "lane" ? (sb.lane != null ? n("lane") : n("rear")) : n(s === "rear" ? "rear" : "side"); };
+    const w = site.frontage_m - yard("left") - yard("right"), d = site.depth_m - n("front") - yard("rear");
     if (w > 0 && d > 0) { plate = w * d; how = `the envelope the setbacks leave, ${w.toFixed(1)} × ${d.toFixed(1)} m`; }
   }
   if (!st) return `<span class="cont">Give the storeys and the floor area and height can be derived from the plate here.</span>`;

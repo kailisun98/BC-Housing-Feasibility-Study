@@ -6,7 +6,7 @@ import { state, STATIC } from "./core/state.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
 import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
-import { amountWords, frontOf, routeStatus } from "./memo/front.js";
+import { amountWords, cad, frontOf, routeStatus } from "./memo/front.js";
 import { CONTRIBUTION_WORD, outOfTotal, fundedWord, intakeNote, isOutrightLimit, layoutOpenItems, money, MONEY_STATUS, moneyNext, moneyPhrase, moneyWord, moneyWords, operatingRows, outrightWords, partsTable, unverifiedRules } from "./memo/answers.js";
 import { splitValues, withPlans } from "./memo/clauses.js";
 import { sidesOf, tradeOff } from "./memo/side-by-side.js";
@@ -18,7 +18,7 @@ import { numberWords, valuesWords } from "./memo/ledger.js";
 import { siteContext } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
-import { massLine } from "./figures/cards.js";
+import { massLine, yardWords } from "./figures/cards.js";
 // the small drawing of outright against proposed that answer 1 carries on screen, on the first page (20 Nov 2026)
 import { envelopeFigure } from "./figures/envelope.js";
 
@@ -50,7 +50,8 @@ function paperFit(build, boxW, boxH, mm = 2.3) {
 function signedWords(run) {
   const ops = ((((run.ledger || {}).inputs || {}).option || {}).operations) || {};
   const sg = ops.signed && ops.signed.by ? ops.signed : null;
-  return sg ? `Operating figures signed by ${h(sg.by)}${sg.org ? ` of ${h(sg.org)}` : ""}${sg.on ? `, ${h(dateWords(sg.on))}` : ""}. ` : "";
+  const left = Number(sg && sg.placeholders) > 0 ? `; ${sg.placeholders} of the ${Number(sg.figures) || sg.placeholders} figures left as the screen's placeholders` : "";
+  return sg ? `Operating figures signed by ${h(sg.by)}${sg.org ? ` of ${h(sg.org)}` : ""}${sg.on ? `, ${h(dateWords(sg.on))}` : ""}${h(left)}. ` : "";
 }
 
 /* The area schedule, the program brief and what an operator checks first (24 Nov 2026), for the paper: the same figures
@@ -85,11 +86,28 @@ function areasPaper(run) {
   return out.join("\n");
 }
 
+/* The money's next step in the board's voice (26 Nov 2026, the second critique and a manager's session: the board memo
+   printed "For the development manager: … (answer 2 lists the programs …)", to the wrong reader, pointing at a page it
+   does not hold). What staff are doing about it, in $M, with no reference to the screen. */
+function boardNext(pf) {
+  const v = pf.verdict || {}, gap = (pf.gap || {}).value, page = (pf.operating || {}).page || {};
+  if (v.operating_shortfall) return "Before the capital: the rents do not cover the running costs, so staff are seeking an operating agreement or subsidy first.";
+  if (page.housing_type && page.housing_type !== "independent" && (v.word === "unlikely" || v.word === "unsure")) return "The capital for this kind of housing comes through the program's own route; staff are settling that route, the operator and the operating agreement first.";
+  if (v.word === "unlikely" && gap > 0) return `Staff are looking for the ${cad(gap)} still to find: other grants, more equity, a land contribution or a partner.`;
+  if (v.word === "unsure") return "Another source, or firmer figures where this memo uses placeholders, would settle it.";
+  return "";
+}
+
 /* The board memo's own rules over the paper memo's: the decision set large, the page kept to two. */
 const BOARD_CSS = `
     body { font-size: 8.1pt; line-height: 1.38; }
-    .board-ask .decision { font-size: 12pt; line-height: 1.3; font-weight: 500; margin: 0 0 4pt; }
-    .board-ask .decision .muted { font-size: 9pt; font-weight: 400; }
+    .board-decision { border-top: 1.6pt solid #1f2933; padding: 4pt 0 6pt; margin: 0 0 6pt; break-inside: avoid; }
+    .board-decision h2 { font-size: 6.4pt; letter-spacing: .07em; text-transform: uppercase; color: #5f6672; font-weight: 600; margin: 0 0 2pt; }
+    .board-decision .decision { font-size: 15pt; line-height: 1.25; font-weight: 500; margin: 0; color: #1f2933; }
+    .board-decision .decision .muted { font-size: 9pt; font-weight: 400; }
+    /* a decision not stated is a ruled line to write it on, as a form leaves one (26 Nov 2026) */
+    .board-decision .decision-rule { display: block; height: 18pt; border-bottom: 0.8pt solid #1f2933; margin: 0 0 2pt; }
+    .tb .big { font-size: 10.5pt; }
     .sec { break-inside: auto; }
     table.open td, table.open th { padding-top: 2pt; padding-bottom: 2pt; }`;
 
@@ -147,6 +165,9 @@ export function paperDocument(run, { short = false, board = false, decision = nu
 
   const mark = s => `<span class="st st-${h(s || "na")}">${h(STATUS_WORD[s] || cap(s) || "—")}</span>`;
   const vmark = w => `<span class="st st-${h(verdictStatus(w) || "na")}">${h(cap(w || "—"))}</span>`;
+  // the board reads money as a board does, to the tenth of a million; the full memo keeps the dollar (26 Nov 2026, the
+  // second critique and a manager's session: $45,643,836 beside $45.6M on one page)
+  const dollars = x => (board ? cad(x) : money(x));
   const approvedRz = ans.allowed.by_rezoning.verdict === "approved";     // a rezoning Council approved (25 Nov 2026)
   // each rule that decides an answer, with its status; an option over the district's own FSR or height reads "not
   // allowed outright: rezoning required" (20 Nov 2026: the engine reads that as fail now)
@@ -201,10 +222,10 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <tbody>
         <tr><th scope="row">Is it allowed outright?</th><td>${outMark}</td><td>${decidedBy(ans.allowed.outright, true)}</td></tr>
         ${routes ? `<tr><th scope="row">By the Director's discretion?</th><td>${rmark(routes.discretion.verdict)}</td><td>${routes.discretion.rules.length ? `<ul class="refs">${routes.discretion.rules.map(id => `<li>${refTag(id)} ${h(titleOf[id] || id)} <span class="muted">(a discretionary approval, never assumed)</span></li>`).join("")}</ul>` : `<span class="muted">${h(cap(routes.discretion.why || ""))}.</span>`}</td></tr>` : ""}
-        <tr><th scope="row">Is it allowed by rezoning?</th><td>${vmark(ans.allowed.by_rezoning.verdict)}</td><td>${decidedBy(ans.allowed.by_rezoning)}${ans.allowed.rezoning_path ? `<p class="note">Path: ${h(ans.allowed.rezoning_path)}.</p>` : ""}</td></tr>
+        <tr><th scope="row">Is it allowed by rezoning?</th><td>${vmark(ans.allowed.by_rezoning.verdict)}</td><td>${decidedBy(ans.allowed.by_rezoning)}${ans.allowed.by_rezoning.verdict === "yes" ? `<p class="note">The rezoning policy supports it; a rezoning is Council's decision, and Council has not yet made it.</p>` : ""}${ans.allowed.rezoning_path ? `<p class="note">Path: ${h(ans.allowed.rezoning_path)}.</p>` : ""}</td></tr>
         <tr><th scope="row">Does it fit the funders?</th><td>${fundMark}</td><td>${intake ? `<p class="note intake">${h(intake)}</p>` : ""}${decidedBy(ans.funded)}${pfOk ? `<p class="note">The criteria are not the money: ${h(moneyPhrase(run.proforma))} (below).</p>` : ""}</td></tr>
         ${board ? "" : `<tr><th scope="row">What is still unsure?</th><td>${unsure.length ? `<span class="st st-${unsure.some(u => u.status === "fail") ? "fail" : "uncertain"}">${unsure.length} open item${unsure.length === 1 ? "" : "s"}</span>` : `<span class="st st-pass">Nothing open</span>`}</td><td>${unsure.length ? `Each with the person who resolves it, in section 2: ${h(unsure.map(itemName).join("; "))}.` : `<span class="muted">Every rule that applies is settled.</span>`}</td></tr>`}
-        ${run.proforma && run.proforma.available ? `<tr><th scope="row">Does the money work? <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>Capital cost ${h(money(run.proforma.capital.total))}; funding ${h(money(run.proforma.funding.total))}; gap ${h(money(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the cost, against this tool's 15% screening line)` : ""}. ${h((run.proforma.verdict.why || []).slice(run.proforma.gap.share_of_capital != null ? 1 : 0, run.proforma.gap.share_of_capital != null ? 1 : 2).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Drawn below; every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${moneyNext(run.proforma) ? `<p class="note">For the development manager: ${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>` : ""}
+        ${run.proforma && run.proforma.available ? `<tr><th scope="row">Does the money work? <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>Capital cost ${h(dollars(run.proforma.capital.total))}; funding ${h(dollars(run.proforma.funding.total))}; gap ${h(dollars(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the cost, against this tool's 15% screening line)` : ""}. ${h((run.proforma.verdict.why || []).slice(run.proforma.gap.share_of_capital != null ? 1 : 0, run.proforma.gap.share_of_capital != null ? 1 : 2).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Drawn below; every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${board ? (boardNext(run.proforma) ? `<p class="note">${h(boardNext(run.proforma))}</p>` : "") : moneyNext(run.proforma) ? `<p class="note">For the development manager: ${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>` : ""}
       </tbody></table>`;
 
   // 2. open items
@@ -298,7 +319,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     const section = paperFit(fs => figSection(m, fs), 183, 52);
     const sb = m.envelope.setbacks_m || {}, bench = m.policy_benchmark, trees = m.trees;
     figures = `<figure class="fig"><div class="draw plan">${plan}</div>
-        <figcaption><b>Figure 1 · Plan.</b> Lot ${h(m.lot.frontage_m)} × ${h(m.lot.depth_m)} m, ${fmtNum(m.lot.area_m2)} m². Setback envelope ${h(m.envelope.width_m)} × ${h(m.envelope.depth_m)} m (front ${h(sb.front)}, rear ${h(sb.rear)}, sides ${h(sb.side)} m). The outright mass is dashed over the proposed one. ${ctx.osm ? `Context in half tone from OpenStreetMap (${h(ctx.osm.attribution)}).` : "Context in half tone, schematic."}</figcaption></figure>
+        <figcaption><b>Figure 1 · Plan.</b> Lot ${h(m.lot.frontage_m)} × ${h(m.lot.depth_m)} m, ${fmtNum(m.lot.area_m2)} m². Setback envelope ${h(m.envelope.width_m)} × ${h(m.envelope.depth_m)} m (${m.envelope.yards_m ? h(yardWords(m.envelope)) : `front ${h(sb.front)}, rear ${h(sb.rear)}, sides ${h(sb.side)} m`}). The outright mass is dashed over the proposed one. ${ctx.osm ? `Context in half tone from OpenStreetMap (${h(ctx.osm.attribution)}).` : "Context in half tone, schematic."}</figcaption></figure>
       <figure class="fig"><div class="draw section">${section}</div>
         <figcaption><b>Figure 2 · Section across the frontage.</b> ${m.masses.map(massLine).join(" ")}${bench && bench.height_m ? ` Staff benchmark under ${refTag(bench.rule_id)}: ${h(bench.height_m[0])} to ${h(bench.height_m[1])} m, about FSR ${h(bench.fsr)}.` : ""}${trees ? ` Trees: Schedule C requires ${h(trees.required)}, the plan leaves ${h(trees.after)} (shortfall ${h(trees.shortfall)}).` : ""}</figcaption></figure>
       ${(m.warnings || []).map(w => `<p class="note">${h(String(w).replace(/(\d) x (\d)/g, "$1 × $2"))}</p>`).join("")}`;
@@ -540,8 +561,8 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <div><b>Rules as of</b><span class="big">${h(asOf)}</span></div>
       <div><b>Proponent</b>${h(opt.proponent || "—")}${opt.proponent_type ? ` <span class="muted">(${h(optWord("option", "proponent_type", opt.proponent_type))})</span>` : ""}</div>
       <div><b>Site</b>${h(site.zoning_district || "—")} · ${h(fmtNum(site.site_area_m2 ?? "—"))} m² · ${h(site.frontage_m ?? "—")} × ${h(site.depth_m ?? "—")} m</div>
-      <div><b>${d && !board ? (kind === "rules" ? "Revised from" : "Compared with") : "Run"}</b>${d && !board ? `${h(revB)}${B ? ` · ${h(briefName(optionName(B), site))}` : ""}` : h(ran || "not recorded")}<br><span class="muted">printed ${h(printed)}</span></div>
-      <div><b>Fingerprint</b><span class="mono">${h(st.stamp)}</span><br><span class="muted">engine ${h(L.run.engine_version)}</span></div>
+      <div${board ? ' style="grid-column: span 2"' : ""}><b>${d && !board ? (kind === "rules" ? "Revised from" : "Compared with") : "Run"}</b>${d && !board ? `${h(revB)}${B ? ` · ${h(briefName(optionName(B), site))}` : ""}` : h(ran || "not recorded")}${board ? "" : `<br><span class="muted">printed ${h(printed)}</span>`}</div>
+      ${board ? "" : `<div><b>Fingerprint</b><span class="mono">${h(st.stamp)}</span><br><span class="muted">engine ${h(L.run.engine_version)}</span></div>`}
     </div>`;
   // the first page: the answers with the money drawn beside them, and the outright-against-proposed drawing where the
   // figures module gives one
@@ -554,13 +575,15 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   const unvLine = unv.length ? `<p class="unv-line"><span class="unv">UNVERIFIED</span>${unv.length === 1 ? "1 rule in this memo is" : `${unv.length} rules in this memo are`} not yet checked against ${unv.length === 1 ? "its" : "their"} source (marked UNVERIFIED in the ledger): ${h(unv.map(r => `${ref(r.rule_id)} ${fewWords(r.title)}`).join("; "))}.</p>` : "";
   // the front sheet, shaped as an ask (25 Nov 2026): the first thing on page one, after the title block
   const fs = frontOf(run);
+  // the decision first, as on screen; each answer with its mark (26 Nov 2026)
+  const askMark = v => `<span class="st st-${h(v.status || "na")}">${h(cap(String(v.verdict || "")))}</span>`;
   const askPaper = `<section class="sec ask"><h2>The ask</h2><table class="kv ask"><tbody>
+      <tr><th scope="row">The decision wanted</th><td>${fs.decision ? `<b>${h(fs.decision)}</b>` : '<span class="muted">This memo states no decision.</span>'}</td></tr>
       <tr><th scope="row">Who is housed</th><td>${h(fs.housed)}</td></tr>
       <tr><th scope="row">Who operates</th><td>${h(fs.operator)}</td></tr>
       <tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>
       <tr><th scope="row">The amount</th><td>${h(amountWords(fs.money))}</td></tr>
-      <tr><th scope="row">The decision wanted</th><td>${fs.decision ? h(fs.decision) : '<span class="muted">not stated</span>'}</td></tr>
-      <tr><th scope="row">The answers</th><td>${fs.verdicts.map(v => `${h(v.label)}: <b>${h(cap(String(v.verdict || "")))}</b>`).join(" · ")}</td></tr>
+      <tr><th scope="row">The answers</th><td>${fs.verdicts.map(v => `${h(v.label)}: ${askMark(v)}`).join(" · ")}</td></tr>
       ${fs.open_items.length ? `<tr><th scope="row">The top ${fs.open_items.length} of ${fs.open_total} open items</th><td>${fs.open_items.map((u, i) => `${i + 1}. ${h(u.title)} ${mark(u.status)}`).join("<br>")}</td></tr>` : ""}
     </tbody></table></section>`;
   const words = s.words ? `<section class="sec words"><h2><span class="no">${s.words}</span> Words in this memo</h2><dl>${terms.map(([t, w]) => `<div><dt>${h(t)}</dt><dd>${h(w)}</dd></div>`).join("")}</dl></section>` : "";
@@ -591,19 +614,22 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         <thead><tr><th>Ref</th><th>Item</th><th>Status</th><th>Who resolves it</th></tr></thead>
         <tbody>${top5.map(u => `<tr><td>${refCell(u.rule_id)}</td><td><b>${h(u.title)}</b></td><td>${mark(u.status)}</td><td>${h(u.action || "—")}</td></tr>`).join("")}</tbody></table>${unsure.length > top5.length ? `<p class="note">${unsure.length - top5.length} more in the full memo, each with who resolves it.</p>` : ""}`
       : `<p>Nothing is open: every rule that applies is settled for this option.</p>`;
+    // the decision is the largest line after the address, above the title block (26 Nov 2026, the critique: the revision
+    // and the rules date were set larger than it, and a blank one printed "Not stated by the development manager.")
     return `${head}
     <h1>${h(address)}</h1>
     <p class="sub">First Read board memo · ${h(revA)} · rules as of ${h(asOf)} · printed ${h(printed)}</p>
+    <section class="board-decision"><h2>The decision wanted</h2>
+      ${decisionText ? `<p class="decision">${h(decisionText)}</p>` : '<p class="decision decision-blank"><span class="decision-rule"></span><span class="muted">To be set by the board: this memo states no decision.</span></p>'}</section>
     ${titleBlock}
-    <section class="sec ask board-ask"><h2>The decision wanted</h2>
-      <p class="decision">${decisionText ? h(decisionText) : '<span class="muted">Not stated by the development manager.</span>'}</p>
+    <section class="sec ask board-ask"><h2>The ask</h2>
       <table class="kv ask"><tbody>
         <tr><th scope="row">Who is housed</th><td>${h(fs.housed)}</td></tr>
         <tr><th scope="row">Who operates</th><td>${h(fs.operator)}</td></tr>
         <tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>
         <tr><th scope="row">The amount</th><td>${h(amountWords(fs.money))}</td></tr>
       </tbody></table></section>
-    <section class="sec"><h2><span class="no">1</span> The four answers</h2>${answers}${unvLine}${stackP1 ? `<div class="p1-figs">${stackP1}</div>` : ""}</section>
+    <section class="sec"><h2><span class="no">1</span> The answers</h2>${answers}${unvLine.replace("marked UNVERIFIED in the ledger", "marked in the full memo")}${stackP1 ? `<div class="p1-figs">${stackP1}</div>` : ""}</section>
     <section class="sec"><h2><span class="no">2</span> ${top5.length ? `The top ${top5.length} of ${unsure.length} open items` : "Open items"}</h2>${openTop}</section>
     <section class="sec"><h2><span class="no">3</span> Sources for these pages</h2>${boardSrc}
       <p class="note"><b>A feasibility screen, not legal, planning or funding advice; an independent student tool, not affiliated with BC Housing, the Province, CMHC or the City of Vancouver.</b> The full memo, ${h(revA)}, has the clauses, the drawings, every rule with its numbers and source, the money line by line and how to reproduce it.</p></section>

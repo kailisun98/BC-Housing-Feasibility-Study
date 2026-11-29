@@ -73,7 +73,10 @@ def cmd_run(a: argparse.Namespace) -> int:
     # the answers as the memo words them (23 Nov 2026: "by rezoning: no" printed for options that proposed none, and
     # "money: likely" for the key the memo words otherwise)
     from .checks import proposes_rezoning
-    bz = s["answers"]["allowed"]["by_rezoning"]["verdict"] if (proposes_rezoning(option) or s["answers"]["allowed"]["by_rezoning"]["verdict"] == "not needed") else "none proposed"
+    tested_as = (ledger["run"].get("zoning") or {}).get("district")     # a district tested in place of the zoning in force
+    bz = (s["answers"]["allowed"]["by_rezoning"]["verdict"] if (proposes_rezoning(option) or tested_as or s["answers"]["allowed"]["by_rezoning"]["verdict"] == "not needed") else "none proposed")
+    if tested_as:
+        bz += f" (read against {tested_as}, tested, not in force)"
     print(f"allowed outright: {s['answers']['allowed']['outright']['verdict']} · by rezoning: {bz} · funders: {s['answers']['funded']['verdict']}"
           + (f" · money: {proforma.VERDICT_WORDS.get(pf['verdict']['word'], pf['verdict']['word']).lower()}" if pf.get("available") else ""))
     print("counts: " + ", ".join(f"{k} {v}" for k, v in s["counts"].items() if v))
@@ -215,6 +218,53 @@ def cmd_lookup(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_assemble(a: argparse.Namespace) -> int:
+    """One site file from several adjoining lots' site files (each found by its address first). Prints the site
+    JSON, or writes it with --out; lots that do not share a lot line are refused with the reason."""
+    from . import assembly
+    missing = [p for p in a.sites if not Path(p).is_file()]
+    if missing:
+        print("REFUSED: no such site file: " + ", ".join(missing) + ". Find each lot by its address first (python -m ffm lookup … --out …).", file=sys.stderr)
+        return 2
+    sites = [engine.load_json(p) for p in a.sites]
+    try:
+        site = assembly.assemble_sites(sites)
+    except ValueError as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 2
+    if a.test_district:
+        site["tested_district"] = a.test_district
+    if a.out:
+        stem = Path(a.out).stem
+        if stem:
+            site["id"] = stem
+        Path(a.out).write_text(json.dumps(site, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        asm = site["assembly"]
+        print(f"wrote {a.out}: {len(asm['lots'])} lots, {site['site_area_m2']} m², {site['frontage_m']} × {site['depth_m']} m, "
+              + (site["zoning_district"] or "districts " + ", ".join(sorted({str(d) for d in asm["districts"]})) + " (none used: choose one to test)"))
+    else:
+        print(json.dumps(site, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_package(a: argparse.Namespace) -> int:
+    """Write package.json for an existing run folder: the one file the next person (an architect, the Revit script)
+    opens. Who hands it over is said on the command line and never assumed."""
+    from . import package
+    out = Path(a.out)
+    read = lambda name: engine.load_json(out / name) if (out / name).exists() else None  # noqa: E731
+    ledger = read("ledger.json")
+    if ledger is None:
+        print(f"No ledger.json in {out}: run the rules first.", file=sys.stderr)
+        return 2
+    made = {"by": a.by, "role": a.role, "to": a.to, "on": a.on or date.today().isoformat(), "revision": a.revision, "note": a.note}
+    pkg = package.build(ledger, read("massing.json"), read("layout.json"), read("proforma.json"), made)
+    path = package.write(pkg, out)
+    print(f"wrote {path}: {len(pkg['schedule'])} schedule rows, {len(pkg['blocks'])} blocks, {len(pkg['guidelines']['rows'])} guideline rows, "
+          f"stamp {pkg['run']['stamp']}")
+    return 0
+
+
 def cmd_suggest(a: argparse.Namespace) -> int:
     """Derive an option from a site and the chosen programs, with the rule behind every figure."""
     from . import suggest
@@ -352,6 +402,22 @@ def main(argv: list[str] | None = None) -> int:
     lk.add_argument("--accept-nearest", action="store_true",
                     help="write the file even when the civic number typed is not in the City's list and the nearest parcel was taken instead")
     lk.set_defaults(fn=cmd_lookup)
+
+    asm = sub.add_parser("assemble", help="merge adjoining lots' site files into one site (an assembly); lots that do not touch are refused")
+    asm.add_argument("sites", nargs="+", help="two or more site JSON files, the front lot first")
+    asm.add_argument("--test-district", dest="test_district", help="a district in the rules to test across the assembly, e.g. RM-4")
+    asm.add_argument("--out", help="write the site JSON here instead of printing it")
+    asm.set_defaults(fn=cmd_assemble)
+
+    pk = sub.add_parser("package", help="write package.json for a run folder: the file an architect or the Revit script opens")
+    pk.add_argument("--out", required=True, help="the run folder (it holds ledger.json)")
+    pk.add_argument("--by", help="who hands the run over")
+    pk.add_argument("--role", help="their role: developer, architect, homeowner, city_planner, cohousing")
+    pk.add_argument("--to", help="who it is for")
+    pk.add_argument("--on", help="the date handed over (YYYY-MM-DD); default today")
+    pk.add_argument("--revision", help="e.g. R1")
+    pk.add_argument("--note")
+    pk.set_defaults(fn=cmd_package)
 
     sg = sub.add_parser("suggest", help="derive an option from a site and the chosen programs, every figure citing its rule")
     sg.add_argument("--site", required=True)

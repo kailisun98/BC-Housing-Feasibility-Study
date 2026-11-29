@@ -10,13 +10,13 @@
 
 | | |
 |---|---|
-| Who is housed | 105 homes, independent rental (social housing); 70 of the 105 fit the first plans |
+| The decision wanted | This memo states no decision. |
+| Who is housed | 105 homes, independent rental (social housing); the first plans place 70 of the 105, and the money counts those 70 |
 | Who operates | Not named |
-| Which program | BC Builds, the Community Housing Fund. Whether it passes this screen's eligibility checks for BC Builds and the Community Housing Fund is not yet confirmed |
-| The amount | Capital cost $54.1M. Asked: nothing from a program. Still to find: $37.8M (70% of the cost). |
-| The decision wanted | not stated |
+| Which program | BC Builds, the Community Housing Fund |
+| The amount | Capital cost $54.1M. Asked: none named yet. Still to find: $37.8M (70% of the cost). |
 | Already decided | Council approved the rezoning (CD-1 under the Interim Rezoning Policy for Social Housing) on 25 Jul 2024. |
-| The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: approved · The funders' criteria: Whether it passes this screen's eligibility checks for BC Builds and the Community Housing Fund is not yet confirmed · The money: Needs more sources |
+| The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: approved · The funders' criteria: Not yet confirmed · The money: Needs more sources |
 | The top 3 of 6 open items | 1. Yards not checked: no RM-1 yard rule in the rules (uncertain). 2. Heritage register and designation (uncertain). 3. BC Builds: eligibility and below-market requirement (uncertain). |
 
 ## 1. Is it allowed?

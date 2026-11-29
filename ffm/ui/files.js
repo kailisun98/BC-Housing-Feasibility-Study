@@ -127,6 +127,9 @@ export async function selectOption(id) {
     state.option = await api(`/api/options/${encodeURIComponent(id)}`);
     state.optionDirty = false;
   }
+  // the option as its file holds it, to tell the manager's answers (carried into any option derived next) from edits a
+  // derivation would lose (guide.js useSuggestionNow; 26 Nov 2026, a manager's session)
+  state.optionAsSaved = id === "__new__" ? null : JSON.stringify(state.option);
   renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange);
   $("#option-dirty").hidden = !state.optionDirty;
   refreshSummary("option");
@@ -201,6 +204,7 @@ export async function saveNow(kind, given = null) {
     } else {
       state.optionDirty = false; $("#option-dirty").hidden = true;
       state.optionId = clean;
+      state.optionAsSaved = JSON.stringify(state.option);
       const sid = state.siteId || (state.site && state.site.id) || "";
       state.options = sid ? await api(`/api/options?site=${encodeURIComponent(sid)}`) : [];
       fillSelect($("#option-select"), state.options.map(o => ({ value: o.id, label: o.name })), clean, "New option…");

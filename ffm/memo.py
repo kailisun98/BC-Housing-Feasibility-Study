@@ -132,6 +132,22 @@ def layout_open_items(lay: dict | None) -> list[dict]:
 
 OPEN_RANK = {"fail": 0, "uncertain": 1, "conditional": 2}
 TIER_WORDS = {"market": "at market rent", "rgi": "rent geared to income", "deep_subsidy": "deep subsidy"}
+def _placeholders_left(signed: dict, sep: str) -> str:
+    """After "signed by …": how many of the figures signed were left as the screen's placeholders (26 Nov 2026; the page
+    records `figures` and `placeholders` in the signature, operator.js figureTally)."""
+    try:
+        n = int(signed.get("placeholders") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if n <= 0:
+        return ""
+    total = signed.get("figures") or n
+    return f"{sep}{n} of the {total}{' figures' if sep.strip() == ';' else ''} left as the screen's placeholders"
+
+
+# answer 2's verdict in a cell or a mark (twin of FUNDED_WORD in ffm/ui/memo/answers.js)
+FUNDED_WORD = {"yes": "Passes the screen", "yes, with conditions": "Passes the screen, with conditions", "no": "Does not pass the screen",
+               "not yet confirmed": "Not yet confirmed", "not assessed": "Not assessed"}
 
 
 def _cad(x) -> str:
@@ -174,17 +190,21 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
         housed += ": " + ", ".join(f"{int(tiers[k])} {w}" for k, w in TIER_WORDS.items() if tiers.get(k))
     lay = layout or {}
     if homes and lay.get("units_total") and lay.get("units_placed") is not None and lay["units_placed"] < lay["units_total"]:
-        housed += f"; {lay['units_placed']} of the {lay['units_total']} fit the first plans"
+        # and why it matters (26 Nov 2026: "70 of the 105 fit the first plans" reached the board unexplained)
+        placed = ((proforma or {}).get("inputs") or {}).get("homes_basis") == "placed"
+        housed += (f"; the first plans place {lay['units_placed']} of the {lay['units_total']}"
+                   + (f", and the money counts those {lay['units_placed']}" if placed else ""))
     signed = (opt.get("operations") or {}).get("signed") if isinstance((opt.get("operations") or {}).get("signed"), dict) else None
     op = operator_of(opt)
-    operator = (op or "Not named") + ("; the operating figures are signed by " + signed["by"] if signed and signed.get("by")
+    operator = (op or "Not named") + ("; the operating figures are signed by " + signed["by"] + _placeholders_left(signed, ", ")
+                                      if signed and signed.get("by")
                                       else "; the operating figures are not signed by an operator" if op else "")
     targets = opt.get("target_programs") or []
     res = ledger.get("results") or []
     named = [program_name(r) for r in res if r.get("layer") == "E" and r["rule_id"] in targets]
     fd = ans.get("funded") or {}
     if named:
-        programs = ", ".join(named) + (f". {fd['words']}" if fd.get("words") else "")
+        programs = ", ".join(named)   # whether the option meets them is the answers row's (26 Nov 2026)
     else:
         doors = [m["program"] for m in fd.get("matches") or [] if not m.get("ended") and not m.get("if")]
         programs = ("None targeted; written for this kind of housing and not tested: " + ", ".join(doors)) if doors else "None targeted"
@@ -202,7 +222,8 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     routes = (ans.get("allowed") or {}).get("routes") or {}
     verdicts = [{"label": v["label"], "verdict": v["verdict"]} for v in routes.values()] or [
         {"label": "Outright", "verdict": ans["allowed"]["outright"]["verdict"]}, {"label": "By rezoning", "verdict": ans["allowed"]["by_rezoning"]["verdict"]}]
-    verdicts.append({"label": "The funders' criteria", "verdict": fd.get("words") or fd.get("verdict")})
+    # answer 2's short word, as the page's fundedWord gives it (26 Nov 2026: the engine's long sentence stood here)
+    verdicts.append({"label": "The funders' criteria", "verdict": FUNDED_WORD.get(fd.get("verdict"), fd.get("verdict"))})
     if money:
         from .proforma import VERDICT_WORDS
         verdicts.append({"label": "The money", "verdict": VERDICT_WORDS.get(money["verdict"], money["verdict"])})
@@ -223,15 +244,16 @@ def front_markdown(fs: dict) -> list[str]:
     """The front sheet for memo.md: a table a board reads first."""
     m = fs["money"]
     if m:
-        ask = "; ".join(f"{a['label']}, {_cad(a['value'])} ({a['status']})" for a in m["asked"]) or "nothing from a program"
+        ask = "; ".join(f"{a['label']}, {_cad(a['value'])} ({a['status']})" for a in m["asked"]) or "none named yet"
         amount = (f"Capital cost {_cad(m['capital'])}. Asked: {ask}. "
                   + (f"Still to find: {_cad(m['to_find'])} ({m['share'] * 100:.0f}% of the cost)." if m.get("to_find") else
                      f"The sources counted cover it, {_cad(m['surplus'])} to spare." if m.get("surplus") else "The sources counted cover it."))
     else:
         amount = "Not computed."
     L = ["## The ask", "", "| | |", "|---|---|",
+         f"| The decision wanted | {('**' + fs['decision'] + '**') if fs['decision'] else 'This memo states no decision.'} |",
          f"| Who is housed | {fs['housed']} |", f"| Who operates | {fs['operator']} |", f"| Which program | {fs['programs']} |",
-         f"| The amount | {amount} |", f"| The decision wanted | {fs['decision'] or 'not stated'} |",
+         f"| The amount | {amount} |",
          *([f"| Already decided | {'. '.join(fs['decided'])}. |"] if fs.get("decided") else []),
          "| The answers | " + " · ".join(f"{v['label']}: {v['verdict']}" for v in fs["verdicts"]) + " |"]
     if fs["open_items"]:
@@ -269,7 +291,8 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
     # whose the operating figures are (24 Nov 2026): signed by the operator, or not seen by one
     signed = ((opt.get("operations") or {}).get("signed") or {}) if isinstance((opt.get("operations") or {}).get("signed"), dict) else {}
     if signed.get("by"):
-        L.append(f"**Operating figures:** signed by {signed['by']}" + (f" of {signed['org']}" if signed.get("org") else "") + (f", {signed['on']}" if signed.get("on") else "") + "  ")
+        L.append(f"**Operating figures:** signed by {signed['by']}" + (f" of {signed['org']}" if signed.get("org") else "") + (f", {signed['on']}" if signed.get("on") else "")
+                 + _placeholders_left(signed, "; ") + "  ")
     elif opt.get("operations") or opt.get("operator"):
         L.append("**Operating figures:** not yet signed by an operator  ")
     L.append(f"**Rules as of:** {run['as_of']} · **version stamp:** `{run['stamp']['stamp']}` · engine {run['engine_version']}  ")

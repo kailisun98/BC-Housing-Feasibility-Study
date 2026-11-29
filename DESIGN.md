@@ -181,20 +181,20 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.panel}"
     typography: "{typography.body}"
-    rounded: "{rounded.button}"
-    padding: "6px 12px"
+    rounded: "{rounded.button-pill}"
+    padding: "6px 14px"
   button-secondary:
     backgroundColor: "{colors.group}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.button}"
-    padding: "6px 12px"
+    rounded: "{rounded.button-pill}"
+    padding: "6px 14px"
   button-quiet:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.button}"
-    padding: "6px 12px"
+    rounded: "{rounded.button-pill}"
+    padding: "6px 14px"
   status-pill:
     backgroundColor: "{colors.status-busy}"
     textColor: "{colors.uncertain-text}"
@@ -352,7 +352,11 @@ The drawings' tones, fixed in both themes because the paper is always white:
 
 ### Named Rules
 **The Marked Word Rule.** A status is a printed word with a coloured mark before it. The colour
-never appears without the word, and the word never appears without its mark.
+never appears without the word, and the word never appears without its mark. Where the word is the finding's own
+("Yes, with conditions", "Applied for", "Missing", "Conditional approval"), it takes the status's mark without the
+pill's wash (`marked(status, words)` in util.js, `.mw`): the ask's answers, answer 1's routes, a capital source's
+status, an operator's check, a district's uses. (26 Nov 2026: those five printed coloured words with no mark.) Still to
+find is Conditional, not Fail: a gap is pending money, not a failed check.
 
 **The Pending Amber Rule.** Amber means not yet settled: a loading engine, an unsaved edit, an
 unsure answer, an uncertain finding, a benchmark still under negotiation. It is never a highlight,
@@ -540,8 +544,9 @@ and a revision cloud is a 1px dashed ink outline at a 7px radius around the word
 
 ### Buttons
 Dark and plain; they say what they do.
-- **Shape:** 5px radius, 30px minimum height, 13px weight 500, 6px by 12px padding; small variant
-  26px high at 12px.
+- **Shape:** a pill (999px radius), 30px minimum height, 13px weight 500, 6px by 14px padding; small variant
+  26px high at 12px. (Pills since 1 Nov 2026 in the build; this record said 5px until the 26 Nov critique found the two
+  apart, and Kai chose the pill as the record. The 5px `button` radius stays in the scale for nothing that ships now.)
 - **Primary:** Ink fill, Panel text. One per screen: the stage card's Continue or Run the rules (the
   architect's Run the rules in the top bar is signal blue); Download PDF in the memo's title block; the walkthrough's Next and
   Take the walkthrough; on the home page, the two "Run the real case with a walkthrough" buttons,
@@ -743,10 +748,16 @@ above for every layout but the Reader's, and retires the Summary | Detailed | 3D
   sheet, never shrunk below it (two to a row drew their 9px labels at 6.9px); Inputs and sources with the sources
   beside the inputs and the fingerprint from 1240px; Side by side's columns within a 1,120px measure; the operator's
   desk in two columns from 1100px, the signing on the right in the first screen. No 920px caps, no 460px figure column.
-- **Issue in the top bar**, beside the Revision it numbers: an outline pill on the ink bar as Run again is, "Mark issued
-  to the architect / the manager"; a draft wears a 6px Amber dot; where it cannot issue (out of date, a run under way,
+- **Issue in the top bar**, beside the Revision it numbers: an outline pill on the ink bar as Run again is, "Issue to
+  the architect… / the manager…"; a draft wears a 6px Amber dot; where it cannot issue (out of date, a run under way,
   the web build) it stays reachable, dashed, and a press says why, with Run the rules again where that is the answer.
-  Its form drops under it as the name form does; its foot offers "To send it: Download PDF · Copy the link".
+  Its form drops under it as the name form does, and opens on what it is not: "First Read sends nothing. To send R2:
+  Download PDF or Copy the link, and email it", then records it ("Record R2 as issued", an Ink primary: the forms that
+  drop from the bar are paper, not chrome). Below 760px both forms hang from the bar with 16px gutters. (26 Nov 2026,
+  the fourth panel: "Mark issued" read as the send itself.)
+- **Run again on a memo opened** names the date only where a rule the memo read has another version by then
+  (`rulesChangedBy`); otherwise it is dashed and muted, and the title block says "no rule this memo read has changed by
+  then".
 - **Stop 02 shows the decision first.** For is one sentence that opens ("Independent rental · tested against BC
   Housing Community Housing Fund and BC Builds  Change"); Start from in one order (Funder-ready, Outright, Benchmark) with
   the lot's line under it; The building leads with its type, then the four figures and the section; the questions the
@@ -754,10 +765,30 @@ above for every layout but the Reader's, and retires the Summary | Detailed | 3D
   before any option is reference: beside the card from 1600px (open, sticky), folded under it below. Route row 02 names
   the suggestion ("Suggested: Funder-ready · 6 storeys · 98 homes") or what Continue waits for, in Uncertain Text.
 
+### The ask leads with the decision (26 Nov 2026, the critique of the screens built after 24 Nov)
+- **On screen.** The front sheet's first line is the decision wanted, at 20px 400 Ink under its key, as a verdict leads
+  an answer; the rows follow (who is housed, who operates, the programs by name only, the amount, what is decided,
+  the answers with their marks, the top open items). Blank, the manager types it there, in a field of two lines, the
+  one place it is asked ("Keep it": kept in the option for the next run and in this browser, printed on the board PDF,
+  the memo not marked out of date; Change reopens it); anyone else reads "This memo states no decision." in Muted, never
+  whose fault it is. The Board PDF's prompt sends the manager to that field, or prints a blank line.
+- **The board PDF.** The decision is the largest line after the address (15pt), above the title block; the board's title
+  block drops the fingerprint and the engine (the full memo keeps them) and sets the revision and the date at 10.5pt.
+  Blank: a ruled line to write on, "To be set by the board: this memo states no decision." It speaks to the board: money
+  in $M, the next step as what staff are doing ("Staff are looking for the $37.8M still to find …"), no numbered answers
+  or screen tabs named. Only the manager is asked for the decision; the other layouts download the memo as it stands.
+- **One state, every tab.** An approved rezoning settles the outright limits in Clauses ("settled by the rezoning Council
+  approved") and in answer 1 (a neutral "Rezoned" mark, not Fail); an option allowed outright needs no rezoning ("No
+  rezoning needed", the card washed by the outright answer); past the staff benchmark is "to be negotiated", never "a
+  limit", in the editor too. Every reference (A1…) links to its row in the ledger.
+- **The operator's signature** says how many of the figures signed are still the screen's placeholders, beside the
+  button before signing and after "signed by" everywhere it is printed; with no figure of their own there is nothing to
+  sign. The name is the browser's one name (the top bar's).
+
 ### Answer cards
 The signature component. The answers keep a 920px reading width (the architect's two columns from 1600px excepted),
 so a wash ends with its words instead of running the pane's width. A verdict is the screen's few words at 24px
-(answer 2: "Screen not yet confirmed."); where the engine says more, its sentence follows at reading size (26 Nov
+(answer 2: "Not yet confirmed."); where the engine says more, its sentence follows at reading size (26 Nov
 2026: the engine's 20-word sentence had been set as the verdict). On a first visit the manager opens on Summary;
 the architect and the reader on Detailed; a choice made is kept. A heading set as the site's key (a mono "01" then the question in 11px tracked
 caps), the verdict at 24px 400, light and large the way the site sets its headlines, with the operative

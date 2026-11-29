@@ -1285,6 +1285,172 @@ Issue button should also be more visible on top", laid out by a UX designer's br
   clear it), and one Esc handler (`wirePop`). Inputs and sources sit in `.inputs-grid`; Side by side's children take a
   1,120 px measure; the operator desk's signing (`.op-signing`) heads the right column.
 
+## The critique of the screens built after 24 Nov, and its five fixes (26 Nov 2026)
+
+`/impeccable critique` of the new screens (27/40; snapshot `.impeccable/critique/2026-11-26T07-12-37Z__ffm-ui-index-html.md`,
+untracked). Kai chose all five priority issues, the board's page first, pills as the button record. What a later
+session must know:
+- **`marked(status, words)`** (core/util.js, `.mw` in app.css): a finding's own word with its status's mark and no wash,
+  the Marked Word Rule for words that are not the six. Used by the ask's answers, `routesHtml`, `sourcesTable`
+  (`CONTRIBUTION_ST`: "to find" is conditional now), the operator's checks (`OP_STATUS`: missing is uncertain) and
+  stop 02's `lotTakes` uses (`USE_WORD`, a grid column `.lot-uses`).
+- **The ask leads with the decision** (memo/front.js `decisionHtml`, `.ask-head` / `.ask-wanted`; `wireFront` from
+  renderMemo): blank, the manager types it there (kept in the option, `keptDecision(run)`, not marked stale); others
+  read "This memo states no decision." `frontOf` verdicts carry `status`; the funders' row is `fundedWord`; "Which
+  program" is names only; "none named yet"; the homes line says the plans place N of M and the money counts those N.
+  Twins in memo.py (`front_sheet`, `front_markdown`, `FUNDED_WORD`); the committed runs' memos were regenerated (only
+  the ask table changed). FUNDED_WORD's "Screen not yet confirmed" is "Not yet confirmed".
+- **Board PDF**: `.board-decision` (15pt) above the title block; the board's title block has no fingerprint cell (Run
+  spans two) and 10.5pt figures; blank: "This memo states no decision: the board sets it." `boardPdf` (main.js) asks
+  only the manager, and only where nothing is kept; checked at 2 pages either way through `/api/pdf`.
+- **Operator signature**: `figureTally(opt)` / `placeholderWords(sg)` (memo/operator.js); `#op-tally` and `.op-attest`
+  above Sign; no own figure, no signature; `signed` records `figures` and `placeholders`, printed after "signed by" on
+  the desk, the front sheet, paper (`signedWords`) and memo.md (`_placeholders_left`). The name is `myName()` /
+  `setIssueName` (now exported from issue.js); `ffm.operator.name` is only read as a fallback. Tour step 3 targets
+  `#op-checks-h`.
+- **Stop 02**: the saved option's fold leaves out storeys, height and floor area ("The option's other N figures");
+  Tenure, Site control and Teamed with a developer have `why`; `.ask-table.ask-two tbody th` is `auto` under 640px.
+- **Phone and resize**: `.form-actions` wraps; `.operator-desk h2` / `.area-schedule h2` wrap their sub-line; the area
+  schedule's scroller is a focusable region; the sources editor's cells carry `data-label` under 640px with 44px
+  fields; `.me-panel` hangs from the bar with 16px gutters under 520px; the block editor re-renders when the box
+  crosses 760px (`box._edResize`, a ResizeObserver). The brief fold's summary counts its rows.
+- DESIGN.md: buttons are pills (the record), "The ask leads with the decision", the Marked Word Rule's `marked`.
+
+## The second critique and the fourth panel, and their top fixes (26 Nov 2026)
+
+`docs/user-tests-2026-11-26/README.md` (AI role-plays: a UX designer with a development manager, and with an
+architect; never quote or credit them) has the findings, the table of what changed and what is left. What a later
+session must know:
+- **Board paper** (`paper.js`): `dollars` ($M on the board), `boardNext(pf)` replaces the manager's next step there,
+  `.decision-rule` for a blank decision, "The answers"; the rezoning row's note where the policy only supports it.
+- **The decision** (`memo/front.js`): `keptDecision` also reads `ffm.decisions` {optionId: text} (`storeDecision`) and puts
+  it back on the option; `editingDecision`, Change / Not now, a textarea (Ctrl+Enter keeps it); `boardPdf` (main.js)
+  no longer has its own field ("Type it in the ask" selects Answers and focuses `#ask-wanted-in`).
+- **Issue** (`issue.js`): opener "Issue to … …", `.issue-lead` first ("First Read sends nothing …"), "Record R2 as
+  issued" / "Record it as R4"; app.css: below 760px `.topbar .me-panel, .topbar .issue-pop` hang from the bar, and
+  their primary is Ink.
+- **Stop 02**: answers given on a saved option go into `guide.answers` too; `state.optionAsSaved` (files.js) and
+  `onlyCarriedEdits()` (guide.js) decide whether Continue or a switch must ask; `confirmSwitch` replaces `confirm()`;
+  a derived option keeps `decision_sought`. `siteOffer("front_street")` says when the lookup set a corner's front.
+- **Run again** (`runs.js` `rulesChangedBy(run, date)`, from `ledger.run.stamp.rule_versions` of the rules that apply):
+  the title block's `nextAsOfWords(run)` and the button say whether any changed; `.btn-again.is-quiet` otherwise.
+- **Approved rezonings and outright passes**: `engine.routes` gives rezoning "not needed" where outright passes and the
+  option's `approval_route` is not "rezoning"; answers.js `outrightOk` (no "By rezoning:" then, "Rezoned" pills under an
+  approved rezoning); clauses.js `approvedOf`; blocks.js `oversWords`. Committed runs regenerated (memo text, routes,
+  plans legend); fingerprints unchanged.
+- **References** (`memo/memo.js` `refTagOf(id, self)`): `a.ref.jump` to `#rule-<id>` (ledger.js rows); `wireJumps` marks
+  the row `.is-landed`.
+- Smaller: `.answers` and ledger rows have scroll margins; `html:has(#stage-card .stage-foot)` scroll padding; answer 4's
+  verdict and sentence split; "homes placed by the first plans, of N entered"; Side by side's `vword` is `marked`;
+  `.mw` glyphs carry empty alternative text; money placeholders "blank" where the help says what blank uses;
+  `layout.svg_plans` adds the drawn kinds to the legend (`BLOCK_LABEL["other"]`); `#op-sign` aria-disabled with
+  `#op-sign-msg` beside it. 494 tests.
+
+## Street frontages and the lane, set by the architect (26 Nov 2026)
+
+Kai: "allow architects to set multiple primary full street frontages and define lane location". The case was 183 E Georgia St
+(CD-1 (553), 36.5 × 40.2 m, E Georgia St in front, Main St on the right, a lane behind; none of the three needs a yard). Before,
+the second street took the side setback and the lane was whatever faced away from the front.
+- **The site** carries `lot_edges` {"left" | "right" | "rear" | "front" | "<lot edge number>": "street" | "lane" | "neighbour"}.
+  Sides are of the lot as fronted (after `front_face`), left and right as seen from the front street looking in. A side
+  covers every edge on it (`boundary.side_of`). An edge number (as `lot.corners` numbers them) wins over its side. The front
+  is always a street. Blank means as before.
+- **The engine.** `boundary.edge_roles(site)` returns {corners, roles per edge, sides, problems}, or None when nothing is
+  set. A bad value is a massing warning, never an exception. `yard_for(kind, role, sb)`: a street takes the front setback; the
+  lane takes `setbacks_m.lane`, else the rear one; otherwise the position's setback. `side_yards(sb, roles)` gives the yard
+  on each side. `inset(ring, sb, roles)` matches each ring edge to a lot edge (`_role_at`). `massing.build` records
+  `lot.edge_roles` / `lot.sides` and `envelope.yards_m` / `envelope.sides`, and lays the rectangle's envelope from the
+  per-side yards. `checks.lot_edge_roles`, `lane_behind_of` (the lot edges win over `context.lane_behind`), `kept_yards`
+  (a street held to the front minimum, the lane to the minimum of its side), `_short_yards` and `edges_words`.
+  `district_setbacks` and `_no_envelope` test the envelope on the per-side yards. `coverage.yards` says the edges.
+  `suggest._plate` follows. The code site plan has "Front yard, every street" and "Lane yard" rows and labels its
+  dimensions "street"/"lane". With no `lot_edges`, every output is as before (fingerprints and committed runs unchanged).
+- **The page.** Three rows in the architect's Site schedule, Lot group (`lot_edges.left/right/rear`, `EDGE_OPTIONS` in
+  fields.js), and "Lane setback (m)" (`setbacks_m.lane`, no `figure`, so the 21 figures are unchanged). FIG 01's yard
+  dimensions and caption (`yardWords(env)`, exported from figures/cards.js, also used by paper.js),
+  `envelopeLive`'s rectangle and Side by side's yards read them. `tests/test_lot_edges.py`; 509 tests.
+- Checked in the browser on 183 E Georgia St. With right = street, rear = lane, front 0 and lane 0, the plate box went from
+  30.7 × 30.5 m to 33.5 × 40.0 m, keeping 2.9 m only on the left neighbour. Not done: the controls are only in the Site
+  schedule, not in FIG 01's "Place the mass and choose the front" fold. The manager's "A lane behind the lot?" at 01 does
+  not show an architect's answer.
+- **The plans follow the lane** (same evening; Kai said yes to it). `layout.lane_side(massing)` is the lane's side in the
+  plate's own frame, from `lot.sides`, turned with a mass's `angle_deg`. `_lane_end(lane, across)` is where that is in
+  `_solve`'s frame: y0/y1 are the strips' outer faces, x0/x1 the strips' ends. With no lane set it reads as the rear,
+  and every layout is as before.
+  - **A lane along the corridor:** the core takes the lane's strip (`core_y`). In the corridor-across arrangement, a lane on
+    the lot's left puts the core on that frame's front strip.
+  - **A lane at an end of the corridor:** `lane_pull` moves the main core toward the exit stair at that end, only with
+    a stair at each end. `_solve_plate` tries a pull of 1.0, then 0.5, and keeps one only where it places as many homes
+    with exits no worse. The moved core zone carries `toward: "lane"`. The lobby goes to the street's other end
+    (`lobby_at`) and the amenity goes with it. The services are placed first, so the street's rooms do not fill the
+    lane's end.
+  - **The services:** `serv_prefer` and `place(..., at="lane")` work in either frame now. Point towers use their
+    lane-side strip. Walk-ups are unchanged (services behind the landing). Each ground-floor services zone carries
+    `lane` (whether it stands against the lane), which `_check` reads ("on the ground floor, against the lane").
+  - **The record:** `plate.lane` and one warning line say where the services and the core went.
+  - **Tests:** `tests/test_lot_edges.py` `LanePlans`; 513 tests.
+  - **Checked in the browser** on 183 E Georgia St: with the lane behind, the services are against it and the core is on
+    its side. Set to the left as a test, the plans put SV and the core at the left end and the entry and amenity at the
+    E Georgia end; exits pass and 35 homes are placed either way.
+  - **Not done:** ground-oriented homes and towers on a podium have not been checked with a side lane.
+
+## The generalist tool, first pieces (29 Nov 2026; the plan is `docs/generalist-plan.md`)
+
+Kai: First Read becomes the tool for five kinds of user (developer, architect, homeowner, city planner, cohousing
+planner), with the non-profit funding memo as one case of it. "First Read" stays the name of the whole tool; the
+subtitle and the case's own name are Kai's to decide and are unchanged. Built this day, WP0 to WP4, WP6 and WP9:
+- **Roles (WP0).** `ffm/ui/roles.js`: `ROLES` (label, the layout it opens in, `depth` per function, `built`,
+  `plain`, `no_funders`), `setRole`, `initRoles`, the "Who are you?" `<dialog id="role-dialog">` and `#role-btn` in the
+  top bar. The role is kept per browser (`ffm.role`, also `?role=`), sets `data-role` and `data-plain` on `<html>`, and
+  calls `setMode`. The question opens by itself only on a first visit with no `run`, `tour`, `demo`, `mode`, `site`,
+  `option` or `tab` in the link. Planner and cohousing are `built: false`: the dialog says "Drawn, not built yet" and
+  opens the nearest layout. A `plain` role (homeowner) reads the six statuses in plain words through `pill`
+  (`core/util.js` `PLAIN_STATUS_WORD`; the status's own word stays in the title). The homeowner flow itself (WP5) is
+  not built: the page is the manager's with plain status words.
+- **The package (WP1).** `ffm/package.py`: `build(ledger, massing, layout, proforma, made)` gives
+  `first-read.package/1`: who hands it over, the run's stamp, the site and option, the lot, the envelope and masses,
+  `guidelines`, `schedule` (the layout's program, each row with an id P01…), `blocks` (every zone with its row's id),
+  `placed` (asked against drawn per row), the answers and open items. `check`, `inputs`, `write`.
+  `python -m ffm package --out <run folder> --by … --to … --role … --revision …`; `POST /api/package`; in the browser
+  `engine.pack`. The page has no "open a package" button yet: the architect opens the run as before.
+- **A tested district (WP2).** `site.tested_district` (a district in the rules; a CD-1 or the district in force is
+  ignored: `rules_loader.tested_district`). `district_of` returns it; `in_force_district_of` is the old meaning.
+  `Rule.applies_to_site` matches layer A against the tested district and every other layer against the zoning in
+  force. `engine.evaluate` marks each of the tested schedule's results ("Read against RM-4, a district tested here;
+  the lot is zoned RM-1"), turns a pass into conditional, and records `run.zoning` {basis, district, in_force}.
+  `summarise`: outright reads "not assessed" (the lot as zoned was not read), by rezoning is the verdict of the policy
+  rules and the tested schedule together, and `coverage.tested_district` is an open item for a rezoning planner. With
+  no tested district every output is as before. The page: "Zoning the run reads" on the site card
+  (`route-stage.js` `lotsAndZoning`, `testableDistricts`; `guide.js` `guideTestDistrict`) and a row in the Site
+  schedule. The page's `districtOf` is still the zoning in force.
+- **Lot assembly (WP3).** `ffm/assembly.py`: `merge_rings` (corners within 0.3 m are one point, a corner on a
+  neighbour's line splits it and is moved onto it, lots adjoin on 1.0 m or more of shared line; a lot across a lane or
+  meeting at a corner is refused with the reason), `merge_lonlat`, `assemble_sites` (the merged parcel, its area and
+  equivalent rectangle, the first lot's context moved into the merged lot's frame, `site.assembly` {lots, shared,
+  districts, one_district}; an assembled site passed in is taken as its lots, so a third lot joins two). Lots in
+  different districts give `zoning_district` None. The engine adds `coverage.assembly` and, with no tested district,
+  `coverage.assembly_districts`. `python -m ffm assemble a.json b.json [--test-district RM-4] --out …`;
+  `POST /api/assemble`; `engine.assemble`; on the page "Add an adjoining lot" on the site card (`guideAdjoin`).
+  Checked on the City's parcels: 3536 and 3530 W 13th Ave merge to 747.8 m² (373.9 + 373.9), and 3535 W 14th Ave is
+  refused, 6.1 m away across the lane.
+- **District guidelines (WP4, the table).** `package.guidelines(ledger)`: one row per figure the schedule sets (use,
+  FSR, height, each yard) with the limit, the option's figure, the status, the clause and the document. Sent with every
+  run (`run.guidelines`; `pages.py` writes `guidelines.json` beside each published run) and drawn at the head of the
+  Clauses tab by `memo/guidelines.js`. Not built: the site section as its own sheet, and fire distances (they wait on
+  the Vancouver Building By-law's spatial separation tables, which Kai saves by hand).
+- **No public funding (WP6).** `option.public_funding` false: answer 2 reads "Not sought", no layer E result is an
+  open item, the programs stay in the ledger (`funded.not_sought`). A role with `no_funders` sets it on an option that
+  has not answered, at Run (`runs.js`). The Option schedule has the row.
+- **A package in Revit (WP9, parts 2 and 3).** `revit/first_read_package_pyrevit.py` (set `FIRST_READ_PACKAGE`; the
+  same three ways to run as the massing script): the lot as a flat toposolid with lot and envelope lines, one Mass
+  DirectShape per block with the block's id in Mark and "P02 | Two-bedroom | asked 318.4 m2 in all" in Comments, a
+  Mass schedule grouped by Comments, and `first_read_package_result.json` with asked against built per row. Run
+  headless in Revit 2026 from the office template on 29 Nov: site, blocks and schedule all "ok", 42 blocks. The .rvt
+  has not been opened and looked at; the script does not strip the template's links as the massing script does. Not
+  built: elevations, each lot of an assembly as its own property line, asked area as a schedule column (needs a shared
+  parameter), anything written back from Revit.
+- `tests/test_generalist.py`; 540 tests. Nothing committed.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

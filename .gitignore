@@ -9,6 +9,7 @@ outputs/**/*.rvt
 outputs/**/*.0001.rvt
 *.rvt.lock
 outputs/**/ffm_revit_result.json
+outputs/**/first_read_package_result.json
 outputs/**/ffm_sheet.png
 outputs/**/ffm_sheet.pdf
 # documents saved by hand for the proposer to read (district schedules, surveys): read locally, never committed

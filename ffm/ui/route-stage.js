@@ -11,7 +11,7 @@
 
 import { briefEditor, wireBriefEditor } from "./brief.js";
 import {
-  $, $$, cap, fmtNum, getPath, h, keyWords, pill, scrollBehavior, setPath, setStatus, toast, todayISO
+  $, $$, cap, fmtNum, getPath, h, keyWords, marked, pill, scrollBehavior, setPath, setStatus, toast, todayISO
 } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { loadScript } from "./core/engine.js";
@@ -30,7 +30,7 @@ import { dateWords, placeRunTools, renderMemo } from "./memo/memo.js";
 import { money } from "./memo/answers.js";
 import { tok } from "./figures/common.js";
 import {
-  DERIVES, fallsShort, guideLookup, guideReadSite, guideSuggest, guideUseSite, suggestionName, suggestionWord, useSuggestion
+  DERIVES, fallsShort, guideAdjoin, guideLookup, guideReadSite, guideTestDistrict, guideSuggest, guideUseSite, onlyCarriedEdits, suggestionName, suggestionWord, useSuggestion
 } from "./guide.js";
 import { showInputs } from "./modes.js";
 
@@ -409,7 +409,7 @@ function cardSite() {
     const runs = byRev((state.runs || []).filter(r => r.run_id.startsWith((state.siteId || site.id || "") + "/")));
     // each memo named by its revision and its option, never a bare "R1 R2 R3" (24 Nov 2026)
     const memos = runs.length ? `<p class="stage-memos"><span class="cont">This site has ${runs.length} memo${runs.length === 1 ? "" : "s"}:</span> ${runs.map(r => `<button type="button" class="linkish" data-open-run="${h(r.run_id)}">${h(runName(r))}</button>`).join("<span class=\"cont\"> · </span>")}</p>` : "";
-    const body = `${siteFacts(site)}${cd1Slot(site)}${memos}${askTable(1)}${saveSiteInline()}`;
+    const body = `${siteFacts(site)}${cd1Slot(site)}${lotsAndZoning(site)}${memos}${askTable(1)}${saveSiteInline()}`;
     const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-change-site">Change the site</button>${!state.siteId || state.siteDirty ? `<button type="button" class="btn btn-quiet btn-small" id="guide-keep-site" aria-expanded="${!!guide.saveOpen}" aria-controls="stage-save">Save site as…</button>` : ""}`;
     return stageCard(1, "What the open data could not tell", body, foot(quiet, `<button type="button" class="btn btn-primary" id="guide-next-1">Continue to the option →</button>`));
   }
@@ -489,6 +489,45 @@ function siteFacts(site) {
     </div>`;
 }
 
+/* The districts whose schedules the rules hold, by name: the ones a rezoning can be tested against. A CD-1 is its own
+   negotiated by-law and is never on the list (rules_loader.tested_district). */
+export function testableDistricts() {
+  const names = new Set();
+  for (const r of state.rules) {
+    if (r.check !== "district_outright_fsr" || (r.applies_to_cd1 || []).length) continue;
+    for (const d of r.applies_to_districts || []) if (d !== "*" && d.includes("-")) names.add(d);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/* More than one lot, and which district the run reads (29 Nov 2026): the lots of an assembly by address, a field that
+   adds an adjoining lot, and the choice between the zoning in force and a district tested in its place. */
+function lotsAndZoning(site) {
+  const asm = site.assembly && Array.isArray(site.assembly.lots) ? site.assembly : null;
+  const zoned = asm && !asm.one_district ? null : (site.zoning_district ? districtOf(site) : null);
+  const tested = site.tested_district || "";
+  const districts = testableDistricts().filter(d => d.toUpperCase() !== String(zoned || "").toUpperCase());
+  const lots = asm ? `<p class="lots-line"><b>An assembly of ${asm.lots.length} lots:</b> ${asm.lots.map(x => `${h(String(x.address || "a lot").replace(/,\s*Vancouver.*$/, ""))} <span class="cont">(${h(fmtNum(x.site_area_m2))} m²${x.zoning_district ? `, ${h(x.zoning_district)}` : ""})</span>`).join("; ")}. <span class="cont">Separate parcels until they are consolidated; the memo lists it as an open item.</span></p>` : "";
+  const mixed = asm && !asm.one_district && !tested ? `<p class="warn-text lots-warn">The lots are in different districts, so no one schedule covers them. Choose a district to test, or run each lot by itself.</p>` : "";
+  return `<div class="stage-lots" id="stage-lots">
+      ${lots}${mixed}
+      <div class="lots-row">
+        <label class="field lots-add"><span class="label">${asm ? "Add another adjoining lot" : "More than one lot? Add an adjoining lot"}</span>
+          <span class="lots-add-row"><input type="text" id="guide-adjoin" value="${h(guide.adjoin || "")}" placeholder="the next lot's address" autocomplete="off" aria-describedby="guide-adjoin-help"${guide.busy.adjoin ? " disabled" : ""}>
+          <button type="button" class="btn btn-small" id="guide-adjoin-go"${guide.busy.adjoin ? " disabled" : ""}>${guide.busy.adjoin ? "Merging…" : "Add the lot"}</button></span>
+          <span class="help${guide.adjoinError ? " warn-text" : ""}" id="guide-adjoin-help" role="${guide.adjoinError ? "alert" : "note"}">${guide.adjoinError ? h(guide.adjoinError) : "Only a lot that shares a lot line with the site is merged; one across a lane or a street is refused."}</span>
+        </label>
+        <label class="field lots-zoning"><span class="label">Zoning the run reads</span>
+          <select id="guide-tested" aria-describedby="guide-tested-help">
+            <option value=""${tested ? "" : " selected"}>${zoned ? `As zoned: ${h(zoned)}` : "As zoned"}</option>
+            ${districts.map(d => `<option value="${h(d)}"${d === tested ? " selected" : ""}>Test a rezoning to ${h(d)}</option>`).join("")}
+          </select>
+          <span class="help" id="guide-tested-help">${tested ? `${h(tested)} is tested, not in force: every pass against it is a condition on Council rezoning the lot.` : "Or test another district's schedule in its place. Only districts in the rules are listed; a CD-1 is negotiated, not chosen."}</span>
+        </label>
+      </div>
+    </div>`;
+}
+
 const mapSig = s => JSON.stringify(s ? [s.address, s.site_area_m2, s.parcel && s.parcel.polygon_lonlat && s.parcel.polygon_lonlat.length, s.lookup && s.lookup.center] : null);
 
 /* Save as… for the site, under the card: an id, Save, Cancel (no browser prompt). */
@@ -557,6 +596,16 @@ function typeOffer() {
 function siteOffer(k) {
   const a = ANSWERS[k];
   if (!a || a.on !== "site" || !state.site) return "";
+  // a corner's front the lookup set to the cross street (lookup.corner_yard_front, the shorter street side, Kai's 20 Nov
+  // rule) says so, and why, until the person chooses (26 Nov 2026, a manager's session: Windsor St stood preset for 998
+  // E 19th Ave with no word, and the front moves the homes the lot takes by about a third)
+  if (k === "front_street") {
+    const site = state.site, ff = site.front_face && site.front_face.street;
+    if (ff && site.front_street === ff && /A corner lot:/.test(String(site.notes || ""))) {
+      const other = cornerStreets(site).find(s => s && s !== ff);
+      return `<p class="help type-offer">Set by the lookup: <b>${h(ff)}</b>, the shorter street side, as a corner site's yards are read${other ? `, although the address is on ${h(other)}` : ""}. The front sets the yards, the envelope and so the homes the lot takes: confirm it with the City.${other ? ` <button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Use ${h(other)}</button>` : ""}</p>`;
+    }
+  }
   const s = (state.site.suggested || {})[k];
   if (!s) {
     const st = k === "in_transit_oriented_area" && (state.site.lookup || {}).nearest_station;
@@ -637,6 +686,10 @@ function takeAnswer(key, raw) {
     setStatus(`${said}; it travels with the option.`, "info");
   } else if (state.option) {
     setPath(state.option, key, v);
+    // kept with the guide too, so an option derived next (Start from) carries it (26 Nov 2026, a manager's session: two
+    // answers given on a saved option read Not sure again once Funder-ready was chosen)
+    guide.answers = guide.answers || {};
+    guide.answers[key] = v;
     onOptionChange(key);
     renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange);
     setStatus(`${said}.${stale()}`, fresh ? "busy" : "info");
@@ -772,7 +825,7 @@ function cardOption() {
   const ready = !!(o && !guide.busy.suggest) && !probs.length;
   const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-back-1">Back to the site</button>`;
   const blocked = probs.length ? `<p class="help warn-text stage-block" id="stage-block">Continue waits for ${probs.length === 1 ? "one figure" : `${probs.length} figures`}: ${h(probs.join("; "))}.</p>` : "";
-  const main = `${blocked}<button type="button" class="btn btn-primary" id="guide-next-2"${ready ? "" : " disabled"}${probs.length ? ' aria-describedby="stage-block"' : ""}>${guide.confirmUse ? "Replace the edited option →" : "Continue to the run →"}</button>`;
+  const main = `${blocked}<button type="button" class="btn btn-primary" id="guide-next-2"${ready ? "" : " disabled"}${probs.length ? ' aria-describedby="stage-block"' : ""}>${guide.confirmUse ? "Replace its figures, keep the answers →" : "Continue to the run →"}</button>`;
   const lot = [site.zoning_district, site.site_area_m2 ? `${fmtNum(site.site_area_m2)} m²` : "", site.frontage_m != null ? `${fmtNum(site.frontage_m)} × ${fmtNum(site.depth_m)} m` : ""].filter(Boolean).join(" · ");
   const context = `<p class="stage-context">${h(lot)}${districtWords(site)}</p>`;
   return stageCard(2, "What goes on it?", context + dl, foot(quiet, main)) + stageAside(R);
@@ -805,7 +858,9 @@ if (WIDE_STAGE && WIDE_STAGE.addEventListener) WIDE_STAGE.addEventListener("chan
 /* What the lot takes before any option (25 Nov 2026, both panels): the plate the yards leave, the building the schedule
    allows outright with the homes it holds, the provincial small-scale minimum beside it, and what the use table says of
    an apartment building, ground-oriented homes, a shelter and a clinic (suggest.lot_reading). */
-const USE_MARK = { pass: ["outright", "rm-applies"], conditional: ["conditional approval", "rm-needs"], uncertain: ["a question for the City", "rm-needs"], fail: ["not listed", "rm-not"] };
+// each use with its status's mark, in a column of its own (26 Nov 2026: outline tags of four widths left the kinds ragged,
+// and "conditional approval" wore the same tag as "a question for the City")
+const USE_WORD = { pass: "Outright", conditional: "Conditional approval", uncertain: "A question for the City", fail: "Not listed" };
 function lotTakes(lot) {
   const y = lot.yield || {}, p = lot.plate || {}, s = lot.ssmuh || {}, u = lot.uses;
   const sb = p.setbacks_m || {};
@@ -817,7 +872,7 @@ function lotTakes(lot) {
   const director = y.discretionary_fsr ? `<p class="dd-line">By the Director of Planning's discretion: <b>up to FSR ${h(y.discretionary_fsr)}</b> <span class="cont">· ${h(y.discretionary_clause || "the schedule")}; a discretionary approval with the permit, never assumed</span></p>` : "";
   const small = s.applies === true ? `<p class="dd-line">The provincial small-scale minimum: <b>${h(s.why.split(";")[0])}</b>${s.why.includes(";") ? ` <span class="cont">· ${h(s.why.split(";").slice(1).join(";").trim())}</span>` : ""}</p>`
     : s.applies === false ? `<p class="dd-line cont">The provincial small-scale minimum does not apply: ${h(s.why)}.</p>` : "";
-  const uses = u ? `<ul class="reading-list lot-uses">${u.kinds.map(k => { const [w, c] = USE_MARK[k.status] || ["", "rm-applies"]; return `<li><span class="rmark ${c}">${h(w)}</span> <span><b>${h(k.kind)}</b>: ${h(k.finding)}</span></li>`; }).join("")}</ul><p class="help">From the district's use table (${h(u.rule_id)}). Which use a building is, the City says from the by-law's definitions.</p>`
+  const uses = u ? `<ul class="lot-uses">${u.kinds.map(k => `<li><span class="lot-use-st">${marked(k.status, USE_WORD[k.status] || cap(k.status || ""))}</span> <span><b>${h(k.kind)}</b>: ${h(k.finding)}</span></li>`).join("")}</ul><p class="help">From the district's use table (${h(u.rule_id)}). Which use a building is, the City says from the by-law's definitions.</p>`
     : `<p class="help">The rules hold no use table for this district, so whether housing, a shelter or a clinic is a permitted use is not read here.</p>`;
   return `${plate}${build}${director}${small}${uses}<p class="help">Rough figures from the rules, before any option: a starting point, not a permission.</p>`;
 }
@@ -1047,8 +1102,10 @@ const rowLabel = k => { const r = GUIDE_FIELDS.find(([x]) => x === k); return r 
    who wanted to change a fifth figure was sent to the Architect layout). Grouped as All figures groups a suggestion's;
    an edit writes the option, as the money at 03 does. */
 function savedFigures(o) {
+  // the storeys, the height and the floor area are the four figures' above, typed over there (26 Nov 2026, the
+  // critique: two edit surfaces for one value)
   const GROUPS = [
-    ["The envelope", k => ["rezoning_path", "storeys", "height_m", "gfa_m2"].includes(k)],
+    ["The approval route", k => k === "rezoning_path"],
     ["The homes", k => k.startsWith("units.") || k.startsWith("rent_tiers_units.") || k === "accessible_units"],
     ["The funders' terms", k => ["share_below_hils", "housing_agreement_years", "below_market_unit_share", "below_market_discount"].includes(k)],
     ["Drawing assumptions", k => ["replacement_trees_proposed", "floor_to_floor_m"].includes(k) || k.startsWith("setbacks_m.")],
@@ -1059,7 +1116,7 @@ function savedFigures(o) {
   };
   const groups = GROUPS.map(([title, test]) => { const fs = GUIDE_FIELDS.filter(([k]) => test(k)); return fs.length ? `<div class="sg-group"><h4 class="sg-head">${h(title)}</h4><div class="fin-rows">${fs.map(row).join("")}</div></div>` : ""; }).join("");
   const n = GUIDE_FIELDS.filter(([k]) => GROUPS.some(([, t]) => t(k))).length;
-  return `<details class="fold all-figures saved-figures"><summary>All ${n} of the option's figures <span class="cont">· the mix, rent tiers, accessible homes, the funders' terms, setbacks, floor to floor</span></summary><div class="sg-rows">${groups}</div></details>`;
+  return `<details class="fold all-figures saved-figures"><summary>The option's other ${n} figures <span class="cont">· the mix, rent tiers, accessible homes, the funders' terms, setbacks, floor to floor</span></summary><div class="sg-rows">${groups}</div></details>`;
 }
 
 /* The suggestion's every figure, each Suggested | Mine with what it rests on: behind one fold. */
@@ -1115,10 +1172,12 @@ const SOURCE_STATUSES = [["committed", "Committed"], ["applied", "Applied for"],
 function sourcesEditor(fin) {
   const rows = Array.isArray(fin.sources) ? fin.sources : [];
   const sel = (name, opts, v, i, label) => `<select data-src="${i}" data-f="${name}" aria-label="${h(label)}">${opts.map(([k, w]) => `<option value="${k}"${(v || (name === "status" ? "assumed" : "grant")) === k ? " selected" : ""}>${h(w)}</option>`).join("")}</select>`;
-  const row = (s, i) => `<tr><td><input type="text" data-src="${i}" data-f="name" value="${h(s.name || "")}" placeholder="who gives it" aria-label="Source ${i + 1}: name"></td>
-      <td>${sel("kind", SOURCE_KINDS, s.kind, i, `Source ${i + 1}: kind`)}</td>
-      <td><input type="number" min="0" step="any" inputmode="decimal" data-src="${i}" data-f="amount_cad" value="${h(s.amount_cad ?? "")}" placeholder="$" aria-label="Source ${i + 1}: amount in dollars"></td>
-      <td>${sel("status", SOURCE_STATUSES, s.status, i, `Source ${i + 1}: status`)}</td>
+  // data-label: on a phone the table's head is hidden and each cell shows its own key (26 Nov 2026: four fields with only
+  // their placeholders to say what they were)
+  const row = (s, i) => `<tr><td data-label="Source"><input type="text" data-src="${i}" data-f="name" value="${h(s.name || "")}" placeholder="who gives it" aria-label="Source ${i + 1}: name"></td>
+      <td data-label="Kind">${sel("kind", SOURCE_KINDS, s.kind, i, `Source ${i + 1}: kind`)}</td>
+      <td data-label="Amount ($)"><input type="number" min="0" step="any" inputmode="decimal" data-src="${i}" data-f="amount_cad" value="${h(s.amount_cad ?? "")}" placeholder="$" aria-label="Source ${i + 1}: amount in dollars"></td>
+      <td data-label="Status">${sel("status", SOURCE_STATUSES, s.status, i, `Source ${i + 1}: status`)}</td>
       <td><button type="button" class="btn btn-quiet btn-small" data-src-remove="${i}" aria-label="Remove source ${i + 1}">Remove</button></td></tr>${s.kind === "loan" ? `
       <tr class="src-loan"><td colspan="5"><span class="cont">Repaid at</span> <input type="number" min="0" step="any" inputmode="decimal" data-src="${i}" data-f="rate_pct" value="${h(s.rate_pct ?? "")}" placeholder="%" aria-label="Source ${i + 1}: interest rate, percent"> <span class="cont">% over</span> <input type="number" min="1" step="1" inputmode="numeric" data-src="${i}" data-f="amortization_years" value="${h(s.amortization_years ?? "")}" placeholder="years" aria-label="Source ${i + 1}: amortization in years"> <span class="cont">years · blank: this screen's mortgage terms. Its payment comes off what the net income can carry.</span></td></tr>` : ""}`;
   return `<div class="src-editor"><p class="label">Capital sources, each with its status</p>
@@ -1146,7 +1205,7 @@ function cardRun() {
     "finance.non_residential_funding_cad": "A capital campaign or a partner. Blank: none.",
     "finance.other_grants_cad": "Beyond the Community Housing Fund's grant, which the tool counts itself when the fund is targeted. Better: name each below with its status.",
     "finance.land_value_cad": "An assessed or appraised value. Over the land figure, the difference is the owner's contribution, in kind." };
-  const fields = FINANCE_FIELDS.map(([k, label]) => { const hid = `fin-help-${k.split(".")[1]}`; return `<label class="field"><span class="label">${h(label)}</span><input type="number" step="any" inputmode="decimal" class="fin-input" data-key="${h(k)}" value="${h(getPath(fin, k.split(".")[1]) ?? "")}" placeholder="${k.endsWith("land_cost_cad") ? (nominal ? "blank: nominal" : "blank: unsure") : "blank: none"}" aria-describedby="${hid}"><span class="help" id="${hid}">${h(finHelp[k] || "")}</span></label>`; }).join("");
+  const fields = FINANCE_FIELDS.map(([k, label]) => { const hid = `fin-help-${k.split(".")[1]}`; return `<label class="field"><span class="label">${h(label)}</span><input type="number" step="any" inputmode="decimal" class="fin-input" data-key="${h(k)}" value="${h(getPath(fin, k.split(".")[1]) ?? "")}" placeholder="${k.endsWith("land_cost_cad") ? (nominal ? "blank: nominal" : "blank: unsure") : /\bblank:/i.test(finHelp[k] || "") ? "blank" : "blank: none"}" aria-describedby="${hid}"><span class="help" id="${hid}">${h(finHelp[k] || "")}</span></label>`; }).join("");
   const money = `<details class="fold money-fold"${nominal && !Object.values(fin).some(v => v != null) ? "" : " open"}><summary>Land, equity and other grants <span class="cont">${nominal ? `· the land counts at a nominal value: the owner is ${h(ownerIs)}` : "· only you know these"}</span></summary>
       <div class="fin-rows">${fields}</div>
       <p class="help">${nominal ? "A blank land figure carries the land at a nominal value on a long lease." : (site.owner_type ? "Enter the assessed value or the agreed price; a blank leaves the money answer unsure." : "Name the owner at 01, or enter a land price here.")}</p>
@@ -1229,6 +1288,15 @@ function wireStage(el) {
   on("#guide-use-site", guideUseSite);
   const saved = $("#guide-saved-site", el);
   if (saved) saved.addEventListener("change", () => useSavedSite(saved.value));
+  // more than one lot, and the district the run reads
+  const adj = $("#guide-adjoin", el);
+  if (adj) {
+    adj.addEventListener("input", () => { guide.adjoin = adj.value; });
+    adj.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guideAdjoin(); } });
+  }
+  on("#guide-adjoin-go", guideAdjoin);
+  const tested = $("#guide-tested", el);
+  if (tested) tested.addEventListener("change", () => guideTestDistrict(tested.value));
   on("#guide-change-site", () => { guide.changing = true; guide.lookup = null; renderGuide(); const a = $("#guide-address"); if (a) a.focus(); });
   on("#guide-keep-site", () => { guide.saveOpen = !guide.saveOpen; renderGuide(); const i = $("#stage-save-id"); if (i) i.focus(); });
   on("#stage-save-cancel", () => { guide.saveOpen = false; renderGuide(); });
@@ -1480,9 +1548,21 @@ function splitByShares(n, shares) {
   return out;
 }
 
+/* A switch that would drop unsaved edits is asked on the page, as Continue asks: the first choice says what is lost and
+   leaves things as they are, the same choice again goes ahead (26 Nov 2026, a manager's session: a native confirm(),
+   which some browsers dismiss unseen, made choosing a saved option do nothing). */
+function confirmSwitch(kind, id, words) {
+  if (guide.switchAsked === `${kind}:${id}`) { guide.switchAsked = null; return true; }
+  guide.switchAsked = `${kind}:${id}`;
+  renderGuide();
+  setStatus(`${words} Choose it again to switch.`, "busy");
+  return false;
+}
+
 async function useSavedSite(id) {
   if (!id) return;
-  if ((state.siteDirty || state.optionDirty) && state.site && !confirm("Switch the site? Unsaved edits to the site and option will be lost.")) { renderGuide(); return; }
+  if ((state.siteDirty || state.optionDirty) && state.site && (state.siteDirty || !onlyCarriedEdits())
+    && !confirmSwitch("site", id, "Switching the site drops the changes to the site and the option on screen that are not saved.")) return;
   try {
     $("#site-select").value = id;
     await selectSite(id);
@@ -1495,7 +1575,8 @@ async function useSavedSite(id) {
 
 async function useSavedOption(id) {
   const target = id || "__new__";
-  if (state.optionDirty && state.option && target !== "__new__" && state.optionId !== target && !confirm("Switch the option? Unsaved edits to the option will be lost.")) { renderGuide(); return; }
+  if (state.optionDirty && state.option && target !== "__new__" && state.optionId !== target && !onlyCarriedEdits()
+    && !confirmSwitch("option", target, `Switching the option drops the changes to “${state.option.name || "the option on screen"}” that are not saved; your answers to the questions are kept.`)) return;
   try {
     $("#option-select").value = target;
     await selectOption(target);

@@ -10,13 +10,13 @@
 
 | | |
 |---|---|
+| The decision wanted | This memo states no decision. |
 | Who is housed | No homes entered, independent rental (social housing) |
 | Who operates | BC Indigenous Housing Society; the operating figures are not signed by an operator |
-| Which program | the Community Housing Fund, the CMHC Affordable Housing Fund. Whether it passes this screen's eligibility checks for the Community Housing Fund is not yet confirmed |
-| The amount | Capital cost $151.4M. Asked: nothing from a program. Still to find: $151.4M (100% of the cost). |
-| The decision wanted | not stated |
+| Which program | the Community Housing Fund, the CMHC Affordable Housing Fund |
+| The amount | Capital cost $151.4M. Asked: none named yet. Still to find: $151.4M (100% of the cost). |
 | Already decided | The development permit was issued on 5 Feb 2025; it settled the yards, the trees and what stays on the lot. |
-| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not needed · The funders' criteria: Whether it passes this screen's eligibility checks for the Community Housing Fund is not yet confirmed · The money: Unsure |
+| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not needed · The funders' criteria: Not yet confirmed · The money: Unsure |
 | The top 3 of 4 open items | 1. The agreement between the owner and the operator (uncertain). 2. Transit-oriented area minimum allowable height and density (uncertain). 3. Social housing definition (Zoning and Development By-law s.2; DCL By-law 9755) (uncertain). |
 
 ## 1. Is it allowed?

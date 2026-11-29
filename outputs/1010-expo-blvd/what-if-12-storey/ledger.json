@@ -5829,8 +5829,8 @@
           },
           "rezoning": {
             "label": "By rezoning",
-            "verdict": "not yet confirmed",
-            "why": null,
+            "verdict": "not needed",
+            "why": "allowed outright: no rezoning is needed to build it",
             "rules": [
               "bc.toa.minimum_density",
               "cov.trees.replacement"

@@ -2,9 +2,10 @@
    which program, the amount, the top three risks"), and answer 1's three verdicts. frontOf is the twin of
    memo.front_sheet in the engine; it reads the ledger, the pro-forma and the layout and adds no figure of its own. */
 
-import { cap, h, pill } from "../core/util.js";
+import { $, cap, h, marked, pill, verdictStatus } from "../core/util.js";
 import { state } from "../core/state.js";
-import { layoutOpenItems, moneyWord, MONEY_STATUS } from "./answers.js";
+import { fundedWord, layoutOpenItems, moneyWord, MONEY_STATUS } from "./answers.js";
+import { rev } from "../runs.js";
 
 const HOUSING = { supportive: "supportive housing", transitional: "transitional housing", shelter: "a shelter" };
 const TIERS = [["market", "at market rent"], ["rgi", "rent geared to income"], ["deep_subsidy", "deep subsidy"]];
@@ -53,17 +54,24 @@ export function frontOf(run) {
   if (sup && kind === "independent") housed += `, ${sup} of them supportive homes`;
   const t = o.rent_tiers_units || {};
   if (TIERS.some(([k]) => t[k])) housed += ": " + TIERS.filter(([k]) => t[k]).map(([k, w]) => `${t[k]} ${w}`).join(", ");
-  // homes the plans do not hold are said beside the count the money prices (25 Nov 2026)
+  // homes the plans do not hold are said beside the count the money prices (25 Nov 2026), and why it matters (26 Nov:
+  // "70 of the 105 fit the first plans" reached the board unexplained)
   const lay = run.layout || {};
-  if (homes && lay.units_total && lay.units_placed != null && lay.units_placed < lay.units_total) housed += `; ${lay.units_placed} of the ${lay.units_total} fit the first plans`;
+  if (homes && lay.units_total && lay.units_placed != null && lay.units_placed < lay.units_total) {
+    const placed = (((pf || {}).inputs || {}).homes_basis) === "placed";
+    housed += `; the first plans place ${lay.units_placed} of the ${lay.units_total}${placed ? `, and the money counts those ${lay.units_placed}` : ""}`;
+  }
   const ops = o.operations || {}, signed = ops.signed && typeof ops.signed === "object" ? ops.signed : null;
   const op = operatorOf(o);
-  const operator = (op || "Not named") + (signed && signed.by ? `; the operating figures are signed by ${signed.by}` : op ? "; the operating figures are not signed by an operator" : "");
+  const left = signed && Number(signed.placeholders) > 0 ? `, ${signed.placeholders} of the ${Number(signed.figures) || signed.placeholders} left as the screen's placeholders` : "";
+  const operator = (op || "Not named") + (signed && signed.by ? `; the operating figures are signed by ${signed.by}${left}` : op ? "; the operating figures are not signed by an operator" : "");
   const targets = o.target_programs || [];
   const named = L.results.filter(r => r.layer === "E" && targets.includes(r.rule_id)).map(programName);
   const fd = ans.funded || {};
   let programs;
-  if (named.length) programs = named.join(", ") + (fd.words ? `. ${fd.words}` : "");
+  // the programs by name only: whether the option meets them is the answers row's (26 Nov 2026: the engine's sentence
+  // here repeated answer 2 a third time)
+  if (named.length) programs = named.join(", ");
   else {
     const doors = (fd.matches || []).filter(m => !m.ended && !(m.if || []).length).map(m => m.program);
     programs = doors.length ? `None targeted; written for this kind of housing and not tested: ${doors.join(", ")}` : "None targeted";
@@ -77,10 +85,13 @@ export function frontOf(run) {
       surplus: gap != null && gap < 0 ? -gap : null, verdict: (pf.verdict || {}).word };
   }
   const rts = (ans.allowed || {}).routes;
-  const verdicts = rts ? Object.values(rts).map(v => ({ label: v.label, verdict: v.verdict }))
-    : [{ label: "Outright", verdict: ans.allowed.outright.verdict }, { label: "By rezoning", verdict: ans.allowed.by_rezoning.verdict }];
-  verdicts.push({ label: "The funders' criteria", verdict: fd.words || fd.verdict });
-  if (money) verdicts.push({ label: "The money", verdict: moneyWord(pf.verdict) });
+  // each verdict with the status its mark wears (26 Nov 2026: the funders' row printed the engine's long sentence with no
+  // status; it takes answer 2's short word now, as a cell does)
+  const verdicts = (rts ? Object.values(rts).map(v => ({ label: v.label, verdict: v.verdict }))
+    : [{ label: "Outright", verdict: ans.allowed.outright.verdict }, { label: "By rezoning", verdict: ans.allowed.by_rezoning.verdict }])
+    .map(v => ({ ...v, status: routeStatus(v.verdict) }));
+  verdicts.push({ label: "The funders' criteria", verdict: fundedWord(fd), status: verdictStatus(fd.verdict) || "uncertain" });
+  if (money) verdicts.push({ label: "The money", verdict: moneyWord(pf.verdict), status: MONEY_STATUS[(pf.verdict || {}).word] || "uncertain" });
   const items = [...(ans.unsure || []), ...layoutOpenItems(run)];
   const top = items.map((u, i) => [u, i]).sort((a, b) => (RANK[a[0].status] ?? 3) - (RANK[b[0].status] ?? 3) || a[1] - b[1]).slice(0, 3)
     .map(([u]) => ({ title: u.title, status: u.status, action: u.action || "" }));
@@ -98,25 +109,70 @@ export const routeStatus = v => ROUTE_STATUS[v] || "";
 
 export function amountWords(m) {
   if (!m) return "Not computed.";
-  const ask = m.asked.map(a => `${a.label}, ${cad(a.value)} (${a.status})`).join("; ") || "nothing from a program";
+  const ask = m.asked.map(a => `${a.label}, ${cad(a.value)} (${a.status})`).join("; ") || "none named yet";
   return `Capital cost ${cad(m.capital)}. Asked: ${ask}. ` + (m.to_find ? `Still to find: ${cad(m.to_find)}${m.share != null ? ` (${Math.round(m.share * 100)}% of the cost)` : ""}.`
     : m.surplus ? `The sources counted cover it, ${cad(m.surplus)} to spare.` : "The sources counted cover it.");
 }
 
-/* The front sheet on screen: the first card of the memo in every layout. */
+/* The decision the memo states, else the one the manager has typed for the next run (kept in the option, on screen and
+   on the board PDF, not in the run). */
+export function keptDecision(run) {
+  const o = state.option, ran = ((run.ledger.inputs || {}).option || {});
+  if (!o || (ran.id && o.id !== ran.id)) return "";
+  // kept in this browser as well, by option, so a reload or a link opened again still has it (26 Nov 2026, a manager's
+  // session: "Keep it" was gone on reopening the memo); the option carries it to the next run once it is back in hand
+  const own = String(o.decision_sought || "").trim();
+  if (own) return own;
+  const stored = storedDecisions()[o.id || ran.id || ""];
+  if (stored) { o.decision_sought = stored; return stored; }
+  return "";
+}
+
+const DECISION_KEY = "ffm.decisions";
+function storedDecisions() { try { return JSON.parse(localStorage.getItem(DECISION_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function storeDecision(id, text) {
+  if (!id) return;
+  try { const all = storedDecisions(); if (text) all[id] = text; else delete all[id]; localStorage.setItem(DECISION_KEY, JSON.stringify(all)); } catch (e) { /* kept for this visit */ }
+}
+
+let editingDecision = false;
+
+/* The decision wanted, the card's verdict line (26 Nov 2026, the critique: it was row 5 of 7, muted when blank, while the
+   board decides from this card). Blank, or on Change: the manager types it here, the one place it is asked (the Board
+   PDF sends the manager here); anyone else reads that the memo states none. */
+function decisionHtml(run, f) {
+  const manager = state.mode === "manager";
+  const kept = f.decision ? "" : keptDecision(run);
+  const shown = (state.option && String(state.option.decision_sought || "").trim()) || f.decision || kept;
+  const change = manager && shown && !editingDecision ? ` <button type="button" class="linkish ask-wanted-change">Change</button>` : "";
+  if (shown && !editingDecision) {
+    const fresh = shown !== f.decision;
+    return `<p class="ask-wanted">${h(shown)}</p>${fresh ? `<p class="cont ask-wanted-note" role="status">Typed for the next run: the board PDF prints it; ${h(rev(run.run_id))} itself ${f.decision ? `states "${h(f.decision)}"` : "states none"}.${change}</p>` : change ? `<p class="cont ask-wanted-note">${change.trim()}</p>` : ""}`;
+  }
+  if (!manager) return `<p class="ask-wanted is-blank">This memo states no decision.</p>`;
+  return `<form class="ask-wanted-form" aria-label="The decision wanted">
+      <label class="ask-wanted-label" for="ask-wanted-in">What should the board decide?</label>
+      <textarea id="ask-wanted-in" rows="2" maxlength="200" placeholder="e.g. Approve $250,000 for pre-development design">${h(shown || "")}</textarea>
+      <div class="ask-wanted-actions"><button type="submit" class="btn btn-small">Keep it</button>${editingDecision ? `<button type="button" class="btn btn-quiet btn-small ask-wanted-cancel">Not now</button>` : ""}</div>
+    </form>
+    <p class="cont ask-wanted-note">Printed on the board PDF and kept in the option for the next run; ${h(rev(run.run_id))} itself does not change.</p>`;
+}
+
+/* The front sheet on screen: the first card of the memo in every layout. The decision wanted leads it, as a verdict
+   leads an answer; then who, what, how much, and the answers with their marks. */
 export function frontHtml(run) {
   const f = frontOf(run);
   const row = (k, v) => `<div><dt>${h(k)}</dt><dd>${v}</dd></div>`;
-  const marks = f.verdicts.map(v => `<li><span class="ask-k">${h(v.label)}</span> <b class="ask-v" data-st="${h(routeStatus(v.verdict) || (v.label === "The money" ? MONEY_STATUS[(run.proforma.verdict || {}).word] || "" : ""))}">${h(cap(String(v.verdict || "")))}</b></li>`).join("");
+  const marks = f.verdicts.map(v => `<li><span class="ask-k">${h(v.label)}</span> ${marked(v.status, cap(String(v.verdict || "")))}</li>`).join("");
   const open = f.open_items.length ? `<ol class="ask-open">${f.open_items.map(u => `<li>${pill(u.status)} <span>${h(u.title)}</span></li>`).join("")}</ol>${f.open_total > f.open_items.length ? `<p class="cont">${f.open_total - f.open_items.length} more in answer 3.</p>` : ""}` : `<p class="cont">Nothing open.</p>`;
   return `<section class="card memo-ask" aria-labelledby="ask-h">
     <h2 id="ask-h">The ask</h2>
+    <div class="ask-head"><span class="ask-head-k" id="ask-wanted-k">The decision wanted</span>${decisionHtml(run, f)}</div>
     <dl class="ask-dl">
       ${row("Who is housed", h(f.housed))}
       ${row("Who operates", h(f.operator))}
       ${row("Which program", h(f.programs))}
       ${row("The amount", h(amountWords(f.money)))}
-      ${row("The decision wanted", f.decision ? h(f.decision) : `<i>not stated</i>${state.mode === "manager" ? ` <span class="cont">· at 03, "What are you asking for?"</span>` : ""}`)}
       ${f.decided.length ? row("Already decided", `<ul class="ask-decided">${f.decided.map(d => `<li>${h(d)}</li>`).join("")}</ul>`) : ""}
       ${row("The answers", `<ul class="ask-verdicts">${marks}</ul>`)}
       ${row(f.open_items.length ? `The top ${f.open_items.length} of ${f.open_total} open items` : "Open items", open)}
@@ -124,9 +180,38 @@ export function frontHtml(run) {
   </section>`;
 }
 
-/* Answer 1's three verdicts, under its verdict line. */
+/* The decision typed into the ask: kept in the option for the next run, as the Board PDF's prompt keeps it; the memo is
+   not marked out of date, since nothing it says has changed. `rerender` draws the memo again. */
+export function wireFront(rerender) {
+  const change = $(".ask-wanted-change");
+  if (change) change.addEventListener("click", () => { editingDecision = true; rerender(); const t = $("#ask-wanted-in"); if (t) { t.focus(); t.select(); } });
+  const form = $(".ask-wanted-form");
+  if (!form) return;
+  const area = $("#ask-wanted-in", form);
+  const cancel = $(".ask-wanted-cancel", form);
+  const done = () => { editingDecision = false; rerender(); const lead = $(".memo-ask .ask-wanted"); if (lead) { lead.setAttribute("tabindex", "-1"); lead.focus({ preventScroll: true }); } };
+  if (cancel) cancel.addEventListener("click", done);
+  // Ctrl+Enter keeps it, as it runs elsewhere; a plain Enter is a new line in a decision of two lines
+  area.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); form.requestSubmit(); }
+    if (e.key === "Escape" && editingDecision) { e.preventDefault(); done(); }
+  });
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = (area.value || "").trim();
+    if (!state.option) return;
+    if (!text && !editingDecision) { area.focus(); return; }
+    state.option.decision_sought = text || null;
+    storeDecision(state.option.id, text);
+    state.optionDirty = true;
+    const dirty = $("#option-dirty"); if (dirty) dirty.hidden = false;
+    done();
+  });
+}
+
+/* Answer 1's three verdicts, under its verdict line, each with its mark. */
 export function routesHtml(allowed) {
   const r = allowed && allowed.routes;
   if (!r) return "";
-  return `<ul class="routes">${Object.values(r).map(v => `<li data-st="${h(routeStatus(v.verdict))}"><span class="ask-k">${h(v.label)}</span> <b>${h(cap(v.verdict))}</b>${v.why ? ` <span class="cont">· ${h(v.why)}</span>` : ""}</li>`).join("")}</ul>`;
+  return `<ul class="routes">${Object.values(r).map(v => `<li><span class="ask-k">${h(v.label)}</span> ${marked(routeStatus(v.verdict), cap(v.verdict))}${v.why ? ` <span class="cont">· ${h(v.why)}</span>` : ""}</li>`).join("")}</ul>`;
 }

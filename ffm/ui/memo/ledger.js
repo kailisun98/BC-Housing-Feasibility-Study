@@ -58,8 +58,8 @@ export function renderLedger(res, changed = new Set()) {
     if (!L) { L = { layer: r.layer, title: r.layer_title, rows: [] }; layers.push(L); }
     L.rows.push(r);
   }
-  const row = r => `<tr>
-      <td>${refTagOf(r.rule_id)}<span class="rule-title">${h(r.title)}${changed.has(r.rule_id) ? REV : ""}</span><code class="rule-id">${h(r.rule_id)} · <span class="nw">v ${h(r.version_effective_from || "—")}</span></code></td>
+  const row = r => `<tr id="rule-${h(r.rule_id)}">
+      <td>${refTagOf(r.rule_id, true)}<span class="rule-title">${h(r.title)}${changed.has(r.rule_id) ? REV : ""}</span><code class="rule-id">${h(r.rule_id)} · <span class="nw">v ${h(r.version_effective_from || "—")}</span></code></td>
       <td class="status">${pill(r.status)}</td>
       <td data-k="Finding">${h(r.finding)}</td>
       <td class="nums" data-k="Numbers used">${h(valuesWords(r.values))}</td>

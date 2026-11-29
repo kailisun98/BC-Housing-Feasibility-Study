@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .checks import CHECKS, COND, FAIL, INFO, NA, PASS, UNSURE
-from .rules_loader import RULES_DIR, Rule, cd1_number, district_of, load_rules, stamp
+from .checks import CHECKS, COND, FAIL, INFO, NA, PASS, UNSURE, edges_words, lot_edge_roles
+from .rules_loader import RULES_DIR, Rule, cd1_number, district_of, in_force_district_of, load_rules, stamp, tested_district
 
 LAYER_ORDER = ["A", "B", "C", "D", "E", "F"]
 STATUS_ORDER = [FAIL, COND, UNSURE, PASS, INFO, NA]
@@ -74,6 +74,20 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
         out = fn(site, option, params)
         results.append({**base, **out})
 
+    # a district tested in place of the zoning in force (29 Nov 2026): its schedule's results say so, and a pass
+    # against it is a condition, never a permission, because only Council rezones a lot
+    tested = tested_district(site)
+    if tested:
+        zoned = in_force_district_of(site) or "not found"
+        for r in results:
+            if r["layer"] != "A" or r.get("elsewhere") or r["status"] == NA or not str(r.get("check") or "").startswith("district_"):
+                continue
+            r["values"] = {**(r.get("values") or {}), "tested_district": tested, "zoning_in_force": zoned}
+            r["finding"] = (r.get("finding") or "").rstrip() + f" Read against {tested}, a district tested here; the lot is zoned {zoned}."
+            if r["status"] == PASS:
+                r["status"] = COND
+                r["action"] = (f"Developer or architect: this holds only if Council rezones the lot to {tested}. " + (r.get("action") or "")).strip()
+
     results.sort(key=lambda r: (LAYER_ORDER.index(r["layer"]) if r["layer"] in LAYER_ORDER else 99, r["rule_id"]))
 
     ledger = {
@@ -88,6 +102,8 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
         "summary": summarise(results, option, site),
         "inputs": {"site": site, "option": option},
     }
+    if tested:
+        ledger["run"]["zoning"] = {"basis": "tested", "district": tested, "in_force": in_force_district_of(site) or None}
     return ledger
 
 
@@ -250,7 +266,9 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     yards_tested = [r for r in results if r.get("check") == "district_setbacks" and r["status"] != "not_applicable"]
     if not outside and not yards_tested and any(v is not None for v in sb.values()):
         extra_open.append({"rule_id": "coverage.yards", "title": f"Yards not checked: no {district} yard rule in the rules", "status": "uncertain",
-                           "finding": f"The setbacks on the site plan (front {sb.get('front')}, rear {sb.get('rear')}, side {sb.get('side')} m) are the option's own figures; no rule in the stack tested them against {district}'s minimum yards.",
+                           "finding": f"The setbacks on the site plan (front {sb.get('front')}, rear {sb.get('rear')}, side {sb.get('side')}"
+                                      + (f", lane {sb.get('lane')}" if sb.get("lane") is not None else "") + f" m) are the option's own figures; no rule in the stack tested them against {district}'s minimum yards."
+                                      + edges_words(lot_edge_roles(site), sb),
                            "action": f"Architect: read the yard clauses in {written_in} and set the setbacks to them, or confirm the figures drawn are a relaxation to ask for."})
     # what stands on the lot, and heritage: the massing draws a clear lot; a church site or a kept building is a question
     # with a person (15 Nov 2026, from an architect's test of a West End church site)
@@ -274,8 +292,37 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     from .checks import proposes_rezoning, housing_kind, HOUSING_WORDS, approval_route, ROUTE_WORDS, rezoning_approved_on
     rezoning_only = lambda r: r.get("check") in ("family_unit_share", "rezoning_policy_social_housing")
     route = approval_route(option)
-    no_rezoning_needed = not outside and tested and outright["verdict"] in ("yes", "yes, with conditions") and not proposes_rezoning(option)
-    if no_rezoning_needed:
+    # the lots of an assembly are separate parcels (29 Nov 2026): what is read across them holds once they are one
+    asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else None
+    if asm and not outside:
+        n_lots = len(asm.get("lots") or [])
+        extra_open.append({"rule_id": "coverage.assembly", "title": f"An assembly of {n_lots} lots, not yet one parcel", "status": "uncertain",
+                           "finding": f"The site is {n_lots} separate lots read as one: the floor area, the yards and the envelope here cross the lot lines between them, "
+                                      "which holds only once the lots are consolidated or the City agrees to read them as one site. Whether every owner will sell is not known to this screen.",
+                           "action": "Developer: confirm site control of every lot, then ask how the lots are consolidated and when."})
+        if not asm.get("one_district") and not tested_district(site):
+            named = ", ".join(sorted({str(d or "none found") for d in asm.get("districts") or []}))
+            extra_open.append({"rule_id": "coverage.assembly_districts", "title": "The assembled lots are in different districts", "status": "uncertain",
+                               "finding": f"The lots are zoned {named}. No one schedule covers the assembly, so its floor area, height and yards are not tested.",
+                               "action": "Developer or architect: choose one district to test across the assembly (a rezoning), or run each lot by itself as zoned."})
+    # a district tested in place of the zoning in force: the outright answer belongs to the lot as zoned, which this
+    # run did not read, and the tested schedule's limits join what a rezoning is read against
+    tested_d = tested_district(site)
+    testing = bool(tested_d and tested and not outside)
+    if testing:
+        zoned = in_force_district_of(site) or "not found"
+        outright = {"verdict": "not assessed", "fail": [], "conditional": [], "uncertain": [],
+                    "why": f"this run reads {tested_d}, a district tested here; the lot is zoned {zoned}, and a run of the lot as zoned gives its outright answer"}
+        by_rezoning = _verdict(policy_rules + outright_rules)
+        by_rezoning["why"] = f"read against {tested_d}'s schedule as if Council had rezoned the lot to it; whether the City would support that rezoning is not tested"
+        extra_open.append({"rule_id": "coverage.tested_district", "title": f"A rezoning to {tested_d} is tested, not in force", "status": "uncertain",
+                           "finding": f"The lot is zoned {zoned}. This run reads {tested_d}'s floor area, height, yards and uses as if Council had rezoned the lot to it. "
+                                      "Nothing here says the City would support that rezoning, and a site-specific CD-1 is negotiated, not chosen from a list.",
+                           "action": f"Developer: ask whether a rezoning to {tested_d} is supportable on this lot, and under which policy, before relying on these figures."})
+    no_rezoning_needed = not testing and not outside and tested and outright["verdict"] in ("yes", "yes, with conditions") and not proposes_rezoning(option)
+    if testing:
+        pass
+    elif no_rezoning_needed:
         # within the Director's discretion is not "allowed outright" (25 Nov 2026, two reviewers: "Outright: No" stood
         # beside "the option is allowed outright")
         discretion = any(by_discretion(r) for r in outright_rules)
@@ -326,11 +373,18 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
                             "intake": note[4:] if note.startswith("its ") else note, "enters": v.get("how_a_project_enters"), "differs": v.get("differs"),
                             "ended": bool(v.get("ended")), "what": v.get("what"), "funds": v.get("funds")})
     funded["matches"] = matches
+    # an option that asks for no public funding (29 Nov 2026, a market developer or a homeowner): the funders' criteria
+    # are not this option's to meet, so answer 2 says so and none of them is an open item
+    not_sought = option.get("public_funding") is False
     # a program that has ended (Rapid Response to Homelessness: all its homes are built) is listed in the ledger, not named as a door
     sure = [m["program"] for m in matches if not m["if"] and not m["ended"]]
     maybe = [m["program"] for m in matches if m["if"] and not m["ended"]]
     tested_e = [r for r in e if r["status"] in (PASS, COND, UNSURE, FAIL)]
-    if kind != "independent" and not tested_e:
+    if not_sought:
+        funded.update({"verdict": "not assessed", "fail": [], "conditional": [], "uncertain": [], "not_sought": True,
+                       "words": "Not sought: the option asks for no public funding, so no program's criteria are read against it",
+                       "why": "the option asks for no public funding"})
+    elif kind != "independent" and not tested_e:
         what = HOUSING_WORDS[kind]
         named = sure or maybe
         funded.update({"verdict": "not assessed",
@@ -378,7 +432,8 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     extra_open += operator_items(option, kind, staffed)
     # what the answer covers, said with it: which programs' criteria were tested, and which are only listed
     tested_names = [program_name(r) for r in e if r.get("check") != "program_match" and r["status"] != INFO]
-    funded["scope"] = ((f"This screen tests the criteria of {_and(tested_names)}." if tested_names else "This screen tests no program's criteria for this option.")
+    funded["scope"] = "No public funding is sought, so this screen reads no program's criteria against the option; the programs stay listed in the ledger." if not_sought else (
+                      (f"This screen tests the criteria of {_and(tested_names)}." if tested_names else "This screen tests no program's criteria for this option.")
                        + (f" Also written for this housing, listed and not tested: {_and(sure)}." if sure else "")
                        + (f" Would be, depending on an answer not given: {_and(maybe)}." if maybe else "")
                        + " A program not in the rules may fit as well.")
@@ -394,7 +449,10 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
         # a program the option does not target is not an open item of the option (23 Nov 2026: BC Builds listed as a
         # fail on an option that targeted the Community Housing Fund alone)
         and not (r["layer"] == "E" and targets and r["rule_id"] not in targets)
+        and not (r["layer"] == "E" and not_sought)
     ]
+    if not_sought:
+        unsure = [u for u in unsure if u["rule_id"] not in ("coverage.funders", "coverage.funders_parts")]
     # What is already decided on the site (26 Nov 2026; the 25 Nov panel: "an enacted rezoning, a permit, a land
     # agreement have no place, so approved schemes read as proposals"): each said with its date, and a development permit
     # issued settles what the permit decides, so those items leave the open list
@@ -433,6 +491,9 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "coverage.operator": "the operating society's executive director and board",
     "coverage.operator_agreement": "the two societies' boards and their lawyers; then BC Housing's development manager for the security it takes",
     "coverage.existing_buildings": "the land owner, then the architect",
+    "coverage.assembly": "a BC land surveyor for the consolidation, and the City of Vancouver's Development and Building Services Centre for how the lots are read until then",
+    "coverage.assembly_districts": "the City of Vancouver's rezoning centre, a rezoning planner (a pre-application enquiry)",
+    "coverage.tested_district": "the City of Vancouver's rezoning centre, a rezoning planner (a pre-application enquiry)",
     "district_setbacks": "the City of Vancouver's Development and Building Services Centre, a project facilitator",
     "district_outright_fsr": "the City of Vancouver's planning staff for the district (a pre-application enquiry)",
     "district_outright_height": "the City of Vancouver's planning staff for the district (a pre-application enquiry)",
@@ -564,6 +625,11 @@ def routes(allowed: dict, outright_rules: list[dict]) -> dict[str, dict]:
         else:
             dsc = {"verdict": o["verdict"], "why": "the outright limits are not yet confirmed"}
     rz = {"verdict": bz["verdict"], "why": bz.get("why")}
+    # an option the rules allow outright needs no rezoning to be built, unless it names rezoning as its route (26 Nov
+    # 2026, the second critique and an architect's session: Glen Drive and Expo's 12 storeys read "Outright: yes" beside
+    # "By rezoning: not yet confirmed", from a path the option states but does not need); the page's answer 1 agrees
+    if out["verdict"] in ("yes", "yes, with conditions") and allowed.get("approval_route") != "rezoning" and bz["verdict"] not in ("approved", "not needed", "no"):
+        rz = {"verdict": "not needed", "why": "allowed outright: no rezoning is needed to build it"}
     out["rules"], dsc["rules"] = [r["rule_id"] for r in others if r.get("status") in (FAIL, UNSURE, COND)], [r["rule_id"] for r in disc]
     rz["rules"] = list(bz.get("fail") or []) + list(bz.get("conditional") or []) + list(bz.get("uncertain") or [])
     return {k: {"label": ROUTE_LABELS[k], **v} for k, v in (("outright", out), ("discretion", dsc), ("rezoning", rz))}

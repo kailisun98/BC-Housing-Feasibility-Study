@@ -10,18 +10,18 @@
 
 | | |
 |---|---|
-| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; 134 of the 163 fit the first plans |
+| The decision wanted | This memo states no decision. |
+| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; the first plans place 134 of the 163, and the money counts those 134 |
 | Who operates | Not named |
-| Which program | the Community Housing Fund. Does not pass this screen's eligibility checks for the Community Housing Fund |
-| The amount | Capital cost $96.2M. Asked: nothing from a program. Still to find: $90.7M (94% of the cost). |
-| The decision wanted | not stated |
-| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not yet confirmed · The funders' criteria: Does not pass this screen's eligibility checks for the Community Housing Fund · The money: Needs more sources |
+| Which program | the Community Housing Fund |
+| The amount | Capital cost $96.2M. Asked: none named yet. Still to find: $90.7M (94% of the cost). |
+| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not needed · The funders' criteria: Does not pass the screen · The money: Needs more sources |
 | The top 3 of 9 open items | 1. BC Housing Community Housing Fund: eligibility and unit mix (fail). 2. District schedule figures entered unverified (CD-1 (819)) (uncertain). 3. Yards not checked: no CD-1 (819) yard rule in the rules (uncertain). |
 
 *The short memo: the full memo (memo.md) adds the massing, the layout, every rule in force and the version stamp's files.*
 
 ## 1. Is it allowed?
-**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not yet confirmed**
+**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not needed** (allowed outright: no rezoning is needed to build it)
 
 **Outright, under CD-1 (819): yes.** FSR 6.90 (14,729 m² over 2,134.4 m², the site area the by-law fixes for its FSR) is within the outright maximum of 6.9. (cov.cd1_819.outright_fsr) Height 51.0 m is within the outright maximum of 51.0 m. (cov.cd1_819.outright_height)
 

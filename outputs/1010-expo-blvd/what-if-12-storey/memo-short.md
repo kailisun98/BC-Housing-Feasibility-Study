@@ -10,18 +10,18 @@
 
 | | |
 |---|---|
-| Who is housed | 120 homes, independent rental (social housing): 36 at market rent, 60 rent geared to income, 24 deep subsidy; 98 of the 120 fit the first plans |
+| The decision wanted | This memo states no decision. |
+| Who is housed | 120 homes, independent rental (social housing): 36 at market rent, 60 rent geared to income, 24 deep subsidy; the first plans place 98 of the 120, and the money counts those 98 |
 | Who operates | BC Indigenous Housing Society; the operating figures are not signed by an operator |
-| Which program | BC Builds, the Community Housing Fund. Whether it passes this screen's eligibility checks for the Community Housing Fund is not yet confirmed |
+| Which program | BC Builds, the Community Housing Fund |
 | The amount | Capital cost $62.6M. Asked: Community Housing Fund grant, $17.4M (illustrative). Still to find: $34.2M (55% of the cost). |
-| The decision wanted | not stated |
-| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not yet confirmed · The funders' criteria: Whether it passes this screen's eligibility checks for the Community Housing Fund is not yet confirmed · The money: Needs more sources |
+| The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not needed · The funders' criteria: Not yet confirmed · The money: Needs more sources |
 | The top 3 of 6 open items | 1. Yards not checked: no CD-1 (324) yard rule in the rules (uncertain). 2. The agreement between the owner and the operator (uncertain). 3. Transit-oriented area minimum allowable height and density (uncertain). |
 
 *The short memo: the full memo (memo.md) adds the massing, the layout, every rule in force and the version stamp's files.*
 
 ## 1. Is it allowed?
-**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not yet confirmed**
+**Outright: yes** · **By the Director's discretion: not needed** (within the outright limits) · **By rezoning: not needed** (allowed outright: no rezoning is needed to build it)
 
 **Outright, under CD-1 (324): yes.** Residential floor area 9,600 m² is within sub-area B's 23,600 m², the most the by-law allows there (FSR 2.46 on 3,908.0 m²). (cov.cd1_324.floor_area) Height 36.6 m is within the outright maximum of 91.0 m. (cov.cd1_324.outright_height)
 

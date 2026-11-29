@@ -30,6 +30,8 @@ const BUILDING_TYPES = [["", "Not said (an apartment building)"], ["apartment", 
 const HOUSING_TYPES = [["", "Not said (read as independent rental)"], ["independent", "Independent rental: families, seniors, singles"],
   ["supportive", "Supportive housing"], ["transitional", "Transitional housing"], ["shelter", "A shelter"]];
 const AREA_PLANS = [["", "None, or not sure"], ["downtown_eastside", "The Downtown Eastside Plan"]];
+// what runs along a side of the lot (boundary.EDGE_ROLES)
+const EDGE_OPTIONS = [["", "Not set"], ["street", "A street: a full frontage"], ["lane", "The lane"], ["neighbour", "A neighbouring lot"]];
 const ODP_SUB_AREAS = [["", "Not sure"], ["1", "1 Main/Hastings"], ["2", "2 Cordova Street"], ["3", "3 Powell Street/Japantown"], ["4", "4 Alexander/Powell"]];
 
 const FIELDS = [
@@ -45,6 +47,10 @@ const FIELDS = [
     reads: ["district_outright_fsr", "district_outright_height", "district_setbacks", "ssmuh_minimum_units"],
     help: "As written in the by-law: RM-1, RS-1, RT-3, R1-1 …",
     info: "The district schedule that applies without a rezoning, as the by-law writes it. The rule stack holds the outright limits read from the schedules for RM-1/RM-1N, RM-3, RM-3A, RM-4, the RM-5 family, RT-3, R1-1 (multiplex), C-2, C-2A, C-2B, C-2C, C-2C1, RR-1, RR-2A, RR-2B and RR-3A/3B/3C (with their social housing, rental and site-size figures), and the rest of the RT family entered unverified (the memo says so), plus the SSMUH rule for R1-1, RS and RT. A CD-1 is its own by-law: its rules are matched on the CD-1 number (CD-1 (324) is in, read from its by-law; CD-1 (819) from its referral report, unverified). A district or CD-1 not in the stack reads 'not assessed', says so, and the rough envelope stands in." },
+  { on: "site", key: "tested_district", group: "Identity", label: "District to test (a rezoning)", type: "text", need: "",
+    reads: ["district_outright_fsr", "district_outright_height", "district_setbacks"],
+    help: "Blank reads the lot as zoned. RM-4, C-2 …: a district in the rules, read as if Council had rezoned the lot to it.",
+    info: "Tests another district's schedule in place of the zoning in force. Every pass against it becomes a condition (only Council rezones a lot), the outright answer is left to a run of the lot as zoned, and the memo lists the rezoning as an open item for a rezoning planner. A CD-1 is negotiated site by site and cannot be tested; a district the rules do not hold reads 'not assessed'." },
   // `only`: the schedule shows the row for a site it applies to, or one that already holds a value (24 Nov 2026: an
   // RM-1 site's schedule listed the CD-1 and Oppenheimer rows, cited A3 and A4, which read neither)
   { on: "site", key: "cd1_bylaw_number", group: "Identity", label: "CD-1 number", type: "text", need: "",
@@ -137,7 +143,18 @@ const FIELDS = [
   { on: "site", key: "context.lane_behind", group: "Lot", label: "A lane behind the lot", type: TRI, need: "rule", reads: ["district_setbacks"],
     ask: { stop: 1, q: "A lane behind the lot, opposite the front?", who: "you, or the architect from the survey",
       why: "A lane behind can shorten the rear yard (RT-3 takes off the distance to its centre line).", where: ["the map above, or the survey"] },
-    info: "Where the rear of the lot (the side opposite the front) runs along a lane. RT-3 reduces the 20.0 m rear yard by the distance from the rear property line to the lane's ultimate centre line (s.3.1.2.17), taken as 3.05 m, half a standard 6.1 m lane, unless the site gives its own figure (context.lane_to_centre_line_m). The lookup suggests a lane from the City's lanes data, with its distance; a person takes it or not. Not sure leaves the full rear yard." },
+    info: "Where the rear of the lot (the side opposite the front) runs along a lane. RT-3 reduces the 20.0 m rear yard by the distance from the rear property line to the lane's ultimate centre line (s.3.1.2.17), taken as 3.05 m, half a standard 6.1 m lane, unless the site gives its own figure (context.lane_to_centre_line_m). The lookup suggests a lane from the City's lanes data, with its distance; a person takes it or not. Not sure leaves the full rear yard. Where the architect sets what runs along the rear (Along the rear, below), that answer is read instead." },
+  // the streets and the lane along the lot (26 Nov 2026, Kai: "allow architects to set multiple primary full street
+  // frontages and define lane location"; 183 E Georgia St fronts two streets with a lane behind, none needing a yard).
+  // boundary.edge_roles reads site.lot_edges {left|right|rear: street|lane|neighbour}: a street is a full frontage and
+  // takes the front setback, the lane the lane setback (else the rear one); blank leaves the side as before
+  ...[["left", "Along the left side"], ["right", "Along the right side"], ["rear", "Along the rear"]].map(([side, label]) => ({
+    on: "site", key: `lot_edges.${side}`, group: "Lot", label, type: "select", options: EDGE_OPTIONS, need: "", ref: "drawings", reads: ["district_setbacks"],
+    info: `What runs along the ${side === "rear" ? "rear of the lot, opposite the front" : `${side} side of the lot, as seen from the front street looking in`}. `
+      + "A street makes it a full frontage, as primary as the front: it takes the front setback and the front's minimum yard. The lane takes the option's lane setback, or the rear setback where that is blank. "
+      + `A neighbouring lot, or not set, keeps the ${side === "rear" ? "rear" : "side"} setback. The setback envelope, the massing, the plans and the yards check follow it.`
+      + (side === "rear" ? " The lane here is also the lane behind that RT-3's rear yard reduction reads, in place of the answer above." : "")
+      + " The front itself is chosen in FIG 01 (Place the mass and choose the front); left, right and rear turn with it." })),
 
   // ---- the option
   { on: "option", key: "id", group: "Option", label: "Option id", type: "slug", need: "run", ref: "file",
@@ -202,7 +219,8 @@ const FIELDS = [
       why: "An approved rezoning is not asked for again: answer 1 reads it as approved, and the rules written for a rezoning application leave the open items." },
     info: "The date Council approved the rezoning the path names (after the public hearing). Answer 1 then reads By rezoning: approved, and the policy the rezoning was tested against is no longer an open item; what the permit still asks (trees, the yards) stays." },
   { on: "option", key: "developer_partner", group: "Option", label: "Teamed with a developer or builder", type: TRI, need: "rule", reads: ["bc_builds_fit"],
-    ask: { stop: 2, q: "Teamed with a developer or builder?", who: "you" },
+    ask: { stop: 2, q: "Teamed with a developer or builder?", who: "you",
+      why: "BC Builds asks a non-profit to team with a developer or builder; No fails that check." },
     info: "BC Builds asks a non-profit to team with a developer or builder; a 'No' here fails that check for a non-profit." },
   { on: "option", key: "storeys", group: "Building", rowOf: "b1", label: "Storeys", type: "number", int: true, need: "run",
     reads: ["district_outright_height", "code_basis_flags", "toa_status"], figure: { g: "envelope", n: 2, kind: "int" },
@@ -223,13 +241,16 @@ const FIELDS = [
     info: "Community services, childcare, a hall, a church, shops: floor area that is not homes. BC Builds caps it at 30% of the floor area, and a C-2 district's rental FSR of 3.5 asks for 0.35 FSR of it at the street. It comes off the floor area the homes are counted in." },
   { on: "option", key: "setbacks_m.front", group: "Building", rowOf: "sb", label: "Front setback (m)", type: "number", need: "rule", reads: ["district_setbacks"],
     figure: { g: "drawing", n: 19, kind: "number" },
-    info: "The yards are zoning: where the rules hold the district's schedule (a confirmed one), the front, rear and side setbacks are tested against its minimum yards; where they do not, the memo's open items say the yards were not checked. They also size the envelope the masses are drawn in." },
+    info: "The yards are zoning: where the rules hold the district's schedule (a confirmed one), the front, rear and side setbacks are tested against its minimum yards; where they do not, the memo's open items say the yards were not checked. They also size the envelope the masses are drawn in. The front setback is taken on every street frontage: the front, and any side the Site schedule sets as a street (Lot, Along the left side, right side, rear)." },
   { on: "option", key: "setbacks_m.rear", group: "Building", rowOf: "sb", label: "Rear setback (m)", type: "number", need: "rule", reads: ["district_setbacks"],
     figure: { g: "drawing", n: 20, kind: "number" },
     info: "The rear yard, usually the lane side; tested against the schedule's minimum where the rules hold one, and it leaves room for the retained trees' barriers." },
   { on: "option", key: "setbacks_m.side", group: "Building", rowOf: "sb", label: "Side setback (m)", type: "number", need: "rule", reads: ["district_setbacks"],
     figure: { g: "drawing", n: 21, kind: "number" },
-    info: "Applied on both sides (a corner lot's flanking street is not told apart yet); the envelope's width is the frontage less twice this." },
+    info: "Applied on each side that is neither a street nor the lane: both sides, unless the Site schedule sets one as a street (it then takes the front setback) or the lane (the lane setback). The envelope's width is the frontage less the two side yards." },
+  { on: "option", key: "setbacks_m.lane", group: "Building", rowOf: "sb", label: "Lane setback (m)", type: "number", need: "", reads: ["district_setbacks"],
+    help: "Blank takes the rear's",
+    info: "The yard along the lane, wherever the Site schedule puts it (Lot, Along the rear or a side). Blank, the lane takes the rear setback. Tested against the minimum of the side the lane is on: the rear yard (less the distance to the lane's centre line where the schedule says so) or the side yard." },
   { on: "option", group: "Building", type: "envelope-live" },
   { on: "option", key: "units.studio", group: "Homes", rowOf: "u", label: "Studios", type: "number", int: true, need: "rule", reads: ["family_unit_share"],
     figure: { g: "homes", n: 5, kind: "int" },
@@ -246,7 +267,8 @@ const FIELDS = [
   { on: "option", group: "Homes", type: "units-live" },
   { on: "option", key: "tenure", group: "Tenure", label: "Tenure", type: "select", need: "run",
     reads: ["rezoning_policy_social_housing", "social_housing_definition", "below_market_rental_policy", "dcl_cac"], options: TENURES,
-    ask: { stop: 2, q: "Tenure", who: "you" },
+    ask: { stop: 2, q: "Tenure", who: "you",
+      why: "Social housing pays no development cost levies and rezones under the social housing policy; secured market rental answers to the below-market rental policy." },
     info: "Social housing, as the DCL By-law defines it, is exempt from development cost levies and community amenity contributions and rezones under the social housing policy. Secured market rental answers to the below-market rental policy instead (20% of floor area at 20% below the CMHC average)." },
   { on: "option", key: "share_below_hils", group: "Tenure", rowOf: "t1", label: "Share below HILs", type: "number", share: true, need: "rule",
     reads: ["social_housing_definition"], help: "0.30 = 30%", figure: { g: "terms", n: 13, kind: "number" },
@@ -261,6 +283,9 @@ const FIELDS = [
     options: [["", "Not sure"], ["non_profit_society", "Non-profit society"], ["housing_cooperative", "Housing co-operative"],
       ["city", "City"], ["province", "Province"], ["canada", "Canada"], ["private", "Private"]],
     info: "The social housing definition needs the building owned by a non-profit society, a housing co-operative, the City, the Province or Canada. A private owner fails it." },
+  { on: "option", key: "public_funding", group: "Funding", label: "Public funding sought", type: TRI, need: "",
+    reads: ["chf_fit", "bc_builds_fit"],
+    info: "No: a market developer, a homeowner or a group paying its own way. The funders' criteria are then not read as this option's open items and answer 2 says no funding is sought; the programs stay listed in the ledger. Yes or not sure: the target programs below are tested as before." },
   { on: "option", key: "target_programs", group: "Funding", label: "Target programs", type: "programs", need: "rule", reads: ["chf_fit", "bc_builds_fit"],
     info: "The funders whose fit decides the memo's second answer. Programs left unticked are still run and listed in the ledger as information." },
   { on: "option", key: "rent_tiers_units.market", group: "Funding", rowOf: "tiers", label: "Market units", type: "number", int: true, need: "rule",
@@ -282,7 +307,8 @@ const FIELDS = [
     reads: ["bc_builds_fit", "below_market_rental_policy"], help: "0.20 = 20%", figure: { g: "terms", n: 16, kind: "number" },
     info: "The discount of those units to market: at least 20% for BC Builds (0.20)." },
   { on: "option", key: "site_control", group: "Funding", label: "Site control", type: "select", need: "rule", reads: ["chf_fit"], options: SITE_CONTROL,
-    ask: { stop: 2, q: "Site control", who: "you" },
+    ask: { stop: 2, q: "Site control", who: "you",
+      why: "The Community Housing Fund's readiness bar: a finalized deal, a purchase agreement, a letter of intent or a council resolution; none yet fails it." },
     info: "Readiness for a funding call. The Community Housing Fund accepts a finalized deal, a purchase agreement, a letter of intent or a council resolution; 'none yet' fails the readiness bar. Construction must also be able to start within 18 months of an award." },
   { on: "option", key: "land_tenure_plan", group: "Funding", label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
     help: "Leave blank to use the site's; write “to confirm” if unsettled.",

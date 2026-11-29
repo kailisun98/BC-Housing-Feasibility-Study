@@ -10,12 +10,12 @@
 
 | | |
 |---|---|
-| Who is housed | 88 homes, independent rental (social housing): 26 at market rent, 44 rent geared to income, 18 deep subsidy; 59 of the 88 fit the first plans |
+| The decision wanted | This memo states no decision. |
+| Who is housed | 88 homes, independent rental (social housing): 26 at market rent, 44 rent geared to income, 18 deep subsidy; the first plans place 59 of the 88, and the money counts those 59 |
 | Who operates | Not named |
-| Which program | BC Builds, the Community Housing Fund. Passes this screen's eligibility checks for BC Builds and the Community Housing Fund, each read on its own |
+| Which program | BC Builds, the Community Housing Fund |
 | The amount | Capital cost $45.6M. Asked: Community Housing Fund grant, $10.5M (illustrative). Still to find: $28.5M (62% of the cost). |
-| The decision wanted | not stated |
-| The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: yes · The funders' criteria: Passes this screen's eligibility checks for BC Builds and the Community Housing Fund, each read on its own · The money: Needs more sources |
+| The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: yes · The funders' criteria: Passes the screen · The money: Needs more sources |
 | The top 3 of 3 open items | 1. Yards not checked: no RM-1 yard rule in the rules (uncertain). 2. Heritage register and designation (uncertain). 3. Homes that do not fit the plates (conditional). |
 
 *The short memo: the full memo (memo.md) adds the massing, the layout, every rule in force and the version stamp's files.*

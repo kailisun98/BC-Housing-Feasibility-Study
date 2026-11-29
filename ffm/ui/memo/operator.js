@@ -9,15 +9,45 @@
    The area schedule (a tower architect's and a cost consultant's first table): homes by type and floor, the floor area
    by use, net to gross, from the layout the run carries; a CSV of the same. Pure HTML out, wired once drawn. */
 
-import { $, $$, getPath, h, setPath, setStatus, toast, todayISO } from "../core/util.js";
+import { $, $$, getPath, h, marked, setPath, setStatus, toast, todayISO } from "../core/util.js";
 import { state } from "../core/state.js";
 import { hasPart, OPERATING_FIELDS } from "../fields.js";
 import { markStale, saveDraft } from "../files.js";
 import { briefEditor, wireBriefEditor } from "../brief.js";
+import { myName, setIssueName } from "../issue.js";
 import { renderMemo } from "./memo.js";
 
+// the operator's name is the browser's one name (issue.js, 26 Nov 2026: it was kept here apart, typed a third time);
+// a name kept here before is still read once
 const NAME_KEY = "ffm.operator.name";
 const ORG_KEY = "ffm.operator.org";
+
+/* The figures an operator signs (the numbers of OPERATING_FIELDS for this option's parts), and which are theirs: a figure
+   left blank is the screen's placeholder (26 Nov 2026, the critique: a signature over blank figures printed "signed by"
+   on a memo still running on the $6,500 placeholder). */
+export function figureTally(opt) {
+  const figs = OPERATING_FIELDS.filter(([, , type, part]) => type !== "text" && (!part || hasPart(opt, part)));
+  const own = ([k]) => { const v = getPath(opt, k); return v !== null && v !== undefined && v !== ""; };
+  return { total: figs.length, own: figs.filter(own).length, left: figs.filter(f => !own(f)).map(([, label]) => label) };
+}
+
+/* "; 7 of the 11 figures left as the screen's placeholders", after "signed by …" wherever it is printed. */
+export function placeholderWords(sg) {
+  const n = sg && Number(sg.placeholders);
+  return n > 0 ? `; ${n} of the ${Number(sg.figures) || n} figures left as the screen's placeholders` : "";
+}
+
+const OP_STATUS = { pass: "pass", missing: "uncertain", info: "info" };
+const OP_WORD = { pass: "Pass", missing: "Missing", info: "Info" };
+
+function tallyHtml(opt) {
+  const t = figureTally(opt);
+  if (!t.total) return "";
+  const st = t.own === t.total ? "pass" : t.own ? "conditional" : "uncertain";
+  // the labels without their units, a semicolon between (one label holds a comma)
+  const names = t.left.map(l => l.replace(/\s*\([^)]*\)\s*$/, ""));
+  return `${marked(st, `${t.own} of ${t.total} figures are yours`)}${names.length ? ` <span class="cont">· still the screen's placeholders: ${h(names.join("; "))}</span>` : ""}`;
+}
 const kept = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* the name lasts this visit */ } };
 const usd = x => `$${Math.round(x).toLocaleString("en-CA")}`;
@@ -55,12 +85,13 @@ export function operatorDesk(run) {
     return `<label class="field"><span class="label">${h(label)}</span><input id="${id}" type="${text ? "text" : "number"}"${text ? "" : ' step="any" min="0" inputmode="decimal"'} data-op="${h(k)}"${text ? ' data-text="1"' : ""} value="${h(getPath(opt, k) ?? "")}" placeholder="blank"><span class="help">${h(HELP[k] || "")}</span></label>`;
   }).join("");
   const partConfirm = ["supportive", "shelter"].filter(p => hasPart(opt, p)).map(p => `<p class="field"><label><input type="checkbox" class="op-part-confirmed" data-op="operations.parts.${p}.subsidy_confirmed" data-check="1"${getPath(opt, `operations.parts.${p}.subsidy_confirmed`) === true ? " checked" : ""}> The ${p === "shelter" ? "shelter's" : "supportive homes'"} own subsidy is confirmed</label></p>`).join("");
-  const items = ob ? `<ul class="op-checks">${ob.items.map(i => `<li data-status="${h(i.status)}"><b>${h(i.label)}</b> <span class="pill-mini">${h(i.status)}</span> <span class="cont">${h(i.note)}</span></li>`).join("")}</ul>` : `<p class="cont">No layout in this run.</p>`;
+  // each check with its status's mark (26 Nov 2026: "MISSING" in mono caps with no mark; missing is uncertain, as on paper)
+  const items = ob ? `<ul class="op-checks">${ob.items.map(i => `<li data-status="${h(i.status)}"><b>${h(i.label)}</b> ${marked(OP_STATUS[i.status] || "info", OP_WORD[i.status] || i.status)} <span class="cont">${h(i.note)}</span></li>`).join("")}</ul>` : `<p class="cont">No layout in this run.</p>`;
   // two columns where the tab is wide (26 Nov 2026, app.css): the figures on the left; on the right what confirms and
   // signs them, in the first screen (a review the same evening: Sign these figures stood at 1,574 px, under 585 px of
   // empty right column), then what it runs on and the checks read off the plans, with the way to the plans themselves
   return `<section class="card operator-desk" id="operator-desk" aria-labelledby="op-desk-h">
-    <h2 id="op-desk-h">The operator's figures <span class="cont">· ${signed ? `signed by ${h(signed.by)}${signed.org ? ` of ${h(signed.org)}` : ""}, ${h(signed.on || "")}` : "not yet signed: the memo reads them as the manager's or the screen's placeholders"}</span></h2>
+    <h2 id="op-desk-h">The operator's figures <span class="cont">· ${signed ? `signed by ${h(signed.by)}${signed.org ? ` of ${h(signed.org)}` : ""}, ${h(signed.on || "")}${h(placeholderWords(signed))}` : "not yet signed: the memo reads them as the manager's or the screen's placeholders"}</span></h2>
     <div class="op-cols">
       <div class="op-col">
         <p class="cont">What it takes to run ${h(opt.name ? "this building" : "the building")} for the years after it opens: enter the building's own figures, sign them as yours, then Run again; the memo then says whose they are. ${kind !== "independent" ? "Support staffing is never assumed for this kind of housing." : ""}</p>
@@ -69,16 +100,19 @@ export function operatorDesk(run) {
       <div class="op-col">
         <div class="op-signing">
           <p class="field"><label><input type="checkbox" id="op-confirmed"${ops.subsidy_confirmed === true ? " checked" : ""}> The operating subsidy is confirmed, with an agreement in hand</label></p>${partConfirm}
+          <p class="op-tally" id="op-tally" aria-live="polite">${tallyHtml(opt)}</p>
+          <p class="cont op-attest">Signing says these are the figures your organization expects to run the building on, as of today. A figure left blank stays the screen's placeholder, and the memo says how many.</p>
           <div class="op-sign">
-            <label class="field"><span class="label">Your name</span><input type="text" id="op-name" value="${h((signed && signed.by) || kept(NAME_KEY))}" autocomplete="name" maxlength="80"></label>
+            <label class="field"><span class="label">Your name</span><input type="text" id="op-name" value="${h((signed && signed.by) || myName() || kept(NAME_KEY))}" autocomplete="name" maxlength="80"></label>
             <label class="field"><span class="label">Organization</span><input type="text" id="op-org" value="${h((signed && signed.org) || kept(ORG_KEY) || opt.operator || "")}" maxlength="120"></label>
-            <button type="button" class="btn btn-primary btn-small" id="op-sign">${signed ? "Sign again" : "Sign these figures"}</button>
+            <button type="button" class="btn btn-primary btn-small" id="op-sign" aria-describedby="op-tally op-sign-msg"${figureTally(opt).total && !figureTally(opt).own ? ' aria-disabled="true"' : ""}>${signed ? "Sign again" : "Sign these figures"}</button>
             ${signed ? `<button type="button" class="btn btn-quiet btn-small" id="op-unsign">Withdraw the signature</button>` : ""}
           </div>
+          <p class="op-sign-msg" id="op-sign-msg" role="status"></p>
         </div>
         <h3>The spaces it runs on</h3>
         ${briefEditor(opt)}
-        <h3>What an operator checks first, on the plans</h3>
+        <h3 id="op-checks-h">What an operator checks first, on the plans</h3>
         ${items}
         ${ob ? `<p class="op-plans"><a href="#panel-drawings" class="jump">See the plans</a> <span class="cont">· the drawings and the area schedule</span></p>` : ""}
       </div>
@@ -103,6 +137,10 @@ export function wireOperatorDesk() {
     const raw = inp.value.trim();
     state.option.operations = state.option.operations || {};
     setPath(state.option, inp.dataset.op, inp.dataset.check ? (inp.checked ? true : null) : raw === "" ? null : inp.dataset.text ? raw : Number(raw));
+    const tally = $("#op-tally", desk); if (tally) tally.innerHTML = tallyHtml(state.option);
+    // Sign says at once whether there is anything to sign (26 Nov 2026, the second critique: it looked live at 0 of 15)
+    const t = figureTally(state.option), sb = $("#op-sign", desk);
+    if (sb) sb.setAttribute("aria-disabled", String(!!t.total && !t.own));
     // a figure changed after signing is no longer the signed figure, and the desk says so at once (25 Nov 2026: the
     // heading kept "signed by" until the next run, which then came back unsigned without a word)
     const wasSigned = state.option.operations.signed;
@@ -124,12 +162,25 @@ export function wireOperatorDesk() {
   const sign = $("#op-sign", desk);
   if (sign) sign.addEventListener("click", () => {
     const by = ($("#op-name", desk).value || "").trim(), org = ($("#op-org", desk).value || "").trim();
-    if (!by) { toast("Say who signs: your name goes on the memo beside the figures.", true); $("#op-name", desk).focus(); return; }
+    // the answer is said beside the button, where the operator is looking (26 Nov 2026: on a phone the status strip
+    // that said it stood 3,000 px above)
+    const msg = (words, bad) => { const m = $("#op-sign-msg", desk); if (m) { m.textContent = words; m.classList.toggle("warn-text", !!bad); } };
+    if (!by) { msg("Say who signs: your name goes on the memo beside the figures.", true); $("#op-name", desk).focus(); return; }
     if (!state.option) return;
-    keep(NAME_KEY, by); keep(ORG_KEY, org);
+    // nothing entered is nothing to sign: the signature would vouch for the screen's placeholders
+    const t = figureTally(state.option);
+    if (t.total && !t.own) {
+      msg("Enter at least one figure of your own first: signed blank, the memo would read the screen's placeholders as yours.", true);
+      const first = $("[data-op]:not([data-text]):not([data-check])", desk); if (first) first.focus();
+      return;
+    }
+    setIssueName(by); keep(ORG_KEY, org);
     state.option.operations = state.option.operations || {};
-    state.option.operations.signed = { by, org: org || null, on: todayISO() };
-    if (changed("the operator's signature")) setStatus(`Signed by ${by}${org ? ` of ${org}` : ""}. Run again: the memo then reads the operating figures as yours.`, "ok");
+    state.option.operations.signed = { by, org: org || null, on: todayISO(), figures: t.total, placeholders: t.total - t.own };
+    if (changed("the operator's signature")) {
+      const said = `Signed by ${by}${org ? ` of ${org}` : ""}${placeholderWords(state.option.operations.signed)}. Run again: the memo then reads the operating figures as yours.`;
+      setStatus(said, "ok"); msg(said, false);
+    }
   });
   const un = $("#op-unsign", desk);
   if (un) un.addEventListener("click", () => {
@@ -154,7 +205,7 @@ export function areaScheduleHtml(run) {
   const total = { name: "Total", homes_total: s.totals.homes_total, homes: s.totals.homes, m2: s.totals.m2, gross_m2: s.totals.gross_m2, efficiency: s.totals.efficiency };
   return `<section class="card area-schedule" id="area-schedule" aria-labelledby="area-h">
     <h2 id="area-h">Area schedule <span class="cont">· ${s.totals.homes_total} homes, ${Math.round(s.totals.gross_m2).toLocaleString("en-CA")} m² gross, ${pct(s.totals.efficiency)} net to gross${s.flag ? `, under the ${pct(s.efficiency_floor)} this screen flags` : ""}</span></h2>
-    <div class="table-scroll"><table class="plain area-table"><thead><tr><th scope="col">Floor</th><th scope="col" class="num">Homes</th><th scope="col">By type</th>${used.map(k => `<th scope="col" class="num">${h(SHORT[k] || k)} m²</th>`).join("")}<th scope="col" class="num">Gross m²</th><th scope="col" class="num">Net to gross</th></tr></thead>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="area-h"><table class="plain area-table"><thead><tr><th scope="col">Floor</th><th scope="col" class="num">Homes</th><th scope="col">By type</th>${used.map(k => `<th scope="col" class="num">${h(SHORT[k] || k)} m²</th>`).join("")}<th scope="col" class="num">Gross m²</th><th scope="col" class="num">Net to gross</th></tr></thead>
       <tbody>${s.floors.map(r => row(r, false)).join("")}${row(total, true)}</tbody></table></div>
     <p class="cont">${h(s.note)}</p>
     <div class="form-actions"><button type="button" class="btn btn-small" id="area-csv">Download the area schedule (CSV)</button></div>

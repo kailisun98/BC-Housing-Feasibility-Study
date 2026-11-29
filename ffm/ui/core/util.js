@@ -13,8 +13,24 @@ export const STATUS_WORD = { pass: "Pass", conditional: "Conditional", fail: "Fa
 
 export const VERDICT_OUTRIGHT = { no: "Not outright.", yes: "Allowed outright.", "yes, with conditions": "Outright, with conditions.", "not yet confirmed": "Outright: not yet confirmed.", "not assessed": "Outright: not assessed." };
 
+/* The six statuses in plain words, for a reader who has not met them (a homeowner; roles.js sets data-plain on <html>).
+   The mark and the colour are the status's own either way; the status's word stays in the title. */
+export const PLAIN_STATUS_WORD = { pass: "Within the rules read here", conditional: "Needs an approval", fail: "Not as drawn",
+  uncertain: "Ask someone", not_applicable: "Does not apply", info: "For your information" };
+const plainWords = () => typeof document !== "undefined" && document.documentElement.dataset.plain === "1";
+
 export function pill(status) {
-  return `<span class="pill pill-${h(status)}">${h(STATUS_WORD[status] || status)}</span>`;
+  const word = STATUS_WORD[status] || status;
+  if (plainWords() && PLAIN_STATUS_WORD[status]) return `<span class="pill pill-${h(status)}" title="${h(word)}">${h(PLAIN_STATUS_WORD[status])}</span>`;
+  return `<span class="pill pill-${h(status)}">${h(word)}</span>`;
+}
+
+/* A verdict in its own words with the status's mark before it (the Marked Word Rule, 26 Nov 2026: the ask's answers,
+   answer 1's routes, a source's status and an operator's check printed coloured words with no mark). `status` is one
+   of the six; an empty one is the not-applicable mark. */
+export function marked(status, words) {
+  const s = ["pass", "conditional", "fail", "uncertain", "info"].includes(status) ? status : "na";
+  return `<span class="mw mw-${s}">${h(words)}</span>`;
 }
 
 /* A revision mark, the drafting way: a delta with its letter, beside whatever a comparison changed. */

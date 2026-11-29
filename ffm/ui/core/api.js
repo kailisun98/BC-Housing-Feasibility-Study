@@ -49,8 +49,9 @@ async function loadStaticRun(runId) {
     sheets = Object.fromEntries(names.map((n, i) => [n, texts[i]]).filter(([, t]) => t));
   }
   const base = `data/runs/${runId}`;
+  const guidelines = await fetchJSON(`${base}/guidelines.json`, true);
   return { run_id: runId, folder: runId.split("/")[1], folder_abs: null, as_of: ledger.run.as_of, stamp: ledger.run.stamp.stamp,
-           ledger, massing, svg, diff, proforma, layout, sheets, massing_note: null, revit: null, files: {},
+           ledger, massing, svg, diff, proforma, layout, sheets, guidelines, massing_note: null, revit: null, files: {},
            downloads: { html: `${base}/memo.html`, md: `${base}/memo.md`, massing: massing ? `${base}/massing.json` : null } };
 }
 
@@ -148,7 +149,7 @@ async function staticRun(body) {
   const runId = `${siteId}/${folder}`;
   const L = out.ledger, ans = L.summary.answers;
   const payload = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp,
-    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, sheets: out.sheets, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
+    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, sheets: out.sheets, guidelines: out.guidelines || null, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
     downloads: { html: blobUrl(out.memo_html, "text/html"), md: blobUrl(out.memo_md, "text/markdown"),
                  massing: out.massing ? blobUrl(JSON.stringify(out.massing, null, 2), "application/json") : null } };
   const summary = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp, option_id: L.run.option_id,
@@ -208,6 +209,13 @@ async function staticApi(path, opts) {
   if (p === "/api/suggest") { await loadEngine(); return JSON.parse(engine.suggest(JSON.stringify(body.site), JSON.stringify(body.programs || []), body.as_of || todayISO(), body.candidate || "funder-ready", body.mix_shares ? JSON.stringify(body.mix_shares) : "", body.fixed ? JSON.stringify(body.fixed) : "")); }
   if (p === "/api/layout") { await loadEngine(); return JSON.parse(engine.layout(JSON.stringify(body.site), JSON.stringify(body.option), body.as_of || todayISO())); }
   if (p === "/api/read-site") { await loadEngine(); return JSON.parse(engine.readSite(JSON.stringify(body.site), body.as_of || todayISO())); }
+  if (p === "/api/assemble") {
+    await loadEngine();
+    const res = JSON.parse(engine.assemble(JSON.stringify(body.sites || [])));
+    if (res.error) throw new Error(res.error);
+    return res;
+  }
+  if (p === "/api/package") { await loadEngine(); return JSON.parse(engine.pack(JSON.stringify(body))); }
   if (/^\/api\/runs\/[^/]+\/[^/]+\/issue$/.test(p)) throw new Error("Issuing a run to another reader needs the local server (python -m ffm ui).");
   if (p === "/api/options" || p === "/api/sites") { downloadJSON(body, `${body.id}.json`); return { id: body.id, file: `${body.id}.json`, downloaded: true }; }
   if (/^\/api\/runs\/[^/]+\/[^/]+\/memo$/.test(p)) return { revit: null };

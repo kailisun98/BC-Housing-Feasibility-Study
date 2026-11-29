@@ -70,7 +70,8 @@ def ffm_run(site_json, option_json, as_of, previous_json):
     d = engine.diff(json.loads(previous_json), L) if previous_json else None
     pf = proforma.build(site, option, L, m, lay)
     md = memo.markdown(L, m, d, proforma=pf, layout=lay)
-    return json.dumps({"ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
+    from ffm import package as _package
+    return json.dumps({"guidelines": _package.guidelines(L), "ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
                        "memo_md": md, "memo_html": memo.html_page(md, svg, {k + ".svg": v for k, v in (sheets or {}).items()})})
 
 def ffm_diff(a_json, b_json):
@@ -118,6 +119,18 @@ def ffm_lookup_assemble_from(address, lat, lon, display, zoning_json, parcels_js
 def ffm_nearest_where(address):
     return json.dumps(lookup.nearest_where(address))
 
+from ffm import assembly, package
+
+def ffm_assemble(sites_json):
+    try:
+        return json.dumps({"site": assembly.assemble_sites(json.loads(sites_json))})
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
+
+def ffm_package(body_json):
+    b = json.loads(body_json)
+    return json.dumps(package.build(b["ledger"], b.get("massing"), b.get("layout"), b.get("proforma"), b.get("made")))
+
 from ffm import propose
 
 def ffm_propose_request(kind, site_json, document_b64, document_name, district, model):
@@ -155,7 +168,8 @@ export function loadEngine() {
                parseAddress: pyodide.globals.get("ffm_parse_address"), civicAddress: pyodide.globals.get("ffm_civic_address"),
                lookupAssembleFrom: pyodide.globals.get("ffm_lookup_assemble_from"), nearestWhere: pyodide.globals.get("ffm_nearest_where"),
                proposeRequest: pyodide.globals.get("ffm_propose_request"), proposalFromResponse: pyodide.globals.get("ffm_proposal_from_response"),
-               layout: pyodide.globals.get("ffm_layout") };
+               layout: pyodide.globals.get("ffm_layout"),
+               assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package") };
     setEngineChip(`Engine ready in your browser · Python ${pyodide.runPython("import sys; '%d.%d' % sys.version_info[:2]")}`, "ready");
     return engine;
   })().catch(e => {

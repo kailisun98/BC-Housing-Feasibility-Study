@@ -67,6 +67,57 @@ export async function guideUseSite() {
   setStatus("The site is set, unsaved. Answer what the open data could not tell, or leave it not sure, then continue to the option.", "ok");
 }
 
+/* Another lot joins the site (29 Nov 2026, the generalist plan's WP3): the address is looked up, and the engine merges
+   its parcel with the site's where they share a lot line (ffm/assembly.py). A lot that does not adjoin is refused in
+   the engine's own words, under the field. The answers already given on the site are kept. */
+export async function guideAdjoin() {
+  const q = (guide.adjoin || "").trim();
+  if (!state.site) return;
+  if (q.length < 4) { guide.adjoinError = "Type the next lot's address: a number and a street."; renderGuide(); const a = $("#guide-adjoin"); if (a) a.focus(); return; }
+  guide.adjoinError = null;
+  guide.busy.adjoin = true; renderGuide();
+  setStatus(`Looking up ${q} and merging it with the site…`, "busy");
+  try {
+    const found = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
+    if (found.refused) throw new Error(`the City's list has no such number on that street (${found.refused})`);
+    const res = await postJSON("/api/assemble", { sites: [state.site, found.site] });
+    const s = res.site;
+    state.siteId = null;
+    state.site = Object.assign(blankSite(), s);
+    state.siteDirty = true;
+    $("#site-select").value = "__new__";
+    renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);
+    $("#site-dirty").hidden = false;
+    refreshSummary("site");
+    guide.adjoin = ""; guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
+    markStale();
+    const n = s.assembly.lots.length;
+    setStatus(`${n} lots as one site: ${fmtNum(s.site_area_m2)} m², ${s.frontage_m} × ${s.depth_m} m`
+      + (s.zoning_district ? `, ${s.zoning_district}.` : ". The lots are in different districts: choose one to test, below.") + " The lots stay separate parcels until they are consolidated; the memo lists it.", "ok");
+  } catch (e) {
+    guide.adjoinError = `Not added: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")}`;
+    toast(guide.adjoinError, true);
+  } finally {
+    guide.busy.adjoin = false; renderGuide();
+    const a = $("#guide-adjoin"); if (a) a.focus({ preventScroll: true });
+  }
+}
+
+/* The district the run reads: the zoning in force (blank), or one of the rules' schedules tested in its place. */
+export function guideTestDistrict(value) {
+  if (!state.site) return;
+  if (value) state.site.tested_district = value; else delete state.site.tested_district;
+  state.siteDirty = true;
+  $("#site-dirty").hidden = false;
+  renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);
+  refreshSummary("site");
+  guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
+  markStale();
+  renderGuide();
+  setStatus(value ? `The next run reads ${value}'s schedule as if Council had rezoned the lot to it. A pass against it is a condition, never a permission, and the outright answer is left to a run of the lot as zoned.`
+                  : "The next run reads the lot as it is zoned.", "info");
+}
+
 export async function guideReadSite() {
   if (!state.site) return;
   guide.busy.read = true; guide.readStale = false; renderGuide();
@@ -211,6 +262,18 @@ export function useSuggestion(opts = {}) {
   catch (e) { toast(`Could not use the option: ${e.message}`, true); console.error(e); return false; }
 }
 
+/* Whether the option on screen differs from its file only in what a derivation carries over: the answers given at 02,
+   the money in, the decision wanted. A stable stringify, so key order does not count. */
+export function onlyCarriedEdits() {
+  if (!state.optionAsSaved || !state.option) return false;
+  try {
+    const was = JSON.parse(state.optionAsSaved), now = JSON.parse(JSON.stringify(state.option));
+    for (const k of [...Object.keys(guide.answers || {}), "finance", "decision_sought", "target_programs"]) { setPath(was, k, null); setPath(now, k, null); }
+    const stable = o => JSON.stringify(o, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+    return stable(was) === stable(now);
+  } catch (e) { return false; }
+}
+
 function useSuggestionNow({ live = false } = {}) {
   const S = guide.suggestion;
   if (!S) return false;
@@ -218,12 +281,16 @@ function useSuggestionNow({ live = false } = {}) {
   // about on the page itself: the first click warns and marks the button, the second goes ahead. The option this
   // suggestion wrote itself is the manager's own and is replaced without asking (17 Nov 2026: it was mistaken for
   // "edits that were never saved", so every change after a run needed a second Continue).
+  // (26 Nov 2026, a manager's session: the manager's own answers to the questions counted as "edits never saved", and
+  // the warning did not say what would be replaced.) Answers, the money in and the decision travel to the new option,
+  // so they are not edits a derivation loses; what is left is said by name.
   const touched = !live && state.optionDirty && state.option && state.option !== guide.appliedOption
-    && (state.optionId || state.option.storeys != null);
+    && (state.optionId || state.option.storeys != null) && !onlyCarriedEdits();
   if (touched && !guide.confirmUse) {
     guide.confirmUse = true;
     renderGuide();
-    setStatus("The option on screen holds edits that were never saved. Continue again to replace them with this one.", "busy");
+    const was = state.option.name || "the option on screen";
+    setStatus(`“${was}” has figures you changed and did not save. Continue again to replace its figures with ${S.option && S.option.name ? `“${S.option.name}”` : "these"}; your answers, the money in and the decision are kept.`, "busy");
     return false;
   }
   guide.confirmUse = false;
@@ -238,6 +305,7 @@ function useSuggestionNow({ live = false } = {}) {
   for (const [k, v] of Object.entries(guide.answers || {})) if ((ANSWERS[k] && ANSWERS[k].on === "option") || k === "program_brief") setPath(opt, k, v);
   if (guide.programs) opt.target_programs = guide.programs.slice();
   if (state.option && state.option.finance) opt.finance = Object.assign({}, state.option.finance);   // the money in survives a change of option
+  if (state.option && state.option.decision_sought && !opt.decision_sought) opt.decision_sought = state.option.decision_sought;   // and the decision wanted
   if (!opt.rent_tiers_units || Object.values(opt.rent_tiers_units).every(v => v == null)) opt.rent_tiers_units = null;
   // only a figure actually typed counts as the manager's own; a blank Mine row is a blank, and the strip says what it costs
   const typed = GUIDE_FIELDS.filter(([k]) => guide.mine[k] !== undefined && String(guide.mine[k]).trim() !== "");

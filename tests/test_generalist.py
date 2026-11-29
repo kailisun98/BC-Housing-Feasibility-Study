@@ -1,0 +1,277 @@
+"""The generalist plan's first pieces (29 Nov 2026): lots assembled into one site, a district tested in place of the
+zoning in force, and the package a run is handed over in."""
+
+import copy
+import json
+import unittest
+from datetime import date
+from pathlib import Path
+
+from ffm import assembly, engine, layout, massing, package
+from ffm.rules_loader import district_of, in_force_district_of, load_rules, tested_district
+
+ROOT = Path(__file__).resolve().parent.parent
+ON = date(2026, 10, 23)
+
+
+def _load(rel: str) -> dict:
+    return json.loads((ROOT / rel).read_text(encoding="utf-8"))
+
+
+SITE = _load("sites/998-e-19th-ave.json")
+OPTION = _load("options/998-e-19th-ave-as-approved.json")
+RULES = load_rules()
+
+
+def _lonlat(ring_m, lat0=49.2536, lon0=-123.0837):
+    """A ring in metres as [lon, lat], about a point in Vancouver."""
+    from ffm.lookup import project
+    P = project(lat0, lon0)
+    m_lon, m_lat = P(lon0 + 1.0, lat0 + 1.0)
+    return [[lon0 + x / m_lon, lat0 + y / m_lat] for x, y in ring_m]
+
+
+def _lot(address: str, ring_m, district="RM-4", site_id="1") -> dict:
+    return {"id": address.lower().replace(" ", "-"), "address": f"{address}, Vancouver, BC", "municipality": "City of Vancouver",
+            "zoning_district": district, "toa_tier": None, "owner": None,
+            "parcel": {"polygon_lonlat": _lonlat(ring_m), "site_id": site_id, "street": {"name": "E 19th Ave", "bearing_deg": 0.0}},
+            "sources": [{"title": "City of Vancouver Open Data: property parcel polygons"}]}
+
+
+class MergeRings(unittest.TestCase):
+    A = [(0, 0), (10, 0), (10, 30), (0, 30)]
+
+    def test_two_lots_sharing_a_line_make_one_outline_of_their_summed_area(self):
+        r = assembly.merge_rings([self.A, [(10, 0), (25, 0), (25, 30), (10, 30)]])
+        self.assertAlmostEqual(r["area_m2"], 750.0, places=1)
+        self.assertEqual(len(r["ring"]), 4)
+        self.assertEqual(r["shared"], [{"a": 0, "b": 1, "length_m": 30.0}])
+
+    def test_a_gap_within_the_tolerance_and_a_corner_on_the_neighbours_line(self):
+        # the neighbour's line is 0.1 m off and stops two thirds of the way along
+        r = assembly.merge_rings([self.A, [(10.1, 0), (25, 0), (25, 20), (10.1, 20)]])
+        self.assertEqual(len(r["ring"]), 6)
+        self.assertAlmostEqual(r["area_m2"], 300 + 15 * 20, delta=3.0)
+        self.assertAlmostEqual(r["shared"][0]["length_m"], 20.0, places=1)
+        xs = sorted({round(p[0], 1) for p in r["ring"]})
+        self.assertEqual(xs, [0.0, 10.0, 25.0])       # no kink the width of the gap
+
+    def test_lots_across_a_lane_are_refused_with_the_distance(self):
+        with self.assertRaisesRegex(ValueError, r"Lot 2 does not adjoin.*6\.0 m away"):
+            assembly.merge_rings([self.A, [(16, 0), (25, 0), (25, 20), (16, 20)]])
+
+    def test_lots_meeting_at_a_corner_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "only at a corner"):
+            assembly.merge_rings([self.A, [(10, 30), (20, 30), (20, 40), (10, 40)]])
+
+    def test_three_lots_in_a_row_and_the_order_does_not_matter(self):
+        B, C = [(10, 0), (20, 0), (20, 30), (10, 30)], [(20, 0), (30, 0), (30, 30), (20, 30)]
+        for rings in ([self.A, B, C], [C, self.A, B]):
+            self.assertAlmostEqual(assembly.merge_rings(rings)["area_m2"], 900.0, places=1)
+        # the two ends alone do not touch
+        with self.assertRaises(ValueError):
+            assembly.merge_rings([self.A, C])
+
+    def test_one_lot_is_not_an_assembly(self):
+        with self.assertRaises(ValueError):
+            assembly.merge_rings([self.A])
+
+
+class AssembleSites(unittest.TestCase):
+    def setUp(self):
+        self.a = _lot("100 E 19th Ave", [(0, 0), (10, 0), (10, 30), (0, 30)], site_id="1")
+        self.b = _lot("110 E 19th Ave", [(10, 0), (22, 0), (22, 30), (10, 30)], site_id="2")
+
+    def test_the_site_carries_the_merged_lot_and_the_record_of_its_lots(self):
+        s = assembly.assemble_sites([self.a, self.b])
+        self.assertAlmostEqual(s["site_area_m2"], 660.0, delta=1.0)
+        self.assertAlmostEqual(s["frontage_m"], 22.0, delta=0.2)
+        self.assertAlmostEqual(s["depth_m"], 30.0, delta=0.2)
+        self.assertEqual(s["zoning_district"], "RM-4")
+        self.assertEqual(s["address"], "100 E 19th Ave and 110 E 19th Ave, Vancouver, BC")
+        self.assertEqual([x["address"] for x in s["assembly"]["lots"]], [self.a["address"], self.b["address"]])
+        self.assertTrue(s["assembly"]["one_district"])
+        self.assertEqual(len(s["sources"]), 1)
+
+    def test_lots_in_two_districts_leave_the_district_for_a_person(self):
+        self.b["zoning_district"] = "R1-1"
+        s = assembly.assemble_sites([self.a, self.b])
+        self.assertIsNone(s["zoning_district"])
+        self.assertFalse(s["assembly"]["one_district"])
+        led = engine.evaluate(s, OPTION, ON, RULES)
+        ids = [u["rule_id"] for u in led["summary"]["answers"]["unsure"]]
+        self.assertIn("coverage.assembly", ids)
+        self.assertIn("coverage.assembly_districts", ids)
+        # a district chosen to test answers the second
+        led = engine.evaluate(dict(s, tested_district="RM-4"), OPTION, ON, RULES)
+        ids = [u["rule_id"] for u in led["summary"]["answers"]["unsure"]]
+        self.assertNotIn("coverage.assembly_districts", ids)
+        self.assertIn("coverage.tested_district", ids)
+
+    def test_a_lot_named_by_its_address_when_it_does_not_adjoin(self):
+        far = _lot("300 E 19th Ave", [(60, 0), (70, 0), (70, 30), (60, 30)], site_id="3")
+        with self.assertRaisesRegex(ValueError, "^300 E 19th Ave does not adjoin"):
+            assembly.assemble_sites([self.a, far])
+
+    def test_the_same_lot_twice_and_a_lot_without_a_parcel(self):
+        with self.assertRaisesRegex(ValueError, "twice"):
+            assembly.assemble_sites([self.a, copy.deepcopy(self.a)])
+        with self.assertRaisesRegex(ValueError, "no parcel polygon"):
+            assembly.assemble_sites([self.a, {"address": "x"}])
+
+    def test_the_assembled_site_runs_and_its_massing_spans_the_old_lot_line(self):
+        s = assembly.assemble_sites([self.a, self.b])
+        opt = dict(OPTION, storeys=3, height_m=9.9, gfa_m2=600.0, residential_gfa_m2=600.0, non_residential_gfa_m2=0.0,
+                   units={"one_bed": 6, "two_bed": 3}, setbacks_m={"front": 3.0, "rear": 3.0, "side": 1.5})
+        led = engine.evaluate(s, opt, ON, RULES)
+        m = massing.build(s, opt, led)
+        self.assertAlmostEqual(m["lot"]["area_m2"], 660.0, delta=1.5)
+        self.assertGreater(m["envelope"]["width_m"], 12.0)       # wider than either lot alone (10 m and 12 m)
+
+
+class TestedDistrict(unittest.TestCase):
+    def test_no_tested_district_changes_nothing(self):
+        self.assertIsNone(tested_district(SITE))
+        self.assertEqual(district_of(SITE), "RM-1")
+        a = engine.evaluate(SITE, OPTION, ON, RULES)
+        self.assertNotIn("zoning", a["run"])
+        # the district in force, typed as the tested one, is not a test
+        self.assertIsNone(tested_district(dict(SITE, tested_district="rm-1")))
+
+    def test_a_cd1_is_never_a_tested_district(self):
+        self.assertIsNone(tested_district(dict(SITE, tested_district="CD-1 (324)")))
+
+    def test_the_tested_schedule_is_read_and_never_passes(self):
+        s = dict(SITE, tested_district="RM-4")
+        self.assertEqual((district_of(s), in_force_district_of(s)), ("RM-4", "RM-1"))
+        led = engine.evaluate(s, OPTION, ON, RULES)
+        self.assertEqual(led["run"]["zoning"], {"basis": "tested", "district": "RM-4", "in_force": "RM-1"})
+        by = {r["rule_id"]: r for r in led["results"]}
+        self.assertEqual(by["cov.rm1.outright_fsr"]["status"], "not_applicable")
+        fsr = by["cov.rm4.outright_fsr"]
+        self.assertEqual(fsr["status"], "conditional")            # 2.95 within RM-4's 3.00 for social housing: a pass, held to a condition
+        self.assertIn("the lot is zoned RM-1", fsr["finding"])
+        self.assertIn("only if Council rezones", fsr["action"])
+        for r in led["results"]:
+            if r["layer"] == "A" and str(r["check"]).startswith("district_") and not r.get("elsewhere"):
+                self.assertNotEqual(r["status"], "pass", r["rule_id"])
+
+    def test_the_answers_say_what_was_and_was_not_read(self):
+        led = engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES)
+        a = led["summary"]["answers"]["allowed"]
+        self.assertEqual(a["outright"]["verdict"], "not assessed")
+        self.assertIn("zoned RM-1", a["outright"]["why"])
+        self.assertIn(a["by_rezoning"]["verdict"], ("no", "not yet confirmed", "yes, with conditions"))
+        self.assertNotEqual(a["by_rezoning"]["verdict"], "yes")
+        item = next(u for u in led["summary"]["answers"]["unsure"] if u["rule_id"] == "coverage.tested_district")
+        self.assertIn("rezoning planner", item["contact"])
+
+    def test_the_citys_rezoning_policy_is_still_read_against_the_zoning_in_force(self):
+        led = engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES)
+        irp = next(r for r in led["results"] if r["rule_id"] == "cov.irp.social_housing_rezoning")
+        self.assertNotEqual(irp["status"], "not_applicable")
+
+    def test_a_district_the_rules_do_not_hold_reads_not_assessed(self):
+        led = engine.evaluate(dict(SITE, tested_district="ZZ-9"), OPTION, ON, RULES)
+        self.assertEqual(led["summary"]["answers"]["allowed"]["outright"]["verdict"], "not assessed")
+        self.assertIn("coverage.district_schedule", [u["rule_id"] for u in led["summary"]["answers"]["unsure"]])
+
+
+class NoPublicFunding(unittest.TestCase):
+    def test_the_funders_are_not_read_as_open_items_and_the_answer_says_so(self):
+        led = engine.evaluate(SITE, dict(OPTION, public_funding=False), ON, RULES)
+        f = led["summary"]["answers"]["funded"]
+        self.assertEqual((f["verdict"], f["not_sought"]), ("not assessed", True))
+        self.assertIn("no public funding", f["words"])
+        layer = {r["rule_id"]: r["layer"] for r in led["results"]}
+        self.assertFalse([u for u in led["summary"]["answers"]["unsure"] if layer.get(u["rule_id"]) == "E"])
+        # the programs are still in the ledger, tested as before
+        self.assertTrue([r for r in led["results"] if r["layer"] == "E" and r["status"] != "not_applicable"])
+
+    def test_an_option_that_does_not_say_is_read_as_before(self):
+        a = engine.evaluate(SITE, OPTION, ON, RULES)["summary"]["answers"]
+        b = engine.evaluate(SITE, dict(OPTION, public_funding=None), ON, RULES)["summary"]["answers"]
+        self.assertEqual(a["funded"], b["funded"])
+        self.assertNotIn("not_sought", a["funded"])
+
+
+class Package(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ledger = engine.evaluate(SITE, OPTION, ON, RULES)
+        cls.m = massing.build(SITE, OPTION, cls.ledger)
+        cls.lay = layout.solve(SITE, OPTION, cls.ledger, cls.m)
+        cls.pkg = package.build(cls.ledger, cls.m, cls.lay, None, {"by": "A developer", "role": "developer", "to": "An architect", "on": "2026-11-29", "revision": "R1"})
+
+    def test_it_carries_the_run_and_who_handed_it_over(self):
+        p = self.pkg
+        self.assertEqual(p["schema"], package.SCHEMA)
+        self.assertEqual(p["run"]["stamp"], self.ledger["run"]["stamp"]["stamp"])
+        self.assertEqual(p["made"]["to"], "An architect")
+        self.assertEqual(package.check(p), [])
+        site, option = package.inputs(p)
+        self.assertEqual(engine.evaluate(site, option, ON, RULES)["run"]["stamp"]["stamp"], p["run"]["stamp"])
+
+    def test_every_schedule_row_has_an_id_and_the_homes_blocks_point_at_theirs(self):
+        rows, blks = self.pkg["schedule"], self.pkg["blocks"]
+        self.assertEqual([r["id"] for r in rows], [f"P{i:02d}" for i in range(1, len(rows) + 1)])
+        self.assertTrue(blks)
+        ids = {r["id"] for r in rows}
+        linked = [b for b in blks if b["schedule_id"]]
+        self.assertTrue(linked)
+        self.assertTrue(all(b["schedule_id"] in ids for b in linked))
+        homes = {r["id"] for r in rows if r["key"] in OPTION["units"]}
+        self.assertTrue(any(b["schedule_id"] in homes for b in blks), "no block carries a home's row")
+        two = next(r for r in rows if r["key"] == "two_bed")
+        row = next(x for x in self.pkg["placed"] if x["id"] == two["id"])
+        self.assertGreater(row["blocks"], 0)
+        self.assertGreater(row["drawn_m2"], 0)
+
+    def test_the_guidelines_table_is_the_ledgers_figures(self):
+        g = self.pkg["guidelines"]
+        self.assertEqual((g["district"], g["basis"]), ("RM-1", "in force"))
+        fsr = next(r for r in g["rows"] if r["figure"] == "Floor space ratio")
+        self.assertEqual((fsr["limit"], fsr["proposed"], fsr["status"]), (1.2, 2.953, "fail"))
+        self.assertTrue(fsr["clause"] and fsr["url"] and fsr["ref"])
+        h = next(r for r in g["rows"] if r["figure"] == "Building height")
+        self.assertEqual((h["limit"], h["unit"]), (10.7, "m"))
+
+    def test_a_tested_district_says_so_in_the_table(self):
+        led = engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES)
+        g = package.guidelines(led)
+        self.assertEqual((g["district"], g["basis"], g["in_force"]), ("RM-4", "tested", "RM-1"))
+        self.assertIn("only if Council rezones", g["note"])
+        self.assertEqual({r["figure"] for r in g["rows"]} >= {"Front yard", "Side yard", "Rear yard", "Use"}, True)
+        front = next(r for r in g["rows"] if r["figure"] == "Front yard")
+        self.assertEqual((front["limit"], front["proposed"], front["limit_kind"]), (6.1, 3.7, "minimum"))
+
+    def test_a_package_that_is_not_one_is_refused_in_words(self):
+        self.assertTrue(package.check([]))
+        self.assertTrue(any("carries no site" in w for w in package.check({"schema": package.SCHEMA})))
+        bad = dict(self.pkg, blocks=[{"schedule_id": "P99"}])
+        self.assertTrue(any("P99" in w for w in package.check(bad)))
+        with self.assertRaises(ValueError):
+            package.inputs({"schema": "something else"})
+
+    def test_every_block_has_a_height_the_top_floor_included(self):
+        self.assertTrue(all(isinstance(b["height_m"], (int, float)) and b["height_m"] > 0 for b in self.pkg["blocks"]))
+
+    def test_a_third_lot_joins_an_assembly(self):
+        a = _lot("100 E 19th Ave", [(0, 0), (10, 0), (10, 30), (0, 30)], site_id="1")
+        b = _lot("110 E 19th Ave", [(10, 0), (22, 0), (22, 30), (10, 30)], site_id="2")
+        c = _lot("120 E 19th Ave", [(22, 0), (32, 0), (32, 30), (22, 30)], site_id="3")
+        ab = assembly.assemble_sites([a, b])
+        ab["owner_type"] = "private"
+        abc = assembly.assemble_sites([ab, c])
+        self.assertEqual(len(abc["assembly"]["lots"]), 3)
+        self.assertAlmostEqual(abc["site_area_m2"], 960.0, delta=1.5)
+        self.assertEqual(abc["owner_type"], "private")        # an answer already given is kept
+
+    def test_a_run_with_no_plans_still_packs_the_homes(self):
+        p = package.build(self.ledger)
+        self.assertEqual({r["key"] for r in p["schedule"]}, set(OPTION["units"]))
+        self.assertEqual(p["blocks"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

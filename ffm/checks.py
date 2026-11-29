@@ -1204,11 +1204,34 @@ def other_front(site: Site) -> str | None:
     return others[0] if len(others) == 1 else None
 
 
+def lot_edge_roles(site: Site) -> dict | None:
+    """The streets and the lane along the lot as the architect set them (`site.lot_edges`, `boundary.edge_roles`), or
+    None where the site sets none or its front cannot be read."""
+    try:
+        from .boundary import edge_roles
+        return edge_roles(site)
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def lane_behind_of(site: Site) -> bool | None:
+    """Whether a lane runs behind the lot as fronted: the architect's lot edges where they name the rear (a lane: yes; a
+    street or a neighbour: no) or put the lane on another side (no), else `site.context.lane_behind`."""
+    roles = lot_edge_roles(site)
+    if roles:
+        rear = roles["sides"].get("rear")
+        if rear == "lane":
+            return True
+        if rear in ("street", "neighbour") or "lane" in roles["roles"]:
+            return False
+    return (site.get("context") or {}).get("lane_behind")
+
+
 def yard_minimums(site: Site, p: Params) -> tuple[dict[str, float | None], dict | None]:
     """A schedule's minimum yards for this site: the rear reduced by the distance to the lane's ultimate centre line
     where the schedule says so (`rear_yard_lane_reduction`, the clause) and the site has a lane behind
-    (`site.context.lane_behind`, with `lane_to_centre_line_m` or LANE_TO_CENTRE_LINE_M). Returns the minimums and the
-    reduction applied (None where there is none)."""
+    (`lane_behind_of`: the architect's lot edges, else `site.context.lane_behind`; with `lane_to_centre_line_m` or
+    LANE_TO_CENTRE_LINE_M). Returns the minimums and the reduction applied (None where there is none)."""
     mins = {k: p.get(f"min_{k}_yard_m") for k in ("front", "rear", "side")}
     # a side yard the schedule sets as a share of a narrow site's width (RT-3, RT-4, RT-5, RT-8: 10% where the site is
     # 15.0 m wide or less; RT-10: 12.0 m). 24 Nov 2026: RT-5 tested 1.5 m on a 7.6 m lot, where the schedule asks 0.76 m.
@@ -1218,7 +1241,7 @@ def yard_minimums(site: Site, p: Params) -> tuple[dict[str, float | None], dict 
         if W and W <= float(narrow["max_width_m"]) + 1e-9:
             mins["side"] = round(float(narrow["share"]) * W, 2)
     ctx = site.get("context") or {}
-    if not (p.get("rear_yard_lane_reduction") and mins["rear"] is not None and ctx.get("lane_behind") is True):
+    if not (p.get("rear_yard_lane_reduction") and mins["rear"] is not None and lane_behind_of(site) is True):
         return mins, None
     dist = ctx.get("lane_to_centre_line_m")
     given = isinstance(dist, (int, float)) and not isinstance(dist, bool) and dist >= 0
@@ -1259,7 +1282,64 @@ def yard_clause(p: Params, which: str) -> str | None:
 MIN_ENVELOPE_M = 5.0
 
 
-def _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals) -> Result:
+def kept_yards(sb: dict, mins: dict, roles: dict | None) -> dict[str, float]:
+    """The yard kept on each side of the lot as fronted (front, rear, left, right): the larger of the setback the side
+    takes (`boundary.yard_for`: a street the front's, the lane the lane's else the rear's) and the schedule's minimum
+    for it (a street's the front minimum, the lane's the minimum of the side it is on). Without roles: the front, the
+    rear and the side twice, each at least its minimum, as before."""
+    from .boundary import yard_for
+    sides = (roles or {}).get("sides") or {}
+    out = {}
+    for side, kind in (("front", "front"), ("rear", "rear"), ("left", "side"), ("right", "side")):
+        role = None if side == "front" else sides.get(side)
+        least = mins["front"] if role == "street" else mins[kind]
+        out[side] = max(float(yard_for(kind, role, sb)), float(least or 0))
+    return out
+
+
+def _short_yards(sb: dict, mins: dict, roles: dict | None) -> list[str]:
+    """The option's setbacks under the schedule's minimums, in words. With roles a street side is held to the front
+    minimum with the front setback, and the lane to the minimum of the side it is on with the lane setback (else the
+    rear one); a side no edge takes is not tested."""
+    out: list[str] = []
+
+    def add(label: str, v, m) -> None:
+        if m is not None and v is not None and v + 1e-9 < m:
+            out.append(f"{label} {v} m against a {m} m minimum")
+    if not roles:
+        for k in mins:
+            add(k, sb.get(k), mins[k])
+        return out
+    sides = roles.get("sides") or {}
+    on_lane = sb.get("lane") if sb.get("lane") is not None else sb.get("rear")
+    add("front", sb.get("front"), mins["front"])
+    if sides.get("rear") == "lane":
+        add("rear, on the lane,", on_lane, mins["rear"])
+    elif sides.get("rear") != "street":
+        add("rear", sb.get("rear"), mins["rear"])
+    if any(sides.get(s) not in ("street", "lane") for s in ("left", "right")):
+        add("side", sb.get("side"), mins["side"])
+    for s in ("left", "right"):
+        if sides.get(s) == "lane":
+            add(f"{s} side, on the lane,", on_lane, mins["side"])
+    return out
+
+
+def edges_words(roles: dict | None, sb: dict | None = None) -> str:
+    """The lot edges the architect set, in a sentence for a finding: "" where none is set."""
+    if not roles:
+        return ""
+    sides = roles.get("sides") or {}
+    where = {"front": "the front", "rear": "the rear", "left": "the left side", "right": "the right side"}
+    streets = [where[s] for s in ("front", "left", "right", "rear") if sides.get(s) == "street"]
+    lanes = [where[s] for s in ("rear", "left", "right") if sides.get(s) == "lane"]
+    words = f" Street frontages, each taking the front yard: {', '.join(streets[:-1]) + ' and ' + streets[-1] if len(streets) > 1 else streets[0]}."
+    if lanes:
+        words += f" The lane, along {' and '.join(lanes)}, takes the " + ("lane setback." if (sb or {}).get("lane") is not None else "rear setback.")
+    return words
+
+
+def _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals, kept=None) -> Result:
     """The yards the option keeps (at least the schedule's) leave no plate on the lot as fronted. Uncertain, never a
     fail: the other street as the front of a corner lot, a lane behind, or the Director's variance may leave one (decided
     with Kai, 17 Nov 2026, on 609 Heatley Ave).
@@ -1270,22 +1350,25 @@ def _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals) -> Result:
     the task with the person named, the clause numbers last ("Manager: ask the City which street is the front (s.3.1.2.7
     rear yard; s.3.1.2.17 a lane behind; s.3.1.2.21 the Director's variance for affordable housing).")."""
     district = site.get("zoning_district") or "the district's"
-    w_left, d_left = W - 2 * eff["side"], D - eff["front"] - eff["rear"]
+    kept = kept or {"front": eff["front"], "rear": eff["rear"], "left": eff["side"], "right": eff["side"]}
+    w_left, d_left = W - kept["left"] - kept["right"], D - kept["front"] - kept["rear"]
+    two_sides = (f"two side yards of {kept['left']:.1f} m" if abs(kept["left"] - kept["right"]) < 1e-9
+                 else f"yards of {kept['left']:.1f} m on the left and {kept['right']:.1f} m on the right")
     front = front_street(site)
     # the consequence, in plain words
     why = []
     if 0 < d_left < MIN_ENVELOPE_M:
         why.append(f"the front and rear yards leave {d_left:.1f} m of a lot {D:.1f} m deep, less than the {MIN_ENVELOPE_M:g} m a home needs")
     if 0 < w_left < MIN_ENVELOPE_M:
-        why.append(f"two side yards of {eff['side']:.1f} m leave {w_left:.1f} m of a lot {W:.1f} m wide, less than the {MIN_ENVELOPE_M:g} m a home needs")
+        why.append(f"{two_sides} leave {w_left:.1f} m of a lot {W:.1f} m wide, less than the {MIN_ENVELOPE_M:g} m a home needs")
     if d_left <= 0:
-        rear = f"{eff['rear']:.1f} m" + (f" ({lane['rear_yard_m']:.1f} m less {lane['to_centre_line_m']:g} m to the lane's centre line)" if lane else "")
-        if eff["front"] <= 0 or eff["rear"] >= D - 1e-9:
+        rear = f"{kept['rear']:.1f} m" + (f" ({lane['rear_yard_m']:.1f} m less {lane['to_centre_line_m']:g} m to the lane's centre line)" if lane else "")
+        if kept["front"] <= 0 or kept["rear"] >= D - 1e-9:
             why.append(f"the rear yard is {rear} on a lot {D:.1f} m deep")
         else:
-            why.append(f"a front yard of {eff['front']:.1f} m and a rear yard of {rear} take more than the lot's {D:.1f} m depth")
+            why.append(f"a front yard of {kept['front']:.1f} m and a rear yard of {rear} take more than the lot's {D:.1f} m depth")
     if w_left <= 0:
-        why.append(f"two side yards of {eff['side']:.1f} m take the whole of a lot {W:.1f} m wide")
+        why.append(f"{two_sides} take the whole of a lot {W:.1f} m wide")
     lead = (f"On {front} as the front" if front else "As the lot is fronted") + f", the {district} yards leave no room to build: " + " and ".join(why) + "."
     ways: list[str] = []          # the way out, with its numbers
     tasks: list[str] = []         # the short task the finding names
@@ -1334,8 +1417,7 @@ def _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals) -> Result:
             ways.append(f"With {other} as the front the yards leave no room either ({_m(max(0.0, w2))} × {_m(max(0.0, d2))} m).")
         vals["other_front"] = alt
     # a lane behind the lot as fronted, where the site has not said and it would leave a plate
-    ctx = site.get("context") or {}
-    if p.get("rear_yard_lane_reduction") and not lane and ctx.get("lane_behind") is None and mins["rear"] is not None:
+    if p.get("rear_yard_lane_reduction") and not lane and lane_behind_of(site) is None and mins["rear"] is not None:
         d_lane = D - eff["front"] - (float(mins["rear"]) - LANE_TO_CENTRE_LINE_M)   # the schedule's rear yard, reduced
         if d_lane >= MIN_ENVELOPE_M and w_left >= MIN_ENVELOPE_M:
             ways.append(f"If a lane runs behind the lot, a plate of about {_m(w_left)} × {_m(d_lane)} m fits.")
@@ -1463,26 +1545,33 @@ def district_setbacks(site, option, p) -> Result:
     minimum is reduced for a lane behind where the schedule says so (`yard_minimums`)."""
     mins, lane = yard_minimums(site, p)
     sb = option.get("setbacks_m") or {}
+    roles = lot_edge_roles(site)       # the streets and the lane the architect set along the lot (site.lot_edges)
     vals = {f"min_{k}_yard_m": v for k, v in mins.items()} | {f"setback_{k}_m": sb.get(k) for k in mins}
+    if sb.get("lane") is not None:
+        vals["setback_lane_m"] = sb["lane"]
+    if roles:
+        vals["lot_edges"] = roles["sides"]
     if lane:
         vals["lane_reduction"] = lane
     lane_words = (f", the {lane['rear_yard_m']:g} m rear yard less {lane['to_centre_line_m']:g} m to the lane's centre line under {lane['clause']}"
                   + ("" if lane["given"] else ", a standard lane assumed")) if lane else ""
     said = "; ".join(f"{k} {v} m" + (lane_words if k == "rear" else "") for k, v in mins.items() if v is not None) or "no minimum yards given"
+    edges = edges_words(roles, sb)
     if not any(v is not None for v in sb.values()):
-        return _r(INFO, f"The schedule's minimum yards are {said}; the option states no setbacks yet.", vals)
-    short = [f"{k} {sb[k]} m against a {mins[k]} m minimum" for k in mins if mins[k] is not None and sb.get(k) is not None and sb[k] + 1e-9 < mins[k]]
+        return _r(INFO, f"The schedule's minimum yards are {said}; the option states no setbacks yet.{edges}", vals)
+    short = _short_yards(sb, mins, roles)
     W, D = lot_as_fronted(site)
     eff = {k: max(float(sb.get(k) or 0), float(mins[k] or 0)) for k in mins}
-    if W > 0 and D > 0 and (D - eff["front"] - eff["rear"] < MIN_ENVELOPE_M or W - 2 * eff["side"] < MIN_ENVELOPE_M):
-        return _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals)
+    kept = kept_yards(sb, mins, roles)
+    if W > 0 and D > 0 and (D - kept["front"] - kept["rear"] < MIN_ENVELOPE_M or W - kept["left"] - kept["right"] < MIN_ENVELOPE_M):
+        return _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals, kept)
     if short:
         var = p.get("affordable_variance")
         clause = (var.get("clause") if isinstance(var, dict) else str(var)) if var else None
-        return _r(COND, f"The option sits inside the schedule's minimum yards: {'; '.join(short)}. A relaxation is needed or the envelope moves in.",
+        return _r(COND, f"The option sits inside the schedule's minimum yards: {'; '.join(short)}. A relaxation is needed or the envelope moves in.{edges}",
                   vals, action="Architect: move the mass to the minimum yards or state the relaxation to ask for"
                   + (f" (the Director of Planning may vary the yards for affordable housing under {clause})." if clause else "."))
-    return _r(PASS, f"The option's setbacks keep the schedule's minimum yards ({said}).", vals)
+    return _r(PASS, f"The option's setbacks keep the schedule's minimum yards ({said}).{edges}", vals)
 
 
 def assumption(site, option, p) -> Result:

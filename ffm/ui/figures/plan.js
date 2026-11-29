@@ -240,11 +240,15 @@ function yardDims(m, ring, X, Y, fs) {
     let n = [-hit.e[1] / L, hit.e[0] / L];
     if (n[0] * d[0] + n[1] * d[1] > 0) n = [-n[0], -n[1]];   // inward, back towards the plate
     const kind = n[1] > 0.707 ? "front" : n[1] < -0.707 ? "rear" : "side";   // the line faces the way -n points
-    const v = Number(sb[kind]);
+    // where the architect set the lot's edges (site.lot_edges), the side's own yard and what runs along it: a street
+    // takes the front setback, the lane the lane's (massing's envelope.yards_m and envelope.sides)
+    const side = kind === "side" ? (n[0] > 0 ? "left" : "right") : kind;
+    const role = side === "front" ? null : (m.envelope.sides || {})[side];
+    const v = m.envelope.yards_m ? Number(m.envelope.yards_m[side]) : Number(sb[kind]);
     if (!(v > 0)) continue;
     const q = [hit.p[0] + n[0] * v, hit.p[1] + n[1] * v];
     s += `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${dimLine(X(hit.p[0]), Y(hit.p[1]), X(q[0]), Y(q[1]), fs * 0.28)}</g>`;
-    const mx = X((hit.p[0] + q[0]) / 2), my = Y((hit.p[1] + q[1]) / 2), words = `${kind} ${v.toFixed(1)}`;
+    const mx = X((hit.p[0] + q[0]) / 2), my = Y((hit.p[1] + q[1]) / 2), words = `${role === "street" || role === "lane" ? role : kind} ${v.toFixed(1)}`;
     // a front or rear yard is labelled beside its line, along the yard; a side yard along its strip
     s += kind === "side"
       ? `<text x="${f2(mx + tfs * 0.35)}" y="${f2(my - fs * 0.6)}" font-size="${f2(tfs)}" fill="${FIG.grey}" ${halo(fs)} transform="rotate(-90 ${f2(mx + tfs * 0.35)} ${f2(my - fs * 0.6)})">${h(words)}</text>`

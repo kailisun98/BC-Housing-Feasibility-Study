@@ -1,8 +1,10 @@
 # CLAUDE.md — First Read
 
 The tool's name is "First Read" (decided by Kai on 23 Oct 2026 for the mid review; it replaced
-"Lot by lot" from earlier that day, which replaced "Funding-Fit Memo"). Subtitle: "a funding-fit
-memo for BC non-profit housing". Only visible names changed: the `ffm` module, the repository
+"Lot by lot" from earlier that day, which replaced "Funding-Fit Memo"). Subtitle since 30 Nov 2026:
+"the first read on what can be designed here" (Kai's wording, when First Read became the tool for five
+kinds of user); "a funding-fit memo for BC non-profit housing", the subtitle before, is now the name of
+the first worked case. Only visible names changed: the `ffm` module, the repository
 name and the GitHub Pages URL stay. Do not revert the name without Kai saying so.
 
 Context for Claude Code working in this repository on Kai's Windows machine.
@@ -1498,9 +1500,11 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   you?" with five doors, each from `roles.js`, each "Works today" or "Drawn, not built yet", into `app.html?role=<id>`.
   `who.html` is the five roles' flows; `case.html` is "Cases · Case 01 · a funding-fit memo for BC non-profit housing",
   with a new first section setting the case beside a market developer, an architect and a homeowner; `how.html` says it
-  holds for every role and has the six statuses with the plain words. The site's tagline is "what a lot can take, from
-  the rules" (the subagent's proposal, for Kai to approve); the tool's top bar, the brand page's specimens and
-  `brand/lockup-stacked.svg` still carry the old subtitle. No page was added. A door to an unbuilt flow says so once
+  holds for every role and has the six statuses with the plain words. The subtitle everywhere (the site's headers and
+  home eyebrow, the tool's top bar, the brand page's lockups and `brand/lockup-stacked.svg`) is **"the first read on
+  what can be designed here"**, Kai's wording of 30 Nov after a role-played marketing panel offered others; "a
+  funding-fit memo for BC non-profit housing" is now only the first case's name. Do not change it without Kai saying
+  so. No page was added. A door to an unbuilt flow says so once
   the tool has opened (`roles.announceUnbuilt`, called by main.js after the link is followed).
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the

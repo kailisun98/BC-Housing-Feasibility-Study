@@ -177,6 +177,67 @@ class TestedDistrict(unittest.TestCase):
         self.assertIn("coverage.district_schedule", [u["rule_id"] for u in led["summary"]["answers"]["unsure"]])
 
 
+class LotsOfAnAssemblyAndFire(unittest.TestCase):
+    def setUp(self):
+        a = _lot("100 E 19th Ave", [(0, 0), (10, 0), (10, 30), (0, 30)], site_id="1")
+        b = _lot("110 E 19th Ave", [(10, 0), (22, 0), (22, 30), (10, 30)], site_id="2")
+        self.site = assembly.assemble_sites([a, b])
+        self.opt = dict(OPTION, storeys=3, height_m=9.9, gfa_m2=600.0, residential_gfa_m2=600.0, non_residential_gfa_m2=0.0,
+                        units={"one_bed": 6, "two_bed": 3}, setbacks_m={"front": 3.0, "rear": 3.0, "side": 1.5})
+        self.led = engine.evaluate(self.site, self.opt, ON, RULES)
+        self.m = massing.build(self.site, self.opt, self.led)
+
+    def test_each_lot_is_drawn_in_the_lots_own_frame(self):
+        lots = self.m["lot"]["lots"]
+        self.assertEqual([x["address"] for x in lots], ["100 E 19th Ave, Vancouver, BC", "110 E 19th Ave, Vancouver, BC"])
+        from ffm.boundary import area, bbox
+        self.assertAlmostEqual(sum(area(x["ring"]) for x in lots), self.m["lot"]["polygon_area_m2"], delta=2.0)
+        whole = bbox(self.m["lot"]["polygon"])
+        for x in lots:
+            b = bbox(x["ring"])
+            self.assertGreaterEqual(b[0], whole[0] - 0.2)
+            self.assertLessEqual(b[2], whole[2] + 0.2)
+        self.assertNotIn("lots", massing.build(SITE, OPTION, engine.evaluate(SITE, OPTION, ON, RULES))["lot"])
+
+    def test_the_package_carries_the_lots_for_revit(self):
+        p = package.build(self.led, self.m)
+        self.assertEqual(len(p["lot"]["lots_m"]), 2)
+        self.assertTrue(all(len(x["polygon_m"]) >= 4 for x in p["lot"]["lots_m"]))
+
+    def test_fire_distances_measure_and_never_pass(self):
+        from ffm import fire
+        f = fire.read(self.site, self.m)
+        by = {x["face"]: x for x in f["faces"]}
+        self.assertEqual(set(by), {"front", "rear", "left", "right"})
+        self.assertAlmostEqual(by["left"]["to_lot_line_m"], 1.5, delta=0.15)
+        self.assertEqual((by["left"]["runs_along"], by["left"]["said"]), ("neighbour", False))
+        self.assertEqual(by["left"]["limiting_distance_m"], by["left"]["to_lot_line_m"])          # to the lot line beside a neighbour
+        self.assertEqual(by["front"]["runs_along"], "street")
+        self.assertAlmostEqual(by["front"]["limiting_distance_m"], by["front"]["to_lot_line_m"] + fire.STREET_TO_CENTRE_LINE_M, places=2)
+        self.assertEqual(f["openings"]["status"], "uncertain")
+        self.assertIs(f["definition"]["verified"], False)
+        self.assertTrue(f["placeholders"])
+        # a lane behind, said by a person: the rear is measured to its centre line
+        s = dict(self.site, context={**(self.site.get("context") or {}), "lane_behind": True, "lane_to_centre_line_m": 3.0})
+        rear = next(x for x in fire.read(s, self.m)["faces"] if x["face"] == "rear")
+        self.assertEqual((rear["runs_along"], rear["beyond_m"]), ("lane", 3.0))
+        self.assertIsNone(fire.read(self.site, None))
+
+    def test_the_guidelines_carry_the_fire_reading_only_with_a_massing(self):
+        self.assertIsNone(package.guidelines(self.led)["fire"])
+        self.assertTrue(package.guidelines(self.led, self.m)["fire"]["faces"])
+
+
+class SuggestionOnATestedDistrict(unittest.TestCase):
+    def test_the_option_names_the_rezoning_as_its_route(self):
+        from ffm import suggest
+        s = suggest.suggest(dict(SITE, tested_district="RM-4"), [], ON, "outright")
+        self.assertIn("Rezoning to RM-4", s["option"]["rezoning_path"])
+        self.assertEqual(s["fields"]["rezoning_path"]["basis"], "tested")
+        plain = suggest.suggest(SITE, [], ON, "outright")
+        self.assertIsNone(plain["option"]["rezoning_path"])
+
+
 class NoPublicFunding(unittest.TestCase):
     def test_the_funders_are_not_read_as_open_items_and_the_answer_says_so(self):
         led = engine.evaluate(SITE, dict(OPTION, public_funding=False), ON, RULES)

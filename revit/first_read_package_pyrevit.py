@@ -157,6 +157,57 @@ def model_lines(doc, poly, z_ft, label):
     return made
 
 
+# ---------------------------------------------------------------- the parameters the blocks and the schedule share
+
+# name, kind: the instance parameters bound to the Mass category, so a block's row, its asked area and its own area
+# are columns of the schedule and stay with the mass when an architect moves or copies it
+FR_PARAMS = [("FR Row", "text"), ("FR Program", "text"), ("FR Level", "text"), ("FR Asked m2", "number"), ("FR Block m2", "number")]
+
+
+def stage_parameters(doc, folder, result):
+    """Binds FR_PARAMS to the Mass category from a shared parameter file written beside the package (the application's
+    own shared parameter file is put back afterwards). Returns the names bound."""
+    from Autodesk.Revit.DB import ExternalDefinitionCreationOptions, GroupTypeId, SpecTypeId
+    previous = app.SharedParametersFilename
+    path = os.path.join(folder, "first_read_shared_parameters.txt")
+    if not os.path.exists(path):
+        open(path, "w").close()
+    bound = []
+    try:
+        app.SharedParametersFilename = path
+        spf = app.OpenSharedParameterFile()
+        group = spf.Groups.get_Item("First Read") or spf.Groups.Create("First Read")
+        cats = app.Create.NewCategorySet()
+        cats.Insert(doc.Settings.Categories.get_Item(BuiltInCategory.OST_Mass))
+        for name, kind in FR_PARAMS:
+            definition = group.Definitions.get_Item(name)
+            if definition is None:
+                definition = group.Definitions.Create(ExternalDefinitionCreationOptions(name, SpecTypeId.String.Text if kind == "text" else SpecTypeId.Number))
+            binding = app.Create.NewInstanceBinding(cats)
+            if doc.ParameterBindings.Insert(definition, binding, GroupTypeId.Data) or doc.ParameterBindings.ReInsert(definition, binding, GroupTypeId.Data):
+                bound.append(name)
+    finally:
+        try:
+            app.SharedParametersFilename = previous or ""
+        except Exception:
+            pass
+    result["parameters"] = bound
+    if len(bound) < len(FR_PARAMS):
+        raise Exception("Only {0} of {1} parameters could be bound to the Mass category.".format(len(bound), len(FR_PARAMS)))
+    return bound
+
+
+def set_named(el, name, value):
+    try:
+        p = el.LookupParameter(name)
+        if p is not None and not p.IsReadOnly and value is not None:
+            p.Set(value)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 # ---------------------------------------------------------------- stage 1: the site
 
 def stage_site(doc, pkg, stamp, created, result):
@@ -182,6 +233,13 @@ def stage_site(doc, pkg, stamp, created, result):
     except Exception:
         result["errors"].append({"stage": "site: toposolid", "traceback": traceback.format_exc()})
     out["lot_lines"] = len(model_lines(doc, poly, z, "First Read lot line | " + stamp))
+    # an assembly: each lot's own outline, so the lot lines between them are in the model too
+    out["lots"] = 0
+    for part in lot.get("lots_m") or []:
+        ring = part.get("polygon_m")
+        if ring and len(ring) >= 3:
+            model_lines(doc, ring, z, "First Read lot of the assembly | {0} | {1}".format(part.get("address"), stamp))
+            out["lots"] += 1
     env = (pkg.get("envelope") or {}).get("polygon")
     if env and len(env) >= 3:
         out["envelope_lines"] = len(model_lines(doc, env, z, "First Read setback envelope | " + stamp))
@@ -233,6 +291,11 @@ def stage_blocks(doc, pkg, stamp, result):
                 label = "-- | {0} | not in the program".format(b.get("label") or b.get("block"))
             set_param(ds, BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS, label)
             set_param(ds, BuiltInParameter.ALL_MODEL_MARK, str(b.get("id")))
+            set_named(ds, "FR Row", str(row.get("id")) if row else "--")
+            set_named(ds, "FR Program", str(row.get("label") if row else (b.get("label") or b.get("block") or "")))
+            set_named(ds, "FR Level", str(b.get("level_name") or b.get("level") or ""))
+            set_named(ds, "FR Asked m2", float(row["area_m2"]) if row and row.get("area_m2") is not None else None)
+            set_named(ds, "FR Block m2", round(w * d, 1))
             made.append({"id": b.get("id"), "schedule_id": b.get("schedule_id"), "element": id_value(ds), "area_m2": round(w * d, 1)})
         except Exception:
             result["errors"].append({"stage": "blocks: " + str(b.get("id")), "traceback": traceback.format_exc()})
@@ -253,12 +316,34 @@ def stage_schedule(doc, pkg, result):
     definition = vs.Definition
     wanted = [BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS, BuiltInParameter.ALL_MODEL_MARK]
     fields = {}
-    for sf in definition.GetSchedulableFields():
+    schedulable = list(definition.GetSchedulableFields())
+    # the row, the program, the level, then the asked area beside the block's own, where the parameters were bound
+    named = {}
+    for name, _kind in FR_PARAMS:
+        for sf in schedulable:
+            try:
+                if sf.GetName(doc) == name and name not in named:
+                    named[name] = definition.AddField(sf)
+            except Exception:
+                continue
+    if "FR Row" in named:
+        sgr = ScheduleSortGroupField(named["FR Row"].FieldId)
+        sgr.ShowHeader = True
+        sgr.ShowFooter = True
+        definition.AddSortGroupField(sgr)
+        try:
+            from Autodesk.Revit.DB import ScheduleFieldDisplayType
+            named["FR Block m2"].DisplayType = ScheduleFieldDisplayType.Totals
+            definition.ShowGrandTotal = True
+        except Exception:
+            pass
+    for sf in schedulable:
         if sf.FieldType != ScheduleFieldType.Instance:
             continue
         for bip in wanted:
-            if sf.ParameterId == ElementId(bip) and bip not in fields:
+            if sf.ParameterId == ElementId(bip) and bip not in fields and not (named and bip == BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS):
                 fields[bip] = definition.AddField(sf)
+    result["schedule_columns"] = sorted(named.keys())
     try:
         count = definition.AddField(ScheduleFieldType.Count)
     except Exception:
@@ -299,6 +384,36 @@ def check_rows(pkg, made):
     return out
 
 
+def read_back(doc, pkg):
+    """The blocks as they stand in the model now: every mass this script made (found by its application id), with the
+    row its FR Row parameter names and its place and size from its own bounding box, in the package's metres. This is
+    what an architect's edits in Revit look like to First Read: a block moved, stretched, copied or given another row."""
+    level = first_level(doc)
+    z0 = level.Elevation if level is not None else 0.0
+    out = []
+    for ds in FilteredElementCollector(doc).OfClass(DirectShape):
+        try:
+            if ds.ApplicationId != "first-read":
+                continue
+            bb = ds.get_BoundingBox(None)
+            if bb is None:
+                continue
+            row = None
+            p = ds.LookupParameter("FR Row")
+            if p is not None and p.AsString() not in (None, "", "--"):
+                row = p.AsString()
+            mark = ds.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)
+            w, d = (bb.Max.X - bb.Min.X) / FT_PER_M, (bb.Max.Y - bb.Min.Y) / FT_PER_M
+            out.append({"id": mark.AsString() if mark is not None else ds.ApplicationDataId, "schedule_id": row, "element": id_value(ds),
+                        "x": round(bb.Min.X / FT_PER_M, 2), "y": round(bb.Min.Y / FT_PER_M, 2), "w": round(w, 2), "d": round(d, 2),
+                        "z_m": round((bb.Min.Z - z0) / FT_PER_M, 2), "height_m": round((bb.Max.Z - bb.Min.Z) / FT_PER_M, 2),
+                        "area_m2": round(w * d, 1)})
+        except Exception:
+            continue
+    out.sort(key=lambda b: (b["z_m"], str(b["id"])))
+    return out
+
+
 def main():
     result = {"ok": False, "mode": None, "stages": {}, "errors": []}
     path = pick_package()
@@ -330,11 +445,36 @@ def main():
         result["mode"] = "new project (headless), " + how
 
     st = Stage(doc, result)
-    site = st.run("site", lambda: stage_site(doc, pkg, stamp, created, result))
-    made = st.run("blocks", lambda: stage_blocks(doc, pkg, stamp, result))
-    st.run("schedule", lambda: stage_schedule(doc, pkg, result))
-    result["rows"] = check_rows(pkg, made)
-    result["ok"] = bool(site) and result["stages"].get("site") == "ok" and result["stages"].get("blocks") == "ok"
+    # FIRST_READ_READBACK=1: build nothing; read the blocks as an architect left them in the open model
+    only_read = os.environ.get("FIRST_READ_READBACK") in ("1", "true", "yes") and not created
+    if only_read:
+        site = made = True
+        result["mode"] += " (read back only)"
+    else:
+        st.run("parameters", lambda: stage_parameters(doc, folder, result))
+        site = st.run("site", lambda: stage_site(doc, pkg, stamp, created, result))
+        made = st.run("blocks", lambda: stage_blocks(doc, pkg, stamp, result))
+        st.run("schedule", lambda: stage_schedule(doc, pkg, result))
+    # the check reads the model, not what was meant to be built: the masses by their FR Row, sized by their own boxes
+    try:
+        doc.Regenerate()
+    except Exception:
+        pass
+    back = read_back(doc, pkg)
+    result["read_back"] = len(back)
+    result["rows"] = check_rows(pkg, back)
+    result["ok"] = only_read or (bool(site) and result["stages"].get("site") == "ok" and result["stages"].get("blocks") == "ok")
+    try:
+        out_pkg = dict(pkg)
+        out_pkg["blocks"] = back
+        out_pkg["placed"] = [{"id": r["id"], "label": r["label"], "asked_m2": r["asked_m2"], "drawn_m2": r["built_m2"], "blocks": r["masses"],
+                              "difference_m2": r["difference_m2"]} for r in result["rows"]]
+        out_pkg["read_back"] = {"from": result["mode"], "blocks": len(back)}
+        with open(os.path.join(folder, "package_from_revit.json"), "w") as fh:
+            json.dump(out_pkg, fh, indent=2)
+        result["package_from_revit"] = os.path.join(folder, "package_from_revit.json")
+    except Exception:
+        result["errors"].append({"stage": "read back", "traceback": traceback.format_exc()})
 
     save_as = os.environ.get("FFM_SAVE_AS")
     if result["ok"] and (save_as or created):

@@ -1454,6 +1454,29 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   "Package for an architect"), `openPackage` and `wireHandoff` ("Open a package…" in the Site schedule and "open a
   package" on the stage's first card; `#package-file`). Opening sets the package's site and option as the page's,
   unsaved, says who sent it and its run's stamp, and runs nothing. `guide.package` keeps who it came from.
+- **The started packages finished (30 Nov).**
+  - WP2: `suggest()` names the route on a tested district ("Rezoning to RM-4 (tested here, not in force)",
+    `fields.rezoning_path.basis` "tested"). It still assumes a non-profit and social housing tenure for every role.
+  - WP3: `boundary.assembly_lots(site, orientation)` gives each lot's ring in the lot's own frame; `massing.build`
+    records them as `lot.lots`, FIG 01 draws them in a long dash (`plan.js`), the package carries `lot.lots_m`.
+    `assembly._replace_context` adds what the other lots' own lookups saw (by id) to the first lot's surroundings.
+  - WP4: `ffm/fire.py` `read(site, massing)`: each face of the proposed mass, the lot line it looks at, what runs
+    along it (said or assumed), the distance, and the limiting distance (to the lot line beside a neighbour, to the
+    centre line of a street or lane). It ends in an uncertain item, `coverage.fire_openings`, never a pass: the
+    spatial separation tables are not in the rules. `DEFINITION` is typed from recollection (`verified: false`);
+    10.05 m to a street's centre line and `LANE_TO_CENTRE_LINE_M` are declared placeholders
+    (`context.street_to_centre_line_m` / `lane_to_centre_line_m` override them). It rides in `guidelines.fire`
+    (`package.guidelines(ledger, massing)`) and is the "Check fire distances" fold in the guidelines card.
+  - WP9: the Revit script binds five shared instance parameters to Mass (`FR Row`, `FR Program`, `FR Level`,
+    `FR Asked m2`, `FR Block m2`; the file is written beside the package), fills them on every block, puts them in the
+    schedule grouped by row with totals, draws each lot of an assembly, and reads the model back: `read_back` finds the
+    masses by application id and sizes them by their own boxes, the check compares those with the asked areas, and
+    `package_from_revit.json` is the package with the blocks as they stand. `FIRST_READ_READBACK=1` on an open model
+    builds nothing and only reads. Run headless 30 Nov: parameters, site, blocks, schedule "ok", 42 read back. Still
+    not built: elevations, and the page opening `package_from_revit.json` as an edited layout.
+  - WP0: `memo/tabs.js` `ROLE_TABS`: a homeowner opens on Answers and Drawings, a developer and a cohousing planner
+    on those plus Clauses and the comparison; "Every part (n)" on the strip shows the rest for the visit. A link with
+    `?role=` and no `?mode=` lays the page out for that role even when it opens a run.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

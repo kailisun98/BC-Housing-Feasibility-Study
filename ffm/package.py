@@ -35,7 +35,7 @@ _FIGURES = {
 _LIMIT_KIND = {"district_outright_fsr": "maximum", "district_outright_height": "maximum", "district_setbacks": "minimum"}
 
 
-def guidelines(ledger: dict) -> dict[str, Any]:
+def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
     """The district's limits as the architect's table. One row per figure the district's schedule sets, each with
     the limit, what the option proposes, the status the engine gave, and the clause and document it came from; the
     uses the schedule lists follow as a row of their own. Every value is the ledger's: a figure the engine did not
@@ -78,7 +78,10 @@ def guidelines(ledger: dict) -> dict[str, Any]:
         note = f"The rules hold no {district or 'district'} schedule, so there is no table to show: the limits are not assessed."
     elif tested:
         note = f"{district} is tested here, not in force: the lot is zoned {zoning.get('in_force') or 'not found'}, and these limits apply only if Council rezones it."
-    return {"district": district, "basis": "tested" if tested else "in force", "in_force": in_force_district_of(site) or None, "rows": rows, "note": note}
+    # the fire distances of the proposed mass, where there is a massing to read (ffm/fire.py): an architect's optional check
+    from . import fire
+    return {"district": district, "basis": "tested" if tested else "in force", "in_force": in_force_district_of(site) or None, "rows": rows, "note": note,
+            "fire": fire.read(site, massing)}
 
 
 def schedule(layout: dict | None, option: dict | None = None) -> list[dict]:
@@ -162,11 +165,12 @@ def build(ledger: dict, massing: dict | None = None, layout: dict | None = None,
         "lot": {"polygon_m": lot.get("polygon"), "area_m2": lot.get("area_m2") or site.get("site_area_m2"),
                 "frontage_m": lot.get("frontage_m") or site.get("frontage_m"), "depth_m": lot.get("depth_m") or site.get("depth_m"),
                 "edge_roles": lot.get("edge_roles"), "sides": lot.get("sides"),
+                "lots_m": [{"address": x.get("address"), "polygon_m": x.get("ring"), "area_m2": x.get("area_m2")} for x in (lot.get("lots") or [])],
                 "polygon_lonlat": (site.get("parcel") or {}).get("polygon_lonlat"),
                 "lots": [{k: x.get(k) for k in ("address", "site_area_m2", "zoning_district", "polygon_lonlat")} for x in ((site.get("assembly") or {}).get("lots") or [])]},
         "envelope": (massing or {}).get("envelope"),
         "masses": (massing or {}).get("masses") or [],
-        "guidelines": guidelines(ledger),
+        "guidelines": guidelines(ledger, massing),
         "schedule": rows,
         "blocks": blks,
         "placed": placed(rows, blks),

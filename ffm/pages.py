@@ -29,7 +29,7 @@ from .ui import server as ui
 PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pyodide.js"
 ENGINE_FILES = ["ffm/__init__.py", "ffm/rules_loader.py", "ffm/checks.py", "ffm/engine.py", "ffm/massing.py", "ffm/memo.py",
                 "ffm/osm.py", "ffm/lookup.py", "ffm/suggest.py", "ffm/proforma.py", "ffm/propose.py", "ffm/layout.py",
-                "ffm/boundary.py", "ffm/parcel_shapes.py", "ffm/assembly.py", "ffm/package.py"]
+                "ffm/boundary.py", "ffm/parcel_shapes.py", "ffm/assembly.py", "ffm/package.py", "ffm/fire.py"]
 RUN_FILES_PUBLIC = ["ledger.json", "massing.json", "massing.svg", "diff.json", "proforma.json", "layout.json",
                     "stacking.svg", "plans.svg", "elevations.svg", "axon.svg", "site-plan.svg", "memo.md", "memo.html", "ffm_sheet_notes.json"]
 
@@ -245,7 +245,8 @@ def build(out: Path, pyodide_url: str = PYODIDE_URL) -> dict:
             if (src / "ledger.json").exists():
                 from . import package
                 try:
-                    _write_json(dst / "guidelines.json", package.guidelines(json.loads((src / "ledger.json").read_text(encoding="utf-8"))))
+                    mj = json.loads((src / "massing.json").read_text(encoding="utf-8")) if (src / "massing.json").exists() else None
+                    _write_json(dst / "guidelines.json", package.guidelines(json.loads((src / "ledger.json").read_text(encoding="utf-8")), mj))
                     n += 1
                 except (KeyError, TypeError, ValueError):
                     pass

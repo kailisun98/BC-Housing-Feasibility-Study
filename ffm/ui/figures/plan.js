@@ -62,6 +62,8 @@ export function figPlan(m, ctx, fsIn = null) {
   s += `<g class="plan-context" opacity="0.5">${soft}</g>`;
 
   s += polyEl(P(lotRing), `id="lot-poly" fill="${FIG.paper}" stroke="${FIG.lot}" stroke-width="1.2"`);
+  // an assembly: each lot's own outline, a long dash, so the lot lines the building crosses read under it
+  if (!bnd.open) for (const lt of m.lot.lots || []) s += polyEl(P(lt.ring), `class="lot-part" fill="none" stroke="${FIG.lot}" stroke-width="0.6" stroke-dasharray="8 3 1.5 3"`);
   s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
   // the plate box, dotted: where it stands turned to the lot's longest side (massing: envelope.box.ring) it is drawn turned
   if (m.envelope.box && m.lot.bbox) { const b = m.envelope.box; s += polyEl(P(b.ring || [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.d], [b.x, b.y + b.d]]), `fill="none" stroke="${FIG.env}" stroke-width="0.6" stroke-dasharray="1.5 1.5"`); }

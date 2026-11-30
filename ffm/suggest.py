@@ -774,6 +774,14 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                                                 f"{gfa / int(rule_st):,.0f} m²: a slimmer floor holds fewer homes, so the homes can fall as the storeys rise",
                        "who": "Manager: raise the floor area with the storeys (the FSR figure), or keep the storeys the rules gave"})
 
+    # a district tested in place of the zoning in force (30 Nov 2026): the figures above are that schedule's, so the
+    # route is a rezoning to it, said so on the option; an "outright" candidate is outright only once Council rezones
+    from .rules_loader import in_force_district_of, tested_district
+    tested = tested_district(site)
+    if tested and not fields.get("rezoning_path", {}).get("value"):
+        fields["rezoning_path"] = {"value": f"Rezoning to {tested} (tested here, not in force)", "rule_id": fields.get("rezoning_path", {}).get("rule_id"), "basis": "tested",
+                                   "note": f"the figures are {tested}'s; the lot is zoned {in_force_district_of(site) or 'not found'}, so building them needs Council to rezone it"}
+
     # the building
     option: dict[str, Any] = {
         "id": f"{site.get('id') or 'site'}-suggested-{candidate}",

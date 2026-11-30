@@ -2049,3 +2049,10 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 /* ---- a package someone handed over (handoff.js) */
 .package-open { margin: 6px 0 8px; }
 .package-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+/* ---- fire distances, a fold in the guidelines card (memo/guidelines.js) */
+.gl-fire { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gl-fire > summary { cursor: pointer; font: 600 13px/1.4 var(--sans); }
+.gl-fire[open] > summary { margin-bottom: 8px; }
+.gl-open { margin: 10px 0 6px; font-size: 13px; line-height: 1.5; }
+.gl-who { color: var(--muted); }

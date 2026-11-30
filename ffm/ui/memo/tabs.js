@@ -25,6 +25,15 @@ export const TABS = [
 ];
 const LABEL = Object.fromEntries(TABS.map(t => [t.id, t.label]));
 
+/* The parts a role's flow opens with; a role not listed reads every part. "Every part" on the strip shows the rest
+   for the visit (`allParts`). */
+const ROLE_TABS = {
+  homeowner: ["answers", "drawings"],
+  developer: ["answers", "comparison", "drawings", "clauses"],
+  cohousing: ["answers", "comparison", "drawings", "clauses"],
+};
+let allParts = false;
+
 const UNTIL_FOUND = typeof document !== "undefined" && "onbeforematch" in document.documentElement;
 let current = (() => { try { return new URLSearchParams(location.search).get("tab") || null; } catch (e) { return null; } })();
 const scrollOf = {};          // each tab's own scroll, for the session
@@ -55,8 +64,14 @@ export function renderTabs(memoEl, want = null) {
   }
   bar.hidden = false;
   const ids = panels.map(p => p.dataset.tab);
-  const present = TABS.filter(t => ids.includes(t.id));
-  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> ${h(t.label)}</button>`).join("");
+  // a role reads the parts its flow needs first (30 Nov 2026, roles.js `depth`): the rest are one click away, behind
+  // "Every part", and nothing is left out of the memo itself
+  const wanted = allParts ? null : ROLE_TABS[document.documentElement.dataset.role || ""];
+  const every = TABS.filter(t => ids.includes(t.id));
+  const present = wanted ? every.filter(t => wanted.includes(t.id) || t.id === current) : every;
+  const more = wanted && present.length < every.length
+    ? `<button type="button" class="memo-tab memo-tab-more" id="tab-more" title="Show the ${every.length - present.length} parts of the memo this layout folds away: ${h(every.filter(t => !present.includes(t)).map(t => t.label).join(", "))}">Every part (${every.length})</button>` : "";
+  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> ${h(t.label)}</button>`).join("") + more;
   for (const p of panels) {
     p.setAttribute("role", "tabpanel");
     p.setAttribute("aria-labelledby", `tab-${p.dataset.tab}`);
@@ -67,9 +82,12 @@ export function renderTabs(memoEl, want = null) {
   }
   if (!bar.dataset.wired) {
     bar.dataset.wired = "1";
-    bar.addEventListener("click", e => { const b = e.target.closest(".memo-tab"); if (b) selectTab(b.dataset.tab, { focus: true }); });
+    bar.addEventListener("click", e => {
+      if (e.target.closest("#tab-more")) { allParts = true; renderTabs(document.getElementById("memo")); const first = $(".memo-tab[aria-selected='true']", bar); if (first) first.focus(); return; }
+      const b = e.target.closest(".memo-tab"); if (b) selectTab(b.dataset.tab, { focus: true });
+    });
     bar.addEventListener("keydown", e => {
-      const tabs = $$(".memo-tab", bar), i = tabs.indexOf(document.activeElement);
+      const tabs = $$(".memo-tab[data-tab]", bar), i = tabs.indexOf(document.activeElement);
       if (i < 0) return;
       const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
       if (to === undefined) return;

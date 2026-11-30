@@ -150,7 +150,10 @@ export function initRoles() {
   const b = $("#role-btn");
   if (b) b.addEventListener("click", openRoleDialog);
   const kept = initialRole();
-  const steered = linkDecides();
+  // a link that names the role (the site's five doors) lays the page out for it, unless it also names a layout
+  let named = false, layoutNamed = false;
+  try { const q = new URLSearchParams(location.search); named = !!ROLES[q.get("role")]; layoutNamed = q.has("mode"); } catch (e) { /* no link to read */ }
+  const steered = linkDecides() && !(named && !layoutNamed);
   if (kept) setRole(kept, { remember: false, announce: false, layout: !steered });
   else if (!steered) openRoleDialog();
   syncRoleButton();

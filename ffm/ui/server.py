@@ -317,7 +317,7 @@ def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str 
             issues = []
     return {"run_id": f"{site_id}/{out.name}", "folder": out.name, "folder_abs": str(out),
             "as_of": ledger["run"]["as_of"], "stamp": stamp, "ledger": ledger, "massing": m, "svg": svg, "diff": d, "proforma": pf,
-            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out), "guidelines": _guidelines(ledger),
+            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out), "guidelines": _guidelines(ledger, m),
             "massing_note": massing_note, "revit": revit_summary(out, stamp),
             "files": {"massing_json": str(out / "massing.json") if m else None, "ledger_json": str(out / "ledger.json"),
                       "script": str(ROOT / "revit" / "ffm_massing_pyrevit.py")}}
@@ -533,11 +533,12 @@ def do_lookup(q: Any) -> dict:
         raise ApiError(502, f"The lookup could not reach its sources: {e}")
 
 
-def _guidelines(ledger: dict) -> dict | None:
-    """The district's limits as a table, from the ledger (ffm.package.guidelines); None for a ledger it cannot read."""
+def _guidelines(ledger: dict, m: dict | None = None) -> dict | None:
+    """The district's limits as a table, from the ledger, with the fire distances of the massing where there is one
+    (ffm.package.guidelines); None for a ledger it cannot read."""
     from .. import package
     try:
-        return package.guidelines(ledger)
+        return package.guidelines(ledger, m)
     except (KeyError, TypeError, ValueError):
         return None
 

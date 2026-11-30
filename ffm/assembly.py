@@ -220,7 +220,7 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
-def _replace_context(first: dict, merged: dict) -> dict | None:
+def _replace_context(first: dict, merged: dict, others: list[dict] | None = None) -> dict | None:
     """The first lot's context block (streets, buildings, trees) moved into the assembled lot's frame: the same x
     axis, the origin at the front-left of the assembled outline. Buildings standing on the assembled lot leave the
     drawing, as a single lot's do. None where the first lot carries no context."""
@@ -246,27 +246,47 @@ def _replace_context(first: dict, merged: dict) -> dict | None:
     fr2 = _context_frame(probe)
     ring = [_to_lot(fr2, lon, lat) for lon, lat in ll]
 
-    def move(pt) -> list[float]:
-        e = fr1["origin"][0] + pt[0] * fr1["x_axis"][0] + pt[1] * fr1["y_axis"][0]
-        n = fr1["origin"][1] + pt[0] * fr1["x_axis"][1] + pt[1] * fr1["y_axis"][1]
-        x, y = _to_lot(fr2, fr1["lon0"] + e / fr1["k_lon"], fr1["lat0"] + n / fr1["k_lat"])
-        return [round(x, 1), round(y, 1)]
+    def mover(fr):
+        def move(pt) -> list[float]:
+            e = fr["origin"][0] + pt[0] * fr["x_axis"][0] + pt[1] * fr["y_axis"][0]
+            n = fr["origin"][1] + pt[0] * fr["x_axis"][1] + pt[1] * fr["y_axis"][1]
+            x, y = _to_lot(fr2, fr["lon0"] + e / fr["k_lon"], fr["lat0"] + n / fr["k_lat"])
+            return [round(x, 1), round(y, 1)]
+        return move
 
-    roads = [{**r, "points": [move(p) for p in r.get("points") or []]} for r in osm.get("roads") or []]
-    buildings, on_site = [], list(osm.get("buildings_on_site_omitted") or [])
-    for b in osm.get("buildings") or []:
-        pg = [move(p) for p in b.get("polygon") or []]
-        if len(pg) < 3:
+    # the first lot's surroundings, then what the other lots' own lookups saw that the first did not (by id), so the
+    # far side of a long assembly is drawn too
+    roads, buildings, trees, on_site = [], [], [], list(osm.get("buildings_on_site_omitted") or [])
+    seen = {"roads": set(), "buildings": set(), "trees": set()}
+    for src in [first] + [s for s in (others or []) if s.get("osm")]:
+        fr = _context_frame(src)
+        if not fr:
             continue
-        cx, cy = sum(p[0] for p in pg) / len(pg), sum(p[1] for p in pg) / len(pg)
-        if point_in((cx, cy), ring):
-            on_site.append({k: b.get(k) for k in ("id", "name", "building", "height_m")})
-        else:
-            buildings.append({**b, "polygon": pg})
-    trees = []
-    for t in osm.get("trees") or []:
-        x, y = move((t.get("x") or 0.0, t.get("y") or 0.0))
-        trees.append({**t, "x": x, "y": y})
+        move, so = mover(fr), src["osm"]
+        for r in so.get("roads") or []:
+            key = (r.get("id"), len(r.get("points") or []))
+            if key in seen["roads"]:
+                continue
+            seen["roads"].add(key)
+            roads.append({**r, "points": [move(p) for p in r.get("points") or []]})
+        for b in (so.get("buildings") or []) + ([] if src is first else [x for x in (so.get("buildings_on_site_omitted") or []) if x.get("polygon")]):
+            if b.get("id") in seen["buildings"]:
+                continue
+            seen["buildings"].add(b.get("id"))
+            pg = [move(p) for p in b.get("polygon") or []]
+            if len(pg) < 3:
+                continue
+            cx, cy = sum(p[0] for p in pg) / len(pg), sum(p[1] for p in pg) / len(pg)
+            if point_in((cx, cy), ring):
+                on_site.append({k: b.get(k) for k in ("id", "name", "building", "height_m")})
+            else:
+                buildings.append({**b, "polygon": pg})
+        for t in so.get("trees") or []:
+            if t.get("id") in seen["trees"]:
+                continue
+            seen["trees"].add(t.get("id"))
+            x, y = move((t.get("x") or 0.0, t.get("y") or 0.0))
+            trees.append({**t, "x": x, "y": y})
     block.update({"roads": roads, "buildings": buildings, "trees": trees, "buildings_on_site_omitted": on_site,
                   "counts": {"roads": len(roads), "buildings": len(buildings), "trees": len(trees), "buildings_on_site_omitted": len(on_site)}})
     return block
@@ -365,7 +385,7 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
                 seen.add(key)
                 sources.append(src)
     site["sources"] = sources
-    block = _replace_context(first, site)
+    block = _replace_context(first, site, whole[1:])
     if block:
         site["osm"] = block
     else:

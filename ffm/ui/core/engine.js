@@ -71,7 +71,7 @@ def ffm_run(site_json, option_json, as_of, previous_json):
     pf = proforma.build(site, option, L, m, lay)
     md = memo.markdown(L, m, d, proforma=pf, layout=lay)
     from ffm import package as _package
-    return json.dumps({"guidelines": _package.guidelines(L), "ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
+    return json.dumps({"guidelines": _package.guidelines(L, m), "ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
                        "memo_md": md, "memo_html": memo.html_page(md, svg, {k + ".svg": v for k, v in (sheets or {}).items()})})
 
 def ffm_diff(a_json, b_json):

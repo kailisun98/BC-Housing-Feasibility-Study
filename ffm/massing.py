@@ -236,6 +236,10 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         lot.update({"polygon": ring["ring"], "corners": [[round(x, 2), round(y, 2)] for x, y in corners],
                     "bbox": boundary.bbox(ring["ring"]), "source": ring["source"], "frame": ring["frame"],
                     "polygon_area_m2": round(poly_area, 1), "shape": boundary.shape_summary(ring["ring"]), "note": ring["note"]})
+        # an assembly: each lot's own outline, so the plan shows the lot lines the building crosses (30 Nov 2026)
+        inner = boundary.assembly_lots(site, oriented["orientation"] if oriented else None)
+        if inner:
+            lot["lots"] = inner
         if area and abs(poly_area - area) / area > 0.05:
             warnings.append(f"The lot polygon measures {poly_area:,.0f} m² against a recorded site area of {area:,.0f} m²; the FSR uses the recorded area, the plan the polygon. Check which is the development site.")
         env_poly = boundary.inset(ring["ring"], sb, roles)

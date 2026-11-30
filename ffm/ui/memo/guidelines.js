@@ -13,6 +13,31 @@ function figure(v, unit) {
   return `${h(Number.isInteger(v) ? fmtNum(v) : String(Math.round(v * 100) / 100))}${unit ? ` ${h(unit)}` : ""}`;
 }
 
+/* Fire distances (30 Nov 2026, ffm/fire.py): each face of the proposed mass, the lot line it looks at, and the limiting
+   distance as the code defines it. A fold the architect opens: it measures and stops, because the share of openings a
+   distance allows is in tables the rules do not hold yet, and it says so as an open item, never a pass. */
+function fireHtml(f) {
+  if (!f || !(f.faces || []).length) return "";
+  const rows = f.faces.map(x => `<tr>
+      <th scope="row">${h(cap(x.face))} face <span class="gl-kind">${h(String(x.length_m))} m long</span></th>
+      <td>${h(x.runs_along === "neighbour" ? "a neighbouring lot" : x.runs_along === "lane" ? "the lane" : "a street")}${x.said ? "" : ` <span class="gl-unverified">assumed</span>`}</td>
+      <td class="num">${h(String(x.to_lot_line_m))} m</td>
+      <td class="num"><b>${h(String(x.limiting_distance_m))} m</b> <span class="gl-kind">to ${h(x.measured_to)}</span></td>
+    </tr>`).join("");
+  const d = f.definition || {};
+  return `<details class="gl-fire" id="fire-distances">
+    <summary>Check fire distances <span class="gl-kind">· nearest face ${h(String(f.nearest.limiting_distance_m))} m, the ${h(f.nearest.face)}</span></summary>
+    <div class="table-scroll"><table class="gl-table">
+      <thead><tr><th scope="col">Face of the proposed mass</th><th scope="col">Looks at</th><th scope="col" class="num">To the lot line</th><th scope="col" class="num">Limiting distance</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="gl-open">${pill(f.openings.status)} <b>${h(f.openings.title)}.</b> ${h(f.openings.finding)} <span class="gl-who">${h(f.openings.action)}</span></p>
+    <p class="quiet">Limiting distance: ${h(d.words || "")}. ${h(d.source || "")}${d.verified === false ? ` <span class="gl-unverified">typed from recollection, to confirm</span>` : ""}.${(f.placeholders || []).length ? ` Placeholders: ${h(f.placeholders.join("; "))}.` : ""}</p>
+  </details>`;
+}
+
+const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
+
 export function guidelinesHtml(run) {
   const g = run && run.guidelines;
   if (!g) return "";
@@ -45,5 +70,6 @@ export function guidelinesHtml(run) {
       <tbody>${rows}</tbody>
     </table></div>
     <p class="quiet">Each row is one of the clauses below; the yards and the envelope they leave are drawn on FIG 01 in Drawings and areas.</p>
+    ${fireHtml(g.fire)}
   </section>`;
 }

@@ -104,6 +104,51 @@ def lot_ring(site: dict) -> dict[str, Any] | None:
             "note": "the City's parcel polygon turned so the frontage runs along x; the street side is assumed to be the lower edge (no context frame on file)"}
 
 
+def assembly_lots(site: dict, orientation: dict | None = None) -> list[dict[str, Any]]:
+    """The lots an assembled site was made from (`site.assembly.lots`), each as a ring in the frame the lot itself
+    is drawn in, so the plan can show the lot lines between them (30 Nov 2026). The frame is `lot_ring`'s for the
+    parcel: the context frame where the site has one, else the parcel turned to its frontage; `orientation` (the
+    massing's `lot.orientation`) turns them with the lot. Empty for a single lot, or where the boundary was drawn by
+    hand (the parcels no longer describe it)."""
+    asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else None
+    lots = (asm or {}).get("lots") or []
+    poly = (site.get("parcel") or {}).get("polygon_lonlat")
+    if len(lots) < 2 or not poly or len(poly) < 3 or (isinstance(site.get("boundary_m"), list) and len(site["boundary_m"]) >= 3):
+        return []
+    fr = _context_frame(site)
+    if fr:
+        to = lambda lon, lat: _to_lot(fr, lon, lat)                      # noqa: E731
+    else:
+        ll = _open(poly)
+        lat0, lon0 = sum(p[1] for p in ll) / len(ll), sum(p[0] for p in ll) / len(ll)
+        P = project(lat0, lon0)
+        en = [P(lon, lat) for lon, lat in ll]
+        bearing = ((site.get("parcel") or {}).get("metrics") or {}).get("frontage_bearing_deg")
+        if bearing is None:
+            from .lookup import bounding_rectangle
+            box = bounding_rectangle(en)
+            bearing = box["bearing_deg"] if box["side_a_m"] >= box["side_b_m"] else (box["bearing_deg"] + 90) % 180
+        th = -math.radians(float(bearing))
+        c, s = math.cos(th), math.sin(th)
+        rot = [(x * c - y * s, x * s + y * c) for x, y in en]
+        x0, y0 = min(p[0] for p in rot), min(p[1] for p in rot)
+
+        def to(lon, lat):
+            x, y = P(lon, lat)
+            return (x * c - y * s - x0, x * s + y * c - y0)
+    out = []
+    for lot in lots:
+        pl = lot.get("polygon_lonlat")
+        if not pl or len(pl) < 3:
+            continue
+        ring = [to(lon, lat) for lon, lat in _open(pl)]
+        if orientation:
+            ring = [apply_orientation(orientation, p) for p in ring]
+        out.append({"address": lot.get("address"), "zoning_district": lot.get("zoning_district"), "area_m2": lot.get("site_area_m2"),
+                    "ring": [[round(x, 2), round(y, 2)] for x, y in _ccw(ring)]})
+    return out
+
+
 # ---------------------------------------------------------------- which face is the front
 
 ADJOIN_M = 15.0    # a road adjoins the lot where its centreline comes within half its width plus this of the lot line

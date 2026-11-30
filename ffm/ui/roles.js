@@ -119,6 +119,13 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   }
 }
 
+/* Said once the page has finished opening (main.js, after the link is followed), so the loading lines do not write
+   over it: a role whose flow is drawn and not built says so, with what does work. */
+export function announceUnbuilt() {
+  const r = roleProfile();
+  if (r && !r.built) setStatus(`The ${r.label.toLowerCase()}'s flow is drawn, not built yet. ${r.note} The page is laid out as the nearest flow that works.`, "busy");
+}
+
 function cardHtml(id, r, chosen) {
   return `<button type="button" class="role-card${chosen ? " chosen" : ""}" data-role="${h(id)}" aria-pressed="${chosen ? "true" : "false"}">
     <span class="role-name">${h(r.label)}</span>
@@ -171,7 +178,8 @@ export function initRoles() {
   let named = false, layoutNamed = false;
   try { const q = new URLSearchParams(location.search); named = !!ROLES[q.get("role")]; layoutNamed = q.has("mode"); } catch (e) { /* no link to read */ }
   const steered = linkDecides() && !(named && !layoutNamed);
-  if (kept) setRole(kept, { remember: false, announce: false, layout: !steered });
+  // a flow that is drawn and not built says so whenever it is taken, a kept role or a door on the site included
+  if (kept) setRole(kept, { remember: named, announce: !ROLES[kept].built, layout: !steered });
   else if (!steered) openRoleDialog();
   syncRoleButton();
 }

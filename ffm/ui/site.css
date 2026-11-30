@@ -643,6 +643,66 @@ svg.links path.head { stroke: var(--fg-2); }
 .flow .st b { font-weight: 600; }
 .flow .scr { display: block; font: 500 11px/1.5 var(--mono); color: var(--fg-3); margin-top: 3px; letter-spacing: .02em; }
 @media (max-width: 900px) { .flows { grid-template-columns: 1fr; } }
+/* what a role leaves with, and the honest note where its flow is not built (who, 30 Nov 2026) */
+.flow .flow-out { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; }
+.flow .flow-out b { color: var(--fg); }
+.flow .flow-note { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 8px; }
+.flow .flow-head .built-st { margin-bottom: 2px; }
+/* a drawn flow: its steps on a dashed line, its numbers hollow, so it never reads as one that runs */
+.flow.drawn li::before { background: none; border-left: 1px dashed var(--line-2); }
+.flow.drawn .sn { background: transparent; border-style: dashed; }
+
+/* ------------------------------------------------------------------ the role question (home, 30 Nov 2026)
+   Five doors, one a role: what that person gets, whether the flow works today, and two ways on. The status is a word;
+   the mark before it (filled for built, a dashed ring for drawn) only repeats it. */
+.built-st { display: inline-flex; align-items: center; gap: 8px; font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg); }
+.built-st::before { content: ""; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--signal); }
+.built-st.drawn { color: var(--fg-2); }
+.built-st.drawn::before { background: transparent; border: 1.5px dashed var(--fg-2); width: 8px; height: 8px; }
+.hero.doorway { gap: 36px; }
+.hero.doorway h1 { font-size: clamp(40px, 5vw, 68px); }
+.doors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(214px, 1fr)); gap: 16px; }
+.door { display: flex; flex-direction: column; gap: 10px; padding: 20px 18px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255, 255, 255, .035); scroll-margin-top: calc(var(--nav-h) + 16px); }
+.door.drawn { border-style: dashed; background: transparent; }
+.door h2 { font-size: 26px; line-height: 1.15; font-weight: 400; letter-spacing: -.015em; }
+.door .door-get { font-size: 14px; line-height: 1.5; color: var(--fg-2); }
+.door .door-note { font-size: 12.5px; line-height: 1.5; color: var(--fg-3); }
+.door .door-go { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.door .door-go .text-link { font-size: 13.5px; }
+@media (max-width: 1240px) { .lockup em { display: none; } }
+
+/* the first case's drawing on the home page, above its memo sheet */
+.case-art { margin: 0 0 clamp(28px, 4vw, 44px); max-width: 760px; }
+
+/* one case of the tool: the same engine for four people (case, 30 Nov 2026) */
+.reuse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.reuse-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 16px; border: 1px solid var(--line-2); border-radius: 14px; }
+.reuse-card.this { border-color: color-mix(in srgb, var(--signal) 60%, transparent); background: color-mix(in srgb, var(--signal-deep) 14%, transparent); }
+.reuse-card h3 { font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -.01em; }
+.reuse-card dl { margin: 0; display: grid; gap: 10px; }
+.reuse-card dt { font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); }
+.reuse-card dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); }
+.reuse + .diagram-cap { margin-top: 18px; max-width: 80ch; }
+@media (max-width: 1100px) { .reuse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .reuse { grid-template-columns: 1fr; } }
+
+/* the six statuses and their plain words (how, 30 Nov 2026) */
+.statuses { margin-top: clamp(32px, 4vw, 48px); }
+.statuses h3 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
+.statuses-sub { margin-top: 8px; color: var(--fg-2); font-size: 14.5px; max-width: 60ch; }
+.st-table { width: 100%; max-width: 960px; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+.st-table th { text-align: left; font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line-2); }
+.st-table td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--fg-2); line-height: 1.45; }
+.st-table td:first-child { white-space: nowrap; width: 170px; }
+.st-table td:last-child { color: var(--fg); }
+@media (max-width: 640px) {
+  .st-table, .st-table tbody, .st-table tr, .st-table td { display: block; width: auto; }
+  .st-table thead { display: none; }
+  .st-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .st-table td { border: 0; padding: 2px 0; }
+  .st-table td:first-child { width: auto; }
+  .st-table td[data-k]:not(:first-child)::before { content: attr(data-k) ": "; color: var(--fg-3); }
+}
 
 /* ------------------------------------------------------------------ a tool mock: the four steps as the tool shows them */
 .steps-strip { display: flex; align-items: center; gap: 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); flex-wrap: wrap; }

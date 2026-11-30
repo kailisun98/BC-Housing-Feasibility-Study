@@ -23,7 +23,7 @@ import {
   firstOpenStep, initialMode, initTheme, MODES, placeModeThumb, RAIL_KEY, setMode, setStep, showInputs, watchSteps
 } from "./modes.js";
 import { loadPaper } from "./core/lazy.js";
-import { initRoles } from "./roles.js";
+import { announceUnbuilt, initRoles } from "./roles.js";
 import { wireHandoff } from "./handoff.js";
 
 async function init() {
@@ -187,6 +187,7 @@ async function init() {
   startIssuePolling();
   if (STATIC) loadEngine().catch(() => { /* the chip says why; past runs still open */ });
   await followLink();
+  announceUnbuilt();
   // Back and Forward open the run and the comparison each entry names (runs.js pushes one per run or comparison)
   window.addEventListener("popstate", () => { followHistory(); });
 }

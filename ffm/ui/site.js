@@ -14,8 +14,16 @@
 
   // the hero's massing builds itself the first time the page is actually seen: a tab opened in the background
   // would otherwise run the build unwatched, so it waits for the page to become visible
+  // (30 Nov 2026: on the home page the drawing now stands below the role question, so a drawing outside the hero
+  // waits until it is scrolled to)
   const iso = document.querySelector(".hero-iso");
-  if (iso) {
+  if (iso && !iso.closest(".hero") && "IntersectionObserver" in window) {
+    const seen = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { iso.classList.add("play"); seen.disconnect(); }
+    }, { rootMargin: "0px 0px -15% 0px" });
+    seen.observe(iso);
+    window.addEventListener("beforeprint", () => iso.classList.add("play"));
+  } else if (iso) {
     const play = () => iso.classList.add("play");
     if (document.visibilityState === "visible") play();
     else document.addEventListener("visibilitychange", function once() { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", once); play(); } });

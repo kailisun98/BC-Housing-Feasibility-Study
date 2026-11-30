@@ -1494,6 +1494,14 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - Not built: the homeowner's own cards at 02 and 03 (they are the manager's: programs, the money, the board's
     decision), the kept house drawn on the plan, a plain download. Laneway house rules wait on the R1-1 sections Kai
     saves.
+- **The companion site one level up (30 Nov; built by a subagent on Opus, checked here).** `home.html` is "Who are
+  you?" with five doors, each from `roles.js`, each "Works today" or "Drawn, not built yet", into `app.html?role=<id>`.
+  `who.html` is the five roles' flows; `case.html` is "Cases · Case 01 · a funding-fit memo for BC non-profit housing",
+  with a new first section setting the case beside a market developer, an architect and a homeowner; `how.html` says it
+  holds for every role and has the six statuses with the plain words. The site's tagline is "what a lot can take, from
+  the rules" (the subagent's proposal, for Kai to approve); the tool's top bar, the brand page's specimens and
+  `brand/lockup-stacked.svg` still carry the old subtitle. No page was added. A door to an unbuilt flow says so once
+  the tool has opened (`roles.announceUnbuilt`, called by main.js after the link is followed).
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

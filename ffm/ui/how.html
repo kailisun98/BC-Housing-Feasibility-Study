@@ -16,15 +16,15 @@
 <a class="skip" href="#main">Skip to the page</a>
 
 <header class="nav">
-  <a class="lockup" href="./"><svg class="fr-mark" aria-hidden="true"><use href="brand/mark.svg#mark"/></svg>First Read <em>a funding-fit memo</em></a>
+  <a class="lockup" href="./"><svg class="fr-mark" aria-hidden="true"><use href="brand/mark.svg#mark"/></svg>First Read <em>what a lot can take, from the rules</em></a>
   <nav class="nav-links" aria-label="Pages">
     <a href="./">Home</a>
     <a href="how.html">How it works</a>
     <a href="who.html">Who it's for</a>
-    <a href="case.html">The case</a>
+    <a href="case.html">Cases</a>
   </nav>
-  <a class="btn btn-paper btn-small nav-cta" href="app.html?mode=manager" title="The tool asks for an address and a building option, then writes the memo. To see the real case first, take the walkthrough." aria-describedby="cta-d">Open the tool <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
-  <span id="cta-d" hidden>The tool asks for an address and a building option, then writes the memo. To see the real case first, take the walkthrough.</span>
+  <a class="btn btn-paper btn-small nav-cta" href="app.html" title="The tool asks who you are, then for an address." aria-describedby="cta-d">Open the tool <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
+  <span id="cta-d" hidden>The tool asks who you are, then for an address.</span>
 </header>
 
 <main id="main">
@@ -33,7 +33,7 @@
   <div class="hero-text">
     <p class="eyebrow">How it works</p>
     <h1 id="hero-h">An address and an option go in.<br><span class="dim">A dated, cited memo comes out.</span></h1>
-    <p class="lede">The rules are stored as data with a source and a date on every line, and ordinary code applies them, so the same inputs always give the same answer. A person checks the rule table before it is used and reviews the memo before anything is decided. A language model can draft a rule from a PDF, but it never runs inside the engine.</p>
+    <p class="lede">This is how it works for every role, from a homeowner to a city planner. The rules are stored as data with a source and a date on every line, and ordinary code applies them, so the same inputs always give the same answer. A person checks the rule table before it is used and reviews the memo before anything is decided. A language model can draft a rule from a PDF, but it never runs inside the engine.</p>
   </div>
   <div class="hero-art">
     <!-- the option over the rule stack: the same 30° projection as the home page's massing, the stack's six layers
@@ -103,7 +103,7 @@
       <div class="io" data-links>
         <div class="col in">
           <p class="col-title">What goes in</p>
-          <div class="node" data-to="io-tool"><b>Address</b></div>
+          <div class="node" data-to="io-tool"><b>Address</b><span>or several adjoining lots</span></div>
           <div class="node" data-to="io-tool"><b>Lot area and frontage</b></div>
           <div class="node" data-to="io-tool"><b>Option</b><span>storeys, floor area, units, tenure</span></div>
           <div class="node" data-to="io-tool"><b>Target programs</b></div>
@@ -119,7 +119,7 @@
             <div class="node band"><b><span class="lk">E</span>Funding programs</b><span>BC Builds, Community Housing Fund</span></div>
             <div class="node band"><b><span class="lk">F</span>Assumptions</b><span>costs, rents, rates; dated, refreshed</span></div>
             <div class="gap"></div>
-            <div class="node"><span class="kind">script</span><b>Rules engine</b><span>pass, conditional, fail, uncertain</span></div>
+            <div class="node"><span class="kind">script</span><b>Rules engine</b><span>six statuses, from pass to not applicable</span></div>
             <div class="node"><span class="kind">script</span><b>Massing from the envelope</b><span>plan, section, 3D; the plans by program; then Revit</span></div>
             <div class="node"><span class="kind">script</span><b>Pro&#8209;forma, feasibility grade</b><span>capital, income, funding, the gap</span></div>
             <div class="node signal"><span class="kind">script · stamped</span><b>Memo with the revision</b><span>R1, R2… and a rules fingerprint</span></div>
@@ -168,7 +168,7 @@
         <div class="node" style="--i: 9"><span class="kind">09 · script</span><b>Funding fit</b><span>each program's criteria</span></div>
         <div class="node" style="--i: 10"><span class="kind">10 · script</span><b>Write the memo</b><span>from the ledger: the ask and the answers, then the clauses</span></div>
         <div class="node check" style="--i: 11"><span class="kind">11 · check</span><b>Numbers tie out?</b><span>stamp the revision</span></div>
-        <div class="node person" style="--i: 12"><span class="kind">12 · person</span><b>Review and decide</b><span>the board decides</span></div>
+        <div class="node person" style="--i: 12"><span class="kind">12 · person</span><b>Review and decide</b><span>an owner, a board or Council</span></div>
       </div>
       <div class="legend" style="--i: 13">
         <span><i></i><b>script</b> ordinary code, the same result every time</span>
@@ -194,7 +194,7 @@
       <li class="item"><span class="n">B · 2 rules</span><span class="key">Province</span><h3>Minimums a city cannot go below.</h3><p>The least number of homes allowed on a small lot, set by its size and its distance to a bus stop, and minimum heights near transit stations. Bills 44 and 47, in force since 2024.</p></li>
       <li class="item"><span class="n">C · 6 rules</span><span class="key">City policy</span><h3>What attaches to a rezoning.</h3><p>Family-sized units, the definition of social housing, below-market rents, the tree by-law and development charges, and the Downtown Eastside Plan's own family target where a site is in that area. The family-unit rule changed on 27 Oct 2026.</p></li>
       <li class="item"><span class="n">D · 4 rules</span><span class="key">Design standards</span><h3>What shapes the option itself.</h3><p>BC Housing's minimum unit areas and its floor area for a shelter bed, the building code basis under the 2025 Vancouver Building By-law, and the code's exit clauses: how many exits a floor needs, how far apart, how far a unit's door is from one, and how long a corridor may run past the last. The exits are read on every floor of the plans; the rest are flagged for the architect.</p></li>
-      <li class="item"><span class="n">E · 13 rules</span><span class="key">Funders</span><h3>Whether the money comes.</h3><p>The published criteria of the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, applied as written. They aren't law, but they decide whether a project gets funded. Nine more programs, for supportive housing, shelters, Indigenous-led housing and women leaving violence among them, are named for the housing they are written for, without testing their criteria.</p></li>
+      <li class="item"><span class="n">E · 13 rules</span><span class="key">Funders</span><h3>Whether the money comes.</h3><p>The published criteria of the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, applied as written. They aren't law, but they decide whether a project gets funded. Where no public funding is sought, as for a homeowner or a market developer, they stay in the ledger and raise no open item. Nine more programs, for supportive housing, shelters, Indigenous-led housing and women leaving violence among them, are named for the housing they are written for, without testing their criteria.</p></li>
       <li class="item"><span class="n">F · 8 assumptions</span><span class="key">Assumptions</span><h3>What the pro&#8209;forma counts with.</h3><p>An early-stage (Class D) construction cost, the Statistics Canada price index, the Bank of Canada rate, CMHC rents, BC Housing's income limits for rents geared to income, and CMHC's coverage ratio. Each is dated and cited, one command refreshes them, and any placeholder is labelled as one.</p></li>
       <li class="item"><span class="n">By design</span><span class="key">Left to a person</span><h3>Four things stay uncertain.</h3><p>Which transit-oriented tier a parcel falls in, what a CD-1 rezoning is negotiated to, whether council waives the charges, and the land price on a private site. The memo names each one and hands it to a person.</p></li>
     </ol>
@@ -209,6 +209,22 @@
         <li>In the costs, the soft costs, the contingency and the operating figures are placeholders until a project gives its own, and the construction cost is a figure for two- to four-unit buildings.</li>
       </ul>
     </div>
+    <!-- the six statuses and the homeowner's words for them: core/util.js STATUS_WORD and PLAIN_STATUS_WORD -->
+    <div class="statuses reveal">
+      <h3>Six statuses, the same for every role</h3>
+      <p class="statuses-sub">Every finding takes one of six. A homeowner reads the same six in plain words; none says "approved", because nothing here is an approval.</p>
+      <table class="st-table">
+        <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col">In plain words</th></tr></thead>
+        <tbody>
+          <tr><td data-k="Status"><span class="pill pill-pass">Pass</span></td><td data-k="What it means">The option meets the rule as the rules read it.</td><td data-k="In plain words">Within the rules read here</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-conditional">Conditional</span></td><td data-k="What it means">It meets the rule only with an approval, a payment or a change the finding names.</td><td data-k="In plain words">Needs an approval</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-fail">Fail</span></td><td data-k="What it means">It does not meet the rule as drawn.</td><td data-k="In plain words">Not as drawn</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-uncertain">Uncertain</span></td><td data-k="What it means">A figure is missing or a person has to judge; the finding names who.</td><td data-k="In plain words">Ask someone</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-info">Info</span></td><td data-k="What it means">Recorded, not tested: an assumption or a flag.</td><td data-k="In plain words">For your information</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-not_applicable">Not applicable</span></td><td data-k="What it means">The rule is not about this site or this option.</td><td data-k="In plain words">Does not apply</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
@@ -218,7 +234,7 @@
     <div class="sec-head reveal">
       <p class="eyebrow"><span class="n">04</span>What you receive</p>
       <h2 id="steps-h">Three stops in the tool, then a memo to keep.</h2>
-      <p class="sub">You give the tool a site, shape an option and run it. What comes back is a dated memo with four answers, the open items with a name on each, the drawings and a PDF to hand round.</p>
+      <p class="sub">In the developer's and the homeowner's layout you give the tool a site, shape an option and run it; an architect works from the schedules and the drawings instead. What comes back is the same: a dated memo with four answers, the open items with a name on each, the drawings and a PDF to hand round.</p>
     </div>
     <div class="steps-strip reveal" aria-hidden="true">
       <span class="on"><i>1</i> The site</span><span class="ln"></span>
@@ -230,7 +246,7 @@
       <li class="item"><span class="n">01</span><span class="key">The memo</span><h3>One dated revision, R1, R2, R3.</h3><p>Its title block names the site, the option and the date of the rules it read. The ask and the four answers come first; every clause, with its numbers and its source, follows.</p></li>
       <li class="item"><span class="n">02</span><span class="key">Four answers</span><h3>Allowed, funded, unsure, money.</h3><p>Is it allowed, outright and by rezoning; does it fit the funders; what is still unsure; does the money work. Each answer names the rules that decide it.</p></li>
       <li class="item"><span class="n">03</span><span class="key">Open items</span><h3>A name on every one.</h3><p>Each open item says who settles it and what to do next. The approved case has six; the diagram below puts them in order, person by person.</p></li>
-      <li class="item"><span class="n">04</span><span class="key">Drawings and a PDF</span><h3>The massing, the plans, the paper.</h3><p>The massing the rules allow in plan, section and 3D, the floor plans with their exits checked, and a Revit sheet from the same numbers. Download PDF lays it all out for a board.</p></li>
+      <li class="item"><span class="n">04</span><span class="key">Drawings and a PDF</span><h3>The massing, the plans, the paper.</h3><p>The massing the rules allow in plan, section and 3D, the floor plans with their exits checked, and a Revit sheet from the same numbers. Download PDF lays it all out for a board or an owner.</p></li>
     </ol>
     <div class="sec-foot reveal">
       <a class="btn btn-paper" href="app.html?tour=1">Run the real case with a walkthrough <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
@@ -245,7 +261,7 @@
     <div class="sec-head reveal">
       <p class="eyebrow"><span class="n">05</span>After the memo</p>
       <h2 id="after-h">Who settles each open item, and in what order.</h2>
-      <p class="sub">The approved case's memo, R1, leaves six open items, each with a person. Here they are in the order a project meets them, from the figures a manager can give before the board votes to the tree count set at the permit.</p>
+      <p class="sub">Taken from <a class="inline" href="case.html">the first case</a>, a funding-fit memo for BC non&#8209;profit housing: the approved scheme's memo, R1, leaves six open items, each with a person. Here they are in the order a project meets them, from the figures a manager can give before the board votes to the tree count set at the permit.</p>
     </div>
 
     <!-- the open items and their actions from outputs/998-e-19th-ave/as-approved/ledger.json (summary.answers.unsure,

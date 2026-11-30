@@ -780,6 +780,9 @@ function askRows(keys) {
   return `<table class="ask-table ask-two"><tbody>${rows}</tbody></table>`;
 }
 
+/* A reader in plain words (roles.js sets data-plain for a homeowner): the cards ask and say less. */
+const plainRole = () => document.documentElement.dataset.plain === "1";
+
 /* What the lot takes, in one line under the candidates: the plate and the outright building. */
 function lotLine(lot) {
   if (!lot) return "";
@@ -827,6 +830,24 @@ function cardOption() {
     </details>` : "";
 
   const typeRows = askRows(stopKeys(2, k => BUILDING_KEYS.includes(k)));
+  // a reader in plain words (a homeowner): no programs, no candidates and no operating brief; what the lot takes as of
+  // right, in a sentence, then the four figures to change (30 Nov 2026)
+  if (plainRole()) {
+    const y = (R && R.lot && R.lot.yield) || null, s = (R && R.lot && R.lot.ssmuh) || null;
+    const takes = guide.busy.read ? `<p class="help">Reading the rules for your lot…</p>`
+      : y && y.storeys ? `<p class="dd-line">Read for homes that are ${site.reading_as && site.reading_as.tenure === "secured_market_rental" ? "rented" : "owned"}, the zoning ${y.outright ? "allows, with no rezoning," : "roughly allows"} a building of up to <b>${h(y.storeys)} storeys</b> and <b>${h(fmtNum(y.gfa_m2))} m²</b> of floor${y.homes != null ? `, about <b>${h(y.homes)} homes</b> at the sizes this tool starts from` : ""}.</p>${s && s.applies === true ? `<p class="dd-line cont">${h(cap(s.why.split(";")[0]))}, by the Province's small-scale housing rule.</p>` : ""}<p class="help">A starting point from the written rules, not a permission.</p>`
+        : `<p class="dd-line warn-text">The rules here hold no schedule for this lot's zoning, so what it takes is not assessed. The memo will say who to ask.</p>`;
+    const dlPlain = `<dl class="stage-dl">
+        <div><dt>What your lot takes</dt><dd>${takes}</dd></div>
+        <div><dt>The building to test</dt><dd>${typeRows}${guide.busy.suggest ? `<p class="help">Working out the building the zoning allows…</p>` : (o ? figureBlock(o, fromSaved ? null : S) : `<p class="help">One moment: the building the zoning allows is being worked out.</p>`)}</dd></div>
+        ${questions ? `<div><dt>Questions</dt><dd>${questions}</dd></div>` : ""}
+      </dl>`;
+    const probsP = o && !guide.busy.suggest ? figureProblems(o, S) : [];
+    const readyP = !!(o && !guide.busy.suggest) && !probsP.length;
+    const blockedP = probsP.length ? `<p class="help warn-text stage-block" id="stage-block">Continue waits for ${probsP.length === 1 ? "one figure" : `${probsP.length} figures`}: ${h(probsP.join("; "))}.</p>` : "";
+    return stageCard(2, "What could go on your lot?", dlPlain, foot(`<button type="button" class="btn btn-quiet btn-small" id="guide-back-1">Back to your lot</button>`,
+      `${blockedP}<button type="button" class="btn btn-primary" id="guide-next-2"${readyP ? "" : " disabled"}>Continue →</button>`)) + stageAside(R);
+  }
   const dl = `<dl class="stage-dl">
       <div><dt>For</dt><dd>${forFold}</dd></div>
       <div><dt>Start from</dt><dd>
@@ -1262,7 +1283,13 @@ function cardRun() {
     </details>`;
   // what the suggestion falls short of travels with it to the run (20 Nov 2026)
   const short3 = guide.suggestion && guide.suggestionUsed && !state.optionId ? fallsShort(guide.suggestion) : [];
-  const dl = `<dl class="stage-dl">
+  // a reader in plain words (a homeowner) is asked for no board decision and no funding stack: the money is not
+  // worked out for an owner yet, and the card says so
+  const dl = plainRole() ? `<dl class="stage-dl">
+      <div><dt>The building</dt><dd>${nameField}<p class="dd-line">${optionSummary(o, state.site)}</p></dd></div>
+      <div><dt>The money</dt><dd><p class="dd-line cont">Not worked out for an owner yet: the cost figures in this tool are written for non-profit housing. A builder or a quantity surveyor prices a house; the memo does not guess.</p></dd></div>
+      <div><dt>Rules as of</dt><dd><p class="dd-line">${h(dateWords($("#as-of").value || todayISO()))} <span class="cont">· the zoning and the other rules in force that day are read</span></p></dd></div>
+    </dl>` : `<dl class="stage-dl">
       <div><dt>The option</dt><dd>${nameField}<p class="dd-line">${optionSummary(o, state.site)}</p>${short3.length ? `<p class="dd-line fig4-short"><span class="cont">It falls short:</span> ${h(short3.join("; "))}.</p>` : ""}</dd></div>
       <div><dt>The ask</dt><dd>${decision}</dd></div>
       <div><dt>Money in</dt><dd>${money}${opsFold}<details class="fold"><summary>The assumptions the money counts with</summary>${stageMoney()}</details></dd></div>
@@ -1276,7 +1303,7 @@ function cardRun() {
   const main = fresh
     ? `<span class="kbd-help" id="run-kbd">Nothing has changed since ${h(rev(state.run.run_id))}</span><button type="button" class="btn btn-primary" id="guide-run" aria-disabled="true" aria-describedby="run-kbd">Run again</button>`
     : `<span class="kbd-help" id="run-kbd">Shortcut <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span><button type="button" class="btn btn-primary" id="guide-run" aria-keyshortcuts="Control+Enter" aria-describedby="run-kbd"${busy ? " disabled" : ""}>${busy ? "Running…" : state.run ? (moved ? `Run again as of ${h(dateWords($("#as-of").value || todayISO()))}` : "Run again") : "Run the rules"}</button>`;
-  return stageCard(3, "Money in, then run", dl, foot(quiet, main));
+  return stageCard(3, plainRole() ? "Check it, then run the rules" : "Money in, then run", dl, foot(quiet, main));
 }
 
 // ---- wiring the card

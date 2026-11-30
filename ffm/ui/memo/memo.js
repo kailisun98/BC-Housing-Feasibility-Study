@@ -45,6 +45,7 @@ import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
 import { guidelinesHtml } from "./guidelines.js";
+import { plainFrontHtml, wirePlainFront } from "./plain.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
 whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
@@ -176,13 +177,17 @@ export function renderMemo(run) {
   // comparison while two runs are compared, the drawings with the area schedule, the clauses, the ledger, the inputs
   // with the sources and the fingerprint. The Reader reads them in one column, in the paper's order (app.css).
   const figures = renderFigures(run);
+  // a reader in plain words (a homeowner, roles.js): the memo opens on a few sentences and who to ask, and the funders
+  // and the money, which this reader did not ask for, stay in the ledger (memo/plain.js)
+  const plain = document.documentElement.dataset.plain === "1";
   const desk = operatorDesk(run);
   const areas = areaScheduleHtml(run);
   parts.push(`<div class="memo-tabs" id="memo-tabs" role="tablist" aria-label="The memo's parts" hidden></div>`);
   parts.push(`<div class="memo-panels">
     ${desk ? `<section class="memo-panel" id="panel-operating" data-tab="operating">${desk}</section>` : ""}
     <section class="memo-panel" id="panel-answers" data-tab="answers">
-      <div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>
+      ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
+        : `<div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
     </section>
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
@@ -217,6 +222,7 @@ export function renderMemo(run) {
   wireMoneyFold();
   wireOperatorDesk();
   wireFront(() => renderMemo(run));
+  wirePlainFront(run);
   wireAreaSchedule(run);
   setPrintFooter(run);
   syncStaleBand();

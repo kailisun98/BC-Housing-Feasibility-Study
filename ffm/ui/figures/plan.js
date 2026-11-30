@@ -62,6 +62,8 @@ export function figPlan(m, ctx, fsIn = null) {
   s += `<g class="plan-context" opacity="0.5">${soft}</g>`;
 
   s += polyEl(P(lotRing), `id="lot-poly" fill="${FIG.paper}" stroke="${FIG.lot}" stroke-width="1.2"`);
+  // a building that stays (massing: lot.existing): its outline as found, hatched light, under what is proposed
+  for (const ex of m.lot.existing || []) s += polyEl(P(ex.ring), `class="lot-existing" fill="${FIG.lot}" fill-opacity="0.12" stroke="${FIG.lot}" stroke-width="0.9" stroke-dasharray="2 2"`);
   // an assembly: each lot's own outline, a long dash, so the lot lines the building crosses read under it
   if (!bnd.open) for (const lt of m.lot.lots || []) s += polyEl(P(lt.ring), `class="lot-part" fill="none" stroke="${FIG.lot}" stroke-width="0.6" stroke-dasharray="8 3 1.5 3"`);
   s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);

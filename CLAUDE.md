@@ -1493,9 +1493,22 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - "On the lot today" on the site card (`standsToday`): the buildings the lookup found on the lot, their ground area
     and share of the lot, from `osm.buildings_on_site_omitted`, which now keeps each one's `polygon`, `levels` and
     `footprint_m2`.
-  - Not built: the homeowner's own cards at 02 and 03 (they are the manager's: programs, the money, the board's
-    decision), the kept house drawn on the plan, a plain download. Laneway house rules wait on the R1-1 sections Kai
-    saves.
+  - The homeowner's stops 02 and 03 (30 Nov, later the same day; `plainRole()` in route-stage.js reads `data-plain`):
+    02 "What could go on your lot?" says what the lot takes in one sentence from `reading.lot.yield` and the
+    Province's small-scale minimum, then the building type and the four figures, with no programs, candidates or
+    operating brief; 03 "Check it, then run the rules" asks for no decision and no money and says the money is not
+    worked out for an owner. The other roles' cards are unchanged (two older tests read their markup).
+  - The memo's front in plain words (`memo/plain.js`): `plainSentences(run)` (the lot, the intent, what was tested, the
+    building area the yards leave, how many homes the first plans fit, the verdict in a sentence that never says
+    approved, how many things are open), the open items with the plain status and who to ask, "Download the summary"
+    (`plainDocument`: one HTML page with the massing drawing, that prints) and "Get the file for an architect" (the
+    package). For a plain reader the funders and money answers are left off the Answers tab and the board PDF button
+    is hidden; the ledger still holds them.
+  - A kept house on the plan: with `keep_existing_buildings` true, `massing.build` records `lot.existing` (the
+    footprints the lookup found, turned with the lot) and FIG 01 draws them in a fine dash. Drawn, not subtracted.
+  - Walked in the browser on 3536 W 13th Ave (R1-1, 373.9 m²): address, "keep the house and divide it", 4 homes on 3
+    storeys at FSR 1.00, the run, the plain front with six open items. Not built: laneway house rules (they wait on
+    the R1-1 sections Kai saves), any reading of the building by-law for a conversion, a cost range for an owner.
 - **The companion site one level up (30 Nov; built by a subagent on Opus, checked here).** `home.html` is "Who are
   you?" with five doors, each from `roles.js`, each "Works today" or "Drawn, not built yet", into `app.html?role=<id>`.
   `who.html` is the five roles' flows; `case.html` is "Cases · Case 01 · a funding-fit memo for BC non-profit housing",

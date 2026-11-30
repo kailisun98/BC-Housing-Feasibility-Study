@@ -364,3 +364,16 @@ class Package(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheHouseThatStays(unittest.TestCase):
+    def test_a_kept_building_is_drawn_on_the_lot_and_not_otherwise(self):
+        house = {"id": 7, "building": "house", "height_m": 7.2, "levels": None, "footprint_m2": 96.0,
+                 "polygon": [[10.0, 8.0], [22.0, 8.0], [22.0, 16.0], [10.0, 16.0]]}
+        site = dict(SITE, osm={**SITE["osm"], "buildings_on_site_omitted": [house]})
+        led = engine.evaluate(site, OPTION, ON, RULES)
+        self.assertNotIn("existing", massing.build(site, OPTION, led)["lot"])
+        kept = dict(site, keep_existing_buildings=True)
+        m = massing.build(kept, OPTION, engine.evaluate(kept, OPTION, ON, RULES))
+        self.assertEqual(m["lot"]["existing"][0]["ring"], house["polygon"])
+        self.assertEqual(m["lot"]["existing"][0]["footprint_m2"], 96.0)

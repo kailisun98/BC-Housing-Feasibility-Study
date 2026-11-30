@@ -256,7 +256,10 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
 
     # the first lot's surroundings, then what the other lots' own lookups saw that the first did not (by id), so the
     # far side of a long assembly is drawn too
-    roads, buildings, trees, on_site = [], [], [], list(osm.get("buildings_on_site_omitted") or [])
+    # buildings already left out as standing on a lot: those with an outline are moved and sorted again below, the
+    # older records that carry none are kept as they are
+    roads, buildings, trees = [], [], []
+    on_site = [x for x in (osm.get("buildings_on_site_omitted") or []) if not x.get("polygon")]
     seen = {"roads": set(), "buildings": set(), "trees": set()}
     for src in [first] + [s for s in (others or []) if s.get("osm")]:
         fr = _context_frame(src)
@@ -269,7 +272,7 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
                 continue
             seen["roads"].add(key)
             roads.append({**r, "points": [move(p) for p in r.get("points") or []]})
-        for b in (so.get("buildings") or []) + ([] if src is first else [x for x in (so.get("buildings_on_site_omitted") or []) if x.get("polygon")]):
+        for b in (so.get("buildings") or []) + [x for x in (so.get("buildings_on_site_omitted") or []) if x.get("polygon")]:
             if b.get("id") in seen["buildings"]:
                 continue
             seen["buildings"].add(b.get("id"))
@@ -278,9 +281,10 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
                 continue
             cx, cy = sum(p[0] for p in pg) / len(pg), sum(p[1] for p in pg) / len(pg)
             if point_in((cx, cy), ring):
-                on_site.append({k: b.get(k) for k in ("id", "name", "building", "height_m")})
+                a2 = sum(pg[i][0] * pg[(i + 1) % len(pg)][1] - pg[(i + 1) % len(pg)][0] * pg[i][1] for i in range(len(pg)))
+                on_site.append({**{k: b.get(k) for k in ("id", "name", "building", "height_m", "levels")}, "polygon": pg, "footprint_m2": round(abs(a2) / 2, 1)})
             else:
-                buildings.append({**b, "polygon": pg})
+                buildings.append({k: v for k, v in {**b, "polygon": pg}.items() if k != "footprint_m2"})
         for t in so.get("trees") or []:
             if t.get("id") in seen["trees"]:
                 continue

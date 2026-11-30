@@ -223,6 +223,15 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         lot.update({"edge_roles": roles["roles"], "sides": roles["sides"]})
         warnings.extend(roles["problems"])
     yards = boundary.side_yards(sb, roles)
+    # a building that stays on the lot (site.keep_existing_buildings; 30 Nov 2026, an owner keeping the house): its
+    # outline as the lookup found it, in the lot's frame, so the plan shows it under whatever is proposed. It is drawn,
+    # not subtracted: the floor area and the plate still read the whole lot, and the open item says so.
+    if site.get("keep_existing_buildings") is True:
+        stays = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3]
+        if stays:
+            turn = (lambda p: boundary.apply_orientation(oriented["orientation"], p)) if oriented else (lambda p: p)
+            lot["existing"] = [{"ring": [[round(turn(p)[0], 2), round(turn(p)[1], 2)] for p in b["polygon"]], "footprint_m2": b.get("footprint_m2"),
+                                "height_m": b.get("height_m"), "levels": b.get("levels")} for b in stays]
     ring = boundary.lot_ring(site)
     if ring and oriented:
         ring = {k: oriented[k] for k in ("ring", "source", "frame", "note")}

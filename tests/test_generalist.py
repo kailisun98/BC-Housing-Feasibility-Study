@@ -238,6 +238,34 @@ class SuggestionOnATestedDistrict(unittest.TestCase):
         self.assertIsNone(plain["option"]["rezoning_path"])
 
 
+class ReadForAnOwner(unittest.TestCase):
+    def test_a_lot_read_for_an_owner_is_not_given_the_social_housing_limits(self):
+        from ffm import suggest
+        rm4 = dict(SITE, zoning_district="RM-4")
+        social = suggest.suggest(rm4, [], ON, "outright")["option"]
+        owned = suggest.suggest(dict(rm4, reading_as={"tenure": "other", "proponent_type": "private", "public_funding": False}), [], ON, "outright")
+        o = owned["option"]
+        self.assertEqual((social["tenure"], social["proponent_type"]), ("social_housing", "non_profit_society"))
+        self.assertEqual((o["tenure"], o["proponent_type"], o["public_funding"]), ("other", "private", False))
+        self.assertLess(o["gfa_m2"], social["gfa_m2"])           # RM-4: 1.45 for homes that are owned, 3.00 for social housing
+        self.assertEqual(owned["fields"]["tenure"]["basis"], "reading_as")
+        self.assertNotIn("public_funding", social)
+        # a tenure the rules do not know is not a reading
+        self.assertEqual(suggest.reading_as({"reading_as": {"tenure": "condo"}}), suggest.SOCIAL_PROBE)
+
+    def test_the_owners_intent_lists_what_the_rules_do_not_hold(self):
+        ids = lambda site: [u["rule_id"] for u in engine.evaluate(site, OPTION, ON, RULES)["summary"]["answers"]["unsure"]]
+        self.assertNotIn("coverage.laneway", ids(SITE))
+        both = ids(dict(SITE, intent="both"))
+        self.assertIn("coverage.laneway", both)
+        self.assertIn("coverage.conversion", both)
+        rebuild = ids(dict(SITE, intent="rebuild"))
+        self.assertNotIn("coverage.laneway", rebuild)
+        self.assertNotIn("coverage.conversion", rebuild)
+        item = next(u for u in engine.evaluate(dict(SITE, intent="laneway"), OPTION, ON, RULES)["summary"]["answers"]["unsure"] if u["rule_id"] == "coverage.laneway")
+        self.assertIn("enquiry officer", item["contact"])
+
+
 class NoPublicFunding(unittest.TestCase):
     def test_the_funders_are_not_read_as_open_items_and_the_answer_says_so(self):
         led = engine.evaluate(SITE, dict(OPTION, public_funding=False), ON, RULES)

@@ -11,6 +11,7 @@ import { fillRunSelects, loadRuns, rev } from "./runs.js";
 import { dateWords, placeRunTools } from "./memo/memo.js";
 import { continueWords, defaultPrograms, focusStage, renderGuide, renderStage } from "./route-stage.js";
 import { setStep } from "./modes.js";
+import { applyReading } from "./roles.js";
 
 // ---- the stops' work: the lookup, the site, the reading, the suggestion, the option
 
@@ -51,6 +52,7 @@ export async function guideUseSite() {
   guide.confirmSite = false;
   state.siteId = null;
   state.site = Object.assign(blankSite(), guide.lookup.site);
+  applyReading(state.site);      // a homeowner's or a cohousing group's lot is read for an owner, not a non-profit
   state.siteDirty = true;
   $("#site-select").value = "__new__";
   renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);

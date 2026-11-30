@@ -1477,6 +1477,23 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - WP0: `memo/tabs.js` `ROLE_TABS`: a homeowner opens on Answers and Drawings, a developer and a cohousing planner
     on those plus Clauses and the comparison; "Every part (n)" on the strip shows the rest for the visit. A link with
     `?role=` and no `?mode=` lays the page out for that role even when it opens a run.
+- **Who a lot is read for, and the homeowner's first stop (30 Nov, WP5 begun).**
+  - `site.reading_as` {tenure, proponent_type, public_funding}: `suggest.reading_as(site)` is the tenure the limits are
+    read under in `envelope_for`, `_envelope`, `_social_fsr`/`_social_height`, `lot_reading` and `read_site`; blank is
+    social housing, as every suggestion was (`SOCIAL_PROBE`). The suggested option takes its tenure, proponent type and
+    `public_funding` from it. A role with `no_funders` (homeowner, cohousing) gives a site that has none
+    {other, private, false} (`roles.applyReading`, on taking the role and in `guideUseSite`) and starts from the
+    outright candidate with no program in view. Asked at 01 as "Will the homes be rented, or owned?"
+    (`reading_as.tenure`, for a homeowner, a developer and a cohousing planner).
+  - `site.intent` (convert, laneway, both, rebuild), asked of a homeowner at 01: the engine adds `coverage.laneway`
+    and `coverage.conversion` as uncertain items with who to ask (no laneway house clause and no building by-law
+    reading of a converted house are in the rules), and the page sets `keep_existing_buildings` from it.
+  - "On the lot today" on the site card (`standsToday`): the buildings the lookup found on the lot, their ground area
+    and share of the lot, from `osm.buildings_on_site_omitted`, which now keeps each one's `polygon`, `levels` and
+    `footprint_m2`.
+  - Not built: the homeowner's own cards at 02 and 03 (they are the manager's: programs, the money, the board's
+    decision), the kept house drawn on the plan, a plain download. Laneway house rules wait on the R1-1 sections Kai
+    saves.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

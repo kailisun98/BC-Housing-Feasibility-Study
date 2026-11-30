@@ -474,6 +474,17 @@ function cd1Slot(site) {
   return `<div id="stage-cd1-slot" data-sig="${h(d)}|${known ? 1 : 0}"></div>`;
 }
 
+/* What stands on the lot today, from the building footprints the lookup found on it (osm.build keeps their outlines
+   since 30 Nov 2026): how many, the ground they cover and the share of the lot. Nothing where the data shows none. */
+function standsToday(site) {
+  const on = ((site.osm || {}).buildings_on_site_omitted || []).filter(b => b.footprint_m2);
+  if (!on.length) return "";
+  const ground = on.reduce((s, b) => s + b.footprint_m2, 0);
+  const share = site.site_area_m2 ? Math.round(ground / site.site_area_m2 * 100) : null;
+  const tall = on.map(b => b.levels || (b.height_m ? Math.max(1, Math.round(b.height_m / 3)) : null)).filter(Boolean);
+  return `<div><dt>On the lot today</dt><dd>${on.length === 1 ? "One building" : `${on.length} buildings`}, about <b>${h(fmtNum(Math.round(ground)))} m²</b> on the ground${share != null ? ` <span class="cont">· ${share}% of the lot</span>` : ""}${tall.length ? ` <span class="cont">· about ${Math.max(...tall)} storey${Math.max(...tall) === 1 ? "" : "s"}</span>` : ""} <span class="cont">· from the building footprints on file, to confirm</span></dd></div>`;
+}
+
 /* The chosen site: the map beside its facts. */
 function siteFacts(site) {
   const p = site.parcel || {};
@@ -486,6 +497,7 @@ function siteFacts(site) {
         <div><dt>Lot</dt><dd>${site.site_area_m2 ? `<b>${h(fmtNum(site.site_area_m2))} m²</b>${site.frontage_m ? ` · ${h(site.frontage_m)} × ${h(site.depth_m)} m` : ""}` : "<i>no parcel</i>"}${p.shape ? ` <span class="cont">· ${h(shapeWords(p.shape))}</span>` : (m.vertices ? ` <span class="cont">(${h(m.vertices)} corners${m.rectangular ? ", a rectangle" : ", not a rectangle: the massing follows the polygon"})</span>` : "")}${site.boundary_m ? ' <span class="cont">· boundary drawn by hand</span>' : ""}</dd></div>
         <div><dt>Street</dt><dd>${h(street)}${cornerStreets(site).length ? ` <span class="cont">· a corner lot</span>` : ""}</dd></div>
         <div><dt>Owner</dt><dd>${site.owner ? h(site.owner) : site.owner_type ? h(ansWord("owner_type", site.owner_type)) : "<i>not sure</i>"}</dd></div>
+        ${standsToday(site)}
       </dl>
     </div>`;
 }
@@ -669,6 +681,15 @@ function takeAnswer(key, raw) {
       }
     } else {
       setPath(state.site, key, key === "toa_tier" && v != null ? Number(v) : v);
+      // who the lot is read for (30 Nov 2026): a tenure other than social housing is a private owner seeking no
+      // public funding unless they say otherwise; no answer goes back to the reading First Read always made
+      if (key === "reading_as.tenure") {
+        if (v) Object.assign(state.site.reading_as, { proponent_type: "private", public_funding: false });
+        else delete state.site.reading_as;
+        guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
+      }
+      // what the owner means to do with the house: keeping it is "the buildings on the lot stay"
+      if (key === "intent") state.site.keep_existing_buildings = v ? v !== "rebuild" : null;
     }
     onSiteChange(key);
     if (key === "front_street") setStatus((v ? `The front is ${v}${state.site.front_face ? ": the lot is turned to it" : ""}. The yards, the envelope and the massing follow it.` : "Which street is the front stays not sure: the memo keeps the named street and asks the architect to confirm.") + stale(), fresh ? "busy" : "info");

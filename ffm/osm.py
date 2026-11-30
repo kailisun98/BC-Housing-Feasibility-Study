@@ -271,7 +271,14 @@ def build(site: dict, elements: list[dict], center: tuple[float, float], radius_
             continue
         rec = {"id": e["id"], "name": t.get("name"), "building": t.get("building"), "height_m": building_height(t), "levels": _num(t.get("building:levels")), "polygon": poly}
         if 0 <= cx <= W and 0 <= cy <= D:
-            on_site.append({k: rec[k] for k in ("id", "name", "building", "height_m")})   # the lot is being redeveloped: drawn no more
+            # the lot is being redeveloped, so the context draws it no more; its outline and footprint are kept (30 Nov
+            # 2026) for an owner who means to keep the house: "your lot today"
+            kept = {k: rec[k] for k in ("id", "name", "building", "height_m")}
+            a2 = 0.0
+            for i in range(len(poly)):
+                a2 += poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+            kept.update({"levels": rec["levels"], "polygon": poly, "footprint_m2": round(abs(a2) / 2, 1)})
+            on_site.append(kept)
         else:
             out_buildings.append(rec)
     for e in elements:

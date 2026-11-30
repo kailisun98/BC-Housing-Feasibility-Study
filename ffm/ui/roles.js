@@ -10,7 +10,7 @@
    opens the nearest layout that works. */
 
 import { $, h, setStatus } from "./core/util.js";
-import { state } from "./core/state.js";
+import { guide, state } from "./core/state.js";
 import { setMode } from "./modes.js";
 
 const ROLE_KEY = "ffm.role";
@@ -31,9 +31,9 @@ export const ROLES = {
   homeowner: {
     label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
     line: "Your own lot: what the rules read here say it can take, in plain words, and who to ask about the rest.",
-    steps: ["Enter your address", "See your lot and what fits", "Add the homes", "Run the rules", "Download, and ask an architect"],
+    steps: ["Enter your address", "See your lot today and say what you want to do", "See what the lot takes and set the homes", "Run the rules", "Download, and ask an architect"],
     depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "off", area: "plain", handoff: "download" },
-    note: "Converting the house and a laneway house are not in the rules yet: the multiplex the district allows is.",
+    note: "The lot is read for homes you own, with no public funding. The multiplex the district allows is tested; a laneway house and what converting a house takes are not in the rules yet, and the memo says who to ask.",
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "architect", built: false, hands_to: null,
@@ -75,6 +75,16 @@ export function linkDecides() {
   } catch (e) { return false; }
 }
 
+/* The reading a role gives a site that has none yet (`site.reading_as`, read by suggest.reading_as): a homeowner's or a
+   cohousing group's lot is read for homes that are owned, by a private owner, with no public funding sought. A site
+   that already says is left as it is. Called when the role is taken and when a site is set (guide.js). */
+export function applyReading(site) {
+  const r = roleProfile();
+  if (!site || !r || !r.no_funders || (site.reading_as && site.reading_as.tenure)) return false;
+  site.reading_as = { tenure: "other", proponent_type: "private", public_funding: false };
+  return true;
+}
+
 function syncRoleButton() {
   const b = $("#role-btn");
   if (!b) return;
@@ -94,6 +104,13 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   document.documentElement.dataset.plain = r.plain ? "1" : "";
   if (remember) { try { localStorage.setItem(ROLE_KEY, id); } catch (e) { /* the choice lasts this visit */ } }
   syncRoleButton();
+  // a role that seeks no public funding starts from what the district allows outright, with no program in view; the
+  // site, once there is one, is read for an owner, not for a non-profit, until the person says otherwise at 01
+  if (r.no_funders) {
+    guide.candidate = "outright";
+    guide.programs = [];
+    applyReading(state.site);
+  }
   if (layout) setMode(r.mode, true, false);
   if (announce) {
     setStatus(r.built

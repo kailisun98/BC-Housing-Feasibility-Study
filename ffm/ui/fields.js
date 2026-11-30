@@ -32,7 +32,10 @@ const HOUSING_TYPES = [["", "Not said (read as independent rental)"], ["independ
 const AREA_PLANS = [["", "None, or not sure"], ["downtown_eastside", "The Downtown Eastside Plan"]];
 // what runs along a side of the lot (boundary.EDGE_ROLES)
 const EDGE_OPTIONS = [["", "Not set"], ["street", "A street: a full frontage"], ["lane", "The lane"], ["neighbour", "A neighbouring lot"]];
-const ODP_SUB_AREAS = [["", "Not sure"], ["1", "1 Main/Hastings"], ["2", "2 Cordova Street"], ["3", "3 Powell Street/Japantown"], ["4", "4 Alexander/Powell"]];
+const READ_TENURES = [["", "Social housing by a non-profit (as before)"], ["secured_market_rental", "Rented: secured market rental"], ["other", "Owned: to live in or to sell"]];
+const INTENTS = [["", "Not said"], ["convert", "Keep the house and divide it into homes"], ["laneway", "Keep the house and add a laneway house"],
+  ["both", "Divide the house and add a laneway house"], ["rebuild", "Take the house down and build a multiplex"]];
+const ODP_SUB_AREAS =[["", "Not sure"], ["1", "1 Main/Hastings"], ["2", "2 Cordova Street"], ["3", "3 Powell Street/Japantown"], ["4", "4 Alexander/Powell"]];
 
 const FIELDS = [
   // ---- the site
@@ -123,6 +126,20 @@ const FIELDS = [
     ask: { stop: 1, q: "Do buildings on this street stand on their lot lines?", who: "you, or the architect",
       why: "Where the rules have no yards for the district, the suggestion assumes front and side yards, which shrink the building. On a downtown or shopping street say yes and none are assumed." },
     info: "Used only where the rules hold no yard rule for the district: yes drops the placeholder front and side yards to zero (the rear one stays, for the lane). Where the district's yards are in the rules, they are read instead." },
+  // who the lot is read for and what its owner means to do (30 Nov 2026, the generalist tool): asked of a homeowner, a
+  // developer and a cohousing planner at 01 (roles.js sets the default); the suggester reads the limits under this
+  // tenure (suggest.reading_as) and the engine lists what the rules do not hold for the intent
+  { on: "site", key: "reading_as.tenure", group: "Owner", label: "The lot is read for", type: "select", options: READ_TENURES, need: "rule",
+    reads: ["district_outright_fsr", "district_outright_height"],
+    ask: { stop: 1, q: "Will the homes be rented, or owned?", who: "you", kind: "select", options: READ_TENURES,
+      when: site => ["homeowner", "developer", "cohousing"].includes(document.documentElement.dataset.role || "") || !!(site.reading_as && site.reading_as.tenure),
+      why: "Many districts allow more floor area or more homes for rental or for social housing than for homes that are owned, so the answer changes what the lot takes." },
+    info: "The tenure the suggested option and 'what the lot takes' are read under. Blank reads every lot as social housing by a non-profit, as First Read did before it had roles. The option's own Tenure row is what a run tests." },
+  { on: "site", key: "intent", group: "Owner", label: "What the owner means to do", type: "select", options: INTENTS, need: "",
+    ask: { stop: 1, q: "What do you want to do with the house?", who: "you", kind: "select", options: INTENTS,
+      when: site => (document.documentElement.dataset.role || "") === "homeowner" || !!site.intent,
+      why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits, but the rules here hold nothing on laneway houses or on what converting a house takes: the memo says so and names who to ask." },
+    info: "Convert, laneway or both add an open item each for what the rules do not hold (the laneway house clauses; the building by-law's demands on a converted house). Rebuild reads the lot as a clear one." },
   { on: "site", key: "keep_existing_buildings", group: "Owner", label: "The buildings on the lot stay", type: TRI, need: "rule", ref: "open item",
     ask: { stop: 1, q: "Do the buildings on the lot stay?", who: "you, then the architect",
       why: "The drawings assume a clear lot; a building that stays changes the massing." },

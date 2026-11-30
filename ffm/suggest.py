@@ -204,7 +204,7 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
         id_fsr, p_fsr = r_fsr
         id_h, p_h = r_h
         max_h, h_word = _social_height(site, p_h)     # the suggestion is 100% social housing (RM-4: the Director's variance)
-        hl = height_limit(site, SOCIAL_PROBE, p_h)
+        hl = height_limit(site, reading_as(site), p_h)
         cap_storeys = hl["storeys"] if (hl["storeys"] and max_h == hl["max"]) else None
         storeys = min(int(math.floor(max_h / f2f)), wood_max)
         if cap_storeys:
@@ -324,7 +324,21 @@ def _district_rule(rules: list[Rule], on: date, check: str, district: str) -> tu
     return None
 
 
-SOCIAL_PROBE = {"tenure": "social_housing"}     # every suggestion is 100% social housing
+SOCIAL_PROBE = {"tenure": "social_housing"}     # the reading where the site names no other: 100% social housing
+
+# Who the lot is read for (30 Nov 2026, the generalist tool): `site.reading_as` {"tenure", "proponent_type",
+# "public_funding"}, set by the person's role and their answer on the site card. A homeowner or a market developer is
+# not read as a non-profit building social housing, whose schedules often allow more (RM-4: 3.00 against 1.45).
+READ_TENURES = ("social_housing", "secured_market_rental", "other")
+READ_PROPONENTS = ("non_profit_society", "housing_cooperative", "municipal_housing_provider", "first_nation", "private", "other")
+
+
+def reading_as(site: dict) -> dict:
+    """The tenure the site's limits are read under: `site.reading_as.tenure` where it is one the rules know, else
+    social housing, as every suggestion was before."""
+    r = (site or {}).get("reading_as") if isinstance((site or {}).get("reading_as"), dict) else {}
+    t = r.get("tenure")
+    return {"tenure": t} if t in READ_TENURES else SOCIAL_PROBE
 
 
 def street_floor_m2(site: dict, p_fsr: dict | None) -> int:
@@ -338,7 +352,7 @@ def street_floor_m2(site: dict, p_fsr: dict | None) -> int:
 
 def _probe(site: dict, p_fsr: dict | None) -> dict:
     nonres = street_floor_m2(site, p_fsr)
-    return {**SOCIAL_PROBE, "non_residential_gfa_m2": nonres} if nonres else SOCIAL_PROBE
+    return {**reading_as(site), "non_residential_gfa_m2": nonres} if nonres else reading_as(site)
 
 
 def _social_fsr(site: dict, p_fsr: dict) -> tuple[float | None, str, float | None]:
@@ -357,7 +371,7 @@ def _social_height(site: dict, p_h: dict) -> tuple[float, str]:
     """The height a 100% social housing suggestion takes from a schedule, and the words for it: the most the Director of
     Planning may vary it to for social housing where the schedule says so (RM-4 s.3.1.2.11), a discretionary approval,
     else the outright maximum for this site and tenure (checks.height_limit)."""
-    lim = height_limit(site, SOCIAL_PROBE, p_h)
+    lim = height_limit(site, reading_as(site), p_h)
     if lim["discretionary"] and lim["discretionary_social"]:
         return float(lim["discretionary"]), (f"the {lim['discretionary']} m the Director of Planning may allow for 100% social housing ({lim['discretionary_clause']}; "
                                              f"{lim['max']} m outright), a variance to ask for, not a right")
@@ -545,7 +559,7 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
         # Director vary the height for it (RM-4 s.3.1.1.3 and s.3.1.2.11), those are the figures, the height a variance;
         # a CD-1 that fixes a sub-area's floor area (CD-1 (324)) gives that area
         max_h, h_word = _social_height(site, p_h)
-        hl = height_limit(site, SOCIAL_PROBE, p_h)
+        hl = height_limit(site, reading_as(site), p_h)
         cap_storeys = hl["storeys"] if (hl["storeys"] and max_h == hl["max"]) else None
         storeys = min(int(math.floor(max_h / f2f)), wood_max)
         if cap_storeys:
@@ -782,14 +796,19 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         fields["rezoning_path"] = {"value": f"Rezoning to {tested} (tested here, not in force)", "rule_id": fields.get("rezoning_path", {}).get("rule_id"), "basis": "tested",
                                    "note": f"the figures are {tested}'s; the lot is zoned {in_force_district_of(site) or 'not found'}, so building them needs Council to rezone it"}
 
+    # who the lot is read for (site.reading_as): the tenure the limits above were read under, the proponent, and
+    # whether public funding is sought at all
+    ras = site.get("reading_as") if isinstance(site.get("reading_as"), dict) else {}
+    read_tenure = reading_as(site)["tenure"]
+
     # the building
     option: dict[str, Any] = {
         "id": f"{site.get('id') or 'site'}-suggested-{candidate}",
         "name": f"Suggested, {candidate}: rule-derived as of {on.isoformat()}",
         "proponent": site.get("owner") or None,
-        "proponent_type": "non_profit_society",
+        "proponent_type": ras.get("proponent_type") if ras.get("proponent_type") in READ_PROPONENTS else "non_profit_society",
         "developer_partner": None,
-        "tenure": "social_housing",
+        "tenure": read_tenure,
         "rezoning_path": fields.get("rezoning_path", {}).get("value"),
         "storeys": storeys, "height_m": height, "gfa_m2": gfa,
         "residential_gfa_m2": (gfa - nonres) if gfa else gfa, "non_residential_gfa_m2": nonres if gfa else None,
@@ -811,7 +830,12 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             option["floor_to_floor_m"] = round(ftf, 2)
             option["notes"] = option["notes"].replace(f"Placeholders: floor to floor {f2f} m, ", f"Floor to floor {round(ftf, 2)} m, the manager's height ÷ storeys. Placeholders: ")
     fields["proponent_type"] = {"value": "non_profit_society", "rule_id": "bch.chf.eligibility", "note": "assumed a society; change for a co-operative, a municipal provider or a First Nation"}
-    fields["tenure"] = {"value": "social_housing", "rule_id": "cov.social_housing_definition", "note": "100% social housing: exempt from levies and the path the rezoning policy takes"}
+    fields["tenure"] = ({"value": "social_housing", "rule_id": "cov.social_housing_definition", "note": "100% social housing: exempt from levies and the path the rezoning policy takes"}
+                        if read_tenure == "social_housing" else
+                        {"value": read_tenure, "rule_id": None, "basis": "reading_as",
+                         "note": ("secured market rental" if read_tenure == "secured_market_rental" else "homes to own or sell") + ", as the site is read for; the district's limits for that tenure are the ones used"})
+    if ras.get("public_funding") is False:
+        option["public_funding"] = False
     fields["floor_to_floor_m"] = {"value": f2f, "rule_id": None, "note": "placeholder"}
     for k in ("front", "rear", "side"):
         if sb_rule and p_sb.get(f"min_{k}_yard_m") is None:
@@ -1080,7 +1104,7 @@ def read_site(site: dict, on: date, rules: list[Rule] | None = None, rules_dir: 
     it has, its transit and tree position. Run with a bare social-housing option so the policy rules speak; nothing
     is written."""
     rules = rules if rules is not None else load_rules(rules_dir)
-    probe = {"id": f"{site.get('id') or 'site'}-read", "name": "Reading the site", "tenure": "social_housing", "target_programs": []}
+    probe = {"id": f"{site.get('id') or 'site'}-read", "name": "Reading the site", **reading_as(site), "target_programs": []}
     L = evaluate(site, probe, on, rules=rules, rules_dir=rules_dir)
     keep = [r for r in L["results"] if r["layer"] in ("A", "B", "C") and r["status"] != "not_applicable"]
     return {"as_of": on.isoformat(), "stamp": L["run"]["stamp"], "results": keep, "site": site, "lot": lot_reading(site, on, rules)}
@@ -1136,7 +1160,7 @@ def lot_reading(site: dict, on: date, rules: list[Rule]) -> dict[str, Any]:
     # dwelling, never appeared before an option was run)
     r_fsr = _district_rule(rules, on, "district_outright_fsr", district_of(site))
     if r_fsr:
-        lim = fsr_limit(site, SOCIAL_PROBE, r_fsr[1])
+        lim = fsr_limit(site, reading_as(site), r_fsr[1])
         if lim.get("discretionary"):
             yield_["discretionary_fsr"], yield_["discretionary_clause"] = lim["discretionary"], lim["discretionary_clause"]
     # each yard from the schedule's rule or a placeholder (RT-3 sets a rear and a side yard and no front)

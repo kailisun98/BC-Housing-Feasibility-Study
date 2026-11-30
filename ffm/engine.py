@@ -292,6 +292,19 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     from .checks import proposes_rezoning, housing_kind, HOUSING_WORDS, approval_route, ROUTE_WORDS, rezoning_approved_on
     rezoning_only = lambda r: r.get("check") in ("family_unit_share", "rezoning_policy_social_housing")
     route = approval_route(option)
+    # what an owner means to do with the house that stands on the lot (30 Nov 2026, the homeowner's flow): the district's
+    # limits are read as for any building; what the rules here do not hold for that intent is said, with who to ask
+    intent = str(site.get("intent") or "")
+    if intent in ("laneway", "both") and not outside:
+        extra_open.append({"rule_id": "coverage.laneway", "title": "A laneway house: not in the rules read here", "status": "uncertain",
+                           "finding": "A laneway house is wanted. The rules read here hold no laneway house clauses, so nothing about it is tested: whether one is allowed "
+                                      "beside the homes proposed, its floor area, its height or where it may stand on the lot.",
+                           "action": "Owner: ask whether a laneway house is allowed on this lot with what is proposed, and its size limits, before any drawing is paid for."})
+    if intent in ("convert", "both") and not outside:
+        extra_open.append({"rule_id": "coverage.conversion", "title": "Converting the house: the building by-law is not read", "status": "uncertain",
+                           "finding": "The house is kept and divided into homes. The zoning limits are read on the lot as for any building; what converting an existing house "
+                                      "takes under the building by-law (the separations between homes, the exits, the upgrades the work triggers) is not read here.",
+                           "action": "Owner: have an architect or a code consultant look at the house itself before relying on the number of homes."})
     # the lots of an assembly are separate parcels (29 Nov 2026): what is read across them holds once they are one
     asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else None
     if asm and not outside:
@@ -491,6 +504,8 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "coverage.operator": "the operating society's executive director and board",
     "coverage.operator_agreement": "the two societies' boards and their lawyers; then BC Housing's development manager for the security it takes",
     "coverage.existing_buildings": "the land owner, then the architect",
+    "coverage.laneway": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
+    "coverage.conversion": "an architect or a building code consultant; then the City of Vancouver's building review staff",
     "coverage.assembly": "a BC land surveyor for the consolidation, and the City of Vancouver's Development and Building Services Centre for how the lots are read until then",
     "coverage.assembly_districts": "the City of Vancouver's rezoning centre, a rezoning planner (a pre-application enquiry)",
     "coverage.tested_district": "the City of Vancouver's rezoning centre, a rezoning planner (a pre-application enquiry)",

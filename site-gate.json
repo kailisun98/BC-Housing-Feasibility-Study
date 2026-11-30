@@ -1,0 +1,5 @@
+{
+  "salt": "34c4211111aba75d",
+  "sha256": "beb4c9c63fc39cf0f09ff0cb6aeabb3444d171b5f0892ca5bfcf1ca47a6976aa",
+  "note": "The published site asks for a passcode. A convenience lock for a test, not a protection: the repository is public."
+}

@@ -226,6 +226,7 @@ function enableExports(run) {
   $("#pdf-board-btn").disabled = !on;
   if (!on || !$("#board-panel").hidden) { $("#board-panel").hidden = true; $("#board-panel").innerHTML = ""; $("#pdf-board-btn").setAttribute("aria-expanded", "false"); }
   $("#pdf-short-btn").disabled = !on;
+  const pk = $("#dl-package"); if (pk) pk.disabled = !on;
   $("#revit-btn").disabled = !(on && run.massing);
   syncIssueButton();
   renderGuide();

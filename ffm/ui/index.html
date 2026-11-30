@@ -99,6 +99,12 @@
         <label for="site-select">File</label>
         <select id="site-select"></select>
       </div>
+      <!-- a run someone handed over (30 Nov 2026): the package's site and option open here, nothing retyped -->
+      <div class="package-open">
+        <button id="open-package" class="btn btn-quiet btn-small" type="button" title="Open a package.json a developer, a homeowner or another architect handed over">Open a package…</button>
+        <input type="file" id="package-file" accept=".json,application/json" hidden>
+        <div id="package-open-note"></div>
+      </div>
       <p id="site-summary" class="input-summary"></p>
       <div id="site-claude" class="site-claude"></div>
       <div class="form-fold"><div class="form-fold-in">
@@ -171,6 +177,7 @@
             <a id="dl-html" class="btn btn-quiet" download aria-disabled="true">Memo as HTML</a>
             <a id="dl-md" class="btn btn-quiet" download aria-disabled="true">Memo as Markdown</a>
             <a id="dl-massing" class="btn btn-quiet" download aria-disabled="true">massing.json</a>
+            <button id="dl-package" class="btn btn-quiet" type="button" disabled title="One file with the site, the option, the program as schedule rows and the blocks: what an architect opens here or in Revit">Package for an architect</button>
           </div>
           <!-- what each format is for, beside them (26 Nov 2026: the note lived in a footer that is hidden once the actions
                move into the title block) -->

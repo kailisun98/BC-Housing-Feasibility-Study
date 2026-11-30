@@ -439,6 +439,7 @@ function cardSite() {
     <div class="addr-alt">
       ${saved ? `<label class="addr-saved"><span class="cont">or a saved site</span><select id="guide-saved-site"><option value="">choose…</option>${saved}</select></label>` : ""}
       <span class="cont">or</span> <button type="button" class="linkish" id="stage-demo">the demo case</button> <span class="cont">(998 E 19th Ave as approved by Council, 25 Jul 2024)</span>
+      <span class="cont">or</span> <button type="button" class="linkish" data-open-package>open a package</button> <span class="cont">someone handed you</span>
     </div>`;
   return stageCard(1, "Where is the site?", body, "");
 }

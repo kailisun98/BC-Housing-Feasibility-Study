@@ -108,12 +108,68 @@ def _clear(out: Path) -> None:
             child.unlink()
 
 
+# ---------------------------------------------------------------- the passcode gate (30 Nov 2026)
+
+GATE_FILE = "site-gate.json"       # at the repository root: {"salt", "sha256", "note"}; absent means the site is open
+GATE_KEY = "first-read.gate"
+
+_GATE_SNIPPET = """<style id="fr-gate-style">html.fr-locked body>*:not(#fr-gate){display:none!important}
+#fr-gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f4f1ea;color:#1c2430;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;z-index:99999;padding:16px}
+#fr-gate form{width:min(380px,100%);background:#fff;border:1px solid #d9d4c7;border-radius:6px;padding:22px;box-shadow:0 10px 30px rgba(20,30,40,.12)}
+#fr-gate h1{margin:0 0 6px;font:600 22px/1.2 Georgia,serif}#fr-gate p{margin:0 0 14px;color:#5b6470;font-size:13px}
+#fr-gate label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+#fr-gate input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #b9b3a4;border-radius:4px;font:inherit}
+#fr-gate button{margin-top:12px;padding:9px 16px;border:0;border-radius:999px;background:#1c2430;color:#fff;font:600 14px/1 inherit;cursor:pointer}
+#fr-gate .fr-err{color:#a12a22;font-size:13px;margin:10px 0 0;min-height:1.2em}</style>
+<script id="fr-gate-script">(function(){var G=__GATE__,K="__KEY__";
+function kept(){try{return localStorage.getItem(K)===G.sha256}catch(e){return false}}
+if(kept())return;var root=document.documentElement;root.classList.add("fr-locked");
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return("0"+b.toString(16)).slice(-2)}).join("")}
+function show(){if(document.getElementById("fr-gate"))return;var d=document.createElement("div");d.id="fr-gate";
+d.innerHTML='<form autocomplete="off"><h1>First Read</h1><p>This site is closed for a test. Enter the passcode you were given.</p><label for="fr-pass">Passcode</label><input id="fr-pass" type="password" autocomplete="off" autofocus><button type="submit">Open</button><p class="fr-err" role="alert"></p></form>';
+document.body.appendChild(d);var f=d.querySelector("form"),err=d.querySelector(".fr-err"),inp=d.querySelector("input");
+f.addEventListener("submit",function(e){e.preventDefault();var v=inp.value.trim();
+if(!window.crypto||!crypto.subtle){err.textContent="This browser cannot check the passcode (it needs a secure page).";return}
+crypto.subtle.digest("SHA-256",new TextEncoder().encode(G.salt+v)).then(function(b){
+if(hex(b)===G.sha256){try{localStorage.setItem(K,G.sha256)}catch(x){}root.classList.remove("fr-locked");d.remove()}
+else{err.textContent="That is not the passcode.";inp.select()}})})}
+if(document.body)show();else document.addEventListener("DOMContentLoaded",show)})();</script>"""
+
+
+def gate_hash(passcode: str, salt: str) -> str:
+    import hashlib
+    return hashlib.sha256((salt + passcode.strip()).encode("utf-8")).hexdigest()
+
+
+def read_gate(root: Path | None = None) -> dict | None:
+    """The site's gate, {"salt", "sha256"}, from site-gate.json at the repository root; None where the site is open."""
+    path = (root or ui.ROOT) / GATE_FILE
+    if not path.exists():
+        return None
+    g = json.loads(path.read_text(encoding="utf-8"))
+    return {"salt": str(g["salt"]), "sha256": str(g["sha256"])} if g.get("salt") and g.get("sha256") else None
+
+
+def _gated(html: str, gate: dict | None) -> str:
+    """The page with the passcode gate at the top of its head, where the site is closed. The gate hides the page until
+    the passcode's hash matches; it keeps casual visitors out and nothing more: the files are still served, and the
+    repository is public, so it is not a protection for anything confidential."""
+    if not gate:
+        return html
+    snippet = _GATE_SNIPPET.replace("__GATE__", json.dumps(gate)).replace("__KEY__", GATE_KEY)
+    m = re.search(r"<head[^>]*>", html, re.I)
+    if not m:
+        raise RuntimeError("a page has no <head> to put the gate in")
+    return html[:m.end()] + "\n" + snippet + html[m.end():]
+
+
 def build(out: Path, pyodide_url: str = PYODIDE_URL) -> dict:
     out = Path(out)
     if out.exists():
         _clear(out)
     (out / "data").mkdir(parents=True, exist_ok=True)
     n = 0
+    gate = read_gate()
 
     # the tool as app.html, with the static configuration injected where index.html leaves a marker; the
     # home page as index.html, so the site opens on it (the local server routes them the same way)
@@ -142,12 +198,12 @@ def build(out: Path, pyodide_url: str = PYODIDE_URL) -> dict:
     # every page names its scripts and styles with the build's version, so a browser that cached the last
     # deploy's files (Pages serves them with max-age=600, and browsers keep them longer) fetches the new ones
     v = _build_version(ui.STATIC_DIR)
-    (out / "app.html").write_text(_versioned(html, v), encoding="utf-8")
-    (out / "index.html").write_text(_versioned((ui.STATIC_DIR / "home.html").read_text(encoding="utf-8"), v), encoding="utf-8")
+    (out / "app.html").write_text(_gated(_versioned(html, v), gate), encoding="utf-8")
+    (out / "index.html").write_text(_gated(_versioned((ui.STATIC_DIR / "home.html").read_text(encoding="utf-8"), v), gate), encoding="utf-8")
     n += 2
     for name in ui.SITE_PAGES[1:] + ui.SITE_FILES:
         if name.endswith(".html"):
-            (out / name).write_text(_versioned((ui.STATIC_DIR / name).read_text(encoding="utf-8"), v), encoding="utf-8")
+            (out / name).write_text(_gated(_versioned((ui.STATIC_DIR / name).read_text(encoding="utf-8"), v), gate), encoding="utf-8")
         else:
             shutil.copy(ui.STATIC_DIR / name, out / name)
         n += 1

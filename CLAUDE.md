@@ -1449,7 +1449,19 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   has not been opened and looked at; the script does not strip the template's links as the massing script does. Not
   built: elevations, each lot of an assembly as its own property line, asked area as a schedule column (needs a shared
   parameter), anything written back from Revit.
-- `tests/test_generalist.py`; 540 tests. Nothing committed.
+- `tests/test_generalist.py`; 540 tests. Committed 29 Nov (19d6c48).
+- **Open and download a package on the page (30 Nov).** `ffm/ui/handoff.js`: `downloadPackage` (More formats,
+  "Package for an architect"), `openPackage` and `wireHandoff` ("Open a package…" in the Site schedule and "open a
+  package" on the stage's first card; `#package-file`). Opening sets the package's site and option as the page's,
+  unsaved, says who sent it and its run's stamp, and runs nothing. `guide.package` keeps who it came from.
+- **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
+  for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
+  repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to
+  `site-gate.local.txt`, gitignored). `pages.build` reads it (`read_gate`) and `_gated` puts a small inline script at
+  the top of every published page's head: the page stays hidden behind a form until the hash matches, and the browser
+  keeps the match (`localStorage` `first-read.gate`). The local server is not gated. It keeps casual visitors out and
+  nothing more: the files are still served and the repository is public. To open the site again: `gate --off`, then
+  publish.
 
 ## Rules from the assignment brief (binding)
 

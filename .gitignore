@@ -12,5 +12,7 @@ outputs/**/ffm_revit_result.json
 outputs/**/first_read_package_result.json
 outputs/**/ffm_sheet.png
 outputs/**/ffm_sheet.pdf
+# the published site's passcode, in the clear, for the person who set it (python -m ffm gate --new); only its hash is committed
+site-gate.local.txt
 # documents saved by hand for the proposer to read (district schedules, surveys): read locally, never committed
 inbox/

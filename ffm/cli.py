@@ -265,6 +265,40 @@ def cmd_package(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gate(a: argparse.Namespace) -> int:
+    """Close the published site behind a passcode, or open it again. Writes site-gate.json (a salt and the passcode's
+    hash, never the passcode) at the repository root; `python -m ffm pages` reads it. --new makes a passcode and
+    writes it to site-gate.local.txt, which is not committed."""
+    import secrets
+    from . import pages
+    from .ui import server as ui
+    path, local = ui.ROOT / pages.GATE_FILE, ui.ROOT / "site-gate.local.txt"
+    if a.off:
+        for p in (path, local):
+            if p.exists():
+                p.unlink()
+        print("The site is open: site-gate.json removed. Build and publish to take the gate off.")
+        return 0
+    if a.new:
+        words = "amber birch cedar delta ember fjord grove harbor inlet juniper kelp lumen maple north orchard pier quarry ridge spruce tide umber vale willow yarrow".split()
+        code = "-".join(secrets.choice(words) for _ in range(3)) + "-" + str(secrets.randbelow(90) + 10)
+        local.write_text(code + "\n", encoding="utf-8")
+    elif a.set:
+        code = a.set.strip()
+    else:
+        g = pages.read_gate()
+        print("The site is closed behind a passcode (site-gate.json)." if g else "The site is open: no site-gate.json.")
+        return 0
+    if len(code) < 6:
+        print("A passcode of at least six characters, please.", file=sys.stderr)
+        return 2
+    salt = secrets.token_hex(8)
+    path.write_text(json.dumps({"salt": salt, "sha256": pages.gate_hash(code, salt),
+                                "note": "The published site asks for a passcode. A convenience lock for a test, not a protection: the repository is public."}, indent=2) + "\n", encoding="utf-8")
+    print(f"The site is closed: wrote {path.name}" + (f"; the passcode is in {local.name} (not committed)." if a.new else ".") + " Build and publish to put the gate up.")
+    return 0
+
+
 def cmd_suggest(a: argparse.Namespace) -> int:
     """Derive an option from a site and the chosen programs, with the rule behind every figure."""
     from . import suggest
@@ -418,6 +452,12 @@ def main(argv: list[str] | None = None) -> int:
     pk.add_argument("--revision", help="e.g. R1")
     pk.add_argument("--note")
     pk.set_defaults(fn=cmd_package)
+
+    gt = sub.add_parser("gate", help="close the published site behind a passcode for a test, or open it again")
+    gt.add_argument("--new", action="store_true", help="make a passcode, written to site-gate.local.txt (not committed)")
+    gt.add_argument("--set", help="use this passcode")
+    gt.add_argument("--off", action="store_true", help="remove the gate")
+    gt.set_defaults(fn=cmd_gate)
 
     sg = sub.add_parser("suggest", help="derive an option from a site and the chosen programs, every figure citing its rule")
     sg.add_argument("--site", required=True)

@@ -24,6 +24,7 @@ import {
 } from "./modes.js";
 import { loadPaper } from "./core/lazy.js";
 import { initRoles } from "./roles.js";
+import { wireHandoff } from "./handoff.js";
 
 async function init() {
   $("#as-of").value = todayISO();
@@ -73,6 +74,7 @@ async function init() {
   setMode(initialMode(), false, false);
   // who the person is: a kept role lays the page out; a first visit that no link steers is asked (roles.js)
   initRoles();
+  wireHandoff();
   initTheme();
   // the thumb is measured: again once the web font is in, and whenever the bar re-wraps (the issue chip arriving
   // wraps it without a window resize, which once left the thumb under the wrong reader)

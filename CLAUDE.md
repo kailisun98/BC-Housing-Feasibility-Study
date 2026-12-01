@@ -1670,6 +1670,20 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   edge is named it keeps the side yard on both sides and asks the architect to name the edges (`unsure`, key
   `lot_edges`). The schedule's own page (schedule.js) still shows the front's figure for that side.
   `TheSuggestionKeepsACornersExteriorSideYard`. `tests/test_generalist.py` `LimitsTheScheduleHeldButNothingTested`; 593 tests pass.
+- **The planner's kept scenarios (1 Dec, Kai: "Planner scenarios next"; `ffm/ui/planner-scenarios.js`, wired in
+  planner.js).** Under a reading in the sheet, "Keep it as" and "Keep this scenario" keep what is tested: the lots
+  (with their parcel records), the district or the planner's own envelope, the tenure, the engine's totals as zoned and
+  as tested with its changes, its notes, the date and the rules date (`snapshot`). They live in this browser
+  (`localStorage` "ffm.planner.scenarios", twelve at most, the oldest let go), like the name and the map's view. "Kept
+  scenarios" in the sheet is a row a scenario: homes, people and floor space ratio as tested, each with the engine's
+  change from the zoning in force beneath; the caption says they are on the same lots only if the planner chose the
+  same lots. Pressing a name puts its lots and its test back on the drawing and asks the engine again under today's
+  rules (`openScenario`, `V.reopen` read at the end of `loadView`), so a kept figure and a fresh one can differ, and
+  the row is the kept one. With no lot chosen the bar offers "Kept scenarios (n)" and the sheet holds them alone.
+  "Download the comparison" writes a Markdown file (`reportMarkdown`): a table across the scenarios, then each with
+  its lots, its test, its figures, what stands today, the lots not assessed, and the engine's notes once. The page
+  works no figure out. Not built: scenarios shared between people, the report as a PDF, a drawing in the report.
+  `tests/test_generalist.py` `ThePlannersKeptScenarios`; walked in the browser on two lots on E 20th Ave.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

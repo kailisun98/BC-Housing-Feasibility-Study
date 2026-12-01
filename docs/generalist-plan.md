@@ -24,7 +24,7 @@ non-profit funding memo is its first worked case. Everything below is committed 
 | WP5 homeowner | Address to a plain memo, a summary to keep, the kept house drawn | Laneway house rules; a conversion's code reading; any cost |
 | WP6 developer | No public funding; who the lot is read for | A yield card of its own |
 | WP7 cohousing | Shared spaces, mixes, what each household carries | Sourced sizes; the legal form; a split by home size |
-| WP8 city planner | A map as the home, plan or axonometric on the contours, lots chosen by press or address, a rezoning or the planner's own envelope tested | Saved scenarios; a report; a true setback envelope |
+| WP8 city planner | A map as the home, plan or axonometric on the contours, lots chosen by press or address, a rezoning or the planner's own envelope tested, scenarios kept in the browser, compared and written out | Scenarios shared between people; a true setback envelope |
 | WP9 Revit | Toposolid, a level a floor, blocks tied to schedule rows, schedule columns, a read-back as the next revision | Elevations; true north; native floor areas |
 
 ## 1. The idea in one paragraph

@@ -834,3 +834,36 @@ class TheSuggestionKeepsACornersExteriorSideYard(unittest.TestCase):
     def test_the_page_has_a_field_for_it(self):
         src = (ROOT / "ffm" / "ui" / "fields.js").read_text(encoding="utf-8")
         self.assertIn('key: "setbacks_m.exterior_side"', src)
+
+
+class ThePlannersKeptScenarios(unittest.TestCase):
+    """1 Dec 2026: a rezoning tested on some lots is kept under a name, the kept ones stand side by side in the sheet,
+    and the comparison is written out. The page keeps and prints the engine's figures; it works none out."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = (ROOT / "ffm" / "ui" / "planner-scenarios.js").read_text(encoding="utf-8")
+        cls.page = (ROOT / "ffm" / "ui" / "planner.js").read_text(encoding="utf-8")
+
+    def test_a_kept_scenario_is_the_engines_reading_as_printed(self):
+        for piece in ("as_zoned: t.as_zoned, scenario: t.scenario, change: t.change", "as_of: R.as_of", "assumptions: R.assumptions"):
+            self.assertIn(piece, self.mod)
+        # nothing is added, taken away or divided to make a figure: the changes are the engine's own
+        body = self.mod.split("export function keptHtml")[1]
+        self.assertNotRegex(body, r"sc\.\w+\s*[-+/*]\s*z\.\w+")
+
+    def test_they_stay_in_this_browser_and_the_oldest_goes_at_twelve(self):
+        self.assertIn('const KEY = "ffm.planner.scenarios"', self.mod)
+        self.assertIn("export const KEPT_MAX = 12", self.mod)
+        self.assertIn("list.length >= KEPT_MAX ? list.shift() : null", self.mod)
+
+    def test_the_sheet_keeps_compares_opens_and_writes_the_comparison(self):
+        for piece in ('id="pl-keep-form"', "Keep this scenario", "keptHtml(list, V.openId)", "openScenario(b.dataset.open)", "downloadReport(list, todayISO())"):
+            self.assertIn(piece, self.page)
+        self.assertIn("Download the comparison", self.mod)
+        # opening one asks the engine again, once the zoning and buildings there are in hand
+        self.assertIn("if (V.reopen) { V.reopen = false; await readSelection();", self.page)
+
+    def test_the_report_says_what_the_figures_are_not(self):
+        for words in ("Capacity under the written rules, not a forecast", "tested, not in force", "not anything a schedule allows", "never counted as zero"):
+            self.assertIn(words, self.mod)

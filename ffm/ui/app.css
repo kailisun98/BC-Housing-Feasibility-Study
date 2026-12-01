@@ -2221,3 +2221,19 @@ html:not(.settled) .panes { transition: none; }
 .pl-own input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 @media (max-width: 760px) { .planner.has-sheet .pl-axo-tools { right: 12px; display: none; } }
 .pl-results.busy { opacity: .45; }   /* the last reading, greyed while the next is on its way */
+/* the kept scenarios (planner-scenarios.js): a name and a button under the reading, then a row a scenario */
+.pl-keep { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 12px; }
+.pl-keep .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-keep .label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-keep input { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; width: 100%; box-sizing: border-box; }
+.pl-keep input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-kept-table { margin-top: 0; }
+.pl-kept-table tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.pl-kept-table .linkish { text-align: left; font-weight: 600; color: var(--ink); }
+.pl-kept-table .linkish:hover { color: var(--blue); }
+.pl-kept-table tr.open th { box-shadow: inset 2px 0 0 var(--ink); padding-left: 8px; }
+.pl-kept-d { display: block; font-size: 11px; font-weight: 400; line-height: 1.35; color: var(--muted); }
+.pl-kept-table td:last-child { padding-left: 8px; width: 1%; }
+.pl-kept-drop { grid-column: auto; grid-row: auto; }
+.pl-keep-row { margin: 10px 0 0; }
+.pl-kept-only .pl-sub { margin-top: 2px; }

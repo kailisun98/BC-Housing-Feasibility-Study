@@ -15,6 +15,7 @@ import { state } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { tok } from "./figures/common.js";
+import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
 const HOME = { lat: 49.2536, lon: -123.0837, zoom: 18 };     // the demo case's block, 998 E 19th Ave
@@ -30,11 +31,11 @@ const V = {
   chosen: new Map(),            // lot id -> {parcel, address, district, area_m2, centre}
   zoning: new Map(), buildings: new Map(),     // every record seen, so chosen lots off screen are still read
   tested: "", tenure: "other", own: null, ownOpen: false, result: null, sheetOpen: false, notesOpen: false, find: "", findError: "",
+  keepName: "", openId: "", reopen: false,      // the kept scenarios (planner-scenarios.js): the name typed, the one put back on the drawing
 };
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("the City's open data did not answer in time; drag the map a little to try again")), ms))]);
 const isPlanner = () => (document.documentElement.dataset.role || "") === "planner";
-const signed = (n, digits = 0) => (n == null ? "" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNum(Math.abs(digits ? Math.round(n * 10 ** digits) / 10 ** digits : Math.round(n)))}`);
 const keyOf = rec => { const g = (rec.geom && rec.geom.geometry) || {}; const c = g.type === "MultiPolygon" ? g.coordinates[0][0][0] : (g.coordinates || [[[]]])[0][0]; return `${rec.site_id || rec.bldgid || rec.zoning_district || ""}|${(c || []).join(",")}`; };
 const districtFill = d => { const names = [...new Set((V.read ? V.read.lots : []).map(l => l.district || "not found"))].sort(); return districtTone(Math.max(0, names.indexOf(d || "not found"))); };
 const inRing = (pt, ring) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside; } return inside; };
@@ -78,6 +79,8 @@ async function loadView() {
       V.data = data; V.districts = null; V.axoView = null;
       V.read = (data.parcels || []).length ? await postJSON("/api/area/read", { data, as_of: ($("#as-of") || {}).value || todayISO(), tenure: V.tenure }) : null;
       if (seq !== V.seq) return;
+      // a kept scenario put back on the drawing: its lots are read again now that the zoning and buildings there are in hand
+      if (V.reopen) { V.reopen = false; await readSelection(); if (seq !== V.seq) return; }
       const t = V.read && V.read.totals;
       V.hint = t ? `${t.lots} lots and ${t.existing.buildings} buildings in view${r >= 200 ? " (within 200 m of the centre; drag to read further out)" : ""}. Press a lot to choose it.` : "No lots were found here.";
     }
@@ -90,13 +93,44 @@ async function loadView() {
 }
 
 async function retest(say) {
+  V.openId = "";        // what is on the drawing has changed: it is no longer the kept scenario that was opened
   V.busy = true; chrome();
   try { await readSelection(); if (say && V.result) setStatus(say(V.result), "ok"); }
   catch (e) { toast(`The test was not read: ${e.message}`, true); }
   finally { V.busy = false; paint(); }
 }
 
+/* Keep what is tested now, under the name typed (or the one offered). */
+function keepScenario() {
+  const R = V.result;
+  if (!R || !R.totals || !R.totals.scenario || V.busy) return;
+  const chosen = [...V.chosen.entries()].map(([id, c]) => ({ id, ...c }));
+  const s = snapshot({ name: V.keepName, chosen, tested: V.tested, tenure: V.tenure, tenureWords: (TENURES.find(x => x[0] === V.tenure) || [0, ""])[1], own: ownGiven(), R, today: todayISO() });
+  const res = keep(s);
+  if (!res.ok) { toast("The scenario was not kept: this browser would not store it.", true); return; }
+  V.keepName = ""; V.openId = s.id;
+  setStatus(`Kept "${s.name}".${res.dropped ? ` The oldest, "${res.dropped.name}", was let go: ${KEPT_MAX} are kept at most.` : ""} Test another to set beside it.`, "ok");
+  chrome();
+}
+
+/* A kept scenario back on the drawing: its lots chosen, its test set, the map taken there, and the engine asked again. */
+function openScenario(id) {
+  const s = kept().find(x => x.id === id);
+  if (!s || !V.map) return;
+  V.chosen = new Map(s.lots.map(l => [l.id, { parcel: l.parcel, address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre }]));
+  V.tested = s.tested || ""; V.tenure = s.tenure || "other";
+  V.own = s.own ? { height_m: s.own.height_m, cover_pct: Math.round(s.own.coverage * 100) } : null;
+  V.openId = s.id; V.sheetOpen = true; V.result = null; V.reopen = true; V.busy = true;
+  const c = s.lots[0].centre, here = V.map.getCenter();
+  const moved = V.map.getZoom() < LOTS_ZOOM || here.distanceTo([c[1], c[0]]) > 5;
+  chrome();
+  if (moved) V.map.setView([c[1], c[0]], Math.max(18, V.map.getZoom()));
+  else loadView();
+  setStatus(`"${s.name}" is back on the drawing, read again under the rules as of ${($("#as-of") || {}).value || todayISO()}.`, "ok");
+}
+
 function toggleLot(lot) {
+  V.openId = "";
   if (V.chosen.has(lot.id)) V.chosen.delete(lot.id);
   else {
     const parcel = ((V.data && V.data.parcels) || [])[lot.index];
@@ -317,7 +351,17 @@ function wireAxo(box) {
 
 function sheetHtml() {
   const n = V.chosen.size, R = V.result;
-  if (!n || !V.sheetOpen) { V.sheetShown = false; return ""; }
+  const list = kept();
+  if (!V.sheetOpen || (!n && !list.length)) { V.sheetShown = false; return ""; }
+  const fresh0 = !V.sheetShown;
+  if (!n) {
+    // no lot chosen: the sheet holds the kept scenarios alone
+    V.sheetShown = true;
+    return `<aside class="pl-sheet${fresh0 ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
+        <header class="pl-sheet-head"><h2 id="pl-sheet-h">Kept scenarios</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Close</button></header>
+        <div class="pl-sheet-body pl-kept-only">${keptHtml(list, V.openId)}</div>
+      </aside>`;
+  }
   const districts = testableDistricts();
   const lots = [...V.chosen.entries()].map(([id, c]) => `<li><span class="pl-lot-name">${h(c.address || "A lot")}</span><span class="cont">${h(c.district || "district not found")} · ${h(fmtNum(c.area_m2))} m²</span><button type="button" class="pl-drop" data-drop="${h(id)}" aria-label="Take ${h(c.address || "this lot")} off the list">Remove</button></li>`).join("");
   const t = R && R.totals, z = t && t.as_zoned, sc = t && t.scenario, ch = t && t.change;
@@ -338,7 +382,11 @@ function sheetHtml() {
         </tbody>
       </table>
       ${sc.lots_not_assessed || z.lots_not_assessed ? `<p class="pl-warn">${z.lots_not_assessed ? `${z.lots_not_assessed} of the lots ${z.lots_not_assessed === 1 ? "is" : "are"} not assessed as zoned: the rules hold no schedule for ${z.lots_not_assessed === 1 ? "its" : "their"} district, so ${z.lots_not_assessed === 1 ? "it is" : "they are"} left out of that column, never counted as zero.` : ""}</p>` : ""}
-      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own height and footprint, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>${overHtml(R)}`;
+      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own height and footprint, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>${overHtml(R)}
+      <form class="pl-keep" id="pl-keep-form">
+        <label class="field"><span class="label">Keep it as</span><input type="text" id="pl-keep-name" maxlength="80" value="${h(V.keepName)}" placeholder="${h(defaultName({ tested: V.tested, own, lots: [...V.chosen.values()] }))}" autocomplete="off"></label>
+        <button type="submit" class="btn btn-primary btn-small"${V.busy ? " disabled" : ""}>Keep this scenario</button>
+      </form>`;
   // the sheet slides in once, when it opens; a redraw of what it holds does not play the entrance again
   const fresh = !V.sheetShown;
   V.sheetShown = true;
@@ -360,6 +408,7 @@ function sheetHtml() {
         ${table}
         <h3 class="pl-sub">${n === 1 ? "The lot" : `The ${n} lots`}</h3>
         <ul class="pl-lots">${lots}</ul>
+        ${keptHtml(list, V.openId)}
         <details class="pl-notes"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary><ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>
       </div>
     </aside>`;
@@ -387,6 +436,7 @@ function chromeHtml() {
       </form>
       <div class="seg pl-mode" role="group" aria-label="The drawing"><button type="button" class="segbtn" data-mode="plan" aria-pressed="${V.mode === "plan"}">Plan</button><button type="button" class="segbtn" data-mode="axo" aria-pressed="${V.mode === "axo"}">Axonometric</button></div>
       ${n && !V.sheetOpen ? `<button type="button" class="btn btn-small" id="pl-sheet-open">${n} lot${n === 1 ? "" : "s"} chosen: test a rezoning</button>` : ""}
+      ${!n && !V.sheetOpen && kept().length ? `<button type="button" class="btn btn-small" id="pl-sheet-open">Kept scenarios (${kept().length})</button>` : ""}
       <p class="pl-find-help${V.findError ? " warn-text" : ""}" id="pl-find-help" role="${V.findError ? "alert" : "note"}">${V.findError ? h(V.findError) : "Each address found adds its lot. Or press lots on the drawing."}</p>
     </div>
     <p class="pl-caption" role="status">${V.busy ? "Reading…" : h(V.hint)}<span class="pl-keys"><span class="pl-key"><i class="k-building"></i>stands today (2009 footprints)</span><span class="pl-key"><i class="k-chosen"></i>chosen</span><span class="pl-key"><i class="k-contour"></i>1 m contours</span>${V.mode === "axo" ? `<span class="pl-key"><i class="k-env"></i>envelope as zoned</span><span class="pl-key"><i class="k-tested"></i>envelope tested</span>` : ""}</span></p>`;
@@ -400,7 +450,7 @@ function chrome() {
   const caret = keepFocus === "pl-find" ? document.activeElement.selectionStart : null;
   $("#pl-chrome", root).innerHTML = chromeHtml();
   $("#pl-sheet-slot", root).innerHTML = sheetHtml();
-  root.classList.toggle("has-sheet", !!(V.chosen.size && V.sheetOpen));
+  root.classList.toggle("has-sheet", !!$("#pl-sheet", root));
   root.dataset.mode = V.mode;
   wire(root);
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } } }
@@ -434,6 +484,20 @@ function wire(root) {
   for (const id of ["#pl-own-h", "#pl-own-c"]) { const el = $(id, root); if (el) el.addEventListener("change", setOwn); }
   const ownClear = $("#pl-own-clear", root); if (ownClear) ownClear.addEventListener("click", () => { V.own = null; retest(() => "Back to the schedule's envelope."); });
   const notes = $(".pl-notes", root); if (notes) notes.addEventListener("toggle", () => { V.notesOpen = notes.open; });
+  // the kept scenarios: keep what is tested, put one back on the drawing, let one go, write the comparison out
+  const keepForm = $("#pl-keep-form", root), keepName = $("#pl-keep-name", root);
+  if (keepName) keepName.addEventListener("input", () => { V.keepName = keepName.value; });
+  if (keepForm) keepForm.addEventListener("submit", e => { e.preventDefault(); keepScenario(); });
+  $$(".pl-kept-open", root).forEach(b => b.addEventListener("click", () => openScenario(b.dataset.open)));
+  $$(".pl-kept-drop", root).forEach(b => b.addEventListener("click", () => {
+    const left = drop(b.dataset.unkeep);
+    if (V.openId === b.dataset.unkeep) V.openId = "";
+    if (!left.length && !V.chosen.size) V.sheetOpen = false;
+    setStatus("That scenario is no longer kept.", "info");
+    paint();
+  }));
+  const report = $("#pl-report", root);
+  if (report) report.addEventListener("click", () => { const list = kept(); downloadReport(list, todayISO()); setStatus(`The comparison of ${list.length} kept scenario${list.length === 1 ? "" : "s"} was written to your downloads, as a Markdown file.`, "ok"); });
 }
 
 async function mount() {

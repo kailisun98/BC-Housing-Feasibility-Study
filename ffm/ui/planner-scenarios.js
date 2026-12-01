@@ -1,0 +1,143 @@
+/* The city planner's kept scenarios (1 Dec 2026, Kai: "Planner scenarios next"): a rezoning tested on some lots is
+   kept under a name, the kept ones are set side by side in the sheet, and the comparison is written out as a file.
+
+   A kept scenario is a record of what the engine read on the day it was kept: the lots, the district or the planner's
+   own envelope, the tenure, the totals as zoned and as tested, and the engine's own notes. Nothing here works a figure
+   out; opening one puts its lots and its test back on the drawing, where the engine reads it again. They are kept in
+   this browser (localStorage), like the name and the map's view: no account, and nothing leaves the machine. */
+
+import { blobUrl, fmtNum, h } from "./core/util.js";
+
+const KEY = "ffm.planner.scenarios";
+export const KEPT_MAX = 12;
+
+export const signed = (n, digits = 0) => (n == null ? "" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNum(Math.abs(digits ? Math.round(n * 10 ** digits) / 10 ** digits : Math.round(n)))}`);
+const fsr = v => (v != null ? Number(v).toFixed(2) : "");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+
+export function kept() {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(list) ? list.filter(s => s && s.id && s.totals && s.totals.scenario) : [];
+  } catch (e) { return []; }
+}
+
+function save(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+}
+
+/* What a scenario tests, in a few words: the district, or the planner's own height and footprint. */
+export function testWords(s) {
+  const own = s.own ? `your envelope, ${s.own.height_m} m on ${Math.round(s.own.coverage * 100)}% of each lot` : "";
+  return own ? (s.tested ? `${own}, against ${s.tested}` : own) : s.tested;
+}
+
+/* The name a scenario is offered: what is tested and where. */
+export function defaultName({ tested, own, lots }) {
+  const first = String((lots[0] || {}).address || "a lot").split(",")[0];
+  const where = lots.length > 1 ? `${first} and ${lots.length - 1} more` : first;
+  return `${own ? "Own envelope" : tested} on ${where}`;
+}
+
+/* The record kept: the planner's choices and the engine's reading `R` of them, as printed. */
+export function snapshot({ name, chosen, tested, tenure, tenureWords, own, R, today }) {
+  const t = R.totals;
+  const over = (R.lots || []).filter(l => l.own && l.own.over && (l.own.over.height_m || l.own.over.fsr));
+  return {
+    id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen }),
+    kept_on: today, as_of: R.as_of, tested: tested || "", tenure, tenure_words: tenureWords, own: own || null,
+    lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, parcel: c.parcel })),
+    totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing },
+    over: { height: over.filter(l => l.own.over.height_m).length, fsr: over.filter(l => l.own.over.fsr).length },
+    assumptions: R.assumptions || [],
+  };
+}
+
+/* Keeps one more; the oldest goes once there are KEPT_MAX. Returns {ok, list, dropped}. */
+export function keep(s) {
+  const list = kept();
+  const dropped = list.length >= KEPT_MAX ? list.shift() : null;
+  list.push(s);
+  return { ok: save(list), list, dropped };
+}
+
+export function drop(id) {
+  const list = kept().filter(s => s.id !== id);
+  save(list);
+  return list;
+}
+
+/* The kept scenarios side by side: a row each, the tested figure with its change from the zoning in force under it. */
+export function keptHtml(list, openId) {
+  if (!list.length) return "";
+  const cell = (v, d) => `<td class="num"><b>${v}</b><span class="pl-kept-d">${d}</span></td>`;
+  const rows = list.map(s => {
+    const t = s.totals, sc = t.scenario, ch = t.change || {};
+    return `<tr${s.id === openId ? ' class="open"' : ""}>
+        <th scope="row"><button type="button" class="linkish pl-kept-open" data-open="${h(s.id)}"${s.id === openId ? ' aria-current="true"' : ""}>${h(s.name)}</button>
+          <span class="pl-kept-d">${h(testWords(s))}, for ${h(s.tenure_words || s.tenure)} · ${plural(t.lots, "lot")}, ${h(fmtNum(Math.round(t.lot_area_m2)))} m²</span></th>
+        ${cell(h(fmtNum(sc.homes)), h(signed(ch.homes)))}
+        ${cell(h(fmtNum(sc.people)), h(signed(ch.people)))}
+        ${cell(h(fsr(sc.fsr)), h(signed(ch.fsr, 2)))}
+        <td><button type="button" class="pl-drop pl-kept-drop" data-unkeep="${h(s.id)}" aria-label="Remove the kept scenario ${h(s.name)}">Remove</button></td>
+      </tr>`;
+  }).join("");
+  return `<section class="pl-kept" aria-labelledby="pl-kept-h">
+      <h3 class="pl-sub" id="pl-kept-h">Kept scenarios</h3>
+      <div class="table-scroll"><table class="pl-results pl-kept-table">
+        <caption>Each as the engine read it on the day it was kept, with its change from the zoning in force beneath. They are not on the same lots unless you chose the same lots.</caption>
+        <thead><tr><th scope="col">Scenario</th><th scope="col" class="num">Homes</th><th scope="col" class="num">People</th><th scope="col" class="num">FSR</th><td></td></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="pl-keep-row"><button type="button" class="btn btn-small" id="pl-report">Download the comparison</button></p>
+      <p class="pl-fine">Kept in this browser only. Press a name to put its lots and its test back on the drawing and read it again under today's rules.</p>
+    </section>`;
+}
+
+/* The comparison as a file a planner can attach or paste: every figure is the engine's, as kept. Markdown. */
+export function reportMarkdown(list, today) {
+  const n0 = v => (v == null ? "" : fmtNum(v));
+  const L = [];
+  L.push("# Rezoning scenarios compared", "");
+  L.push(`First Read, for a city planner. Written ${today}.`, "");
+  L.push("Capacity under the written rules, not a forecast. A district tested here is not in force: these figures apply only if Council rezones the lots. A planner's own envelope is their own height and footprint, not anything a schedule allows.", "");
+  L.push("| Scenario | Lots | Lot area, m² | Homes as zoned | Homes tested | Change | People, change | FSR as zoned | FSR tested |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+  for (const s of list) {
+    const t = s.totals, z = t.as_zoned, sc = t.scenario, ch = t.change || {};
+    L.push(`| ${s.name.replace(/\|/g, "/")} | ${t.lots} | ${n0(Math.round(t.lot_area_m2))} | ${n0(z.homes)} | ${n0(sc.homes)} | ${signed(ch.homes)} | ${signed(ch.people)} | ${fsr(z.fsr)} | ${fsr(sc.fsr)} |`);
+  }
+  L.push("");
+  list.forEach((s, i) => {
+    const t = s.totals, z = t.as_zoned, sc = t.scenario, ch = t.change || {};
+    L.push(`## ${i + 1}. ${s.name}`, "");
+    L.push(`- Tested: ${s.own ? `${testWords(s)} (the planner's own figures, not a schedule's)` : `${s.tested} (tested, not in force)`}`);
+    L.push(`- Read for: ${s.tenure_words || s.tenure}`);
+    L.push(`- Kept ${s.kept_on}; rules as of ${s.as_of}`);
+    L.push(`- ${plural(t.lots, "lot")}, ${n0(Math.round(t.lot_area_m2))} m²:`);
+    for (const l of s.lots) L.push(`  - ${l.address || "a lot"} (${l.district || "district not found"}, ${n0(l.area_m2)} m²)`);
+    L.push("", `| | As zoned | ${s.own ? "Own envelope" : s.tested} | Change |`, "|---|---:|---:|---:|");
+    L.push(`| Homes | ${n0(z.homes)} | ${n0(sc.homes)} | ${signed(ch.homes)} |`);
+    L.push(`| People | ${n0(z.people)} | ${n0(sc.people)} | ${signed(ch.people)} |`);
+    L.push(`| Floor area, m² | ${n0(z.floor_m2)} | ${n0(sc.floor_m2)} | ${signed(ch.floor_m2)} |`);
+    L.push(`| Floor space ratio | ${fsr(z.fsr)} | ${fsr(sc.fsr)} | ${signed(ch.fsr, 2)} |`);
+    L.push(`| Homes a hectare | ${z.homes_per_ha ?? ""} | ${sc.homes_per_ha ?? ""} | ${signed(ch.homes_per_ha, 1)} |`, "");
+    if (t.existing) L.push(`Standing on ${t.lots === 1 ? "it" : "them"} today, roughly ${n0(t.existing.floor_m2_rough)} m² of floor in ${plural(t.existing.buildings, "building")} (2009 footprints).`, "");
+    if (z.lots_not_assessed) L.push(`${plural(z.lots_not_assessed, "lot is", "lots are")} not assessed as zoned: the rules hold no schedule for the district, so the as-zoned column leaves ${z.lots_not_assessed === 1 ? "it" : "them"} out, never counted as zero.`, "");
+    if (sc.lots_not_assessed) L.push(`${plural(sc.lots_not_assessed, "lot is", "lots are")} not assessed under the test.`, "");
+    if (s.over && (s.over.height || s.over.fsr)) {
+      const bits = [s.over.height ? `taller than the schedule allows on ${plural(s.over.height, "lot")}` : "", s.over.fsr ? `holds more floor than it allows on ${plural(s.over.fsr, "lot")}` : ""].filter(Boolean);
+      L.push(`The planner's envelope is ${bits.join(" and ")}. It shows what that would look like; it is not something the schedule permits.`, "");
+    }
+  });
+  const notes = [...new Set(list.flatMap(s => s.assumptions || []))];
+  if (notes.length) { L.push("## What these figures are, and are not", ""); for (const a of notes) L.push(`- ${a}`); L.push(""); }
+  return L.join("\n");
+}
+
+export function downloadReport(list, today) {
+  const a = document.createElement("a");
+  a.href = blobUrl(reportMarkdown(list, today), "text/markdown");
+  a.download = `first-read-scenarios-${today}.md`;
+  document.body.appendChild(a); a.click(); a.remove();
+}

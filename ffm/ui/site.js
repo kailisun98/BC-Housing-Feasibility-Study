@@ -58,18 +58,16 @@
   // a drawing marked [data-build] builds its situation once, the first time it is seen (1 Dec 2026, the Who pages'
   // heroes; site.css has the order), and "Play again" runs it once more. With reduced motion, or without an observer,
   // it stands built and the button stays hidden.
-  // A page reached through the site's view transition (a Who row into its situation, whose drawings share a name)
-  // keeps its drawing built, so the row's finished drawing carries across whole instead of morphing into an empty lot
-  // (the finish review, 1 Dec 2026); "Play again" is still there. `pagereveal` says how the page arrived, before its
-  // first frame; a browser without it builds as usual.
-  const arm = viaTransition => document.querySelectorAll("[data-build]").forEach(box => {
+  // Every page builds its drawing when it first loads, however it was reached (1 Dec 2026, Kai: "animations should
+  // play when the pages first load"; a page reached through the site's view transition had kept its drawing built, so
+  // a visitor moving through the site only ever saw the end).
+  const arm = () => document.querySelectorAll("[data-build]").forEach(box => {
     const art = box.querySelector("svg");
     if (!art || reduce || !("IntersectionObserver" in window)) return;
     const again = box.dataset.again ? document.getElementById(box.dataset.again) : box.querySelector(".replay");
     const play = () => { box.classList.add("to-build"); art.classList.remove("play"); void art.getBoundingClientRect(); art.classList.add("play"); };
     if (again) { again.hidden = false; again.addEventListener("click", play); }
     window.addEventListener("beforeprint", () => art.classList.add("play"));
-    if (viaTransition && art.closest("[style*='view-transition-name']")) return;   // arrives built
     box.classList.add("to-build");
     const seen = new IntersectionObserver(es => {
       if (es.some(e => e.isIntersecting)) { play(); seen.disconnect(); }
@@ -78,15 +76,7 @@
     // a background tab's observer may be slow: a drawing already in view builds anyway
     setTimeout(() => { if (!art.classList.contains("play") && box.getBoundingClientRect().top < window.innerHeight) play(); }, 1500);
   });
-  // `pagereveal` can fire before this script runs (it is at the foot of the page), so a page that builds a drawing
-  // records it in its head (window.frReveal); otherwise the event is awaited, and a short fallback arms it anyway
-  let armed = false;
-  const once = vt => { if (!armed) { armed = true; arm(vt); } };
-  if (window.frReveal) once(window.frReveal.vt);
-  else if ("onpagereveal" in window) {
-    window.addEventListener("pagereveal", e => once(!!e.viewTransition), { once: true });
-    setTimeout(() => once(false), 400);
-  } else once(false);
+  arm();
   const items = Array.from(document.querySelectorAll(".reveal"));
   if (!reduce && "IntersectionObserver" in window && items.length) {
     // any edge inside the window reveals a section: 8% of a tall section was a screenful of scrolling, so a whole

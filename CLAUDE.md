@@ -1771,7 +1771,7 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     `who-supportive-housing` (architect, 375 Glen Drive, `shot-375-plan.png` and its phone crop), `who-block`
     (planner, a schematic block). `ffm/who_art.py` draws the small drawings (schematics in metres, no real house;
     the tower is 375's own mass) between `<!-- thumb:<id>:… -->` markers, and the elevation between `<!-- elevation:… -->`.
-    A row's drawing and its page's hero share a `view-transition-name`. The surface brief is
+    (A row's drawing and its page's hero shared a `view-transition-name` until later that day; see below.) The surface brief is
     `.impeccable/surfaces/ffm-ui-who-html.md`.
   - **The site critique** (`.impeccable/critique/2026-12-01T15-55-58Z__*`, 22/36; Kai chose the top four): the eyebrows
     are gone from how, case and brand (brand's components text now teaches pills and no kickers); how.html gained
@@ -1787,14 +1787,18 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     schedule and the Province's small-scale minimum). The heroes (`data-build`) build once when first seen: ground,
     neighbours, what stands today, then the building a storey at a time (who_art.py and home_art.py's WHO still draw
     each storey's walls as `.st` with `--i`, and a `.roof` with `--dy` that steps up in `steps(--n, start)`), then the
-    dashed limits; "Play again" re-runs it; reduced motion stands built. Each Who page records `pagereveal` in its head
-    (`window.frReveal`) so a page reached through the row's view transition keeps its drawing built. That arrival was
-    not captured (the app's browser pane runs hidden), so it is checked in code only.
+    dashed limits; "Play again" re-runs it; reduced motion stands built.
   - **The cohousing hero is a before and after, and "How it goes" is gone** (Kai, same day). who_art.py `households()`
     draws two houses on two lots (`kind="old"`, `.ha-before`) and the line between them (`.ha-lotline`), both hidden at
     rest; site.css (`svg.wt-households.play`) shows the houses, gives way the line as the joined site is outlined, clears
     the houses, then raises the shared floor and the homes. The situation pages' numbered steps were removed (the flow
     says the same); their "not yet" line and the church lot's three memos moved into What you get back (`.get-text`).
+  - **Every animation plays on load** (Kai, same day: "animations should play when the pages first load... right now
+    they show the end"). site.js arms every `[data-build]` drawing on every load; the view-transition names that carried
+    a Who row's drawing onto its page, and the head `pagereveal` scripts (`window.frReveal`) that kept such an arrival
+    built, are gone. home-hero.js opens on the empty lot and raises the first reading a storey at a time (`OPEN` 2.8 s,
+    0.35 s after load, the label hidden until it stands); reduced motion keeps the still. Checked in the app's pane:
+    the home roof climbs over about 3.2 s, and a Who row opens its page with the drawing building.
     To check a build at an exact moment, a temporary same-origin page that loads the situation in an iframe, adds
     `.play` and pauses its animations at `currentTime` works in headless Edge (virtual time does not say where the
     build is); delete it after.

@@ -340,14 +340,14 @@
         "purpose": "Read this lot answering its press until the tool opens. The arrow holds still under reduced motion."
       },
       {
-        "name": "situation-transition",
-        "value": "view-transition-name sit-<situation> on a Who row's drawing and its page's hero drawing",
-        "purpose": "Opening a situation carries its drawing across. Off under reduced motion."
+        "name": "home-opening-rise",
+        "value": "0.35s after load, the first reading rises from the empty lot a storey at a time over 2.8s; its label appears once it stands",
+        "purpose": "The home hero opens on its story, not its end. None under reduced motion: the still stands."
       },
       {
         "name": "situation-build",
         "value": "once, when 20% is seen: ground 0s, neighbours 0.2s, what stands or is joined 0.65s, a shared ground floor rising 0.9s, storeys from 1.15s over 1.4s (each storey's walls step-start on its step; roof steps(--n, start) from translateY(--dy)), dashed limits 2.65s, labels 2.9s; the Who hero: outright dashed 0.6s, six storeys from 1.05s over 1.5s",
-        "purpose": "A Who page hero building its situation once, as a story; Play again runs it once more. Arrives built through the view transition; stands built under reduced motion, without script or without an observer, with Play again hidden."
+        "purpose": "A Who page hero building its situation once, as a story; Play again runs it once more. Builds on every load, however the page was reached; stands built under reduced motion, without script or without an observer, with Play again hidden."
       }
     ],
     "breakpoints": [

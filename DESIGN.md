@@ -584,8 +584,10 @@ Only something that is actually above the page casts more.
 
 One authored moment and a handful of acknowledgements; everything eases out on `cubic-bezier(.16, 1, .3, 1)`.
 - **The live hero (home, 1 Dec 2026, Kai: "change the hero image into an animation"):** `ffm/ui/home-hero.js` takes
-  over the still SVG and redraws it every frame from `#ha-data`, the same drawing in metres in the lot's frame. The
-  block swings ±9° about its 30° turn over 56 s, on a sine. The building moves through three readings from committed
+  over the still SVG and redraws it every frame from `#ha-data`, the same drawing in metres in the lot's frame. It
+  opens on the empty lot: 0.35 s after load the first reading rises from the ground a storey at a time over 2.8 s, and
+  its leader label appears only once the tower stands (Kai, same day: "animations should play when the pages first
+  load... right now they show the end"). The block swings ±9° about its 30° turn over 56 s, on a sine. The building moves through three readings from committed
   runs (Home page devices), each held 6.2 s, each move 2.4 s: the plate eases in and out (cubic), and the height
   climbs or drops a storey at a time, each storey settling (ease-out cubic), so the building grows and shrinks floor
   by floor. The things standing on the ground are re-sorted far to near as the block turns. The reading's leader
@@ -615,10 +617,11 @@ One authored moment and a handful of acknowledgements; everything eases out on `
   the houses and the old line are left out, so a thumbnail shows the after. The Who
   hero tells the case's order: the outright mass dashed at 0.6s, then the six approved storeys from 1.05s over 1.5s,
   then the words. The church lot's hero is the case page's street elevation and plays its own `hero-case` build.
-  "Play again" (`.replay`) runs it once more. A page reached through the site's view transition, whose drawing carries
-  a view-transition name, keeps the drawing built, so the row's finished drawing carries across whole: each page
-  records `pagereveal` in its head (`window.frReveal`) before its first frame, and site.js reads it. Under reduced
-  motion, without script or without an IntersectionObserver the drawing stands built and "Play again" is hidden.
+  "Play again" (`.replay`) runs it once more. It builds on every load, however the page was reached (1 Dec 2026, Kai:
+  "animations should play when the pages first load"): until then a page reached through the site's view transition
+  kept its drawing built, so a visitor moving through the site only ever saw the end, and the shared drawing names
+  that carried a row's drawing across were removed with it. Under reduced motion, without script or without an
+  IntersectionObserver the drawing stands built and "Play again" is hidden.
 - **The build (inner pages' hero drawings):** the same story on `.iso-*`. The street, the lot and the setback
   envelope fade in (0.4s); the outright envelope rises from the ground (0.45s, from 0.35s); the proposed mass
   rises through its floor lines (0.8s, from 0.7s); the labels fade in last (1.35s). Each rise is a
@@ -647,10 +650,8 @@ One authored moment and a handful of acknowledgements; everything eases out on `
 - **Orientation (site):** a 2px hairline of signal along the fixed bar's foot grows with the scroll (a scroll
   timeline, no script; none on a phone, where the bar scrolls away). Page to page, a cross-document view
   transition crossfades the page (0.2s out, 0.28s in) while the bar holds still; the tool's page does not opt in,
-  so opening it is a plain load. **The situation's drawing carries across (1 Dec 2026):** a Who row's drawing (or
-  the case's) and its page's hero drawing share a view-transition name (`sit-<situation>`), so opening a situation
-  moves the drawing into its place, and Back moves it home. Under reduced motion every view-transition animation is
-  off.
+  so opening it is a plain load. No drawing carries a view-transition name: a situation page's hero builds itself on
+  arrival instead (Who page devices). Under reduced motion every view-transition animation is off.
 - **Feedback (tool):** the mode switch's paper thumb slides under the chosen reader (220ms, measured in
   `placeModeThumb`); the Site and Option forms fold and unfold as a grid row, 0fr to 1fr (320ms), and leave
   the tab order folded; the rail's column eases (300ms); the three answers land as a list, 60ms apart, after
@@ -1212,9 +1213,8 @@ situation; it refuses five equal role cards with their flows open.
     here until 1 Dec 2026; Kai removed it, since the flow above says the same.)
   - "Try it on your own lot" with the primary pill again, then `.sit-pager`: previous, All situations, next, each at
     least 44px tall, a 12.5px Night Fg 3 word over the title; stacked under 760px.
-- **The drawing carries across:** a row's drawing and its page's hero share a view-transition name (Motion).
-- **The heroes build once** (`[data-build]`): the six situation heroes and the Who hero build their situation the first
-  time they are seen, with a quiet "Play again" (`.replay`: 13px 500 Night Fg 2 with a drawn arrow, 32px tall, 44px on
+- **The heroes build on arrival** (`[data-build]`): the six situation heroes and the Who hero build their situation
+  the first time they are seen on every load, however the page was reached, with a quiet "Play again" (`.replay`: 13px 500 Night Fg 2 with a drawn arrow, 32px tall, 44px on
   touch, hidden until the script arms it) under the drawing. The order and its timings are under Motion.
 - **New capture:** `shot-375-plan.png`, the site plan of 375 Glen Drive (FIG 01: the lot on E Hastings St between
   Raymur Ave and Glen Drive, the 3.0 m yards and the plate, north up with a scale bar; R2, rules as of 17 Nov 2026) on

@@ -22,7 +22,7 @@
 
   const NS = "http://www.w3.org/2000/svg";
   const reduce = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  const HOLD = 6200, MOVE = 2400;                  // ms a reading holds; ms it takes to become the next
+  const HOLD = 6200, MOVE = 2400, OPEN = 2800;     // ms a reading holds; ms it takes to become the next; the opening rise
   const el = (tag, attrs, parent) => {
     const n = document.createElementNS(NS, tag);
     for (const k in attrs) n.setAttribute(k, attrs[k]);
@@ -123,7 +123,7 @@
   const shapeOf = r => ({ fp: r.fp.map(p => p.slice()), h: r.h, n: r.n, z: r.z });
   let shape = shapeOf(R[0]);           // what is drawn
   let from = null, to = 0;             // a move from `from` (a shape) to reading `to`, while `moving`
-  let moving = false, moveAt = 0, holdAt = 0, idx = 0;
+  let moving = false, moveAt = 0, holdAt = 0, idx = 0, opening = false;
 
   function shapeAt(p) {
     const A = from, B = R[to];
@@ -235,9 +235,12 @@
     if (live) orbit += dt;
     turn(V.phi + V.sway * Math.sin(2 * Math.PI * orbit / (V.period * 1000)));
     if (moving) {
-      const p = Math.min(1, (now - moveAt) / MOVE);
+      const p = Math.max(0, Math.min(1, (now - moveAt) / (opening ? OPEN : MOVE)));
       shape = shapeAt(p);
-      if (p >= 1) { moving = false; holdAt = now; holdDone = 0; }
+      if (p >= 1) {
+        moving = false; holdAt = now; holdDone = 0;
+        if (opening) { opening = false; readingLabel.g.classList.remove("swap"); }
+      }
     } else if (auto && live) {
       holdDone = now - holdAt;
       const b = picks[idx];
@@ -262,6 +265,17 @@
   hero.classList.add("ha-on");
   turn(V.phi);
   holdAt = performance.now();
+  // the opening (1 Dec 2026, Kai: "animations should play when the pages first load"): the lot starts empty and the
+  // first reading rises floor by floor from the ground, its words arriving once it stands; then the readings turn as
+  // before. Under reduced motion it simply stands, as the still does.
+  if (!reduce.matches) {
+    shape = { fp: R[0].fp.map(p => p.slice()), h: 0, n: 0, z: R[0].z };
+    from = { fp: shape.fp.map(p => p.slice()), h: 0, n: 0, z: R[0].z };
+    to = idx = 0;
+    moving = opening = true;
+    moveAt = performance.now() + 350;
+    readingLabel.g.classList.add("swap");
+  }
   mark();
   render();
   kick();

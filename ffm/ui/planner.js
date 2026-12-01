@@ -341,10 +341,13 @@ function axoInner() {
   const mass = things.sort((a, b) => b.d - a.d).map(x => x.svg).join("");
 
   let zoned = "", test = "";
-  const label = (ring, base, e, words) => {
+  // the envelopes' labels are gathered and placed together at the end, so two near each other never print on top of each other
+  const labels = [];
+  const label = (ring, base, e, words, chars) => {
     const [cx, cy] = ringMid(ring);
     const p = pr(cx, cy, base + e.height_m);
-    return `<text class="ax-env-n" x="${p[0].toFixed(1)}" y="${(p[1] - 6).toFixed(1)}" text-anchor="middle">${words}</text>`;
+    labels.push({ x: p[0], y: p[1], words, w: chars * LABEL_CHAR_W + 6 });
+    return "";
   };
   const drawn = new Set();
   for (const l of order) {
@@ -360,15 +363,19 @@ function axoInner() {
       const base = a.lots.reduce((s, id) => s + gz(byId.get(id) || {}), 0) / a.lots.length;
       const y = a.scenario;
       test += prism(ring, base, a.envelope_scenario.height_m, "ax-env tested");
-      test += label(ring, base, a.envelope_scenario, `${h(a.own ? "Your envelope" : V.tested)} · ${h(fmtNum(a.envelope_scenario.height_m))} m · ${h(y.homes)} homes · ${a.lots.length} lots as one`);
+      const said = `${a.own ? "Your envelope" : V.tested} · ${fmtNum(a.envelope_scenario.height_m)} m · ${y.homes} homes · ${a.lots.length} lots as one`;
+      label(ring, base, a.envelope_scenario, h(said), said.length);
       continue;
     }
     const [dx, dy] = shiftOf(l, r);
     const e = { ...r.envelope_scenario, ring: r.envelope_scenario.ring.map(p => [p[0] + dx, p[1] + dy]) };
     const y = r.own || r.tested;
     test += prism(e.ring, gz(l), e.height_m, "ax-env tested");
-    test += label(e.ring, gz(l), e, `${h(r.own ? "Your envelope" : V.tested)} · ${h(fmtNum(e.height_m))} m · ${h(y.homes)} homes`);
+    const said = `${r.own ? "Your envelope" : V.tested} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
+    label(e.ring, gz(l), e, h(said), said.length);
   }
+  V.axoLabels = labels;
+  test += `<g class="ax-labels">${placeLabels(labels, labelScale())}</g>`;
   // which way north points on screen, for the compass beside the drawing (it stays put while the drawing pans)
   const n0 = pr(0, 0, 0), n1 = pr(0, 12, 0);
   V.axoNorthDeg = Math.atan2(n1[1] - n0[1], n1[0] - n0[0]) * 180 / Math.PI;
@@ -380,6 +387,28 @@ function compassHtml(from) {
   const d = V.axoNorthDeg || 0, r = d * Math.PI / 180;
   return `<svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="20"/><g transform="rotate(${d.toFixed(1)})"><line x1="-12" y1="0" x2="4" y2="0"/><path d="M8 0 L2 -3.5 L2 3.5 Z"/></g><text x="${(Math.cos(r) * 14).toFixed(1)}" y="${(Math.sin(r) * 14 + 3).toFixed(1)}" text-anchor="middle">N</text></svg><span>Seen from the ${h(from)}</span>`;
 }
+
+/* The envelopes' labels, placed clear of each other: the nearest envelope's (lowest on the sheet) sits just over its
+   top, and a label that would overlap one already placed climbs until it is clear, with a leader line back down to
+   its envelope. The labels keep one size on screen whatever the zoom (`s` is the view box's width over the sheet's), so
+   they are placed again each time the view box changes (`relabel` in wireAxo). */
+const LABEL_CHAR_W = 5.3, LABEL_H = 12, LABEL_GAP = 3;     // .ax-env-n is 600 10px: about 5 units a character, with room
+function placeLabels(labels, s = 1) {
+  const placed = [];
+  let out = "";
+  const H = LABEL_H * s, gap = LABEL_GAP * s, lift = 6 * s;
+  const hits = (x, y, w) => placed.find(b => Math.abs(b.x - x) < (b.w + w) / 2 && y > b.y - H - gap && y - H - gap < b.y);
+  for (const L of labels.slice().sort((a, b) => b.y - a.y)) {
+    const w = L.w * s;
+    let y = L.y - lift, guard = 0, hit;
+    while ((hit = hits(L.x, y, w)) && guard++ < 40) y = hit.y - H - gap;
+    placed.push({ x: L.x, y, w });
+    if (L.y - lift - y > 1) out += `<line class="ax-env-lead" x1="${L.x.toFixed(1)}" y1="${(L.y - 2 * s).toFixed(1)}" x2="${L.x.toFixed(1)}" y2="${(y + 3 * s).toFixed(1)}"/>`;
+    out += `<text class="ax-env-n" x="${L.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="font-size:${(10 * s).toFixed(2)}px;stroke-width:${(3 * s).toFixed(2)}px">${L.words}</text>`;
+  }
+  return out;
+}
+const labelScale = () => (V.axoView ? V.axoView[2] : AXO_W) / AXO_W;
 
 function axoSvg() {
   const R = V.read;
@@ -399,11 +428,19 @@ function wireAxo(box) {
   if (!svg) return;
   const W = AXO_W, H = AXO_H;
   const get = () => (V.axoView || [0, 0, W, H]).slice();
+  // the envelopes' labels keep their size on screen: placed again at the new scale whenever the view box changes size
+  let scaleShown = labelScale();
+  const relabel = () => {
+    const s = labelScale(), g = $(".ax-labels", svg);
+    if (g && Math.abs(s - scaleShown) > 1e-6) { g.innerHTML = placeLabels(V.axoLabels || [], s); scaleShown = s; }
+  };
   const set = v => {
     const w = Math.max(W / 14, Math.min(W * 1.6, v[2])), hgt = w * H / W;
     V.axoView = [Math.max(-W, Math.min(W * 1.6, v[0])), Math.max(-H, Math.min(H * 1.6, v[1])), w, hgt];
     svg.setAttribute("viewBox", V.axoView.join(" "));
+    relabel();
   };
+  const all = () => { V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); relabel(); };
   const at = (cx, cy) => { const m = svg.getScreenCTM(); if (!m) return [W / 2, H / 2]; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); return [p.x, p.y]; };
   const zoom = (factor, cx, cy) => {
     const v = get(), [px, py] = cx == null ? [v[0] + v[2] / 2, v[1] + v[3] / 2] : at(cx, cy);
@@ -463,13 +500,13 @@ function wireAxo(box) {
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoom(1.25); }
     else if (e.key === "[") { e.preventDefault(); turnTo((V.axoAngle || 0) - 15); }
     else if (e.key === "]") { e.preventDefault(); turnTo((V.axoAngle || 0) + 15); }
-    else if (e.key === "0") { e.preventDefault(); V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
+    else if (e.key === "0") { e.preventDefault(); all(); }
   });
   $$(".pl-axo-tools button", box).forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.axo;
     if (k === "in") zoom(0.75); else if (k === "out") zoom(1 / 0.75);
     else if (k === "left") turnTo((V.axoAngle || 0) - 45); else if (k === "right") turnTo((V.axoAngle || 0) + 45);
-    else { V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); if (V.axoAngle) turnTo(0); }
+    else { all(); if (V.axoAngle) turnTo(0); }
   }));
   // a lot is chosen by pressing it; the lots are found by delegation, since a turn draws them again.
   // A drag that ends on a lot is a drag, not a choice.
@@ -800,12 +837,12 @@ async function mount() {
   } else paint();
 }
 
+/* The addresses of the lots chosen on the map, in the order chosen: what another role takes over as its site (roles.js). */
+export const chosenAddresses = () => [...V.chosen.values()].map(c => c.address).filter(Boolean);
+
 /* Takes the memo pane for the planner; called when the role is taken and when the page has finished opening. */
 export function openPlanner() {
   if (!isPlanner() || state.run) return false;
   mount();
   return true;
 }
-/* The addresses of the lots chosen on the map, in the order chosen: what another role takes over as its site (roles.js). */
-export const chosenAddresses = () => [...V.chosen.values()].map(c => c.address).filter(Boolean);
-

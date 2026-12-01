@@ -806,3 +806,6 @@ export function openPlanner() {
   mount();
   return true;
 }
+/* The addresses of the lots chosen on the map, in the order chosen: what another role takes over as its site (roles.js). */
+export const chosenAddresses = () => [...V.chosen.values()].map(c => c.address).filter(Boolean);
+

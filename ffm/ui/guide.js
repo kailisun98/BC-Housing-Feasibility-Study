@@ -65,10 +65,15 @@ export async function guideUseSite() {
   guide.reading = null; guide.suggestion = null; guide.mine = {}; guide.answers = {}; guide.proposal = null; guide.suggestionUsed = false;
   guide.coh = null; guide.cohousing = null;      // another site: the last one's shared spaces and mix do not follow
   guide.step = 1; guide.changing = false; guide.lookup = null;
+  // more lots chosen on the planner's map (roles.js `offerLots`): the next one waits in the adjoining lot's field
+  const next = (guide.fromPlanner || []).shift();
+  guide.adjoin = next || "";
   renderGuide();
   focusStage();
   setStep(1);
-  setStatus("The site is set, unsaved. Answer what the open data could not tell, or leave it not sure, then continue to the option.", "ok");
+  setStatus("The site is set, unsaved. Answer what the open data could not tell, or leave it not sure, then continue"
+    + (state.mode === "architect" ? " to its schedules." : " to the option.")
+    + (next ? ` The next lot you chose on the map, ${next}, is in the adjoining lot's field: add it if it is part of the site.` : ""), "ok");
 }
 
 /* Another lot joins the site (29 Nov 2026, the generalist plan's WP3): the address is looked up, and the engine merges
@@ -93,7 +98,7 @@ export async function guideAdjoin() {
     renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);
     $("#site-dirty").hidden = false;
     refreshSummary("site");
-    guide.adjoin = ""; guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
+    guide.adjoin = (guide.fromPlanner || []).shift() || ""; guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
     markStale();
     const n = s.assembly.lots.length;
     setStatus(`${n} lots as one site: ${fmtNum(s.site_area_m2)} m², ${s.frontage_m} × ${s.depth_m} m`

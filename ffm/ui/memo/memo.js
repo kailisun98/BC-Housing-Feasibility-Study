@@ -40,7 +40,7 @@ export function briefName(name, site = null) {
   return s;
 }
 import { refitFigures, renderFigures, wireFigures } from "../figures/cards.js";
-import { foot, renderStage } from "../route-stage.js";
+import { foot, renderStage, stageShown } from "../route-stage.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
@@ -54,6 +54,7 @@ whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
 export function renderQuiet() {
   if (state.run) return;  // a run is on screen: leave it
   if (state.mode === "manager") { renderStage(); return; }   // the manager's pane answers each stop as it is taken
+  if (stageShown()) { renderStage(); return; }               // an architect with no site chosen is asked for one (route-stage.js `sitePick`)
   // the reader and the operator work on a memo someone made: with none open, the page offers the ones there are
   if (state.mode === "reader" || state.mode === "operator") { renderNoMemo(); return; }
   const site = state.site || {}, opt = state.option || {};

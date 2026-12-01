@@ -12,7 +12,9 @@
 import { $, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { setMode } from "./modes.js";
-import { openPlanner } from "./planner.js";
+import { chosenAddresses, openPlanner } from "./planner.js";
+import { clearPreloadedSite } from "./files.js";
+import { guideLookup } from "./guide.js";
 
 const ROLE_KEY = "ffm.role";
 
@@ -115,9 +117,30 @@ function syncRoleButton() {
 
 /* Takes the role: the layout it opens in, the words, and what the page offers first. `layout: false` keeps the layout
    on screen (a link asked for one). */
+/* The lots a planner chose on the map become the site a working role starts from (1 Dec 2026): the first is looked up
+   and shown for the person to check, the others wait their turn in the adjoining lot's field (guide.js). Only where no
+   site is chosen yet; a site already on the page is never replaced by a change of role. */
+function offerLots(lots, who) {
+  const chosen = !!(state.site && (state.siteId || state.site.zoning_district || state.site.address));
+  if (!lots.length || chosen || state.run) return false;
+  guide.address = lots[0];
+  guide.fromPlanner = lots.slice(1);
+  guideLookup().then(() => {
+    if (guide.lookup) setStatus(`Laid out for ${who}. ${lots[0]}, the ${lots.length > 1 ? "first lot" : "lot"} you chose on the map, is looked up: check its parcel and use it`
+      + (lots.length > 1 ? `; the other ${lots.length === 2 ? "lot can then be added as an adjoining lot" : `${lots.length - 1} lots can then be added as adjoining lots`}.` : "."), "ok");
+  });
+  return true;
+}
+
 export function setRole(id, { remember = true, announce = true, layout = true } = {}) {
   if (!ROLES[id]) return;
   const r = ROLES[id];
+  // leaving the planner's map for a role that works on a site: the lots chosen there, and the demo case that stood
+  // under the map, which is nobody's choice of site
+  const works = r.mode === "manager" || r.mode === "architect";
+  const lots = works && state.role === "planner" && id !== "planner" ? chosenAddresses() : [];
+  const fresh = works && state.sitePreloaded && !state.run && !state.siteDirty && !state.optionDirty;
+  if (fresh) { state.sitePreloaded = false; state.siteId = null; state.site = null; state.option = null; state.optionId = null; }
   state.role = id;
   document.documentElement.dataset.role = id;
   document.documentElement.dataset.plain = r.plain ? "1" : "";
@@ -132,7 +155,11 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   }
   if (layout) setMode(r.mode, true, false);
   if (r.planner) openPlanner();      // the planner's view takes the memo pane (planner.js)
-  if (announce) {
+  if (fresh) clearPreloadedSite().then(() => offerLots(lots, r.who)).catch(() => { /* the stage says what it could not load */ });
+  else offerLots(lots, r.who);
+  if (announce && works && !state.site && !lots.length) {
+    setStatus(`Laid out for ${r.who}. No site is chosen yet: look up its address, choose a saved site, or open a file someone sent you.`, "info");
+  } else if (announce) {
     setStatus(r.built
       ? `Laid out for ${r.who}: ${r.line}`
       : `The ${r.label.toLowerCase()}'s flow is drawn, not built yet. ${r.note} The page is laid out as the nearest flow that works.`, r.built ? "info" : "busy");

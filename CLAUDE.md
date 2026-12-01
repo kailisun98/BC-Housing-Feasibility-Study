@@ -1699,6 +1699,19 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   its lots, its test, its figures, what stands today, the lots not assessed, and the engine's notes once. The page
   works no figure out. Not built: scenarios shared between people, the report as a PDF, a drawing in the report.
   `tests/test_generalist.py` `ThePlannersKeptScenarios`; walked in the browser on two lots on E 20th Ave.
+- **An architect with no site chosen is asked for one (1 Dec, Kai: "it should prompt the architect to select
+  site/sites if none have been chosen so far").** Before, the demo case loaded under every layout but the manager's, so
+  an architect landed on 998 E 19th Ave whether or not they had chosen it. Now `main.js` loads the demo unasked only
+  under a reader's or operator's page (and so under the planner's map), marked `state.sitePreloaded`; the architect
+  starts with no site, like the manager. `route-stage.js` `sitePick()` (architect, no run, no site chosen or
+  `guide.pickingSite`) joins `stageShown`: the stage shows its first stop only (the address, the parcel to check, what
+  the open data could not tell, adjoining lots, a district to test), with "Use this site: open its schedules", which
+  gives the pane back to the quiet memo and the schedules (`goStop`). Taking a role that works on a site puts an
+  unasked, unedited demo away (`roles.setRole`, `files.clearPreloadedSite`); a site the person chose, typed into or
+  ran is never replaced by a change of role. *The planner's lots come along:* leaving the planner with lots chosen on
+  the map (`planner.chosenAddresses`), the first is looked up and shown for the person to confirm (`roles.offerLots`),
+  and each of the others waits in the adjoining lot's field in turn (`guide.fromPlanner`, guide.js). Walked in the
+  browser: planner to architect with no lot, and with two lots on E 20th Ave assembled. `tests/test_site_prompt.py`.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

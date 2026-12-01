@@ -20,6 +20,7 @@ export async function loadDemo() {
   const first = state.sites.some(s => s.id === PRELOAD_SITE) ? PRELOAD_SITE : (state.sites[0] ? state.sites[0].id : null);
   if (!first) { toast("No saved site to load.", true); return; }
   state.optionId = PRELOAD_OPTION;
+  state.sitePreloaded = false;        // asked for by name: it is the person's choice now
   $("#site-select").value = first;
   await selectSite(first);
   guide.lookup = null; guide.changing = false;
@@ -50,6 +51,23 @@ function fillSelect(sel, items, current, extraLabel) {
   n.value = "__new__"; n.textContent = extraLabel;
   sel.appendChild(n);
   sel.value = current ?? "";
+}
+
+/* The page with no site on it, as it opens for a manager or an architect: the demo case that stood under a reader's
+   page or the planner's map (main.js `sitePreloaded`) is put away when the person takes a role that works on a site,
+   so they are asked for theirs. Nothing is lost: it was never edited (the caller checks) and is one click away. */
+export async function clearPreloadedSite() {
+  state.sitePreloaded = false;
+  state.siteId = null; state.site = null; state.siteDirty = false;
+  state.option = null; state.optionId = null; state.optionDirty = false;
+  $("#site-select").value = "__new__";
+  for (const id of ["#site-form", "#option-form"]) { const f = $(id); if (f) f.innerHTML = ""; }
+  for (const id of ["#site-dirty", "#option-dirty"]) { const d = $(id); if (d) d.hidden = true; }
+  guide.reading = null; guide.suggestion = null; guide.mine = {}; guide.answers = {}; guide.optionSeen = false; guide.suggestionUsed = false;
+  guide.lookup = null; guide.changing = false; guide.step = 1;
+  await loadRuns();
+  fillRunSelects();
+  renderGuide();
 }
 
 export function blankSite() {

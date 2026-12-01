@@ -26,7 +26,7 @@ import {
   selectOption, selectSite
 } from "./files.js";
 import { byRev, dateMovedFrom, openRun, rev, runName, runRules, syncRunButton } from "./runs.js";
-import { dateWords, placeRunTools, renderMemo } from "./memo/memo.js";
+import { dateWords, placeRunTools, renderMemo, renderQuiet } from "./memo/memo.js";
 import { money } from "./memo/answers.js";
 import { tok } from "./figures/common.js";
 import {
@@ -147,7 +147,13 @@ export function progress() {
 }
 
 /* The run on screen, the stop on screen, or both: a card brought over a memo by a route row. */
-export const stageShown = () => state.mode === "manager" && (!state.run || guide.over);
+export const stageShown = () => (state.mode === "manager" && (!state.run || guide.over)) || sitePick();
+
+/* An architect with no site chosen is asked for one (1 Dec 2026, Kai: "it should prompt the architect to select
+   site/sites if none have been chosen so far"; before, the demo case stood in). The stage shows its first stop only:
+   the address, the parcel to check, what the open data could not tell, and the lots that adjoin. It stays until they
+   continue (`guide.pickingSite`), then the schedules and the quiet memo take over as before. */
+export const sitePick = () => state.mode === "architect" && !state.run && (!progress().site || !!guide.pickingSite);
 
 export function ruleTitle(id) {
   const r = state.rules.find(x => x.id === id);
@@ -262,6 +268,15 @@ export function renderRoute() {
 function goStop(n, say = true) {
   const p = progress();
   if ((n === 2 && !p.site) || (n === 3 && !(p.site && p.option))) return;
+  if (sitePick() && n >= 2) {
+    // the architect's site is chosen: the stage gives the pane back, and the schedules beside it are theirs to work in
+    guide.pickingSite = false; guide.changing = false;
+    showInputs(true, false);
+    renderQuiet();
+    renderGuide();
+    setStatus(`${String(state.site.address || state.site.id || "The site").split(",")[0]} is the site. Its schedule is on the left: load the program under Option, set the date the rules are read on, then run the rules.`, "ok");
+    return;
+  }
   if (state.mode !== "manager") return;
   guide.step = n;
   guide.over = !!state.run;
@@ -327,6 +342,7 @@ export function renderStage() {
   if (!stageShown()) return;
   const memo = $("#memo");
   if (!memo) return;
+  if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; }      // the architect's stage is its first stop
   const keep = $("#stage-map", memo);
   const keepCd1 = $("#stage-cd1-slot", memo);
   const focusKey = focusKeyOf(document.activeElement, memo);
@@ -382,11 +398,13 @@ function stageHtml() {
         <h1>${site ? h(site.address || site.id) : "Start with the site"}</h1>
         ${state.run && guide.over ? `<button type="button" class="btn btn-quiet btn-small" id="stage-back">Back to ${h(rev(state.run.run_id))}</button>` : ""}
       </div>
-      ${blank ? `<p class="quiet">Three stops, one card at a time: the site, the option, the run. Each card asks one thing and shows what it found.</p>` : ""}
+      ${blank ? `<p class="quiet">${state.mode === "architect"
+        ? "No site is chosen yet. Look up the lot by its address, check its parcel, then add any lots that adjoin it; or open a package someone issued to you. Its schedules open on the left once it is set."
+        : "Three stops, one card at a time: the site, the option, the run. Each card asks one thing and shows what it found."}</p>` : ""}
       ${draft ? `<div class="form-actions resume"><button type="button" class="btn btn-small" id="stage-resume">Resume where you were</button><button type="button" class="btn btn-quiet btn-small" id="stage-discard">Start fresh</button><span class="help">${h((draft.site && (draft.site.address || draft.site.id)) || ((state.sites || []).find(s => s.id === draft.siteId) || {}).address || draft.siteId ||(draft.guide && draft.guide.lookup && draft.guide.lookup.site && draft.guide.lookup.site.address) || "a site")}, left in this tab ${h(localWhen(draft.saved_at))}.</span></div>` : ""}
     </header>`;
   const card = n === 1 ? cardSite() : n === 2 ? cardOption() : cardRun();
-  return head + card + (blank && n === 1 ? ghostHtml() : "");
+  return head + card + (blank && n === 1 && state.mode !== "architect" ? ghostHtml() : "");
 }
 
 /* What the memo will be, drawn as its title block in outline: labels only, no figures it has not made (20 Nov 2026: a
@@ -413,7 +431,7 @@ function cardSite() {
     const memos = runs.length ? `<p class="stage-memos"><span class="cont">This site has ${runs.length} memo${runs.length === 1 ? "" : "s"}:</span> ${runs.map(r => `<button type="button" class="linkish" data-open-run="${h(r.run_id)}">${h(runName(r))}</button>`).join("<span class=\"cont\"> · </span>")}</p>` : "";
     const body = `${siteFacts(site)}${cd1Slot(site)}${lotsAndZoning(site)}${memos}${askTable(1)}${saveSiteInline()}`;
     const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-change-site">Change the site</button>${!state.siteId || state.siteDirty ? `<button type="button" class="btn btn-quiet btn-small" id="guide-keep-site" aria-expanded="${!!guide.saveOpen}" aria-controls="stage-save">Save site as…</button>` : ""}`;
-    return stageCard(1, "What the open data could not tell", body, foot(quiet, `<button type="button" class="btn btn-primary" id="guide-next-1">Continue to the option →</button>`));
+    return stageCard(1, "What the open data could not tell", body, foot(quiet, `<button type="button" class="btn btn-primary" id="guide-next-1">${state.mode === "architect" ? "Use this site: open its schedules →" : "Continue to the option →"}</button>`));
   }
   const lk = guide.lookup;
   if (lk && lk.site) {

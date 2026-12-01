@@ -63,6 +63,7 @@ async function init() {
   // switching files discards unsaved edits, so ask first
   $("#site-select").addEventListener("change", e => {
     if ((state.siteDirty || state.optionDirty) && !confirm("Switch the site file? The unsaved edits to the site and option will be lost.")) { e.target.value = state.siteId || "__new__"; return; }
+    state.sitePreloaded = false;      // the person chose this one
     selectSite(e.target.value).catch(err => toast(err.message, true));
   });
   $("#option-select").addEventListener("change", e => {
@@ -150,10 +151,15 @@ async function init() {
     const q = new URLSearchParams(location.search);
     // a memo someone sent, in the link after the # (send.js): it opens on its own, with no demo case under it
     const sentLink = /^#send=/.test(location.hash);
-    const wantsDemo = !sentLink && (q.has("run") || q.has("tour") || q.has("demo") || state.mode !== "manager");
+    // since 1 Dec 2026 the architect, like the manager, starts with no site and is asked for one (route-stage.js
+    // `sitePick`); the demo case still stands under a reader's or an operator's page, and under the planner's map
+    const asked = q.has("run") || q.has("tour") || q.has("demo");
+    const wantsDemo = !sentLink && (asked || state.mode === "reader" || state.mode === "operator");
     if (sentLink) {
       state.site = null; state.siteId = null; state.option = null; state.optionId = null;   // followLink opens the memo sent
     } else if (wantsDemo) {
+      // a demo case nobody asked for is no one's choice of site: a role that works on a site starts fresh (roles.js)
+      state.sitePreloaded = !asked;
       const first = state.sites.some(s => s.id === PRELOAD_SITE) ? PRELOAD_SITE : (state.sites[0] ? state.sites[0].id : "__new__");
       state.optionId = PRELOAD_OPTION;
       $("#site-select").value = first;
@@ -177,7 +183,8 @@ async function init() {
       ? `${state.mode === "operator" ? "The operating figures open with a memo" : "The memo reads here as on paper"}: open the one you were sent, from its link or its file, or one of this site's memos below.`
       : state.mode === "manager"
         ? (wantsDemo && state.site ? `The demo case is loaded: ${state.site.address}, the option as approved by Council. Continue to the run, or start from another candidate.` : "Start with the site: look up an address, or choose a saved site.")
-        : `Laid out for ${MODES[state.mode].who}. The Site and Option schedules are on the left; set the date the rules are read on, then run the rules.`, "info");
+        : state.site ? `Laid out for ${MODES[state.mode].who}. The Site and Option schedules are on the left; set the date the rules are read on, then run the rules.`
+          : `Laid out for ${MODES[state.mode].who}. Start with the site: look up its address, choose a saved site, or open a package someone issued to you.`, "info");
   } catch (e) {
     toast(`Could not load the inputs: ${e.message}`, true);
   }

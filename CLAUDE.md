@@ -1790,6 +1790,14 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     dashed limits; "Play again" re-runs it; reduced motion stands built. Each Who page records `pagereveal` in its head
     (`window.frReveal`) so a page reached through the row's view transition keeps its drawing built. That arrival was
     not captured (the app's browser pane runs hidden), so it is checked in code only.
+  - **The cohousing hero is a before and after, and "How it goes" is gone** (Kai, same day). who_art.py `households()`
+    draws two houses on two lots (`kind="old"`, `.ha-before`) and the line between them (`.ha-lotline`), both hidden at
+    rest; site.css (`svg.wt-households.play`) shows the houses, gives way the line as the joined site is outlined, clears
+    the houses, then raises the shared floor and the homes. The situation pages' numbered steps were removed (the flow
+    says the same); their "not yet" line and the church lot's three memos moved into What you get back (`.get-text`).
+    To check a build at an exact moment, a temporary same-origin page that loads the situation in an iframe, adds
+    `.play` and pauses its animations at `currentTime` works in headless Edge (virtual time does not say where the
+    build is); delete it after.
 
 ## Send and Open (1 Dec 2026; the flow critique's P0, A/B tested with simulated users, Kai's choices)
 

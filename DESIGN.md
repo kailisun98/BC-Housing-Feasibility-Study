@@ -607,7 +607,12 @@ One authored moment and a handful of acknowledgements; everything eases out on `
   drawing's storeys) and snap in on their step (`step-start`); the roof (`.roof`) steps up with them,
   `steps(--n, start)` from `translateY(--dy)`, its height, so it never rides over a half-shown storey. The finish
   review refused two earlier ways: a horizontal clip cut the iso floor lines into wedges, and a fade as long as the
-  step left a dark band under the roof. On the block the dashed envelopes rise with the building at 1.15s. The Who
+  step left a dark band under the roof. On the block the dashed envelopes rise with the building at 1.15s. The
+  cohousing hero is a before and after (Kai: "start from previous massing, combining the two sites and the new massing
+  built up"): two houses stand on two lots (`.ha-before`, 0.2s), the line between the lots (`.ha-lotline`) gives way as
+  the joined site is outlined in Signal with its old line dashed (1.05s), the houses clear (gone by 2.1s), the shared
+  ground floor rises (2.2s), then the homes above a storey at a time (from 2.75s); at rest, and under reduced motion,
+  the houses and the old line are left out, so a thumbnail shows the after. The Who
   hero tells the case's order: the outright mass dashed at 0.6s, then the six approved storeys from 1.05s over 1.5s,
   then the words. The church lot's hero is the case page's street elevation and plays its own `hero-case` build.
   "Play again" (`.replay`) runs it once more. A page reached through the site's view transition, whose drawing carries
@@ -1201,10 +1206,10 @@ situation; it refuses five equal role cards with their flows open.
     figure is a capture in its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on white paper with a 12px
     corner, `--paper-line` rows and a bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
     Signal wash, their shared side dashed; refused: dashed Night Fg 3) with the lane between them as a tracked strip;
-  - "How it goes" on Night 2: a numbered list `.sit-ol`, three across, two below 900px, one under 760px, each step
-    under a `--line-2` hairline with its number before it in Signal mono, 12px; the numbers carry the sequence, they
-    are not keys;
-  - one "not yet" line `.sit-not` (14px, Night Fg 2, 66ch) where the flow has something it does not cover;
+  - the words of What you get back are one block (`.get-text`) in the right column, so they stack however tall the
+    figure is; under them, one "not yet" line `.sit-not` (14px, Night Fg 2, 66ch) where the flow has something it does
+    not cover, and on the church lot its three memos, R1 to R3. (A numbered "How it goes" list of the role's steps sat
+    here until 1 Dec 2026; Kai removed it, since the flow above says the same.)
   - "Try it on your own lot" with the primary pill again, then `.sit-pager`: previous, All situations, next, each at
     least 44px tall, a 12.5px Night Fg 3 word over the title; stacked under 760px.
 - **The drawing carries across:** a row's drawing and its page's hero share a view-transition name (Motion).

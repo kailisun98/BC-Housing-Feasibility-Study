@@ -48,8 +48,10 @@ class Scene:
         self.ground.append((cls, self.rect(x, y, w, d)))
 
     def box(self, x, y, w, d, h, kind="n", z0=0.0, floors=0.0):
-        cls = {"n": "ha-n", "p": "ha-p", "sh": "ha-sh"}[kind]
-        grp = {"n": "ha-n", "p": "ha-prop", "sh": "ha-shared"}[kind]
+        # "old": a building there before, drawn as a neighbour; a page that builds the drawing shows it, then clears it
+        # (site.css `.ha-before`); the drawing at rest leaves it out
+        cls = {"n": "ha-n", "p": "ha-p", "sh": "ha-sh", "old": "ha-n"}[kind]
+        grp = {"n": "ha-n", "p": "ha-prop", "sh": "ha-shared", "old": "ha-n ha-before"}[kind]
         ring = self.rect(x, y, w, d)
         # a building's floor lines live inside its own group, so a page that builds the drawing (site.css `.wt.play`)
         # can reveal the building and its floors together, a storey at a time (`--n` storeys)
@@ -59,7 +61,7 @@ class Scene:
     def dashed(self, ring, h, cls="ha-out"):
         self.edges.append((cls, ring, h))
 
-    def svg(self, label: str) -> str:
+    def svg(self, label: str, extra: str = "") -> str:
         # fit: every point the drawing uses, at unit scale
         pts = [self.uvz(x, y) for _, r in self.ground for x, y in r]
         for _, r, z0, z1, _, _ in self.prisms:
@@ -131,7 +133,7 @@ class Scene:
                 a, b = P(xa, ya, 0).split(","), P(xa, ya, h).split(",")
                 ls.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}"/>')
             out.append(f'<g class="{cls}">{"".join(ls)}</g>')
-        return (f'<svg class="wt" viewBox="0 0 {VIEW[0]} {VIEW[1]}" xmlns="http://www.w3.org/2000/svg" role="img" '
+        return (f'<svg class="wt{" " + extra if extra else ""}" viewBox="0 0 {VIEW[0]} {VIEW[1]}" xmlns="http://www.w3.org/2000/svg" role="img" '
                 f'aria-label="{label}">{"".join(out)}</svg>')
 
 
@@ -154,15 +156,26 @@ def house() -> str:
 
 
 def households() -> str:
+    """Before and after (1 Dec 2026, Kai: "start from previous massing, combining the two sites and the new massing
+    built up"): two houses on two narrow lots, the lots joined into one site, the houses cleared, then the shared
+    building rising, its ground floor first. At rest the drawing shows the after: the joined site and the building."""
     S = Scene()
     S.road(-4, -14, 48, 11)
-    for i, x in enumerate((0, 10, 30)):
-        S.lot(x, 0, 10 if i != 1 else 20, 37)
+    S.lot(0, 0, 10, 37)
+    S.lot(30, 0, 10, 37)
+    S.lot(10, 0, 20, 37)                                               # the two lots, outlined as one
+    S.ground.append(("ha-lotline", [(20, 0), (20, 37)]))               # the line between them, before they join
+    S.ground.append(("ha-pick-lot", S.rect(10, 0, 20, 37)))            # the joined site
+    S.ground.append(("ha-shared-line", [(20, 0), (20, 37)]))           # their old shared line, once joined
     S.box(1.5, 6, 7, 13, 7.5)
     S.box(31.5, 6, 7, 13, 7.5)
+    S.box(11.5, 6, 7, 13, 7.5, kind="old")                             # the two houses there before
+    S.box(21.5, 6, 7, 13, 7.5, kind="old")
     S.box(11.5, 5, 17, 24, 3.3, kind="sh")                             # the ground floor the households share
     S.box(11.5, 5, 17, 24, 10.2, kind="p", z0=3.3, floors=3.45)        # their homes above
-    return S.svg("Two houses either side of a wider lot where a three-storey building stands: its ground floor in white for the rooms the households share, the homes above in blue")
+    return S.svg("Two narrow lots, each with a house, joined into one site; the houses cleared, and a three-storey "
+                 "building in their place: its ground floor in white for the rooms the households share, the homes "
+                 "above in blue", extra="wt-households")
 
 
 def two_lots() -> str:

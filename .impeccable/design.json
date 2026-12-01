@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T12:00:00-08:00",
+  "generatedAt": "2026-12-01T12:00:00-08:00",
   "title": "Design System: First Read",
   "extensions": {
     "colorMeta": {
@@ -245,6 +245,10 @@
       "home-lede": {
         "displayName": "Home lede",
         "purpose": "The sentence under the home headline, 46ch, Night Fg 2."
+      },
+      "item-title": {
+        "displayName": "Item title",
+        "purpose": "An item's light title; any order or reference follows it inline in mono, never above it."
       }
     },
     "shadows": [
@@ -301,19 +305,44 @@
         "purpose": "The walkthrough spotlight between stops."
       },
       {
-        "name": "ha-outright-draw",
-        "value": "iso-label 0.6s ease-out 0.25s both",
-        "purpose": "The home hero's dashed outright mass fades in first. Off under reduced motion."
+        "name": "hero-sway",
+        "value": "±9° about a 30° turn, a sine over 56 s, every frame (home-hero.js)",
+        "purpose": "The home hero's block turning while it is read. Stops with the pause button, off screen, in a hidden tab and under reduced motion."
       },
       {
-        "name": "ha-rise",
-        "value": "0.95s cubic-bezier(.16, 1, .3, 1) 0.55s both; scaleY(.04) to none, opacity .2 to 1, from the mass's own base",
-        "purpose": "The home hero's approved mass rises around the outright one. Off under reduced motion."
+        "name": "hero-reading",
+        "value": "hold 6.2 s, move 2.4 s; plate cubic in-out, height a storey at a time with an ease-out cubic settle",
+        "purpose": "The building growing and shrinking floor by floor between three readings. A pressed reading stops the auto-advance; reduced motion switches at once."
       },
       {
-        "name": "ha-labels",
-        "value": "iso-label 0.5s ease-out 0.95s both",
-        "purpose": "The two leader labels arrive last. Off under reduced motion; dropped on a phone."
+        "name": "hero-label-swap",
+        "value": "opacity out 0.18s, in 0.42s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The reading's leader label changing its words. No fade under reduced motion."
+      },
+      {
+        "name": "hero-hold-line",
+        "value": "scaleX(0 to 1) of a 2px Signal line over the 6.2 s hold",
+        "purpose": "The pressed reading button showing how long the reading holds. Hidden under reduced motion."
+      },
+      {
+        "name": "pipeline-steps",
+        "value": "opacity and 6px rise, 0.45s cubic-bezier(.16, 1, .3, 1), 280ms a step; arrows 140ms ahead; layers from 22% to 1, 0.3s, from 760ms, 110ms apart",
+        "purpose": "The home pipeline read in its own order, the layers ticking A to F. Off under reduced motion."
+      },
+      {
+        "name": "answers-land",
+        "value": "opacity and 6px rise, 0.4s, 170ms apart from 120ms; each mark scale(.5) to none, 0.32s, from 330ms",
+        "purpose": "The four answers on the home page's sheet landing one at a time. Off under reduced motion."
+      },
+      {
+        "name": "reading",
+        "value": "label to 'Reading…', aria-busy, pointer-events none; arrow addr-go 1s cubic-bezier(.16, 1, .3, 1) infinite",
+        "purpose": "Read this lot answering its press until the tool opens. The arrow holds still under reduced motion."
+      },
+      {
+        "name": "situation-transition",
+        "value": "view-transition-name sit-<situation> on a Who row's drawing and its page's hero drawing",
+        "purpose": "Opening a situation carries its drawing across. Off under reduced motion."
       }
     ],
     "breakpoints": [
@@ -334,8 +363,8 @@
         "value": "760px"
       },
       {
-        "name": "home-doors-three",
-        "value": "1180px"
+        "name": "home-doors-two",
+        "value": "900px"
       },
       {
         "name": "home-doors-one",
@@ -356,6 +385,22 @@
       {
         "name": "home-capture-phone-crop",
         "value": "600px"
+      },
+      {
+        "name": "items-two",
+        "value": "900px"
+      },
+      {
+        "name": "items-one",
+        "value": "560px"
+      },
+      {
+        "name": "situation-steps-two",
+        "value": "900px"
+      },
+      {
+        "name": "who-phone",
+        "value": "760px"
       }
     ]
   },
@@ -468,30 +513,46 @@
       "name": "Address form",
       "kind": "input",
       "refersTo": "address-form",
-      "description": "The home page's first step, set on the hero drawing: a 46px address field, a 46px role select and one paper-white pill, sending ?address= and ?role= to the tool.",
-      "html": "<form class=\"ds-addr\" onsubmit=\"return false\"><div class=\"ds-addr-row\"><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">The address</span><input type=\"text\" placeholder=\"e.g. 609 Heatley Ave\"></label><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">I'm a</span><select><option>Homeowner</option><option>Developer</option></select></label><button class=\"ds-addr-go\" type=\"submit\">Read this lot</button></div><p class=\"ds-addr-note\">Vancouver only, for now. The rules run on your own computer; only the address leaves it.</p></form>",
-      "css": ".ds-addr { padding: 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: #161b22; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; color: #e8ecf1; max-width: 620px; } .ds-addr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: end; } .ds-addr-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .ds-addr-k { font: 600 11px/1.4 'IBM Plex Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aab3bf; } .ds-addr input, .ds-addr select, .ds-addr-field input, .ds-addr-field select { height: 46px; min-width: 0; padding: 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: #0e1116; color: #e8ecf1; font: 400 15px/1 'IBM Plex Sans', sans-serif; } .ds-addr-field input::placeholder { color: #808b9a; } .ds-addr-field input:focus-visible, .ds-addr-field select:focus-visible { outline: 2px solid #6fb1f2; outline-offset: 1px; } .ds-addr-go { height: 46px; padding: 0 22px; border: 1px solid transparent; border-radius: 999px; background: #ffffff; color: #14181d; font: 500 14px/1 'IBM Plex Sans', sans-serif; cursor: pointer; } .ds-addr-go:hover { background: #dfe6ee; } .ds-addr-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #808b9a; }"
+      "description": "The home page's first step, set on the hero drawing, and the Who page's close: a 46px address field, a required 46px role select starting on a disabled 'Choose who you are' (six roles, Non-profit first), and one paper-white pill that reads 'Reading…' once pressed; sends ?address= and ?role= to the tool.",
+      "html": "<form class=\"ds-addr\" onsubmit=\"return false\"><div class=\"ds-addr-row\"><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">The address</span><input type=\"text\" placeholder=\"e.g. 609 Heatley Ave\"></label><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">I'm a</span><select required><option value=\"\" disabled selected>Choose who you are</option><option>Non-profit</option><option>Developer</option><option>Architect</option><option>Homeowner</option><option>City planner</option><option>Cohousing planner</option></select></label><button class=\"ds-addr-go\" type=\"submit\">Read this lot</button></div><p class=\"ds-addr-note\">Vancouver only, for now. The rules run on your own computer; only the address leaves it.</p></form>",
+      "css": ".ds-addr { padding: 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: #161b22; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; color: #e8ecf1; max-width: 620px; } .ds-addr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: end; } .ds-addr-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .ds-addr-k { font: 600 11px/1.4 'IBM Plex Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aab3bf; } .ds-addr input, .ds-addr select, .ds-addr-field input, .ds-addr-field select { height: 46px; min-width: 0; padding: 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: #0e1116; color: #e8ecf1; font: 400 15px/1 'IBM Plex Sans', sans-serif; } .ds-addr-field select:invalid { color: #6f7a88; } .ds-addr-field input::placeholder { color: #808b9a; } .ds-addr-field input:focus-visible, .ds-addr-field select:focus-visible { outline: 2px solid #6fb1f2; outline-offset: 1px; } .ds-addr-go { height: 46px; padding: 0 22px; border: 1px solid transparent; border-radius: 999px; background: #ffffff; color: #14181d; font: 500 14px/1 'IBM Plex Sans', sans-serif; cursor: pointer; } .ds-addr-go:hover { background: #dfe6ee; } .ds-addr-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #808b9a; }"
+    },
+    {
+      "name": "Reading pick",
+      "kind": "chip",
+      "refersTo": "hero-reading-pick",
+      "description": "The home hero's reading buttons and pause: outline pills under the caption; the pressed one on a Signal wash with a 2px Signal line filling over the hold. Pressing one stops the auto-advance; the round button stops everything.",
+      "html": "<div class=\"ds-ctl\" role=\"group\" aria-label=\"The building in the drawing\"><button class=\"ds-pick\" aria-pressed=\"true\" style=\"--p: .45\">As proposed<i class=\"ds-tick\" aria-hidden=\"true\"></i></button><button class=\"ds-pick\" aria-pressed=\"false\">A what-if</button><button class=\"ds-pick\" aria-pressed=\"false\">Built out</button><button class=\"ds-pause\" aria-pressed=\"false\" aria-label=\"Pause the drawing\"><svg viewBox=\"0 0 12 12\" aria-hidden=\"true\"><path d=\"M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z\"/></svg></button></div>",
+      "css": ".ds-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 16px; background: #0e1116; } .ds-pick { position: relative; overflow: hidden; height: 32px; padding: 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: transparent; color: #aab3bf; font: 500 13px/1 'IBM Plex Sans', Helvetica, Arial, sans-serif; cursor: pointer; transition: color .2s, border-color .2s, background-color .2s; } .ds-pick:hover { color: #e8ecf1; border-color: #6f7a88; } .ds-pick[aria-pressed='true'] { color: #e8ecf1; border-color: rgba(60,140,220,.7); background: rgba(60,140,220,.14); } .ds-tick { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #3c8cdc; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; } .ds-pause { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: transparent; color: #aab3bf; cursor: pointer; } .ds-pause:hover { color: #e8ecf1; border-color: #6f7a88; } .ds-pause svg { width: 12px; height: 12px; fill: currentColor; } .ds-pick:focus-visible, .ds-pause:focus-visible { outline: 2px solid #3c8cdc; outline-offset: 2px; }"
     },
     {
       "name": "Door",
       "kind": "card",
       "refersTo": null,
-      "description": "One of the home page's five ways in: a heading that is the whole card's link, two lines of what you get, and Open the tool as Signal text, not a button.",
-      "html": "<div class=\"ds-door\"><h3><a href=\"#\">Architect</a></h3><p class=\"ds-door-get\">The site plan and section, the zoning limits in one table, and blocks you can move floor by floor.</p><p class=\"ds-door-go\"><span class=\"ds-door-open\">Open the tool</span></p></div>",
-      "css": ".ds-door { position: relative; max-width: 260px; padding: 18px; border: 1px solid rgba(255,255,255,.10); border-radius: 14px; background: #0e1116; color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; transition: border-color .15s, background-color .15s; } .ds-door:hover, .ds-door:focus-within { border-color: rgba(60,140,220,.6); background: rgba(42,111,184,.10); } .ds-door h3 { margin: 0 0 8px; font-size: 20px; font-weight: 400; letter-spacing: -.015em; } .ds-door h3 a { color: inherit; text-decoration: none; } .ds-door h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 14px; } .ds-door-get { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; color: #aab3bf; } .ds-door-open { font: 500 14px/1.3 'IBM Plex Sans', sans-serif; color: #6fb1f2; } .ds-door:focus-within { outline: 2px solid #6fb1f2; outline-offset: 2px; }"
+      "description": "One of the home page's six ways in: a heading that is the whole card's link, two lines of what you get, Open the tool as Signal text, a link to the role's situation page, and, where the flow has gaps, 'Not covered yet' folded at its foot. No status label.",
+      "html": "<div class=\"ds-door\"><h3><a href=\"#\">Homeowner</a></h3><p class=\"ds-door-get\">What your own lot can hold, in plain words, and who to ask about the rest.</p><p class=\"ds-door-go\"><span class=\"ds-door-open\">Open the tool</span><a class=\"ds-door-link\" href=\"#\">How a homeowner uses it</a></p><details class=\"ds-door-more\"><summary>Not covered yet</summary><p>A laneway house, or converting the house you have, isn't covered yet.</p></details></div>",
+      "css": ".ds-door { position: relative; display: flex; flex-direction: column; gap: 10px; max-width: 300px; padding: 20px 18px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: rgba(255,255,255,.035); color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; transition: border-color .15s, background-color .15s; } .ds-door:hover, .ds-door:focus-within { border-color: rgba(60,140,220,.6); background: rgba(42,111,184,.10); } .ds-door h3 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 400; letter-spacing: -.015em; } .ds-door h3 a { color: inherit; text-decoration: none; } .ds-door h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 14px; } .ds-door-get { margin: 0; font-size: 14px; line-height: 1.5; color: #aab3bf; } .ds-door-go { position: relative; z-index: 1; margin: 0; display: flex; flex-direction: column; gap: 2px; } .ds-door-open { font: 500 14px/1.3 'IBM Plex Sans', sans-serif; color: #6fb1f2; } .ds-door-link { font-size: 13.5px; color: #aab3bf; } .ds-door-link:hover { color: #e8ecf1; } .ds-door-more { position: relative; z-index: 1; font-size: 12.5px; line-height: 1.5; color: #6f7a88; } .ds-door-more summary { cursor: pointer; color: #aab3bf; font-weight: 500; min-height: 28px; } .ds-door-more summary:focus-visible { outline: 2px solid #6fb1f2; outline-offset: 2px; } .ds-door:focus-within { outline: 2px solid #6fb1f2; outline-offset: 2px; }"
+    },
+    {
+      "name": "Situation row",
+      "kind": "card",
+      "refersTo": null,
+      "description": "A Who page row: one stretched link between hairlines, a small drawing in the hero's line work, the title, a sentence, the role, and 'See how it goes' in Signal under it.",
+      "html": "<div class=\"ds-row\"><div class=\"ds-row-art\"><svg viewBox=\"0 0 320 200\" role=\"img\" aria-label=\"A house on its lot, in blue\"><polygon points=\"60,150 220,110 280,150 120,190\" fill=\"rgba(255,255,255,.07)\" stroke=\"#e8ecf1\" stroke-width=\"1.4\"/><polygon points=\"130,150 190,135 190,95 130,110\" fill=\"rgba(42,111,184,.78)\" stroke=\"#3c8cdc\"/></svg></div><div class=\"ds-row-words\"><h2><a href=\"#\">A house you'd like to divide into homes</a></h2><p>What your lot can hold, in plain words, and who to ask about the rest.</p><p class=\"ds-row-role\">As a homeowner</p><p class=\"ds-row-go\">See how it goes →</p></div></div>",
+      "css": ".ds-row { position: relative; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 24px; align-items: center; padding: 14px 12px; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: #0e1116; color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; max-width: 720px; transition: background-color .15s; } .ds-row:hover, .ds-row:focus-within { background: rgba(42,111,184,.10); } .ds-row:focus-within { outline: 2px solid #3c8cdc; outline-offset: 2px; } .ds-row-art svg { display: block; width: 100%; height: auto; } .ds-row h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 400; letter-spacing: -.01em; } .ds-row h2 a { color: inherit; text-decoration: none; } .ds-row h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 12px; } .ds-row-words p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #aab3bf; } .ds-row-words .ds-row-role { font-size: 13px; font-weight: 500; } .ds-row-words .ds-row-go { font-size: 14px; font-weight: 500; color: #3c8cdc; }"
     },
     {
       "name": "One-sheet answer row",
       "kind": "custom",
       "refersTo": null,
-      "description": "The home page's four answers on one white sheet: a hairline row each, the verdict's status mark then its own words (the Marked Word Rule, no wash).",
+      "description": "The home page's four answers on one white sheet: a hairline row each, the verdict's status mark then its own words (the Marked Word Rule, no wash). The rows land one at a time.",
       "html": "<div class=\"ds-sheet\"><div class=\"ds-arow\" data-v=\"pass\"><p class=\"ds-q\">1 · Is it allowed?</p><p class=\"ds-v\">Not outright. By rezoning: <em>approved.</em></p></div><div class=\"ds-arow\" data-v=\"uncertain\"><p class=\"ds-q\">2 · Does it fit the funders?</p><p class=\"ds-v\"><em>Not yet confirmed.</em></p></div><div class=\"ds-arow\" data-v=\"conditional\"><p class=\"ds-q\">3 · What is still unsure?</p><p class=\"ds-v\"><em>Six open items,</em> each with a name beside it.</p></div></div>",
       "css": ".ds-sheet { background: #ffffff; color: #14181d; border-radius: 14px; padding: 4px 24px; max-width: 460px; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; } .ds-arow { padding: 16px 0; border-top: 1px solid #e1e5ea; } .ds-arow:first-child { border-top: 0; } .ds-q { margin: 0 0 6px; font: 600 11px/1.4 'IBM Plex Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; } .ds-v { margin: 0; display: flex; align-items: baseline; gap: 9px; font-size: 20px; font-weight: 400; line-height: 1.25; letter-spacing: -.02em; } .ds-v::before { content: '–'; flex: none; align-self: center; display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font: 700 11px/1 'IBM Plex Sans', sans-serif; color: #fff; background: #8a93a0; } .ds-arow[data-v='pass'] .ds-v::before { content: '✓'; background: #2f7d4a; } .ds-arow[data-v='conditional'] .ds-v::before { content: '!'; background: #d9a520; color: #14181d; } .ds-arow[data-v='uncertain'] .ds-v::before { content: '?'; background: #fff; color: #8f5a0e; box-shadow: inset 0 0 0 1.5px #c77d14; } .ds-v em { font-style: normal; color: #246a3d; } .ds-arow[data-v='uncertain'] .ds-v em { color: #8f5a0e; } .ds-arow[data-v='conditional'] .ds-v em { color: #7a5a00; }"
     }
   ],
   "narrative": {
     "northStar": "The Drafting Tool",
-    "overview": "The memo is produced by a tool, and the tool looks like one: the same language as Kai's Lotwise massing app, which is the pinned precedent. One sans, IBM Plex Sans at 13px, does nearly all the talking; IBM Plex Mono is reserved for what a machine wrote down, rule ids, fingerprints, paths and the lines to paste into a shell. Slate ink on a cool grey page, with white panels separated by a 1px line and a whisper of shadow. Corners are small, 4 to 6px, and buttons are dark ink that lifts on hover and sinks on press. Nothing is decorative; the page is dense the way a good drawing set is dense, and it stays calm because every element has a fixed job.\n\nColour is meaning. Blue is for links, focus, the selection and the step you are on; amber is for what is pending, the \"not sure\" answer, the engine still loading, a benchmark line; green, yellow, red, blue and grey mark the six statuses, always beside the printed word, never instead of it. The status strip under the step bar carries one line of feedback for every action, with a dot that says info, busy, ok or error. The massing drawings sit on white paper in both themes and keep Lotwise's drawing tones: envelope blue for the proposed mass, lane grey for the outright one, a red dashed line for the setback envelope, amber dashes for the staff benchmark.\n\nTwo things the tool is not, confirmed: not a dashboard (no gauges, KPI tiles, charts for their own sake, no icon-and-heading cards as page structure) and not a startup landing page (no gradients, glass, hero numbers, floating shadows or marketing voice). The site in front of the tool is a second surface in the same brand, the desk at night. Since 30 Nov 2026 its home page opens on a drawing of a lot First Read has already read, generated from the tool's own data, with the tool's first step, an address field, set on it. Under it come five doors, one answer on one white sheet, the pipeline drawn as five nodes, and real captures of the tool (Kai chose \"Real captures of the tool\"), shown dated, at about 0.8x or more, with a narrower crop for a phone. The home page has no eyebrow, kicker or section number; the inner pages still carry numbered eyebrows, a defect they carry, not a pattern.",
+    "overview": "The memo is produced by a tool, and the tool looks like one: the same language as Kai's Lotwise massing app, which is the pinned precedent. One sans, IBM Plex Sans at 13px, does nearly all the talking; IBM Plex Mono is reserved for what a machine wrote down, rule ids, fingerprints, paths and the lines to paste into a shell. Slate ink on a cool grey page, with white panels separated by a 1px line and a whisper of shadow. Corners are small, 4 to 6px, and buttons are dark ink that lifts on hover and sinks on press. Nothing is decorative; the page is dense the way a good drawing set is dense, and it stays calm because every element has a fixed job.\n\nColour is meaning. Blue is for links, focus, the selection and the step you are on; amber is for what is pending, the \"not sure\" answer, the engine still loading, a benchmark line; green, yellow, red, blue and grey mark the six statuses, always beside the printed word, never instead of it. The status strip under the step bar carries one line of feedback for every action, with a dot that says info, busy, ok or error. The massing drawings sit on white paper in both themes and keep Lotwise's drawing tones: envelope blue for the proposed mass, lane grey for the outright one, a red dashed line for the setback envelope, amber dashes for the staff benchmark.\n\nTwo things the tool is not, confirmed: not a dashboard (no gauges, KPI tiles, charts for their own sake, no icon-and-heading cards as page structure) and not a startup landing page (no gradients, glass, hero numbers, floating shadows or marketing voice). The site in front of the tool is a second surface in the same brand, the desk at night. Its home page opens on a drawing of a lot First Read has already read, 375 Glen Drive, generated from the tool's own data, with the tool's first step, an address field, set on it; since 1 Dec 2026 the drawing is live: the block swings a few degrees and the building steps floor by floor between three readings from committed runs, with buttons to pick a reading and one to stop it. Under it come six doors, one answer on one white sheet, the pipeline drawn as five nodes, and real captures of the tool, shown dated, at about 0.8x or more, with a narrower crop for a phone. The Who page is a sheet index: one drawn lot, the real case first, then five situations, smallest to largest, each opening a page of one template. Since 1 Dec 2026 no page of the site has an eyebrow, kicker or section number above a heading.",
     "keyCharacteristics": [
       "One sans at 13px with 11px uppercase keys; mono only for machine-written text.",
       "Slate ink, cool grey page, white panels; dark mode is the same tool at night, not an inversion.",
@@ -534,7 +595,7 @@
       },
       {
         "name": "The Key Rule",
-        "body": "Every small uppercase label is the same key: 11px, 600, 0.06em. It names a group, a column, a figure or a title-block field, and nothing else. It never sits above a heading as a kicker: a heading speaks for itself. The home page has no eyebrow, kicker or section number above any heading (30 Nov 2026). The inner pages how, who, case and brand still carry `class=\"eyebrow\"` with a mono number above their section headings; that is a defect they carry, not a pattern for a new surface. The home page's two form labels (\"The address\", \"I'm a\") name fields, which the rule allows; they are set at 0.12em, a drift from the site key's 0.14em, left as built.",
+        "body": "Every small uppercase label is the same key: 11px, 600, 0.06em. It names a group, a column, a figure or a title-block field, and nothing else. It never sits above a heading as a kicker: a heading speaks for itself. No page of the site has an eyebrow, kicker or section number above a heading: the home page since 30 Nov 2026, how, who, case and brand since 1 Dec 2026 (until then they carried `class=\"eyebrow\"` with a mono number above their section headings). The ban stands for every new surface. The `.eyebrow` style is still in site.css with nothing on the site using it; it is not a pattern to reach for. The address form's two labels (\"The address\", \"I'm a\") name fields, which the rule allows; they are set at 0.12em, a drift from the site key's 0.14em, left as built.",
         "section": "typography"
       },
       {
@@ -546,6 +607,11 @@
         "name": "The One Pixel Rule",
         "body": "A panel's shadow is one pixel; it says \"sheet on a desk\", not \"floating\". Only something that is actually above the page casts more.",
         "section": "elevation"
+      },
+      {
+        "name": "The No More Than the Memo Rule",
+        "body": "The hero never states more than the memo. A limit read from a draft by-law is \"draft\" and \"unverified\" on the drawing and in the caption, as the rules record it; a reading's words are its run's own, taken from the option and massing files when the drawing is made.",
+        "section": "components"
       }
     ],
     "dos": [
@@ -559,8 +625,11 @@
       "Do number a site's memos as revisions, R1, R2…, and keep the rules stamp's hash to the Rules fingerprint card.",
       "Do alternate the home page's sections between the night and Night 2 (`.sec.slab`), edge to edge.",
       "Do reach for the drawing set's own devices (title block, schedule, general notes, an issued sheet) before a generic card.",
-      "Do draw explanatory figures in HTML, not SVG text, so they reflow on a phone and read at the page's own sizes. The inner pages' diagrams keep to this; the home page's generated hero drawing is the exception (its two leader labels are SVG text, and a phone drops them).",
-      "Do show the tool on the home page as real captures of the committed R1, cropped, each at about 0.8x or more on desktop, with a narrower crop for a phone."
+      "Do draw explanatory figures in HTML, not SVG text, so they reflow on a phone and read at the page's own sizes. The inner pages' diagrams keep to this; the generated hero drawings on home and who are the exception (their leader labels are SVG text; a phone drops them and the caption carries them), and the Who page's small drawings carry no text.",
+      "Do show the tool on the home page as real captures of the committed R1, cropped, each at about 0.8x or more on desktop, with a narrower crop for a phone.",
+      "Do keep the hero's words to what the memo states: a limit read from a draft by-law says draft and unverified, on the drawing and in the caption.",
+      "Do give motion that runs by itself a stop button, stop it off screen and in a hidden tab, and under reduced motion make every control act at once.",
+      "Do put a list of like things in items: a title, then a sentence, with any order or reference after the title in mono."
     ],
     "donts": [
       "Don't build a dashboard: no gauges, KPI tiles, sparklines, or icon-plus-heading cards as structure.",
@@ -570,7 +639,7 @@
       "Don't put a status colour on a button, a heading or a background that carries no status.",
       "Don't add a toast, a second accent, or a shadow deeper than one pixel on anything at rest in the tool. On the site's night, paper that sits above the page (a capture frame, a paper card) takes its deeper shadow.",
       "Don't use \"N/A\", a colour without its word, or a checkbox where \"not sure\" is a legitimate answer.",
-      "Don't set amber as text on white, put a key, an eyebrow or a section number above a heading as a kicker, or end a page on a dark band of buttons. The home page has none; the numbered eyebrows on how, who, case and brand are a defect those pages carry, not a pattern for a new surface.",
+      "Don't set amber as text on white, put a key, an eyebrow or a section number above a heading as a kicker, or end a page on a dark band of buttons. No page of the site carries one since 1 Dec 2026 (the home page since 30 Nov); keep it that way on every new surface.",
       "Don't show a whole 1440px screen of the tool at a third of its size. A capture is at about 0.8x or more on desktop, and a phone gets its own crop."
     ]
   }

@@ -26,7 +26,8 @@ class TestModules(unittest.TestCase):
         self.src = {m: (UI / m).read_text(encoding="utf-8") for m in self.modules}
 
     def test_every_module_file_is_reached_from_main(self):
-        on_disk = {p.name for p in UI.glob("*.js")} - {"site.js"}   # site.js is the site pages' classic script
+        # site.js and home-hero.js are the site pages' classic scripts (the second draws the home hero, 1 Dec 2026)
+        on_disk = {p.name for p in UI.glob("*.js")} - {"site.js", "home-hero.js"}
         for d in server.MODULE_DIRS:
             on_disk |= {f"{d}/{p.name}" for p in (UI / d).glob("*.js")}
         self.assertEqual(self.modules[0], "main.js")

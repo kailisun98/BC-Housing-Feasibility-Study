@@ -1699,6 +1699,44 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     the pipeline's caption. The surface brief is `.impeccable/surfaces/ffm-ui-home-html.md` (its direction contract).
   - Reviewed by a finish reviewer (Opus, two rounds): the eight fixes it asked for were made; the last round left the
     phone captures and the doors' accessible names, both fixed after it.
+- **The hero animated, the Who page as situations, a sixth role, and the site critique's fixes (1 Dec 2026).**
+  - **The home hero is 375 Glen Drive, live** (Kai: "change the hero image into an animation", "build for 375 Glen Dr
+    instead"). `ffm/home_art.py` is now two configurations, `HOME` (375, live) and `WHO` (998, a still for who.html);
+    `python -m ffm.home_art` redraws both. HOME writes the still SVG (`svg.ha[data-live]`) and the drawing as data,
+    `<script type="application/json" id="ha-data">`, in metres in the lot's frame (the City's context turned by
+    `lot.orientation`). `ffm/ui/home-hero.js` (a classic script, in SITE_FILES and excluded from the module test)
+    projects it every frame: the block swings ±9° over 56 s and the building grows and shrinks floor by floor through
+    three readings (as proposed: 15 storeys, 51.0 m, 163 homes, 80 shelter beds; the CHF what-if: 45.75 m, 110 homes;
+    CD-1 (819) built out: 16 storeys, 48.8 m), 6.2 s each. The caption's `.ha-pick` buttons say which is up (a line
+    fills over the hold); pressing one stops the advance; `.ha-pause` stops everything. Off screen, in a hidden tab
+    and under reduced motion nothing moves. home_art checks each reading's "N storeys · H m" against its run. The
+    home page's `#found` still reads 998 E 19th Ave and now names it ("a church lot on E 19th Ave").
+  - **Supporting motion** (site.css, after "the home page's supporting motion"): the pipeline's steps arrive in order
+    and its six layers tick A to F; the four answers land one at a time with their marks; "Read this lot" says
+    "Reading…" once pressed (site.js, reset on `pageshow`).
+  - **A sixth role, `nonprofit`** (Kai: "add non profit and developer as separate options"), first in `ROLES`
+    (roles.js): the manager's flow with the funders sought and a board PDF; no ROLE_TABS entry, so it sees every tab.
+    The home and Who forms' role select starts on a disabled "Choose who you are" and is `required`. Home has six
+    doors (three by two), each "How a … uses it" linking to its situation page; what a flow does not cover folds behind
+    `details.door-more` "Not covered yet". The site never promises "two pages" (a test guards home, how, who).
+  - **Who it's for is a sheet index** (Kai locked it on the decision page; a UX designer's brief, Opus, guided it):
+    `who.html` has a shorter hero drawn of 998 E 19th Ave (home_art WHO), the BC Housing case first at full width
+    (`#nonprofit`, the case page's street elevation, copied in by who_art), then five rows smallest to largest, each
+    one stretched link with a small drawing and its role, keeping the old anchors (`#homeowner`, `#cohousing`,
+    `#developer`, `#architect`, `#planner`); the address form is the close. Six situation pages, top-level and in
+    SITE_PAGES: `who-church-lot` (nonprofit, 998's memo and R1–R3), `who-house` (homeowner), `who-households`
+    (cohousing, the group's table with no figures), `who-two-lots` (developer, joining and refusing lots),
+    `who-supportive-housing` (architect, 375 Glen Drive, `shot-375-plan.png` and its phone crop), `who-block`
+    (planner, a schematic block). `ffm/who_art.py` draws the small drawings (schematics in metres, no real house;
+    the tower is 375's own mass) between `<!-- thumb:<id>:… -->` markers, and the elevation between `<!-- elevation:… -->`.
+    A row's drawing and its page's hero share a `view-transition-name`. The surface brief is
+    `.impeccable/surfaces/ffm-ui-who-html.md`.
+  - **The site critique** (`.impeccable/critique/2026-12-01T15-55-58Z__*`, 22/36; Kai chose the top four): the eyebrows
+    are gone from how, case and brand (brand's components text now teaches pills and no kickers); how.html gained
+    `#roles` (what a role changes, for six roles, with the statuses table), the six calls merged into `#logic`, and the
+    who-reads-which-layer-when grid from the case page; case.html leads with page one, the row and R1–R3, folds the
+    two other sites into `<details>` (`#sites`), and says plainly that role-played reviews tested it and no practitioner
+    has yet. Not done: the critique's P3 (phone tap targets elsewhere, `#keep`'s gap on home).
 
 ## Send and Open (1 Dec 2026; the flow critique's P0, A/B tested with simulated users, Kai's choices)
 

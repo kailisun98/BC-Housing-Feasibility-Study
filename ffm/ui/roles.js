@@ -17,6 +17,14 @@ import { openPlanner } from "./planner.js";
 const ROLE_KEY = "ffm.role";
 
 export const ROLES = {
+  // the non-profit's development manager, the user First Read was first built for (1 Dec 2026, Kai: "add non profit
+  // and developer as separate options"): the manager's flow with the funders sought, a budget, and a board PDF
+  nonprofit: {
+    label: "Non-profit", who: "a non-profit", mode: "manager", built: true, hands_to: "architect",
+    line: "Whether your site is allowed and fundable before money goes to design: the funders' tests, a first budget, and a PDF your board can read.",
+    steps: ["Enter the address", "Read the site and choose the programs", "Shape the option, or let the rules suggest one", "Run the rules", "Add the land, equity and other sources", "Mark it issued, and print the board's PDF"],
+    depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "full", money: "full", area: "off", handoff: "issue" },
+  },
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
     line: "See what one lot, or a few side by side, can hold as zoned or rezoned, with your own mix of homes and a first budget. Then hand it to your architect.",

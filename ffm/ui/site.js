@@ -29,6 +29,29 @@
     else document.addEventListener("visibilitychange", function once() { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", once); play(); } });
   }
 
+  // "Read this lot" answers the press before the tool opens (1 Dec 2026): the button says it is reading and will not
+  // send twice; coming Back to the page (the browser's cache keeps it as it was) puts it right again
+  document.querySelectorAll("form.addr").forEach(form => {
+    const go = form.querySelector(".addr-go");
+    if (!go) return;
+    const label = go.firstChild && go.firstChild.nodeType === 3 ? go.firstChild : null;
+    const was = label ? label.textContent : "";
+    form.addEventListener("submit", e => {
+      if (!form.checkValidity()) return;
+      if (go.classList.contains("is-reading")) { e.preventDefault(); return; }   // Enter again while it is reading
+      go.classList.add("is-reading");
+      go.setAttribute("aria-busy", "true");
+      go.setAttribute("aria-disabled", "true");
+      if (label) label.textContent = "Reading… ";
+    });
+    window.addEventListener("pageshow", () => {
+      go.classList.remove("is-reading");
+      go.removeAttribute("aria-busy");
+      go.removeAttribute("aria-disabled");
+      if (label) label.textContent = was;
+    });
+  });
+
   // sections arrive
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const items = Array.from(document.querySelectorAll(".reveal"));

@@ -71,7 +71,8 @@ def ffm_run(site_json, option_json, as_of, previous_json):
     pf = proforma.build(site, option, L, m, lay)
     md = memo.markdown(L, m, d, proforma=pf, layout=lay)
     from ffm import package as _package
-    return json.dumps({"guidelines": _package.guidelines(L, m), "ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
+    from ffm import cohousing as _cohousing
+    return json.dumps({"guidelines": _package.guidelines(L, m), "cohousing": _cohousing.read(L, lay, pf), "ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
                        "memo_md": md, "memo_html": memo.html_page(md, svg, {k + ".svg": v for k, v in (sheets or {}).items()})})
 
 def ffm_diff(a_json, b_json):
@@ -127,6 +128,15 @@ def ffm_assemble(sites_json):
     except ValueError as e:
         return json.dumps({"error": str(e)})
 
+def ffm_cohousing(site_json, option_json, as_of):
+    from ffm import cohousing
+    site, option = json.loads(site_json), json.loads(option_json)
+    households = sum(int(v) for v in (option.get("units") or {}).values() if isinstance(v, (int, float)) and v)
+    shared = cohousing._shared_of(option)
+    shared_m2 = sum(s["area_m2"] for s in shared)
+    return json.dumps({"households": households, "shared": shared, "shared_m2": round(shared_m2, 1), "usual": cohousing.shared_spaces(households),
+                       "mixes": cohousing.mixes(site, date.fromisoformat(as_of), option.get("gfa_m2"), shared_m2)})
+
 def ffm_package(body_json):
     b = json.loads(body_json)
     return json.dumps(package.build(b["ledger"], b.get("massing"), b.get("layout"), b.get("proforma"), b.get("made")))
@@ -169,7 +179,8 @@ export function loadEngine() {
                lookupAssembleFrom: pyodide.globals.get("ffm_lookup_assemble_from"), nearestWhere: pyodide.globals.get("ffm_nearest_where"),
                proposeRequest: pyodide.globals.get("ffm_propose_request"), proposalFromResponse: pyodide.globals.get("ffm_proposal_from_response"),
                layout: pyodide.globals.get("ffm_layout"),
-               assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package") };
+               assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package"),
+               cohousing: pyodide.globals.get("ffm_cohousing") };
     setEngineChip(`Engine ready in your browser · Python ${pyodide.runPython("import sys; '%d.%d' % sys.version_info[:2]")}`, "ready");
     return engine;
   })().catch(e => {

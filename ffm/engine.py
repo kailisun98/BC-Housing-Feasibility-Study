@@ -305,6 +305,13 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
                            "finding": "The house is kept and divided into homes. The zoning limits are read on the lot as for any building; what converting an existing house "
                                       "takes under the building by-law (the separations between homes, the exits, the upgrades the work triggers) is not read here.",
                            "action": "Owner: have an architect or a code consultant look at the house itself before relying on the number of homes."})
+    # a cohousing group (30 Nov 2026): how the group holds the land and the homes decides what each household can
+    # borrow, and no rule here reads it
+    if option.get("cohousing") is True and not outside:
+        extra_open.append({"rule_id": "coverage.cohousing_tenure", "title": "How the group holds the land and the homes", "status": "uncertain",
+                           "finding": "The homes are read as cohousing. Whether the group builds as a strata, a co-operative or a company with shares is not stated, and no rule here reads it: "
+                                      "it decides the mortgage each household can get and who owns the shared spaces.",
+                           "action": "Group: settle the legal form before the households commit money, and ask a lender what it will finance under that form."})
     # the lots of an assembly are separate parcels (29 Nov 2026): what is read across them holds once they are one
     asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else None
     if asm and not outside:
@@ -504,6 +511,7 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "coverage.operator": "the operating society's executive director and board",
     "coverage.operator_agreement": "the two societies' boards and their lawyers; then BC Housing's development manager for the security it takes",
     "coverage.existing_buildings": "the land owner, then the architect",
+    "coverage.cohousing_tenure": "a lawyer who works with cohousing groups or housing co-operatives, and the lender the group means to use",
     "coverage.laneway": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
     "coverage.conversion": "an architect or a building code consultant; then the City of Vancouver's building review staff",
     "coverage.assembly": "a BC land surveyor for the consolidation, and the City of Vancouver's Development and Building Services Centre for how the lots are read until then",

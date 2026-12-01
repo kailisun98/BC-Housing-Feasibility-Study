@@ -377,3 +377,52 @@ class TheHouseThatStays(unittest.TestCase):
         m = massing.build(kept, OPTION, engine.evaluate(kept, OPTION, ON, RULES))
         self.assertEqual(m["lot"]["existing"][0]["ring"], house["polygon"])
         self.assertEqual(m["lot"]["existing"][0]["footprint_m2"], 96.0)
+
+
+class Cohousing(unittest.TestCase):
+    def setUp(self):
+        from ffm import cohousing, proforma
+        self.co = cohousing
+        self.opt = dict(OPTION, cohousing=True, public_funding=False, tenure="other", proponent_type="private",
+                        layout={"extra_programs": [{"label": "Common room and kitchen", "area_m2": 420.0}, {"label": "Guest room", "area_m2": 16.0}]})
+        self.led = engine.evaluate(SITE, self.opt, ON, RULES)
+        self.m = massing.build(SITE, self.opt, self.led)
+        self.lay = layout.solve(SITE, self.opt, self.led, self.m)
+        self.pf = proforma.build(SITE, self.opt, self.led, self.m, self.lay)
+
+    def test_a_run_that_is_not_cohousing_has_no_table(self):
+        self.assertIsNone(self.co.read(engine.evaluate(SITE, OPTION, ON, RULES)))
+
+    def test_the_usual_shared_spaces_grow_with_the_group(self):
+        small, big = self.co.shared_spaces(6), self.co.shared_spaces(30)
+        common = lambda xs: next(x for x in xs if x["key"] == "common_room")["area_m2"]
+        self.assertEqual(common(small), 40.0)                    # the least
+        self.assertEqual(common(big), 120.0)                     # 4 m² a household
+        self.assertTrue(all("placeholder" in x["basis"] for x in small))
+
+    def test_the_groups_table_adds_up(self):
+        c = self.co.read(self.led, self.lay, self.pf)
+        self.assertEqual(c["households"], 105)
+        self.assertEqual(c["shared_m2"], 436.0)
+        self.assertAlmostEqual(c["shared_share"], 436.0 / OPTION["gfa_m2"], places=3)
+        self.assertEqual(len(c["homes"]), 4)
+        # every home carries its own floor and an equal share of the rest: the floor adds up to the building's
+        carried = sum(x["carries_m2"] * x["count"] for x in c["homes"])
+        self.assertAlmostEqual(carried, OPTION["gfa_m2"], delta=6.0)
+        if c["cost"]:
+            self.assertAlmostEqual(sum(x["cost_cad"] * x["count"] for x in c["homes"]), c["cost"]["total_cad"], delta=c["cost"]["total_cad"] * 0.002)
+            self.assertEqual(c["cost"]["per_household_cad"], round(c["cost"]["total_cad"] / 105))
+        self.assertTrue(any("land" in x for x in c["not_counted"]))
+        self.assertTrue(c["placeholders"])
+
+    def test_the_mixes_shrink_as_the_shared_spaces_grow(self):
+        none = self.co.mixes(SITE, ON, 2000.0, 0.0, RULES)
+        some = self.co.mixes(SITE, ON, 2000.0, 300.0, RULES)
+        self.assertTrue(none and some)
+        self.assertGreater(none[0]["households"], some[0]["households"])
+        self.assertEqual(self.co.mixes(SITE, ON, None, 0.0, RULES), [])
+
+    def test_the_legal_form_is_an_open_item_for_a_lawyer_and_a_lender(self):
+        item = next(u for u in self.led["summary"]["answers"]["unsure"] if u["rule_id"] == "coverage.cohousing_tenure")
+        self.assertIn("lawyer", item["contact"])
+        self.assertNotIn("coverage.cohousing_tenure", [u["rule_id"] for u in engine.evaluate(SITE, OPTION, ON, RULES)["summary"]["answers"]["unsure"]])

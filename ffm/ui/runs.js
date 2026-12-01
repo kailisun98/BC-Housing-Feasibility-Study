@@ -161,6 +161,8 @@ export async function runRules() {
     // so the funders' criteria are not read as its open items; the Option schedule's "Public funding" row changes it
     const role = roleProfile();
     if (role && role.no_funders && state.option.public_funding == null) state.option.public_funding = false;
+    // a cohousing planner's run is read as cohousing: the group's table rides with the memo (ffm/cohousing.py)
+    if (role && role.cohousing && state.option.cohousing == null) state.option.cohousing = true;
     const body = { site: state.site, option: tidyOption(state.option), as_of: $("#as-of").value || todayISO(), previous_run: state.compareRun || null, made_by: myName() || null };
     const t0 = performance.now();
     const run = await postJSON("/api/run", body);

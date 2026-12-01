@@ -149,7 +149,7 @@ async function staticRun(body) {
   const runId = `${siteId}/${folder}`;
   const L = out.ledger, ans = L.summary.answers;
   const payload = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp,
-    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, sheets: out.sheets, guidelines: out.guidelines || null, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
+    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, sheets: out.sheets, guidelines: out.guidelines || null, cohousing: out.cohousing || null, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
     downloads: { html: blobUrl(out.memo_html, "text/html"), md: blobUrl(out.memo_md, "text/markdown"),
                  massing: out.massing ? blobUrl(JSON.stringify(out.massing, null, 2), "application/json") : null } };
   const summary = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp, option_id: L.run.option_id,
@@ -215,6 +215,7 @@ async function staticApi(path, opts) {
     if (res.error) throw new Error(res.error);
     return res;
   }
+  if (p === "/api/cohousing") { await loadEngine(); return JSON.parse(engine.cohousing(JSON.stringify(body.site), JSON.stringify(body.option || {}), body.as_of || todayISO())); }
   if (p === "/api/package") { await loadEngine(); return JSON.parse(engine.pack(JSON.stringify(body))); }
   if (/^\/api\/runs\/[^/]+\/[^/]+\/issue$/.test(p)) throw new Error("Issuing a run to another reader needs the local server (python -m ffm ui).");
   if (p === "/api/options" || p === "/api/sites") { downloadJSON(body, `${body.id}.json`); return { id: body.id, file: `${body.id}.json`, downloaded: true }; }

@@ -43,11 +43,11 @@ export const ROLES = {
     note: "The map and the neighbourhood figures are not built. One lot or one assembly can be read as zoned and with a district tested, and the two compared.",
   },
   cohousing: {
-    label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: false, hands_to: "architect", no_funders: true,
+    label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
     line: "One lot or several, reuse or new build, households and shared spaces, and what each household carries.",
     steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
-    note: "Shared spaces and cost per household are not built. A multiplex or an apartment building can be read on the lots, with no public funding sought.",
+    note: "The shared spaces start from this tool's placeholder sizes, and the cost a household carries is the building alone at a catalogue figure, not a quote. How the group holds the land is not read; the memo says who to ask.",
   },
 };
 

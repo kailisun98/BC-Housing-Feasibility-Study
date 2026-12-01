@@ -317,7 +317,7 @@ def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str 
             issues = []
     return {"run_id": f"{site_id}/{out.name}", "folder": out.name, "folder_abs": str(out),
             "as_of": ledger["run"]["as_of"], "stamp": stamp, "ledger": ledger, "massing": m, "svg": svg, "diff": d, "proforma": pf,
-            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out), "guidelines": _guidelines(ledger, m),
+            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out), "guidelines": _guidelines(ledger, m), "cohousing": _cohousing(ledger, lay, pf),
             "massing_note": massing_note, "revit": revit_summary(out, stamp),
             "files": {"massing_json": str(out / "massing.json") if m else None, "ledger_json": str(out / "ledger.json"),
                       "script": str(ROOT / "revit" / "ffm_massing_pyrevit.py")}}
@@ -541,6 +541,28 @@ def _guidelines(ledger: dict, m: dict | None = None) -> dict | None:
         return package.guidelines(ledger, m)
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def _cohousing(ledger: dict, lay: dict | None, pf: dict | None) -> dict | None:
+    """The cohousing group's table for a run (ffm.cohousing.read); None for a run that is not cohousing."""
+    from .. import cohousing
+    try:
+        return cohousing.read(ledger, lay, pf)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def do_cohousing(body: Any) -> dict:
+    """Before a run: the usual shared spaces for the households the option holds, and the bedroom mixes the floor area
+    takes once the shared spaces are out. {site, option, as_of?}; nothing written."""
+    site, on = _site_and_date(body)
+    option = body.get("option") if isinstance(body.get("option"), dict) else {}
+    from .. import cohousing
+    households = sum(int(v) for v in (option.get("units") or {}).values() if isinstance(v, (int, float)) and v)
+    shared = cohousing._shared_of(option)
+    shared_m2 = sum(s["area_m2"] for s in shared)
+    return {"households": households, "shared": shared, "shared_m2": round(shared_m2, 1), "usual": cohousing.shared_spaces(households),
+            "mixes": cohousing.mixes(site, on, option.get("gfa_m2"), shared_m2)}
 
 
 def do_assemble(body: Any) -> dict:
@@ -841,6 +863,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(do_layout(body))
             if path == "/api/assemble":
                 return self._json(do_assemble(body))
+            if path == "/api/cohousing":
+                return self._json(do_cohousing(body))
             if path == "/api/package":
                 return self._json(do_package(body))
             if path == "/api/propose/site":

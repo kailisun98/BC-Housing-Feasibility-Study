@@ -46,6 +46,7 @@ import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
 import { guidelinesHtml } from "./guidelines.js";
 import { plainFrontHtml, wirePlainFront } from "./plain.js";
+import { cohousingCardHtml } from "../cohousing.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
 whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
@@ -188,6 +189,7 @@ export function renderMemo(run) {
     <section class="memo-panel" id="panel-answers" data-tab="answers">
       ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
         : `<div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`}
+      ${cohousingCardHtml(run)}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
     </section>
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}

@@ -137,7 +137,7 @@ const FIELDS = [
     info: "The tenure the suggested option and 'what the lot takes' are read under. Blank reads every lot as social housing by a non-profit, as First Read did before it had roles. The option's own Tenure row is what a run tests." },
   { on: "site", key: "intent", group: "Owner", label: "What the owner means to do", type: "select", options: INTENTS, need: "",
     ask: { stop: 1, q: "What do you want to do with the house?", who: "you", kind: "select", options: INTENTS,
-      when: site => (document.documentElement.dataset.role || "") === "homeowner" || !!site.intent,
+      when: site => ["homeowner", "cohousing"].includes(document.documentElement.dataset.role || "") || !!site.intent,
       why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits, but the rules here hold nothing on laneway houses or on what converting a house takes: the memo says so and names who to ask." },
     info: "Convert, laneway or both add an open item each for what the rules do not hold (the laneway house clauses; the building by-law's demands on a converted house). Rebuild reads the lot as a clear one." },
   { on: "site", key: "keep_existing_buildings", group: "Owner", label: "The buildings on the lot stay", type: TRI, need: "rule", ref: "open item",

@@ -12,6 +12,7 @@ import { dateWords, placeRunTools } from "./memo/memo.js";
 import { continueWords, defaultPrograms, focusStage, renderGuide, renderStage } from "./route-stage.js";
 import { setStep } from "./modes.js";
 import { applyReading } from "./roles.js";
+import { applyCohousing } from "./cohousing.js";
 
 // ---- the stops' work: the lookup, the site, the reading, the suggestion, the option
 
@@ -62,6 +63,7 @@ export async function guideUseSite() {
   await loadRuns();
   fillRunSelects();
   guide.reading = null; guide.suggestion = null; guide.mine = {}; guide.answers = {}; guide.proposal = null; guide.suggestionUsed = false;
+  guide.coh = null; guide.cohousing = null;      // another site: the last one's shared spaces and mix do not follow
   guide.step = 1; guide.changing = false; guide.lookup = null;
   renderGuide();
   focusStage();
@@ -297,6 +299,7 @@ function useSuggestionNow({ live = false } = {}) {
   }
   guide.confirmUse = false;
   const opt = Object.assign(blankOption(state.site && state.site.id), JSON.parse(JSON.stringify(S.option)));
+  applyCohousing(opt);     // a cohousing group's shared spaces and mix, chosen at 02, travel with the option
   for (const [k, label, kind] of GUIDE_FIELDS) {
     if (guide.mine[k] === undefined) continue;
     const raw = String(guide.mine[k]).trim();

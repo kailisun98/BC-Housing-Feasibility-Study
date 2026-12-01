@@ -1519,6 +1519,22 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   funding-fit memo for BC non-profit housing" is now only the first case's name. Do not change it without Kai saying
   so. No page was added. A door to an unbuilt flow says so once
   the tool has opened (`roles.announceUnbuilt`, called by main.js after the link is followed).
+- **Cohousing (30 Nov, WP7).** `ffm/cohousing.py`: `shared_spaces(households)` (a common room and kitchen at 4 m² a
+  household, at least 40; a guest room 16; a workshop 20; a laundry 10: every figure a declared placeholder, in the
+  module, not in the rules), `mixes(site, on, gfa, shared_m2)` (the suggester's `MIX_PRESETS` on the net floor less
+  the shared spaces) and `read(ledger, layout, proforma)`, the group's table where `option.cohousing` is true:
+  households, the shared spaces and their share of the floor, and for each kind of home its own floor, what it
+  carries (its floor and an equal share of everything that is not a home) and its share of the pro-forma's capital
+  cost, which add up to the total. The shared spaces are `option.layout.extra_programs`, so the plans, the package
+  and the Revit schedule already carry them. `summarise` adds `coverage.cohousing_tenure` (how the group holds the
+  land: a lawyer and a lender). `POST /api/cohousing` and `engine.cohousing` answer before a run; `run.cohousing`
+  rides with every run. The page (`ffm/ui/cohousing.js`): at 02, "Shared spaces" and "Mixes that may work" for the
+  cohousing role; while the option on the stage is still a suggestion the choices live in `guide.coh` and
+  `applyCohousing` lays them over it (`stageOptionNow`, `useSuggestionNow`); the memo's Answers tab ends with the
+  group's card. The role is `built: true`, sets `option.cohousing` at Run, and is asked the intent question; the site's
+  door and flow say "Works today". Walked in the browser on 3536 and 3530 W 13th Ave assembled (747.8 m², R1-1): the
+  usual spaces (86 m²), the family mix, 7 households at about 107 m² a household. Not built: reuse of an existing
+  building as its own reading, a split of the shared cost by home size, the land's legal form, operating costs.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

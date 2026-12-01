@@ -1,0 +1,139 @@
+/* Cohousing on the page (30 Nov 2026, the generalist plan's WP7): at stop 02, the spaces the group shares and the
+   bedroom mixes the floor takes once they are out; in the memo, the group's table: households, shared spaces and their
+   share of the floor, what each kind of home carries in floor and in cost. The arithmetic is the engine's
+   (ffm/cohousing.py); this asks, shows and puts the answers on the option. The shared spaces are the option's own
+   programs (option.layout.extra_programs), so the plans, the package and the Revit schedule already carry them. */
+
+import { $, $$, fmtNum, h, setStatus, toast, todayISO } from "./core/util.js";
+import { guide, state } from "./core/state.js";
+import { postJSON } from "./core/api.js";
+import { OPTION_FIELDS } from "./fields.js";
+import { renderForm } from "./schedule.js";
+import { onOptionChange } from "./files.js";
+
+const isCohousing = () => (document.documentElement.dataset.role || "") === "cohousing" || !!(state.option && state.option.cohousing === true);
+const UNIT_LABEL = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+" };
+const mixWords = units => Object.entries(units).filter(([, n]) => n).map(([k, n]) => `${n} ${UNIT_LABEL[k] || k}`).join(", ");
+const money = n => (n == null ? "not worked out" : `$${fmtNum(Math.round(n / 1000) * 1000)}`);     // to the thousand: a catalogue figure is no finer
+
+let stageOption = null;       // the option the card last drew: the suggestion with the group's choices, or the page's own
+const sharedOf = o =>((o && o.layout && o.layout.extra_programs) || []).filter(x => x && x.label && Number(x.area_m2) > 0);
+
+/* While the option on the stage is still a suggestion (not yet taken at Continue), the group's choices are kept in
+   `guide.coh` {shared, units} and laid over it: on the card (route-stage.js stageOptionNow) and when it is taken
+   (guide.js useSuggestionNow). Once there is an option of the page's own, they are written to it as well. */
+const suggesting = () => !!(guide.suggestion && !guide.suggestionUsed);
+
+export function applyCohousing(o) {
+  const c = guide.coh;
+  if (!o || !c) return o;
+  if (Array.isArray(c.shared)) { o.layout = o.layout && typeof o.layout === "object" ? o.layout : {}; o.layout.extra_programs = c.shared.map(x => ({ ...x })); }
+  if (c.units) o.units = { ...c.units };
+  o.cohousing = true;
+  return o;
+}
+
+function keep(change) {
+  guide.coh = { ...(guide.coh || {}), ...change };
+  if (!suggesting() && state.option) { applyCohousing(state.option); onOptionChange(change.units ? "units" : "layout.extra_programs"); }
+  guide.cohousing = null;      // the mixes are read again with the new shared area
+}
+
+function setShared(list) {
+  keep({ shared: list.map(x => ({ label: String(x.label).trim(), area_m2: Math.round(Number(x.area_m2) * 10) / 10 })) });
+}
+
+/* What the engine says before a run: the usual shared spaces for the households on the option, and the mixes. */
+async function load(option, renderAgain) {
+  if (!state.site || !option || guide.cohousingBusy) return;
+  guide.cohousingBusy = true;
+  try {
+    guide.cohousing = await postJSON("/api/cohousing", { site: state.site, option, as_of: ($("#as-of") || {}).value || todayISO() });
+  } catch (e) {
+    guide.cohousing = { error: e.message };
+  } finally {
+    guide.cohousingBusy = false;
+    if (renderAgain) renderAgain();
+  }
+}
+
+/* Stop 02's row: "Shared spaces and the mixes that may work". Empty unless the reader is a cohousing planner. */
+export function cohousingBlock(o, renderAgain) {
+  if (!isCohousing() || !o) return "";
+  const C = guide.cohousing;
+  // read again whenever the floor, the homes or the shared area on the card changed since the last reading
+  const key = [o.gfa_m2, Object.values(o.units || {}).join("-"), sharedOf(o).map(s => s.area_m2).join("-")].join("|");
+  if ((!C || guide.cohousingKey !== key) && !guide.cohousingBusy) { guide.cohousingKey = key; setTimeout(() => load(o, renderAgain), 0); }
+  stageOption = o;
+  const shared = sharedOf(o);
+  const rows = shared.map((s, i) => `<tr><th scope="row">${h(s.label)}</th><td class="num"><input type="number" class="coh-area" data-i="${i}" min="1" step="1" value="${h(s.area_m2)}" aria-label="${h(s.label)}, area in square metres"> m²</td><td><button type="button" class="btn btn-quiet btn-small coh-remove" data-i="${i}" aria-label="Remove ${h(s.label)}">Remove</button></td></tr>`).join("");
+  const total = shared.reduce((t, s) => t + Number(s.area_m2), 0);
+  const usual = C && C.usual ? C.usual : [];
+  const table = shared.length ? `<table class="plain coh-shared"><tbody>${rows}</tbody><tfoot><tr><th scope="row">Shared, in all</th><td class="num"><b>${h(fmtNum(Math.round(total)))} m²</b>${o.gfa_m2 ? ` <span class="cont">· ${Math.round(total / o.gfa_m2 * 100)}% of the floor</span>` : ""}</td><td></td></tr></tfoot></table>`
+    : `<p class="help">No shared spaces yet. A group usually shares a common room with a kitchen, a guest room, a workshop and a laundry.</p>`;
+  const add = `<div class="form-actions coh-add">
+      ${!shared.length && usual.length ? `<button type="button" class="btn btn-small" id="coh-usual">Add the usual shared spaces${C && C.households ? ` for ${C.households} households` : ""}</button>` : ""}
+      <label class="field coh-new"><span class="label">Add a space</span><span class="lots-add-row"><input type="text" id="coh-label" placeholder="e.g. Children's room" autocomplete="off"><input type="number" id="coh-m2" min="1" step="1" placeholder="m²" aria-label="Its area in square metres"><button type="button" class="btn btn-small" id="coh-add">Add</button></span></label>
+    </div>${!shared.length && usual.length ? `<p class="help">The usual list is this tool's starting sizes, placeholders the group's own brief replaces: ${h(usual.map(u => `${u.label} ${fmtNum(u.area_m2)} m²`).join("; "))}.</p>` : ""}`;
+  const mixes = guide.cohousingBusy && !C ? `<p class="help">Working out the mixes the floor takes…</p>`
+    : C && C.error ? `<p class="help warn-text">The mixes were not worked out: ${h(C.error)}</p>`
+    : C && (C.mixes || []).length ? `<table class="plain coh-mixes"><thead><tr><th scope="col">Mix</th><th scope="col">Households</th><th scope="col">Homes</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>${C.mixes.map((m, i) => `<tr><th scope="row">${h((m.id.charAt(0).toUpperCase() + m.id.slice(1)).replace(/_/g, " "))} <span class="cont">· ${h(m.note)}</span></th><td class="num"><b>${h(m.households)}</b></td><td>${h(mixWords(m.units))}</td><td><button type="button" class="btn btn-small coh-use" data-i="${i}">Use this mix</button></td></tr>`).join("")}</tbody></table>
+        <p class="help">What ${h(fmtNum(Math.round(C.mixes[0].net_for_homes_m2)))} m² of home floor holds once the shared spaces are out, at the smallest home sizes the rules name plus a tenth. A starting point: the run tests the mix you keep.</p>`
+    : C ? `<p class="help">No mix could be worked out: the option has no floor area yet, or the rules hold no home sizes.</p>` : "";
+  return `<div><dt>Shared spaces</dt><dd><div class="coh-block" id="coh-block">${table}${add}</div></dd></div>
+      <div><dt>Mixes that may work</dt><dd><div class="coh-block">${mixes}</div></dd></div>`;
+}
+
+export function wireCohousing(el, renderAgain) {
+  const block = $("#coh-block", el);
+  if (!block && !$(".coh-mixes", el)) return;
+  const again = () => { if (state.option) renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange); renderAgain(); };
+  const usual = $("#coh-usual", el);
+  if (usual) usual.addEventListener("click", () => {
+    const list = (guide.cohousing && guide.cohousing.usual) || [];
+    setShared(list);
+    again();
+    setStatus(`${list.length} shared spaces added to the option, ${fmtNum(Math.round(list.reduce((t, s) => t + s.area_m2, 0)))} m² in all: starting sizes, yours to change. The plans place them with the homes.`, "ok");
+  });
+  const add = $("#coh-add", el);
+  if (add) add.addEventListener("click", () => {
+    const label = ($("#coh-label", el).value || "").trim(), area = Number($("#coh-m2", el).value);
+    if (!label || !(area > 0)) { toast("Name the space and give its area in square metres.", true); return; }
+    setShared(sharedOf(stageOption).concat([{ label, area_m2: area }]));
+    again();
+  });
+  $$(".coh-remove", el).forEach(b => b.addEventListener("click", () => { const list = sharedOf(stageOption).slice(); list.splice(Number(b.dataset.i), 1); setShared(list); again(); }));
+  $$(".coh-area", el).forEach(inp => inp.addEventListener("change", () => {
+    const list = sharedOf(stageOption).map(x => ({ ...x })), v = Number(inp.value);
+    if (!(v > 0)) { inp.value = list[Number(inp.dataset.i)].area_m2; return; }
+    list[Number(inp.dataset.i)].area_m2 = v;
+    setShared(list);
+    again();
+  }));
+  $$(".coh-use", el).forEach(b => b.addEventListener("click", () => {
+    const m = guide.cohousing && guide.cohousing.mixes && guide.cohousing.mixes[Number(b.dataset.i)];
+    if (!m) return;
+    keep({ units: { ...m.units } });
+    again();
+    setStatus(`${m.households} households: ${mixWords(m.units)}. The run tests this mix; the plans say how many of the homes fit the building area.`, "ok");
+  }));
+}
+
+/* The memo's card: the group's table for the run (run.cohousing). */
+export function cohousingCardHtml(run) {
+  const c = run && run.cohousing;
+  if (!c) return "";
+  const cost = c.cost;
+  const shared = (c.shared || []).length
+    ? `<p class="dd-line">Shared: ${h(c.shared.map(s => `${s.label} ${fmtNum(s.area_m2)} m²`).join("; "))}. <b>${h(fmtNum(Math.round(c.shared_m2)))} m²</b> in all${c.shared_share != null ? `, ${Math.round(c.shared_share * 100)}% of the floor` : ""}${cost && cost.shared_cad ? `, about ${h(money(cost.shared_cad))} of the cost` : ""}.</p>`
+    : `<p class="dd-line warn-text">No shared spaces are on the option, so this reads as homes alone. Add them at stop 02.</p>`;
+  const rows = (c.homes || []).map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${x.home_m2 != null ? `${h(fmtNum(x.home_m2))} m²` : "<i class=\"muted\">no plans</i>"}</td><td class="num">${x.carries_m2 != null ? `${h(fmtNum(x.carries_m2))} m²` : ""}</td><td class="num">${x.cost_cad != null ? `<b>${h(money(x.cost_cad))}</b>` : `<i class="muted">not worked out</i>`}</td></tr>`).join("");
+  return `<section class="card cohousing-card" id="cohousing" aria-labelledby="cohousing-h">
+      <h3 id="cohousing-h">For the group: ${h(c.households)} households</h3>
+      <p class="dd-line">${c.floor_m2 ? `${h(fmtNum(c.floor_m2))} m² of floor, <b>${h(fmtNum(c.floor_per_household_m2))} m² a household</b> with everything shared counted in.` : "No floor area is on the option."}${cost ? ` The building alone${cost.land_cad ? " and the land" : ""}: about <b>${h(money(cost.total_cad))}</b>, <b>${h(money(cost.per_household_cad))} a household</b> if split evenly.` : " The cost is not worked out for this run."}</p>
+      ${shared}
+      ${rows ? `<div class="table-scroll"><table class="gl-table"><thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="quiet">"It carries" is the home's own floor and an equal share of the shared spaces, the corridors and the core; the cost is spread over the floor the same way, so the shares add up to the total.</p>` : ""}
+      <p class="quiet">Not counted: ${h((c.not_counted || []).join("; "))}. Placeholders: ${h((c.placeholders || []).join("; "))}.</p>
+    </section>`;
+}

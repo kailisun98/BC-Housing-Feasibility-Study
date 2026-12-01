@@ -33,6 +33,7 @@ import {
   DERIVES, fallsShort, guideAdjoin, guideLookup, guideReadSite, guideTestDistrict, guideSuggest, guideUseSite, onlyCarriedEdits, suggestionName, suggestionWord, useSuggestion
 } from "./guide.js";
 import { showInputs } from "./modes.js";
+import { applyCohousing, cohousingBlock, wireCohousing } from "./cohousing.js";
 
 /* A parcel's shape in a manager's words, without the classifier's figures. */
 const shapeWords = shape => shape.class === "rectangle" ? "a rectangle"
@@ -744,6 +745,7 @@ function stageOptionNow() {
     }
     // what was said of the building at 02 (the kind of housing, the building type, the brief) shows on the card at once
     for (const [k, v] of Object.entries(guide.answers || {})) if (["housing_type", "building_type", "podium_storeys", "beds", "program_brief"].includes(k)) setPath(o, k, v);
+    applyCohousing(o);     // a cohousing group's shared spaces and mix show on the card at once
     return o;
   }
   return state.option || (S && S.option) || null;
@@ -859,6 +861,7 @@ function cardOption() {
         ${candWhy ? `<ul class="help cand-why">${candWhy}</ul>` : ""}${S && S.candidate_note && !fromSaved ? `<p class="help warn-text">${h(S.candidate_note)}</p>` : ""}${S && S.same_building_note && !fromSaved ? `<p class="help">${h(S.same_building_note)}.</p>` : ""}
       </dd></div>
       <div><dt>The building</dt><dd>${typeRows}${guide.busy.suggest ? `<p class="help">Deriving the ${h(guide.candidate)} option from the rules…</p>` : (o ? figureBlock(o, fromSaved ? null : S) : `<p class="help">Choose where to start.</p>`)}</dd></div>
+      ${cohousingBlock(o, renderGuide)}
       ${questions ? `<div><dt>Questions</dt><dd>${questions}</dd></div>` : ""}
       <div><dt>What it runs on</dt><dd>${briefEditor(o)}</dd></div>
     </dl>`;
@@ -1337,6 +1340,7 @@ function wireStage(el) {
   on("#guide-use-site", guideUseSite);
   const saved = $("#guide-saved-site", el);
   if (saved) saved.addEventListener("change", () => useSavedSite(saved.value));
+  wireCohousing(el, renderGuide);
   // more than one lot, and the district the run reads
   const adj = $("#guide-adjoin", el);
   if (adj) {

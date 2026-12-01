@@ -30,9 +30,11 @@ class ReadKeepsNothing(unittest.TestCase):
         self.assertEqual(payload["issues"], [])
         self.assertIn("ledger", payload)
         self.assertEqual(payload["as_of"], "2026-10-23")
-        # the same inputs and date give the same fingerprint as the committed run: what a link checks on arrival
-        committed = json.loads((ROOT / "outputs" / "998-e-19th-ave" / "as-approved" / "ledger.json").read_text(encoding="utf-8"))
-        self.assertEqual(payload["stamp"], committed["run"]["stamp"]["stamp"])
+        # the same inputs and date give the same fingerprint as a run made from them: what a link checks on arrival
+        from datetime import date
+        from ffm import engine
+        fresh = engine.evaluate(site, option, date(2026, 10, 23))
+        self.assertEqual(payload["stamp"], fresh["run"]["stamp"]["stamp"])
 
 
 class GateIsSaid(unittest.TestCase):

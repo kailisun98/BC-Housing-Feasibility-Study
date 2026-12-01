@@ -1,0 +1,4247 @@
+{
+  "site_id": "1010-expo-blvd",
+  "option_id": "1010-expo-blvd-as-permitted",
+  "as_of": "2026-10-23",
+  "stamp": "7846c8b6a3414798",
+  "units": "m",
+  "origin": "front-left lot corner; x along frontage, y into the lot, z up",
+  "edited": false,
+  "plate": {
+    "x": 8.2,
+    "y": 2.44,
+    "width_m": 31.61,
+    "depth_m": 25.32,
+    "storeys": 29,
+    "floor_to_floor_m": 3.05,
+    "double_loaded": false,
+    "unit_depth_m": 7.36,
+    "arrangement": "point",
+    "stacking": "bays",
+    "side_depth_m": 10.5,
+    "core_m": [
+      7.0,
+      7.0
+    ],
+    "building_type": "apartment"
+  },
+  "program": [
+    {
+      "key": "services",
+      "label": "Services, bicycles",
+      "count": 1,
+      "area_m2": 576.0,
+      "source": "placeholder",
+      "note": "40 m² services + 536 bicycle spaces × 1.0 m²"
+    }
+  ],
+  "parking": {
+    "spaces": 63,
+    "area_m2": 1890.0,
+    "where": "below grade, not on the plates",
+    "source": "placeholder"
+  },
+  "units_total": 0,
+  "units_placed": 0,
+  "adjacencies": [
+    {
+      "id": "non_residential_street",
+      "block": "non_residential",
+      "rule": "on the ground floor, facing the street",
+      "status": "info",
+      "note": "no non-residential space in the option"
+    },
+    {
+      "id": "amenity_entry",
+      "block": "amenity",
+      "rule": "on the ground floor, next to the entry",
+      "status": "info",
+      "note": "no amenity in the program"
+    },
+    {
+      "id": "services_lane",
+      "block": "services",
+      "rule": "on the ground floor, away from the street",
+      "status": "conditional",
+      "note": "on the ground floor but facing the street: the lane side has no room left beside the core"
+    },
+    {
+      "id": "core_centre",
+      "block": "core",
+      "rule": "at the centre of every floor, the corridor through it",
+      "status": "pass",
+      "note": "one 7 × 7 m core at the centre of every floor holding a scissor stair, the corridor round it and the homes round that"
+    },
+    {
+      "id": "units_both_sides",
+      "block": "units",
+      "rule": "on both sides of the corridor, above whatever the ground floor gives to other uses",
+      "status": "conditional",
+      "note": "units on the street side only: the plate is too shallow for a double-loaded corridor"
+    },
+    {
+      "id": "family_low",
+      "block": "three_bed_plus",
+      "rule": "from the lowest residential floor up, stacked in the same bays",
+      "status": "info",
+      "note": "no three-bedroom units in the mix"
+    },
+    {
+      "id": "accessible_core",
+      "block": "accessible",
+      "rule": "next to the core, on the lowest residential floor",
+      "status": "info",
+      "note": "no accessible units stated on the option"
+    }
+  ],
+  "geometry": [],
+  "egress": {
+    "rule_id": "bcbc.exits",
+    "sprinklered": true,
+    "sprinklered_is_placeholder": true,
+    "limits": {
+      "two_exits_over_floor_area_m2": 150.0,
+      "two_exits_over_occupant_load": 60.0,
+      "separation_min_m": 9.0,
+      "separation_share_of_diagonal": 0.5,
+      "travel_limit_m": 45.0,
+      "travel_limit_sprinklered_m": 45,
+      "travel_limit_unsprinklered_m": 30,
+      "dead_end_max_m": 6.0,
+      "occupant_load_persons_per_sleeping_room": 2.0,
+      "sleeping_rooms_by_unit": {
+        "studio": 1,
+        "one_bed": 1,
+        "two_bed": 2,
+        "three_bed_plus": 3
+      },
+      "stair_width_m": 2.2,
+      "core_bay_m": 7.0
+    },
+    "floors": [
+      {
+        "level": 0,
+        "name": "Ground floor",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 1,
+        "name": "Level 2",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 2,
+        "name": "Level 3",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 3,
+        "name": "Level 4",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 4,
+        "name": "Level 5",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 5,
+        "name": "Level 6",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 6,
+        "name": "Level 7",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 7,
+        "name": "Level 8",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 8,
+        "name": "Level 9",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 9,
+        "name": "Level 10",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 10,
+        "name": "Level 11",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 11,
+        "name": "Level 12",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 12,
+        "name": "Level 13",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 13,
+        "name": "Level 14",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 14,
+        "name": "Level 15",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 15,
+        "name": "Level 16",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 16,
+        "name": "Level 17",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 17,
+        "name": "Level 18",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 18,
+        "name": "Level 19",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 19,
+        "name": "Level 20",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 20,
+        "name": "Level 21",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 21,
+        "name": "Level 22",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 22,
+        "name": "Level 23",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 23,
+        "name": "Level 24",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 24,
+        "name": "Level 25",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 25,
+        "name": "Level 26",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 26,
+        "name": "Level 27",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 27,
+        "name": "Level 28",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      },
+      {
+        "level": 28,
+        "name": "Level 29",
+        "exits": 2,
+        "exits_required": 2,
+        "separation_m": 14.0,
+        "separation_min_m": 9.0,
+        "farthest_travel_m": null,
+        "travel_limit_m": 45.0,
+        "farthest_unit": null,
+        "dead_end_m": 1.8,
+        "dead_end_limit_m": 6.0,
+        "status": "pass",
+        "notes": [
+          "no units on this floor: travel distance measured from unit doors only, the other uses' travel is not measured"
+        ]
+      }
+    ],
+    "status": "pass",
+    "scissor_stair": true,
+    "summary": "Egress (sprinklered, BCBC 2024 Part 3): pass; 29 floors: 29 pass; the core's two exits are a scissor stair, its doors on the core's opposite faces, 14.0 m apart as smoke would go round the core (3.4.2.3.(3)); the two stairs need a smoke-tight fire separation between them, rated as the floors, with no openings."
+  },
+  "floors": [
+    {
+      "level": 0,
+      "name": "Ground floor",
+      "z": 0.0,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "services",
+          "label": "Services, bicycles",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "services",
+          "label": "Services, bicycles",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "services",
+          "label": "Services, bicycles",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.54,
+          "area_m2": 110.7,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 111.4
+    },
+    {
+      "level": 1,
+      "name": "Level 2",
+      "z": 3.05,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 2,
+      "name": "Level 3",
+      "z": 6.1,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 3,
+      "name": "Level 4",
+      "z": 9.15,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 4,
+      "name": "Level 5",
+      "z": 12.2,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 5,
+      "name": "Level 6",
+      "z": 15.25,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 6,
+      "name": "Level 7",
+      "z": 18.3,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 7,
+      "name": "Level 8",
+      "z": 21.35,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 8,
+      "name": "Level 9",
+      "z": 24.4,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 9,
+      "name": "Level 10",
+      "z": 27.45,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 10,
+      "name": "Level 11",
+      "z": 30.5,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 11,
+      "name": "Level 12",
+      "z": 33.55,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 12,
+      "name": "Level 13",
+      "z": 36.6,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 13,
+      "name": "Level 14",
+      "z": 39.65,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 14,
+      "name": "Level 15",
+      "z": 42.7,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 15,
+      "name": "Level 16",
+      "z": 45.75,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 16,
+      "name": "Level 17",
+      "z": 48.8,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 17,
+      "name": "Level 18",
+      "z": 51.85,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 18,
+      "name": "Level 19",
+      "z": 54.9,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 19,
+      "name": "Level 20",
+      "z": 57.95,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 20,
+      "name": "Level 21",
+      "z": 61.0,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 21,
+      "name": "Level 22",
+      "z": 64.05,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 22,
+      "name": "Level 23",
+      "z": 67.1,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 23,
+      "name": "Level 24",
+      "z": 70.15,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 24,
+      "name": "Level 25",
+      "z": 73.2,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 25,
+      "name": "Level 26",
+      "z": 76.25,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 26,
+      "name": "Level 27",
+      "z": 79.3,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 27,
+      "name": "Level 28",
+      "z": 82.35,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    },
+    {
+      "level": 28,
+      "name": "Level 29",
+      "z": 85.4,
+      "zones": [
+        {
+          "block": "core",
+          "label": "Core (stairs, elevator)",
+          "x": 20.5,
+          "y": 11.6,
+          "w": 7.0,
+          "d": 7.0,
+          "area_m2": 49.0,
+          "stairs": "scissor"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 9.8,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 18.6,
+          "w": 10.6,
+          "d": 1.8,
+          "area_m2": 19.1,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 18.7,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "corridor",
+          "label": "Corridor",
+          "x": 27.5,
+          "y": 11.6,
+          "w": 1.8,
+          "d": 7.0,
+          "area_m2": 12.6,
+          "through": "core"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 2.44,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "front"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 20.4,
+          "w": 31.61,
+          "d": 7.36,
+          "area_m2": 232.6,
+          "side": "rear"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 8.2,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "left"
+        },
+        {
+          "block": "spare",
+          "label": "Spare",
+          "x": 29.31,
+          "y": 9.8,
+          "w": 10.5,
+          "d": 10.6,
+          "area_m2": 111.4,
+          "side": "right"
+        }
+      ],
+      "spare_m2": 688.0
+    }
+  ],
+  "shortfall": [],
+  "outright": {
+    "fsr": 6.04,
+    "height_m": 91.0,
+    "rule_ids": [
+      "cov.cd1_324.floor_area",
+      "cov.cd1_324.outright_height"
+    ]
+  },
+  "capacity": {
+    "height_m": 88.45,
+    "height_limit_m": 91.0,
+    "height_from": "the district schedule's outright maximum",
+    "height_with_one_more": 91.5,
+    "site_area_m2": 3908.0,
+    "storeys": 29,
+    "plate_m2": 800.5,
+    "gfa_m2": 23215.0,
+    "fsr": 5.94,
+    "fsr_limit": 6.04,
+    "limit_from": "the district schedule's outright maximum",
+    "rule_id": "cov.cd1_324.floor_area",
+    "room_m2": 389.3,
+    "levels_room": 0,
+    "fsr_with_one_more": 6.145
+  },
+  "daylight": {
+    "limit_m": 10.0,
+    "deep_units": 0,
+    "deepest_m": null,
+    "no_window_wall": 0,
+    "status": "pass",
+    "note": ""
+  },
+  "proportions": {
+    "min_width_m": {
+      "studio": 4.0,
+      "one_bed": 5.5,
+      "two_bed": 7.5,
+      "three_bed_plus": 9.5
+    },
+    "depth_ratio_max": 2.5,
+    "narrow_units": 0,
+    "slender_units": 0,
+    "status": "pass",
+    "note": ""
+  },
+  "totals": {
+    "plates_m2": 23210.6,
+    "used_m2": 3835.5,
+    "spare_m2": 19375.1,
+    "gfa_m2": 23215.0,
+    "gfa_tested_m2": 23215.0
+  },
+  "assumptions": [
+    {
+      "key": "partition_allowance",
+      "value": 1.08,
+      "note": "gross unit area over net: walls and the entry, 8% at this stage (the net areas already carry the suggestion's 10% design allowance)"
+    },
+    {
+      "key": "corridor_width_m",
+      "value": 1.8,
+      "note": "a double-loaded corridor, the wider of the two usual widths"
+    },
+    {
+      "key": "core_bay_m",
+      "value": 7.0,
+      "note": "one bay across the plate at its centre for two stairs, the elevator and risers"
+    },
+    {
+      "key": "lift_shaft_m",
+      "value": 2.6,
+      "note": "an elevator shaft with its walls: a core holds one elevator beside its stairs, and one more for each 2.6 m it runs longer than the core bay (its depth across the corridor counts, so a 7 m core 11 m deep holds two)"
+    },
+    {
+      "key": "services_base_m2",
+      "value": 40.0,
+      "note": "mechanical, electrical, garbage and recycling on the ground floor"
+    },
+    {
+      "key": "bicycle_m2_per_space",
+      "value": 1.0,
+      "note": "a bicycle space with its aisle share"
+    },
+    {
+      "key": "amenity_m2_per_unit",
+      "value": 1.5,
+      "note": "indoor amenity, at least 40 m²; a placeholder until the operator's brief"
+    },
+    {
+      "key": "parking_m2_per_space",
+      "value": 30.0,
+      "note": "a below-grade stall with its aisle share; not on the plates"
+    },
+    {
+      "key": "window_width_m",
+      "value": 1.5,
+      "note": "one window per unit on the elevation, the unit module as the rhythm"
+    },
+    {
+      "key": "stair_width_m",
+      "value": 2.2,
+      "note": "one exit stair's width along the core; a core at least one core bay wide holds two stairs at its ends"
+    },
+    {
+      "key": "min_home_depth_m",
+      "value": 4.0,
+      "note": "the shallowest strip a point tower lays homes in, round its ringed core; a home this shallow runs long along the facade"
+    },
+    {
+      "key": "max_home_depth_m",
+      "value": 12.0,
+      "note": "the deepest a home runs back from its window wall before the back of it has no daylight; a placeholder, and the reason a deep plate takes its corridor the other way or wants a courtyard"
+    },
+    {
+      "key": "lobby_m2",
+      "value": 25.0,
+      "note": "an entry lobby on the street side of the ground floor, where the building is entered; a placeholder until the architect draws the entry"
+    },
+    {
+      "key": "min_room_width_m",
+      "value": 2.0,
+      "note": "a leftover of a ground-floor room narrower than this along the strip is not drawn: the room is that much smaller and the notes say so"
+    }
+  ],
+  "warnings": [
+    "The lot polygon measures 2,690 m² against a recorded site area of 3,908 m²; the FSR uses the recorded area, the plan the polygon. Check which is the development site."
+  ],
+  "derived_from": [
+    "option.units",
+    "option.non_residential_gfa_m2",
+    "option.accessible_units",
+    "option.bicycle_spaces",
+    "massing.masses[proposed]",
+    "bch.design_guidelines.unit_areas"
+  ],
+  "area_schedule": {
+    "floors": [
+      {
+        "level": 0,
+        "name": "Ground floor",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 575.9,
+          "non_residential": 0.0,
+          "spare": 111.4
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 799.7,
+        "efficiency": 0.0
+      },
+      {
+        "level": 1,
+        "name": "Level 2",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 2,
+        "name": "Level 3",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 3,
+        "name": "Level 4",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 4,
+        "name": "Level 5",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 5,
+        "name": "Level 6",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 6,
+        "name": "Level 7",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 7,
+        "name": "Level 8",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 8,
+        "name": "Level 9",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 9,
+        "name": "Level 10",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 10,
+        "name": "Level 11",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 11,
+        "name": "Level 12",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 12,
+        "name": "Level 13",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 13,
+        "name": "Level 14",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 14,
+        "name": "Level 15",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 15,
+        "name": "Level 16",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 16,
+        "name": "Level 17",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 17,
+        "name": "Level 18",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 18,
+        "name": "Level 19",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 19,
+        "name": "Level 20",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 20,
+        "name": "Level 21",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 21,
+        "name": "Level 22",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 22,
+        "name": "Level 23",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 23,
+        "name": "Level 24",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 24,
+        "name": "Level 25",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 25,
+        "name": "Level 26",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 26,
+        "name": "Level 27",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 27,
+        "name": "Level 28",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      },
+      {
+        "level": 28,
+        "name": "Level 29",
+        "homes": {},
+        "homes_total": 0,
+        "m2": {
+          "homes": 0.0,
+          "circulation": 63.4,
+          "core": 49.0,
+          "program": 0.0,
+          "amenity": 0.0,
+          "services": 0.0,
+          "non_residential": 0.0,
+          "spare": 688.0
+        },
+        "partitions_m2": 0.0,
+        "gross_m2": 800.4,
+        "efficiency": 0.0
+      }
+    ],
+    "totals": {
+      "m2": {
+        "homes": 0.0,
+        "circulation": 1838.6,
+        "core": 1421.0,
+        "program": 0.0,
+        "amenity": 0.0,
+        "services": 575.9,
+        "non_residential": 0.0,
+        "spare": 19375.4
+      },
+      "partitions_m2": 0.0,
+      "gross_m2": 23210.9,
+      "homes": {},
+      "homes_total": 0,
+      "efficiency": 0.0,
+      "net_to_gross": 0.0
+    },
+    "efficiency_floor": 0.7,
+    "flag": false,
+    "groups": [
+      {
+        "key": "homes",
+        "label": "Homes (net, inside their walls)"
+      },
+      {
+        "key": "circulation",
+        "label": "Corridors, lobby, landings"
+      },
+      {
+        "key": "core",
+        "label": "Cores: stairs, elevators, shafts"
+      },
+      {
+        "key": "program",
+        "label": "Program spaces (desk, staff, dining, laundry, sleeping rooms)"
+      },
+      {
+        "key": "amenity",
+        "label": "Amenity"
+      },
+      {
+        "key": "services",
+        "label": "Services and bicycles"
+      },
+      {
+        "key": "non_residential",
+        "label": "Non-residential and commercial"
+      },
+      {
+        "key": "spare",
+        "label": "Spare (not yet used)"
+      }
+    ],
+    "note": "Homes are counted net of their partitions (8% of a home's gross is its walls, shown apart); a home over more than one floor is counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area. Efficiency is the homes' net over the gross; under 70% is flagged (a placeholder for what a cost consultant would query)."
+  },
+  "operability": {
+    "items": [
+      {
+        "key": "lifts",
+        "label": "Elevators",
+        "status": "info",
+        "note": "no elevator: no homes or beds."
+      },
+      {
+        "key": "laundry",
+        "label": "Laundry",
+        "status": "missing",
+        "note": "no shared laundry on the plans; in-suite laundry is the architect's and operator's choice to state"
+      },
+      {
+        "key": "services",
+        "label": "Garbage, recycling and services",
+        "status": "pass",
+        "note": "576 m² of services for 0 homes"
+      },
+      {
+        "key": "accessible",
+        "label": "Accessible homes",
+        "status": "pass",
+        "note": "0 accessible homes drawn, 0 wanted (BC Housing's 5% of 0)"
+      },
+      {
+        "key": "amenity",
+        "label": "Shared indoor space",
+        "status": "info",
+        "note": "no shared indoor room drawn"
+      }
+    ],
+    "lifts": 0,
+    "status": "missing",
+    "summary": "Operability: laundry missing; no elevator: no homes or beds."
+  }
+}

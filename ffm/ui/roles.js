@@ -26,6 +26,10 @@ export const ROLES = {
     line: "Whether your site is allowed and fundable before money goes to design: the funders' tests, a first budget, and a PDF your board can read.",
     steps: ["Enter the address", "Read the site and choose the programs", "Shape the option, or let the rules suggest one", "Run the rules", "Add the land, equity and other sources", "Mark it issued, and print the board's PDF"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "full", money: "full", area: "off", handoff: "issue" },
+    // the specialist tool (1 Dec 2026, Kai: "keep the role, point it at the specialist"): BCHFT, in bchft/, is the
+    // funding check as it was before First Read had roles, published beside this tool and run apart from it
+    specialist: { href: "bchft/", label: "Open the BC Housing funding check",
+      line: "The funders' tests are also a tool of their own, simpler than this one: a site, an option, the memo and the board's PDF." },
   },
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
@@ -188,6 +192,7 @@ function detailHtml(id) {
   return `<h3>${h(r.label)}: the flow</h3>
     <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
     ${r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
+    ${r.specialist ? `<p class="quiet role-note">${h(r.specialist.line)} <a href="${h(r.specialist.href)}">${h(r.specialist.label)}</a></p>` : ""}
     <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
 }
 

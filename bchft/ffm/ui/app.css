@@ -1,0 +1,1917 @@
+/* First Read: the page's stylesheet. The visual language follows Kai's Lotwise (r1-1-massing): a compact
+   tool in IBM Plex Sans and Plex Mono on a cool grey page, white panels with a 1px line and a whisper of shadow,
+   slate ink, 4 to 6px corners, dark-ink buttons that lift on hover and sink on press, a status strip with a dot,
+   numbered-badge step panels, status marks as small circles with a glyph, pills on tinted washes, a mono
+   double-rule stamp, blue for links and focus, amber for what is pending, drawings on white paper. */
+
+/* ------------------------------------------------------------------ tokens: the brand's (brand.css), named for this page.
+   Light first; dark under the OS setting. The chrome (top bar, step bar) is the brand's ink in both themes, so the tool
+   continues the site's top bar; the page itself is the paper the memo is read on. */
+:root {
+  --ink: var(--b-slate); --muted: #5f6672; --page: var(--b-page); --panel: var(--b-paper); --line: #e1e5ea; --field: #ffffff; --group: #e9eef4;
+  --amber: var(--b-amber); --amber-ink: #14181d; --blue: var(--b-signal-deep); --signal: var(--b-signal); --red: #c81e1e; --teal: #2a9d8f; --ok: #2f7d4a; --warn: #d9a520;
+  --on-signal: #ffffff; --on-warn: #1f2933;
+  /* the chrome: the ink band the site and the tool share */
+  --chrome: var(--b-ink); --chrome-2: #1f262f; --chrome-line: rgba(255, 255, 255, .12); --on-chrome: #e8ecf1; --on-chrome-muted: #aab3bf;
+  /* the six statuses, from the brand: a mark colour, a text colour that clears 4.5:1 on its wash, and the wash */
+  --s-pass: var(--st-pass);               --s-pass-text: var(--st-pass-text);               --s-pass-wash: var(--st-pass-wash);
+  --s-conditional: var(--st-conditional); --s-conditional-text: var(--st-conditional-text); --s-conditional-wash: var(--st-conditional-wash);
+  --s-fail: var(--st-fail);               --s-fail-text: var(--st-fail-text);               --s-fail-wash: var(--st-fail-wash);
+  --s-uncertain: var(--st-uncertain);     --s-uncertain-text: var(--st-uncertain-text);     --s-uncertain-wash: var(--st-uncertain-wash);
+  --s-na: var(--st-na);                   --s-na-text: var(--st-na-text);                   --s-na-wash: var(--st-na-wash);
+  --s-info: var(--st-info);               --s-info-text: var(--st-info-text);               --s-info-wash: var(--st-info-wash);
+  --status-info: var(--st-info-wash); --status-busy: var(--st-uncertain-wash); --status-ok: var(--st-pass-wash); --status-error: var(--st-fail-wash);
+  /* the drawing colours come from brand.css (--c-*): the same in both themes, the drawings sit on white paper */
+  --shadow: 0 1px 2px rgba(20, 30, 40, .06);
+  --focus: 2px solid var(--blue);
+  --topbar-h: 52px;
+  --strip-h: 36px;
+  --bars-h: 88px;    /* the top bar and the status line together, for scroll margins (16 Nov 2026: the step bar went);
+                        measured by main.js since 26 Nov 2026 (the bar wraps at 1366 px and was 119 px) */
+  --tabs-h: 41px;    /* the memo's tab strip, stuck under the bars (26 Nov 2026) */
+  --memo-max: 1600px; /* the memo's widest: every block in it ends at the same right edge (26 Nov 2026) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e6ebf1; --muted: #9aa4b1; --page: #14181d; --panel: #1c2128; --line: #2c343d; --field: #12161b; --group: #232c37;
+    --amber: var(--b-amber-night); --amber-ink: #14181d; --blue: #5aa2ea; --signal: var(--b-signal-night); --red: #e0554f; --teal: #3fb3a4; --ok: #4cae6d; --warn: #e0b43a;
+    --on-signal: #14181d; --on-warn: #14181d;
+    --chrome: #0e1116; --chrome-2: #161b22;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  }
+}
+/* the same night chosen by hand with the top bar's switch (17 Nov 2026); data-theme="light" keeps the day under a
+   dark OS, and with no choice made the OS decides */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6ebf1; --muted: #9aa4b1; --page: #14181d; --panel: #1c2128; --line: #2c343d; --field: #12161b; --group: #232c37;
+  --amber: var(--b-amber-night); --amber-ink: #14181d; --blue: #5aa2ea; --signal: var(--b-signal-night); --red: #e0554f; --teal: #3fb3a4; --ok: #4cae6d; --warn: #e0b43a;
+  --on-signal: #14181d; --on-warn: #14181d;
+  --chrome: #0e1116; --chrome-2: #161b22;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+}
+/* the browser's own surfaces in the palette */
+::selection { background: color-mix(in srgb, var(--blue) 28%, transparent); }
+html { accent-color: var(--ink); }
+input, textarea { caret-color: var(--blue); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible, [role="radio"]:focus-visible { outline: var(--focus); outline-offset: 1px; }
+[tabindex="-1"]:focus { outline: none; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: 12px; top: -48px; z-index: 40; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+.skip:focus { top: 8px; }
+
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font: 13px/1.45 var(--sans); font-variant-numeric: tabular-nums; }
+a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* the uppercase key: a group label, a table caption, a figure label, a section label */
+.eyebrow { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
+
+/* ------------------------------------------------------------------ the bars: top bar, steps and status strip stick as one block */
+.bars { position: sticky; top: 0; z-index: 10; }
+
+/* top bar: the brand's ink band, as on the site: the lockup, the as-of date, the one loud button, the revision.
+   It grows a row rather than overflow. */
+.topbar {
+  min-height: var(--topbar-h);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 6px 16px;
+  background: var(--chrome); color: var(--on-chrome); color-scheme: dark;
+}
+.wordmark { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; display: flex; align-items: center; }
+.wordmark a { color: var(--on-chrome); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; }
+.wordmark a:hover { color: #fff; }
+.wordmark .fr-mark { width: 22px; height: 22px; }
+.wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }
+/* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
+   where they need about 1,662 px) */
+@media (max-width: 1719.98px) { .wordmark em, #mode-key { display: none; } }
+.topbar-controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.topbar .eyebrow { color: var(--on-chrome-muted); }
+.asof { display: flex; align-items: center; gap: 8px; }
+.asof .eyebrow { margin: 0; }
+.asof input[type="date"] { border: 1px solid var(--chrome-line); background: var(--chrome-2); color: var(--on-chrome); border-radius: 6px; padding: 5px 8px; font-size: 12.5px; font-family: var(--mono); }
+/* the one loud button: Run the rules, in the signal blue */
+.topbar .btn-primary { background: var(--b-signal-deep); color: #fff; border-radius: 999px; padding: 6px 16px; }
+.topbar .btn-primary:hover:not([disabled]) { background: var(--b-signal); color: #fff; box-shadow: 0 2px 10px rgba(60, 140, 220, .35); }
+/* who is reading: a key and a three-way pill in the top bar; the pressed segment is paper */
+.mode { display: flex; align-items: center; gap: 8px; }
+.mode .eyebrow { margin: 0; }
+.seg-mode { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid var(--chrome-line); }
+/* the pressed segment is one paper thumb that slides to the chosen reader (app.js places it); the buttons sit over it */
+.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px; background: var(--b-paper); transition: transform .22s cubic-bezier(.16, 1, .3, 1), width .22s cubic-bezier(.16, 1, .3, 1); }
+.seg-mode button { position: relative; z-index: 1; border: 0; border-radius: 999px; background: transparent; color: var(--on-chrome-muted); font: 500 12.5px/1 var(--sans); padding: 6px 12px; min-height: 26px; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.seg-mode button:hover { color: var(--on-chrome); background: rgba(255, 255, 255, .08); }
+.seg-mode button[aria-pressed="true"] { color: var(--b-ink); background: transparent; }
+/* before the thumb is placed, and wherever script is off, the pressed button keeps its own paper */
+.seg-mode:not(.placed) button[aria-pressed="true"] { background: var(--b-paper); }
+@media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
+.seg-mode button:focus-visible { outline: 2px solid var(--b-signal-night); outline-offset: 1px; }
+/* the memo's rules revision: a key, then R1, R2… in a small ruled box, the way a title block numbers revisions */
+.stamp { display: flex; align-items: center; gap: 6px; }
+.stamp .eyebrow { margin: 0; }
+.stamp b { display: inline-block; min-width: 30px; padding: 2px 8px; border: 1px solid var(--on-chrome); border-radius: 4px; font: 600 12.5px/1.25 var(--sans); color: var(--on-chrome); text-align: center; }
+.engine-chip { font: 500 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--on-chrome-muted); padding: 5px 10px; border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; white-space: nowrap; }
+/* the page's day or night, by hand (17 Nov 2026): a round button at the end of the ink band, the moon by day and the
+   sun by night; the OS decides until it is pressed, and the choice is kept for the next visit */
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; flex: none; border-radius: 999px; border: 1px solid var(--chrome-line); background: transparent; color: var(--on-chrome-muted); cursor: pointer; transition: color var(--t-fast), background-color var(--t-fast); }
+.theme-btn:hover { color: var(--on-chrome); background: rgba(255, 255, 255, .08); }
+.theme-btn:active { transform: translateY(1px); }
+.theme-btn:focus-visible { outline: 2px solid var(--b-signal-night); outline-offset: 1px; }
+.theme-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn[aria-pressed="true"] .moon, .theme-btn[aria-pressed="false"] .sun { display: none; }
+@media (pointer: coarse) { .theme-btn { width: 44px; height: 44px; } }
+.engine-chip.ready { color: #6fcb8d; border-color: #4cae6d; }
+.engine-chip.error { color: #ef8a85; border-color: #e0554f; white-space: normal; }
+.engine-chip.loading { color: #ebb45c; border-color: var(--b-amber-night); }
+.engine-chip.loading::before { content: ""; display: inline-block; width: 9px; height: 9px; border: 2px solid var(--amber); border-top-color: transparent; border-radius: 50%; margin-right: 6px; vertical-align: -1px; animation: ui-spin .9s linear infinite; }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+/* under reduced motion a spinner holds still: the open ring and the words still say it is working */
+@media (prefers-reduced-motion: reduce) { .engine-chip.loading::before, .strip.busy .dot { animation: none; } }
+
+/* ------------------------------------------------------------------ the status line: one sentence for every action, and the walkthrough */
+/* (16 Nov 2026: the step bar and the walkthrough banner went; the route and the guide carry the progress, and the
+   walkthrough is a link at the end of this line, marked until it has been seen) */
+.badge {
+  display: inline-flex; width: 20px; height: 20px; border-radius: 50%; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; background: var(--group); color: var(--ink); flex: 0 0 20px; letter-spacing: 0; border: 1px solid transparent;
+}
+.strip .tour-link { margin-left: auto; padding-left: 12px; color: var(--blue); font-weight: 500; text-decoration: none; white-space: nowrap; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+.strip .tour-link:hover { text-decoration: underline; }
+.strip .tour-link.unseen::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+/* (20 Nov 2026) the link takes the info wash's deepened blue, 4.5:1 or more on every wash the strip wears (the signal
+   blue was 4.44:1 on the ok wash); on a touch screen it is a 44 px target */
+.strip .tour-link { color: var(--s-info-text); }
+@media (pointer: coarse) { .strip .tour-link { min-height: 44px; padding-inline: 12px 4px; } }
+
+.strip { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 12.5px; border-bottom: 1px solid var(--line); background: var(--status-info); min-width: 0; min-height: var(--strip-h); transition: background-color .25s ease-out; }
+.strip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); flex: 0 0 9px; transition: background-color .25s ease-out; }
+.strip span:not(.dot) { min-width: 0; overflow-wrap: anywhere; }
+.strip.ok { background: var(--status-ok); } .strip.ok .dot { background: var(--ok); }
+.strip.error { background: var(--status-error); } .strip.error .dot { background: var(--red); }
+.strip.busy { background: var(--status-busy); }
+.strip.busy .dot { border: 2px solid var(--amber); border-top-color: transparent; background: transparent; width: 10px; height: 10px; animation: ui-spin .9s linear infinite; }
+/* (20 Nov 2026) at night the strip is a tint of its status over the panel, not a solid band of the wash (the ok wash
+   read as a heavy green bar across the page); the dot carries the status colour, the words keep the ink */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .strip.ok { background: color-mix(in srgb, var(--ok) 10%, var(--panel)); }
+  :root:not([data-theme="light"]) .strip.busy { background: color-mix(in srgb, var(--amber) 10%, var(--panel)); }
+  :root:not([data-theme="light"]) .strip.error { background: color-mix(in srgb, var(--red) 12%, var(--panel)); }
+}
+:root[data-theme="dark"] .strip.ok { background: color-mix(in srgb, var(--ok) 10%, var(--panel)); }
+:root[data-theme="dark"] .strip.busy { background: color-mix(in srgb, var(--amber) 10%, var(--panel)); }
+:root[data-theme="dark"] .strip.error { background: color-mix(in srgb, var(--red) 12%, var(--panel)); }
+
+
+/* ------------------------------------------------------------------ layout: the step rail and the stage */
+.panes { display: grid; grid-template-columns: min(420px, 36vw) minmax(0, 1fr); gap: 0; min-height: calc(100vh - var(--bars-h)); transition: grid-template-columns .3s cubic-bezier(.16, 1, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .panes { transition: none; } }
+.inputs { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px 16px 24px; border-right: 1px solid var(--line); background: var(--page); align-self: stretch; }
+.inputs-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.memo-pane { min-width: 0; padding: 12px 20px 40px; background: var(--page); }
+
+/* the rail's own collapse control: a row keyed Inputs with a chevron; collapsed, the rail is a 44px strip that
+   reads Inputs upward, sticks under the bars and opens again on a click. The memo takes the width it frees. */
+.rail-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 4px 4px 4px 2px;
+  border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer;
+  font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; transition: background-color .12s ease-out, color .12s ease-out;
+}
+.rail-toggle:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.rail-toggle:focus-visible { outline: var(--focus); outline-offset: 1px; }
+.rail-toggle .chev { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease-out; }
+.panes.no-inputs { grid-template-columns: 44px minmax(0, 1fr); }
+.panes.no-inputs .inputs { padding: 8px 6px; }
+.panes.no-inputs .inputs-body { display: none; }
+.panes.no-inputs .rail-toggle { position: sticky; top: calc(var(--bars-h) + 8px); flex-direction: column-reverse; justify-content: flex-end; gap: 10px; padding: 8px 0 10px; }
+.panes.no-inputs .rail-label { writing-mode: vertical-rl; transform: rotate(180deg); }
+.panes.no-inputs .rail-toggle .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .rail-toggle, .rail-toggle .chev { transition: none; } }
+/* a wide touch screen: the folded strip is wide enough for a 44px target */
+@media (pointer: coarse) and (min-width: 1101px) { .panes.no-inputs { grid-template-columns: 56px minmax(0, 1fr); } }
+/* a link or a step lands its target below the sticky bars, not under them */
+.input-card, .memo-pane, .memo .card, .export { scroll-margin-top: calc(var(--bars-h) + 8px); }
+@media (max-width: 1100px) {
+  /* stacked, the panes take their content's height; stretching them to the window opened gaps between the cards */
+  .panes { grid-template-columns: 1fr; min-height: 0; align-content: start; }
+  .inputs { align-self: start; border-right: 0; border-bottom: 1px solid var(--line); }
+  .inputs-body { display: flex; flex-direction: column; gap: 10px; }
+  /* stacked over the memo, the rail folds up to its one row; the chevron points up to fold, down to open */
+  .rail-toggle .chev { transform: rotate(90deg); }
+  .panes.no-inputs { grid-template-columns: 1fr; }
+  .panes.no-inputs .inputs { padding: 6px 16px; }
+  .panes.no-inputs .rail-toggle { position: static; flex-direction: row; justify-content: space-between; padding: 4px 4px 4px 2px; }
+  .panes.no-inputs .rail-label { writing-mode: horizontal-tb; transform: none; }
+  .panes.no-inputs .rail-toggle .chev { transform: rotate(-90deg); }
+}
+@media (max-width: 760px) {
+  /* a phone: one column, and the bars scroll away with the page */
+  .bars { position: static; }
+  .inputs-body { grid-template-columns: 1fr; }
+  .topbar { padding: 8px 12px; }
+  .wordmark em, .mode .eyebrow { display: none; }
+  .input-card, .memo-pane, .memo .card, .export { scroll-margin-top: 8px; }
+  /* the title block wraps two cells to a row, without a rule running into the empty space */
+  .memo-meta > div { border-right: 0; margin-right: 0; padding-right: 12px; flex-basis: 45%; }
+}
+
+/* ------------------------------------------------------------------ panels and forms */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px 14px; box-shadow: var(--shadow); }
+.card h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.input-card > .eyebrow { display: none; }
+/* a schedule card's head: its heading, and the file it is */
+.card-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.card-head h2 { margin: 0; }
+/* the schedule is always open (16 Nov 2026: the cards no longer fold to a summary line; the summary is kept in the
+   page for the paper and the route, and the schedule shows every figure itself) */
+.form-fold-in { min-width: 0; }
+.input-card .input-summary { display: none; }
+.form { display: flex; flex-direction: column; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label, .field .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.field .help { font-size: 11px; color: var(--muted); }
+.field .help.warn { color: var(--s-uncertain-text); font-weight: 500; }
+/* a placeholder can carry meaning ("not sure"), so it takes the muted ink at full strength: 5.8:1 on the field */
+.field input::placeholder, .fin-rows input::placeholder, .keybox .key-input::placeholder, .issue-panel input::placeholder, .issue-panel textarea::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+.field input[type="text"], .field input[type="number"], .field select, .field textarea {
+  width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; line-height: 1.35;
+}
+.field textarea { min-height: 56px; resize: vertical; }
+.live { font-size: 12px; color: var(--muted); }
+.live b { color: var(--ink); font-weight: 600; }
+
+/* a three-state answer as a segmented control; "not sure" is the pending amber */
+.tri { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.tri button { flex: 1 1 auto; min-width: 0; background: var(--panel); color: var(--muted); border: 0; border-radius: 0; padding: 5px 8px; font-weight: 500; cursor: pointer; min-height: 28px; transition: background-color .12s ease-out, color .12s ease-out, box-shadow .12s ease-out; }
+.tri button + button { border-left: 1px solid var(--line); }
+.tri button:hover:not([aria-checked="true"]) { background: color-mix(in srgb, var(--ink) 14%, var(--panel)); color: var(--ink); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink) 55%, transparent); }
+.tri button[aria-checked="true"] { background: var(--ink); color: var(--panel); }
+.tri button[aria-checked="true"].unsure { background: var(--amber); color: var(--amber-ink); }
+
+.checks { display: flex; flex-direction: column; gap: 4px; }
+.checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.checks input { margin-top: 3px; }
+.trees { display: flex; flex-direction: column; gap: 4px; }
+.tree-row { display: grid; grid-template-columns: 40px 1fr 64px 84px 24px; gap: 4px; align-items: center; }
+/* (20 Nov 2026) the diameter column holds its "not sure" whole (it read "not su") */
+.tree-row { grid-template-columns: 40px minmax(0, 1fr) 76px 80px 24px; }
+.tree-row input, .tree-row select { width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 4px 6px; font-size: 12px; }
+.tree-row .x { border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; min-height: 24px; padding: 0; }
+.tree-row .x:hover { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); box-shadow: none; }
+.tree-head { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.form-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.dirty { font-size: 12px; color: var(--s-uncertain-text); font-weight: 500; }
+
+/* ------------------------------------------------------------------ buttons: dark ink, secondary group; hover lifts, press sinks */
+/* one class, so the variants and the touch rule below can override it */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px;
+  font-weight: 500; padding: 6px 14px; border-radius: 999px; border: 1px solid transparent; cursor: pointer;
+  background: var(--group); color: var(--ink); text-decoration: none; line-height: 1.25; white-space: nowrap; font-size: 13px;
+  transition: background-color .12s ease-out, border-color .12s ease-out, color .12s ease-out, box-shadow .12s ease-out, transform .06s ease-out;
+}
+.btn:hover:not([disabled]):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ink) 18%, var(--group)); border-color: color-mix(in srgb, var(--ink) 60%, var(--line)); }
+.btn-primary { background: var(--ink); color: var(--panel); }
+.btn-primary:hover:not([disabled]):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ink) 76%, var(--panel)); color: var(--panel); border-color: transparent; box-shadow: 0 2px 6px rgba(20, 30, 40, .25); }
+.btn-quiet { background: transparent; border-color: var(--line); }
+.btn-small { min-height: 26px; padding: 3px 9px; font-size: 12px; }
+.btn:active:not([disabled]) { transform: translateY(1px); box-shadow: none; }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: default; pointer-events: none; }
+.btn.busy { opacity: .7; cursor: progress; }
+@media (hover: none) { .btn:hover { background: var(--group); box-shadow: none; } .btn-primary:hover { background: var(--ink); } }
+@media (prefers-reduced-motion: reduce) { .btn, .tri button { transition: none; } .btn:active { transform: none; } }
+
+/* ------------------------------------------------------------------ the memo */
+.memo-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin: 0 0 12px; }
+/* the two run pickers: above the memo, or heading the Side by side card's A and B columns when two runs are compared */
+.tool { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
+.tool .eyebrow { margin: 0; }
+.tool select { border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; max-width: min(100%, 460px); }
+/* in the card the pickers sit in a row laid on the answer table's columns: a 150px key column, then A, then B */
+.side .pick-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); margin: 0 0 8px; }
+.side .pick { min-width: 0; padding-right: 8px; }
+.side .pick .tool .eyebrow { color: var(--ink); }
+.side .pick select { width: 100%; max-width: none; }
+/* the option's name is the picker's own text on screen; it shows whole only in print, where the picker hides */
+.side .pick-name { display: none; font-size: 12px; color: var(--ink); font-weight: 600; }
+@media (max-width: 760px) {
+  /* a phone: the two pickers stack across the card's width, so each shows its run's date and folder */
+  .side .pick-row { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .side .pick-key { display: none; }
+  .side .pick { padding-right: 0; }
+  .side .side-head th[scope="row"], .side .side-head thead th:first-child { width: 92px; }
+  /* a long verdict wraps inside its pill rather than push past the card */
+  .side .side-head .pill { white-space: normal; max-width: 100%; overflow-wrap: normal; }
+}
+.tool-note { font-size: 12px; color: var(--muted); align-self: center; }
+.tool-note code { color: var(--ink); }
+
+.memo { display: flex; flex-direction: column; gap: 12px; }
+/* one width for the memo and the row above it (26 Nov 2026, the wide-screen critique: at 2000 px the ask and the answers
+   stopped at 920 px, FIG 01 stood in a 460 px column at the right, and 526 px of nothing lay between): the memo is as
+   wide as the pane up to --memo-max, centred for the manager and the operator, beside the rail for the architect */
+.memo, .memo-tools { width: 100%; max-width: var(--memo-max); margin-inline: auto; }
+[data-mode="architect"] .memo, [data-mode="architect"] .memo-tools { margin-inline: 0 auto; }
+/* a memo lands: the page fades in at once, and the three answers follow one another, 60ms apart, as the list they are */
+.memo.landed { animation: land 150ms ease-out; }
+.memo.landed .answers > .answer { animation: land-answer .32s cubic-bezier(.16, 1, .3, 1) both; }
+.memo.landed .answers > .answer:nth-child(2) { animation-delay: .06s; }
+.memo.landed .answers > .answer:nth-child(3) { animation-delay: .12s; }
+.memo.landed .answers > .answer:nth-child(4) { animation-delay: .18s; }
+@keyframes land { from { opacity: 0; } to { opacity: 1; } }
+@keyframes land-answer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .memo.landed { animation: none; } .memo.landed .answers > .answer { animation: land .2s ease-out both; animation-delay: 0s; } }
+
+.memo-head { padding: 12px 14px 12px; }
+.memo-head > .eyebrow { display: none; }
+.memo-head h1 { font-size: 30px; font-weight: 300; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; margin: 0 0 12px; }
+/* the memo's own title block: keys over values, a stamp at the end */
+.memo-meta { display: flex; align-items: stretch; flex-wrap: wrap; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); background: var(--panel); margin: 0 0 10px; }
+.memo-meta > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 6px 12px 6px 0; border-right: 1px solid var(--line); margin-right: 12px; min-width: 0; flex: 1 1 140px; font-size: 12.5px; }
+.memo-meta > div:last-child { border-right: 0; margin-right: 0; }
+.memo-meta b { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.memo-meta .cont { color: var(--muted); }
+/* who issued the memo, to whom, when (26 Nov 2026) */
+.memo-meta .issued-by { display: block; font-size: 12px; margin-top: 2px; }
+/* the next run's rules date beside the memo's own (26 Nov 2026); the reader runs nothing */
+.memo-meta .next-asof { display: block; font-size: 12px; }
+.memo-meta .next-asof:empty, [data-mode="reader"] .memo-meta .next-asof { display: none; }
+@media print { .memo-meta .next-asof { display: none; } }
+/* the revision is a value, not a key: "Draft 14:03" in its own case (24 Nov 2026) */
+.memo-meta b.rev-no { font-size: 12.5px; color: var(--ink); letter-spacing: 0; text-transform: none; }
+.memo-meta code { font: 600 11.5px/1.3 var(--mono); }
+.memo-head .quiet { color: var(--muted); margin: 0; max-width: 58ch; font-size: 12.5px; }
+/* the option in figures, a second row under the title block's keys (16 Nov 2026) */
+.memo-figures { display: flex; flex-wrap: wrap; gap: 4px 0; margin: -4px 0 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.memo-figures > div { display: flex; flex-direction: column; gap: 1px; padding: 0 12px 0 0; margin-right: 12px; border-right: 1px solid var(--line); min-width: 0; flex: 1 1 120px; font-size: 13px; }
+.memo-figures > div:last-child { border-right: 0; margin-right: 0; }
+.memo-figures b { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.memo-figures .cont { color: var(--muted); font-size: 12px; }
+
+/* a revision, the drafting way: a delta with its letter beside what changed, and a revision row in the title block */
+.rev { display: inline-block; width: 16px; height: 14px; vertical-align: -2px; color: var(--ink); flex: 0 0 auto; }
+.rev path { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.rev text { fill: currentColor; font: 600 7.5px var(--sans); }
+.memo-meta .rev-cell span { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* the comparison's result under the run it names, with the jump to the card that shows it (24 Nov 2026) */
+.memo-meta .cmp-cell .cmp-result, .memo-meta .rev-cell .cmp-result { display: block; flex-basis: 100%; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--ink); }
+.memo a.jump { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 2px; white-space: nowrap; }
+.memo a.jump:hover { text-decoration-thickness: 2px; }
+/* the sheet index: one line of the memo's parts, as a drawing set lists its sheets */
+.memo-index { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 10px 0 8px; padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; }
+.memo-index .mi-key { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.memo-index ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; counter-reset: sheet; }
+.memo-index li { counter-increment: sheet; }
+.memo-index li::before { content: counter(sheet, decimal-leading-zero) " "; font: 500 11px/1 var(--mono); color: var(--muted); }
+.memo-index:empty { display: none; }
+/* the sheet index is the Reader's, who reads the long page; the other layouts move through the memo by its tabs, and
+   read the disclaimer at the foot of the answers (26 Nov 2026) */
+html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head-disclaimer, [data-mode="reader"] .panel-disclaimer { display: none; }
+.panel-disclaimer { margin: 4px 2px 0; font-size: 12px; color: var(--muted); max-width: 72ch; }
+/* a jump lands its target below the sticky bars and the tab strip */
+.memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--bars-h) + var(--tabs-h) + 8px); }
+[data-mode="reader"] { --tabs-h: 0px; }
+@media (max-width: 760px) { .memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--tabs-h) + 8px); } }
+
+/* ------------------------------------------------------------------ the memo's tabs (26 Nov 2026, memo/tabs.js)
+   Manager, Architect and Operator read one part at a time under a strip that sticks under the bars; it reads as a
+   sheet index (a mono number, the part's name, the selected one underlined in ink as the title block is ruled), not as
+   a segmented switch. The Reader has no strip: every panel shows, in the paper's order. */
+.memo-tabs { position: sticky; top: var(--bars-h); z-index: 4; display: flex; align-items: stretch; gap: 0 22px; margin: 0; padding: 0 2px;
+  background: var(--page); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.memo-tabs::-webkit-scrollbar { display: none; }
+.memo-tabs[hidden] { display: none; }
+.memo-tab { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 -1px; padding: 0 1px;
+  background: none; border: 0; border-bottom: 2px solid transparent; font: 500 13px/1 var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: color var(--t-fast), border-color var(--t-fast); }
+.memo-tab .mt-n { font: 500 11px/1 var(--mono); color: var(--muted); }
+.memo-tab:hover { color: var(--ink); }
+.memo-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.memo-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 3px; }
+@media (pointer: coarse) { .memo-tab { min-height: 44px; } }
+@media (max-width: 760px) { .memo-tabs { top: 0; } }
+@media (prefers-reduced-motion: reduce) { .memo-tab { transition: none; } }
+/* the panels: one shows at a time; the others are hidden="until-found" (find in page still reaches them, and a match
+   selects the tab) or plain hidden where the browser lacks it */
+.memo-panels { display: block; min-width: 0; }
+.memo-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.memo-panel[hidden]:not([hidden="until-found"]) { display: none; }
+.memo-panel:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+.memo-panel.panel-in { animation: land 150ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .memo-panel.panel-in { animation: none; } }
+
+/* Answers: the ask beside the four answers where the tab is wide enough for both at a reading width, the summary
+   sticking beside what it summarises on a tall window; one column, the ask first, under 1100 px. The answers stay one
+   column (no newspaper columns: answer 3 began at the foot of the first) */
+#panel-answers { container: answers / inline-size; }
+.answers-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.memo-ask { container: ask / inline-size; }
+@container answers (max-width: 1099.98px) { .answers-grid > .answers, .answers-grid > .memo-ask { max-width: 920px; } }
+@container answers (min-width: 1100px) {
+  .answers-grid { grid-template-columns: minmax(680px, 880px) minmax(380px, 1fr); }
+  .answers-grid > .answers { grid-column: 1; grid-row: 1; }
+  .answers-grid > .memo-ask { grid-column: 2; grid-row: 1; }
+}
+/* sticky at every window height, scrolling in itself where it is taller than the window (a review the same evening:
+   on a 768 px window the ask's column stood empty beside answers 2 to 4 for 2,732 px) */
+@container answers (min-width: 1100px) {
+  .answers-grid > .memo-ask { position: sticky; top: calc(var(--bars-h) + var(--tabs-h) + 12px); max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+}
+/* a narrow ask reads key over value */
+@container ask (max-width: 520px) { .memo-ask .ask-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* the answers' own column; its width comes from the grid above */
+.answers { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.answer { --tone: var(--muted); --wash: var(--panel); --wash-text: var(--muted); background: var(--wash); padding: 12px 14px; }
+.answer[data-verdict="pass"] { --tone: var(--s-pass-text); --wash: var(--s-pass-wash); }
+.answer[data-verdict="conditional"] { --tone: var(--s-conditional-text); --wash: var(--s-conditional-wash); }
+.answer[data-verdict="fail"] { --tone: var(--s-fail-text); --wash: var(--s-fail-wash); }
+.answer[data-verdict="uncertain"] { --tone: var(--s-uncertain-text); --wash: var(--s-uncertain-wash); }
+/* a count of open items is not a verdict: the card is plain, each row wears its own status (15 Nov 2026) */
+/* (17 Nov 2026: the wash was var(--paper, #fff), a token the tool never defines, so at night the card stayed white
+   under light text, 1.2:1) */
+.answer[data-verdict="plain"] { --tone: var(--ink); --wash: var(--panel); }
+.answer .who { font-size: 12.5px; }
+/* the note that came with a run handed to this reader */
+/* pending, so amber: a hairline and a faint wash all round, not a side stripe (16 Nov 2026) */
+.issue-note { padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 9%, var(--panel)); font-size: 13px; }
+/* a warning in the guide or on the stage: amber words, no wash */
+.warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 4px; background: var(--s-uncertain-wash); color: var(--s-uncertain-text); font-size: 12.5px; line-height: 1.45; }
+.warn-text { color: var(--s-uncertain-text); }
+.corner-q { margin: 8px 0 4px; }
+/* side by side: the building and the money, and the two sections */
+.side-money td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.side-money th[scope="row"] { font-weight: 500; }
+.side-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+.side-figs figure { margin: 0; }
+.side-figs figcaption { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
+/* the plans and the stacking show in every layout, stamped as a first layout until the architect marks the memo
+   issued back to the manager (24 Nov 2026; before, they were hidden from the manager and the reader until then) */
+/* on the drawing's white paper in either theme, so in the drawing's own amber text tone (the page's status amber is
+   light at night: 1.9:1 on the paper) */
+.layout-stamp { display: inline-block; padding: 1px 8px; border: 1px dashed currentColor; border-radius: 2px; font: 500 11px/1.5 var(--sans); color: var(--c-bench-text); white-space: nowrap; }
+.memo[data-issued-manager="1"] .layout-stamp { display: none; }
+/* the inline Save as… field under a card, and the band over a memo whose inputs changed */
+.save-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.save-inline .field { flex: 1 1 180px; margin: 0; }
+.save-inline .help { flex-basis: 100%; }
+.stale-band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 11%, var(--panel)); font-size: 13px; }
+.stage-head .resume { margin-bottom: 8px; }
+/* the pickers and the view switch wait until there is a run to open or compare */
+[data-mode="manager"] .memo-pane.no-run .memo-tools { display: none; }
+#run-btn[aria-disabled="true"] { opacity: 0.45; }
+/* the suggestion in four groups: two open, two folded unless a figure there is the manager's own */
+.sg-group { margin: 10px 0 0; }
+.sg-head { margin: 0 0 4px; padding: 6px 0 4px; font: 600 12px/1.3 var(--sans); letter-spacing: 0.02em; border-top: 1px solid var(--line); }
+details.sg-group > summary.sg-head { cursor: pointer; list-style: none; }
+details.sg-group > summary.sg-head::before { content: "▸ "; color: var(--muted); }
+details.sg-group[open] > summary.sg-head::before { content: "▾ "; }
+.answer > .eyebrow { display: none; }
+/* an answer's heading is the site's key: a mono "01", then the question in small tracked caps; the verdict is the
+   loud line, set light and large the way the site sets its headlines */
+.answer h2 { font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+.answer h2 .badge { width: auto; height: auto; border-radius: 0; background: transparent; color: var(--muted); font: 500 11px/1 var(--mono); letter-spacing: .08em; flex: 0 0 auto; border: 0; }
+.answer h2 .badge::before { content: "0"; }
+/* a two-sentence verdict breaks between its sentences, not inside the second (17 Nov 2026: at 30ch "Six open items. Each
+   / names who resolves it.") */
+.verdict { font-size: 24px; line-height: 1.22; font-weight: 400; margin: 0 0 12px; letter-spacing: -.02em; max-width: 44ch; text-wrap: balance; }
+.verdict em { font-style: normal; color: var(--tone); }
+.verdict.quiet { font-size: 13px; color: var(--muted); font-weight: 400; }
+.finding { margin: 0 0 8px; font-size: 13px; }
+.finding .lead { color: var(--ink); }
+.finding .cont { color: var(--muted); }
+.finding-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.finding-list li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.finding-list .title { font-weight: 600; }
+.path { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.answer[data-verdict] table.plain th, .answer[data-verdict] table.plain td { border-color: color-mix(in srgb, var(--tone) 18%, var(--wash)); }
+/* the fourth answer: four figures as a key-value list, then every line and its source, folded */
+.pf-four { margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; }
+.pf-four > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-four dt { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.pf-four dd { margin: 0; font-size: 13px; display: flex; flex-direction: column; gap: 1px; }
+.pf-four dd b { font-size: 18px; font-weight: 400; letter-spacing: -.01em; line-height: 1.2; }
+.pf-four dd .cont { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.pf-lines { font-size: 12px; }
+.pf-lines summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 4px 0; }
+.pf-lines table.plain { margin-top: 6px; }
+.pf-lines td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the operating page (23 Nov 2026): what is left and the subsidy needed carry the weight; the lines above them are plain */
+.op-table th[scope="row"] { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
+.op-table th.num { text-align: right; }
+/* the operating page by part of a mixed building (26 Nov 2026) */
+.op-parts-h { margin: 14px 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.op-parts { min-width: 640px; }
+.op-parts th[scope="row"] { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; white-space: nowrap; }
+.op-parts th.num, .op-parts td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.op-parts td.op-net { font-weight: 600; color: var(--ink); }
+.ask-decided { margin: 0; padding: 0 0 0 1.1em; display: grid; gap: 3px; }
+.op-table tr.op-result th, .op-table tr.op-result td.num, .op-table tr.op-ask th, .op-table tr.op-ask td.num { font-weight: 600; color: var(--ink); }
+.op-table tr.op-result td, .op-table tr.op-result th { border-top: 1px solid var(--line-strong, var(--line)); }
+.ops-confirm label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.pf-lines code { font: 11px var(--mono); overflow-wrap: anywhere; }
+.pf-lines .ph-tag, .prop-row .conf { font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--s-uncertain-text); white-space: nowrap; }
+.pf-lines p.cont { color: var(--muted); font-size: 11.5px; margin: 8px 0 0; max-width: 70ch; }
+.money-next { max-width: 70ch; }
+/* the architect's money (17 Nov 2026): the verdict, then the pro-forma behind one line that carries its three figures;
+   the line reads Show or Fold, and the figures leave it once the pro-forma is open beneath */
+.money-more { border-top: 1px solid color-mix(in srgb, var(--tone) 18%, var(--wash)); }
+.money-more > summary { cursor: pointer; padding: 9px 0 1px; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+.money-more > summary .mm-act { font-weight: 500; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; transition: text-decoration-color var(--t-fast); }
+.money-more > summary:hover .mm-act { text-decoration-color: currentColor; }
+.money-more > summary .cont { color: var(--muted); }
+.money-more:not([open]) .mm-open, .money-more[open] .mm-closed { display: none; }
+.money-more[open] > summary { margin-bottom: 10px; }
+@media (pointer: coarse) { .money-more > summary { padding: 13px 0 9px; } }
+
+/* a status: a coloured mark with a glyph before the word, on a pill */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; background: var(--s-na-wash); color: var(--s-na-text); }
+.pill::before { content: "–"; display: inline-flex; width: 14px; height: 14px; border-radius: 50%; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 700; line-height: 1; color: var(--on-signal); background: var(--s-na); }
+.pill-pass { background: var(--s-pass-wash); color: var(--s-pass-text); } .pill-pass::before { content: "✓"; background: var(--s-pass); }
+.pill-conditional { background: var(--s-conditional-wash); color: var(--s-conditional-text); } .pill-conditional::before { content: "!"; background: var(--s-conditional); color: var(--on-warn); }
+.pill-fail { background: var(--s-fail-wash); color: var(--s-fail-text); } .pill-fail::before { content: "✗"; background: var(--s-fail); }
+.pill-uncertain { background: var(--s-uncertain-wash); color: var(--s-uncertain-text); border: 1px dashed var(--amber); padding-top: 1px; padding-bottom: 1px; } .pill-uncertain::before { content: "?"; background: var(--s-uncertain); color: var(--amber-ink); }
+.pill-not_applicable { background: var(--s-na-wash); color: var(--s-na-text); }
+.pill-info { background: var(--s-info-wash); color: var(--s-info-text); } .pill-info::before { content: "i"; background: var(--s-info); font-family: var(--mono); }
+
+table.plain { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.plain th { text-align: left; font-weight: 600; color: var(--muted); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+table.plain td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.plain tr:last-child td { border-bottom: 0; }
+table.plain td.status { white-space: nowrap; }
+.who { color: var(--muted); }
+
+.section { padding: 12px 14px; }
+.section h2 { font-size: 14px; margin: 0 0 8px; }
+.section > .intro { color: var(--muted); margin-bottom: 6px; }
+.ledger .tools { display: flex; justify-content: flex-end; margin: -2px 0 4px; }
+.section p { margin: 0 0 8px; }
+.section ul { margin: 0; padding-left: 18px; }
+.section li { margin: 3px 0; }
+
+.ledger details.layer { border-top: 1px solid var(--line); }
+.ledger details.layer:first-of-type { border-top: 0; }
+.ledger details.layer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 4px; margin: 0 -4px; border-radius: 4px; font-weight: 600; user-select: none; transition: background-color .12s ease-out; }
+.ledger details.layer > summary:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ledger details.layer > summary::-webkit-details-marker { display: none; }
+.ledger details.layer > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: 0 0 auto; transition: transform .15s; }
+.ledger details.layer[open] > summary::after { transform: rotate(45deg); }
+.ledger summary .layer { font-size: 13px; }
+.ledger summary .layer-title { color: var(--muted); font-weight: 400; font-size: 12px; }
+.ledger summary .counts { display: flex; gap: 4px; flex-wrap: wrap; margin-right: 14px; }
+.ledger table.plain { font-size: 11.5px; margin: 4px 0 10px; table-layout: fixed; }
+.ledger col.c-rule { width: 22%; } .ledger col.c-status { width: 112px; } .ledger col.c-finding { width: 38%; } .ledger col.c-nums { width: 20%; } .ledger col.c-src { width: 20%; }
+.ledger td { overflow-wrap: anywhere; }
+.ledger .rule-title { font-weight: 600; }
+.ledger .rule-title .rev { margin-left: 4px; }
+.ledger .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
+.ledger .nums { color: var(--muted); font: 11px/1.5 var(--mono); }
+.ledger td.src a { font-size: 11.5px; }
+@media (max-width: 1365px) { .ledger col.c-finding { width: 34%; } .ledger col.c-nums { width: 16%; } .ledger col.c-src { width: 20%; } }
+/* on a phone each rule is a block of its own, its parts keyed (24 Nov 2026: five fixed columns in 320 px made rows up
+   to 3,693 px tall, and one source link broke over 35 lines) */
+@media (max-width: 760px) {
+  .ledger table.plain, .ledger table.plain > tbody, .ledger table.plain > tbody > tr, .ledger table.plain > tbody > tr > td { display: block; width: auto; }
+  .ledger table.plain > colgroup, .ledger table.plain > thead { display: none; }
+  .ledger table.plain > tbody > tr:not(.na-row) { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ledger table.plain > tbody > tr > td { border: 0; padding: 2px 0; }
+  .ledger table.plain > tbody > tr > td[data-k]::before { content: attr(data-k); display: block; margin-top: 4px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ledger table.plain > tbody > tr > td.status { padding: 4px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ledger details.layer > summary::after, .ledger details.layer > summary { transition: none; } }
+
+.sources li { font-size: 12.5px; }
+.sources .verify { color: var(--muted); font-style: italic; }
+.stampbox .hash { font: 11px var(--mono); color: var(--muted); word-break: break-all; }
+.stampbox li { font-size: 12px; }
+
+/* ------------------------------------------------------------------ figures: drawings on white paper, in the Drawings tab */
+/* (26 Nov 2026) the 460 px column beside the answers at 1600 px is gone with the tabs: the drawings have their own tab
+   at the memo's full width, in rows (a review the same evening: CSS columns left 227 to 582 px holes and drew the
+   engine's sheets under their own width, their 9 px labels at 6.9 px). FIG 01 and FIG 02, which set their own labels
+   at 11.5 px for any width, pair from a 1240 px tab; the engine's sheets are drawn at their own size (640 to about
+   1,000 px, by run), so each takes a row, centred on its sheet, and is never shrunk while the tab holds it. The area
+   schedule follows at full width. */
+#panel-drawings { container: drawings / inline-size; }
+.figures { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.figure.sheet .sheet-body svg { margin-inline: auto; }
+@container drawings (min-width: 1240px) {
+  .figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .figures > .figure.sheet, .figures > :not(.figure) { grid-column: 1 / -1; }
+}
+.memo-compare, .memo-clauses { min-width: 0; }
+/* Inputs and sources: the sources beside the inputs and the fingerprint where the tab is wide (a review the same
+   evening: at 2000 px the text stopped at 72ch in 1,530 px cards) */
+#panel-inputs { container: inputs / inline-size; }
+.inputs-grid { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@container inputs (min-width: 1240px) {
+  .inputs-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); align-items: start; }
+  .inputs-grid > .sources { grid-column: 1; grid-row: 1 / span 2; }
+  .inputs-grid > .inputs-used { grid-column: 2; grid-row: 1; }
+  .inputs-grid > .stampbox { grid-column: 2; grid-row: 2; }
+}
+[data-mode="reader"] .inputs-grid { display: contents; }
+/* Side by side keeps A and B within reach of each other: its pickers, tables and drawing take a 1,120 px measure,
+   the same for each so the columns stay aligned (at 2000 px they were 675 px apart in a 1,500 px table) */
+#side-by-side > * { max-width: 1120px; }
+/* the Comparison tab is the comparison: its fold's line repeats the tab, so it shows only on the Reader's long page */
+html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { display: none; }
+/* a drawing's card is white paper in both themes, and the words on it take the paper's own ink (17 Nov 2026: at night
+   the sheet titles, notes and the exits fold stayed night ink on white, 1.2:1) */
+.figure { padding: 10px 12px 10px; background: var(--c-paper); margin: 0; color: var(--c-drawink); color-scheme: light;
+  --ink: var(--c-drawink); --muted: var(--c-drawmuted); --line: #e1e5ea; --field: #ffffff; --group: #e9eef4; --panel: var(--c-paper); --blue: var(--b-signal-deep); }
+.figure .eyebrow { color: var(--c-drawmuted); margin-bottom: 6px; }
+.figure svg { display: block; width: 100%; height: auto; }
+/* a drawing is as tall as it needs to be on a screen and no taller; its labels are set at a fixed size (app.js) */
+.figure .fig-body svg, .figure .fig-section svg { max-height: 440px; }
+.figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.figure figcaption { font-size: 12px; color: var(--c-drawmuted); margin-top: 8px; line-height: 1.45; max-width: 60ch; }
+.figure figcaption b { color: var(--c-drawink); font-weight: 600; }
+.figure .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11.5px; color: var(--c-drawmuted); }
+.figure .legend i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; border: 1px solid transparent; }
+.fig-proposed { background: var(--c-envelope); opacity: .55; }
+.fig-outright { background: color-mix(in srgb, var(--c-lane) 45%, var(--c-paper)); border: 1.5px dashed var(--c-street) !important; }
+.fig-bench { background: none; border: 0 !important; border-top: 2px dashed var(--c-bench) !important; height: 0 !important; }
+.fig-env { background: none; border: 1px dashed var(--c-env) !important; }
+/* the outright height limit in FIG 02, a dash-dot line of its own apart from the outright mass (20 Nov 2026) */
+.fig-limit { border: 0 !important; height: 1.5px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 7px, transparent 7px 9px, var(--c-drawink) 9px 10.5px, transparent 10.5px 12.5px); }
+.fig-tree { background: var(--c-tree); opacity: .55; border-radius: 50%; width: 10px !important; height: 10px !important; }
+.fig-context { background: var(--c-half-road); border-color: var(--c-half-line) !important; }
+.fig-building { background: var(--c-half-building); border-color: var(--c-half-line) !important; }
+.figure .note { font-size: 12px; color: var(--c-drawnote); margin: 8px 0 0; }
+/* a figure's head: the label and, for the plan, the Plan | 3D segmented control */
+.fig-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-bottom: 6px; }
+.fig-head .eyebrow { margin: 0; }
+/* the architect's sheets: the engine's SVGs at the card's width, a Plan | Axon tab on the plans, the rules under them */
+/* a sheet is drawn at a fixed size (640 px wide, 12 px type) and keeps it: stretched to a wide card its titles became
+   headlines (16 Nov 2026); it only ever shrinks to fit a narrow column */
+.figure.sheet .sheet-body svg { display: block; width: auto; max-width: 100%; height: auto; }
+.figure.sheet .sheet-body[hidden] { display: none; }
+.sheet-rules { margin-top: 8px; font-size: 12px; }
+.egress { margin-top: 8px; font-size: 12px; }
+.egress summary { cursor: pointer; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.egress .finding-list { margin-top: 6px; }
+.egress .help { margin: 6px 0 0; }
+.unverified { display: inline-block; font: 600 11px/1 var(--mono); color: var(--s-uncertain-text); background: var(--s-uncertain-wash); border-radius: 3px; padding: 2px 5px; margin-left: 5px; vertical-align: middle; letter-spacing: .04em; text-transform: uppercase; cursor: help; }
+.sheet-rules .cont { color: var(--c-drawmuted); }
+.fig-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
+/* the block editor is the architect's tool: the manager and the reader see the sheets without it */
+[data-mode="manager"] #edit-blocks, [data-mode="manager"] #sheet-editor, [data-mode="manager"] .bnd-tools { display: none !important; }
+/* the architect's placement of the mass and choice of the front, a fold under FIG 01's head */
+.mass-tools { font-size: 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; background: var(--field); }
+.mass-tools summary { cursor: pointer; }
+.mass-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.mass-row .field.inline { display: inline-flex; align-items: center; gap: 6px; }
+.mass-row .field.inline .label { font-size: 11px; }
+.mass-row input[type=number] { width: 64px; border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.mass-row select { max-width: 220px; border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.mass-row .help { flex-basis: 100%; }
+.mass-anchor { display: grid; grid-template-columns: repeat(3, 18px); grid-auto-rows: 14px; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+.mass-anchor .segbtn { padding: 0; min-height: 0; border-radius: 2px; background: var(--c-half-building); border: 1px solid var(--c-half-line); }
+.mass-anchor .segbtn[aria-pressed="true"] { background: var(--c-envelope); border-color: var(--c-envelope-line); }
+[data-mode="manager"] .mass-tools, [data-mode="reader"] .mass-tools { display: none !important; }
+/* the boundary editor on FIG 01: handles on the lot line, the tools beside the Plan | 3D control */
+.bnd-tools .bnd-note { font-size: 11.5px; }
+.bnd .bnd-v, .bnd .bnd-mid { cursor: grab; }
+.bnd .bnd-v.sel { cursor: grabbing; }
+.fig-body svg:focus-visible { outline: 2px solid var(--b-signal-night, #2a6fb8); outline-offset: 2px; }
+/* the block editor: a toolbar, the plate as a canvas, what the engine says under it */
+.sheet-editor { display: flex; flex-direction: column; gap: 8px; }
+.sheet-editor[hidden] { display: none; }
+.ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; }
+.ed-bar .field.inline, .ed-selbar .field.inline { display: inline-flex; align-items: center; gap: 6px; }
+.ed-bar .label, .ed-selbar .label { font-size: 11px; color: var(--muted); }
+.ed-bar select, .ed-selbar select, .ed-bar input[type=number] { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.ed-bar input[type=number] { width: 62px; }
+.ed-grid { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ed-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.ed-floors .segbtn small { margin-left: 5px; font-size: 10px; font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
+/* the program beside the plate (above it on a narrow column): what is placed and what is left, every row a block to drag */
+.ed-main { display: flex; flex-direction: column; gap: 10px; }
+.ed-wide .ed-main { flex-direction: row; align-items: flex-start; }
+.ed-program { flex: none; border: 1px solid var(--line); border-radius: 6px; background: var(--field); padding: 8px; font-size: 12px; }
+.ed-wide .ed-program { width: 260px; position: sticky; top: calc(var(--bars-h, 88px) + 8px); }
+.ed-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ed-prog-head { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 6px; }
+.ed-left { font-size: 13px; color: var(--ink); }
+.ed-left.short b { color: var(--s-uncertain-text); font-size: 15px; }
+.ed-left.done b { color: var(--s-pass-text); }
+.ed-prog-sub { font-size: 11px; color: var(--muted); padding: 8px 2px 4px; }
+.ed-prog-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ed-wide .ed-prog-list { flex-direction: column; }
+.ed-prog { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 2px 8px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); cursor: grab; touch-action: none; user-select: none; transition: border-color .12s ease-out, background-color .12s ease-out; }
+.ed-prog:hover { border-color: var(--blue); }
+.ed-prog:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.ed-prog.dragging { cursor: grabbing; border-color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, var(--panel)); }
+.ed-prog .sw { width: 14px; height: 14px; border-radius: 2px; border: 1px solid #5f6672; }
+.ed-prog .nm { display: flex; flex-direction: column; min-width: 0; font-weight: 500; color: var(--ink); }
+.ed-prog .nm small { font-weight: 400; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-prog .ct { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11.5px; }
+.ed-prog.short .ct b { color: var(--s-uncertain-text); font-size: 13px; }
+.ed-prog.over .ct b { color: var(--s-fail-text); }
+.ed-prog.done .ct { color: var(--s-pass-text); }
+.ed-prog .bar { grid-column: 2 / 4; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ed-prog .bar i { display: block; height: 100%; background: var(--blue); }
+.ed-prog.done .bar i { background: var(--ok); }
+.ed-prog.over .bar i { background: var(--red); }
+.ed-dragging, .ed-dragging * { cursor: grabbing !important; }
+.ed-newprog { margin-top: 8px; font-size: 12px; }
+.ed-newprog summary { cursor: pointer; color: var(--muted); padding: 2px; }
+.ed-newprog[open] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ed-newprog[open] summary { flex-basis: 100%; }
+.ed-newprog input { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.ed-newprog input[type=text] { flex: 1; min-width: 90px; }
+.ed-newprog input[type=number] { width: 64px; }
+/* the line over the plate: what is selected; a fixed height, so selecting does not move the plate */
+.ed-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 30px; font-size: 12px; }
+/* the floor picker on Plans by program: every floor a button, wrapping on a tall building */
+.seg.plans-floors, .seg.ed-floors { flex-wrap: wrap; }
+.plans-floors { margin-bottom: 8px; }
+.plans-floor-head { font-size: 14px; margin-bottom: 2px; }
+.plans-floor svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
+.ed-plate { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ed-plate input[type=number] { width: 58px; }
+.ed-canvas .ed-plate-w { cursor: ew-resize; }
+.ed-canvas .ed-plate-d { cursor: ns-resize; }
+.ed-canvas .ed-plate-handle:hover { fill: #245f9c; }
+.ed-selbar input { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.ed-selbar .ed-name { width: 150px; }
+.ed-selbar .ed-size input { width: 58px; }
+.ed-step { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; background: var(--field); }
+.ed-step summary { cursor: pointer; }
+.ed-step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.ed-step-row .field.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+.ed-step-row .label { font-size: 11px; color: var(--muted); }
+.ed-step-row input, .ed-step-row select { width: auto; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.ed-step-row input { width: 58px; }
+.ed-step-row .help { flex-basis: 100%; }
+.ed-variants { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12px; }
+.ed-var-table { width: 100%; }
+.ed-var-table th, .ed-var-table td { text-align: left; padding: 3px 8px 3px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ed-var-table tr.now th, .ed-var-table tr.now td { border-top: 1px solid var(--line); color: var(--muted); }
+.ed-step-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+/* FIG 01's two switches (shadows, program) and the program's key under the drawing */
+.fig-toggle[aria-pressed="true"] { background: var(--c-drawink); color: var(--c-paper); border-color: var(--c-drawink); }
+.fig-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+.fig-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.fig-legend i { width: 11px; height: 11px; border: 1px solid #5f6672; border-radius: 2px; }
+/* the block editor's chrome, after a second architects' run (25 Nov 2026): groups that fold, a message line over the
+   plate, a program panel that scrolls by itself, the way in from the title block */
+[data-mode="manager"] #open-editor-btn, [data-mode="reader"] #open-editor-btn, [data-mode="operator"] #open-editor-btn { display: none !important; }
+.ed-group { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; background: var(--field); }
+.ed-group > summary { cursor: pointer; }
+.ed-group[open] > summary { margin-bottom: 8px; }
+.ed-msg { font-size: 12.5px; padding: 6px 10px; border-radius: 4px; background: var(--group); color: var(--ink); }
+.ed-msg[data-tone="busy"] { background: var(--s-uncertain-wash, #fdf3d7); }
+.ed-msg[data-tone="ok"] { background: var(--s-pass-wash, #e3f3e8); }
+.ed-flag { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--red); vertical-align: middle; }
+.ed-more { font-size: 12px; }
+.ed-more > summary { cursor: pointer; color: var(--muted); }
+.ed-more[open] { display: flex; flex-direction: column; gap: 4px; }
+.ed-wide .ed-program { max-height: calc(100vh - var(--bars-h, 88px) - 24px); overflow-y: auto; }
+.ed-step-row .field.inline input[type=number] { width: 60px; flex: none; }
+.ed-step-row .field.inline select { width: auto; flex: none; }
+.ed-step-row .field.inline { flex: none; width: auto; }.ed-selbar { min-height: 66px; align-content: flex-start; }
+.ed-canvas .ed-plate-m { cursor: move; }
+.ed-selbar .ed-kind { font-weight: 600; }
+.ed-bar select, .ed-selbar select { width: auto; flex: none; }
+.ed-selbar .field.inline { flex-direction: row; }
+.ed-levels { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ed-acc { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.ed-canvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--line); background: var(--c-paper); user-select: none; }
+.ed-canvas .ed-zone { cursor: grab; }
+.ed-canvas.dragging .ed-zone { cursor: grabbing; }
+.ed-canvas .ed-zone:focus { outline: none; }
+.ed-canvas .ed-zone.clash > rect:first-child { stroke: #c81e1e; stroke-width: 1.6; stroke-dasharray: 5 3; }
+.ed-canvas .ed-zone.sel > rect:first-child { stroke: #245f9c; stroke-width: 2; stroke-dasharray: none; }
+.ed-canvas .ed-zone.sel.clash > rect:first-child { stroke: #c81e1e; }
+.ed-canvas .ed-zone:focus-visible > rect:first-child { stroke-width: 2.6; }
+.ed-canvas .ed-handle { display: none; }
+.ed-canvas .ed-zone.sel .ed-handle { display: block; }
+/* (20 Nov 2026) the selected block's ring and handles stand over every block (editors/blocks.js, selOverlay): a 2 px
+   signal ring on a white halo, clear on any block's tone; a block reached by Tab is selected, so the ring is the focus
+   ring too, and the keyboard's focus adds an outline where the browser draws one on SVG */
+.ed-canvas .ed-selover .ed-handle { display: block; }
+.ed-canvas .ed-ring-halo { stroke: var(--c-paper); stroke-width: 4; }
+.ed-canvas .ed-ring { stroke: var(--c-envelope-line); stroke-width: 2; }
+.ed-canvas .ed-zone.clash.sel ~ .ed-selover .ed-ring { stroke: var(--c-env); }
+.ed-canvas .ed-zone:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 3px; }
+/* the editor is white paper (it sits in the plans' figure): the status words, marks and washes take their light
+   values there in both themes (the White Paper Rule; at night "placed" was #6FCB8D on white, 1.98:1) */
+.sheet-editor {
+  --amber: var(--b-amber); --ok: #2f7d4a; --red: #c81e1e; --blue: var(--b-signal-deep);
+  --s-pass: #2f7d4a; --s-pass-text: var(--lt-pass-text); --s-pass-wash: var(--lt-pass-wash);
+  --s-conditional: #d9a520; --s-conditional-text: var(--lt-conditional-text); --s-conditional-wash: var(--lt-conditional-wash);
+  --s-fail: #c81e1e; --s-fail-text: var(--lt-fail-text); --s-fail-wash: var(--lt-fail-wash);
+  --s-uncertain: #c77d14; --s-uncertain-text: var(--lt-uncertain-text); --s-uncertain-wash: var(--lt-uncertain-wash);
+  --s-na: #8a93a0; --s-na-text: var(--lt-na-text); --s-na-wash: var(--lt-na-wash);
+  --s-info: #2a6fb8; --s-info-text: var(--lt-info-text); --s-info-wash: var(--lt-info-wash);
+  --st-pass: #2f7d4a; --st-pass-text: var(--lt-pass-text); --st-pass-wash: var(--lt-pass-wash);
+  --st-conditional: #d9a520; --st-conditional-text: var(--lt-conditional-text); --st-conditional-wash: var(--lt-conditional-wash);
+  --st-fail: #c81e1e; --st-fail-text: var(--lt-fail-text); --st-fail-wash: var(--lt-fail-wash);
+  --st-uncertain: #c77d14; --st-uncertain-text: var(--lt-uncertain-text); --st-uncertain-wash: var(--lt-uncertain-wash);
+  --st-na: #8a93a0; --st-na-text: var(--lt-na-text); --st-na-wash: var(--lt-na-wash);
+  --st-info: #2a6fb8; --st-info-text: var(--lt-info-text); --st-info-wash: var(--lt-info-wash);
+}
+.ed-canvas .ed-handle-w, .ed-canvas .ed-handle-l { cursor: ew-resize; }
+.ed-canvas .ed-handle-d { cursor: ns-resize; }
+.ed-status { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ed-status .finding-list { gap: 3px; }
+.seg { display: inline-flex; border: 1px solid var(--c-rule); border-radius: 4px; overflow: hidden; background: var(--c-paper); }
+.segbtn { border: 0; border-radius: 0; background: var(--c-paper); color: var(--c-drawmuted); font-size: 11.5px; font-weight: 500; padding: 3px 10px; min-height: 24px; cursor: pointer; transition: background-color .12s ease-out, color .12s ease-out; }
+.segbtn + .segbtn { border-left: 1px solid var(--c-rule); }
+.segbtn:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--c-drawink) 10%, var(--c-paper)); color: var(--c-drawink); }
+.segbtn[aria-pressed="true"] { background: var(--c-drawink); color: var(--c-paper); }
+/* the axonometric turns under a drag; vertical swipes still scroll the page on a touch screen */
+.fig3d svg { cursor: grab; touch-action: pan-y; user-select: none; }
+.fig3d svg:active { cursor: grabbing; }
+.fig3d svg:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.fig-hint { font-size: 11px; color: var(--c-drawmuted); margin-top: 6px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .figure { border-color: var(--line); } }
+:root[data-theme="dark"] .figure { border-color: var(--line); }
+/* the envelope drawing in answer 1 (20 Nov 2026, figures/envelope.js): white paper on the answer's wash, the section
+   in pixels down and percent across, the words under each mass in two columns; under 520 px the benchmark's label
+   drops its words */
+.env-fig { margin: 12px 0 4px; border: 1px solid var(--c-rule); border-radius: 4px; container-type: inline-size; max-width: 720px; }
+.env-fig svg { display: block; width: 100%; }
+.env-fig .env-short { display: none; }
+@container (max-width: 520px) { .env-fig .env-long { display: none; } .env-fig .env-short { display: inline; } }
+.env-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--c-drawmuted); }
+.env-col { padding-left: 4%; min-width: 0; }
+.env-head { color: var(--c-drawink); }
+.env-head b { font-weight: 600; }
+.env-head i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; vertical-align: middle; border: 1px solid transparent; }
+.env-num { color: var(--c-drawink); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.env-sub { margin-top: 2px; }
+
+/* what changed: a revision sheet under the title block, the comparison's answer before anything else */
+.changes h2 .rev { width: 18px; height: 16px; }
+.changes .stamps { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.changes .stamps code { color: var(--ink); font-weight: 600; }
+.changes .same { margin: 0 0 8px; font-weight: 500; }
+.changes .rule-title { font-weight: 600; }
+.changes .rule-id { display: block; margin-top: 1px; font: 11px var(--mono); color: var(--muted); }
+.changes table.plain td.ver { font-family: var(--mono); font-size: 11px; white-space: nowrap; color: var(--ink); }
+.changes table.plain td.ver .was { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.changes table.plain td.trans { white-space: nowrap; }
+/* a phone: each change reads as a short stacked entry, each value under its column's name */
+@media (max-width: 760px) {
+  .changes table.plain, .changes table.plain tbody, .changes table.plain tr, .changes table.plain td { display: block; width: auto; }
+  .changes table.plain thead { display: none; }
+  .changes table.plain tr { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .changes table.plain tr:last-child { border-bottom: 0; }
+  .changes table.plain td { border: 0; padding: 2px 0; white-space: normal; }
+  .changes table.plain td::before { content: attr(data-label); display: block; font: 600 11px/1.4 var(--sans); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+}
+
+/* ------------------------------------------------------------------ export */
+.export { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-panel); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+/* the PDF leads the export bar: it is the one the board gets */
+#export-actions #pdf-btn { background: var(--ink); color: var(--panel); }
+#export-actions #pdf-btn:hover:not([disabled]) { background: color-mix(in srgb, var(--ink) 76%, var(--panel)); color: var(--panel); }
+/* the inputs the memo read: notes can run long, so the list keeps a reading measure */
+.inputs-used li { max-width: 80ch; }
+.export h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.export .export-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); max-width: 68ch; }
+.action-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* the three file formats fold behind one word; the bar shows the four actions a reader decides between */
+.more-formats { flex: 0 0 auto; }
+.more-formats[open] { flex-basis: 100%; }
+.more-formats > summary { list-style: none; cursor: pointer; display: inline-flex; }
+.more-formats > summary::-webkit-details-marker { display: none; }
+.more-formats[open] > summary { background: var(--field); }
+.more-formats > .action-bar { padding-top: 6px; }
+.more-formats > .formats-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); max-width: 72ch; }
+/* the saved option's figures at 02, and the board memo's decision prompt (26 Nov 2026) */
+.saved-figures .fin-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
+.saved-figures .sf-row input { width: 100%; }
+.board-form { max-width: 560px; }
+.answer .verdict-words { margin: -6px 0 10px; }
+.export-panel { margin-top: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+/* (20 Nov 2026) what Revit receives, in one line under the panel's heading */
+.export-panel .export-gets { margin: -6px 0 0; font-size: 12.5px; max-width: 80ch; }
+.export-panel h3 { font-size: 14px; }
+.export-panel .block { display: flex; flex-direction: column; gap: 4px; }
+.export-panel .block .eyebrow { margin: 0; }
+.export-panel .block p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 80ch; }
+.codeline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.codeline pre, .codeline code.path { margin: 0; font: 11px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 8px; display: block; color: var(--ink); }
+.revit-result { display: flex; flex-direction: column; gap: 8px; }
+.revit-result ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.revit-result .stages { display: flex; flex-wrap: wrap; gap: 4px; }
+.revit-result img { max-width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.revit-result .err { color: var(--red); font-size: 12px; }
+
+/* ------------------------------------------------------------------ walkthrough: a spotlight and a card over the dimmed page */
+.tour-spot { position: absolute; z-index: 30; border-radius: 8px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(20, 30, 40, .45), 0 0 0 2px var(--blue); transition: opacity .15s ease-out; }
+.tour-card { position: absolute; z-index: 31; width: min(360px, calc(100vw - 32px)); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); padding: 14px 16px 12px; }
+.tour-card .eyebrow { margin-bottom: 2px; }
+.tour-card h3 { font-size: 14px; margin: 0 0 6px; padding-right: 28px; text-wrap: balance; }
+.tour-card p { margin: 0 0 12px; font-size: 12.5px; line-height: 1.5; max-width: 60ch; }
+.tour-card .tour-nav { display: flex; align-items: center; gap: 6px; }
+.tour-card .tour-nav .spacer { flex: 1; }
+.tour-card .counter { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+.tour-card .tour-close { position: absolute; top: 4px; right: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: 17px; cursor: pointer; line-height: 1; min-width: 28px; min-height: 28px; padding: 0; }
+.tour-card .tour-close:hover { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+
+/* ------------------------------------------------------------------ touch: 44px targets on a coarse pointer */
+@media (pointer: coarse) {
+  .btn, .tri button, .segbtn, .rail-toggle, .seg-mode button { min-height: 44px; }
+  .field input[type="text"], .field input[type="number"], .field select, .tool select, .asof input[type="date"] { min-height: 44px; }
+  .tree-row { grid-template-columns: 40px 1fr 64px 84px 44px; }
+  .tree-row input, .tree-row select, .tree-row .x { min-height: 44px; }
+  .checks label { min-height: 44px; align-items: center; }
+  .checks input { width: 20px; height: 20px; margin: 0; }
+  /* more specific than .segbtn above, so repeated here (15 Nov 2026) */
+  .sg-pick .segbtn { min-height: 44px; }
+  .ledger summary { padding-block: 13px; }
+  .tour-card .tour-close { min-width: 44px; min-height: 44px; }
+  .wordmark a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* ------------------------------------------------------------------ inputs: who reads a field, and the (i) that explains it */
+.need-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; padding: 6px 8px; font-size: 11.5px; color: var(--muted); background: var(--group); border-radius: 4px; }
+.need-legend b { color: var(--ink); font-weight: 600; }
+.need { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; border: 1.5px solid var(--ink); background: var(--ink); }
+
+/* ------------------------------------------------------------------ the clauses applied, and two runs side by side */
+.clauses .intro, .side .intro { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
+.clauses .intro b { color: var(--ink); font-weight: 600; }
+.clauses .counts { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.clauses table.plain { font-size: 11.5px; table-layout: fixed; }
+.clauses col.c-rule { width: 24%; } .clauses col.c-status { width: 104px; } .clauses col.c-prop { width: 22%; } .clauses col.c-perm { width: 24%; } .clauses col.c-ask { width: 22%; }
+.clauses td { overflow-wrap: anywhere; vertical-align: top; }
+.clauses .rule-title { font-weight: 600; }
+.clauses .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
+/* the clause's section is a citation in words, so it is set in the sans, not the machine's mono */
+.clauses .rule-sec { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+/* a rule id wraps between its words (at the dots and underscores), never mid-word */
+.clauses .rule-id, .side .rule-id, .changes .rule-id { overflow-wrap: break-word; word-break: normal; }
+.clauses td.nums { font-size: 11.5px; color: var(--ink); }
+.clauses td.ask { color: var(--s-conditional-text); }
+.clauses tr.st-pass td.ask, .clauses tr.st-info td.ask { color: var(--muted); }
+.clauses tr.st-fail td.ask { color: var(--s-fail-text); }
+.clauses .na { font-size: 11.5px; color: var(--muted); margin: 8px 0 0; }
+.side table.plain { table-layout: fixed; }
+/* what the comparison comes to, in one sentence under the pickers */
+.side .side-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.5; max-width: 72ch; }
+.side .side-lead code { font-size: 11px; color: var(--muted); }
+.side .side-head { margin-bottom: 10px; }
+/* a verdict in the comparison is a word in its status's text colour; the pill shape stays the six statuses' own */
+.vword { font-weight: 600; color: var(--vw, var(--ink)); }
+.vword.vw-pass { --vw: var(--s-pass-text); } .vword.vw-conditional { --vw: var(--s-conditional-text); }
+.vword.vw-fail { --vw: var(--s-fail-text); } .vword.vw-uncertain { --vw: var(--s-uncertain-text); } .vword.vw-na { --vw: var(--muted); }
+/* the answer table's header row carries the run names for a screen reader only; the pickers above head it on screen */
+.side .side-head thead th { height: 0; padding: 0; border: 0; line-height: 0; }
+.side .side-head th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); width: 150px; }
+.side .side-head thead th:first-child { width: 150px; }
+/* each run's open items, behind a disclosure, with the person who resolves them */
+.side .side-open { margin: 0 0 8px; font-size: 12px; }
+.side .side-open summary, .side .side-same summary { cursor: pointer; color: var(--ink); font-weight: 500; padding: 3px 0; }
+.side .side-open ul { margin: 4px 0 6px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.side .side-open li { line-height: 1.45; max-width: 90ch; }
+.side .side-sub { font-size: 12.5px; font-weight: 600; margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.side .side-same { margin: 6px 0 0; font-size: 12px; }
+.side .side-same table { margin-top: 4px; }
+.side .side-note { margin: 8px 0 0; font-size: 11.5px; }
+.side col.c-rule { width: 38%; } .side col.c-ab { width: 31%; }
+.side td { vertical-align: top; overflow-wrap: anywhere; font-size: 11.5px; }
+.side .rule-title { font-weight: 600; }
+.side .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
+.side td.status .cont { white-space: normal; font-size: 11px; margin-top: 3px; }
+@media (max-width: 760px) {
+  .clauses table.plain, .clauses thead, .clauses tbody, .clauses tr, .clauses td { display: block; }
+  .clauses colgroup, .clauses thead { display: none; }
+  .clauses tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .clauses td { border: 0; padding: 2px 0; }
+}
+
+.found-site { margin: 4px 0 0; display: grid; gap: 4px; font-size: 12.5px; }
+.found-site > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+.found-site dt { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; padding-top: 2px; }
+/* a programme's terms are named by the rule file's keys, some forty characters long: a key that long is a phrase,
+   so it reads in sentence case at 12px, not as tracked capitals (the Key Rule names a group, not a sentence) */
+.found-site.terms dt { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; padding-top: 0; }
+.found-site dd { margin: 0; }
+.found-site .cont { color: var(--muted); }
+.reading-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.reading-list li { display: flex; align-items: center; gap: 8px; }
+/* the site read before the run: a plain word for whether a rule applies, never a status pill (the verdicts are the memo's) */
+.rmark { flex: 0 0 auto; display: inline-block; min-width: 104px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; white-space: nowrap; }
+.rmark.rm-needs { border-style: dashed; color: var(--ink); }
+.rmark.rm-not { border-color: transparent; }
+.cands { align-self: flex-start; }
+.fin-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.fin-rows .field .label { font-size: 11px; }
+.fin-rows input { width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 4px 6px; font-size: 12.5px; }
+/* the model behind a fold: a person's own key, kept in the browser; the schedule reader's small form */
+.claude-fold { border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; }
+.claude-fold > summary { cursor: pointer; font-weight: 500; color: var(--ink); padding: 4px 0; }
+.claude-fold > summary .cont { font-weight: 400; }
+.claude-fold[open] > summary { margin-bottom: 6px; }
+.keybox { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 7%, var(--panel)); border-radius: 4px; margin: 2px 0 8px; }
+.keybox .key-input, .fin-rows input, .sched-form input[type="text"], .sched-form input[type="url"], .proposal .field.inline input { min-height: 32px; }
+@media (pointer: coarse) {
+  .keybox .key-input, .fin-rows input, .sched-form input[type="text"], .sched-form input[type="url"], .proposal .field.inline input, .sg-input { min-height: 40px; }
+  .pf-lines summary, .claude-fold > summary { min-height: 40px; display: flex; align-items: center; }
+}
+.keybox .field .label { font-size: 11px; }
+.keybox .key-input { width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 4px 6px; font: 12.5px var(--mono); }
+.keybox code { font: 11px var(--mono); }
+.keybox-note { margin: 2px 0 6px; }
+/* (20 Nov 2026) the key's note goes under its button, the full width of the box, so nothing in a narrow column can
+   squeeze it under a field */
+.keybox .form-actions { flex-wrap: wrap; align-items: flex-start; }
+.keybox .form-actions .help { flex: 1 1 100%; min-width: 0; }
+.sched-form { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px; }
+.sched-form .field .label { font-size: 11px; }
+.sched-form input[type="text"], .sched-form input[type="url"] { width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 4px 6px; font-size: 12.5px; }
+.sched-form input[type="file"] { font-size: 12px; max-width: 100%; }
+.stage-site { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 900px) { .stage-site { grid-template-columns: minmax(280px, 1.1fr) minmax(0, 1fr); align-items: start; } }
+/* its own stacking context: Leaflet's panes (z 400) and controls (z 1000) stay inside the map instead of painting over
+   the sticky bars (z 10) as the card scrolls under them (17 Nov 2026) */
+.stage-map { position: relative; z-index: 0; isolation: isolate; height: 260px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--field); }
+.stage-map .help { padding: 12px; }
+/* the map in the brand's half tone (16 Nov 2026): the OpenStreetMap tiles are drained to the paper greys the drawings
+   use for roads and buildings, so the parcel's signal blue is the one colour on it; the controls take the tool's type */
+.stage-map .leaflet-tile-pane { filter: grayscale(1) brightness(1.07) contrast(0.74); }
+.stage-map .leaflet-container { font-family: var(--sans); background: var(--c-half-road); }
+.stage-map .leaflet-bar { border: 1px solid var(--line); box-shadow: none; border-radius: 4px; }
+/* the map is a drawing on white paper in both themes, so its controls take the drawing's fixed paper and ink */
+.stage-map .leaflet-control-zoom a { color: var(--c-drawink); background: var(--c-paper); border-bottom-color: var(--c-half-line); font: 500 16px/26px var(--sans); }
+.stage-map .leaflet-control-zoom a:hover { background: var(--field); }
+.stage-map .leaflet-control-attribution { font: 11px var(--sans); color: var(--c-drawmuted); background: rgba(255, 255, 255, .85); }
+.stage-map .leaflet-control-attribution a { color: var(--c-drawmuted); }
+.stage-map .leaflet-tooltip { font: 12px var(--sans); color: var(--c-drawink); background: var(--c-paper); border: 1px solid var(--c-half-line); border-radius: 4px; box-shadow: var(--shadow); padding: 4px 8px; }
+.stage-map .leaflet-tooltip::before { display: none; }
+.stage-src { font-size: 11.5px; color: var(--muted); margin: 8px 0 0; }
+.stage-src a { color: var(--blue, #2a6fb8); }
+.stage-program { padding: 8px 0; border-top: 1px solid var(--line); }
+.stage-program:first-child { border-top: 0; padding-top: 0; }
+.stage-program .found-site > div { grid-template-columns: 150px minmax(0, 1fr); }
+.stage-program h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.memo-tools .tool select, .memo-tools select { max-width: 340px; }
+.stage-program h3 .cont { font-weight: 400; font-size: 11.5px; }
+.stage-assumptions { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.stage-assumptions li { border-top: 1px solid var(--line); padding-top: 6px; }
+.stage-assumptions li:first-child { border-top: 0; padding-top: 0; }
+.stage-assumptions .cont { font-size: 12px; }
+.stage-assumptions .stage-src { margin-top: 2px; }
+/* stop 1: what the model proposes, each line confirmed on its own */
+.proposal { border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 5%, var(--panel)); border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.prop-top { display: flex; flex-direction: column; gap: 2px; }
+.prop-top .cont { font-size: 11px; }
+.prop-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.prop-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 0; border-top: 1px solid var(--line); }
+.prop-row.confirmed { opacity: .72; }
+.prop-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.prop-val { font-weight: 500; }
+.prop-ev { font-size: 11.5px; line-height: 1.4; }
+.prop-row .btn { align-self: flex-start; }
+.proposal .field.inline { display: inline-flex; align-items: center; gap: 6px; }
+.proposal .field.inline input { border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 3px 6px; font-size: 12px; min-width: 140px; }
+.sg-rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+/* the unit-mix controls under the Homes figure at 02 (16 Nov 2026) */
+.sg-mix { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); }
+.sg-mix .help { margin: 4px 0 0; }
+.mix-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; margin-top: 6px; }
+.mix-row .field { margin: 0; }
+.mix-row .field:first-child { flex: 1 1 100%; }
+.mix-row .mix-share { width: 64px; }
+.cand-why { margin: 6px 0 0; padding-left: 16px; }
+.cand-why li { margin: 2px 0; }
+.sg-row { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(72px, .9fr); grid-template-areas: "label pick value" "note note note"; gap: 2px 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.sg-label { grid-area: label; font-size: 12.5px; font-weight: 500; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sg-pick { grid-area: pick; }
+.sg-pick .segbtn { padding: 2px 8px; min-height: 22px; font-size: 11px; }
+/* Mine chosen takes the ink fill every chosen segment takes: amber is for what is pending, and a figure the manager
+   typed is settled (17 Nov 2026) */
+.sg-pick .segbtn[aria-pressed="true"]:last-child { background: var(--ink); color: var(--panel); }
+.sg-value { grid-area: value; font-size: 12.5px; text-align: right; min-width: 0; }
+.sg-value .sg-input { width: 100%; border: 1px solid var(--amber); background: var(--field); border-radius: 4px; padding: 3px 6px; font-size: 12.5px; text-align: right; }
+.sg-note { grid-area: note; font-size: 11px; color: var(--muted); line-height: 1.4; }
+/* the site's reading in the memo pane */
+.reading-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.reading-findings .finding-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.reading-findings .pill { margin-top: 2px; }
+.reading-findings .rule-id { font: 11px var(--mono); color: var(--muted); margin-left: 6px; }
+.reading-findings .finding { margin: 2px 0 0; }
+.reading-findings .who { margin: 2px 0 0; font-size: 12px; }
+
+/* ------------------------------------------------------------------ issuing, and the chip that says a run was issued to you */
+/* the issue form opens where the button was pressed (the guide's stop 7 or the export bar), never somewhere else
+   on the page (16 Nov 2026: it used to scroll the reader to the foot of the page) */
+.issue-panel { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--field); display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.issue-panel .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.issue-panel .issue-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.issue-panel input, .issue-panel select, .issue-panel textarea { width: 100%; border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; }
+.issue-panel textarea { resize: vertical; }
+.issue-panel .form-actions { margin-top: 0; }
+.issue-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 9px; border-radius: 999px; border: 1px solid var(--b-amber-night); background: color-mix(in srgb, var(--b-amber-night) 18%, transparent); color: #ffe3a6; font: 500 12px/1 var(--sans); cursor: pointer; white-space: nowrap; transition: background-color var(--t-fast); }
+.issue-chip:hover { background: color-mix(in srgb, var(--b-amber-night) 32%, transparent); color: #fff; }
+/* the person at this browser: a quiet pill on the ink bar, its small form dropping under it (26 Nov 2026) */
+.me { position: relative; }
+.me-btn { font: 500 12px/1 var(--sans); color: var(--on-chrome); padding: 6px 12px; min-height: 28px; border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent; cursor: pointer; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; transition: background-color var(--t-fast); }
+.me-btn.unset { color: var(--on-chrome-muted); border-style: dashed; }
+.me-btn:hover { background: rgba(255, 255, 255, .08); }
+.me-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 32px)); padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.me-panel .field { display: flex; flex-direction: column; gap: 4px; }
+.me-panel .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.me-panel input { width: 100%; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+.me-panel .help { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.me-panel .form-actions { margin-top: 8px; }
+@media (pointer: coarse) { .me-btn { min-height: 44px; } }
+@media print { .me { display: none; } }
+.issue-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--b-amber-night); box-shadow: 0 0 0 3px color-mix(in srgb, var(--b-amber-night) 30%, transparent); }
+@media (max-width: 760px) { .issue-chip { white-space: normal; text-align: left; } }
+/* the chip never wraps the bar (26 Nov 2026): capped under 1500 px, the whole text in its title and its name */
+.issue-chip .chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 761px) and (max-width: 1499.98px) { .issue-chip { max-width: 260px; } }
+[data-mode="reader"] #issue-top, [data-mode="reader"] #guide { display: none !important; }
+/* Issue in the top bar (26 Nov 2026): an outline pill on the ink bar, as Run again is; a draft carries the amber dot
+   (amber already means pending); where it cannot issue it stays reachable, dashed, and a press says why */
+.issue-top { position: relative; }
+.issue-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 6px 14px; border: 1px solid var(--chrome-line); border-radius: 999px; background: transparent;
+  color: var(--on-chrome); font: 500 12.5px/1 var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast); }
+.issue-btn:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .08); color: #fff; }
+.issue-btn.draft::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--b-amber-night); }
+.issue-btn[aria-disabled="true"] { color: var(--on-chrome-muted); border-style: dashed; cursor: help; }
+.issue-btn:focus-visible { outline: 2px solid var(--b-signal); outline-offset: 2px; }
+.issue-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(560px, calc(100vw - 32px)); padding: 12px; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .issue-pop { color-scheme: dark; } }
+:root[data-theme="dark"] .issue-pop { color-scheme: dark; }
+.issue-pop .issue-panel { margin: 0; padding: 0; border: 0; background: transparent; max-width: none; }
+.issue-pop .help { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.issue-send { margin: 0; font-size: 12.5px; color: var(--muted); }
+.issue-why-line { margin: 0 0 8px; font-size: 13px; line-height: 1.45; }
+.issue-pop .form-actions { margin-top: 0; }
+.board-draft { margin: 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+@media (pointer: coarse) { .issue-btn { min-height: 44px; } }
+@media print { .issue-top { display: none !important; } }
+[data-mode="architect"] #guide { display: none !important; }
+
+/* ------------------------------------------------------------------ who is reading: the three flows as three layouts
+   manager (the default) is the page as above. architect opens the drawings beside the answers sooner and leads the export
+   bar with Revit. reader takes the inputs, the run controls and the steps away and sets the memo in a reading column. */
+[data-mode="architect"] #export-actions #pdf-btn { background: var(--group); color: var(--ink); }
+/* the architect's Revit leads: moved first in the DOM by modes.js, so the keyboard meets it first too (24 Nov 2026: a
+   CSS order put it first on screen and last in the tab order) */
+[data-mode="architect"] #export-actions #revit-btn { background: var(--ink); color: var(--panel); border-color: transparent; }
+/* the architect's sheets draw at their full height where the Drawings tab is wide (the two-column rule for the
+   drawings, and the answers' layout, are the panels' own container queries since 26 Nov 2026) */
+@media (min-width: 1100px) {
+  [data-mode="architect"] .figure.sheet .sheet-body svg { max-height: none; }
+}
+[data-mode="reader"] { --bars-h: 88px; }
+[data-mode="reader"] .asof, [data-mode="reader"] #run-btn, [data-mode="reader"] #engine-chip,
+[data-mode="reader"] .inputs, [data-mode="reader"] .memo-tools, [data-mode="reader"] #tool-open, [data-mode="reader"] #tool-compare, [data-mode="reader"] #compare-note,
+[data-mode="reader"] #dl-massing, [data-mode="reader"] #revit-btn, [data-mode="reader"] #export-panel, [data-mode="reader"] .ledger .tools,
+[data-mode="reader"] #edit-blocks, [data-mode="reader"] #sheet-editor, [data-mode="reader"] .bnd-tools { display: none !important; }
+[data-mode="reader"] .side .pick-name { display: block; }
+[data-mode="reader"] .panes, [data-mode="reader"] .panes.no-inputs { grid-template-columns: minmax(0, 1fr); }
+[data-mode="reader"] .memo-pane { width: min(100%, 980px); margin-inline: auto; padding: 24px 24px 64px; }
+[data-mode="reader"] .memo { gap: 16px; }
+/* the reader's order is the paper's: the answers, the comparison, the clauses, the massing, then the ledger (15 Nov 2026).
+   The tabs' panels and the answers' grid take no box of their own here (26 Nov 2026), so the parts are the memo's own
+   items and the order rules place them */
+[data-mode="reader"] .memo-panels, [data-mode="reader"] .memo-panel, [data-mode="reader"] .answers-grid { display: contents; }
+[data-mode="reader"] .memo > .memo-head { order: 0; }
+[data-mode="reader"] .memo > .issue-note, [data-mode="reader"] .memo > .stale-band { order: 1; }
+[data-mode="reader"] .memo .answers { order: 2; }
+[data-mode="reader"] .memo .memo-compare { order: 3; }
+[data-mode="reader"] .memo .memo-clauses { order: 5; }
+[data-mode="reader"] .memo .figures { order: 6; }
+/* the front sheet before the answers, the area schedule after the drawings (25 Nov 2026: it stood before answer 1) */
+[data-mode="reader"] .memo .memo-ask { order: 1; }
+[data-mode="reader"] .memo .memo-areas { order: 6; }
+[data-mode="reader"] #panel-ledger > *, [data-mode="reader"] #panel-inputs .inputs-grid > * { order: 7; }
+/* a reference chip on the theme's own group fill (17 Nov 2026: `--panel-2` was never defined, so the chip kept a light
+   fallback under night ink, 1.06:1) */
+.ref { font: 600 11px/1 var(--mono); color: var(--ink); background: var(--group); border-radius: 3px; padding: 2px 5px; margin-right: 4px; white-space: nowrap; }
+.bnd-edges { margin: 6px 0 0; font-size: 12px; }
+.bnd-edges input { width: 90px; }
+[data-mode="reader"] .memo-head h1 { font-size: 34px; }
+[data-mode="reader"] .finding, [data-mode="reader"] .answer table.plain, [data-mode="reader"] .section p, [data-mode="reader"] .section li { font-size: 14px; }
+[data-mode="reader"] .memo-head .quiet { font-size: 13px; }
+[data-mode="reader"] .export h2 { display: none; }
+[data-mode="reader"] .export { border-top: 1px solid var(--line); }
+[data-mode="reader"] .export .export-note { font-size: 12.5px; }
+
+/* ------------------------------------------------------------------ the route and the stage (manager, 16 Nov 2026; docs/ui-route-and-stage.md)
+   The left column is a short read-only route of three stops; the memo pane is the stage, one card at a time, its
+   input above what it found. After a run the route folds and the memo takes the width. */
+[data-mode="manager"] .panes { grid-template-columns: 236px minmax(0, 1fr); }
+[data-mode="manager"] .panes.no-inputs { grid-template-columns: 44px minmax(0, 1fr); }
+@media (pointer: coarse) and (min-width: 1101px) { [data-mode="manager"] .panes.no-inputs { grid-template-columns: 56px minmax(0, 1fr); } }
+[data-mode="manager"] .inputs { padding: 8px 12px 24px; }
+/* the route stays in view while a tall card or the memo scrolls. The column (.inputs) runs the page's full height, so
+   the body inside it is what sticks (17 Nov 2026: the route itself was sticky, inside a body only as tall as the
+   route, so it scrolled away and left an empty column) */
+[data-mode="manager"] .inputs-body { position: sticky; top: calc(var(--bars-h) + 8px); }
+.route { display: flex; flex-direction: column; gap: 6px; }
+.route-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; position: relative; }
+/* a hairline joins the stops, as the brand's mark joins its stages */
+.route-list::before { content: ""; position: absolute; left: 21px; top: 22px; bottom: 22px; width: 1px; background: var(--line); }
+.route-row, .route-memo { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-areas: "n t" "n s"; gap: 1px 8px; align-items: baseline; width: 100%; padding: 9px 10px 10px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; position: relative; transition: background-color var(--t-fast); }
+.route-row:hover:not([disabled]), .route-memo:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.route-row.current, .route-memo.current { background: var(--group); }
+.route-row[disabled] { cursor: default; }
+.route-row[disabled] .route-t, .route-row[disabled] .route-s { color: var(--muted); }
+.route-n { grid-area: n; justify-self: center; font: 500 11px/1 var(--mono); letter-spacing: .04em; color: var(--muted); background: var(--page); padding: 3px 0; position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; }
+.route-row.current .route-n, .route-memo.current .route-n { background: var(--group); color: var(--ink); font-weight: 600; }
+.route-row:hover:not([disabled]) .route-n { background: transparent; }
+.route-check { width: 15px; height: 15px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.route-t { grid-area: t; font-weight: 600; font-size: 13px; }
+.route-s { grid-area: s; font-size: 12px; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.route-row.done:not(.current) .route-s { color: var(--ink); }
+/* row 02 while Continue waits on a figure (26 Nov 2026) */
+.route-s.route-wait { color: var(--s-uncertain-text); }
+.route-memo { grid-template-areas: "n t"; margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; padding-top: 11px; }
+.route-memo .route-n { font-weight: 600; color: var(--ink); }
+.route-then { margin: 4px 0 0; padding: 10px 6px 0 44px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); line-height: 1.45; }
+/* the rail's fold control reads Stops for the manager */
+[data-mode="manager"] .rail-toggle { margin-bottom: 2px; }
+
+/* the stage: a head, one card, and on a blank page the memo's title block in outline */
+.memo.stage-on { max-width: 900px; margin-inline: 0; gap: 14px; }
+.stage-head { padding: 6px 2px 0; }
+.stage-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; }
+.stage-title .btn { margin-left: auto; }
+.stage-head h1 { font-size: 30px; font-weight: 300; letter-spacing: -.025em; line-height: 1.1; margin: 0; text-wrap: balance; }
+.stage-head .quiet { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; max-width: 60ch; }
+.stage-head .resume { margin-top: 12px; flex-wrap: wrap; }
+.stage-card { padding: 18px 20px 16px; scroll-margin-top: calc(var(--bars-h) + 8px); }
+.stage-card h2 { font-size: 18px; font-weight: 600; letter-spacing: -.012em; line-height: 1.25; margin: 0 0 16px; display: flex; align-items: baseline; gap: 12px; }
+.stage-card h2:focus { outline: none; }
+.stage-n { font: 500 12px/1 var(--mono); letter-spacing: .04em; color: var(--muted); }
+.stage-body { display: flex; flex-direction: column; gap: 14px; }
+.stage-body > .help { margin: -6px 0 0; font-size: 12px; color: var(--muted); }
+.stage-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.foot-quiet, .foot-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.foot-main { margin-left: auto; }
+.foot-main .btn-primary { padding: 7px 18px; min-height: 34px; }
+.kbd-help { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .02em; }
+.stage-context { margin: -8px 0 0; font-size: 12.5px; color: var(--muted); }
+.stage-memos { margin: 0; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.linkish { border: 0; background: none; padding: 0; color: var(--blue); font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+.linkish:hover { color: var(--ink); }
+/* 01: the address field leads, the other ways in follow it quietly */
+.addr-label { display: block; margin: 0 0 6px; font-size: 12.5px; font-weight: 500; color: var(--ink); }   /* a visible label (24 Nov 2026: the placeholder was the only one) */
+.addr-row { display: flex; gap: 8px; }
+.addr-row input { flex: 1 1 auto; min-width: 0; min-height: 40px; border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--line)); border-radius: 6px; padding: 8px 12px; font-size: 15px; background: var(--field); }
+.addr-row input::placeholder { color: var(--muted); font-style: italic; }
+.addr-row .btn { min-height: 40px; padding: 8px 20px; }
+.addr-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.addr-saved { display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; }
+.addr-saved select { border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; background: var(--field); font-size: 12.5px; max-width: 280px; }
+/* the memo in outline: what the run will make, labels only */
+.ghost { margin: 0; }
+.ghost-sheet { border: 1px dashed color-mix(in srgb, var(--ink) 22%, var(--line)); border-radius: var(--r-panel); padding: 16px 18px 14px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+/* (20 Nov 2026) the head says the memo is not run yet, in words, where a grey bar stood for a title still to come */
+.ghost-h { margin: 0 0 12px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.ghost .memo-meta { background: transparent; opacity: .8; margin-bottom: 12px; }
+.ghost .memo-meta span { min-height: 17px; }
+.ghost-answers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; font-size: 12.5px; color: var(--muted); }
+.ghost-answers b { font: 500 11px/1 var(--mono); margin-right: 8px; color: var(--muted); }
+.ghost figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; max-width: 64ch; }
+/* the questions a stop asks: a schedule of question, answer and who answers it */
+.ask-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ask-table thead th { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 0 12px 6px 0; border-bottom: 1px solid var(--line); }
+.ask-table tbody th { font-weight: 500; text-align: left; padding: 7px 14px 7px 0; color: var(--ink); width: 40%; border-bottom: 1px solid var(--line); }
+.ask-table td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ask-table .ask-who { color: var(--muted); font-size: 12px; width: 28%; line-height: 1.4; }
+.ask-table .tri { display: inline-flex; font-size: 12px; }
+.ask-table .tri button { padding: 4px 10px; min-height: 28px; }
+.ask-table select, .ask-table input[type="text"] { width: 100%; max-width: 280px; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; }
+.ask-table input[type="text"]::placeholder { color: var(--muted); font-style: italic; }
+/* (20 Nov 2026) under each question, what the answer changes and where to find it; over the table, that Not sure is
+   a fine answer; under the address, why a lookup failed */
+.ask-table tbody th .ask-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.4; max-width: 52ch; }
+.ask-table .ask-why a { color: var(--blue); }
+.ask-lead { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 70ch; }
+
+/* ------------------------------------------------------------------ stop 02 laid out again (26 Nov 2026, a UX
+   designer's brief): the decision first, every default in words, the rest on request, Continue always in reach */
+/* the questions as two columns, who answers said after the question where it is not the manager */
+.ask-table.ask-two tbody th { width: 52%; }
+.ask-who-note { font-weight: 400; color: var(--muted); font-size: 12px; }
+/* For: one sentence that opens */
+.for-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
+.for-fold > summary::before { align-self: center; }
+.for-fold .for-line { color: var(--ink); }
+.fold-act { font-size: 12.5px; color: var(--blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.for-fold[open] > summary .fold-act { display: none; }
+.for-fold[open] { display: flex; flex-direction: column; gap: 10px; }
+.lot-line { margin: 0; font-size: 12.5px; color: var(--muted); }
+.ask-fold[open] { display: flex; flex-direction: column; gap: 10px; }
+/* Continue in reach at every width: the card's foot sticks to the window's foot */
+.stage-foot { position: sticky; bottom: 0; z-index: 2; margin: 18px -20px -16px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-panel) var(--r-panel); }
+/* what the lot and the rules allow: beside the card from 1600 px, open; under it, folded, below */
+.stage-aside { padding: 12px 16px; }
+.stage-aside > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.stage-aside > summary::-webkit-details-marker { display: none; }
+.stage-aside > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; align-self: center; margin-right: 4px; }
+.stage-aside[open] > summary::before { transform: rotate(45deg); }
+.stage-aside > summary .cont { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+.stage-aside .aside-body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; font-size: 12.5px; }
+.stage-aside .aside-h { font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 0 0; }
+.stage-aside .dd-line { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .stage-aside > summary::before { transition: none; } }
+@media (min-width: 1600px) {
+  .memo.stage-on[data-stage="2"] { max-width: 1400px; display: grid; grid-template-columns: minmax(0, 900px) minmax(340px, 480px); gap: 14px; align-items: start; }
+  .memo.stage-on[data-stage="2"] > .stage-head { grid-column: 1 / -1; }
+  .memo.stage-on[data-stage="2"] > .stage-card { grid-column: 1; }
+  .memo.stage-on[data-stage="2"] > .stage-aside { grid-column: 2; grid-row: 2; position: sticky; top: calc(var(--bars-h) + 8px); max-height: calc(100vh - var(--bars-h) - 16px); overflow-y: auto; overscroll-behavior: contain; }
+}
+.field-err { margin: -6px 0 0; font-size: 12.5px; font-weight: 500; color: var(--s-fail-text); }
+.addr-row input[aria-invalid="true"] { border-color: var(--s-fail); }
+/* 02 and 03: keys beside their content, the way the memo's title block sets them */
+.stage-dl { margin: 0; display: grid; }
+.stage-dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.stage-dl > div:first-child { border-top: 0; padding-top: 2px; }
+.stage-dl dt { font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 4px; }
+/* the card's own keys only: a list nested in a value (the money's "Yours") is not split into a column of fragments */
+.stage-dl > div > dd { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; cursor: pointer; background: var(--panel); transition: background-color var(--t-fast), border-color var(--t-fast); }
+.chip:hover { border-color: color-mix(in srgb, var(--ink) 40%, var(--line)); }
+.chip:has(input:checked) { border-color: color-mix(in srgb, var(--ink) 55%, var(--line)); background: var(--group); }
+.chip input { margin: 0; }
+.start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.fold > summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--ink); padding: 3px 0; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin-left: 2px; }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary .cont { font-weight: 400; color: var(--muted); }
+.fold[open] > summary { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .fold > summary::before { transition: none; } }
+/* the building in four figures under a 2 px ink rule, as the memo's title block; a figure is changed in place */
+.fig4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+.fig4-cell { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 10px 0; margin-right: 12px; border-right: 1px solid var(--line); min-width: 0; }
+.fig4-cell:last-child { border-right: 0; margin-right: 0; }
+.fig4-k { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fig4-v { font: 300 28px/1.1 var(--sans); letter-spacing: -.02em; color: var(--ink); background: none; border: 0; border-bottom: 1px dashed transparent; padding: 0 0 1px; text-align: left; align-self: flex-start; font-variant-numeric: tabular-nums; }
+/* a figure that can be changed says so at rest: a dashed rule under it, as a blank on a form, and a small pencil
+   (24 Nov 2026: the four figures read as printed numbers until hovered) */
+button.fig4-v { cursor: text; border-bottom-color: color-mix(in srgb, var(--ink) 35%, transparent); white-space: nowrap; }
+button.fig4-v::after { content: ""; display: inline-block; width: 11px; height: 11px; margin-left: 7px; vertical-align: 3px; background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M8.5 1.5l2 2L4 10H2V8z' fill='none' stroke='black' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M8.5 1.5l2 2L4 10H2V8z' fill='none' stroke='black' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+button.fig4-v:hover { border-bottom-color: color-mix(in srgb, var(--ink) 70%, transparent); }
+button.fig4-v:hover::after { background: var(--ink); }
+.fig4-input { font: 300 22px/1.1 var(--sans); width: 100%; border: 1px solid var(--blue); border-radius: 4px; padding: 3px 6px; background: var(--field); }
+.fig4-sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; min-height: 18px; }
+.fig4-tag { font: 600 11px/1.3 var(--mono); color: var(--muted); }
+.fig4-tag.rough, .fig4-tag.ph { color: var(--s-uncertain-text); }
+.fig4-tag.yours { color: var(--ink); font-family: var(--sans); }
+/* (20 Nov 2026) a figure refused is said under it; what the suggestion is, over the four; the mix under Homes */
+.fig4-err { font-size: 12px; font-weight: 500; color: var(--s-fail-text); line-height: 1.35; }
+.fig4-cell.has-err .fig4-v { border-bottom-color: var(--s-fail); }
+.fig4-what { margin: 0 0 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.fig4-short { flex-basis: 100%; font-size: 12.5px; }
+.fig4-mix { font-size: 12px; }
+/* the four figures and, beside them, a small section of the lot on white paper (wraps under them when narrow) */
+.fig4-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; }
+.fig4-main { flex: 1 1 400px; min-width: 0; }
+.fig4-sketch { flex: 0 0 auto; margin: 0; padding: 6px 8px 6px; background: var(--c-paper); border: 1px solid var(--line); border-radius: 4px; color-scheme: light; }
+.fig4-sketch svg { display: block; max-width: 100%; height: auto; }
+.fig4-sketch figcaption { font-size: 11px; color: var(--c-drawmuted); margin-top: 2px; max-width: 248px; }
+.sec4 text { font: 11.5px var(--sans); fill: var(--c-drawink); }
+.sec4 .sec4-t-prop { fill: var(--c-envelope-line); font-weight: 600; }
+.sec4 .sec4-t-allow { fill: var(--c-drawink); font-weight: 600; }
+.sec4 .sec4-t-sub, .sec4 tspan.sec4-t-sub { fill: var(--c-drawmuted); font-weight: 400; }
+.sec4 .sec4-ground { stroke: var(--c-drawink); stroke-width: 1.2; }
+.sec4 .sec4-lot { stroke: var(--c-drawink); stroke-width: 1; }
+.sec4 .sec4-prop { fill: color-mix(in srgb, var(--c-envelope) 45%, var(--c-paper)); stroke: var(--c-envelope-line); stroke-width: 1.2; }
+.sec4 .sec4-floor { stroke: var(--c-envelope-line); stroke-width: .6; stroke-opacity: .6; }
+.sec4 .sec4-allow { fill: none; stroke: var(--c-street); stroke-width: 2; stroke-dasharray: 6 3; }
+.sg-err { color: var(--s-fail-text); font-weight: 500; }
+/* the run's shortcut, labelled as one */
+.kbd-help kbd { font: 500 11px var(--mono); padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; background: var(--field); color: var(--ink); }
+.kbd-help { font-family: var(--sans); font-size: 11.5px; }
+.env-line { margin: 0; font-size: 12.5px; }
+.env-line .btn { margin-left: 6px; }
+.all-figures .sg-rows { border-top: 1px solid var(--line); }
+.all-figures .sg-group { margin: 6px 0 0; }
+.all-figures .sg-head { border-top: 0; padding-top: 4px; }
+.sg-ref { font: 600 11px/1.3 var(--mono); color: var(--muted); }
+.sg-ref.ph { color: var(--s-uncertain-text); font-family: var(--sans); font-weight: 500; }
+.left-list { margin: 4px 0 0; padding-left: 16px; font-size: 12px; display: grid; gap: 4px; }
+.left-list li { line-height: 1.45; }
+.money-fold .fin-rows { margin-top: 2px; }
+.dd-line { margin: 0; font-size: 13px; padding-top: 1px; }
+.dd-line .cont { color: var(--muted); }
+.dd-line .unsure-n { color: var(--s-uncertain-text); }
+.stage-dl .reading-list { gap: 5px; }
+@media (max-width: 1100px) {
+  /* stacked: the route is one line over the stage, three stops and the memo */
+  [data-mode="manager"] .panes, [data-mode="manager"] .panes.no-inputs { grid-template-columns: 1fr; }
+  [data-mode="manager"] .rail-toggle { display: none; }
+  [data-mode="manager"] .inputs, [data-mode="manager"] .panes.no-inputs .inputs { padding: 8px 16px; }
+  [data-mode="manager"] .inputs-body, [data-mode="manager"] .panes.no-inputs .inputs-body { display: block; position: static; }
+  .route { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .route-list { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .route-list::before, .route-s, .route-then { display: none; }
+  .route-row, .route-memo { grid-template-columns: auto auto; grid-template-areas: "n t"; gap: 6px; padding: 6px 12px 6px 8px; width: auto; border-radius: 999px; margin: 0; border-top: 0; }
+  .route-n { background: transparent; padding: 0; min-width: 0; }
+  .route-row.current .route-n { background: transparent; }
+}
+@media (max-width: 760px) {
+  .memo.stage-on { gap: 10px; }
+  .stage-head h1 { font-size: 24px; }
+  .stage-card { padding: 14px 14px 0; }
+  .stage-card h2 { font-size: 17px; margin-bottom: 12px; }
+  /* the card's one filled button stays under the thumb */
+  .stage-foot { margin: 16px -14px 0; padding: 10px 14px; flex-wrap: nowrap; }
+  .foot-quiet { flex: 0 1 auto; min-width: 0; }
+  .foot-quiet .btn { white-space: normal; text-align: left; }
+  .kbd-help { display: none; }
+  .stage-dl > div { grid-template-columns: 1fr; gap: 6px; }
+  .fig4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fig4-cell:nth-child(2) { border-right: 0; margin-right: 0; }
+  .fig4-cell:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .ghost-answers { grid-template-columns: 1fr; }
+  .ask-table, .ask-table tbody, .ask-table tr, .ask-table th, .ask-table td { display: block; width: auto; }
+  .ask-table thead { display: none; }
+  .ask-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ask-table tbody th, .ask-table td { border: 0; padding: 2px 0; }
+  .ask-table .ask-who { width: auto; }
+}
+
+/* the architect's left column: two schedules under two tabs, one row per input */
+.rail-tabs { align-self: flex-start; }
+[data-mode="manager"] #rail-tabs, [data-mode="reader"] #rail-tabs { display: none; }
+.file-pick { flex-direction: row; align-items: center; gap: 8px; }
+.file-pick label { flex: 0 0 auto; }
+.file-pick select { flex: 1 1 auto; min-width: 0; }
+.site-claude:empty { display: none; }
+.site-claude { margin-top: 8px; }
+.schedule { gap: 0; }
+.schedule .need-legend { background: transparent; padding: 8px 0 6px; margin: 0; border-bottom: 1px solid var(--line); gap: 2px 16px; font-size: 12px; }
+.sch-group { padding: 10px 0 4px; }
+.sch-group + .sch-group { border-top: 1px solid var(--line); margin-top: 4px; }
+.sch-head { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; }
+/* the Ref column is a fixed width, so the Value column's edge does not jog from row to row with the chip's (17 Nov 2026) */
+.sch-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 64px; grid-template-areas: "item val ref"; gap: 4px 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.sch-row.wide { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "item ref" "val val"; }
+.sch-row.why-open { border-bottom-color: transparent; }
+.sch-item { grid-area: item; font-size: 12.5px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.sch-item label, .sch-item > span:first-child { font-weight: 500; color: var(--ink); }
+.sch-item .need { width: 6px; height: 6px; margin: 0; }
+.sch-who { flex-basis: 100%; font-size: 11.5px; color: var(--muted); }
+.sch-val { grid-area: val; min-width: 0; }
+.sch-ref { grid-area: ref; justify-self: end; }
+.sch-val input[type="text"], .sch-val input[type="number"], .sch-val select, .sch-val textarea { width: 100%; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 4px 7px; font-size: 12.5px; line-height: 1.35; }
+.sch-val textarea { min-height: 52px; resize: vertical; }
+.sch-val input::placeholder, .sch-val textarea::placeholder { color: var(--muted); font-style: italic; }
+.sch-val .tri button { padding: 3px 6px; min-height: 26px; font-size: 12px; }
+.sch-val .help.warn { display: block; font-size: 11px; color: var(--s-uncertain-text); margin-top: 2px; }
+.sch-val .checks { gap: 2px; padding: 2px 0; }
+.ref-btn { font: 600 11px/1 var(--mono); color: var(--ink); background: var(--group); border: 1px solid transparent; border-radius: 3px; padding: 4px 6px; cursor: pointer; white-space: nowrap; min-height: 22px; transition: background-color var(--t-fast), color var(--t-fast); }
+.ref-btn.word { font: 500 11px/1 var(--sans); background: transparent; color: var(--muted); border-color: var(--line); }
+.ref-btn:hover, .ref-btn[aria-expanded="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.sch-note { margin: 0 0 6px; padding: 8px 10px; background: var(--group); border-radius: 4px; font-size: 12px; line-height: 1.5; }
+.sch-note p { margin: 0 0 4px; max-width: 70ch; }
+.sch-note p:last-child { margin: 0; }
+.sch-note .ref { margin: 0 5px 0 0; background: var(--panel); }
+.sch-reads { color: var(--ink); }
+.sch-live { padding: 6px 0 8px; font-size: 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.sch-slot:empty { display: none; }
+.sch-slot { padding: 6px 0; }
+.prop-by { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+@media (pointer: coarse) {
+  .ref-btn { min-height: 36px; min-width: 44px; }
+  .sch-val .tri button, .ask-table .tri button, .chip { min-height: 44px; }
+  .route-row, .route-memo { min-height: 44px; }
+  .fig4-v { min-height: 44px; }
+}
+/* (20 Nov 2026) a value in words takes the row under its label and wraps there (schedule.js, sch-words): one line
+   that grows with what is typed; on a phone a tree row puts its species on a line of its own */
+.sch-val textarea.sch-words { min-height: 0; resize: none; overflow: hidden; line-height: 1.35; field-sizing: content; }
+@media (pointer: coarse) { .sch-val textarea.sch-words { min-height: 44px; } }
+/* (20 Nov 2026) the editor's actions wrap on a narrow column instead of running the page sideways (485 px at 375) */
+.sheet-editor .form-actions { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .trees .tree-head { display: none; }
+  .tree-row:not(.tree-head) { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  .tree-row:not(.tree-head) > :nth-child(2) { grid-column: 2 / 5; }
+  .tree-row:not(.tree-head) > :nth-child(3) { grid-column: 2; }
+  .tree-row:not(.tree-head) > :nth-child(4) { grid-column: 3; }
+  .tree-row:not(.tree-head) > :nth-child(5) { grid-column: 4; }
+}
+/* (20 Nov 2026) the Ref column's key, its own line in the schedule's head */
+.schedule .need-legend .ref-key { flex-basis: 100%; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.schedule .need-legend .ref-key b { font: 600 11px/1 var(--mono); color: var(--ink); background: var(--group); border-radius: 3px; padding: 2px 5px; margin-right: 4px; }
+/* (20 Nov 2026) every control at least 44 px on a coarse pointer (at 375 px the architect's page had 121 under it):
+   the schedule's fields, the Ref chips, the three-state segments, the mass anchor, the skip link, the editor's bar */
+@media (pointer: coarse) {
+  .sch-val input[type="text"], .sch-val input[type="number"], .sch-val select, .sch-val textarea, .ask-table select, .ask-table input[type="text"],
+  .ed-bar input, .ed-bar select, .ed-selbar select, .ed-newprog input, .mass-row input, .mass-row select, .bnd-edges input, .fin-rows input, .mix-row input, .mix-row select,
+  .issue-panel input, .issue-panel select, .addr-saved select, .file-pick select, .save-inline input, .fig4-input, .keybox .key-input, .sg-input, .tree-row input, .tree-row select { min-height: 44px; }
+  .ref-btn { min-height: 44px; min-width: 44px; }
+  .tri button, .sch-val .tri button, .ask-table .tri button { min-width: 44px; min-height: 44px; }
+  .mass-anchor { grid-template-columns: repeat(3, 44px); grid-auto-rows: 44px; gap: 3px; }
+  .skip { min-height: 44px; display: inline-flex; align-items: center; }
+  .linkish, .fig4-mix { min-height: 44px; display: inline-flex; align-items: center; }
+  .ed-prog { min-height: 44px; }
+  .ed-acc, .chip, .checks label { min-height: 44px; }
+  .tree-row { grid-template-columns: 40px minmax(0, 1fr) 76px 80px 44px; }
+  .claude-fold > summary, .ed-newprog summary, .fold > summary { min-height: 44px; display: flex; align-items: center; }
+}
+
+/* the top bar's Run for the manager: quiet, Run again, live only once the memo is out of date */
+.topbar .btn-primary.btn-again { background: transparent; color: var(--on-chrome); border-color: var(--chrome-line); }
+.topbar .btn-primary.btn-again:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .08); color: #fff; box-shadow: none; }
+
+/* the memo's actions in its title block; the export footer keeps the note and the Revit panel, and shows only
+   with a memo on screen */
+.memo-actions { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px; }
+.memo-actions:empty { display: none; }
+.memo-actions .issue-panel { margin-top: 0; }
+.memo-pane:not(.has-memo) #step-export { display: none; }
+/* Revit is the architect's: the manager's row is the PDF, issuing, Print and the other formats */
+[data-mode="manager"] #revit-btn, [data-mode="manager"] #export-panel { display: none !important; }
+.memo-pane.staging .memo-tools { display: none; }
+.no-memo h1 { margin-bottom: 8px; }
+.no-memo .quiet { max-width: 62ch; }
+.no-memo .stage-memos { margin-top: 10px; }
+
+/* ------------------------------------------------------------------ print: the memo only, every ledger layer open */
+@media print {
+  /* the selector matches the dark block's specificity, so a dark-mode browser prints light too */
+  :root, :root:not([data-theme="light"]) { color-scheme: light; --page: #fff; --panel: #fff; --field: #fff; --group: #f0f2f5; --ink: #000; --muted: #444; --line: #ccc; --shadow: none; --amber: #c77d14; --amber-ink: #14181d; --blue: #2a6fb8;
+          --s-pass: #2f7d4a; --s-conditional: #d9a520; --s-fail: #c81e1e; --s-uncertain: #c77d14; --s-na: #8a93a0; --s-info: #2a6fb8; --on-signal: #fff; --on-warn: #1f2933;
+          --s-pass-text: #246a3d; --s-conditional-text: #7a5a00; --s-fail-text: #a81a1a; --s-uncertain-text: #8f5a0e; --s-na-text: #444; --s-info-text: #245f9c;
+          --s-pass-wash: #fff; --s-conditional-wash: #fff; --s-fail-wash: #fff; --s-uncertain-wash: #fff; --s-na-wash: #fff; --s-info-wash: #fff; }
+  body { background: #fff; font-size: 10.5pt; }
+  .side .pick-name { display: block; }
+  .bars, .skip, .inputs, .export, .memo-tools, .memo-actions, .side .pick .tool, .tour-spot, .tour-card, .seg, .fig-hint, .ledger .tools { display: none !important; }
+  .panes { display: block; min-height: 0; }
+  .memo-pane { padding: 0; }
+  .card { border: 0; padding: 0 0 10pt; break-inside: avoid; box-shadow: none; }
+  .ledger, .sources { break-inside: auto; }
+  .memo-meta > div { border-right: 0; margin-right: 0; padding-right: 12px; flex-basis: 30%; }
+  /* the browser's own print of the page prints every part, in the DOM's order (the PDFs go through paper.js) */
+  .memo-tabs, .panel-disclaimer { display: none !important; }
+  .memo-panels, .memo-panel, .answers-grid, .inputs-grid { display: block !important; content-visibility: visible !important; }
+  .memo-panel + .memo-panel, .answers-grid > * + *, .inputs-grid > * + * { margin-top: 10pt; }
+  .figures { display: block !important; }
+  .figures > * + * { margin-top: 10pt; }
+  html:not([data-mode="reader"]) .head-disclaimer { display: block; }
+  .figure { break-inside: avoid; }
+  .figure .fig-body svg, .figure .fig-section svg { max-height: 120mm; }
+  /* closed layers print open: the arithmetic and the clauses are the point of the memo (app.js also opens them on beforeprint) */
+  .ledger details::details-content { content-visibility: visible; display: contents; }
+  .ledger details:not([open]) > *:not(summary) { display: table; }
+  .ledger details.layer > summary::after { content: none; }
+  a { color: #000; text-decoration: none; }
+  .pill, .pill::before, .rev { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ------------------------------------------------------------------ 17 Nov 2026: the gaps and slips the review on
+   3475 E Hastings St found */
+/* a figure and its unit, a count and its word, stay on one line */
+.nw { white-space: nowrap; }
+/* the height the drawings will use, and the one figure that changes it, under the four figures */
+.fig4-note { margin: 6px 0 0; font-size: 12px; max-width: 72ch; }
+/* a rule that only informs: its figures in one cell across Proposed, Permitted and the ask */
+.clauses td.info-span { color: var(--muted); }
+/* where the plans decide the rule (the exits), their finding follows the clause's figures in the row */
+.clauses td.info-span .info-ask { display: block; margin-top: 4px; color: var(--s-fail-text); }
+/* the rules that did not apply, folded under the table rather than a paragraph of sixty ids */
+.clauses .na { margin: 10px 0 0; }
+.clauses .na > summary { font-size: 12px; color: var(--muted); }
+.clauses .na-list { list-style: none; margin: 0; padding: 0; columns: 2 280px; column-gap: 24px; font-size: 11.5px; color: var(--muted); }
+.clauses .na-list li { break-inside: avoid; margin: 0 0 4px; }
+.clauses .na-list .rule-id { display: inline; margin-left: 4px; }
+/* the first layout is placed, not animated (main.js adds .settled once init has opened what the link asks for) */
+html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
+/* a link on a status wash takes the card's ink, underlined in the signal colour (4.17:1 as plain blue on the fail wash) */
+.answer[data-verdict] a:not(.btn) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 2px; }
+@media (max-width: 760px) {
+  /* the open items stack: each row a block with its keys, so the table never runs past the card (17 Nov 2026: 387 px
+     in a 355 px card scrolled the page sideways in all three modes) */
+  table.open-items, table.open-items tbody, table.open-items tr, table.open-items td { display: block; width: auto; }
+  table.open-items thead { display: none; }
+  table.open-items tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.open-items tr:last-child { border-bottom: 0; }
+  table.open-items td { border: 0; padding: 2px 0; overflow-wrap: anywhere; }
+  table.open-items td[data-k]::before { content: attr(data-k); display: inline-block; min-width: 84px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  table.open-items td[data-k="Item"] { font-weight: 600; }
+  table.open-items td[data-k="Item"]::before { display: none; }
+  /* the money's lines: the source column wraps instead of widening the table */
+  .pf-lines table.plain { table-layout: fixed; }
+  .pf-lines table.plain td, .pf-lines table.plain td.num { overflow-wrap: anywhere; white-space: normal; }
+  /* the title block and the option's figures: two even columns, a rule between rows, no border after the last cell */
+  .memo-meta, .memo-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .memo-meta > div, .memo-figures > div { border-right: 0; margin-right: 0; padding: 6px 8px 6px 0; }
+  .memo-meta > div:nth-child(odd), .memo-figures > div:nth-child(odd) { border-right: 1px solid var(--line); margin-right: 8px; }
+  .memo-meta > div:nth-child(n + 3), .memo-figures > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 480px) {
+  /* the address field takes the whole row and the button goes under it, so the example in the field is not cut */
+  .addr-row { flex-wrap: wrap; }
+  .addr-row input { flex-basis: 100%; }
+  .addr-row .btn { flex: 1 1 auto; }
+  /* the saved-site row: its words, then the select across what is left (17 Nov 2026: a 280 px select beside an
+     unbroken label made the page 404 px wide) */
+  .addr-saved { display: flex; flex-wrap: wrap; width: 100%; margin-right: 0; }
+  .addr-saved .cont { white-space: nowrap; }
+  .addr-saved select { flex: 1 1 160px; min-width: 0; max-width: 100%; }
+}
+/* the architect's schedules hold their place beside a long memo, scrolling on their own, instead of ending and leaving
+   a 420 px empty column beside the drawings and the ledger (17 Nov 2026) */
+@media (min-width: 1101px) {
+  [data-mode="architect"] .panes:not(.no-inputs) .inputs-body { position: sticky; top: calc(var(--bars-h) + 8px); max-height: calc(100vh - var(--bars-h) - 16px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+  /* in the rail that scrolls on its own nothing shrinks to fit it: the Site | Option tabs had squashed to 2 px, so the
+     architect could not change schedules (17 Nov 2026) */
+  [data-mode="architect"] .panes:not(.no-inputs) .inputs-body > * { flex-shrink: 0; }
+}
+/* the clause text folded under its first words; open, it reads as the short ones do */
+.clauses .rule-sec-fold { margin-top: 1px; font-size: 11px; color: var(--muted); }
+.clauses .rule-sec-fold > summary { cursor: pointer; list-style: none; }
+.clauses .rule-sec-fold > summary::-webkit-details-marker { display: none; }
+.clauses .rule-sec-fold > summary::after { content: " more"; color: var(--blue); }
+.clauses .rule-sec-fold[open] > summary { display: none; }
+/* the note that holds Continue back sits beside it */
+.foot-main .stage-block { margin: 0; max-width: 46ch; font-size: 12px; text-align: right; }
+.stage-foot:has(.stage-block) { flex-wrap: wrap; }
+@media (max-width: 760px) { .foot-main .stage-block { text-align: left; } }
+/* inside a layer: the rules that did not apply, folded into one row; a long source section under its first words */
+.ledger tr.na-row > td, .changes tr.na-row > td { padding: 4px 0; }
+.ledger .na-fold > summary, .changes .na-fold > summary { font-size: 12px; color: var(--muted); }
+.ledger .na-fold table.plain, .changes .na-fold table.plain { margin: 6px 0 4px; }
+.ledger td.src .rule-sec { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.ledger .rule-sec-fold { margin-top: 2px; font-size: 11px; color: var(--muted); }
+.ledger .rule-sec-fold > summary { cursor: pointer; list-style: none; }
+.ledger .rule-sec-fold > summary::-webkit-details-marker { display: none; }
+.ledger .rule-sec-fold > summary::after { content: " more"; color: var(--blue); }
+.ledger .rule-sec-fold[open] > summary { display: none; }
+/* prose in the answers keeps a reading measure, tables keep the card's width (17 Nov 2026: findings ran about 190
+   characters a line at 1366 px) */
+.memo-panels .answer p:not(.verdict), .memo-panels .answer li, .memo-panels .answer .finding { max-width: 82ch; }
+.memo-panels .answer .also-uncertain { margin-top: 10px; font-size: 12px; }
+
+/* ------------------------------------------------------------------ (20 Nov 2026) the memo after the six-reviewer
+   critique: the answers first, the money and the open items drawn, the words a board reader asked about */
+/* the title block: the option's short name, its whole name under it; the mix on a line of its own, two cells wide */
+.memo-meta > .opt-cell { flex: 2 1 240px; }
+.memo-meta > .opt-cell.long { flex-basis: 100%; grid-column: 1 / -1; border-right: 0; margin-right: 0; border-bottom: 1px solid var(--line); }
+.memo-meta .opt-full { display: block; font-size: 12px; line-height: 1.4; color: var(--muted); margin-top: 2px; max-width: 72ch; }
+.memo-meta > .cmp-cell { flex: 1.6 1 200px; }
+.memo-figures > .mix-cell { display: flex; flex-direction: column; gap: 1px; flex: 2 1 230px; }
+.memo-head .memo-disclaimer { max-width: 72ch; }
+/* the "More formats" list takes no room and no clicks while folded (a closed list still had boxes the occlusion check
+   found under the next card) */
+.more-formats:not([open]) > :not(summary) { display: none; }
+/* answer 1: the outright rules, then the rezoning's, each under a line that names it; mark and reference in one cell */
+.answer .ans-sub { margin: 12px 0 6px; color: var(--ink); font-size: 12.5px; font-weight: 500; }
+.answer .ans-sub:first-of-type { margin-top: 4px; }
+.rule-list .fl-marks { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rule-list .fl-marks .ref { margin-right: 0; }
+@media (max-width: 560px) { .rule-list li { grid-template-columns: minmax(0, 1fr); gap: 3px; } }
+.answer .intake-note .lead { font-weight: 500; }
+.answer .money-link { margin: 12px 0 0; }
+/* the rules not yet read from their document, in one line under the four answers */
+.unverified-line { margin: 0; padding: 0 2px; font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 82ch; }
+.unverified-line .unverified { margin: 0 6px 0 0; }
+/* a fold's line: a chevron drawn in CSS, turned when open */
+.words > summary, .compare-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.words > summary::-webkit-details-marker, .compare-fold > summary::-webkit-details-marker { display: none; }
+.words > summary::before, .compare-fold > summary::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 8px 1px 1px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--t-fast); align-self: center; }
+.words[open] > summary::before, .compare-fold[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .words > summary::before, .compare-fold > summary::before { transition: none; } }
+/* words in this memo: folded after the four answers, one sentence a term */
+.words { padding: 10px 14px; }
+.words > summary { font-size: 13px; color: var(--ink); }
+.words .words-act { font-weight: 600; }
+.words .cont { color: var(--muted); }
+.words-list { margin: 10px 0 2px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px 28px; }
+.words-list > div { display: grid; gap: 1px; align-content: start; }
+.words-list dt { font-weight: 600; font-size: 12.5px; color: var(--ink); }
+.words-list dd { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); max-width: 72ch; }
+[data-mode="reader"] .words-list dt, [data-mode="reader"] .words-list dd { font-size: 13.5px; }
+/* the comparison, after the answers: one line that folds it (the reader's layout starts it folded) */
+.compare-fold > summary { padding: 9px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow); font-size: 13px; color: var(--ink); }
+.compare-fold > summary .cf-act { font-weight: 600; }
+.compare-fold > summary .cont { color: var(--muted); }
+.compare-fold .cf-open { display: none; }
+.compare-fold[open] .cf-closed { display: none; }
+.compare-fold[open] .cf-open { display: inline; }
+.compare-fold[open] > summary { margin-bottom: 12px; }
+.compare-fold > .card + .card { margin-top: 12px; }
+/* the money drawn: the capital stack (memo/stack.js) beside the four figures, on white paper in both themes, in the
+   drawing's own tones; its words are HTML at the drawing label size */
+.money-draw { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px 20px; align-items: start; margin: 0 0 12px; }
+.money-draw > .pf-four { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+@media (max-width: 980px) { .money-draw { grid-template-columns: minmax(0, 1fr); } }
+.answer .money-words { font-size: 12.5px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
+.money-stack { margin: 0; }
+.money-stack .ms-paper { background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 6px; padding: 12px 10px 8px; color: var(--c-drawink); overflow-x: clip; }
+.money-stack figcaption { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 72ch; }
+.ms-row { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+.ms-one { flex: 1 1 340px; min-width: 0; container-type: inline-size; }
+.ms-name { margin: 0 0 8px; font: 600 11.5px/1.3 var(--sans); color: var(--c-drawink); }
+.ms-draw, .ms-keys { display: grid; grid-template-columns: minmax(0, 1fr) var(--ms-col, 96px) var(--ms-col, 96px) minmax(0, 1.35fr); column-gap: 6px; position: relative; }
+.ms-col { position: relative; align-self: end; grid-row: 1; }
+.ms-cost { grid-column: 2; } .ms-pay { grid-column: 3; }
+.ms-seg { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1px solid var(--c-street); display: flex; align-items: center; overflow: hidden; }
+.ms-seg + .ms-seg { border-bottom-width: 0; }
+.ms-cost .s-hard { background: color-mix(in srgb, var(--c-lane) 62%, var(--c-paper)); }
+.ms-cost .s-soft { background: color-mix(in srgb, var(--c-lane) 40%, var(--c-paper)); }
+.ms-cost .s-contingency { background: color-mix(in srgb, var(--c-lane) 24%, var(--c-paper)); }
+.ms-cost .s-land { background: color-mix(in srgb, var(--c-lane) 12%, var(--c-paper)); }
+.ms-pay .ms-seg { border-color: var(--c-envelope-line); }
+.ms-pay .s-debt { background: color-mix(in srgb, var(--c-envelope) 16%, var(--c-paper)); }
+.ms-pay .s-equity { background: color-mix(in srgb, var(--c-envelope) 26%, var(--c-paper)); }
+.ms-pay .s-other { background: color-mix(in srgb, var(--c-envelope) 36%, var(--c-paper)); }
+.ms-pay .s-grant { background: color-mix(in srgb, var(--c-envelope) 50%, var(--c-paper)); }
+/* the gap: hatched in the drawing's muted ink, "not yet found" on a paper label so it reads over the hatch */
+.ms-pay .s-gap { background: var(--c-paper) repeating-linear-gradient(135deg, var(--c-drawmuted) 0 1px, transparent 1px 7px); border: 1px solid var(--c-drawink); }
+/* a label inside a part masks the amber line where the two cross: it stands over the line on the part's own fill */
+.ms-in { position: relative; z-index: 1; padding: 0 8px; background: inherit; font: 400 11.5px/15px var(--sans); color: var(--c-drawink); }
+.ms-in b, .ms-out b { font-weight: 600; }
+.s-gap .ms-in { background: var(--c-paper); padding: 2px 6px; margin-left: 5px; }
+/* the screen's line: 15% of the cost below the top, amber dashes across both columns */
+.ms-screen { position: absolute; grid-column: 2 / 4; grid-row: 1; left: -6px; right: -6px; height: 0; border-top: 1.5px dashed var(--c-bench); pointer-events: none; }
+.ms-lab { position: relative; grid-row: 1; min-width: 0; }
+.ms-lab-cost { grid-column: 1; } .ms-lab-pay { grid-column: 4; }
+.ms-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ms-lead { fill: none; stroke: var(--c-drawmuted); stroke-width: 1; }
+.ms-lead-bench { fill: none; stroke: var(--c-bench); stroke-width: 1; }
+.ms-out { position: absolute; font: 400 11.5px/15px var(--sans); color: var(--c-drawink); white-space: nowrap; }
+.ms-lab-pay .ms-out { left: 22%; } .ms-lab-cost .ms-out { right: 21%; text-align: right; }
+.ms-out.ms-bench, .ms-list .ms-bench { color: var(--c-bench-text); }
+.ms-keys { margin-top: 6px; font: 600 11px/1.35 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--c-drawmuted); }
+.ms-keys > span:nth-child(2) { grid-column: 2; } .ms-keys > span:nth-child(3) { grid-column: 3; white-space: nowrap; }
+.ms-keys b { font: 600 12.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--c-drawink); }
+.ms-muted { color: var(--c-drawmuted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+/* too narrow for labels beside the columns (a phone, or a 1024 window where "Contingency $4.0M" was cut at the paper's
+   edge, 24 Nov 2026): the columns take the width and the small parts follow as a list */
+.ms-list { display: none; list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--c-rule); font: 400 11.5px/1.5 var(--sans); color: var(--c-drawink); }
+@container (max-width: 500px) {
+  .ms-draw, .ms-keys { grid-template-columns: 0 minmax(0, 1fr) minmax(0, 1fr) 0; }
+  .ms-lab { display: none; }
+  .ms-list { display: block; }
+}
+/* who resolves what: a lane per person, the work's stages left to right, then the table */
+.lanes { display: grid; grid-template-columns: 136px repeat(var(--stages, 3), minmax(0, 1fr)); margin: 4px 0 14px; font-size: 12px; }
+.lanes-head, .lane { display: contents; }
+.lanes-head > span { position: relative; padding: 0 8px 6px; border-bottom: 1px solid var(--ink); }
+.lanes-stage { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* the order of the work: an arrowhead at the end of the rule under the stages */
+.lanes-head > span:last-child::after { content: ""; position: absolute; right: -1px; bottom: -4px; border-style: solid; border-width: 3.5px 0 3.5px 6px; border-color: transparent transparent transparent var(--ink); }
+.lane-who { padding: 8px 8px 8px 0; font-weight: 600; font-size: 12.5px; color: var(--ink); border-bottom: 1px solid var(--line); }
+.lane-cell { list-style: none; margin: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; border-bottom: 1px solid var(--line); border-left: 1px dashed var(--line); }
+.lane-node { padding: 4px 7px; border: 1px solid color-mix(in srgb, var(--ink) 30%, var(--line)); border-radius: 4px; background: var(--panel); line-height: 1.35; font-size: 12px; color: var(--ink); }
+.lane-node .ref { margin-right: 5px; }
+.node-stage { display: none; }
+.node-also { display: block; font-size: 11.5px; color: var(--muted); }
+@media (max-width: 640px) {
+  /* a phone: each person's items in a column, each naming its stage */
+  .lanes { grid-template-columns: minmax(0, 1fr); }
+  .lanes-head { display: none; }
+  .lane-who { padding: 10px 0 4px; border-bottom: 0; border-top: 1px solid var(--line); }
+  .lane-cell { padding: 0 0 4px; border: 0; }
+  .lane-cell:empty { display: none; }
+  .node-stage { display: block; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+}
+/* Side by side: one section with both buildings, the money's verdict beside the funders' criteria, numbers right-aligned
+   under right-aligned headers in fixed columns, the two stacks at one scale */
+.side-overlay { margin: 4px 0 12px; }
+.side-overlay .fig-section { background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 6px; padding: 8px; }
+.side-overlay svg { display: block; width: 100%; height: auto; max-height: 320px; }
+.side-overlay figcaption { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 80ch; }
+.side .side-cellnote { margin-top: 3px; font-size: 11.5px; white-space: normal; max-width: 40ch; }
+.side .side-head td { white-space: normal; }
+.side .side-money col.c-label { width: 34%; } .side .side-money col.c-num { width: 22%; }
+.side table.side-money th.num, .side table.side-money td.num { text-align: right; padding-left: 8px; padding-right: 0; font-variant-numeric: tabular-nums; }
+.side table.side-money td.num { white-space: nowrap; }
+.side .side-money .th-name { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.side .side-stacks { margin: 14px 0 4px; }
+@media (max-width: 760px) { .side .side-money col.c-label { width: 31%; } .side .side-money col.c-num { width: 23%; } .side table.side-money td.num { white-space: normal; } }
+/* clauses: the findings first, the notes that only inform folded under them; a cell across three columns keeps a measure */
+.clauses .info-fold { margin: 10px 0 0; }
+.clauses .info-fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.clauses .info-fold table.plain { margin-top: 6px; }
+.clauses td.info-span .info-text, .clauses td.info-span .info-ask { display: block; max-width: 72ch; }
+/* a long cell in a wide table keeps the reading measure inside its column */
+.memo td .measure { display: block; max-width: 72ch; }
+.compare-fold > summary .cont { max-width: 90ch; }
+/* every fold's line is a 44 px target under a finger (20 Nov 2026: 17 to 32 px at 375 px with a coarse pointer) */
+@media (pointer: coarse) {
+  .memo details > summary, .words > summary, .compare-fold > summary { min-height: 44px; box-sizing: border-box; padding-block: 11px; }
+  .words > summary, .compare-fold > summary { align-items: center; }
+  .ledger details.layer > summary { min-height: 44px; }
+}
+/* long lines in the memo's own sections keep a reading measure (20 Nov 2026: up to ~179 characters a line) */
+.memo .section > p, .memo .section li, .memo .stamps { max-width: 72ch; }
+@media print {
+  /* the folds print open: the comparison, the words and the notes are part of the memo on paper */
+  .compare-fold::details-content, .words::details-content, .clauses .info-fold::details-content { content-visibility: visible; display: contents; }
+  .compare-fold > summary { display: none; }
+  .clauses .info-fold:not([open]) > table { display: table; }
+  .words:not([open]) > dl { display: grid; }
+}
+
+/* The top bar on a narrow window (23 Nov 2026: at 800 px the mode switch sat above the date and the revision, on two
+   rows, and the memo started lower): the wordmark's subtitle gives way first; the page's title still says what it is. */
+@media (max-width: 1020px) { .topbar .wordmark em { display: none; } }
+
+/* A CD-1 lot's own by-law, read with the person's key, on the manager's site card (24 Nov 2026) */
+#stage-cd1-slot:empty { display: none; }
+.claude-fold.cd1-read { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 10px 0 4px; font-size: 13px; background: var(--panel); }
+.claude-fold.cd1-read > summary { font-size: 13.5px; }
+.cd1-steps { margin: 4px 0 10px; padding-left: 20px; display: grid; gap: 4px; max-width: 68ch; }
+.claude-fold.cd1-read .sched-form { display: grid; gap: 8px; max-width: 560px; }
+
+
+/* The operator's layout (24 Nov 2026): the memo in a reading column, led by the operator's desk; the run stays */
+[data-mode="operator"] .inputs, [data-mode="operator"] .memo-tools, [data-mode="operator"] #tool-compare, [data-mode="operator"] #compare-note,
+[data-mode="operator"] #dl-massing, [data-mode="operator"] #revit-btn, [data-mode="operator"] .ledger .tools, [data-mode="operator"] #edit-blocks,
+[data-mode="operator"] #sheet-editor, [data-mode="operator"] .bnd-tools, [data-mode="operator"] .mass-tools, [data-mode="operator"] #guide, [data-mode="operator"] #rail-tabs { display: none !important; }
+[data-mode="operator"] .panes, [data-mode="operator"] .panes.no-inputs { grid-template-columns: minmax(0, 1fr); }
+/* (26 Nov 2026) the pane's 1080 px cap is gone: the memo's own --memo-max centres it, as the manager's is; at 1600 px
+   and over the answers were 560 px wide in the operator's 1,032 px column */
+[data-mode="operator"] .memo-pane { padding: 24px 24px 64px; }
+.operator-desk { display: grid; gap: 12px; }
+.operator-desk h2 { font-size: 20px; font-weight: 400; margin: 0; }
+/* a key, by the Key Rule: 11 px, 600, tracked caps (it was 13 px) */
+.operator-desk h3 { font: 600 11px/1.4 var(--sans); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 0; color: var(--muted); }
+.op-cols { display: grid; gap: 12px; }
+.op-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.op-col > h3:first-child { margin-top: 0; }
+.op-plans { margin: 0; font-size: 12.5px; }
+.op-signing { display: grid; gap: 8px; }
+.op-signing .field { margin: 0; }
+@container operating (min-width: 1100px) { .op-signing { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--field); } }
+/* the figures and the signature on the left, what the building runs on and the plans' checks on the right */
+#panel-operating { container: operating / inline-size; }
+@container operating (min-width: 1100px) { .op-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 32px; align-items: start; } }
+.op-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 14px; }
+.op-fields input, .op-sign input { width: 100%; min-height: 34px; }
+.op-sign { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.op-sign .field { flex: 1 1 200px; }
+.op-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.op-checks li { padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.op-checks li[data-status="missing"] { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
+.pill-mini { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.area-schedule h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+.area-table td.num, .area-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.area-table tr.total th, .area-table tr.total td { font-weight: 600; border-top: 1px solid var(--ink); }
+.table-scroll { overflow-x: auto; }
+@media (pointer: coarse) { .op-fields input, .op-sign input { min-height: 44px; } }
+
+/* The program brief's table (24 Nov 2026) */
+.brief-table input[type="text"] { width: 100%; min-width: 140px; }
+.brief-table input[type="number"] { width: 6em; }
+.brief-table td { vertical-align: middle; padding: 3px 6px; }
+@media (pointer: coarse) { .brief-table input, .brief-table select { min-height: 44px; } }
+.operator-desk h2 .cont { display: block; font-size: 13px; margin-top: 2px; }
+
+/* The front sheet, shaped as an ask; answer 1's three verdicts; where the money comes from; the sources at 03 (25 Nov 2026) */
+.memo-ask h2 { font: 600 12px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.ask-dl { margin: 0; display: grid; }
+.ask-dl > div { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ask-dl > div:first-child { border-top: 0; }
+.ask-dl dt { font: 600 11px/1.5 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.ask-dl dd { margin: 0; font-size: 14px; line-height: 1.5; max-width: 72ch; }
+.ask-verdicts, .routes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.ask-k { font-size: 12px; color: var(--muted); }
+.ask-verdicts b, .routes b { font-weight: 600; }
+[data-st="pass"] > b, b[data-st="pass"] { color: var(--s-pass-text); }
+[data-st="conditional"] > b, b[data-st="conditional"] { color: var(--s-conditional-text); }
+[data-st="fail"] > b, b[data-st="fail"] { color: var(--s-fail-text); }
+[data-st="uncertain"] > b, b[data-st="uncertain"] { color: var(--s-uncertain-text); }
+.ask-open { margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 3px; }
+.ask-open li { font-size: 13.5px; }
+.routes { margin: 2px 0 12px; flex-direction: column; gap: 3px; }
+.routes li { font-size: 13px; line-height: 1.45; }
+.routes .cont { color: var(--muted); }
+.src-table th[scope="row"] { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
+.src-table th.num, .src-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.src-table tr.src-out th, .src-table tr.src-out td.num { color: var(--muted); }
+.src-st { font-weight: 600; }
+.src-st[data-st="pass"] { color: var(--s-pass-text); } .src-st[data-st="conditional"] { color: var(--s-conditional-text); }
+.src-st[data-st="uncertain"] { color: var(--s-uncertain-text); } .src-st[data-st="fail"] { color: var(--s-fail-text); }
+.src-editor { margin-top: 12px; display: grid; gap: 6px; justify-items: start; }
+.src-edit { width: 100%; }
+.src-edit input, .src-edit select { width: 100%; min-width: 0; min-height: 36px; }
+.src-edit td { padding: 3px 6px 3px 0; vertical-align: middle; }
+.src-edit td:nth-child(1) { width: 34%; } .src-edit td:nth-child(3) { width: 20%; }
+.ask-decision input { width: 100%; }
+@media (max-width: 640px) {
+  .ask-dl > div { grid-template-columns: minmax(0, 1fr); }
+  .src-edit thead { display: none; }
+  .src-edit tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .src-edit td { width: auto !important; padding: 0; }
+}
+@media print { .memo-ask { break-inside: avoid; } }

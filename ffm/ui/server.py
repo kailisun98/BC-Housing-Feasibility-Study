@@ -95,6 +95,17 @@ STATIC_PATH = re.compile(r"^(?:(?:brand|%s)/)?[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html
 # text worth compressing (the modules are about 430 KB together, a ledger up to 250 KB; gzip takes them to about a fifth)
 GZIP_TYPES = ("text/", "application/json", "image/svg+xml")
 _GZIP_CACHE: dict[str, bytes] = {}   # a static file's compressed bytes, by its ETag
+# BCHFT, the BC Housing funding check (1 Dec 2026): the tool as it was before the roles, kept whole in bchft/ with its
+# own engine, rules and tests. The published site carries it at bchft/; here the link lands on this note.
+BCHFT_PORT = 8766
+BCHFT_LOCAL = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The BC Housing funding check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{{font:16px/1.55 system-ui,sans-serif;max-width:60ch;margin:12vh auto;padding:0 20px;color:#1c2430;background:#f4f1ea}}code{{background:#fff;padding:2px 6px;border-radius:4px}}</style></head>
+<body><h1>The BC Housing funding check</h1>
+<p>It is a separate tool, kept in this repository's <code>bchft</code> folder. On the published site this link opens it.
+On this machine it runs on its own port: in a terminal in the <code>bchft</code> folder, run <code>python -m ffm ui</code>,
+then open <a href="http://127.0.0.1:{BCHFT_PORT}/">http://127.0.0.1:{BCHFT_PORT}/</a>.</p>
+<p><a href="/">Back to First Read</a></p></body></html>"""
 SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html",
               # the Who page's six situations (1 Dec 2026), one page each
               "who-church-lot.html", "who-house.html", "who-households.html", "who-two-lots.html",
@@ -919,6 +930,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._static("index.html")
                 if path == "/favicon.ico":
                     return self._static("brand/mark-tile.svg")
+                if path in ("/bchft", "/bchft/"):
+                    # the specialist tool is published in a folder of this site; on a machine it runs on its own port
+                    return self._send(200, BCHFT_LOCAL.encode("utf-8"), "text/html; charset=utf-8")
                 if STATIC_PATH.match(path[1:]):
                     return self._static(path[1:])
                 if path == "/api/rules":

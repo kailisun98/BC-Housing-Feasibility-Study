@@ -26,6 +26,14 @@ jobs:
         run: python -m unittest
       - name: Build the static site
         run: python -m ffm pages --out _site
+      # BCHFT, the BC Housing funding check: a tool of its own in bchft/, with its own engine, rules and tests,
+      # published in a folder of the same site. It is built after the site above, which empties _site first.
+      - name: Tests (BCHFT)
+        working-directory: bchft
+        run: python -m unittest
+      - name: Build the BCHFT static site
+        working-directory: bchft
+        run: python -m ffm pages --out ../_site/bchft
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

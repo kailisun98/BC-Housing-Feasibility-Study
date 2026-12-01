@@ -1844,6 +1844,43 @@ button is the bar's one control. Kai chose: Operator becomes a role; every role 
   52px at desktop, 110px on a phone (was 220–272). `tests/test_one_control.py`; 600 tests.
 - The home page's seventh door (Operator) and its role select are the home-page session's to add (home.html is theirs).
 
+## BCHFT, the BC Housing funding check, a tool of its own (1 Dec 2026)
+
+Kai: "for the specialist tool of bc housing funding checks, lets make it a separate tool entirely. Remove all the extra
+functions we've added for that one. u can just use the old version"; and "name that as BCHFT internally so we don't
+confuse the two tools". Kai's choices (asked): a folder in this repository, commit `c6c5e21` as it was, its own frozen
+rules that can be changed there, and the general tool keeps its non-profit role and points it at the specialist.
+- **Two tools, two names.** "First Read" in these notes means the general tool at the repository root (`ffm/`, `rules/`,
+  `tests/`). **BCHFT** is the folder `bchft/`: the funding memo as it stood at `c6c5e21` (26 Nov 2026, 01:37), the last
+  commit before the roles. It has no roles, planner, cohousing, homeowner flow, package or Revit handoff, tested
+  district or lot assembly, and none of the 26 Nov afternoon fixes (the second critique, the fourth panel, the
+  architect's street frontages and lane), which were committed together with the first generalist pieces. On screen it
+  still reads "First Read · a funding-fit memo for BC non-profit housing", as it did then; BCHFT is an internal name.
+- **Apart.** `bchft/` holds its own `ffm/` package, `rules/`, `sites/`, `options/`, `outputs/`, `revit/`, `evals/` and
+  `tests/` (499 tests). Nothing in it reads the folder above and nothing above imports it, so a change to one cannot
+  break the other. Its package is still named `ffm`: every BCHFT command is run from inside the folder
+  (`cd bchft; python -m unittest`, `python -m ffm ui`, `python -m ffm pages --out _site`). It has no top-level
+  `__init__.py`, so the root's test discovery never walks into it. A fix wanted in both tools is made twice; say which
+  tool a request is about before editing, and ask Kai if it is not clear.
+- **Its rules are frozen** as of 26 Nov 2026. A rule update or any change for BCHFT only is made in `bchft/rules/` and
+  `bchft/`, with BCHFT's tests; nothing arrives there from the general tool unless it is copied by hand.
+- **What differs from c6c5e21** (`bchft/README.md` lists it): browser storage keys are `bchft.*` (both tools are served
+  from one address; `ffm.theme` and `ffm.claude.key` are shared on purpose); the local port is 8766; `bchft/ffm/pages.py`
+  carries the passcode gate (it reads `site-gate.json` in its own folder, then one level up, with the same storage key,
+  so one passcode opens both) and adds a "The general tool" link (`../`) to the published pages' navigation
+  (`_with_parent`; the local pages have none). `bchft/tests/test_bchft_apart.py`.
+- **Published** by the same workflow: after the site is built, `pages.yml` runs BCHFT's tests and builds it into
+  `_site/bchft` (the site's own build empties `_site` first, so the order matters). It is at
+  https://kailisun98.github.io/BC-Housing-Feasibility-Study/bchft/.
+- **The links from First Read.** `case.html` (hero) and `who-church-lot.html` (hero) link to `bchft/`; the non-profit
+  role's detail in "Who are you?" says the funders' tests are also a tool of their own and links there
+  (`ROLES.nonprofit.specialist`, drawn by `detailHtml` in roles.js). On a machine `/bchft/` on First Read's server is a
+  note saying how to start BCHFT (`BCHFT_LOCAL`, `BCHFT_PORT` in `ffm/ui/server.py`). `tests/test_bchft_link.py`.
+- **Not done, Kai's to decide:** First Read still runs the funders' tests itself under the non-profit role (layer E,
+  answer 2, the pro-forma's grant); nothing was removed. Whether the general tool should stop at zoning and fit for a
+  non-profit and leave the funders to BCHFT waits on Kai. BCHFT's site pages (home, how, who, case) are the old ones and
+  still describe the tool as it was; its who page lists user-session dates from then.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

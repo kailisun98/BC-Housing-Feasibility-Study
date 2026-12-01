@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who it's for · First Read</title>
+<meta name="description" content="Three readers, one memo: the development manager, the architect, and the board, planner or funder who reads it cold. Who reads which rule today, and when; what each does with First Read, step by step.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="site.css">
+<link rel="icon" href="brand/mark-tile.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="nav">
+  <a class="lockup" href="./"><svg class="fr-mark" aria-hidden="true"><use href="brand/mark.svg#mark"/></svg>First Read <em>a funding-fit memo</em></a>
+  <nav class="nav-links" aria-label="Pages">
+    <a href="./">Home</a>
+    <a href="how.html">How it works</a>
+    <a href="who.html">Who it's for</a>
+    <a href="case.html">The case</a>
+  </nav>
+  <a class="btn btn-paper btn-small nav-cta" href="app.html?mode=manager" title="The tool asks for an address and a building option, then writes the memo. To see the real case first, take the walkthrough." aria-describedby="cta-d">Open the tool <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
+  <span id="cta-d" hidden>The tool asks for an address and a building option, then writes the memo. To see the real case first, take the walkthrough.</span>
+</header>
+
+<main id="main">
+
+<section class="hero page two wrap" aria-labelledby="hero-h">
+  <div class="hero-text">
+    <p class="eyebrow">Who it's for</p>
+    <h1 id="hero-h">One memo,<br><span class="dim">three kinds of reader.</span></h1>
+    <p class="lede">Housing societies, co-ops, churches and First Nations build homes that rent below market, and they have no development profit to absorb a wrong guess. The people working on one of their sites each read different documents at different times. The memo gives them one document they all read.</p>
+    <p class="jump">On a board, or reading for a funder or the City? <a href="#flow-3">Start with Flow 3</a>: the front sheet, the open items and a decision.</p>
+  </div>
+  <div class="hero-art">
+    <!-- the same memo three times, as each reader holds it, fanned from the diamond on the brand mark's five-stage
+         timeline: the memo arrives at feasibility, the second stage -->
+    <svg class="hero-iso hero-who" viewBox="0 0 640 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="who-t who-d">
+      <title id="who-t">One memo in three readers' hands</title>
+      <desc id="who-d">Three copies of the memo for 998 E 19th Ave: the development manager's shows the four answers, the architect's the plan and the section, the board's the open items with a person on each. Lines join all three to the second stage of a five-stage timeline, feasibility, where the memo arrives.</desc>
+      <defs>
+        <!-- the mark, copied from brand/mark.svg, so the drawing fetches nothing while it builds -->
+        <g id="who-mark-shape"><rect x="3" y="15.25" width="26" height="1.5" rx=".75"/><rect x="4.25" y="12.5" width="1.5" height="7" rx=".75"/><rect x="16.25" y="12.5" width="1.5" height="7" rx=".75"/><rect x="22.25" y="12.5" width="1.5" height="7" rx=".75"/><rect x="28.25" y="12.5" width="1.5" height="7" rx=".75"/><path d="M11 9.4 17.6 16 11 22.6 4.4 16Z"/></g>
+      </defs>
+      <g class="who-name"><text class="n1" x="40" y="30"><tspan class="long">The development manager</tspan><tspan class="short">Manager</tspan></text><text class="n2 who-s" x="40" y="46">runs it, reads four answers</text></g>
+      <g class="who-name"><text class="n1" x="235" y="30"><tspan class="long">The architect</tspan><tspan class="short">Architect</tspan></text><text class="n2 who-s" x="235" y="46">places the mass, draws plans</text></g>
+      <g class="who-name"><text class="n1" x="430" y="30"><tspan class="long">Board, planner, funder</tspan><tspan class="short">Board</tspan></text><text class="n2 who-s" x="430" y="46">reads it cold, decides</text></g>
+
+      <!-- each sheet's translate sits on an inner group: the outer one is animated with a CSS transform, which would
+           replace a transform attribute on the same element -->
+      <g class="who-sheet" data-k="0"><g transform="translate(40 60)">
+        <rect class="pg" width="170" height="230" rx="6"/>
+        <use class="who-mark" href="#who-mark-shape" transform="translate(12 9) scale(.34375)"/>
+        <text class="t1" x="27" y="18">998 E 19th Ave</text><text class="t2 who-s" x="158" y="18" text-anchor="end">R1 · 23 Oct 2026</text>
+        <line class="rule" x1="12" y1="26" x2="158" y2="26"/>
+        <text class="t3 who-s" x="12" y="39">As approved · 6 storeys · 105 homes</text>
+        <g class="row pass"><rect x="12" y="52" width="146" height="36" rx="4"/><text class="q who-s" x="20" y="65">1 · Is it allowed?</text><text class="v" x="20" y="80">Rezoning approved</text></g>
+        <g class="row uncertain"><rect x="12" y="94" width="146" height="36" rx="4"/><text class="q who-s" x="20" y="107">2 · Does it fit the funders?</text><text class="v" x="20" y="122">Not yet confirmed</text></g>
+        <g class="row conditional"><rect x="12" y="136" width="146" height="36" rx="4"/><text class="q who-s" x="20" y="149">3 · What is still unsure?</text><text class="v" x="20" y="164">Six open items</text></g>
+        <g class="row conditional"><rect x="12" y="178" width="146" height="36" rx="4"/><text class="q who-s" x="20" y="191">4 · Does the money work?</text><text class="v" x="20" y="206">Needs more sources</text></g>
+      </g></g>
+
+      <g class="who-sheet" data-k="1"><g transform="translate(235 60)">
+        <rect class="pg" width="170" height="230" rx="6"/>
+        <use class="who-mark" href="#who-mark-shape" transform="translate(12 9) scale(.34375)"/>
+        <text class="t1" x="27" y="18">998 E 19th Ave</text><text class="t2 who-s" x="158" y="18" text-anchor="end">R1 · 23 Oct 2026</text>
+        <line class="rule" x1="12" y1="26" x2="158" y2="26"/>
+        <text class="t3 who-s" x="12" y="39">As approved · 6 storeys · 105 homes</text>
+        <g class="fig">
+          <text class="fg who-s" x="12" y="55">FIG 01 · Plan</text>
+          <rect class="lot" x="20" y="60" width="130" height="86"/>
+          <rect class="road" x="12" y="146" width="146" height="9"/>
+          <rect class="env" x="28" y="72" width="114" height="66"/>
+          <rect class="plate" x="34" y="80" width="102" height="50"/>
+          <line class="corr" x1="34" y1="105" x2="136" y2="105"/>
+          <g class="units">
+            <rect x="34" y="80" width="17" height="23"/><rect x="51" y="80" width="17" height="23"/><rect x="68" y="80" width="17" height="23"/><rect class="core" x="85" y="80" width="17" height="23"/><rect x="102" y="80" width="17" height="23"/><rect x="119" y="80" width="17" height="23"/>
+            <rect x="34" y="107" width="17" height="23"/><rect x="51" y="107" width="17" height="23"/><rect x="68" y="107" width="17" height="23"/><rect x="85" y="107" width="17" height="23"/><rect x="102" y="107" width="17" height="23"/><rect x="119" y="107" width="17" height="23"/>
+          </g>
+          <text class="fg who-s" x="12" y="169">FIG 02 · Section</text>
+          <line class="bench" x1="28" y1="177" x2="142" y2="177"/>
+          <line class="outright" x1="28" y1="199" x2="142" y2="199"/>
+          <rect class="mass" x="48" y="172" width="74" height="48"/>
+          <g class="floors"><line x1="48" y1="180" x2="122" y2="180"/><line x1="48" y1="188" x2="122" y2="188"/><line x1="48" y1="196" x2="122" y2="196"/><line x1="48" y1="204" x2="122" y2="204"/><line x1="48" y1="212" x2="122" y2="212"/></g>
+          <line class="ground" x1="20" y1="220" x2="150" y2="220"/>
+        </g>
+      </g></g>
+
+      <g class="who-sheet" data-k="2"><g transform="translate(430 60)">
+        <rect class="pg" width="170" height="230" rx="6"/>
+        <use class="who-mark" href="#who-mark-shape" transform="translate(12 9) scale(.34375)"/>
+        <text class="t1" x="27" y="18">998 E 19th Ave</text><text class="t2 who-s" x="158" y="18" text-anchor="end">R1 · 23 Oct 2026</text>
+        <line class="rule" x1="12" y1="26" x2="158" y2="26"/>
+        <text class="t3 who-s" x="12" y="39">As approved · 6 storeys · 105 homes</text>
+        <g class="bars"><rect x="12" y="52" width="134" height="3.5" rx="1.75"/><rect x="12" y="60" width="146" height="3.5" rx="1.75"/><rect x="12" y="68" width="120" height="3.5" rx="1.75"/><rect x="12" y="76" width="146" height="3.5" rx="1.75"/><rect x="12" y="84" width="92" height="3.5" rx="1.75"/></g>
+        <text class="q who-s" x="12" y="108">Open items · 8, each with a person</text>
+        <g class="item"><circle cx="18" cy="125" r="4"/><text class="i1 who-s" x="28" y="124">3 more trees, or $3,000 in lieu</text><text class="i2 who-s" x="28" y="135">the architect</text></g>
+        <g class="item"><circle cx="18" cy="149" r="4"/><text class="i1 who-s" x="28" y="148">The plate holds 70 of the 105 homes</text><text class="i2 who-s" x="28" y="159">the architect</text></g>
+        <g class="item"><circle cx="18" cy="173" r="4"/><text class="i1 who-s" x="28" y="172">Units below market, the rent tiers</text><text class="i2 who-s" x="28" y="183">the development manager</text></g>
+        <g class="item"><circle cx="18" cy="197" r="4"/><text class="i1 who-s" x="28" y="196">Land tenure</text><text class="i2 who-s" x="28" y="207">the development manager</text></g>
+      </g></g>
+
+      <g class="who-line"><line x1="125" y1="290" x2="195" y2="322"/><line x1="320" y1="290" x2="195" y2="322"/><line x1="515" y1="290" x2="195" y2="322"/></g>
+      <g class="who-tl">
+        <line class="axis" x1="20" y1="322" x2="620" y2="322"/>
+        <rect class="tick" x="69.25" y="317" width="1.5" height="10" rx=".75"/><rect class="tick" x="319.25" y="317" width="1.5" height="10" rx=".75"/><rect class="tick" x="444.25" y="317" width="1.5" height="10" rx=".75"/><rect class="tick" x="569.25" y="317" width="1.5" height="10" rx=".75"/>
+        <path class="dia" d="M195 314 203 322 195 330 187 322Z"/>
+        <text class="st who-s" x="70" y="346" text-anchor="middle">Site found</text>
+        <text class="st on" x="195" y="346" text-anchor="middle">Feasibility</text>
+        <text class="st2 who-s" x="195" y="360" text-anchor="middle">the memo, day one</text>
+        <text class="st who-s" x="320" y="346" text-anchor="middle">Pre-development</text>
+        <text class="st who-s" x="445" y="346" text-anchor="middle">Funding bid</text>
+        <text class="st who-s" x="570" y="346" text-anchor="middle">Design and build</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ 01 who reads what, when -->
+<section class="sec" id="when" data-n="01" aria-labelledby="when-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow"><span class="n">01</span>Who reads what, and when</p>
+      <h2 id="when-h">Today each layer is read by a different person, one stage too late.</h2>
+      <p class="sub">The table crosses the five stages of a non-profit housing project with the five layers of rules; the sixth layer, cost assumptions, belongs to the pro&#8209;forma. Each entry shows who usually reads that layer today, and when. The highlighted column is the memo, which reads all five at feasibility.</p>
+    </div>
+
+    <div class="when reveal" role="group" aria-label="Rule layers by project stage: who reads each layer today, and the memo reading all five at feasibility">
+      <div class="h">Rule layer</div>
+      <div class="h">Site found</div>
+      <div class="h memo-col">Feasibility · the memo</div>
+      <div class="h">Pre&#8209;development</div>
+      <div class="h">Funding bid</div>
+      <div class="h">Design and build</div>
+
+      <!-- each entry names its stage for the phone, where the header row is hidden and the empty cells drop out; a memo
+           cell's --r is its row, so the column fills top to bottom as the table arrives (site.css) -->
+      <div class="lay"><span class="lk">A</span><div><b>Zoning district</b><span>density, height, the rezoning path</span></div></div>
+      <div></div>
+      <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 0"><p class="who"><b>First Read</b>day one, cited</p></div>
+      <div data-stage="Pre&#8209;development"><p class="who"><b>City planning staff</b>at pre-application</p></div>
+      <div></div>
+      <div></div>
+
+      <div class="lay"><span class="lk">B</span><div><b>Province</b><span>small-scale minimums, transit-oriented areas</span></div></div>
+      <div></div>
+      <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 1"><p class="who"><b>First Read</b>day one, cited</p></div>
+      <div></div>
+      <div></div>
+      <div data-stage="Design and build"><p class="who"><b>The architect</b>if someone asks, during design</p></div>
+
+      <div class="lay"><span class="lk">C</span><div><b>City policy</b><span>family units, social housing, trees, levies</span></div></div>
+      <div></div>
+      <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 2"><p class="who"><b>First Read</b>day one, cited</p></div>
+      <div data-stage="Pre&#8209;development"><p class="who"><b>Planners and an arborist</b>once a site plan exists</p></div>
+      <div></div>
+      <div></div>
+
+      <div class="lay"><span class="lk">D</span><div><b>Design standards</b><span>unit areas, the code basis, exits</span></div></div>
+      <div></div>
+      <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 3"><p class="who"><b>First Read</b>day one, as flags</p></div>
+      <div></div>
+      <div></div>
+      <div data-stage="Design and build"><p class="who"><b>The architect</b>during design</p></div>
+
+      <div class="lay"><span class="lk">E</span><div><b>Funders</b><span>Community Housing Fund, BC Builds, CMHC</span></div></div>
+      <div></div>
+      <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 4"><p class="who"><b>First Read</b>day one, against each program</p></div>
+      <div></div>
+      <div data-stage="Funding bid"><p class="who"><b>The development manager</b>when a call opens</p></div>
+      <div></div>
+    </div>
+    <p class="diagram-cap reveal">Pre&#8209;development costs $200,000 to $500,000 a project, by Future of Good's and WC Studio's figures, and today that is where the answer arrives. The memo moves it one stage earlier, where a wrong answer costs the few hours it took to gather the inputs.</p>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ 02 the flows -->
+<section class="sec slab" id="flows" data-n="02" aria-labelledby="flows-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow"><span class="n">02</span>What each reader does</p>
+      <h2 id="flows-h">Each reader takes a different path through the same tool.</h2>
+      <p class="sub">A switch in the tool's top bar, Manager, Architect, Reader or Operator, lays the page out for each of them; the reader sees the memo alone, as on paper, and the operator who will run the building sees its operating figures first. The filled step in each path is the one that person came for.</p>
+    </div>
+
+    <div class="flows reveal">
+      <div class="flow">
+        <div class="flow-head"><p class="eyebrow">Flow 1</p><h3>The development manager</h3><p>Starts from a site and leaves with a memo, before any money goes to design.</p><a class="text-link" href="app.html?mode=manager">Open the tool as the manager <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a></div>
+        <ol>
+          <li><span class="sn">1</span><div class="st"><b>Types an address.</b> The tool finds the parcel and its zoning in the City's open data and shows it on a map to confirm.<span class="scr">01 The site</span></div></li>
+          <li><span class="sn">2</span><div class="st"><b>Answers what the data could not tell,</b> once. "Not sure" is an answer, and the memo reports that rule as uncertain.<span class="scr">01 The site · questions</span></div></li>
+          <li class="key"><span class="sn">3</span><div class="st"><b>Shapes the option,</b> from the rules (funder-ready, outright or the staff benchmark) or from their own figures, each figure with its rule beside it.<span class="scr">02 The option</span></div></li>
+          <li><span class="sn">4</span><div class="st"><b>Enters the money and runs the rules.</b> Land, equity and other grants; four answers and the drawings come back in under a second.<span class="scr">03 Run</span></div></li>
+          <li><span class="sn">5</span><div class="st"><b>Works the open items.</b> Each names who resolves it and what to do.<span class="scr">answer 3</span></div></li>
+          <li><span class="sn">6</span><div class="st"><b>Issues it to the architect,</b> with a note, and takes the PDF to the board.<span class="scr">Issue · Download PDF</span></div></li>
+        </ol>
+      </div>
+      <div class="flow">
+        <div class="flow-head"><p class="eyebrow">Flow 2</p><h3>The architect</h3><p>Starts from the manager's run and leaves with the plans drawn, a comparison and a massing.</p><a class="text-link" href="app.html?mode=architect&amp;run=998-e-19th-ave/what-if-funder-ready&amp;compare=998-e-19th-ave/as-approved">Open the tool as the architect <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a></div>
+        <ol>
+          <li><span class="sn">1</span><div class="st"><b>Opens the run the manager issued,</b> with the manager's note under its title.<span class="scr">issued to you</span></div></li>
+          <li><span class="sn">2</span><div class="st"><b>Reads the schedules:</b> every input of the site and the option, with the rules that read it.<span class="scr">Site and Option schedules</span></div></li>
+          <li class="key"><span class="sn">3</span><div class="st"><b>Places the mass and draws the plans:</b> the front, the mass inside the plate box, then each floor block by block, the exits checked on every floor.<span class="scr">FIG 01 · FIG 03 Edit blocks</span></div></li>
+          <li><span class="sn">4</span><div class="st"><b>Runs again and compares.</b> The new memo is the next revision, R2, set beside R1: the trade-off in one sentence, then only the rules that came out differently.<span class="scr">Compare with…</span></div></li>
+          <li><span class="sn">5</span><div class="st"><b>Reads the ledger:</b> every rule, layer by layer, with its numbers and its source.<span class="scr">Full ledger</span></div></li>
+          <li><span class="sn">6</span><div class="st"><b>Issues the run back</b> and takes the massing to Revit.<span class="scr">Issue · Export to Revit</span></div></li>
+        </ol>
+      </div>
+      <div class="flow" id="flow-3">
+        <div class="flow-head"><p class="eyebrow">Flow 3</p><h3>The board, the planner, the funder</h3><p>Starts from the PDF and ends with a decision, without a briefing.</p><a class="text-link" href="app.html?mode=reader&amp;run=998-e-19th-ave/as-approved">Open the memo as a reader <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a></div>
+        <ol>
+          <li><span class="sn">1</span><div class="st"><b>Reads the front sheet without a briefing:</b> the address, option, revision and rules date, the ask (who is housed, who operates, the amount, the decision wanted), then the four answers with the rules that decide them.<span class="scr">PDF · the ask and the answers</span></div></li>
+          <li class="key"><span class="sn">2</span><div class="st"><b>Reads the open items,</b> each with a person. A planner looks for the uncertain rules, and a funder's officer for the missing figures. The short PDF stops here, with the money and the sources.<span class="scr">PDF · answer 3</span></div></li>
+          <li><span class="sn">3</span><div class="st"><b>Follows a reference.</b> Every rule the memo reads has a reference, its layer's letter and its place in that memo's ledger (A1, C5, E2), the same on screen and on paper, and every source has a number and a link.<span class="scr">PDF · clauses, sources</span></div></li>
+          <li><span class="sn">4</span><div class="st"><b>Decides</b> whether to vote the pre&#8209;development money. Because the memo is dated, a later reader can tell whether it still holds.<span class="scr">the board gate</span></div></li>
+        </ol>
+      </div>
+      <!-- the operator's flow (25 Nov 2026, the third panel: the operator was absent from this page); the steps are the
+           Operator mode's desk in memo/operator.js and the issue route in issue.js (manager → operator → manager) -->
+      <div class="flow" id="flow-4">
+        <div class="flow-head"><p class="eyebrow">Flow 4</p><h3>The operator</h3><p>Starts from the memo the manager sends with "can you run this?" and leaves with the operating figures signed as its own.</p><a class="text-link" href="app.html?mode=operator&amp;run=375-glen-drive/as-proposed">Open the tool as the operator <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a></div>
+        <ol>
+          <li><span class="sn">1</span><div class="st"><b>Opens the run the manager issued,</b> on the operator's desk: what it takes to run the building for the years after it opens.<span class="scr">issued to you · the operator's figures</span></div></li>
+          <li class="key"><span class="sn">2</span><div class="st"><b>Enters the building's own figures and signs them:</b> rents by tier, vacancy, the running cost a home and a bed, support staffing, the operating subsidy and its term.<span class="scr">Sign these figures</span></div></li>
+          <li><span class="sn">3</span><div class="st"><b>Checks the plans for running it:</b> the area schedule, the elevators, a desk that sees the entry, laundry, the services room and the accessible homes.<span class="scr">The spaces it runs on</span></div></li>
+          <li><span class="sn">4</span><div class="st"><b>Runs again and issues it back.</b> The memo then says the operating figures are signed, and by whom.<span class="scr">Run again · Issue</span></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ 03 what stays with people -->
+<section class="sec" id="people" data-n="03" aria-labelledby="people-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow"><span class="n">03</span>What stays with people</p>
+      <h2 id="people-h">Six calls stay with people.</h2>
+      <p class="sub">An answer from a chatbot can't be cited, repeated or dated. The memo's findings can, and the memo leaves each judgement to the person it belongs to.</p>
+    </div>
+    <ol class="items reveal">
+      <li class="item"><span class="n">01</span><span class="key">Site facts</span><h3>Confirming what is true of the lot.</h3><p>A person reads the parcel's transit-oriented tier off the City's map and enters it.</p></li>
+      <li class="item"><span class="n">02</span><span class="key">The option</span><h3>Choosing what to test.</h3><p>The storeys, unit mix, tenure and which program to go after are the housing provider's call.</p></li>
+      <li class="item"><span class="n">03</span><span class="key">The massing</span><h3>Judging the picture.</h3><p>The massing shows what the rules allow. Where it stands on the lot, which street is the front and how the floors are laid out are the architect's to draw, and whether it would make a good building is theirs to judge.</p></li>
+      <li class="item"><span class="n">04</span><span class="key">Uncertain rules</span><h3>Interpreting what the engine cannot.</h3><p>A CD-1 negotiation, a waived charge or a height above the staff benchmark is named in the memo and handed to a person.</p></li>
+      <li class="item"><span class="n">05</span><span class="key">The decision</span><h3>Whether to proceed.</h3><p>The board votes, with the memo in front of it.</p></li>
+      <li class="item"><span class="n">06</span><span class="key">The stamp</span><h3>Anything that gets stamped.</h3><p>A person checks the rule table before it becomes data, and the numbers before a revision is issued.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ 04 who tests it -->
+<section class="sec slab" id="tests" data-n="04" aria-labelledby="tests-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="eyebrow"><span class="n">04</span>Who tests it</p>
+      <h2 id="tests-h">Each reader judges the part they would use.</h2>
+      <p class="sub">User sessions are scheduled across November and December 2026, on the dates below, under the course brief's rules: nobody's site or documents are used without permission, nothing confidential goes into the public repository, and people are credited only with their consent.</p>
+    </div>
+    <ol class="items reveal">
+      <li class="item"><span class="n">13 Nov</span><span class="key">Session 1</span><h3>A non-profit's development manager</h3><p>Runs the tool on their own site and reacts to the massing and the memo as a board would.</p></li>
+      <li class="item"><span class="n">27 Nov</span><span class="key">Session 2</span><h3>A project architect at a housing firm</h3><p>Uses the memo for a pre-application or a Development Permit Enquiry and compares it with a recent feasibility package.</p></li>
+      <li class="item"><span class="n">3 Dec</span><span class="key">Session 3</span><h3>A funder-side reader</h3><p>Checks the funding-fit answer for one program and the memo's plain language.</p></li>
+      <li class="item"><span class="n">Between</span><span class="key">Asynchronous</span><h3>A housing planner</h3><p>Spends thirty minutes on the boundary cases: the 280 m² lot size, the 400 m distance to a bus stop, transit-oriented areas and the uncertain rules.</p></li>
+      <li class="item"><span class="n">6 and 27 Nov</span><span class="key">Peer reviews</span><h3>A classmate as a board member</h3><p>Reads the memo without a briefing and points out what a non-expert can't follow.</p></li>
+      <li class="item"><span class="n">Optional</span><span class="key">Data</span><h3>A housing-data contact at UBC</h3><p>Supplies housing-needs figures for the test municipality and comments on the rule table.</p></li>
+    </ol>
+    <div class="sec-foot reveal">
+      <a class="btn btn-ghost" href="mailto:kaili.sun@ubc.ca?subject=First%20Read%3A%20a%2020-minute%20session&amp;body=Who%20I%20am%20and%20the%20kind%20of%20site%20I%20work%20on%3A%0A%0AA%20good%20time%20to%20talk%3A%0A" title="Email kaili.sun@ubc.ca">Working on a site of your own? Ask for 20 minutes <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <a class="text-link" href="case.html">Read the real case <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot wrap">
+  <p>First Read · ARCH 540, UBC School of Architecture and Landscape Architecture, fall 2026 · Kai. First Read is a feasibility screen. It gives no legal, planning or funding advice and makes no decisions; every open finding goes to a named person.</p>
+  <div class="foot-links">
+    <a href="https://github.com/kailisun98/BC-Housing-Feasibility-Study">Source on GitHub</a>
+    <a href="brand.html">Brand</a>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

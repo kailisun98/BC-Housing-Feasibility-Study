@@ -1612,6 +1612,31 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   on unverified figures, the limits a held schedule does not test, the diff's silence on the option's own figures.
   `tests/test_generalist.py` `AfterTheArchitectsRun`; 572 tests, one of which (`test_ui_modules`) fails while another
   session's uncommitted `ffm/ui/home-hero.js` sits in the tree unreached from main.js.
+- **The plan solver after the architects' run (1 Dec, Kai: "Yes, the solver"; `ffm/layout.py`).** Three changes.
+  (1) *The core stands beside the corridor, never across it.* The solver's cores are the lane strip's depth (the street
+  strip's where the lane runs along the front), and the corridor runs past them unbroken, so the blocks sum to the
+  plates (before, every core counted the corridor's 1.8 m twice: 308 m² on 375 Glen Drive). The corridor along a core's
+  face is its elevator lobby: `_with_lobby` adds it back for `lift_room(core, zones)` and for the egress note on a deep
+  core's front-and-rear stairs, so the elevators a core holds and the exits' readings are what they were.
+  `net_corridors` (called in `_assemble` and `place_zones`) takes a core's crossing off a corridor drawn through one by
+  hand or kept from an older plan (`crossed_m2`), so that floor is counted once too. (2) *A leftover too short for any
+  home goes to the homes beside it.* In the bays the plan's slots share the run's leftover, and a smaller home in a
+  larger bay takes the bay; homes placed one by one are lengthened at the end. Only where the leftover is shorter than
+  the narrowest home of the program at that depth and no more than `SLACK_SHARE_MAX` (35%, a placeholder) of the homes'
+  length; never on a grid or in a walk-up. A warning counts the homes more than `SLACK_SAID` (5%) over their brief.
+  The home counts do not change; the spare floor does (998 E 19th Ave: 356 to 69 m²). (3) *A narrow, deep plate has its
+  homes at its two ends* (`_ends_geometry`, `plate.arrangement` "ends"): homes across the width at the street end and
+  the lane end, a short corridor at the middle of the width, an exit stair at each end of it on opposite sides (apart
+  by 3.4.2.3's separation), the elevator behind one (a core with `stairs: "none"`, which `egress` does not count as an
+  exit and `lift_room` reads as one elevator) and a room with no window wall in front of the other (the services on
+  the ground floor). Tried on a plate deeper than wide, under two core bays and a corridor wide (15.8 m), of at most
+  six storeys, with no grid or cores given; kept where it places more homes with exits no worse. On the 11.1 × 28.4 m
+  plate of 3207 Main St it places 10 homes against 9, every one on the street or the lane (before, 4.7 m strips
+  against the side lot lines), exits pass, and the homes are 50% of the floor against 28%. What is still short there
+  is the mix: two one-bedrooms do not fit side by side on an 11 m plate. `zones_of`, `place_zones` and the editor's
+  `zonesFromLayout` keep `stairs: "none"`. Not done: the daylight check still reads a side lot line as a window wall.
+  `tests/test_generalist.py` `ThePlanSolverAfterTheArchitects`; 579 tests, the two failing ones both read the other
+  session's uncommitted home page (`home-hero.js` unreached, "two pages" in `home.html`).
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

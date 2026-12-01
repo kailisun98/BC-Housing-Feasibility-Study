@@ -73,7 +73,7 @@ function say(text, tone) {
 
 function zonesFromLayout(L) {
   const out = {};
-  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(z.stairs === "scissor" ? { stairs: "scissor" } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
+  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(z.stairs === "scissor" || z.stairs === "none" ? { stairs: z.stairs } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
     ...(z.home != null && z.levels ? { home: z.home, levels: [...z.levels] } : {}) }));
   return out;
 }
@@ -84,7 +84,7 @@ function bandsOf(p, level = editor.level) {
   const strip = p.unit_depth_m, corr = r2(p.y + strip);
   // a stepped floor's strips are shallower by what the step-back took off the street and the lane side
   const st = stepAt(level), cutF = Math.min(st.front || 0, Math.max(0, strip - 1)), cutR = Math.min(st.rear || 0, Math.max(0, strip - 1));
-  return { strip, front: r2(p.y + cutF), frontD: r2(strip - cutF), rearD: r2(strip - cutR), corr, rear: p.double_loaded ? r2(corr + CORR) : p.arrangement === "point" ? r2(p.y + p.depth_m - strip) : null };
+  return { strip, front: r2(p.y + cutF), frontD: r2(strip - cutF), rearD: r2(strip - cutR), corr, rear: p.double_loaded ? r2(corr + CORR) : (p.arrangement === "point" || p.arrangement === "ends") ? r2(p.y + p.depth_m - strip) : null };
 }
 
 /* What the program asks for against what the editor has placed on every floor: one row per block, with what is

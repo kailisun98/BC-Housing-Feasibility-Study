@@ -888,7 +888,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                 plans = plans_for(counts, pw, pd, int(storeys), p_areas["min_net_area_m2"], building) or {}
                 short = [s for s in plans.get("shortfall") or [] if s.get("units")]
                 short_words = ", ".join(f"{s['units']} {s['label'].lower()} ({s['area_m2'] / s['units']:,.0f} m² each)" for s in short)
-                how = {"walkup": "beside one stair (a walk-up)", "point": "round a point tower's core",
+                how = {"walkup": "beside one stair (a walk-up)", "point": "round a point tower's core", "ends": "at the street and lane ends of the plate, the stairs between them",
                        "ground_oriented": "as ground-oriented homes, each with its own door"}.get((plans.get("plate") or {}).get("arrangement"), "along a corridor")
                 fit_words = (f"; the plans place {placed} of these {kept} on {int(storeys)} floors of {pw:.1f} × {pd:.1f} m {how}, and no smaller count places whole, "
                              f"so the floor area's {kept} are kept and the plan is the architect's")

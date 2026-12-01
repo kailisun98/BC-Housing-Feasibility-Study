@@ -596,3 +596,92 @@ class AfterTheArchitectsRun(unittest.TestCase):
     def test_a_road_is_found_by_its_name_however_its_suffix_is_written(self):
         from ffm.osm import norm_name
         self.assertEqual(norm_name("Windsor St"), norm_name("Windsor Street"))
+
+
+class ThePlanSolverAfterTheArchitects(unittest.TestCase):
+    """1 Dec 2026, the two findings left from the three role-played architects' run: the core was drawn across the
+    corridor, so the blocks summed to more floor than the plates hold, and a narrow lot's plan left spare floor beside
+    homes that "did not fit"."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.L = engine.evaluate(SITE, OPTION, ON, RULES)
+        cls.m = massing.build(SITE, OPTION, cls.L)
+        cls.lay = layout.solve(SITE, OPTION, cls.L, cls.m)
+        # a plate like the one on a 13.4 m lot: 11.1 m wide, 28.4 m deep, six storeys
+        cls.o_n = {**OPTION, "storeys": 6, "units": {"studio": 4, "one_bed": 9, "two_bed": 7, "three_bed_plus": 2},
+                   "non_residential_gfa_m2": 0, "accessible_units": 1}
+        cls.o_n.pop("layout", None)
+        cls.L_n = engine.evaluate(SITE, cls.o_n, ON, RULES)
+        cls.m_n = {**cls.m, "masses": [{**x, "plate_width_m": 11.1, "plate_depth_m": 28.4, "storeys": 6, "parts": None, "tower": None}
+                                       if x["name"] == "proposed" else x for x in cls.m["masses"]]}
+        cls.narrow = layout.solve(SITE, cls.o_n, cls.L_n, cls.m_n)
+
+    def test_no_core_stands_across_a_corridor_and_the_blocks_sum_to_the_plates(self):
+        for fl in self.lay["floors"]:
+            cores = [z for z in fl["zones"] if z["block"] == "core"]
+            for c in (z for z in fl["zones"] if z["block"] == "corridor"):
+                self.assertTrue(all(layout._inter(c, k) < 0.05 for k in cores), fl["name"])
+        drawn = sum(z["area_m2"] for fl in self.lay["floors"] for z in fl["zones"] if z["block"] != "void")
+        plates = self.lay["totals"]["plates_m2"]
+        self.assertAlmostEqual(drawn, plates, delta=0.005 * plates)
+        self.assertAlmostEqual(self.lay["area_schedule"]["totals"]["gross_m2"], plates, delta=0.005 * plates)
+
+    def test_the_core_still_holds_the_elevators_it_did_with_its_lobby(self):
+        fl = self.lay["floors"][1]
+        main = max((z for z in fl["zones"] if z["block"] == "core"), key=lambda z: z["w"])
+        self.assertEqual(layout.lift_room(main, fl["zones"]), layout.lift_room({"w": main["w"], "d": main["d"] + 1.8}))
+        self.assertGreater(layout.lift_room(main, fl["zones"]), layout.lift_room({"w": 2.2, "d": 10.0}))
+
+    def test_a_corridor_drawn_through_a_core_is_counted_once(self):
+        floors = [{"zones": [{"block": "core", "x": 4.0, "y": 0.0, "w": 7.0, "d": 10.0, "area_m2": 70.0},
+                             {"block": "corridor", "x": 0.0, "y": 4.0, "w": 20.0, "d": 1.8, "area_m2": 36.0}]}]
+        layout.net_corridors(floors)
+        corr = floors[0]["zones"][1]
+        self.assertAlmostEqual(corr["area_m2"], 36.0 - 7.0 * 1.8, places=1)
+        self.assertAlmostEqual(corr["crossed_m2"], 12.6, places=1)
+        layout.net_corridors(floors)                      # read again, it comes off once
+        self.assertAlmostEqual(floors[0]["zones"][1]["area_m2"], 23.4, places=1)
+
+    def test_a_leftover_too_short_for_a_home_goes_to_the_homes_beside_it(self):
+        least = min(layout.UNIT_MIN_WIDTH_M.values())
+        for fl in self.lay["floors"]:
+            homes = [z for z in fl["zones"] if z.get("unit")]
+            for s in (z for z in fl["zones"] if z["block"] == "spare"):
+                beside = [h for h in homes if abs(h["y"] - s["y"]) < 0.05 and abs(h["d"] - s["d"]) < 0.05
+                          and (abs(h["x"] + h["w"] - s["x"]) < 0.05 or abs(s["x"] + s["w"] - h["x"]) < 0.05)]
+                # what stays spare is long enough for a home, or more than the homes beside it may take
+                if beside and s["w"] < least - 0.05:
+                    self.assertGreater(s["w"], layout.SLACK_SHARE_MAX * min(h["w"] for h in beside) - 0.05,
+                                       f"{fl['name']}: a {s['w']} m sliver left spare beside a home")
+        self.assertTrue(any("larger than" in w for w in self.lay["warnings"]))
+        self.assertNotIn("_run", json.dumps(self.lay["floors"]))
+
+    def test_a_narrow_deep_plate_has_its_homes_at_the_street_and_the_lane(self):
+        lay, p = self.narrow, self.narrow["plate"]
+        self.assertEqual(p["arrangement"], "ends")
+        self.assertNotEqual(lay["egress"]["status"], "fail", lay["egress"]["summary"])
+        y0, y1 = p["y"], p["y"] + p["depth_m"]
+        for fl in lay["floors"]:
+            for z in (z for z in fl["zones"] if z.get("unit")):
+                self.assertTrue(abs(z["y"] - y0) < 0.06 or abs(z["y"] + z["d"] - y1) < 0.06, "a home off the street and the lane")
+            lifts = [z for z in fl["zones"] if z["block"] == "core" and z.get("stairs") == "none"]
+            self.assertEqual(len(lifts), 1)
+            self.assertEqual(sum(1 for z in fl["zones"] if z["block"] == "core"), 3)
+        self.assertEqual(lay["egress"]["floors"][1]["exits"], 2)             # the elevator core is not an exit
+        self.assertGreaterEqual(lay["egress"]["floors"][1]["separation_m"], 9.0)
+        drawn = sum(z["area_m2"] for fl in lay["floors"] for z in fl["zones"])
+        self.assertAlmostEqual(drawn, lay["totals"]["plates_m2"], delta=0.005 * lay["totals"]["plates_m2"])
+        self.assertIn("street end", layout.svg_plans(lay))
+
+    def test_it_places_more_homes_than_the_corridor_from_street_to_lane(self):
+        cross = layout._solve(SITE, self.o_n, self.L_n, self.m_n, layout.blocks(self.o_n, self.L_n), None, across=True)
+        self.assertGreater(self.narrow["units_placed"], cross["units_placed"])
+
+    def test_the_block_editor_keeps_the_plan_and_a_tower_never_takes_it(self):
+        again = layout.place_zones(SITE, self.o_n, self.L_n, self.m_n, layout.zones_of(self.narrow))
+        self.assertEqual(again["plate"]["arrangement"], "ends")
+        self.assertEqual(again["egress"]["floors"][1]["exits"], 2)
+        self.assertEqual(again["units_placed"], self.narrow["units_placed"])
+        tall = {**self.m_n, "masses": [{**x, "storeys": 12} if x["name"] == "proposed" else x for x in self.m_n["masses"]]}
+        self.assertIsNone(layout._ends_geometry(self.o_n, tall))

@@ -1663,7 +1663,13 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   RM-12), dwelling units a hectare (RT-5, RT-8, RT-10, RT-11, RM-7 to RM-9), a side yard that depends on the
   neighbour's district (C-2 family, RR-3, M-1), RM-4's minimum site area (550 m², s.3.1.2.1) and its height envelope
   from the north property line (s.3.1.2.8), front yards set by the neighbours' average (RT-3, RT-8, RT-10, RT-11).
-  The suggester does not yet widen a corner's side yard itself. `tests/test_generalist.py` `LimitsTheScheduleHeldButNothingTested`; 593 tests pass.
+  *The suggester sets it* (Kai: "Yes, the suggester"): an option may state `setbacks_m.exterior_side`, the yard a
+  corner's side on its flanking street takes (`boundary.yard_for`: blank, the front's, as before; the field is in
+  fields.js as "Flanking street setback"). Where the lot's edges name the flanking street, `suggest` sets it to the
+  schedule's figure (the most the schedule asks where it grows with height, RM-3) and cites the clause; where no
+  edge is named it keeps the side yard on both sides and asks the architect to name the edges (`unsure`, key
+  `lot_edges`). The schedule's own page (schedule.js) still shows the front's figure for that side.
+  `TheSuggestionKeepsACornersExteriorSideYard`. `tests/test_generalist.py` `LimitsTheScheduleHeldButNothingTested`; 593 tests pass.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

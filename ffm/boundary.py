@@ -464,6 +464,10 @@ def yard_for(kind: str, role: str | None, sb: dict | None) -> float:
     # a figure as the option gives it (an int stays an int, so a massing.json made before roles reads the same)
     f = lambda k: sb[k] if isinstance(sb.get(k), (int, float)) and not isinstance(sb.get(k), bool) else float(sb.get(k) or 0)
     if role == "street":
+        # a corner's side on its flanking street takes the option's exterior side setback where it states one
+        # (`setbacks_m.exterior_side`, 1 Dec 2026: several schedules set that yard apart from the front's); else the front's
+        if kind == "side" and sb.get("exterior_side") is not None:
+            return f("exterior_side")
         return f("front")
     if role == "lane":
         return f("lane") if sb.get("lane") is not None else f("rear")

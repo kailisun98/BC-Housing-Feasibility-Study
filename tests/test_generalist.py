@@ -785,3 +785,52 @@ class LimitsTheScheduleHeldButNothingTested(unittest.TestCase):
         _, market = self.read(option={"tenure": "market_rental"})
         self.assertFalse(market["Building height"]["by_discretion"][0]["open"])
         self.assertIn("by the Director's discretion", (ROOT / "ffm" / "ui" / "memo" / "guidelines.js").read_text(encoding="utf-8"))
+
+
+class TheSuggestionKeepsACornersExteriorSideYard(unittest.TestCase):
+    """1 Dec 2026: on a corner RM lot the suggestion kept the interior side yard beside the flanking street and came
+    back conditional on its own figure. `setbacks_m.exterior_side` is the yard that side takes."""
+
+    LOT = {**LimitsTheScheduleHeldButNothingTested.LOT, "corner_lot": True}
+    DAY = date(2026, 12, 1)
+
+    def suggest(self, **site):
+        from ffm import suggest
+        return suggest.suggest({**self.LOT, **site}, [], self.DAY, "outright")
+
+    def test_with_the_flanking_street_named_that_side_takes_the_schedules_figure(self):
+        S = self.suggest(lot_edges={"right": "street"})
+        sb = S["option"]["setbacks_m"]
+        self.assertEqual((sb["exterior_side"], sb["side"], sb["front"]), (6.0, 2.1, 6.1))            # 20% of 30 m, at most 6.0 m
+        f = S["fields"]["setbacks_m.exterior_side"]
+        self.assertEqual(f["rule_id"], "cov.rm4.setbacks")
+        self.assertIn("s.3.1.2.9", f["note"])
+        L = engine.evaluate({**self.LOT, "lot_edges": {"right": "street"}}, S["option"], self.DAY, RULES)
+        yards = next(r for r in L["results"] if r["rule_id"] == "cov.rm4.setbacks")
+        self.assertEqual(yards["status"], "pass", yards["finding"])
+        self.assertEqual(yards["values"]["setback_exterior_side_m"], 6.0)
+
+    def test_the_yard_is_the_one_the_envelope_is_drawn_with(self):
+        from ffm import boundary
+        sb = {"front": 6.1, "rear": 10.7, "side": 2.1, "exterior_side": 4.0}
+        self.assertEqual(boundary.yard_for("side", "street", sb), 4.0)
+        self.assertEqual(boundary.yard_for("side", "street", {"front": 6.1, "side": 2.1}), 6.1)       # blank: the front's, as before
+        self.assertEqual(boundary.yard_for("rear", "street", sb), 6.1)                                # a street behind is not a side
+        self.assertEqual(boundary.yard_for("side", None, sb), 2.1)
+
+    def test_with_no_edge_named_the_side_yard_stands_and_a_person_is_asked(self):
+        S = self.suggest()
+        self.assertNotIn("exterior_side", S["option"]["setbacks_m"])
+        ask = next(u for u in S["unsure"] if u["key"] == "lot_edges")
+        self.assertIn("exterior side yard of 6 m", ask["why"])
+        self.assertIn("lot edges", ask["who"])
+
+    def test_a_lot_on_one_street_is_as_it_was(self):
+        from ffm import suggest
+        S = suggest.suggest(LimitsTheScheduleHeldButNothingTested.LOT, [], self.DAY, "outright")
+        self.assertNotIn("exterior_side", S["option"]["setbacks_m"])
+        self.assertFalse(any(u["key"] == "lot_edges" for u in S["unsure"]))
+
+    def test_the_page_has_a_field_for_it(self):
+        src = (ROOT / "ffm" / "ui" / "fields.js").read_text(encoding="utf-8")
+        self.assertIn('key: "setbacks_m.exterior_side"', src)

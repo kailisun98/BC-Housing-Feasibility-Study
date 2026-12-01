@@ -1354,7 +1354,7 @@ def _short_yards(sb: dict, mins: dict, roles: dict | None, ext: dict | None = No
         if ext["known"]:
             for s in ext["sides"]:
                 v = yard_for("side", "street", sb)
-                if sb.get("front") is not None and v + 1e-9 < ext["min_m"]:
+                if (sb.get("front") is not None or sb.get("exterior_side") is not None) and v + 1e-9 < ext["min_m"]:
                     out.append(f"{s} side, on the flanking street, {v} m against a {ext['min_m']} m minimum{why}")
         elif sb.get("side") is not None and sb["side"] + 1e-9 < ext["min_m"]:
             out.append(f"the side on the flanking street {sb['side']} m against a {ext['min_m']} m minimum{why}; name the lot's edges in the Site schedule and that side takes the front setback instead")
@@ -1615,7 +1615,7 @@ def district_setbacks(site, option, p) -> Result:
     if ext:
         vals["min_exterior_side_yard_m"] = ext["min_m"]
         vals["exterior_side_yard"] = ext
-        vals["setback_exterior_side_m"] = (sb.get("front") if ext["known"] else sb.get("side"))
+        vals["setback_exterior_side_m"] = ((sb.get("exterior_side") if sb.get("exterior_side") is not None else sb.get("front")) if ext["known"] else sb.get("side"))
         said += (f"; on this corner site the exterior side yard {ext['min_m']} m, worked from its {ext['width_m']:g} m width"
                  + (f" ({ext['clause']})" if ext.get("clause") else "")
                  + ("" if ext["known"] else ", read against the side setback because the lot's edges do not say which side is the flanking street"))

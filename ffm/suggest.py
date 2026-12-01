@@ -28,7 +28,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .checks import (LANE_TO_CENTRE_LINE_M, _schedule_c_required, corner_streets, district_setbacks, fsr_limit, height_limit, lot_as_fronted, lot_edge_roles,
+from .checks import (LANE_TO_CENTRE_LINE_M, _schedule_c_required, corner_streets, district_setbacks, exterior_side_yard, fsr_limit, height_limit, lot_as_fronted, lot_edge_roles,
                      other_front, yard_minimums)
 from .engine import evaluate
 from .rules_loader import RULES_DIR, Rule, district_of, load_rules, stamp
@@ -659,12 +659,20 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     sb_rule: str | None = None
     p_sb: dict = {}
     lane = None
+    ext_yard = None
     if r_sb:
         sb_rule, p_sb = r_sb
         # the schedule's minimums, the rear less the distance to a lane's centre line where the schedule says so and the
         # site has a lane behind (RT-3 s.3.1.2.17)
         mins, lane = yard_minimums(site, p_sb)
         sb = {k: float(mins[k]) if mins[k] is not None else sb[k] for k in ("front", "rear", "side")}
+        # a corner site's exterior side yard, where the schedule sets one (1 Dec 2026: the suggestion kept the interior
+        # side yard there and came back conditional on its own figure). Where it grows with the building's height
+        # (RM-3), the most the schedule asks is taken, since the height is not derived yet. With the flanking street
+        # named in the lot's edges that side takes it; with no edge named the side cannot be told, and a person is asked.
+        ext_yard = exterior_side_yard(site, {"height_m": 1e9}, p_sb)
+        if ext_yard and ext_yard["known"]:
+            sb["exterior_side"] = float(ext_yard["min_m"])
         if lane and not lane["given"]:
             assumptions.append({"key": "lane_to_centre_line_m", "value": LANE_TO_CENTRE_LINE_M,
                                 "note": f"the distance from the rear property line to the lane's ultimate centre line, taken as half a standard 6.1 m City lane for {lane['clause']}; "
@@ -847,6 +855,15 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                 + ("" if lane["given"] else ", a standard lane assumed") + ")" if k == "rear" and lane else "")}
         else:
             fields[f"setbacks_m.{k}"] = {"value": sb[k], "rule_id": None, "note": "placeholder, not read from the district schedule" + ("; scaled to this lot" if sb[k] < ASSUMPTIONS["setbacks_m"][0][k] else "")}
+    if ext_yard and ext_yard["known"]:
+        fields["setbacks_m.exterior_side"] = {"value": sb["exterior_side"], "rule_id": sb_rule,
+                                              "note": f"a corner site's exterior side yard ({ext_yard['clause']}), worked from the site's {ext_yard['width_m']:g} m width, on the "
+                                                      f"{' and '.join(ext_yard['sides'])} side the lot's edges name as a street"
+                                                      + ("; taken at the most the schedule asks, since it grows with the building's height" if (p_sb.get("exterior_side_yard") or {}).get("plus") else "")}
+    elif ext_yard:
+        unsure.append({"key": "lot_edges", "why": f"this is a corner site, and {sb_rule} asks an exterior side yard of {ext_yard['min_m']:g} m on the flanking street ({ext_yard['clause']}); "
+                                                  f"the lot's edges do not say which side that is, so the suggestion keeps the {sb['side']:g} m side yard on both sides",
+                       "who": "Architect: name the flanking street in the Site schedule's lot edges, then suggest again"})
     if nonres:
         fields["non_residential_gfa_m2"] = {"value": nonres, "rule_id": env.get("non_residential_rule"),
                                             "note": f"the non-dwelling floor area at the street the schedule's rental FSR asks for ({nonres / float(site.get('site_area_m2') or 1):.2f} FSR); shops or services, yours to program"}

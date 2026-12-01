@@ -568,18 +568,51 @@ def do_cohousing(body: Any) -> dict:
             "mixes": cohousing.mixes(site, on, option.get("gfa_m2"), shared_m2)}
 
 
-def do_area_fetch(q: Any, radius: Any) -> dict:
-    """The City's parcels, zoning and building footprints around an address (ffm.area.fetch; needs the network)."""
+def do_geocode(q: Any) -> dict:
+    """Where an address is: the City's address list first, Nominatim within Metro Vancouver otherwise (network)."""
     if not isinstance(q, str) or len(q.strip()) < 4:
+        raise ApiError(400, "Give an address: a number and a street.")
+    from .. import lookup
+    try:
+        found = lookup.city_geocode(q.strip())
+        lat, lon, display = (found["lat"], found["lon"], found["display"]) if found else lookup.geocode_vancouver(q.strip())
+    except ValueError as e:
+        raise ApiError(404, str(e))
+    except OSError as e:
+        raise ApiError(502, f"The address could not be looked up: {e}")
+    return {"lat": lat, "lon": lon, "display": display}
+
+
+def do_zoning_around(lat: Any, lon: Any, radius: Any) -> dict:
+    """The zoning districts around a point, as outlines for a map (one page of the City's dataset; network)."""
+    from .. import area
+    try:
+        return {"districts": area.zoning_around(float(lat), float(lon), float(radius or 800))}
+    except (TypeError, ValueError):
+        raise ApiError(400, "lat, lon and radius must be numbers.")
+    except OSError as e:
+        raise ApiError(502, f"The City's open data could not be reached: {e}")
+
+
+def do_area_fetch(q: Any, radius: Any, lat: Any = None, lon: Any = None) -> dict:
+    """The City's parcels, zoning and building footprints around an address, or around a point on the map
+    (ffm.area.fetch; needs the network)."""
+    by_point = lat not in (None, "") and lon not in (None, "")
+    if not by_point and (not isinstance(q, str) or len(q.strip()) < 4):
         raise ApiError(400, "Give an address to read the area around.")
     from .. import area, lookup
     try:
         r = float(radius) if radius else 100.0
+        if by_point:
+            lat, lon = float(lat), float(lon)
     except (TypeError, ValueError):
-        raise ApiError(400, "radius must be a number of metres.")
+        raise ApiError(400, "radius, lat and lon must be numbers.")
     try:
-        found = lookup.city_geocode(q.strip())
-        lat, lon, display = (found["lat"], found["lon"], found["display"]) if found else lookup.geocode_vancouver(q.strip())
+        if by_point:
+            display = ""
+        else:
+            found = lookup.city_geocode(q.strip())
+            lat, lon, display = (found["lat"], found["lon"], found["display"]) if found else lookup.geocode_vancouver(q.strip())
         data = area.fetch(lat, lon, r)
     except ValueError as e:
         raise ApiError(404, str(e))
@@ -885,7 +918,11 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/lookup":
                     return self._json(do_lookup(first("q")))
                 if path == "/api/area":
-                    return self._json(do_area_fetch(first("q"), first("radius")))
+                    return self._json(do_area_fetch(first("q"), first("radius"), first("lat"), first("lon")))
+                if path == "/api/geocode":
+                    return self._json(do_geocode(first("q")))
+                if path == "/api/area/zoning":
+                    return self._json(do_zoning_around(first("lat"), first("lon"), first("radius")))
                 if path == "/api/issues":
                     return self._json(list_issues(first("site")))
                 mm = re.match(r"^/api/runs/([^/]+)/([^/]+)$", path)

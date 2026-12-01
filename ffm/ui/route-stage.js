@@ -81,7 +81,7 @@ const LEAFLET_CSS_SRI = "sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQG
 
 let leafletPromise = null;
 
-function loadLeaflet() {
+export function loadLeaflet() {
   if (window.L) return Promise.resolve();
   if (leafletPromise) return leafletPromise;
   leafletPromise = new Promise((resolve, reject) => {

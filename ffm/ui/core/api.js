@@ -138,22 +138,40 @@ async function staticLookup(q) {
 
 /* An area on the web (1 Dec 2026, the planner's flow): the browser finds the point and fetches the City's parcels,
    zoning and building footprints around it itself, as ffm.area.fetch does on the local server. */
-async function staticAreaFetch(q, radius) {
-  if (!q || q.trim().length < 4) throw new Error("Give an address to read the area around.");
+const COV = ds => `https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/${ds}/records`;
+
+/* Where an address is: the City's address list first, Nominatim within Metro Vancouver otherwise. */
+async function staticGeocode(q) {
+  if (!q || q.trim().length < 4) throw new Error("Give an address: a number and a street.");
   await loadEngine();
-  const base = ds => `https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/${ds}/records`;
   const parsed = JSON.parse(engine.parseAddress(q.trim()));
-  let lat = null, lon = null, display = "";
   if (parsed.civic_number && parsed.like) {
-    const j = await fetch(`${base("property-addresses")}?${new URLSearchParams({ where: `civic_number=${parsed.civic_number} AND std_street like "${parsed.like.replace(/"/g, "")}%"`, limit: "10" })}`).then(r => r.ok ? r.json() : { results: [] });
+    const j = await fetch(`${COV("property-addresses")}?${new URLSearchParams({ where: `civic_number=${parsed.civic_number} AND std_street like "${parsed.like.replace(/"/g, "")}%"`, limit: "10" })}`).then(r => r.ok ? r.json() : { results: [] });
     const f = (j.results || [])[0];
-    if (f && f.geo_point_2d) { lat = Number(f.geo_point_2d.lat); lon = Number(f.geo_point_2d.lon); display = `${JSON.parse(engine.civicAddress(String(f.civic_number), String(f.std_street)))}, Vancouver, BC`; }
+    if (f && f.geo_point_2d) return { lat: Number(f.geo_point_2d.lat), lon: Number(f.geo_point_2d.lon), display: `${JSON.parse(engine.civicAddress(String(f.civic_number), String(f.std_street)))}, Vancouver, BC` };
   }
-  if (lat == null) {
-    const geo = await (await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: /vancouver/i.test(q) ? q.trim() : `${q.trim()}, Vancouver, BC`, format: "jsonv2", limit: "3", countrycodes: "ca", viewbox: "-123.45,49.00,-122.40,49.45", bounded: "1" })}`, { headers: { Accept: "application/json" } })).json();
-    if (!geo.length) throw new Error(`Nothing in Vancouver matched "${q}"; try the civic number, the street and its suffix.`);
-    lat = Number(geo[0].lat); lon = Number(geo[0].lon); display = geo[0].display_name || q.trim();
+  const geo = await (await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: /vancouver/i.test(q) ? q.trim() : `${q.trim()}, Vancouver, BC`, format: "jsonv2", limit: "3", countrycodes: "ca", viewbox: "-123.45,49.00,-122.40,49.45", bounded: "1" })}`, { headers: { Accept: "application/json" } })).json();
+  if (!geo.length) throw new Error(`Nothing in Vancouver matched "${q}"; try the civic number, the street and its suffix.`);
+  return { lat: Number(geo[0].lat), lon: Number(geo[0].lon), display: geo[0].display_name || q.trim() };
+}
+
+/* The zoning districts around a point, as outlines for a map (as ffm.area.zoning_around). */
+async function staticZoning(lat, lon, radius) {
+  const r = Math.max(100, Math.min(Number(radius) || 800, 3000));
+  const j = await fetch(`${COV("zoning-districts-and-labels")}?${new URLSearchParams({ where: `within_distance(geom, geom'POINT(${lon} ${lat})', ${Math.round(r)}m)`, limit: "100" })}`).then(x => x.ok ? x.json() : { results: [] });
+  const districts = [];
+  for (const z of j.results || []) {
+    const g = (z.geom && z.geom.geometry) || {};
+    const rings = g.type === "MultiPolygon" ? (g.coordinates || []).map(p => p[0]) : (g.coordinates || []).slice(0, 1);
+    if (rings.length) districts.push({ district: z.zoning_district || null, cd1: z.cd_1_number || null, rings });
   }
+  return { districts };
+}
+
+async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
+  const base = COV;
+  let lat = atLat, lon = atLon, display = "";
+  if (lat == null || lon == null) ({ lat, lon, display } = await staticGeocode(q));
   const r = Math.max(30, Math.min(Number(radius) || 100, 250));
   const within = async (ds, rr, pages) => {
     const out = [];
@@ -237,7 +255,9 @@ async function staticApi(path, opts) {
     }
     if (p === "/api/issues") return [];   // issues live beside the runs on the local server
     if (p === "/api/lookup") return staticLookup(q.get("q") || "");
-    if (p === "/api/area") return staticAreaFetch(q.get("q") || "", q.get("radius"));
+    if (p === "/api/area") return staticAreaFetch(q.get("q") || "", q.get("radius"), q.get("lat") ? Number(q.get("lat")) : null, q.get("lon") ? Number(q.get("lon")) : null);
+    if (p === "/api/geocode") return staticGeocode(q.get("q") || "");
+    if (p === "/api/area/zoning") return staticZoning(Number(q.get("lat")), Number(q.get("lon")), q.get("radius"));
     throw new Error(`The web version has no route for ${p}.`);
   }
   if (p === "/api/run") return staticRun(body);

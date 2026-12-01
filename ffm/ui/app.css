@@ -2077,37 +2077,103 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .cohousing-card { margin-top: 14px; }
 .cohousing-card h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); }
 
-/* ---- the city planner's view (planner.js): an area lot by lot, in the memo pane */
-.planner-view { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
-.pl-head h1 { margin: 2px 0 6px; font: 400 28px/1.2 var(--serif); }
-.pl-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 10px; }
-.pl-controls .field { display: flex; flex-direction: column; gap: 4px; }
-.pl-controls .label { font-size: 12px; color: var(--muted); font-weight: 500; }
-.pl-controls input, .pl-controls select { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; min-height: 32px; }
-.pl-controls #pl-address { width: min(320px, 70vw); }
-.pl-on { font-size: 13px; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
-.pl-totals { margin-top: 12px; }
-.pl-change { font-variant-numeric: tabular-nums; }
-.pl-view { margin-bottom: 10px; }
-.pl-svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
-.pl-lot { stroke: #6b7480; stroke-width: 0.7; cursor: pointer; }
-.pl-lot:hover, .pl-lot:focus-visible { stroke: #1c2430; stroke-width: 1.6; outline: none; }
-.pl-lot.picked { stroke: #1c2430; stroke-width: 2; }
-.pl-lot.unread { fill-opacity: 0.35; stroke-dasharray: 3 2; }
-.pl-building { fill: #8a929c; fill-opacity: 0.55; stroke: none; pointer-events: none; }
-.pl-env { fill: none; stroke: #1c2430; stroke-width: 0.9; stroke-dasharray: 4 3; pointer-events: none; }
-.pl-env.tested { stroke: #1d5fa8; stroke-width: 1.4; stroke-dasharray: none; }
-.pl-n { font: 600 10px/1 var(--sans); fill: #1c2430; pointer-events: none; }
-.ax-lot { fill: #f3f1ea; stroke: #b9b3a4; stroke-width: 0.5; }
-.ax-lot.picked { fill: #e3ecf6; stroke: #1c2430; }
-.ax-building.side { fill: #9aa1aa; stroke: #6b7480; stroke-width: 0.3; }
-.ax-building.top { fill: #c3c8ce; stroke: #6b7480; stroke-width: 0.3; }
-.ax-env.side, .ax-env.top { fill: #1c2430; fill-opacity: 0.05; stroke: #1c2430; stroke-width: 0.5; stroke-dasharray: 3 2; }
-.ax-env.tested.side, .ax-env.tested.top { fill: #1d5fa8; fill-opacity: 0.10; stroke: #1d5fa8; stroke-width: 0.7; stroke-dasharray: none; }
-.pl-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
-.pl-key { display: inline-flex; align-items: center; gap: 6px; }
-.pl-key i { width: 12px; height: 12px; border: 1px solid #6b7480; display: inline-block; }
-.pl-key i.k-building { background: #8a929c; border-color: #8a929c; }
-.pl-key i.k-env { background: transparent; border: 1px dashed #1c2430; }
-.pl-h { margin: 0 0 6px; font: 600 14px/1.3 var(--sans); }
-.pl-notes { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+/* ---- the city planner's home (planner.js, 1 Dec 2026): the drawing is the page. A map that drags and zooms fills
+   everything under the bars; the find bar and the caption sit on it; the sheet for a rezoning test comes in over its
+   right edge. The map and the axonometric are paper: white with the drawing's own inks in either theme. */
+/* the district washes: seven quiet tints for telling one zoning district from the next on the plan. Not statuses, and
+   never the only sign: every lot names its district in its tooltip and in the sheet. */
+.planner { --c-district-1: #c9d6e6; --c-district-2: #e2d6b8; --c-district-3: #c8dfca; --c-district-4: #e6c9c9; --c-district-5: #d6cbe6; --c-district-6: #c5dede; --c-district-7: #e0d4bd;
+  position: fixed; inset: var(--bars-h) 0 0 0; z-index: 4; background: var(--c-paper); overflow: hidden; }
+.pl-map, .pl-axo-box { position: absolute; inset: 0; }
+.pl-map { z-index: 0; isolation: isolate; }
+.pl-map .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(0.7); }
+.pl-map .leaflet-container, .pl-map.leaflet-container { font-family: var(--sans); background: var(--c-half-road); }
+.pl-map .leaflet-bar { border: 1px solid var(--c-half-line); box-shadow: var(--shadow); border-radius: 4px; }
+.pl-map .leaflet-control-zoom a { color: var(--c-drawink); background: var(--c-paper); font: 500 16px/26px var(--sans); }
+.pl-map .leaflet-control-zoom a:hover { background: var(--c-half-road); }
+.pl-map .leaflet-tooltip { font: 400 12px/1.45 var(--sans); color: var(--c-drawink); background: var(--c-paper); border: 1px solid var(--c-half-line); border-radius: 4px; box-shadow: var(--shadow); padding: 6px 8px; }
+.pl-map .leaflet-tooltip::before { display: none; }
+.pl-map .leaflet-control-attribution { font: 400 10px/1.4 var(--sans); background: color-mix(in srgb, var(--c-paper) 82%, transparent); }
+.pl-map path.pl-lot { cursor: pointer; transition: fill-opacity .12s ease-out; }
+.pl-map path.pl-lot:hover { fill-opacity: .62; }
+.planner .pl-axo-box { display: none; z-index: 1; background: var(--c-paper); padding: 132px 20px 56px; }
+.planner[data-mode="axo"] .pl-axo-box { display: block; }
+.planner[data-mode="axo"] .pl-map { visibility: hidden; }
+.pl-axo { width: 100%; height: 100%; display: block; }
+.pl-empty { margin: 40px auto; max-width: 44ch; text-align: center; color: var(--c-drawmuted); font-size: 13px; }
+.ax-lot { fill: var(--c-bldg); stroke: var(--c-half-line); stroke-width: 0.6; cursor: pointer; }
+.ax-lot:hover { fill: var(--c-half-road); }
+.ax-lot:focus-visible { outline: none; stroke: var(--c-envelope-line); stroke-width: 2; }
+.ax-lot.chosen { fill: color-mix(in srgb, var(--c-envelope) 22%, var(--c-paper)); stroke: var(--c-envelope-line); stroke-width: 1.4; }
+.ax-building.side { fill: var(--c-street); stroke: var(--c-drawmuted); stroke-width: 0.35; }
+.ax-building.top { fill: var(--c-lane); stroke: var(--c-drawmuted); stroke-width: 0.35; }
+.ax-env.side, .ax-env.top { fill: var(--c-drawink); fill-opacity: .04; stroke: var(--c-drawink); stroke-width: 0.7; stroke-dasharray: 4 3; pointer-events: none; }
+.ax-env.tested.side, .ax-env.tested.top { fill: var(--c-envelope); fill-opacity: .16; stroke: var(--c-envelope-line); stroke-width: 0.9; stroke-dasharray: none; }
+
+/* what sits on the drawing: the find bar top left, the caption along the foot */
+.pl-chrome { position: absolute; inset: 12px 12px auto 12px; z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 8px; }
+.pl-chrome > * { pointer-events: auto; }
+.pl-bar { display: grid; grid-template-columns: minmax(220px, 340px) auto auto; align-items: center; gap: 6px 10px; width: fit-content; max-width: 100%; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel, 6px); box-shadow: var(--shadow); }
+.pl-find { display: flex; gap: 6px; }
+.pl-find input { flex: 1; min-width: 0; min-height: 32px; padding: 6px 10px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.pl-find input::placeholder { color: var(--muted); }
+.pl-find input:focus-visible, .pl-fields select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-find-help { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pl-caption { position: fixed; left: 12px; bottom: 12px; z-index: 2; margin: 0; max-width: min(760px, calc(100vw - 24px)); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12px; line-height: 1.45; color: var(--c-drawink); background: color-mix(in srgb, var(--c-paper) 94%, transparent); border: 1px solid var(--c-half-line); border-radius: 4px; }
+.pl-keys { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; color: var(--c-drawmuted); }
+.pl-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pl-key i { width: 11px; height: 11px; display: inline-block; border: 1px solid var(--c-drawmuted); }
+.pl-key i.k-building { background: var(--c-street); border-color: var(--c-street); }
+.pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 32%, transparent); border: 2px solid var(--c-envelope-line); }
+.pl-key i.k-env { background: transparent; border: 1px dashed var(--c-drawink); }
+.pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 16%, transparent); border-color: var(--c-envelope-line); }
+
+/* the sheet: a rezoning tested on the lots chosen, docked on the drawing's right edge */
+.pl-sheet { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 3; width: min(384px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); box-shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 10px 28px rgba(20, 30, 40, .14); }
+.pl-sheet.fresh { animation: pl-sheet-in .24s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pl-sheet-in { from { transform: translateX(18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-sheet.fresh { animation: none; } }
+.pl-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.pl-sheet-head h2 { margin: 0; font: 600 15px/1.3 var(--sans); }
+.pl-sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pl-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pl-fields .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-fields .label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-fields select { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
+.pl-prompt { margin: 14px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--field); border: 1px dashed var(--line); border-radius: 4px; }
+.pl-results { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-results caption { caption-side: top; text-align: left; padding-bottom: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pl-results th, .pl-results td { padding: 6px 0 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.pl-results th:first-child, .pl-results td:first-child { padding-left: 0; }
+.pl-results thead th { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-results tbody th { font-weight: 500; }
+.pl-results .num { text-align: right; white-space: nowrap; }
+.pl-results .pl-delta { font-weight: 600; }
+.pl-warn { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--s-uncertain-text, #7a5200); }
+.pl-fine { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.pl-sub { margin: 18px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-lots { list-style: none; margin: 0; padding: 0; }
+.pl-lots li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pl-lots .cont { grid-column: 1; font-size: 12px; color: var(--muted); }
+.pl-drop { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 4px 8px; font: 500 12px/1 var(--sans); color: var(--ink); background: var(--group); border: 0; border-radius: 4px; cursor: pointer; }
+.pl-drop:hover { background: color-mix(in srgb, var(--group) 80%, var(--ink)); }
+.pl-drop:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-notes { margin-top: 14px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.pl-notes summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.pl-notes ul { margin: 6px 0 0; padding-left: 16px; }
+.pl-notes li { margin-bottom: 4px; }
+.planner.has-sheet .leaflet-bottom.leaflet-right { right: 396px; }
+.planner.has-sheet .pl-caption { max-width: calc(100vw - 432px); }
+
+@media (max-width: 760px) {
+  .pl-bar { grid-template-columns: 1fr; width: 100%; }
+  .pl-sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 56vh; }
+  .pl-sheet.fresh { animation-name: pl-sheet-up; }
+  .planner.has-sheet .pl-find-help { display: none; }
+  .planner.has-sheet .leaflet-bottom.leaflet-right { right: 0; }
+  .planner.has-sheet .pl-caption { display: none; }
+  .pl-caption { left: 8px; right: 8px; bottom: 8px; max-width: none; }
+  .pl-keys { display: none; }
+  .planner .pl-axo-box { padding: 170px 8px 60px; }
+}
+@keyframes pl-sheet-up { from { transform: translateY(18px); opacity: 0; } }

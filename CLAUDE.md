@@ -1552,6 +1552,25 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   lots, 268 homes as zoned, 424 with RM-4 on all (+156 homes, +327 people), +3 with RM-4 on one lot. The drawings
   were checked by their coordinates, not by eye (the browser pane was hidden). Not built: a city-wide map, saving and
   comparing scenarios, a report to download, streets in the density, indicators beyond these.
+- **The planner's home redesigned (1 Dec, through /impeccable; Kai: "home page should be plan view or axon view with
+  current buildings and their current massings... search for site/sites or select a site from the map and test
+  rezonings... a results panel should pop up"; he chose a pannable city map and a sheet docked on the drawing).**
+  `planner.js` is rewritten: a Leaflet map fills everything under the bars (`.planner`, fixed; the tiles in half tone);
+  below zoom 14 a hint, 14 to 16 the zoning districts' outlines (`GET /api/area/zoning`, `area.zoning_around`), from 17
+  the lots within 200 m of the centre with the 2009 footprints on them (`GET /api/area?lat=&lon=&radius=`), read as
+  zoned. Plan | Axonometric swaps the map for the same lots on white paper, the buildings as massing. A lot is chosen
+  by pressing it or by `Find` (`GET /api/geocode`; the lot under the found point is chosen once drawn; each find adds
+  one). The first lot chosen brings in the sheet (`.pl-sheet`, right edge; a bottom sheet under 760 px): the district
+  to test, the tenure, the table as zoned / tested / change for the lots chosen (a second `POST /api/area/read` on
+  the chosen parcels alone, with every zoning and building record seen kept so lots off screen are still read), the
+  lots with Remove, and what the figures are not. The view is kept per browser (`ffm.planner.view`); it opens on the
+  demo case's block. The drawing's colours are the `--c-*` tokens; seven district washes are `--c-district-1..7` on
+  `.planner`. Two engine changes came with it: `suggest(..., _fit_plans=False)` and `lot_reading(..., fit_plans=False)`
+  skip the floor-plan fitter (an area of 142 varied lots took half an hour to read with it and takes half a second
+  without; the homes are then the floor area's count), and `area.fetch` asks every page of a dataset at once. Lots
+  and buildings carry `ring_lonlat`; a lot carries its `index` among the parcels. Inspected once at 1366 px and 375
+  px with real data; the fixes after that round (the sheet's entrance playing once, the token colours) were checked
+  in the DOM only, because the browser pane had suspended the page's network.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

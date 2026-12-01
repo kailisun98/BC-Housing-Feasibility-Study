@@ -638,7 +638,7 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
 
 def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "funder-ready",
             rules: list[Rule] | None = None, rules_dir: Path = RULES_DIR, mix_shares: dict | None = None,
-            fixed: dict | None = None, _compare_fronts: bool = True) -> dict[str, Any]:
+            fixed: dict | None = None, _compare_fronts: bool = True, _fit_plans: bool = True) -> dict[str, Any]:
     """`fixed`: the manager's own storeys, height, floor area and unit counts. The suggestion's own figures stay in
     `fields` (what the rules derive); the option takes the manager's, and everything downstream (the homes from the
     floor area, the funders' tiers, the accessible count, the below-market share) follows them."""
@@ -863,7 +863,9 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         # the homes are the ones the plans place on the plate the massing draws, not only what the floor area holds;
         # counts the manager typed are theirs, and the memo says what does not fit
         fit_words = ""
-        if storeys and (rough or {}).get("plate_w_m") and not fixed.get("units"):
+        # `_fit_plans` false (an area read lot by lot, ffm/area.py): the homes are what the floor area holds, and no
+        # plan is laid out; a single lot at stop 02 always fits them to plans
+        if _fit_plans and storeys and (rough or {}).get("plate_w_m") and not fixed.get("units"):
             from .massing import plate_dims   # massing builds on the checks this module imports
             bw, bd = float(rough["plate_w_m"]), float(rough["plate_d_m"])
             pw, pd = plate_dims(min(gfa / storeys, bw * bd), bw, bd, int(storeys))
@@ -1137,13 +1139,13 @@ def ssmuh_homes(site: dict, rules: list[Rule], on: date) -> dict[str, Any]:
     return {"applies": True, "homes": n, "rule_id": "bc.ssmuh.minimum_units", "why": why}
 
 
-def lot_reading(site: dict, on: date, rules: list[Rule]) -> dict[str, Any]:
+def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True) -> dict[str, Any]:
     """What the lot takes before any option (25 Nov 2026, both panels: "allowed" was answered before "what the lot
     takes"): the plate the yards leave, the building the schedule allows outright with the homes it holds at the
     tool's starting mix, the provincial small-scale minimum beside it, and what the schedule's use table says of an
     apartment building, ground-oriented homes, a shelter and a clinic. Derived as the suggester derives, from the rules;
     every figure rough, a starting point, not a permission."""
-    S = suggest(site, [], on, "outright", rules=rules, _compare_fronts=False)
+    S = suggest(site, [], on, "outright", rules=rules, _compare_fronts=False, _fit_plans=fit_plans)
     o, f, env = S["option"], S["fields"], S.get("envelope") or {}
     homes = sum(int(v or 0) for v in (o.get("units") or {}).values())
     built_outright = not S.get("candidate_note")

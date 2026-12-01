@@ -38,10 +38,10 @@ export const ROLES = {
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,
-    line: "The lots around an address by zone, what each could hold next to what stands now, and what a rezoning would mean for homes and people.",
-    steps: ["Give an address in the area", "See the lots by district and what stands today", "See the envelopes in 3D", "Test a rezoning, on every lot or the ones you pick", "See the change in homes, people and density"],
+    line: "A map of lots and the buildings on them, in plan or 3D. Choose lots, test a rezoning, and see what it would mean for homes and people.",
+    steps: ["Open on the map: lots and buildings, in plan or 3D", "Choose lots by pressing them or finding their address", "Test a rezoning on the lots chosen", "Read the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
-    note: "One neighbourhood around an address, not the whole city. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Saving and comparing scenarios isn't built yet.",
+    note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Saving and comparing scenarios isn't built yet.",
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,

@@ -31,20 +31,46 @@ from .rules_loader import Rule, load_rules
 PERSONS_PER_HOME = 2.1
 PERSONS_NOTE = ("2.1 people a home: the City of Vancouver's average household size as recalled from the 2021 Census, typed from recollection and to confirm; "
                 "new homes of a different size mix will differ")
-MAX_LOTS = 150
+MAX_LOTS = 320
 STOREY_M = 3.0
 
 
 def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
     """The City's open data around a point (needs the network): parcels, zoning districts, building footprints."""
     from concurrent.futures import ThreadPoolExecutor
-    from .lookup import PARCEL_DATASET, ZONING_DATASET, CITY_CONTEXT, records_within
+    from .lookup import PARCEL_DATASET, ZONING_DATASET, CITY_CONTEXT, COV_RECORDS, _get
     r = max(30.0, min(float(radius_m), 250.0))
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        fp = pool.submit(records_within, PARCEL_DATASET, lat, lon, r, 3)
-        fz = pool.submit(records_within, ZONING_DATASET, lat, lon, r + 60, 1)
-        fb = pool.submit(records_within, CITY_CONTEXT["buildings"], lat, lon, r, 4)
-        return {"center": {"lat": lat, "lon": lon}, "radius_m": r, "parcels": fp.result(), "zoning": fz.result(), "buildings": fb.result()}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        # every page of a dataset at once (1 Dec 2026: three pages in turn took half a minute when the City's service
+        # was slow, and the map waited on them): the first page says how many there are, the rest are asked together
+        def within(dataset: str, radius: float, max_pages: int) -> list[dict]:
+            where = f"within_distance(geom, geom'POINT({lon} {lat})', {radius:.0f}m)"
+            first = _get(COV_RECORDS.format(dataset=dataset), {"where": where, "limit": 100, "offset": 0})
+            rows = list(first.get("results") or [])
+            total = min(int(first.get("total_count") or 0), max_pages * 100)
+            more = [pool.submit(_get, COV_RECORDS.format(dataset=dataset), {"where": where, "limit": 100, "offset": off}) for off in range(100, total, 100)]
+            for f in more:
+                rows.extend(f.result().get("results") or [])
+            return rows
+        with ThreadPoolExecutor(max_workers=3) as outer:
+            fp = outer.submit(within, PARCEL_DATASET, r, 3)
+            fz = outer.submit(within, ZONING_DATASET, r + 60, 1)
+            fb = outer.submit(within, CITY_CONTEXT["buildings"], r, 4)
+            parcels, zoning, buildings = fp.result(), fz.result(), fb.result()
+        return {"center": {"lat": lat, "lon": lon}, "radius_m": r, "parcels": parcels, "zoning": zoning, "buildings": buildings,
+                "capped": len(parcels) >= 300}
+
+
+def zoning_around(lat: float, lon: float, radius_m: float = 800.0) -> list[dict[str, Any]]:
+    """The zoning districts around a point as outlines for a map, each {district, cd1, rings: [[lon, lat], ...]}: one
+    page of the City's dataset (a hundred districts), so a wide view may show only the nearest. Needs the network."""
+    from .lookup import ZONING_DATASET, records_within
+    out = []
+    for z in records_within(ZONING_DATASET, lat, lon, max(100.0, min(float(radius_m), 3000.0)), 1):
+        rings = [[[round(float(p[0]), 6), round(float(p[1]), 6)] for p in ring] for ring in _rings(z)]
+        if rings:
+            out.append({"district": z.get("zoning_district") or None, "cd1": z.get("cd_1_number") or None, "rings": rings})
+    return out
 
 
 def _rings(record: dict) -> list[list]:
@@ -87,7 +113,7 @@ def _yield(site: dict, on: date, rules: list[Rule], cache: dict) -> dict[str, An
     key = (site.get("zoning_district"), site.get("tested_district"), site.get("cd1_bylaw_number"), round(site["site_area_m2"]), round(site["frontage_m"], 1), round(site["depth_m"], 1))
     if key not in cache:
         try:
-            lot = suggest.lot_reading(site, on, rules)
+            lot = suggest.lot_reading(site, on, rules, fit_plans=False)     # the floor area's homes: no plan is laid out for an area
             y, p = lot["yield"], lot["plate"]
             cache[key] = {"assessed": bool(y.get("outright")), "from": y.get("from"), "storeys": y.get("storeys"), "height_m": y.get("height_m"),
                           "gfa_m2": y.get("gfa_m2"), "fsr": y.get("fsr"), "homes": y.get("homes") or 0, "plate_m2": p.get("area_m2"), "rule_ids": y.get("rule_ids") or []}
@@ -166,11 +192,14 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         blank = {"assessed": False, "from": None, "storeys": None, "height_m": None, "gfa_m2": None, "fsr": None, "homes": 0, "plate_m2": None, "rule_ids": []}
         z = zoned or blank
         scen = test if test else z
-        lot = {"id": lot_id, "address": civic_address(p.get("civic_number"), p.get("streetname")) or None, "district": district,
+        lot = {"id": lot_id, "index": i, "address": civic_address(p.get("civic_number"), p.get("streetname")) or None, "district": district,
                "cd1": cd1, "area_m2": m["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m, "selected": bool(tested and is_sel),
+               # the same outline as the City gives it, for a map: [lon, lat]
+               "ring_lonlat": [[round(float(q[0]), 7), round(float(q[1]), 7)] for q in poly], "centre_lonlat": [round(cen[0], 7), round(cen[1], 7)],
                "as_zoned": z, "tested": test, "scenario": scen,
                "existing": {"buildings": len(mine), "footprint_m2": round(fp_m2, 1), "height_m": round(tall, 1) if tall else None, "floor_m2_rough": round(floor_today)},
-               "buildings_m": [{"ring": [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in f["ring"])], "height_m": f["height_m"]} for f in mine]}
+               "buildings_m": [{"ring": [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in f["ring"])], "height_m": f["height_m"],
+                                "ring_lonlat": [[round(float(q[0]), 7), round(float(q[1]), 7)] for q in f["ring"]]} for f in mine]}
         for key in ("as_zoned", "scenario"):
             y = lot[key]
             if y["assessed"] and y.get("plate_m2") and y.get("height_m"):
@@ -208,7 +237,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "assumptions": [
             "Capacity under the written rules, not a forecast: no lot is assumed to redevelop, and a tested district is not a rezoning anyone has supported.",
             f"People are homes times {PERSONS_NOTE}.",
-            "The homes are at the tool's starting bedroom mix and its smallest home sizes plus a tenth, as one lot is read at stop 02.",
+            "The homes are what each lot's floor area holds at the tool's starting bedroom mix and its smallest home sizes plus a tenth; no floor plan is laid out, so a single lot read at stop 02 may place fewer.",
             "A lot's frontage is taken as the shorter side of its equivalent rectangle; no street is read for each lot.",
             "Density is over the lots' own area: streets and lanes are left out.",
             "What stands today is the City's 2009 building footprints, a floor roughly every 3 m of their height.",

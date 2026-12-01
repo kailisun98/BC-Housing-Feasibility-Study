@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who it's for · First Read</title>
-<meta name="description" content="Five kinds of person, one engine: a developer, an architect, a homeowner, a city planner and a cohousing planner. Each role's flow in numbered steps, what each leaves with, and which flows work today and which are drawn, not built yet.">
+<meta name="description" content="Five kinds of person, one engine: a developer, an architect, a homeowner, a city planner and a cohousing planner. Each role's flow in numbered steps, what each leaves with, and what each flow does not do yet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -34,7 +34,7 @@
     <p class="eyebrow">Who it's for</p>
     <h1 id="hero-h">Five kinds of person.<br><span class="dim">One engine, one record of the rules.</span></h1>
     <p class="lede">A developer, an architect, a homeowner, a city planner and a cohousing planner each come to a lot with a different question. First Read runs the same dated rules for all of them and lays the page out for the one asking. The role changes the layout and the words, never a number.</p>
-    <p class="jump">Four flows work today: <a href="#developer">developer</a>, <a href="#architect">architect</a>, <a href="#homeowner">homeowner</a> and <a href="#cohousing">cohousing planner</a>. One is drawn, not built yet: <a href="#planner">city planner</a>.</p>
+    <p class="jump">All five flows work today: <a href="#developer">developer</a>, <a href="#architect">architect</a>, <a href="#homeowner">homeowner</a>, <a href="#planner">city planner</a> and <a href="#cohousing">cohousing planner</a>. Each says below what it does not do yet.</p>
   </div>
 </section>
 
@@ -105,26 +105,25 @@
         <p class="flow-note">The multiplex the district allows is tested. A laneway house and what converting a house takes are not in the rules yet, and no cost is worked out for an owner; the memo says so and names who to ask.</p>
       </div>
 
-      <div class="flow drawn" id="planner">
+      <div class="flow" id="planner">
         <div class="flow-head">
-          <p class="built-st drawn">Drawn, not built yet</p>
+          <p class="built-st">Works today</p>
           <h3>City planner</h3>
-          <p>Districts on a map, the largest envelopes over what stands today, and what a rezoning does to homes and people.</p>
-          <a class="text-link" href="app.html?role=planner">Open the nearest flow that works <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
+          <p>The lots around an address by district, the envelope each schedule allows over what stands today, and what a rezoning does to homes and people.</p>
+          <a class="text-link" href="app.html?role=planner">Open the tool as a city planner <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
         </div>
         <ol>
-          <li><span class="sn">1</span><div class="st"><b>Open the map.</b></div></li>
-          <li><span class="sn">2</span><div class="st"><b>See the envelopes in 3D.</b></div></li>
-          <li><span class="sn">3</span><div class="st"><b>Select lots.</b></div></li>
-          <li><span class="sn">4</span><div class="st"><b>Test a rezoning.</b></div></li>
-          <li><span class="sn">5</span><div class="st"><b>See the change.</b> Homes, people and density.</div></li>
-          <li><span class="sn">6</span><div class="st"><b>Compare scenarios.</b></div></li>
+          <li><span class="sn">1</span><div class="st"><b>Give an address in the area.</b> The page fetches the City's parcels, zoning and building footprints around it.</div></li>
+          <li><span class="sn">2</span><div class="st"><b>See the lots by district and what stands today.</b></div></li>
+          <li><span class="sn">3</span><div class="st"><b>See the envelopes in 3D.</b> What each schedule allows, drawn over the buildings there now.</div></li>
+          <li><span class="sn">4</span><div class="st"><b>Test a rezoning.</b> On every lot, or on the lots you press on the plan.</div></li>
+          <li><span class="sn">5</span><div class="st"><b>See the change.</b> Homes, people, floor area and density, as zoned and with the district tested.</div></li>
         </ol>
-        <p class="flow-out"><b>As drawn, you would leave with</b> a scenario report in which every figure leads back to its rule.</p>
-        <p class="flow-note">The map and the neighbourhood figures are not built. One lot or one assembly can be read as zoned and with a district tested, and the two compared.</p>
+        <p class="flow-out"><b>You leave with</b> the area's capacity as zoned and under the tested district, lot by lot, each figure from the same rules one lot is read with.</p>
+        <p class="flow-note">An area around one address, not a city-wide map. The figures are capacity under the written rules, not a forecast: no lot is assumed to redevelop. People are homes times a placeholder, the envelopes drawn are schematic, and a district the rules do not hold is counted as not assessed. Saving and comparing scenarios is not built.</p>
       </div>
 
-      <div class="flow" id="cohousing">
+<div class="flow" id="cohousing">
         <div class="flow-head">
           <p class="built-st">Works today</p>
           <h3>Cohousing planner</h3>

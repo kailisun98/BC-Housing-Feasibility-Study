@@ -136,6 +136,40 @@ async function staticLookup(q) {
   return res;
 }
 
+/* An area on the web (1 Dec 2026, the planner's flow): the browser finds the point and fetches the City's parcels,
+   zoning and building footprints around it itself, as ffm.area.fetch does on the local server. */
+async function staticAreaFetch(q, radius) {
+  if (!q || q.trim().length < 4) throw new Error("Give an address to read the area around.");
+  await loadEngine();
+  const base = ds => `https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/${ds}/records`;
+  const parsed = JSON.parse(engine.parseAddress(q.trim()));
+  let lat = null, lon = null, display = "";
+  if (parsed.civic_number && parsed.like) {
+    const j = await fetch(`${base("property-addresses")}?${new URLSearchParams({ where: `civic_number=${parsed.civic_number} AND std_street like "${parsed.like.replace(/"/g, "")}%"`, limit: "10" })}`).then(r => r.ok ? r.json() : { results: [] });
+    const f = (j.results || [])[0];
+    if (f && f.geo_point_2d) { lat = Number(f.geo_point_2d.lat); lon = Number(f.geo_point_2d.lon); display = `${JSON.parse(engine.civicAddress(String(f.civic_number), String(f.std_street)))}, Vancouver, BC`; }
+  }
+  if (lat == null) {
+    const geo = await (await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: /vancouver/i.test(q) ? q.trim() : `${q.trim()}, Vancouver, BC`, format: "jsonv2", limit: "3", countrycodes: "ca", viewbox: "-123.45,49.00,-122.40,49.45", bounded: "1" })}`, { headers: { Accept: "application/json" } })).json();
+    if (!geo.length) throw new Error(`Nothing in Vancouver matched "${q}"; try the civic number, the street and its suffix.`);
+    lat = Number(geo[0].lat); lon = Number(geo[0].lon); display = geo[0].display_name || q.trim();
+  }
+  const r = Math.max(30, Math.min(Number(radius) || 100, 250));
+  const within = async (ds, rr, pages) => {
+    const out = [];
+    for (let page = 0; page < pages; page++) {
+      const res = await fetch(`${base(ds)}?${new URLSearchParams({ where: `within_distance(geom, geom'POINT(${lon} ${lat})', ${Math.round(rr)}m)`, limit: "100", offset: String(page * 100) })}`);
+      if (!res.ok) break;
+      const j = await res.json();
+      out.push(...(j.results || []));
+      if ((j.results || []).length < 100 || out.length >= (j.total_count || 0)) break;
+    }
+    return out;
+  };
+  const [parcels, zoning, buildings] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4)]);
+  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, address: display };
+}
+
 async function staticRun(body) {
   await loadEngine();
   let site = body.site, option = body.option;
@@ -203,6 +237,7 @@ async function staticApi(path, opts) {
     }
     if (p === "/api/issues") return [];   // issues live beside the runs on the local server
     if (p === "/api/lookup") return staticLookup(q.get("q") || "");
+    if (p === "/api/area") return staticAreaFetch(q.get("q") || "", q.get("radius"));
     throw new Error(`The web version has no route for ${p}.`);
   }
   if (p === "/api/run") return staticRun(body);
@@ -212,6 +247,12 @@ async function staticApi(path, opts) {
   if (p === "/api/assemble") {
     await loadEngine();
     const res = JSON.parse(engine.assemble(JSON.stringify(body.sites || [])));
+    if (res.error) throw new Error(res.error);
+    return res;
+  }
+  if (p === "/api/area/read") {
+    await loadEngine();
+    const res = JSON.parse(engine.areaRead(JSON.stringify({ ...body, as_of: body.as_of || todayISO() })));
     if (res.error) throw new Error(res.error);
     return res;
   }

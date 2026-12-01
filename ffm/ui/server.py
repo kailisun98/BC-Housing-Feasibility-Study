@@ -565,6 +565,44 @@ def do_cohousing(body: Any) -> dict:
             "mixes": cohousing.mixes(site, on, option.get("gfa_m2"), shared_m2)}
 
 
+def do_area_fetch(q: Any, radius: Any) -> dict:
+    """The City's parcels, zoning and building footprints around an address (ffm.area.fetch; needs the network)."""
+    if not isinstance(q, str) or len(q.strip()) < 4:
+        raise ApiError(400, "Give an address to read the area around.")
+    from .. import area, lookup
+    try:
+        r = float(radius) if radius else 100.0
+    except (TypeError, ValueError):
+        raise ApiError(400, "radius must be a number of metres.")
+    try:
+        found = lookup.city_geocode(q.strip())
+        lat, lon, display = (found["lat"], found["lon"], found["display"]) if found else lookup.geocode_vancouver(q.strip())
+        data = area.fetch(lat, lon, r)
+    except ValueError as e:
+        raise ApiError(404, str(e))
+    except OSError as e:
+        raise ApiError(502, f"The City's open data could not be reached: {e}")
+    data["address"] = display
+    return data
+
+
+def do_area_read(body: Any) -> dict:
+    """An area lot by lot, as zoned and with a district tested on the selected lots (ffm.area.read). Nothing written."""
+    if not isinstance(body, dict) or not isinstance(body.get("data"), dict):
+        raise ApiError(400, "Send {data, as_of?, tested?, selected?, tenure?}.")
+    from .. import area
+    try:
+        on = date.fromisoformat(body["as_of"]) if body.get("as_of") else date.today()
+    except ValueError:
+        raise ApiError(400, "as_of must be a date written YYYY-MM-DD.")
+    sel = body.get("selected")
+    try:
+        return area.read(body["data"], on, tested=body.get("tested") or None, selected=sel if isinstance(sel, list) else None,
+                         tenure=body.get("tenure") or "other")
+    except ValueError as e:
+        raise ApiError(422, str(e))
+
+
 def do_assemble(body: Any) -> dict:
     """Several looked-up lots as one site (ffm.assembly); lots that do not adjoin are refused with the reason."""
     if not isinstance(body, dict) or not isinstance(body.get("sites"), list) or not all(isinstance(s, dict) for s in body["sites"]):
@@ -843,6 +881,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(diff_runs(first("from"), first("to")))
                 if path == "/api/lookup":
                     return self._json(do_lookup(first("q")))
+                if path == "/api/area":
+                    return self._json(do_area_fetch(first("q"), first("radius")))
                 if path == "/api/issues":
                     return self._json(list_issues(first("site")))
                 mm = re.match(r"^/api/runs/([^/]+)/([^/]+)$", path)
@@ -865,6 +905,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(do_assemble(body))
             if path == "/api/cohousing":
                 return self._json(do_cohousing(body))
+            if path == "/api/area/read":
+                return self._json(do_area_read(body))
             if path == "/api/package":
                 return self._json(do_package(body))
             if path == "/api/propose/site":

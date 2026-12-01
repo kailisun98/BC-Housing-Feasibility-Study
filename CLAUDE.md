@@ -1535,6 +1535,22 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   door and flow say "Works today". Walked in the browser on 3536 and 3530 W 13th Ave assembled (747.8 m², R1-1): the
   usual spaces (86 m²), the family mix, 7 households at about 107 m² a household. Not built: reuse of an existing
   building as its own reading, a split of the shared cost by home size, the land's legal form, operating costs.
+- **The city planner's area (1 Dec, WP8).** `ffm/area.py`: `fetch(lat, lon, radius_m)` (the City's parcels, zoning
+  districts and 2009 building footprints around a point; network) and `read(data, on, tested, selected, tenure)`
+  (pure): every lot read by `suggest.lot_reading` under its own district (found by the lot's centre in the zoning
+  polygons) and, for the selected lots, under a tested one; `totals` {as_zoned, scenario, change, existing} in homes,
+  people, floor, FSR and homes a hectare; `by_district`; each lot's ring, buildings and a schematic envelope in metres.
+  Lots of one district and size are read once (a cache). Placeholders, printed with every result: 2.1 people a home
+  (`PERSONS_PER_HOME`, typed from recollection of the 2021 Census, to confirm), frontage as the shorter side, density
+  over lot area only, a floor every 3 m of the 2009 footprints' height, schematic envelopes; a district not in the
+  rules is "not assessed", never zero. `GET /api/area?q=&radius=` and `POST /api/area/read` on the server;
+  `staticAreaFetch` and `engine.areaRead` on the web. The page (`ffm/ui/planner.js`): the planner role (`built: true`,
+  mode reader, `planner: true`) takes the memo pane with an address and radius, a district to test, a tenure, the plan
+  (lots by district, footprints, envelopes, homes on each lot; a lot pressed joins the lots the test is put on), the
+  same in a simple axonometric, the totals table and every lot in a fold. Checked on 3536 W 13th Ave at 90 m: 58 R1-1
+  lots, 268 homes as zoned, 424 with RM-4 on all (+156 homes, +327 people), +3 with RM-4 on one lot. The drawings
+  were checked by their coordinates, not by eye (the browser pane was hidden). Not built: a city-wide map, saving and
+  comparing scenarios, a report to download, streets in the density, indicators beyond these.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

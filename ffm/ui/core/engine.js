@@ -137,6 +137,15 @@ def ffm_cohousing(site_json, option_json, as_of):
     return json.dumps({"households": households, "shared": shared, "shared_m2": round(shared_m2, 1), "usual": cohousing.shared_spaces(households),
                        "mixes": cohousing.mixes(site, date.fromisoformat(as_of), option.get("gfa_m2"), shared_m2)})
 
+def ffm_area_read(body_json):
+    from ffm import area
+    b = json.loads(body_json)
+    try:
+        return json.dumps(area.read(b["data"], date.fromisoformat(b["as_of"]), tested=b.get("tested") or None,
+                                    selected=b.get("selected") if isinstance(b.get("selected"), list) else None, tenure=b.get("tenure") or "other"))
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
+
 def ffm_package(body_json):
     b = json.loads(body_json)
     return json.dumps(package.build(b["ledger"], b.get("massing"), b.get("layout"), b.get("proforma"), b.get("made")))
@@ -180,7 +189,7 @@ export function loadEngine() {
                proposeRequest: pyodide.globals.get("ffm_propose_request"), proposalFromResponse: pyodide.globals.get("ffm_proposal_from_response"),
                layout: pyodide.globals.get("ffm_layout"),
                assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package"),
-               cohousing: pyodide.globals.get("ffm_cohousing") };
+               cohousing: pyodide.globals.get("ffm_cohousing"), areaRead: pyodide.globals.get("ffm_area_read") };
     setEngineChip(`Engine ready in your browser · Python ${pyodide.runPython("import sys; '%d.%d' % sys.version_info[:2]")}`, "ready");
     return engine;
   })().catch(e => {

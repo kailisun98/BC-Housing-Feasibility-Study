@@ -12,6 +12,7 @@
 import { $, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { setMode } from "./modes.js";
+import { openPlanner } from "./planner.js";
 
 const ROLE_KEY = "ffm.role";
 
@@ -36,11 +37,11 @@ export const ROLES = {
     note: "The lot is read for homes you own, with no public funding. The multiplex the district allows is tested; a laneway house and what converting a house takes are not in the rules yet, and the memo says who to ask.",
   },
   planner: {
-    label: "City planner", who: "a city planner", mode: "architect", built: false, hands_to: null,
+    label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,
     line: "Districts on a map, the largest envelopes over what stands today, and what a rezoning does to homes and people.",
-    steps: ["Open the map", "See the envelopes in 3D", "Select lots", "Test a rezoning", "See the change", "Compare scenarios"],
+    steps: ["Give an address in the area", "See the lots by district and what stands today", "See the envelopes in 3D", "Test a rezoning, on every lot or the ones you pick", "See the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
-    note: "The map and the neighbourhood figures are not built. One lot or one assembly can be read as zoned and with a district tested, and the two compared.",
+    note: "An area around one address, not a city-wide map. The figures are capacity under the written rules, not a forecast; people are homes times a placeholder; the envelopes drawn are schematic. Saving and comparing scenarios is not built.",
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
@@ -112,6 +113,7 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
     applyReading(state.site);
   }
   if (layout) setMode(r.mode, true, false);
+  if (r.planner) openPlanner();      // the planner's view takes the memo pane (planner.js)
   if (announce) {
     setStatus(r.built
       ? `Laid out for ${r.who}: ${r.line}`
@@ -123,6 +125,7 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
    over it: a role whose flow is drawn and not built says so, with what does work. */
 export function announceUnbuilt() {
   const r = roleProfile();
+  openPlanner();
   if (r && !r.built) setStatus(`The ${r.label.toLowerCase()}'s flow is drawn, not built yet. ${r.note} The page is laid out as the nearest flow that works.`, "busy");
 }
 

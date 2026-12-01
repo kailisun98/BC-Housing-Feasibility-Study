@@ -426,3 +426,65 @@ class Cohousing(unittest.TestCase):
         item = next(u for u in self.led["summary"]["answers"]["unsure"] if u["rule_id"] == "coverage.cohousing_tenure")
         self.assertIn("lawyer", item["contact"])
         self.assertNotIn("coverage.cohousing_tenure", [u["rule_id"] for u in engine.evaluate(SITE, OPTION, ON, RULES)["summary"]["answers"]["unsure"]])
+
+
+class AnAreaLotByLot(unittest.TestCase):
+    """ffm.area.read on a made-up block: six 10 x 37 m lots in a row inside one district, a house on two of them."""
+
+    def setUp(self):
+        from ffm import area
+        self.area = area
+        rec = lambda ring_m, **kw: {"geom": {"geometry": {"type": "Polygon", "coordinates": [_lonlat(ring_m) + [_lonlat(ring_m)[0]]]}}, **kw}
+        self.parcels = [rec([(i * 10, 0), (i * 10 + 10, 0), (i * 10 + 10, 37), (i * 10, 37)], site_id=f"L{i}", civic_number=str(100 + 2 * i), streetname="E 19TH AV")
+                        for i in range(6)]
+        self.zoning = [rec([(-20, -20), (80, -20), (80, 60), (-20, 60)], zoning_district="R1-1")]
+        self.buildings = [rec([(1, 8), (9, 8), (9, 20), (1, 20)], hgt_agl=7.0), rec([(21, 8), (29, 8), (29, 18), (21, 18)], hgt_agl=4.0)]
+        self.data = {"center": {"lat": 49.2536, "lon": -123.0837}, "radius_m": 60, "parcels": self.parcels, "zoning": self.zoning, "buildings": self.buildings}
+        self.on = date(2026, 12, 1)
+
+    def test_every_lot_is_read_under_its_own_district(self):
+        r = self.area.read(self.data, self.on, rules=RULES)
+        self.assertEqual(len(r["lots"]), 6)
+        self.assertTrue(all(x["district"] == "R1-1" and x["as_zoned"]["assessed"] for x in r["lots"]))
+        z = r["totals"]["as_zoned"]
+        self.assertEqual(z["homes"], sum(x["as_zoned"]["homes"] for x in r["lots"]))
+        self.assertEqual(z["people"], round(z["homes"] * self.area.PERSONS_PER_HOME))
+        self.assertAlmostEqual(z["fsr"], 1.0, delta=0.02)                 # R1-1's multiplex floor space ratio
+        self.assertIsNone(r["totals"]["scenario"])
+        self.assertIsNone(r["totals"]["change"])
+        self.assertEqual(r["lots"][0]["frontage_m"], 10.0)                # the shorter side
+
+    def test_what_stands_today_is_counted_on_the_lot_it_stands_on(self):
+        r = self.area.read(self.data, self.on, rules=RULES)
+        by = {x["id"]: x for x in r["lots"]}
+        self.assertEqual((by["L0"]["existing"]["buildings"], by["L1"]["existing"]["buildings"], by["L2"]["existing"]["buildings"]), (1, 0, 1))
+        self.assertAlmostEqual(by["L0"]["existing"]["footprint_m2"], 96.0, delta=1.0)
+        self.assertAlmostEqual(by["L0"]["existing"]["floor_m2_rough"], 192.0, delta=3.0)    # 7 m: two floors
+        self.assertEqual(r["totals"]["existing"]["buildings"], 2)
+
+    def test_a_tested_district_changes_only_the_lots_it_is_put_on(self):
+        every = self.area.read(self.data, self.on, tested="RM-4", rules=RULES)
+        self.assertEqual(every["selected"], 6)
+        self.assertGreater(every["totals"]["change"]["homes"], 0)
+        self.assertGreater(every["totals"]["scenario"]["fsr"], every["totals"]["as_zoned"]["fsr"])
+        two = self.area.read(self.data, self.on, tested="RM-4", selected=["L1", "L4"], rules=RULES)
+        self.assertEqual(two["selected"], 2)
+        self.assertEqual([x["id"] for x in two["lots"] if x["tested"]], ["L1", "L4"])
+        self.assertLess(two["totals"]["change"]["homes"], every["totals"]["change"]["homes"])
+        untouched = next(x for x in two["lots"] if x["id"] == "L0")
+        self.assertEqual(untouched["scenario"], untouched["as_zoned"])
+
+    def test_a_district_the_rules_do_not_hold_is_not_assessed_never_zero(self):
+        data = dict(self.data, zoning=[dict(self.zoning[0], zoning_district="ZZ-9")])
+        r = self.area.read(data, self.on, rules=RULES)
+        self.assertEqual(r["totals"]["as_zoned"]["lots_assessed"], 0)
+        self.assertEqual(r["totals"]["as_zoned"]["lots_not_assessed"], 6)
+        self.assertIsNone(r["totals"]["as_zoned"]["fsr"])
+
+    def test_it_says_what_the_figures_are_not(self):
+        r = self.area.read(self.data, self.on, rules=RULES)
+        text = " ".join(r["assumptions"])
+        for word in ("not a forecast", "typed from recollection", "schematic", "not assessed"):
+            self.assertIn(word, text)
+        with self.assertRaises(ValueError):
+            self.area.read(dict(self.data, parcels=[]), self.on, rules=RULES)

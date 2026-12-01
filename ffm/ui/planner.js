@@ -49,7 +49,10 @@ async function readSelection() {
   if (!V.chosen.size) { V.result = null; return; }
   const parcels = [...V.chosen.values()].map(c => c.parcel);
   const first = [...V.chosen.values()][0];
-  V.result = await postJSON("/api/area/read", { data: { center: { lat: first.centre[1], lon: first.centre[0] }, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()] },
+  // the metres are measured from the area's own centre, as V.read's are (the first lot's centre as the origin had
+  // moved every tested envelope in the axonometric off its lot; axoSvg also re-places them after a pan)
+  const center = (V.data && V.data.center) || { lat: first.centre[1], lon: first.centre[0] };
+  V.result = await postJSON("/api/area/read", { data: { center, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()] },
     as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven() });
 }
 
@@ -283,7 +286,11 @@ function axoSvg() {
     for (const b of l.buildings_m || []) mass += prism(b.ring, gz(l), b.height_m || 3, `ax-building${showTest ? " ghost" : ""}`);
     if (on && l.envelope_as_zoned) zoned += prism(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env");
     if (showTest) {
-      const e = t.envelope_scenario;
+      // the chosen lots' read may be measured from another centre than V.read (a pan reads the area again, the
+      // selection stays): move the envelope by the gap between the two reads' outlines of the same lot
+      const mid = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+      const [ax, ay] = mid(l.ring_m), [bx, by] = t.ring_m && t.ring_m.length ? mid(t.ring_m) : [ax, ay];
+      const e = { ...t.envelope_scenario, ring: t.envelope_scenario.ring.map(p => [p[0] + ax - bx, p[1] + ay - by]) };
       test += prism(e.ring, gz(l), e.height_m, "ax-env tested");
       const cx = e.ring.reduce((s, p) => s + p[0], 0) / e.ring.length, cy = e.ring.reduce((s, p) => s + p[1], 0) / e.ring.length;
       const p = pr(cx, cy, gz(l) + e.height_m);

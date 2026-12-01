@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T12:00:00-08:00",
+  "generatedAt": "2026-12-01T13:15:00-08:00",
   "title": "Design System: First Read",
   "extensions": {
     "colorMeta": {
@@ -343,6 +343,11 @@
         "name": "situation-transition",
         "value": "view-transition-name sit-<situation> on a Who row's drawing and its page's hero drawing",
         "purpose": "Opening a situation carries its drawing across. Off under reduced motion."
+      },
+      {
+        "name": "situation-build",
+        "value": "once, when 20% is seen: ground 0s, neighbours 0.2s, what stands or is joined 0.65s, a shared ground floor rising 0.9s, storeys from 1.15s over 1.4s (each storey's walls step-start on its step; roof steps(--n, start) from translateY(--dy)), dashed limits 2.65s, labels 2.9s; the Who hero: outright dashed 0.6s, six storeys from 1.05s over 1.5s",
+        "purpose": "A Who page hero building its situation once, as a story; Play again runs it once more. Arrives built through the view transition; stands built under reduced motion, without script or without an observer, with Play again hidden."
       }
     ],
     "breakpoints": [
@@ -401,6 +406,14 @@
       {
         "name": "who-phone",
         "value": "760px"
+      },
+      {
+        "name": "situation-flow-wide-rules",
+        "value": "1101px"
+      },
+      {
+        "name": "situation-get-stack",
+        "value": "900px"
       }
     ]
   },
@@ -540,6 +553,14 @@
       "description": "A Who page row: one stretched link between hairlines, a small drawing in the hero's line work, the title, a sentence, the role, and 'See how it goes' in Signal under it.",
       "html": "<div class=\"ds-row\"><div class=\"ds-row-art\"><svg viewBox=\"0 0 320 200\" role=\"img\" aria-label=\"A house on its lot, in blue\"><polygon points=\"60,150 220,110 280,150 120,190\" fill=\"rgba(255,255,255,.07)\" stroke=\"#e8ecf1\" stroke-width=\"1.4\"/><polygon points=\"130,150 190,135 190,95 130,110\" fill=\"rgba(42,111,184,.78)\" stroke=\"#3c8cdc\"/></svg></div><div class=\"ds-row-words\"><h2><a href=\"#\">A house you'd like to divide into homes</a></h2><p>What your lot can hold, in plain words, and who to ask about the rest.</p><p class=\"ds-row-role\">As a homeowner</p><p class=\"ds-row-go\">See how it goes →</p></div></div>",
       "css": ".ds-row { position: relative; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 24px; align-items: center; padding: 14px 12px; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: #0e1116; color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; max-width: 720px; transition: background-color .15s; } .ds-row:hover, .ds-row:focus-within { background: rgba(42,111,184,.10); } .ds-row:focus-within { outline: 2px solid #3c8cdc; outline-offset: 2px; } .ds-row-art svg { display: block; width: 100%; height: auto; } .ds-row h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 400; letter-spacing: -.01em; } .ds-row h2 a { color: inherit; text-decoration: none; } .ds-row h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 12px; } .ds-row-words p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #aab3bf; } .ds-row-words .ds-row-role { font-size: 13px; font-weight: 500; } .ds-row-words .ds-row-go { font-size: 14px; font-weight: 500; color: #3c8cdc; }"
+    },
+    {
+      "name": "Situation flow, the rules node",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The rules node of a situation's flow (.pipe-sit): each layer A to F with what it reads for this situation; a layer not read or not sought is left off (li.off), its letter an empty ring and its name quieter, the reason at full reading contrast.",
+      "html": "<div class=\"ds-rules\"><b>The rules, in six layers</b><ul><li><span class=\"ds-lk\">A</span><span class=\"ds-ln\"><b>Zoning district</b> your district's rules for a house or a multiplex</span></li><li><span class=\"ds-lk\">B</span><span class=\"ds-ln\"><b>Province</b> the Province's small-scale minimum for your lot</span></li><li class=\"ds-off\"><span class=\"ds-lk\">E</span><span class=\"ds-ln\"><b>Funders</b> not sought: no public funding, so nothing to test</span></li></ul></div>",
+      "css": ".ds-rules { display: flex; flex-direction: column; gap: 3px; max-width: 360px; padding: 14px 16px; border: 1px solid #3a4552; border-radius: 10px; background: #28313c; color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; } .ds-rules > b { font-size: 14px; font-weight: 600; } .ds-rules ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; } .ds-rules li { display: flex; align-items: flex-start; gap: 8px; } .ds-lk { display: inline-flex; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; align-items: center; justify-content: center; background: rgba(255,255,255,.1); font: 600 11px/1 'IBM Plex Mono', monospace; color: #e8ecf1; } .ds-ln { font-size: 12.5px; line-height: 1.4; color: #aab3bf; } .ds-ln b { color: #e8ecf1; font-weight: 600; margin-right: 3px; } .ds-off .ds-lk { background: transparent; box-shadow: inset 0 0 0 1px #808b9a; color: #808b9a; } .ds-off .ds-ln b { color: #aab3bf; font-weight: 500; }"
     },
     {
       "name": "One-sheet answer row",

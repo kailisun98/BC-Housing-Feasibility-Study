@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="brand/mark-tile.svg" type="image/svg+xml">
+<!-- how the page arrived (a view transition or not), recorded before its first frame for site.js's drawing build -->
+<script>addEventListener("pagereveal", e => { window.frReveal = { vt: !!e.viewTransition }; }, { once: true });</script>
 </head>
 <body class="sit-page">
 <a class="skip" href="#main">Skip to the page</a>
@@ -43,20 +45,45 @@
     </p>
     <p class="sit-role">You'd open it as a developer.</p>
   </div>
-  <div class="sh-art" style="view-transition-name: sit-two-lots"><!-- thumb:two-lots:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five narrow lots on a street with a lane behind; two side by side joined into one site, their shared line dashed, one four-storey building in blue across both"><polygon class="ha-road" points="119.2,173.7 308.0,119.1 287.3,101.2 98.5,155.7"/><polygon class="ha-lane" points="23.3,90.6 212.1,36.1 200.8,26.3 12.0,80.9"/><polygon class="ha-lot" points="105.9,147.1 138.4,137.7 68.9,77.5 36.3,86.9"/><polygon class="ha-lot" points="138.4,137.7 171.0,128.3 101.4,68.1 68.9,77.5"/><polygon class="ha-lot" points="171.0,128.3 203.5,118.9 134.0,58.7 101.4,68.1"/><polygon class="ha-lot" points="203.5,118.9 236.1,109.5 166.5,49.3 134.0,58.7"/><polygon class="ha-lot" points="236.1,109.5 268.7,100.1 199.1,39.9 166.5,49.3"/><polygon class="ha-shared-line" points="171.0,128.3 101.4,68.1"/><g class="ha-n"><polygon class="ha-n-wall-r" points="229.7,98.3 252.5,91.7 252.5,67.8 229.7,74.4"/><polygon class="ha-n-wall-l" points="205.3,77.2 229.7,98.3 229.7,74.4 205.3,53.2"/><polygon class="ha-n-roof" points="229.7,74.4 252.5,67.8 228.1,46.6 205.3,53.2"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="197.1,107.7 219.9,101.1 219.9,77.2 197.1,83.8"/><polygon class="ha-n-wall-l" points="172.7,86.6 197.1,107.7 197.1,83.8 172.7,62.6"/><polygon class="ha-n-roof" points="197.1,83.8 219.9,77.2 195.5,56.0 172.7,62.6"/></g><g class="ha-prop"><polygon class="ha-p-wall-r" points="135.8,129.8 191.1,113.8 191.1,70.3 135.8,86.3"/><polygon class="ha-p-wall-l" points="86.9,87.5 135.8,129.8 135.8,86.3 86.9,44.0"/><polygon class="ha-p-roof" points="135.8,86.3 191.1,70.3 142.3,28.0 86.9,44.0"/></g><g class="ha-floors"><line x1="135.8" y1="118.9" x2="191.1" y2="102.9"/><line x1="86.9" y1="76.6" x2="135.8" y2="118.9"/><line x1="135.8" y1="108.1" x2="191.1" y2="92.1"/><line x1="86.9" y1="65.7" x2="135.8" y2="108.1"/><line x1="135.8" y1="97.2" x2="191.1" y2="81.2"/><line x1="86.9" y1="54.9" x2="135.8" y2="97.2"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="99.5,135.9 122.3,129.3 122.3,105.4 99.5,112.0"/><polygon class="ha-n-wall-l" points="75.0,114.8 99.5,135.9 99.5,112.0 75.0,90.8"/><polygon class="ha-n-roof" points="99.5,112.0 122.3,105.4 97.8,84.2 75.0,90.8"/></g></svg><!-- thumb:two-lots:end --></div>
+  <div class="sh-art" style="view-transition-name: sit-two-lots" data-build><!-- thumb:two-lots:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five narrow lots on a street with a lane behind; two side by side joined into one site, their shared line dashed, one four-storey building in blue across both"><polygon class="ha-road" points="119.2,173.7 308.0,119.1 287.3,101.2 98.5,155.7"/><polygon class="ha-lane" points="23.3,90.6 212.1,36.1 200.8,26.3 12.0,80.9"/><polygon class="ha-lot" points="105.9,147.1 138.4,137.7 68.9,77.5 36.3,86.9"/><polygon class="ha-lot" points="138.4,137.7 171.0,128.3 101.4,68.1 68.9,77.5"/><polygon class="ha-lot" points="171.0,128.3 203.5,118.9 134.0,58.7 101.4,68.1"/><polygon class="ha-lot" points="203.5,118.9 236.1,109.5 166.5,49.3 134.0,58.7"/><polygon class="ha-lot" points="236.1,109.5 268.7,100.1 199.1,39.9 166.5,49.3"/><polygon class="ha-shared-line" points="171.0,128.3 101.4,68.1"/><g class="ha-n"><polygon class="ha-n-wall-r" points="229.7,98.3 252.5,91.7 252.5,67.8 229.7,74.4"/><polygon class="ha-n-wall-l" points="205.3,77.2 229.7,98.3 229.7,74.4 205.3,53.2"/><polygon class="ha-n-roof" points="229.7,74.4 252.5,67.8 228.1,46.6 205.3,53.2"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="197.1,107.7 219.9,101.1 219.9,77.2 197.1,83.8"/><polygon class="ha-n-wall-l" points="172.7,86.6 197.1,107.7 197.1,83.8 172.7,62.6"/><polygon class="ha-n-roof" points="197.1,83.8 219.9,77.2 195.5,56.0 172.7,62.6"/></g><g class="ha-prop" style="--n:4"><g class="st" style="--i:0"><polygon class="ha-p-wall-r" points="135.8,129.8 191.1,113.8 191.1,102.9 135.8,118.9"/><polygon class="ha-p-wall-l" points="86.9,87.5 135.8,129.8 135.8,118.9 86.9,76.6"/></g><g class="st" style="--i:1"><polygon class="ha-p-wall-r" points="135.8,118.9 191.1,102.9 191.1,92.1 135.8,108.1"/><polygon class="ha-p-wall-l" points="86.9,76.6 135.8,118.9 135.8,108.1 86.9,65.7"/></g><g class="st" style="--i:2"><polygon class="ha-p-wall-r" points="135.8,108.1 191.1,92.1 191.1,81.2 135.8,97.2"/><polygon class="ha-p-wall-l" points="86.9,65.7 135.8,108.1 135.8,97.2 86.9,54.9"/></g><g class="st" style="--i:3"><polygon class="ha-p-wall-r" points="135.8,97.2 191.1,81.2 191.1,70.3 135.8,86.3"/><polygon class="ha-p-wall-l" points="86.9,54.9 135.8,97.2 135.8,86.3 86.9,44.0"/></g><polygon class="ha-p-roof roof" style="--dy:43.5px" points="135.8,86.3 191.1,70.3 142.3,28.0 86.9,44.0"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="99.5,135.9 122.3,129.3 122.3,105.4 99.5,112.0"/><polygon class="ha-n-wall-l" points="75.0,114.8 99.5,135.9 99.5,112.0 75.0,90.8"/><polygon class="ha-n-roof" points="99.5,112.0 122.3,105.4 97.8,84.2 75.0,90.8"/></g></svg><!-- thumb:two-lots:end --><button type="button" class="replay" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3.6h3.6"/></svg>Play again</button></div>
 </section>
 
-<section class="sec sit-gives" aria-label="What you give it and what you get back">
+<section class="sec sit-gives" aria-labelledby="flow-h">
+  <div class="wrap">
+    <h2 class="flow-h" id="flow-h">What goes in, what it reads, what comes out</h2>
+    <!-- the flow as it applies here (1 Dec 2026): a layer the situation does not read, or does not seek, is dimmed with
+         the reason; see the caption. The same diagram as the home page's, its layers read for this situation. -->
+    <figure class="pipe pipe-sit reveal" aria-labelledby="flow-cap">
+      <ol class="pipe-steps">
+        <li class="pipe-step">
+          <div class="node person"><b>You, a developer</b><span>two addresses; the zoning, or a district to test; your mix of homes; funding sought or not</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>One site, read</b><span>two lots joined on their shared line; a lot across a lane is refused, with the reason</span></div>
+        </li>
+        <li class="pipe-step pipe-rules">
+          <div class="node check"><b>The rules, in six layers</b>
+            <ul class="pipe-layers" aria-label="The six layers, as this situation reads them">
+              <li><span class="lk">A</span><span class="ln"><b>Zoning district</b> the district, or the one you test, read as a rezoning</span></li>
+              <li><span class="lk">B</span><span class="ln"><b>Province</b> the Province's small-scale and transit-area minimums</span></li>
+              <li><span class="lk">C</span><span class="ln"><b>City policy</b> the tree by-law, and what comes with a rezoning</span></li>
+              <li><span class="lk">D</span><span class="ln"><b>Design standards</b> unit areas, and the exits on every floor</span></li>
+              <li><span class="lk">E</span><span class="ln"><b>Funders</b> tested only if you seek public funding</span></li>
+              <li><span class="lk">F</span><span class="ln"><b>Assumptions</b> a first budget: costs, rents and the mortgage</span></li>
+            </ul>
+          </div>
+        </li>
+        <li class="pipe-step">
+          <div class="node signal"><b>Four answers</b><span>what's allowed, the funders if you seek them, what's unsure and who settles it, and the money</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>Yours to keep</b><span>the memo, a first budget, and a package for your architect</span></div>
+        </li>
+      </ol>
+      <figcaption class="diagram-cap" id="flow-cap">A district you test is never a pass on its own: the memo says Council decides. Say you seek no public funding and the funders' layer raises nothing.</figcaption>
+    </figure>
+  </div>
   <div class="wrap gives">
-    <div class="give">
-      <h2>What you give it</h2>
-      <ul>
-        <li>Both addresses. Lots that share a line join into one site.</li>
-        <li>The zoning as it is, or a district to test.</li>
-        <li>Your mix of homes and their sizes.</li>
-        <li>Whether you'd seek public funding.</li>
-      </ul>
-    </div>
     <div class="get">
       <h2>What you get back</h2>
       <figure class="sit-join" aria-label="Two lots that share a line join into one site; a lot across the lane is refused">
@@ -74,7 +101,6 @@
         <li>A memo with its four answers and a first budget.</li>
         <li>The run issued to your architect as a package.</li>
       </ul>
-      <p class="get-more">A district you test is read as a rezoning: it never passes on its own, and the memo says Council decides.</p>
     </div>
   </div>
 </section>

@@ -597,7 +597,23 @@ One authored moment and a handful of acknowledgements; everything eases out on `
   without a fade, and a reading button switches the building at once. Without script the still stands, on the
   first reading. (Until 1 Dec 2026 the home hero was a still of 998 E 19th Ave that built once on load: the outright
   mass faded in, the approved mass rose (`ha-rise`, a `scaleY` from 0.04 about its base), the labels last. That
-  build is gone from site.css; 998 E 19th Ave is now the Who page's still, which does not move.)
+  build is gone from site.css; 998 E 19th Ave is now the Who page's hero, which builds once, below.)
+- **The situation builds once, as a story (Who pages, 1 Dec 2026, Kai: "build once, as a story"):** a hero marked
+  `[data-build]` (the six situation heroes and the Who hero) waits empty (site.js marks it `.to-build`) until 20% of it
+  is in view, then plays once (`.play`): the ground (streets, lane, lot, yards) at 0s; the neighbours and trees at
+  0.2s; what stands or is joined today (`.ha-old`, `.ha-shared-line`, `.ha-pick-lot`) at 0.65s; a shared ground floor
+  rising at 0.9s; the blue building a storey at a time from 1.15s over 1.4s; the dashed limits at 2.65s; the labels,
+  where the drawing has them, at 2.9s. Each storey's walls are their own group (`.st`, `--i` its number, `--n` the
+  drawing's storeys) and snap in on their step (`step-start`); the roof (`.roof`) steps up with them,
+  `steps(--n, start)` from `translateY(--dy)`, its height, so it never rides over a half-shown storey. The finish
+  review refused two earlier ways: a horizontal clip cut the iso floor lines into wedges, and a fade as long as the
+  step left a dark band under the roof. On the block the dashed envelopes rise with the building at 1.15s. The Who
+  hero tells the case's order: the outright mass dashed at 0.6s, then the six approved storeys from 1.05s over 1.5s,
+  then the words. The church lot's hero is the case page's street elevation and plays its own `hero-case` build.
+  "Play again" (`.replay`) runs it once more. A page reached through the site's view transition, whose drawing carries
+  a view-transition name, keeps the drawing built, so the row's finished drawing carries across whole: each page
+  records `pagereveal` in its head (`window.frReveal`) before its first frame, and site.js reads it. Under reduced
+  motion, without script or without an IntersectionObserver the drawing stands built and "Play again" is hidden.
 - **The build (inner pages' hero drawings):** the same story on `.iso-*`. The street, the lot and the setback
   envelope fade in (0.4s); the outright envelope rises from the ground (0.45s, from 0.35s); the proposed mass
   rises through its floor lines (0.8s, from 0.7s); the labels fade in last (1.35s). Each rise is a
@@ -1054,6 +1070,10 @@ four items), the calls only a person makes as four items inside `#logic`, and th
 with the layers. case.html leads with page one ("What a board member reads first"), folds two more sites into
 `<details>` under `#sites`, and closes on one primary pill, "Open this memo in the tool", with two text links beside it.
 
+Added 1 Dec 2026, the Who pages: **the situation's flow** (`.pipe-sit`), the home page's pipeline with each rule layer
+read for one situation, and **a layer left off** (`li.off`), dimmed with its reason beside it at reading contrast (Who
+page devices).
+
 ### Home page devices (30 Nov 2026, the redesign; the hero live since 1 Dec 2026)
 Built from `home.html`, the block "the home page" in `site.css`, `ffm/home_art.py` and `ffm/ui/home-hero.js`. The page
 opens on the drawing and the question, then shows what the tool answered.
@@ -1164,10 +1184,23 @@ situation; it refuses five equal role cards with their flows open.
     came from;
   - `.sit-hero`: the h1, a lede, the primary pill (`.btn-paper`) into the tool in that role (the church lot's opens
     its memo R1 in that role), the role line ("You'd open it as a homeowner."), and the drawing at the right;
-  - `.gives`, under a Line rule: What you give it (a list under hairlines) and What you get back, either a capture in
-    its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on white paper with a 12px corner, `--paper-line`
-    rows and a bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14% Signal wash, their
-    shared side dashed; refused: dashed Night Fg 3) with the lane between them as a tracked strip;
+  - **A situation's flow** (`.sit-gives`, under a Line rule): the h2 "What goes in, what it reads, what comes out"
+    (`.flow-h`) over `figure.pipe.pipe-sit`, the home page's pipeline (Home page devices) read for this situation, in
+    five nodes: you (`.node.person`, named with the role: "You, a homeowner"), the lot, read, the rules (`.node.check`),
+    the answers (`.node.signal`, in the situation's words: "In plain words") and yours to keep. From 1101px the rules
+    node takes a wider column (1, 1, 1.75, 1, 1); the nodes stretch to the row's height. Inside it each of the six
+    layers A to F says what it reads here (`.ln`, 12.5px Night Fg 2: the layer's name in bold Night Fg, then the
+    reading). A layer the situation does not read, or does not seek, is `li.off`: its letter an empty ring in Night
+    Fg 3 (a 1px inset ring, no fill), its name in Night Fg 2 at 500, and the reason at full Night Fg 2 ("not sought:
+    no public funding, so nothing to test", "not read for a block"). The row is never faded as a whole: the reason is
+    what the reader came for. A centred caption, at most 72ch, says what the dimmed layers mean for this situation.
+    Each reading is checked against the committed ledgers, `roles.js` and `ffm/area.py`: a block reads only the
+    district's schedule (A) and the Province's small-scale minimum (B); the church lot reads all six;
+  - **What you get back** (`.get`), under the flow: a two-column grid, the figure on the left (1.15fr) and the lines
+    on the right (0.85fr), the h2 across both; a single 70ch column when there is no figure; stacked below 900px. The
+    figure is a capture in its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on white paper with a 12px
+    corner, `--paper-line` rows and a bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
+    Signal wash, their shared side dashed; refused: dashed Night Fg 3) with the lane between them as a tracked strip;
   - "How it goes" on Night 2: a numbered list `.sit-ol`, three across, two below 900px, one under 760px, each step
     under a `--line-2` hairline with its number before it in Signal mono, 12px; the numbers carry the sequence, they
     are not keys;
@@ -1175,8 +1208,13 @@ situation; it refuses five equal role cards with their flows open.
   - "Try it on your own lot" with the primary pill again, then `.sit-pager`: previous, All situations, next, each at
     least 44px tall, a 12.5px Night Fg 3 word over the title; stacked under 760px.
 - **The drawing carries across:** a row's drawing and its page's hero share a view-transition name (Motion).
-- **New capture:** `shot-375-plan.png`, the plans of 375 Glen Drive on the supportive-housing page, with a phone crop
-  at 2x through `<picture>`, under the legibility rule above.
+- **The heroes build once** (`[data-build]`): the six situation heroes and the Who hero build their situation the first
+  time they are seen, with a quiet "Play again" (`.replay`: 13px 500 Night Fg 2 with a drawn arrow, 32px tall, 44px on
+  touch, hidden until the script arms it) under the drawing. The order and its timings are under Motion.
+- **New capture:** `shot-375-plan.png`, the site plan of 375 Glen Drive (FIG 01: the lot on E Hastings St between
+  Raymur Ave and Glen Drive, the 3.0 m yards and the plate, north up with a scale bar; R2, rules as of 17 Nov 2026) on
+  the supportive-housing page, its caption naming the streets, with a tighter phone crop at 2x through `<picture>`
+  (`shot-375-plan-phone.png`), under the legibility rule above.
 
 ### Home page devices (the tool's former home page, retired; kept for reference)
 The tool's former home page drew the tool in HTML so everything reflowed and kept the page's type sizes. Only the memo row

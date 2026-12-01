@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="brand/mark-tile.svg" type="image/svg+xml">
+<!-- how the page arrived (a view transition or not), recorded before its first frame for site.js's drawing build -->
+<script>addEventListener("pagereveal", e => { window.frReveal = { vt: !!e.viewTransition }; }, { once: true });</script>
 </head>
 <body class="sit-page">
 <a class="skip" href="#main">Skip to the page</a>
@@ -43,19 +45,45 @@
     </p>
     <p class="sit-role">You'd open it as a cohousing planner.</p>
   </div>
-  <div class="sh-art" style="view-transition-name: sit-households"><!-- thumb:households:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two houses either side of a wider lot where a three-storey building stands: its ground floor in white for the rooms the households share, the homes above in blue"><polygon class="ha-road" points="114.5,182.4 308.0,126.6 282.4,104.4 89.0,160.2"/><polygon class="ha-lot" points="98.1,149.5 138.4,137.9 52.3,63.3 12.0,75.0"/><polygon class="ha-lot" points="138.4,137.9 219.0,114.6 132.9,40.1 52.3,63.3"/><polygon class="ha-lot" points="219.0,114.6 259.3,103.0 173.2,28.4 132.9,40.1"/><g class="ha-n"><polygon class="ha-n-wall-r" points="211.1,100.8 239.3,92.7 239.3,63.0 211.1,71.1"/><polygon class="ha-n-wall-l" points="180.8,74.6 211.1,100.8 211.1,71.1 180.8,44.9"/><polygon class="ha-n-roof" points="211.1,71.1 239.3,63.0 209.0,36.8 180.8,44.9"/></g><g class="ha-shared"><polygon class="ha-sh-wall-r" points="132.8,126.1 201.3,106.3 201.3,93.3 132.8,113.0"/><polygon class="ha-sh-wall-l" points="77.0,77.7 132.8,126.1 132.8,113.0 77.0,64.7"/><polygon class="ha-sh-roof" points="132.8,113.0 201.3,93.3 145.5,44.9 77.0,64.7"/></g><g class="ha-prop"><polygon class="ha-p-wall-r" points="132.8,113.0 201.3,93.3 201.3,66.0 132.8,85.7"/><polygon class="ha-p-wall-l" points="77.0,64.7 132.8,113.0 132.8,85.7 77.0,37.4"/><polygon class="ha-p-roof" points="132.8,85.7 201.3,66.0 145.5,17.6 77.0,37.4"/></g><g class="ha-floors"><line x1="132.8" y1="99.4" x2="201.3" y2="79.6"/><line x1="77.0" y1="51.0" x2="132.8" y2="99.4"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="90.2,135.7 118.4,127.6 118.4,97.9 90.2,106.0"/><polygon class="ha-n-wall-l" points="59.9,109.5 90.2,135.7 90.2,106.0 59.9,79.8"/><polygon class="ha-n-roof" points="90.2,106.0 118.4,97.9 88.1,71.7 59.9,79.8"/></g></svg><!-- thumb:households:end --></div>
+  <div class="sh-art" style="view-transition-name: sit-households" data-build><!-- thumb:households:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two houses either side of a wider lot where a three-storey building stands: its ground floor in white for the rooms the households share, the homes above in blue"><polygon class="ha-road" points="114.5,182.4 308.0,126.6 282.4,104.4 89.0,160.2"/><polygon class="ha-lot" points="98.1,149.5 138.4,137.9 52.3,63.3 12.0,75.0"/><polygon class="ha-lot" points="138.4,137.9 219.0,114.6 132.9,40.1 52.3,63.3"/><polygon class="ha-lot" points="219.0,114.6 259.3,103.0 173.2,28.4 132.9,40.1"/><g class="ha-n"><polygon class="ha-n-wall-r" points="211.1,100.8 239.3,92.7 239.3,63.0 211.1,71.1"/><polygon class="ha-n-wall-l" points="180.8,74.6 211.1,100.8 211.1,71.1 180.8,44.9"/><polygon class="ha-n-roof" points="211.1,71.1 239.3,63.0 209.0,36.8 180.8,44.9"/></g><g class="ha-shared"><polygon class="ha-sh-wall-r" points="132.8,126.1 201.3,106.3 201.3,93.3 132.8,113.0"/><polygon class="ha-sh-wall-l" points="77.0,77.7 132.8,126.1 132.8,113.0 77.0,64.7"/><polygon class="ha-sh-roof" points="132.8,113.0 201.3,93.3 145.5,44.9 77.0,64.7"/></g><g class="ha-prop" style="--n:2"><g class="st" style="--i:0"><polygon class="ha-p-wall-r" points="132.8,113.0 201.3,93.3 201.3,79.6 132.8,99.4"/><polygon class="ha-p-wall-l" points="77.0,64.7 132.8,113.0 132.8,99.4 77.0,51.0"/></g><g class="st" style="--i:1"><polygon class="ha-p-wall-r" points="132.8,99.4 201.3,79.6 201.3,66.0 132.8,85.7"/><polygon class="ha-p-wall-l" points="77.0,51.0 132.8,99.4 132.8,85.7 77.0,37.4"/></g><polygon class="ha-p-roof roof" style="--dy:27.3px" points="132.8,85.7 201.3,66.0 145.5,17.6 77.0,37.4"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="90.2,135.7 118.4,127.6 118.4,97.9 90.2,106.0"/><polygon class="ha-n-wall-l" points="59.9,109.5 90.2,135.7 90.2,106.0 59.9,79.8"/><polygon class="ha-n-roof" points="90.2,106.0 118.4,97.9 88.1,71.7 59.9,79.8"/></g></svg><!-- thumb:households:end --><button type="button" class="replay" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3.6h3.6"/></svg>Play again</button></div>
 </section>
 
-<section class="sec sit-gives" aria-label="What you give it and what you get back">
+<section class="sec sit-gives" aria-labelledby="flow-h">
+  <div class="wrap">
+    <h2 class="flow-h" id="flow-h">What goes in, what it reads, what comes out</h2>
+    <!-- the flow as it applies here (1 Dec 2026): a layer the situation does not read, or does not seek, is dimmed with
+         the reason; see the caption. The same diagram as the home page's, its layers read for this situation. -->
+    <figure class="pipe pipe-sit reveal" aria-labelledby="flow-cap">
+      <ol class="pipe-steps">
+        <li class="pipe-step">
+          <div class="node person"><b>You, a cohousing group</b><span>the lots; keep a house or build new; your households and the rooms you'd share</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>The lots, read</b><span>one site from the lots that share a line, from the City's open data</span></div>
+        </li>
+        <li class="pipe-step pipe-rules">
+          <div class="node check"><b>The rules, in six layers</b>
+            <ul class="pipe-layers" aria-label="The six layers, as this situation reads them">
+              <li><span class="lk">A</span><span class="ln"><b>Zoning district</b> the district's floor area, height and yards</span></li>
+              <li><span class="lk">B</span><span class="ln"><b>Province</b> the Province's small-scale minimum</span></li>
+              <li><span class="lk">C</span><span class="ln"><b>City policy</b> the tree by-law</span></li>
+              <li><span class="lk">D</span><span class="ln"><b>Design standards</b> the building code's exits</span></li>
+              <li class="off"><span class="lk">E</span><span class="ln"><b>Funders</b> not sought: no public funding, so nothing to test</span></li>
+              <li><span class="lk">F</span><span class="ln"><b>Assumptions</b> the building's cost at a catalogue price, not a quote</span></li>
+            </ul>
+          </div>
+        </li>
+        <li class="pipe-step">
+          <div class="node signal"><b>What fits, and the group's table</b><span>the mixes that may work once the shared rooms are out, and what each household carries</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>Yours to keep</b><span>the memo, the group's table, and a package for your architect</span></div>
+        </li>
+      </ol>
+      <figcaption class="diagram-cap" id="flow-cap">A cohousing group seeks no public funding, so the funders' layer stays in the ledger and raises nothing. The cost is the building alone; how the group holds the land isn't read yet.</figcaption>
+    </figure>
+  </div>
   <div class="wrap gives">
-    <div class="give">
-      <h2>What you give it</h2>
-      <ul>
-        <li>One lot, or the lots beside it.</li>
-        <li>Keep a house, or build new.</li>
-        <li>Your households, and the rooms you'd share: a common room with a kitchen, a guest room, a workshop, a laundry, or your own list.</li>
-      </ul>
-    </div>
     <div class="get">
       <h2>What you get back</h2>
       <figure class="sit-table">

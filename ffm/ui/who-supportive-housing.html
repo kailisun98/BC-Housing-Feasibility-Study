@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="brand/mark-tile.svg" type="image/svg+xml">
+<!-- how the page arrived (a view transition or not), recorded before its first frame for site.js's drawing build -->
+<script>addEventListener("pagereveal", e => { window.frReveal = { vt: !!e.viewTransition }; }, { once: true });</script>
 </head>
 <body class="sit-page">
 <a class="skip" href="#main">Skip to the page</a>
@@ -46,24 +48,50 @@
     </p>
     <p class="sit-role">You'd open it as an architect.</p>
   </div>
-  <div class="sh-art" style="view-transition-name: sit-supportive-housing"><!-- thumb:supportive-housing:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="375 Glen Drive: a fifteen-storey building in blue on its corner lot, inside the dashed 51 metre height limit read from the draft by-law, between low neighbours"><polygon class="ha-road" points="127.0,188.0 264.5,148.3 252.4,137.8 114.9,177.5"/><polygon class="ha-lot" points="153.3,162.6 238.1,138.1 196.3,103.1 82.3,136.0"/><g class="ha-n"><polygon class="ha-n-wall-r" points="244.1,126.2 278.5,116.3 278.5,93.8 244.1,103.7"/><polygon class="ha-n-wall-l" points="217.6,103.3 244.1,126.2 244.1,103.7 217.6,80.8"/><polygon class="ha-n-roof" points="244.1,103.7 278.5,93.8 252.0,70.9 217.6,80.8"/></g><g class="ha-prop"><polygon class="ha-p-wall-r" points="153.8,158.7 228.2,137.2 228.2,41.6 153.8,63.1"/><polygon class="ha-p-wall-l" points="126.0,134.6 153.8,158.7 153.8,63.1 126.0,39.0"/><polygon class="ha-p-roof" points="153.8,63.1 228.2,41.6 200.4,17.5 126.0,39.0"/></g><g class="ha-floors"><line x1="153.8" y1="152.9" x2="228.2" y2="131.4"/><line x1="126.0" y1="128.9" x2="153.8" y2="152.9"/><line x1="153.8" y1="147.2" x2="228.2" y2="125.7"/><line x1="126.0" y1="123.2" x2="153.8" y2="147.2"/><line x1="153.8" y1="141.5" x2="228.2" y2="120.0"/><line x1="126.0" y1="117.5" x2="153.8" y2="141.5"/><line x1="153.8" y1="135.8" x2="228.2" y2="114.3"/><line x1="126.0" y1="111.7" x2="153.8" y2="135.8"/><line x1="153.8" y1="130.1" x2="228.2" y2="108.6"/><line x1="126.0" y1="106.0" x2="153.8" y2="130.1"/><line x1="153.8" y1="124.4" x2="228.2" y2="102.9"/><line x1="126.0" y1="100.3" x2="153.8" y2="124.4"/><line x1="153.8" y1="118.6" x2="228.2" y2="97.2"/><line x1="126.0" y1="94.6" x2="153.8" y2="118.6"/><line x1="153.8" y1="112.9" x2="228.2" y2="91.4"/><line x1="126.0" y1="88.9" x2="153.8" y2="112.9"/><line x1="153.8" y1="107.2" x2="228.2" y2="85.7"/><line x1="126.0" y1="83.2" x2="153.8" y2="107.2"/><line x1="153.8" y1="101.5" x2="228.2" y2="80.0"/><line x1="126.0" y1="77.4" x2="153.8" y2="101.5"/><line x1="153.8" y1="95.8" x2="228.2" y2="74.3"/><line x1="126.0" y1="71.7" x2="153.8" y2="95.8"/><line x1="153.8" y1="90.1" x2="228.2" y2="68.6"/><line x1="126.0" y1="66.0" x2="153.8" y2="90.1"/><line x1="153.8" y1="84.3" x2="228.2" y2="62.9"/><line x1="126.0" y1="60.3" x2="153.8" y2="84.3"/><line x1="153.8" y1="78.6" x2="228.2" y2="57.1"/><line x1="126.0" y1="54.6" x2="153.8" y2="78.6"/><line x1="153.8" y1="72.9" x2="228.2" y2="51.4"/><line x1="126.0" y1="48.9" x2="153.8" y2="72.9"/><line x1="153.8" y1="67.2" x2="228.2" y2="45.7"/><line x1="126.0" y1="43.1" x2="153.8" y2="67.2"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="61.4,184.0 103.4,171.9 103.4,155.0 61.4,167.2"/><polygon class="ha-n-wall-l" points="41.5,166.9 61.4,184.0 61.4,167.2 41.5,150.0"/><polygon class="ha-n-roof" points="61.4,167.2 103.4,155.0 83.5,137.9 41.5,150.0"/></g><g class="ha-out"><line x1="153.8" y1="158.7" x2="229.0" y2="136.9"/><line x1="153.8" y1="63.1" x2="229.0" y2="41.3"/><line x1="153.8" y1="158.7" x2="153.8" y2="63.1"/><line x1="229.0" y1="136.9" x2="194.0" y2="107.6"/><line x1="229.0" y1="41.3" x2="194.0" y2="12.0"/><line x1="229.0" y1="136.9" x2="229.0" y2="41.3"/><line x1="194.0" y1="107.6" x2="94.3" y2="136.4"/><line x1="194.0" y1="12.0" x2="94.3" y2="40.8"/><line x1="194.0" y1="107.6" x2="194.0" y2="12.0"/><line x1="94.3" y1="136.4" x2="153.8" y2="158.7"/><line x1="94.3" y1="40.8" x2="153.8" y2="63.1"/><line x1="94.3" y1="136.4" x2="94.3" y2="40.8"/></g></svg><!-- thumb:supportive-housing:end --></div>
+  <div class="sh-art" style="view-transition-name: sit-supportive-housing" data-build><!-- thumb:supportive-housing:start --><svg class="wt" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="375 Glen Drive: a fifteen-storey building in blue on its corner lot, inside the dashed 51 metre height limit read from the draft by-law, between low neighbours"><polygon class="ha-road" points="127.0,188.0 264.5,148.3 252.4,137.8 114.9,177.5"/><polygon class="ha-lot" points="153.3,162.6 238.1,138.1 196.3,103.1 82.3,136.0"/><g class="ha-n"><polygon class="ha-n-wall-r" points="244.1,126.2 278.5,116.3 278.5,93.8 244.1,103.7"/><polygon class="ha-n-wall-l" points="217.6,103.3 244.1,126.2 244.1,103.7 217.6,80.8"/><polygon class="ha-n-roof" points="244.1,103.7 278.5,93.8 252.0,70.9 217.6,80.8"/></g><g class="ha-prop" style="--n:17"><g class="st" style="--i:0"><polygon class="ha-p-wall-r" points="153.8,158.7 228.2,137.2 228.2,131.4 153.8,152.9"/><polygon class="ha-p-wall-l" points="126.0,134.6 153.8,158.7 153.8,152.9 126.0,128.9"/></g><g class="st" style="--i:1"><polygon class="ha-p-wall-r" points="153.8,152.9 228.2,131.4 228.2,125.7 153.8,147.2"/><polygon class="ha-p-wall-l" points="126.0,128.9 153.8,152.9 153.8,147.2 126.0,123.2"/></g><g class="st" style="--i:2"><polygon class="ha-p-wall-r" points="153.8,147.2 228.2,125.7 228.2,120.0 153.8,141.5"/><polygon class="ha-p-wall-l" points="126.0,123.2 153.8,147.2 153.8,141.5 126.0,117.5"/></g><g class="st" style="--i:3"><polygon class="ha-p-wall-r" points="153.8,141.5 228.2,120.0 228.2,114.3 153.8,135.8"/><polygon class="ha-p-wall-l" points="126.0,117.5 153.8,141.5 153.8,135.8 126.0,111.7"/></g><g class="st" style="--i:4"><polygon class="ha-p-wall-r" points="153.8,135.8 228.2,114.3 228.2,108.6 153.8,130.1"/><polygon class="ha-p-wall-l" points="126.0,111.7 153.8,135.8 153.8,130.1 126.0,106.0"/></g><g class="st" style="--i:5"><polygon class="ha-p-wall-r" points="153.8,130.1 228.2,108.6 228.2,102.9 153.8,124.4"/><polygon class="ha-p-wall-l" points="126.0,106.0 153.8,130.1 153.8,124.4 126.0,100.3"/></g><g class="st" style="--i:6"><polygon class="ha-p-wall-r" points="153.8,124.4 228.2,102.9 228.2,97.2 153.8,118.6"/><polygon class="ha-p-wall-l" points="126.0,100.3 153.8,124.4 153.8,118.6 126.0,94.6"/></g><g class="st" style="--i:7"><polygon class="ha-p-wall-r" points="153.8,118.6 228.2,97.2 228.2,91.4 153.8,112.9"/><polygon class="ha-p-wall-l" points="126.0,94.6 153.8,118.6 153.8,112.9 126.0,88.9"/></g><g class="st" style="--i:8"><polygon class="ha-p-wall-r" points="153.8,112.9 228.2,91.4 228.2,85.7 153.8,107.2"/><polygon class="ha-p-wall-l" points="126.0,88.9 153.8,112.9 153.8,107.2 126.0,83.2"/></g><g class="st" style="--i:9"><polygon class="ha-p-wall-r" points="153.8,107.2 228.2,85.7 228.2,80.0 153.8,101.5"/><polygon class="ha-p-wall-l" points="126.0,83.2 153.8,107.2 153.8,101.5 126.0,77.4"/></g><g class="st" style="--i:10"><polygon class="ha-p-wall-r" points="153.8,101.5 228.2,80.0 228.2,74.3 153.8,95.8"/><polygon class="ha-p-wall-l" points="126.0,77.4 153.8,101.5 153.8,95.8 126.0,71.7"/></g><g class="st" style="--i:11"><polygon class="ha-p-wall-r" points="153.8,95.8 228.2,74.3 228.2,68.6 153.8,90.1"/><polygon class="ha-p-wall-l" points="126.0,71.7 153.8,95.8 153.8,90.1 126.0,66.0"/></g><g class="st" style="--i:12"><polygon class="ha-p-wall-r" points="153.8,90.1 228.2,68.6 228.2,62.9 153.8,84.3"/><polygon class="ha-p-wall-l" points="126.0,66.0 153.8,90.1 153.8,84.3 126.0,60.3"/></g><g class="st" style="--i:13"><polygon class="ha-p-wall-r" points="153.8,84.3 228.2,62.9 228.2,57.1 153.8,78.6"/><polygon class="ha-p-wall-l" points="126.0,60.3 153.8,84.3 153.8,78.6 126.0,54.6"/></g><g class="st" style="--i:14"><polygon class="ha-p-wall-r" points="153.8,78.6 228.2,57.1 228.2,51.4 153.8,72.9"/><polygon class="ha-p-wall-l" points="126.0,54.6 153.8,78.6 153.8,72.9 126.0,48.9"/></g><g class="st" style="--i:15"><polygon class="ha-p-wall-r" points="153.8,72.9 228.2,51.4 228.2,45.7 153.8,67.2"/><polygon class="ha-p-wall-l" points="126.0,48.9 153.8,72.9 153.8,67.2 126.0,43.1"/></g><g class="st" style="--i:16"><polygon class="ha-p-wall-r" points="153.8,67.2 228.2,45.7 228.2,41.6 153.8,63.1"/><polygon class="ha-p-wall-l" points="126.0,43.1 153.8,67.2 153.8,63.1 126.0,39.0"/></g><polygon class="ha-p-roof roof" style="--dy:95.6px" points="153.8,63.1 228.2,41.6 200.4,17.5 126.0,39.0"/></g><g class="ha-n"><polygon class="ha-n-wall-r" points="61.4,184.0 103.4,171.9 103.4,155.0 61.4,167.2"/><polygon class="ha-n-wall-l" points="41.5,166.9 61.4,184.0 61.4,167.2 41.5,150.0"/><polygon class="ha-n-roof" points="61.4,167.2 103.4,155.0 83.5,137.9 41.5,150.0"/></g><g class="ha-out"><line x1="153.8" y1="158.7" x2="229.0" y2="136.9"/><line x1="153.8" y1="63.1" x2="229.0" y2="41.3"/><line x1="153.8" y1="158.7" x2="153.8" y2="63.1"/><line x1="229.0" y1="136.9" x2="194.0" y2="107.6"/><line x1="229.0" y1="41.3" x2="194.0" y2="12.0"/><line x1="229.0" y1="136.9" x2="229.0" y2="41.3"/><line x1="194.0" y1="107.6" x2="94.3" y2="136.4"/><line x1="194.0" y1="12.0" x2="94.3" y2="40.8"/><line x1="194.0" y1="107.6" x2="194.0" y2="12.0"/><line x1="94.3" y1="136.4" x2="153.8" y2="158.7"/><line x1="94.3" y1="40.8" x2="153.8" y2="63.1"/><line x1="94.3" y1="136.4" x2="94.3" y2="40.8"/></g></svg><!-- thumb:supportive-housing:end --><button type="button" class="replay" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3.6h3.6"/></svg>Play again</button></div>
 </section>
 
-<section class="sec sit-gives" aria-label="What you give it and what you get back">
+<section class="sec sit-gives" aria-labelledby="flow-h">
+  <div class="wrap">
+    <h2 class="flow-h" id="flow-h">What goes in, what it reads, what comes out</h2>
+    <!-- the flow as it applies here (1 Dec 2026): a layer the situation does not read, or does not seek, is dimmed with
+         the reason; see the caption. The same diagram as the home page's, its layers read for this situation. -->
+    <figure class="pipe pipe-sit reveal" aria-labelledby="flow-cap">
+      <ol class="pipe-steps">
+        <li class="pipe-step">
+          <div class="node person"><b>You, an architect</b><span>a site, or a package a manager issued; the program; the blocks, floor by floor</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>375 Glen Drive, read</b><span>CD-1 (819), a corner on E Hastings St, from the City's open data</span></div>
+        </li>
+        <li class="pipe-step pipe-rules">
+          <div class="node check"><b>The rules, in six layers</b>
+            <ul class="pipe-layers" aria-label="The six layers, as this situation reads them">
+              <li><span class="lk">A</span><span class="ln"><b>Zoning district</b> CD-1 (819), from the draft by-law, unverified</span></li>
+              <li><span class="lk">B</span><span class="ln"><b>Province</b> the small-scale and transit-area minimums: neither applies to a CD-1 lot</span></li>
+              <li><span class="lk">C</span><span class="ln"><b>City policy</b> the Downtown Eastside family target, the tree by-law</span></li>
+              <li><span class="lk">D</span><span class="ln"><b>Design standards</b> unit areas, exits on every floor, the shelter's bed space</span></li>
+              <li><span class="lk">E</span><span class="ln"><b>Funders</b> the funders' tests</span></li>
+              <li><span class="lk">F</span><span class="ln"><b>Assumptions</b> costs and rents, worked out and folded away</span></li>
+            </ul>
+          </div>
+        </li>
+        <li class="pipe-step">
+          <div class="node signal"><b>The limits in one table</b><span>each figure with its clause; the first plans place 134 of 163 homes; two options side by side</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>Yours to keep</b><span>a DXF of the plates, the massing in Revit, and the run issued back</span></div>
+        </li>
+      </ol>
+      <figcaption class="diagram-cap" id="flow-cap">An architect sees every layer at full depth; the money is worked out and folded away. CD-1 (819)'s limits come from the referral report's draft by-law, so the memo marks them unverified.</figcaption>
+    </figure>
+  </div>
   <div class="wrap gives">
-    <div class="give">
-      <h2>What you give it</h2>
-      <ul>
-        <li>A site, or a package a manager issued to you.</li>
-        <li>The program: the homes and rooms the option asks for.</li>
-        <li>Where the blocks go, floor by floor.</li>
-      </ul>
-    </div>
     <div class="get">
       <h2>What you get back</h2>
       <figure class="shot">
         <div class="shot-frame"><picture><source media="(max-width: 600px)" srcset="shot-375-plan-phone.png 2x" width="338" height="266"><img src="shot-375-plan.png" width="575" height="442" loading="lazy" decoding="async" alt="FIG 01 in First Read, the plan of 375 Glen Drive: the lot on East Hastings Street between Raymur Avenue and Glen Drive, yards of 3.0 metres all round, and the building's plate, 38.98 by 25.19 metres, north up with a scale bar."></picture></div>
-        <figcaption>The site plan drawn to the rules: R2, the scheme as proposed, rules as of 17 Nov 2026.</figcaption>
+        <figcaption>The site plan drawn to the rules, E Hastings St in front, between Raymur Ave and Glen Drive: R2, the scheme as proposed, rules as of 17 Nov 2026.</figcaption>
       </figure>
       <ul class="get-lines">
         <li>The district's limits in one table, each with its clause.</li>

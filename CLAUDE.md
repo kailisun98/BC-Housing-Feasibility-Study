@@ -1751,6 +1751,17 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     who-reads-which-layer-when grid from the case page; case.html leads with page one, the row and R1–R3, folds the
     two other sites into `<details>` (`#sites`), and says plainly that role-played reviews tested it and no practitioner
     has yet. Not done: the critique's P3 (phone tap targets elsewhere, `#keep`'s gap on home).
+  - **Each situation's flow, and the heroes that build** (later on 1 Dec; Kai: "flow diagrams … inputs, rules and outputs
+    as it applies", "build once, as a story", "in place of the give list"). Each situation page's "What you give it"
+    list became `figure.pipe.pipe-sit`: the home pipeline with each of the six layers saying what it reads for that
+    situation, and `li.off` (an empty ring, the reason kept readable) where a layer is not read or not sought. The
+    readings were checked against the committed ledgers, roles.js and ffm/area.py (a block reads only the district's
+    schedule and the Province's small-scale minimum). The heroes (`data-build`) build once when first seen: ground,
+    neighbours, what stands today, then the building a storey at a time (who_art.py and home_art.py's WHO still draw
+    each storey's walls as `.st` with `--i`, and a `.roof` with `--dy` that steps up in `steps(--n, start)`), then the
+    dashed limits; "Play again" re-runs it; reduced motion stands built. Each Who page records `pagereveal` in its head
+    (`window.frReveal`) so a page reached through the row's view transition keeps its drawing built. That arrival was
+    not captured (the app's browser pane runs hidden), so it is checked in code only.
 
 ## Send and Open (1 Dec 2026; the flow critique's P0, A/B tested with simulated users, Kai's choices)
 

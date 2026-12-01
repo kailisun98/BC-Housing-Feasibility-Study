@@ -30,9 +30,8 @@ class Scene:
     def __init__(self, phi: float = 30.0):
         self.c, self.s = _rot(phi)
         self.ground: list[tuple[str, list]] = []          # (class, ring)
-        self.prisms: list[tuple[str, list, float, float, str]] = []   # (class, ring, z0, z1, group class)
+        self.prisms: list[tuple] = []                     # (class, ring, z0, z1, group class, floor levels)
         self.edges: list[tuple[str, list, float]] = []    # (class, ring, height): a dashed box
-        self.floors: list[tuple[list, list[float]]] = []  # (ring, levels)
 
     def uvz(self, x, y, z=0.0):
         u, v = x * self.c - y * self.s, x * self.s + y * self.c
@@ -52,9 +51,10 @@ class Scene:
         cls = {"n": "ha-n", "p": "ha-p", "sh": "ha-sh"}[kind]
         grp = {"n": "ha-n", "p": "ha-prop", "sh": "ha-shared"}[kind]
         ring = self.rect(x, y, w, d)
-        self.prisms.append((cls, ring, z0, h, grp))
-        if floors:
-            self.floors.append((ring, [z0 + floors * k for k in range(1, int(round((h - z0) / floors)))]))
+        # a building's floor lines live inside its own group, so a page that builds the drawing (site.css `.wt.play`)
+        # can reveal the building and its floors together, a storey at a time (`--n` storeys)
+        levels = [z0 + floors * k for k in range(1, int(round((h - z0) / floors)))] if floors else []
+        self.prisms.append((cls, ring, z0, h, grp, levels))
 
     def dashed(self, ring, h, cls="ha-out"):
         self.edges.append((cls, ring, h))
@@ -62,7 +62,7 @@ class Scene:
     def svg(self, label: str) -> str:
         # fit: every point the drawing uses, at unit scale
         pts = [self.uvz(x, y) for _, r in self.ground for x, y in r]
-        for _, r, z0, z1, _ in self.prisms:
+        for _, r, z0, z1, _, _ in self.prisms:
             pts += [self.uvz(x, y, z) for x, y in r for z in (z0, z1)]
         for _, r, h in self.edges:
             pts += [self.uvz(x, y, z) for x, y in r for z in (0, h)]
@@ -78,9 +78,29 @@ class Scene:
 
         out = [f'<polygon class="{cls}" points="{" ".join(P(x, y) for x, y in r)}"/>' for cls, r in self.ground]
         things = []
-        for cls, ring, z0, z1, grp in self.prisms:
+        for cls, ring, z0, z1, grp, levels in self.prisms:
             ring = _ccw(ring)
             parts = []
+            if levels:
+                # a building with storeys is drawn storey by storey (1 Dec 2026, the finish review: a horizontal clip cut
+                # the iso floor lines into wedges): each storey's walls are their own group (`.st`, `--i` its number), so a
+                # page that builds the drawing reveals one storey at a time, and the roof (`.roof`, `--dy` the height in
+                # the drawing's units) steps up with them. The walls' edges are the floor lines.
+                zs = [z0] + list(levels) + [z1]
+                for i, (za, zb) in enumerate(zip(zs, zs[1:])):
+                    walls = []
+                    for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
+                        nx, ny = (yb - ya), -(xb - xa)
+                        if nx * self.s + ny * self.c >= 0:
+                            continue
+                        side = "l" if nx * self.c - ny * self.s < 0 else "r"
+                        walls.append(f'<polygon class="{cls}-wall-{side}" points="{P(xa, ya, za)} {P(xb, yb, za)} {P(xb, yb, zb)} {P(xa, ya, zb)}"/>')
+                    parts.append(f'<g class="st" style="--i:{i}">{"".join(walls)}</g>')
+                dy = (z1 - z0) * KZ * k
+                parts.append(f'<polygon class="{cls}-roof roof" style="--dy:{dy:.1f}px" points="{" ".join(P(x, y, z1) for x, y in ring)}"/>')
+                cx, cy = sum(p[0] for p in ring) / 4, sum(p[1] for p in ring) / 4
+                things.append((cx * self.s + cy * self.c, z0, f'<g class="{grp}" style="--n:{len(zs) - 1}">{"".join(parts)}</g>'))
+                continue
             for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
                 nx, ny = (yb - ya), -(xb - xa)
                 if nx * self.s + ny * self.c >= 0:
@@ -88,10 +108,6 @@ class Scene:
                 side = "l" if nx * self.c - ny * self.s < 0 else "r"
                 parts.append(f'<polygon class="{cls}-wall-{side}" points="{P(xa, ya, z0)} {P(xb, yb, z0)} {P(xb, yb, z1)} {P(xa, ya, z1)}"/>')
             parts.append(f'<polygon class="{cls}-roof" points="{" ".join(P(x, y, z1) for x, y in ring)}"/>')
-            cx, cy = sum(p[0] for p in ring) / 4, sum(p[1] for p in ring) / 4
-            things.append((cx * self.s + cy * self.c, z0, f'<g class="{grp}">{"".join(parts)}</g>'))
-        for ring, levels in self.floors:
-            ring = _ccw(ring)
             lines = []
             for z in levels:
                 for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]):
@@ -99,8 +115,11 @@ class Scene:
                     if nx * self.s + ny * self.c < 0:
                         a, b = P(xa, ya, z).split(","), P(xb, yb, z).split(",")
                         lines.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}"/>')
+            if lines:
+                parts.append(f'<g class="ha-floors">{"".join(lines)}</g>')
+            storeys = f' style="--n:{len(levels) + 1}"' if levels else ""
             cx, cy = sum(p[0] for p in ring) / 4, sum(p[1] for p in ring) / 4
-            things.append((cx * self.s + cy * self.c - .001, 99.0, f'<g class="ha-floors">{"".join(lines)}</g>'))
+            things.append((cx * self.s + cy * self.c, z0, f'<g class="{grp}"{storeys}>{"".join(parts)}</g>'))
         things.sort(key=lambda t: (-t[0], t[1]))
         out += [t[2] for t in things]
         for cls, ring, h in self.edges:

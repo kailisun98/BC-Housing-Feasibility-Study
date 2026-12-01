@@ -1187,6 +1187,67 @@ svg.links path.head { stroke: var(--fg-2); }
 .get-answers li b, .get-lines li b { color: var(--fg); font-weight: 600; }
 .get .shot { margin-bottom: 18px; }
 .get-more { margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--fg-2); max-width: 62ch; }
+
+/* a situation's flow (1 Dec 2026, Kai: "flow diagrams … showing inputs, rules and outputs as it applies"): the home
+   page's pipeline, its rules node wider, each layer saying what it reads for this situation; a layer the situation does
+   not read or does not seek is dimmed, its letter an empty ring, and says why. What you get back follows under it. */
+.flow-h { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: clamp(20px, 2.4vw, 28px); }
+.pipe-sit .pipe-layers { gap: 8px; }
+.pipe-sit .pipe-layers li { align-items: flex-start; }
+.pipe-sit .pipe-layers .lk { margin-top: 1px; }
+.pipe-sit .pipe-layers .ln { font-size: 12.5px; line-height: 1.4; color: var(--fg-2); }
+.pipe-sit .pipe-layers .ln b { color: var(--fg); font-weight: 600; margin-right: 3px; }
+/* a layer not read or not sought: its letter an empty ring, its name in the quieter grey and weight; the reason stays
+   at full reading contrast, since it is what the reader came to learn (the finish review: at half opacity it fell to
+   about 2.9:1) */
+.pipe-layers li.off .lk { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-3); color: var(--fg-3); }
+.pipe-sit .pipe-layers li.off .ln b { color: var(--fg-2); font-weight: 500; }
+.pipe-sit .diagram-cap { margin: 16px auto 0; text-align: center; max-width: 72ch; }
+@media (min-width: 1101px) {
+  .pipe-sit .pipe-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr); }
+}
+.sit-gives .gives { display: block; margin-top: clamp(40px, 5vw, 64px); }
+.get { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); column-gap: clamp(28px, 4vw, 64px); align-items: start; }
+.get > h2 { grid-column: 1 / -1; }
+.get > figure { grid-column: 1; grid-row: 2 / span 3; margin-bottom: 0; }
+.get > ul, .get > p { grid-column: 2; }
+.get:not(:has(> figure)) { display: block; max-width: 70ch; }
+@media (max-width: 900px) { .get { display: block; } .get > figure { margin-bottom: 18px; } }
+
+/* the heroes build their situation once, the first time they are seen (1 Dec 2026, Kai: "animate the hero images",
+   "build once, as a story"): the ground, the neighbours, what stands or is joined today, then what you'd test rising
+   a storey at a time (steps of --n, the drawing's storeys), then the limits dashed in; about three seconds. site.js marks
+   a drawing `.to-build` (its parts wait) and `.play` when it is seen, and "Play again" runs it once more. Without
+   script, or with reduced motion, it simply stands built. */
+.to-build svg:not(.play) :is(.ha-road, .ha-lane, .ha-lot, .ha-yards, .ha-ground, .ha-streets, .ha-n, .ha-tree, .ha-old, .ha-shared-line, .ha-pick-lot, .ha-shared, .ha-prop, .ha-out, .ha-labels) { opacity: 0; }
+[data-build] svg.play :is(.ha-road, .ha-lane, .ha-lot, .ha-yards, .ha-ground, .ha-streets) { animation: iso-ground .45s ease-out both; }
+[data-build] svg.play :is(.ha-n, .ha-tree) { animation: iso-ground .5s ease-out .2s both; }
+[data-build] svg.play :is(.ha-old, .ha-shared-line, .ha-pick-lot) { animation: iso-ground .45s ease-out .65s both; }
+[data-build] svg.play .ha-shared { animation: iso-rise .45s var(--ease-out) .9s both; }
+/* a storey at a time (the finish review: a horizontal clip cut the sloping floor lines into wedges): each storey's
+   walls (`.st`, --i) arrive in turn over 1.4s, and the roof steps up with them from the ground, --dy its height */
+/* each storey snaps in on its step, so the roof never rides over a half-shown storey (the finish review's second
+   round: a fade as long as the step left a dark band under the roof on the 15-storey tower) */
+[data-build] svg.play .ha-prop .st { animation: wt-storey 1ms step-start both; animation-delay: calc(1.15s + var(--i, 0) * (1.4s / var(--n, 4))); }
+[data-build] svg.play .ha-prop .roof { animation: wt-roof 1.4s steps(var(--n, 4), start) 1.15s both, iso-ground .2s ease-out 1s both; }
+@keyframes wt-storey { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wt-roof { from { transform: translateY(var(--dy, 0px)); } to { transform: none; } }
+[data-build] svg.play .ha-out { animation: iso-ground .5s ease-out 2.65s both; }
+[data-build] svg.play .ha-out.ha-out-pick { animation: iso-rise .9s var(--ease-out) 1.15s both; }
+[data-build] svg.play .ha-labels { animation: iso-label .45s ease-out 2.9s both; }
+/* the Who hero tells it in the case's own order: what the zoning allows today, dashed, then the six storeys Council
+   approved, a storey at a time, then the words */
+.hh-who [data-build] svg.play .ha-out { animation: iso-ground .5s ease-out .6s both; }
+.hh-who [data-build] svg.play .ha-prop .st { animation-delay: calc(1.05s + var(--i, 0) * (1.5s / var(--n, 6))); }
+.hh-who [data-build] svg.play .ha-prop .roof { animation: wt-roof 1.5s steps(var(--n, 6), start) 1.05s both, iso-ground .2s ease-out .9s both; }
+.replay { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--fg-2); font: 500 13px/1 var(--sans); cursor: pointer; }
+.replay svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.replay:hover { color: var(--fg); }
+.replay:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+.sh-art .replay { display: flex; margin: 8px 0 0 auto; }
+.sh-art .replay[hidden], .hh-foot .replay[hidden] { display: none; }
+@media (pointer: coarse) { .replay { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { [data-build] svg.play * { animation: none !important; } .replay { display: none !important; } }
 .sit-table { margin: 0 0 18px; }
 .sit-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--paper); color: var(--paper-ink); border-radius: 12px; overflow: hidden; }
 .sit-table caption { caption-side: top; text-align: left; padding: 0 0 10px; font-size: 13.5px; color: var(--fg-2); }

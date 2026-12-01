@@ -308,8 +308,19 @@ def still(cfg: dict, D: dict, reading: int = 0) -> str:
                 (a, b), (c, d) = P(x1, y1, z), P(x2, y2, z)
                 floors.append(f'<line x1="{a:.1f}" y1="{b:.1f}" x2="{c:.1f}" y2="{d:.1f}"/>')
     px, py = sum(p[0] for p in fp) / len(fp), sum(p[1] for p in fp) / len(fp)
-    things.append((P.depth(px, py) - .01, '<g class="ha-prop">' + "".join(_prism(P, fp, 0, rd["h"], "ha-p"))
-                   + f'<g class="ha-floors">{"".join(floors)}</g></g>'))
+    if cfg["live"]:
+        things.append((P.depth(px, py) - .01, '<g class="ha-prop">' + "".join(_prism(P, fp, 0, rd["h"], "ha-p"))
+                       + f'<g class="ha-floors">{"".join(floors)}</g></g>'))
+    else:
+        # a still that a page builds (who.html, 1 Dec 2026): storey by storey, each storey's walls their own group, the
+        # roof stepping up with them (site.css `[data-build]`), so the building rises a real storey at a time
+        zs = [float(z) for z in rd["z"]] + [rd["h"]]
+        storeys = []
+        for i, (za, zb) in enumerate(zip(zs, zs[1:])):
+            walls = [w for w in _prism(P, fp, za, zb, "ha-p") if "-wall-" in w]
+            storeys.append(f'<g class="st" style="--i:{i}">{"".join(walls)}</g>')
+        roof = f'<polygon class="ha-p-roof roof" style="--dy:{rd["h"] * P.S * KZ:.1f}px" points="{_pts([P(x, y, rd["h"]) for x, y in fp])}"/>'
+        things.append((P.depth(px, py) - .01, f'<g class="ha-prop" style="--n:{len(zs) - 1}">' + "".join(storeys) + roof + "</g>"))
     things.sort(key=lambda t: -t[0])
     lim = D["limit"]
     edges = []

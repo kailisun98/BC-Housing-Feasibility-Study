@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="brand.css">
 <link rel="stylesheet" href="site.css">
 <link rel="icon" href="brand/mark-tile.svg" type="image/svg+xml">
+<!-- how the page arrived (a view transition or not), recorded before its first frame for site.js's drawing build -->
+<script>addEventListener("pagereveal", e => { window.frReveal = { vt: !!e.viewTransition }; }, { once: true });</script>
 </head>
 <body class="sit-page">
 <a class="skip" href="#main">Skip to the page</a>
@@ -46,7 +48,7 @@
     </p>
     <p class="sit-role">You'd open it as a non-profit.</p>
   </div>
-  <div class="sh-art sh-elev" style="view-transition-name: sit-church-lot">
+  <div class="sh-art sh-elev" style="view-transition-name: sit-church-lot" data-build>
 <!-- elevation:start --><svg class="hero-iso hero-case" viewBox="0 84 700 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-t cs-d">
       <title id="cs-t">998 E 19th Ave from the street</title>
       <desc id="cs-d">The approved six-storey mass, 22.3 m tall, in blue on a 75.6 m lot. A dashed red line marks the 10.7 m allowed outright and an amber band the staff benchmark of 19.9 to 21.3 m, which the mass passes. Along the ground stand the 20 trees the by-law asks for: 17 in the plan, the 3 missing drawn dashed.</desc>
@@ -86,20 +88,45 @@
       <text class="iso-lot-name" x="364.5" y="306" text-anchor="middle">lot 75.6 × 37.2 m · 2,811 m²</text>
       <text class="iso-lot-name cs-trees-note" x="364.5" y="327" text-anchor="middle">20 trees required · 17 in the plan · 3 short, drawn dashed</text>
     </svg><!-- elevation:end -->
-  </div>
+  <button type="button" class="replay" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3.6h3.6"/></svg>Play again</button></div>
 </section>
 
-<section class="sec sit-gives" aria-label="What you give it and what you get back">
+<section class="sec sit-gives" aria-labelledby="flow-h">
+  <div class="wrap">
+    <h2 class="flow-h" id="flow-h">What goes in, what it reads, what comes out</h2>
+    <!-- the flow as it applies here (1 Dec 2026): a layer the situation does not read, or does not seek, is dimmed with
+         the reason; see the caption. The same diagram as the home page's, its layers read for this situation. -->
+    <figure class="pipe pipe-sit reveal" aria-labelledby="flow-cap">
+      <ol class="pipe-steps">
+        <li class="pipe-step">
+          <div class="node person"><b>You, a non-profit</b><span>the address; storeys and homes, or the rules' suggestion; rent tiers and the programs you're after; the land and your equity, or "not sure"</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>998 E 19th Ave, read</b><span>RM-1, 2,810.7 m², its streets and trees, from the City's open data</span></div>
+        </li>
+        <li class="pipe-step pipe-rules">
+          <div class="node check"><b>The rules, in six layers</b>
+            <ul class="pipe-layers" aria-label="The six layers, as this situation reads them">
+              <li><span class="lk">A</span><span class="ln"><b>Zoning district</b> RM-1, and the City's rezoning policy for social housing</span></li>
+              <li><span class="lk">B</span><span class="ln"><b>Province</b> the small-scale and transit-area minimums: neither applies here</span></li>
+              <li><span class="lk">C</span><span class="ln"><b>City policy</b> the tree by-law, family homes, levies</span></li>
+              <li><span class="lk">D</span><span class="ln"><b>Design standards</b> BC Housing's unit areas, and the exits on every floor</span></li>
+              <li><span class="lk">E</span><span class="ln"><b>Funders</b> the Community Housing Fund and BC Builds</span></li>
+              <li><span class="lk">F</span><span class="ln"><b>Assumptions</b> costs, rents and the mortgage, each dated and cited</span></li>
+            </ul>
+          </div>
+        </li>
+        <li class="pipe-step">
+          <div class="node signal"><b>Four answers</b><span>allowed by rezoning, approved 25 Jul 2024; the funders not yet confirmed; six open items; needs more sources</span></div>
+        </li>
+        <li class="pipe-step">
+          <div class="node"><b>Yours to keep</b><span>the memo, a PDF for the board, and a package for your architect</span></div>
+        </li>
+      </ol>
+      <figcaption class="diagram-cap" id="flow-cap">All six layers apply to a non-profit seeking public funding. Every answer cites its rule and the date that rule was read: R1 read the rules as of 23 Oct 2026.</figcaption>
+    </figure>
+  </div>
   <div class="wrap gives">
-    <div class="give">
-      <h2>What you give it</h2>
-      <ul>
-        <li>The address.</li>
-        <li>Storeys and homes, or let the rules suggest them.</li>
-        <li>Rent tiers and the programs you're after.</li>
-        <li>The land and your equity, or "not sure".</li>
-      </ul>
-    </div>
     <div class="get">
       <h2>What you get back</h2>
       <figure class="shot">

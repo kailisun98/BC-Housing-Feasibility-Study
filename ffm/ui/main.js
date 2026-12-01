@@ -26,6 +26,7 @@ import {
 import { loadPaper } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
 import { wireHandoff } from "./handoff.js";
+import { followSentLink } from "./send.js";
 
 async function init() {
   $("#as-of").value = todayISO();
@@ -55,7 +56,8 @@ async function init() {
   $$(".save-inline input").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveNow(i.closest(".save-inline").id.includes("site") ? "site" : "option"); } if (e.key === "Escape") { i.closest(".save-inline").hidden = true; } }));
   // leaving the page with unsaved work: the browser asks first
   window.addEventListener("beforeunload", e => {
-    const unsaved = (state.siteDirty && state.site) || (state.optionDirty && state.option) || (state.run && state.run.in_browser);
+    // a memo someone sent is theirs, and its link or file still holds it: leaving it loses nothing (send.js)
+    const unsaved = (state.siteDirty && state.site) || (state.optionDirty && state.option) || (state.run && state.run.in_browser && !state.run.sent);
     if (unsaved) { e.preventDefault(); e.returnValue = ""; }
   });
   // switching files discards unsaved edits, so ask first
@@ -150,8 +152,12 @@ async function init() {
     // link (?run=, ?tour=, ?demo=1) or the "Load the demo case" button. The architect and the reader arrive on
     // a run (an issued revision, a link) and otherwise see the demo, as before.
     const q = new URLSearchParams(location.search);
-    const wantsDemo = q.has("run") || q.has("tour") || q.has("demo") || state.mode !== "manager";
-    if (wantsDemo) {
+    // a memo someone sent, in the link after the # (send.js): it opens on its own, with no demo case under it
+    const sentLink = /^#send=/.test(location.hash);
+    const wantsDemo = !sentLink && (q.has("run") || q.has("tour") || q.has("demo") || state.mode !== "manager");
+    if (sentLink) {
+      state.site = null; state.siteId = null; state.option = null; state.optionId = null;   // followLink opens the memo sent
+    } else if (wantsDemo) {
       const first = state.sites.some(s => s.id === PRELOAD_SITE) ? PRELOAD_SITE : (state.sites[0] ? state.sites[0].id : "__new__");
       state.optionId = PRELOAD_OPTION;
       $("#site-select").value = first;
@@ -170,8 +176,8 @@ async function init() {
       renderStage();
     }
     syncCards();
-    if (state.mode === "reader" && !q.has("run")) renderNoMemo();
-    setStatus(state.mode === "reader"
+    if (state.mode === "reader" && !q.has("run") && !sentLink) renderNoMemo();
+    if (!sentLink) setStatus(state.mode === "reader"
       ? "The memo reads here as on paper. Open one from a link, or switch to Manager to make one."
       : state.mode === "manager"
         ? (wantsDemo && state.site ? `The demo case is loaded: ${state.site.address}, the option as approved by Council. Continue to the run, or start from another candidate.` : "Start with the site: look up an address, or choose a saved site.")
@@ -190,7 +196,9 @@ async function init() {
   await followLink();
   announceUnbuilt();
   // Back and Forward open the run and the comparison each entry names (runs.js pushes one per run or comparison)
-  window.addEventListener("popstate", () => { followHistory(); });
+  window.addEventListener("popstate", () => { if (!/^#send=/.test(location.hash)) followHistory(); });
+  // a second link pasted into the same tab opens that memo
+  window.addEventListener("hashchange", () => { if (/^#send=/.test(location.hash)) followSentLink(); });
 }
 
 /* Board PDF, two pages (26 Nov 2026, Kai): straight to the download where the memo states the decision wanted; where
@@ -239,6 +247,8 @@ function boardPdf() {
 // ?tour=1 starts the walkthrough; ?run=<site>/<folder>&compare=<site>/<folder> opens a past run and compares it
 // with another. The run renders first, so on the web it shows while the engine loads for the comparison.
 async function followLink() {
+  // a memo someone sent (#send=…, send.js) is what this link is for: nothing else in it is followed
+  if (/^#send=/.test(location.hash)) { await followSentLink(); return; }
   const q = new URLSearchParams(location.search);
   const run = q.get("run"), cmp = q.get("compare");
   if (run) {

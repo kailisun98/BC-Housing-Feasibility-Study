@@ -50,7 +50,7 @@
     </div>
     <!-- issuing sits beside the revision it numbers, in reach from every tab (26 Nov 2026); its form drops under it -->
     <div class="issue-top" id="issue-top" hidden>
-      <button id="issue-btn" class="issue-btn" type="button" aria-expanded="false" aria-controls="issue-pop" aria-describedby="issue-why">Issue to the architect…</button>
+      <button id="issue-btn" class="issue-btn" type="button" aria-expanded="false" aria-controls="issue-pop" aria-describedby="issue-why">Send…</button>
       <span id="issue-why" class="sr-only"></span>
       <div id="issue-pop" class="issue-pop" hidden></div>
     </div>
@@ -67,6 +67,8 @@
 </header>
 
 <div id="status" class="strip"><span class="dot"></span><span id="status-text" role="status" aria-live="polite">Loading the sites, options and rules…</span><a href="#" id="tour-link" class="tour-link">Walkthrough</a></div>
+<!-- a memo someone sent (send.js): who sent which revision, for whom, the note; it stays with the bars -->
+<section id="arrival" class="arrival" aria-label="A memo sent to you" hidden></section>
 </div>
 
 <dialog id="role-dialog" class="role-dialog" aria-labelledby="role-h">
@@ -101,8 +103,8 @@
       </div>
       <!-- a run someone handed over (30 Nov 2026): the package's site and option open here, nothing retyped -->
       <div class="package-open">
-        <button id="open-package" class="btn btn-quiet btn-small" type="button" title="Open a package.json a developer, a homeowner or another architect handed over">Open a package…</button>
-        <input type="file" id="package-file" accept=".json,application/json" hidden>
+        <button id="open-package" class="btn btn-quiet btn-small" type="button" title="Open a memo someone sent you (a .firstread file), or a package.json a developer, a homeowner or another architect handed over">Open a file someone sent you…</button>
+        <input type="file" id="package-file" accept=".firstread,.json,application/json" hidden>
         <div id="package-open-note"></div>
       </div>
       <p id="site-summary" class="input-summary"></p>

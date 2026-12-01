@@ -820,6 +820,14 @@ above for every layout but the Reader's, and retires the Summary | Detailed | 3D
   Download PDF or Copy the link, and email it", then records it ("Record R2 as issued", an Ink primary: the forms that
   drop from the bar are paper, not chrome). Below 760px both forms hang from the bar with 16px gutters. (26 Nov 2026,
   the fourth panel: "Mark issued" read as the send itself.)
+- **Send, which replaced Issue (1 Dec 2026).** The same pill, "Send R1…" (a reply: "Send back to Priya…"), the same
+  dropping form: who it is for, their name, from, a note, then "Make the link and the file". What it made replaces the
+  form: the link in a read-only mono field beside an Ink "Copy the link", then Save the file (Group) and Copy a line
+  for the email (quiet); a copy says "Copied" on its button for a moment. The words say "unlisted", never "private",
+  and say who can read it. **The arrival** is a band of paper under the status line, inside the bars, closed by a 2px
+  Ink rule as the title block is: who sent which revision for whom at 13px with the revision and the names in 600,
+  "Read only." or "R1 stays as Priya sent it…" in Muted, Send back (Ink) and Start your own (quiet), the note under its
+  key, a changed-rules warning on the uncertain wash (amber means unsettled), a quiet line for a file or a trimmed link.
 - **Run again on a memo opened** names the date only where a rule the memo read has another version by then
   (`rulesChangedBy`); otherwise it is dashed and muted, and the title block says "no rule this memo read has changed by
   then".

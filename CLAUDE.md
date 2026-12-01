@@ -1667,6 +1667,32 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - Reviewed by a finish reviewer (Opus, two rounds): the eight fixes it asked for were made; the last round left the
     phone captures and the doors' accessible names, both fixed after it.
 
+## Send and Open (1 Dec 2026; the flow critique's P0, A/B tested with simulated users, Kai's choices)
+
+A memo now reaches a second computer. Kai chose: a link carrying the memo's inputs plus a file as the record, no
+hosting; a passcode note while the site is gated; a reply is R1a; the file holds the memo as recorded.
+- `ffm/ui/send.js`: `makeLink` (the run's ledger inputs, deflate-raw and base64url after `#send=1.`, the context's
+  query, trees, buildings and roads dropped in that order until the token is at most `LINK_MAX` 8000 characters; the
+  link names `PUBLISHED_URL` from the local server, the page itself on the web build), `fileOf` (schema
+  `first-read.send/1`, the inputs and the run as recorded: ledger, massing, plans, money; about 440 KB for 998 R1),
+  `openSent` (a file shows its recorded run; a link reruns through `POST /api/read` and compares fingerprints),
+  `syncArrival` (the `#arrival` band under the status line: who sent which revision for whom, "Read only." for a board
+  member, the note, a changed-rules warning), `replyRevision` (R1 → R1a → R1b), `followSentLink`.
+- `issue.js`: "Issue to…" is "Send R1…" / "Send back to Priya…"; the form (who it is for: architect, operator, board
+  member, development manager; their name; from; a note) makes the link and the file (`sendNow`, `showSent`: Copy the
+  link, Save the file, Copy a line for the email). On the local server a send is still recorded as an issue first, so
+  a draft takes its number; a reply and the web build record nothing.
+- `server.py`: `do_read` (the run made in a temp folder, nothing kept), `POST /api/read`, `capabilities.published_gated`;
+  `pages.py` puts `gated` in the static config; `core/api.js` `/api/read` runs without keeping (`staticRun(body, false)`).
+- `runs.js`: `presentRun(run)` (openRun's display half), `state.sentRevisions` kept over `noteRevisions`, the `#send=`
+  hash kept by `syncUrl`; `roles.linkDecides` and `main.js` treat a `#send=` link as deciding the layout.
+- Opening: the link, or "Open a file someone sent you" (Site schedule, the stage's first card; the home page points to it).
+- Checked in the browser on the local server and on a local static build: link 5.5 KB for 998 R1, opened in a fresh
+  browser in the architect's layout with matching fingerprints, Send back makes R1a, the file opens read-only for a
+  board member, a tampered fingerprint shows the warning, nothing written under `outputs/`. `tests/test_send.py`; 584 tests.
+- Not done: a link opens only on the published site once it is rebuilt and pushed; recipients need the passcode while
+  the gate is on; there are no read receipts, by design.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

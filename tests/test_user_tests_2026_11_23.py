@@ -1173,7 +1173,8 @@ class TheFourFeatures(unittest.TestCase):
         self.assertIn("operator: {", (self.UI / "modes.js").read_text(encoding="utf-8"))
         self.assertIn('["Operator", "The operator"]', (self.UI / "memo" / "lanes.js").read_text(encoding="utf-8"))
         self.assertIn('"operator"', (self.UI / "server.py").read_text(encoding="utf-8").split("ROLES = ")[1].split("\n")[0])
-        self.assertIn("ISSUE_ALSO", (self.UI / "issue.js").read_text(encoding="utf-8"))
+        # the manager can send to the operator: since 1 Dec 2026 one of Send's recipients (send.js TO_CHOICE)
+        self.assertIn('operator: "The operator"', (self.UI / "send.js").read_text(encoding="utf-8"))
 
 class ThePdfCarriesTheAreaScheduleAndTheChecks(unittest.TestCase):
     """24 Nov 2026 (Kai): the paper memo prints the area schedule, the brief and what an operator checks first."""

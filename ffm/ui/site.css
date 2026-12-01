@@ -841,6 +841,9 @@ svg.links path.head { stroke: var(--fg-2); }
 .addr input:focus-visible, .addr select:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; border-radius: 10px; }
 .addr-go { height: 46px; }
 .addr-note { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--fg-3); }
+.addr-note + .addr-note { margin-top: 4px; }
+.addr-note a { color: var(--fg-2); text-decoration: underline; text-underline-offset: 2px; }
+.addr-note a:hover { color: var(--fg); }
 
 /* the drawing: the neighbours in the night's greys, the streets as quiet bands, the lot in paper white, the building
    allowed today dashed, the approved one in signal blue, the trees in the drawings' green */

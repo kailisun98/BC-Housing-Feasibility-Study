@@ -1,12 +1,18 @@
-/* Issuing a run to the architect or the board, and the chip in the top bar for an issue addressed to the reader
-   (polled from the local server while the tab is visible). */
+/* Sending a run to the architect, the operator, a board member or the development manager (1 Dec 2026: Send replaced
+   Issue, which recorded a note on this machine and reached no one else; send.js makes the link and the file), and
+   the chip in the top bar for an issue addressed to the reader (polled from the local server while the tab is
+   visible). On the local server a send is still recorded as an issue, so a draft takes its revision number as it
+   goes. */
 
-import { $, cap, copyText, h, setStatus, toast } from "./core/util.js";
+import { $, h, setStatus, toast, todayISO } from "./core/util.js";
 import { guide, state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { afterIssue, isDraft, nextRev, openRun, rev } from "./runs.js";
 import { renderGuide } from "./route-stage.js";
 import { dateWords } from "./memo/memo.js";
+import {
+  copyWithFeedback, emailLine, fileNameOf, fileOf, gated, localNow, makeLink, replyRevision, replying, saveFile, TO_CHOICE, TO_WORD
+} from "./send.js";
 
 const ISSUES_SEEN_KEY = "ffm.issues.seen";
 
@@ -18,9 +24,6 @@ const ISSUE_NAME_KEY = "ffm.issue.name";
 const ISSUE_TO = { manager: "architect", architect: "manager", reader: null, operator: "manager" };
 
 const ISSUE_WORD = { architect: "the architect", manager: "the development manager", reader: "the board, planner and funder", operator: "the operator" };
-
-/* the manager can also send the memo to the operator (24 Nov 2026): "can you operate this?" with the figures to check */
-const ISSUE_ALSO = { manager: ["operator"] };
 
 let issueTimer = 0;
 
@@ -73,31 +76,43 @@ export function wireMe() {
   });
 }
 
-/* The issue form: the sender's name (kept for next time), who it goes to, a note. Rendered where the button was
-   pressed: inside the guide's stop 7 for the manager, under the export bar for anyone. */
-function issueFormHtml(scope) {
-  const to = ISSUE_TO[state.mode];
-  if (!to || !state.run) return "";
-  // a draft takes the site's next revision number as it goes (runs.js noteRevisions); an issued memo keeps its own, and
-  // is issued "again" only where it has been issued before (26 Nov 2026: a committed R2 never issued said "again")
-  const draft = isDraft(state.run.run_id);
-  const label = draft ? `Record it as ${nextRev()}` : `Record ${rev(state.run.run_id)} as issued${(state.run.issues || []).length ? " again" : ""}`;
-  // what it does, said plainly and first (24 Nov 2026: "They see it in their top bar" promised a delivery; 26 Nov, a
-  // manager's and an architect's sessions: "Will that send it right now?" and "So I still email the PDF": nothing leaves
-  // this machine, so the form opens on how to send it, then records the issue)
-  return `<form class="issue-panel" data-issue="${h(scope)}" aria-label="${h(label)} to ${h(ISSUE_WORD[to])}">
-    <p class="issue-lead">First Read sends nothing. To send ${h(rev(state.run.run_id))}: <button type="button" class="linkish" data-issue-pdf>Download PDF</button> or <button type="button" class="linkish" data-issue-link>Copy the link</button>, and email it. Then record it here as issued, so this machine knows who has which revision.</p>
-    ${(ISSUE_ALSO[state.mode] || []).length ? "" : `<input type="hidden" name="to" value="${h(to)}">`}
+/* The revision a send carries: a reply's letter (R1a), the number a draft takes as it is recorded here (R4), or the
+   memo's own. On the web nothing is recorded, so a draft goes as the draft it is. */
+function sendLabel() {
+  if (replying()) return replyRevision();
+  if (!STATIC && isDraft(state.run.run_id)) return nextRev();
+  return rev(state.run.run_id);
+}
+
+/* Who it can go to from this layout: anyone but the sender's own layout, the usual one first. */
+function sendChoices(def) {
+  const all = ["architect", "operator", "reader", "manager"].filter(t => t !== state.mode || t === def);
+  return [def, ...all.filter(t => t !== def)];
+}
+
+/* The send form: who it is for, their name, the sender's (kept for next time), a note. It says first what it does:
+   it makes a link and a file the sender emails (26 Nov 2026: "Will that send it right now?"; the A/B test: say who can
+   read it, and say "unlisted", never "private"). */
+function sendFormHtml() {
+  if (!state.run) return "";
+  const reply = replying();
+  const back = reply ? state.sent.made : null;
+  const def = reply ? (back.by_role || "manager") : (ISSUE_TO[state.mode] || "architect");
+  const label = sendLabel();
+  const draft = !reply && !STATIC && isDraft(state.run.run_id);
+  const keepLine = reply ? `${h(label)} answers ${h(state.sent.label)}, which stays as ${h(back.by || "it was")} sent it. ` : draft ? `Sending makes it ${h(label)} on this machine. ` : "";
+  const gate = gated() ? " The published site asks for a passcode while it is closed for the test: give it to them separately." : "";
+  return `<form class="issue-panel send-panel" aria-label="Send ${h(label)}">
+    <p class="issue-lead">First Read makes an unlisted link and a file of ${h(label)}. Paste the link, or attach the file, in your own email: whoever opens it sees ${h(label)} as you send it, laid out for them.</p>
     <div class="issue-row">
+      <label class="field"><span class="label">Who is it for?</span><select name="to">${sendChoices(def).map(t => `<option value="${h(t)}"${t === def ? " selected" : ""}>${h(TO_CHOICE[t])}</option>`).join("")}</select></label>
+      <label class="field"><span class="label">Their name</span><input type="text" name="to_name" list="issue-names" value="${h(back ? back.by || "" : "")}" placeholder="who should open it" autocomplete="off" maxlength="80"></label>
       <label class="field"><span class="label">From</span><input type="text" name="name" value="${h(myName())}" placeholder="your name" autocomplete="name" maxlength="80"></label>
-      ${(ISSUE_ALSO[state.mode] || []).length ? `<label class="field"><span class="label">To</span><select name="to">${[to, ...ISSUE_ALSO[state.mode]].map(t => `<option value="${h(t)}">${h(cap(ISSUE_WORD[t]))}</option>`).join("")}</select></label>`
-        : `<p class="field"><span class="label">To</span><span>${h(cap(ISSUE_WORD[to]))}</span></p>`}
-      <label class="field"><span class="label">Their name</span><input type="text" name="to_name" list="issue-names" placeholder="who should open it" autocomplete="off" maxlength="80"></label>
       <datalist id="issue-names">${knownNames().map(n => `<option value="${h(n)}">`).join("")}</datalist>
     </div>
     <label class="field"><span class="label">A note</span><textarea name="note" rows="2" maxlength="600" placeholder="What changed, and what you want checked"></textarea></label>
-    <div class="form-actions"><button class="btn btn-primary btn-small" type="submit">${h(label)}</button><button class="btn btn-quiet btn-small" type="button" data-issue-cancel>Not now</button></div>
-    <p class="help">${draft ? `The draft becomes ${h(nextRev())}. ` : ""}On this machine, the issue shows in the top bar for whoever gives that name (with no name, in ${h(ISSUE_WORD[to])}'s layout), and your note under the memo's title.</p>
+    <div class="form-actions"><button class="btn btn-primary btn-small" type="submit">Make the link and the file</button><button class="btn btn-quiet btn-small" type="button" data-issue-cancel>Not now</button></div>
+    <p class="help">${keepLine}Anyone who has the link can read ${h(label)}. Nothing is stored online: the memo travels inside the link.${gate}</p>
   </form>`;
 }
 
@@ -110,15 +125,13 @@ function knownNames() {
 }
 
 function wireIssueForm(form, onClose) {
-  form.addEventListener("submit", e => { e.preventDefault(); sendIssue(form).then(ok => { if (ok && onClose) onClose(); }); });
+  form.addEventListener("submit", e => { e.preventDefault(); sendNow(form); });
   const c = $("[data-issue-cancel]", form); if (c) c.addEventListener("click", () => onClose && onClose(true));
-  const pdf = $("[data-issue-pdf]", form); if (pdf) pdf.addEventListener("click", () => { const b = $("#pdf-btn"); if (b && !b.disabled) b.click(); });
-  const link = $("[data-issue-link]", form);
-  if (link) link.addEventListener("click", () => copyText(location.href).then(() => setStatus(`Copied the link to ${rev(state.run.run_id)}: it opens this memo on this machine's First Read.`, "ok")).catch(() => toast("Could not copy: copy the address bar instead.", true)));
   // Esc closes it, as Not now does, and the keyboard goes back to the button that opened it (20 Nov 2026)
   form.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (onClose) onClose(true); } });
-  const first = $("input[name=name]", form);
-  if (first) (first.value ? $("textarea", form) : first).focus({ preventScroll: true });
+  const toName = $("input[name=to_name]", form);
+  const first = toName && !toName.value ? toName : $("textarea", form);
+  if (first) first.focus({ preventScroll: true });
 }
 
 /* Issue, in the top bar beside the Revision it numbers (26 Nov 2026, a UX designer's brief: it sat fourth in the
@@ -130,16 +143,19 @@ const BTN_WORD = { architect: "the architect", manager: "the manager", operator:
 
 /* What the button can do now: null where it is hidden, else {ok, why, note}. */
 function issueState() {
+  if (!state.run) return null;
+  const reply = replying();
   const to = ISSUE_TO[state.mode];
-  if (!to || !state.run) return null;
+  if (!to && !reply) return null;
   const r = rev(state.run.run_id);
-  if (STATIC) return { ok: false, why: "Issuing is recorded on the machine running First Read; on the web, send the link or the PDF." };
   if (state.running) return { ok: false, why: "Running the rules…" };
   if (state.runStale) return { ok: false, why: `Run again first: ${state.runStale} changed after ${r}.`, stale: true };
-  if (isDraft(state.run.run_id)) return { ok: true, draft: true, note: `Makes it ${nextRev()}.` };
+  if (reply) return { ok: true, reply: true, note: `Makes ${replyRevision()}, an answer to ${state.sent.label}.` };
+  if (STATIC) return { ok: true, note: `A link and a file of ${r}.` };
+  if (isDraft(state.run.run_id)) return { ok: true, draft: true, note: `Sending makes it ${nextRev()}.` };
   const mine = (state.run.issues || []).filter(i => i.by === state.mode).sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at))).slice(-1)[0];
-  if (mine) return { ok: true, note: `Last issued to ${mine.to_name ? `${mine.to_name} (${ISSUE_WORD[mine.to] || mine.to})` : ISSUE_WORD[mine.to] || mine.to}, ${dateWords(mine.issued_at, true)}.` };
-  return { ok: true, note: `${r}, not yet issued from this layout.` };
+  if (mine) return { ok: true, note: `Last sent to ${mine.to_name ? `${mine.to_name} (${ISSUE_WORD[mine.to] || mine.to})` : ISSUE_WORD[mine.to] || mine.to}, ${dateWords(mine.issued_at, true)}.` };
+  return { ok: true, note: `${r}, not yet sent from this layout.` };
 }
 
 /* The one place the button's state is set: called by renderMemo, syncRunButton (so a run starting and ending, and the
@@ -147,13 +163,11 @@ function issueState() {
 export function syncIssueButton() {
   const wrap = $("#issue-top"), btn = $("#issue-btn");
   if (!wrap || !btn) return;
-  const to = ISSUE_TO[state.mode];
   const s = issueState();
   wrap.hidden = !s;
   if (!s) { closeIssuePanel(); return; }
-  // "Issue to …": a form follows, which says first that nothing is sent (26 Nov 2026: "Mark issued to the architect"
-  // read as the act itself, and a manager hesitated to press it)
-  btn.textContent = `Issue to ${BTN_WORD[to] || ISSUE_WORD[to]}…`;
+  // "Send R1…" names what goes; a reply names whom it answers (1 Dec 2026). A form follows, which says what Send makes
+  btn.textContent = s.reply ? `Send back to ${state.sent.made.by || BTN_WORD[state.sent.made.by_role] || "them"}…` : `Send ${sendLabel()}…`;
   btn.setAttribute("aria-disabled", String(!s.ok));
   btn.classList.toggle("draft", !!s.draft);
   const why = s.ok ? s.note : s.why;
@@ -171,7 +185,7 @@ export const issueButtonLabel = syncIssueButton;
 function showWhy(s) {
   const pop = $("#issue-pop");
   pop.dataset.kind = "why";
-  pop.setAttribute("aria-label", "Why it cannot be marked issued now");
+  pop.setAttribute("aria-label", "Why it cannot be sent now");
   pop.innerHTML = `<p class="issue-why-line">${h(s.why)}</p>${s.stale ? `<div class="form-actions"><button type="button" class="btn btn-primary btn-small" data-issue-run>Run the rules again</button><button type="button" class="btn btn-quiet btn-small" data-issue-cancel>Not now</button></div>` : `<div class="form-actions"><button type="button" class="btn btn-quiet btn-small" data-issue-cancel>Close</button></div>`}`;
   const run = $("[data-issue-run]", pop);
   if (run) run.addEventListener("click", () => { closeIssuePanel(); const b = $("#run-btn"); if (b) b.click(); });
@@ -219,7 +233,7 @@ export function openIssuePanel() {
   } else {
     pop.dataset.kind = "form";
     pop.dataset.run = state.run.run_id;
-    pop.innerHTML = issueFormHtml("bar");
+    pop.innerHTML = sendFormHtml();
     const form = $("form", pop);
     pop.setAttribute("aria-label", form ? form.getAttribute("aria-label") : "Issue");
     wireIssueForm(form, closeIssuePanel);
@@ -237,38 +251,79 @@ export function closeIssuePanel(focusBack = false) {
   if (focusBack === true && had) btn.focus();
 }
 
-/* Records the issue on the run; true when it went. The page does not scroll: the sender stays where they pressed. */
-async function sendIssue(form) {
+/* Sends: on the local server it first records the issue on the run (a draft takes its number), then makes the link
+   and the file and shows them in the popover. A reply, and anything on the web, is recorded nowhere: its revision is
+   the letter it answers with, or the memo's own. The page does not scroll: the sender stays where they pressed. */
+async function sendNow(form) {
   const run = state.run;
   if (!run) return false;
   const fd = new FormData(form);
-  const to = String(fd.get("to") || ISSUE_TO[state.mode] || "");
+  const reply = replying();
+  const to = String(fd.get("to") || ISSUE_TO[state.mode] || "architect");
   const name = String(fd.get("name") || "").trim();
   const toName = String(fd.get("to_name") || "").trim();
   const note = String(fd.get("note") || "").trim();
-  if (!to) return false;
-  const [site, folder] = run.run_id.split("/");
-  const btn = $("button[type=submit]", form); if (btn) btn.disabled = true;
-  try {
-    const it = await postJSON(`/api/runs/${encodeURIComponent(site)}/${encodeURIComponent(folder)}/issue`, { by: state.mode, to, note, name, to_name: toName });
-    if (name && !sameName(name, myName())) setIssueName(name);
-    run.issued = it;
-    run.issues = [...(run.issues || []), it];
-    const memoEl = $("#memo"); if (memoEl) memoEl.dataset.issuedManager = run.issues.some(i => i.to === "manager") ? "1" : "";
-    markIssueSeen(it.id);
-    guide.issueOpen = false;
-    closeIssuePanel();
-    const was = rev(run.run_id);
-    await afterIssue(run);   // a draft takes its number now, and the title block, the top bar and the pickers say it
-    renderGuide();
-    const now = rev(run.run_id);
-    setStatus(`${was !== now ? `${was} is now ${now}, issued` : `Issued ${now}`} to ${toName ? `${toName} (${ISSUE_WORD[to]})` : ISSUE_WORD[to]}, ${dateWords(it.issued_at, true)}${name ? `, from ${name}` : ""}. ${toName ? `${toName}'s top bar shows it on this machine` : `${cap(ISSUE_WORD[to])}'s layout on this machine shows it`}; send the link or the PDF to reach them elsewhere.`, "ok");
-    return true;
-  } catch (e) {
-    toast(`Could not record the issue: ${e.message}. Nothing changed; try again, or send the link or the PDF.`, true);
-    if (btn) btn.disabled = false;
-    return false;
+  const btn = $("button[type=submit]", form); if (btn) { btn.disabled = true; btn.textContent = "Making the link…"; }
+  if (name && !sameName(name, myName())) setIssueName(name);
+  let recorded = null;
+  if (!reply && !STATIC && !run.sent) {
+    const [site, folder] = run.run_id.split("/");
+    try {
+      const it = await postJSON(`/api/runs/${encodeURIComponent(site)}/${encodeURIComponent(folder)}/issue`, { by: state.mode, to, note, name, to_name: toName });
+      run.issued = it;
+      run.issues = [...(run.issues || []), it];
+      const memoEl = $("#memo"); if (memoEl) memoEl.dataset.issuedManager = run.issues.some(i => i.to === "manager") ? "1" : "";
+      markIssueSeen(it.id);
+      guide.issueOpen = false;
+      await afterIssue(run);   // a draft takes its number now, and the title block, the top bar and the pickers say it
+      renderGuide();
+      recorded = it;
+    } catch (e) {
+      toast(`Could not record the send: ${e.message}. Nothing was made; try again.`, true);
+      if (btn) { btn.disabled = false; btn.textContent = "Make the link and the file"; }
+      return false;
+    }
   }
+  const label = reply ? replyRevision() : rev(run.run_id);
+  const address = (state.site && state.site.address) || (((run.ledger || {}).inputs || {}).site || {}).address || run.run_id.split("/")[0];
+  const made = { by: name || null, by_role: state.mode, to_role: to, to_name: toName || null, note: note || null, on: todayISO(), at: localNow(),
+    revision: label, answers: reply ? state.sent.label : null, address };
+  let link = null;
+  try { link = await makeLink(run, made); } catch (e) { link = null; }
+  const file = fileOf(run, made);
+  const fileName = fileNameOf(run, made);
+  showSent({ label, made, link, file, fileName, recorded, address });
+  const whom = toName ? `${toName} (${TO_WORD[to]})` : TO_WORD[to];
+  setStatus(`${label} is ready for ${whom}${recorded ? `, recorded as sent on this machine` : ""}: ${link ? "paste the link in your email and attach the file as the record" : "attach the file to your email"}.`, "ok");
+  syncIssueButton();
+  return true;
+}
+
+/* What Send made, in the popover: the link to copy, the file to save, a line for the email. */
+function showSent({ label, made, link, file, fileName, recorded, address }) {
+  const pop = $("#issue-pop");
+  const whom = made.to_name ? `${made.to_name} (${TO_WORD[made.to_role]})` : TO_WORD[made.to_role];
+  const kb = Math.max(1, Math.round(JSON.stringify(file).length / 1024));
+  const gate = gated() ? " The published site asks for a passcode while it is closed for the test: give it to them separately." : "";
+  pop.dataset.kind = "sent";
+  pop.setAttribute("aria-label", `${label} is ready to send`);
+  pop.innerHTML = `<div class="issue-panel send-done">
+      <p class="send-head"><b>${h(label)} is ready for ${h(whom)}.</b>${recorded ? ` Recorded as sent on this machine, ${h(dateWords(recorded.issued_at, true))}.` : ""}</p>
+      ${link ? `<div class="send-link"><input type="text" readonly value="${h(link.url)}" aria-label="The link to ${h(label)}"><button type="button" class="btn btn-primary btn-small" data-copy-link>Copy the link</button></div>
+        ${link.trimmed ? `<p class="help">To stay short, the link leaves out the buildings, streets and trees around the lot; the drawings show them plainly, and the file carries them.</p>` : ""}`
+        : `<p class="send-long">${h(label)} is too long for a link that survives an email. Send the file.</p>`}
+      <div class="form-actions"><button type="button" class="btn ${link ? "btn-secondary" : "btn-primary"} btn-small" data-save-file>Save the file</button><button type="button" class="btn btn-quiet btn-small" data-copy-line>Copy a line for the email</button><button type="button" class="btn btn-quiet btn-small" data-issue-cancel>Done</button></div>
+      <p class="help">${h(fileName)}, about ${kb} KB: the record of ${h(label)} as sent, which opens exactly so whatever the rules say later. Anyone who has the link can read ${h(label)}; nothing is stored online.${gate}</p>
+    </div>`;
+  const cl = $("[data-copy-link]", pop);
+  if (cl) cl.addEventListener("click", () => copyWithFeedback(cl, link.url, `Copied the link to ${label}: paste it in your email to ${made.to_name || "them"}.`));
+  const input = $(".send-link input", pop);
+  if (input) input.addEventListener("focus", () => input.select());
+  $("[data-save-file]", pop).addEventListener("click", () => { saveFile(file, fileName); setStatus(`Saved ${fileName}: attach it to your email as the record of ${label}.`, "ok"); });
+  const line = $("[data-copy-line]", pop);
+  line.addEventListener("click", () => copyWithFeedback(line, emailLine({ label, address, url: link && link.url, fileName }), "Copied a line for the email, with the link and where the file opens."));
+  $("[data-issue-cancel]", pop).addEventListener("click", () => closeIssuePanel(true));
+  (cl || $("[data-save-file]", pop)).focus({ preventScroll: true });
 }
 
 /* Every 15 s the page asks the local server for the site's issue notes; a new one addressed to this reader becomes a

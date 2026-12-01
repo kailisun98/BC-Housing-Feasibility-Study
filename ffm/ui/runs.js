@@ -17,6 +17,7 @@ import { backToMemo, progress, renderGuide, renderRoute, renderStage, stageShown
 import { myName, syncIssueButton } from "./issue.js";
 import { MODES, setMode, setStep, showInputs } from "./modes.js";
 import { roleProfile } from "./roles.js";
+import { syncArrival } from "./send.js";
 
 /* The top bar's Run. The architect's is the one loud button. The manager runs from the card at 03, so theirs waits
    until there is a memo, then reads Run again, quiet, live only once an edit has left the memo out of date. */
@@ -125,6 +126,8 @@ function noteRevisions(runs) {
   const draftNames = drafts.map(r => { const n = draftName(r, taken); taken.add(n); return [r.run_id, n]; });
   state.revisions = new Map([...named, ...draftNames]);
   state.revisionCount = named.length;
+  // a memo someone sent keeps the revision its sender gave it (R1, R1a), and takes no number here (send.js)
+  for (const [id, label] of state.sentRevisions) state.revisions.set(id, label);
 }
 
 /* A run as the reader names it: its revision on the site, or its draft name. */
@@ -174,6 +177,7 @@ export async function runRules() {
     renderMemo(run);
     showStamp(run);
     enableExports(run);
+    syncArrival();   // a draft made from a memo someone sent says so, and Send back answers its sender (send.js)
     setStep(3);
     closeExportPanel();
     fillRunSelects();
@@ -268,8 +272,10 @@ function syncUrl() {
   if (state.run && state.compareRun) q.set("compare", state.compareRun); else q.delete("compare");
   q.set("mode", state.mode);
   q.delete("tour");   // the walkthrough is a one-time link: an entry made while it runs does not start it again
-  const url = `${location.pathname}?${q.toString().replace(/%2F/g, "/")}`;   // run ids read as site/folder, as the site's own links write them
-  if (url === location.pathname + location.search) return;
+  // a memo sent as a link travels after the # (send.js): it stays in the address bar, so a reload opens it again
+  const hash = state.sent && /^#send=/.test(location.hash) ? location.hash : "";
+  const url = `${location.pathname}?${q.toString().replace(/%2F/g, "/")}${hash}`;   // run ids read as site/folder, as the site's own links write them
+  if (url === location.pathname + location.search + hash) return;
   const moved = (was.get("run") || "") !== (q.get("run") || "") || (was.get("compare") || "") !== (q.get("compare") || "");
   if (moved && !restoring) history.pushState({ ffm: 1 }, "", url);
   else history.replaceState(history.state, "", url);
@@ -326,6 +332,15 @@ export async function openRun(runId, { compare = null } = {}) {
   const [site, folder] = runId.split("/");
   setStatus(`Opening ${state.revisions.has(runId) ? rev(runId) : "the memo"}…`, "busy");   // a revision, never the folder
   const run = await api(`/api/runs/${encodeURIComponent(site)}/${encodeURIComponent(folder)}`);
+  // opening one of this machine's memos ends a memo someone sent: the arrival line goes with it (send.js)
+  if (state.sent) { state.sent = null; syncArrival(); }
+  await presentRun(run, { selfCompared });
+}
+
+/* A run in hand on screen: the memo, its inputs in the cards, the revision, the exports, the address bar. openRun
+   fetches one of this machine's; a memo someone sent comes here straight from its link or file (send.js), with
+   `quiet` so it says its own line in the status strip. */
+export async function presentRun(run, { selfCompared = false, quiet = false } = {}) {
   state.run = run;
   state.runStale = null;
   guide.over = false;
@@ -359,6 +374,7 @@ export async function openRun(runId, { compare = null } = {}) {
   setStep(3);
   closeExportPanel();
   // the folder is the architect's to know; the manager and the reader are told the revision and its date
+  if (quiet) return;
   const where = state.mode === "architect" ? ` · ${run.in_browser ? "kept in this browser tab" : `outputs/${run.run_id}/`}` : "";
   setStatus(`Opened ${rev(run.run_id)}, the memo as of ${dateWords(run.as_of)}${where}${run.diff ? ` · ${compareSummary(run)}` : ""}${selfCompared ? " · A and B were the same run, so the comparison was cleared" : ""}${dateMoved && state.mode !== "reader" ? ` · the next run reads the rules as of ${dateWords(asOf)}` : ""}`, "ok");
 }

@@ -72,7 +72,8 @@ export function initialRole() {
 export function linkDecides() {
   try {
     const q = new URLSearchParams(location.search);
-    return ["run", "tour", "demo", "mode", "site", "option", "tab"].some(k => q.has(k));
+    // a memo someone sent (#send=…) is laid out for the person it was sent to (send.js)
+    return /^#send=/.test(location.hash) || ["run", "tour", "demo", "mode", "site", "option", "tab"].some(k => q.has(k));
   } catch (e) { return false; }
 }
 

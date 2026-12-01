@@ -214,7 +214,7 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
   return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, address: display };
 }
 
-async function staticRun(body) {
+async function staticRun(body, keep = true) {
   await loadEngine();
   let site = body.site, option = body.option;
   if (typeof site === "string") site = await fetchJSON(`data/sites/${site}.json`);
@@ -238,7 +238,8 @@ async function staticRun(body) {
   // whose draft it is, as a run made through the server says (26 Nov 2026: the web build's drafts stayed unnamed)
   const madeBy = String((body && body.made_by) || "").trim().slice(0, 80);
   if (madeBy) { payload.made_by = madeBy; summary.made_by = madeBy; }
-  browserRuns.set(runId, { payload, summary });
+  // a memo sent as a link is read, not kept: it joins no run list and takes no draft name (send.js)
+  if (keep) browserRuns.set(runId, { payload, summary });
   return payload;
 }
 
@@ -287,6 +288,7 @@ async function staticApi(path, opts) {
     throw new Error(`The web version has no route for ${p}.`);
   }
   if (p === "/api/run") return staticRun(body);
+  if (p === "/api/read") return staticRun(body, false);
   if (p === "/api/suggest") { await loadEngine(); return JSON.parse(engine.suggest(JSON.stringify(body.site), JSON.stringify(body.programs || []), body.as_of || todayISO(), body.candidate || "funder-ready", body.mix_shares ? JSON.stringify(body.mix_shares) : "", body.fixed ? JSON.stringify(body.fixed) : "")); }
   if (p === "/api/layout") { await loadEngine(); return JSON.parse(engine.layout(JSON.stringify(body.site), JSON.stringify(body.option), body.as_of || todayISO())); }
   if (p === "/api/read-site") { await loadEngine(); return JSON.parse(engine.readSite(JSON.stringify(body.site), body.as_of || todayISO())); }

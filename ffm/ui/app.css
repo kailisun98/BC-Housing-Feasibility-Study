@@ -1190,6 +1190,28 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .board-draft { margin: 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 @media (pointer: coarse) { .issue-btn { min-height: 44px; } }
 @media print { .issue-top { display: none !important; } }
+/* Send (1 Dec 2026, send.js): three fields to a row where they fit; what it made, a link to copy and a file to save */
+.send-panel .issue-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.send-head { margin: 0; font-size: 13px; line-height: 1.45; }
+.send-head b { font-weight: 600; }
+.send-link { display: flex; gap: 8px; align-items: center; }
+.issue-pop .send-link input { flex: 1 1 auto; min-width: 0; font: 400 11.5px/1.4 var(--mono); color: var(--muted); background: var(--page); }
+.send-long { margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: 4px; background: var(--s-uncertain-wash); color: var(--s-uncertain-text); font-size: 12.5px; }
+/* A memo someone sent (send.js): a band of paper under the status line, with the bars, saying who sent which revision
+   for whom, and that it stays as sent; the note and any rules change beneath. Not chrome: the memo's own paper. */
+.arrival { padding: 8px 16px 10px; background: var(--panel); color: var(--ink); border-bottom: 2px solid var(--ink); }
+.arrival-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.arrival-who { flex: 1 1 420px; margin: 0; font-size: 13px; line-height: 1.45; }
+.arrival-who b { font-weight: 600; }
+.arrival-keep { color: var(--muted); }
+.arrival-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.arrival-note, .arrival-quiet, .arrival-warn { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; max-width: 96ch; }
+.arrival-note .eyebrow { margin-right: 6px; }
+.arrival-quiet { color: var(--muted); }
+.arrival-warn { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: 4px; background: var(--s-uncertain-wash); color: var(--s-uncertain-text); }
+.arrival-warn .mono { font: 400 11px/1 var(--mono); }
+@media (max-width: 759.98px) { .arrival { padding: 8px 16px; } .arrival-who { flex-basis: 100%; } }
+@media print { .arrival { display: none !important; } }
 [data-mode="architect"] #guide { display: none !important; }
 
 /* ------------------------------------------------------------------ who is reading: the three flows as three layouts

@@ -21,6 +21,8 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
     POST /api/options                       save a new option JSON (body: option); refuses to overwrite
     POST /api/run                           body {site, option, as_of, previous_run?}; site and option are
                                             ids or whole JSON objects -> {run_id, ledger, massing, svg, diff?}
+    POST /api/read                          body {site, option, as_of}: the same run, kept nowhere (a memo sent
+                                            as a link, opened here); no run folder, no revision
     GET  /api/runs?site=<id>                past runs: as_of, stamp, verdicts, Revit result present?
     GET  /api/runs/<site>/<folder>          a past run as /api/run returns it (ledger, massing, svg, diff, revit)
     GET  /api/diff?from=<run_id>&to=<run_id>  engine.diff between two existing runs' ledgers
@@ -326,7 +328,17 @@ def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str 
                       "script": str(ROOT / "revit" / "ffm_massing_pyrevit.py")}}
 
 
-def do_run(body: Any) -> dict:
+def do_read(body: Any) -> dict:
+    """A memo someone sent as a link, read here without keeping it (1 Dec 2026, Send and Open): the same run as
+    do_run, made in a scratch folder that is gone once the payload is built, so opening a link never adds a run
+    folder or a revision on this machine. The payload names no folder and no files."""
+    with tempfile.TemporaryDirectory(prefix="ffm-read-") as tmp:
+        payload = do_run(body, out_dir=Path(tmp) / "sent")
+    payload.update({"folder_abs": None, "files": {}, "revit": None, "issues": [], "made_by": None, "in_browser": True})
+    return payload
+
+
+def do_run(body: Any, out_dir: Path | None = None) -> dict:
     if not isinstance(body, dict):
         raise ApiError(400, "Send a JSON object: {site, option, as_of, previous_run?}.")
     site, option = body.get("site"), body.get("option")
@@ -347,12 +359,15 @@ def do_run(body: Any) -> dict:
 
     ledger = engine.evaluate(site, option, on)
 
-    stamp_folder = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
-    out = OUTPUTS_DIR / site_id / stamp_folder
-    n = 1
-    while out.exists():
-        out = OUTPUTS_DIR / site_id / f"{stamp_folder}-{n}"
-        n += 1
+    if out_dir is not None:
+        out = out_dir
+    else:
+        stamp_folder = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+        out = OUTPUTS_DIR / site_id / stamp_folder
+        n = 1
+        while out.exists():
+            out = OUTPUTS_DIR / site_id / f"{stamp_folder}-{n}"
+            n += 1
     out.mkdir(parents=True)
     (out / "ledger.json").write_text(json.dumps(ledger, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -404,7 +419,10 @@ def _made_by(folder: Path) -> str | None:
 
 def capabilities() -> dict:
     from .. import propose
-    return {**propose.available(), "static": False, "accepts_key": True, "writes_rules": True}
+    # whether the published site is behind the passcode gate (site-gate.json, pages.read_gate), so Send can say that a
+    # link's recipient will be asked for it (1 Dec 2026)
+    return {**propose.available(), "static": False, "accepts_key": True, "writes_rules": True,
+            "published_gated": (ROOT / "site-gate.json").exists()}
 
 
 def _key_of(body: dict) -> str | None:
@@ -935,6 +953,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if path == "/api/run":
                 return self._json(do_run(body))
+            if path == "/api/read":
+                return self._json(do_read(body))
             if path == "/api/read-site":
                 return self._json(do_read_site(body))
             if path == "/api/suggest":

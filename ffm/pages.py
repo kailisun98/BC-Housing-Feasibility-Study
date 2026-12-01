@@ -174,7 +174,9 @@ def build(out: Path, pyodide_url: str = PYODIDE_URL) -> dict:
     # the tool as app.html, with the static configuration injected where index.html leaves a marker; the
     # home page as index.html, so the site opens on it (the local server routes them the same way)
     html = (ui.STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    config = {"pyodide_url": pyodide_url, "built_at": datetime.now().isoformat(timespec="seconds"), "engine_version": __version__}
+    # `gated`: whether this build asks for the passcode, so Send can tell a sender that a link's recipient will be asked
+    config = {"pyodide_url": pyodide_url, "built_at": datetime.now().isoformat(timespec="seconds"), "engine_version": __version__,
+              "gated": bool(gate)}
     marker = "<!-- static-config -->"
     if marker not in html:
         raise RuntimeError("index.html has no <!-- static-config --> marker")

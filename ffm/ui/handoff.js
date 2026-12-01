@@ -16,6 +16,7 @@ import { dateWords } from "./memo/memo.js";
 import { renderGuide } from "./route-stage.js";
 import { myName } from "./issue.js";
 import { currentRole, ROLES } from "./roles.js";
+import { openSent, sentFromFile } from "./send.js";
 
 const SCHEMA = "first-read.package/1";
 
@@ -102,8 +103,12 @@ export function wireHandoff() {
   if (input) input.addEventListener("change", async () => {
     const f = input.files && input.files[0];
     if (!f) return;
+    const text = await f.text();
+    // a memo someone sent (a .firstread file, send.js) opens as they sent it; anything else is read as a package
+    const sent = await sentFromFile(text);
+    if (sent) { await openSent(sent, { source: "file" }); return; }
     let pkg = null;
-    try { pkg = JSON.parse(await f.text()); } catch (e) { toast(`${f.name} is not a JSON file a package could be read from.`, true); return; }
+    try { pkg = JSON.parse(text); } catch (e) { toast(`${f.name} is neither a memo someone sent from First Read nor a package.`, true); return; }
     await openPackage(pkg);
     const note = $("#package-open-note");
     if (note) note.innerHTML = packageNote();

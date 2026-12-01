@@ -116,14 +116,18 @@ class IssueOnTop(unittest.TestCase):
         self.assertIn("export function syncIssueButton()", js)
         self.assertIn('btn.setAttribute("aria-disabled"', js)
         self.assertIn("Run again first:", js)
-        self.assertIn("Issuing is recorded on the machine running First Read", js)
+        # since 1 Dec 2026 the web build sends too (a link and a file); it records nothing, and says what it makes
+        self.assertIn("A link and a file of ${r}.", js)
         # never the native disabled with its reason in a title (keyboard and touch could not reach it)
         self.assertNotIn('$("#issue-btn").disabled', js)
         for name in ("files.js", "runs.js", "main.js"):
             self.assertNotIn('$("#issue-btn").disabled', read(name), name)
 
-    def test_again_only_after_an_issue(self):
-        self.assertIn('(state.run.issues || []).length ? " again" : ""', read("issue.js"))
+    def test_the_button_names_what_goes(self):
+        # Send replaced "Record … as issued (again)" on 1 Dec 2026: the button names the revision, or whom a reply answers
+        js = read("issue.js")
+        self.assertIn("`Send ${sendLabel()}…`", js)
+        self.assertIn("Send back to ${state.sent.made.by", js)
 
     def test_back_restores_every_layout(self):
         self.assertIn("MODES[mode]) setMode(mode", read("runs.js"))

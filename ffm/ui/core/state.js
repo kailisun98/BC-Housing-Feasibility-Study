@@ -19,6 +19,8 @@ export const state = {
   revisions: new Map(), // run_id -> "R1", "R2"…: the memo's revision on its site
   mode: "manager",      // who is reading: manager, architect, reader, operator (setMode); the memo's tab is memo/tabs.js's
   issues: [],           // the site's issue notes, from the local server
+  sent: null,           // a memo someone sent, opened from a link or a file (send.js): {made, source, runId, …}
+  sentRevisions: new Map(), // run_id -> the revision its sender gave it ("R1", "R1a"), kept over noteRevisions
 };
 
 export const PRELOAD_SITE = "998-e-19th-ave";

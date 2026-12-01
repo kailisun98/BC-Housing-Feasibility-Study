@@ -38,8 +38,24 @@ class TheSpecialistTool(unittest.TestCase):
     def test_the_non_profit_role_points_at_it(self):
         roles = (UI / "roles.js").read_text(encoding="utf-8")
         block = roles[roles.index("nonprofit: {"):roles.index("developer: {")]
-        self.assertIn('specialist: { href: "bchft/"', block)
-        self.assertIn("r.specialist ?", roles)
+        self.assertIn('specialist: { href: "bchft/", app: "bchft/app.html"', block)
+        # Kai, 1 Dec 2026: "it should redirect them [to] the BCHFT". Choosing the role leaves; a link naming it leaves
+        # before the page is laid out; a role kept from before is asked again and never followed out of the page
+        self.assertIn("if (leaveForSpecialist(id, false)) return;", roles[roles.index("export function setRole"):])
+        self.assertIn("ROLES[q].specialist) leaveForSpecialist(q, true)", roles)
+        self.assertIn("if (kept && ROLES[kept] && !ROLES[kept].specialist) return kept;", roles)
+        self.assertIn("localStorage.removeItem(ROLE_KEY)", roles[roles.index("function leaveForSpecialist"):roles.index("export const currentRole")])
+        # no other role is a tool of its own
+        self.assertEqual(roles.count("specialist: {"), 1)
+
+    def test_a_link_to_a_run_lands_on_the_same_run_there(self):
+        # the runs the site's pages link to as a non-profit exist in BCHFT under the same names
+        page = (UI / "who-church-lot.html").read_text(encoding="utf-8")
+        runs = set(re.findall(r"role=nonprofit&amp;run=([\w-]+/[\w-]+)", page)) | set(re.findall(r"compare=([\w-]+/[\w-]+)", page))
+        self.assertTrue(runs)
+        for run in runs:
+            self.assertTrue((BCHFT / "outputs" / run / "ledger.json").is_file(), run)
+        self.assertIn('const CARRIED = ["run", "compare", "tour", "demo", "tab", "site", "option"];', (UI / "roles.js").read_text(encoding="utf-8"))
 
     def test_the_local_server_says_where_it_runs(self):
         from ffm.ui import server
@@ -55,6 +71,9 @@ class TheSpecialistTool(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_address[1]}/bchft/", timeout=10) as r:
                 self.assertEqual(r.status, 200)
                 self.assertIn("python -m ffm ui", r.read().decode("utf-8"))
+            # where the non-profit role lands on a machine: the note's link keeps the page and the run
+            with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_address[1]}/bchft/app.html?mode=manager&run=998-e-19th-ave/as-approved", timeout=10) as r:
+                self.assertIn(f'href="http://127.0.0.1:{server.BCHFT_PORT}/app.html?mode=manager&run=998-e-19th-ave/as-approved"', r.read().decode("utf-8"))
         finally:
             httpd.shutdown()
             httpd.server_close()

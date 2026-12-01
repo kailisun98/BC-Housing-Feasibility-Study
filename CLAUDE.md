@@ -1872,14 +1872,21 @@ rules that can be changed there, and the general tool keeps its non-profit role 
 - **Published** by the same workflow: after the site is built, `pages.yml` runs BCHFT's tests and builds it into
   `_site/bchft` (the site's own build empties `_site` first, so the order matters). It is at
   https://kailisun98.github.io/BC-Housing-Feasibility-Study/bchft/.
-- **The links from First Read.** `case.html` (hero) and `who-church-lot.html` (hero) link to `bchft/`; the non-profit
-  role's detail in "Who are you?" says the funders' tests are also a tool of their own and links there
-  (`ROLES.nonprofit.specialist`, drawn by `detailHtml` in roles.js). On a machine `/bchft/` on First Read's server is a
-  note saying how to start BCHFT (`BCHFT_LOCAL`, `BCHFT_PORT` in `ffm/ui/server.py`). `tests/test_bchft_link.py`.
-- **Not done, Kai's to decide:** First Read still runs the funders' tests itself under the non-profit role (layer E,
-  answer 2, the pro-forma's grant); nothing was removed. Whether the general tool should stop at zoning and fit for a
-  non-profit and leave the funders to BCHFT waits on Kai. BCHFT's site pages (home, how, who, case) are the old ones and
-  still describe the tool as it was; its who page lists user-session dates from then.
+- **The links from First Read.** `case.html` (hero) and `who-church-lot.html` (hero) link to `bchft/`. On a machine any
+  `/bchft/…` address on First Read's server is a note saying how to start BCHFT, its link keeping the page and run asked
+  for (`BCHFT_LOCAL`, `BCHFT_PORT` in `ffm/ui/server.py`). `tests/test_bchft_link.py`.
+- **The non-profit role redirects** (Kai, same day: "Yes, remove them", "it should redirect them [to] the BCHFT").
+  `ROLES.nonprofit.specialist` {href, app, label, line} makes the role a way out, not a layout: `setRole` leaves for
+  `specialistUrl(id, location.search)` (`bchft/app.html?mode=manager` with `run`, `compare`, `tour`, `demo`, `tab`,
+  `site`, `option` carried over; the committed runs have the same names in both tools), a link naming the role
+  (`app.html?role=nonprofit…`, as the home page's door and the church-lot page use) leaves at once when roles.js loads,
+  and the dialog's card reads "A tool of its own" with "Open the BC Housing funding check" as its button. The role is
+  never remembered: a `ffm.role` of `nonprofit` kept from before is ignored and removed, so no visit is sent away
+  without a choice. So First Read lays no page out for a non-profit any more.
+- **Left in First Read:** the engine still holds layer E and reads the funders for the other roles' memos (a developer
+  or an architect who names a program; an operator opening a memo sent to them); homeowner and cohousing seek none, as
+  before. Nothing was taken out of the engine, the rules or the committed runs. BCHFT's site pages (home, how, who,
+  case) are the old ones and still describe the tool as it was; its who page lists user-session dates from then.
 
 ## Rules from the assignment brief (binding)
 

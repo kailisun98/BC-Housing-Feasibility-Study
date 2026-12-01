@@ -104,7 +104,7 @@ BCHFT_LOCAL = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><ti
 <body><h1>The BC Housing funding check</h1>
 <p>It is a separate tool, kept in this repository's <code>bchft</code> folder. On the published site this link opens it.
 On this machine it runs on its own port: in a terminal in the <code>bchft</code> folder, run <code>python -m ffm ui</code>,
-then open <a href="http://127.0.0.1:{BCHFT_PORT}/">http://127.0.0.1:{BCHFT_PORT}/</a>.</p>
+then open <a href="http://127.0.0.1:{BCHFT_PORT}/__REST__">http://127.0.0.1:{BCHFT_PORT}/</a>.</p>
 <p><a href="/">Back to First Read</a></p></body></html>"""
 SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html",
               # the Who page's six situations (1 Dec 2026), one page each
@@ -930,9 +930,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._static("index.html")
                 if path == "/favicon.ico":
                     return self._static("brand/mark-tile.svg")
-                if path in ("/bchft", "/bchft/"):
-                    # the specialist tool is published in a folder of this site; on a machine it runs on its own port
-                    return self._send(200, BCHFT_LOCAL.encode("utf-8"), "text/html; charset=utf-8")
+                if path == "/bchft" or path.startswith("/bchft/"):
+                    # the specialist tool is published in a folder of this site; on a machine it runs on its own port,
+                    # and the note's link keeps the page and the run that were asked for
+                    rest = re.sub(r"[^A-Za-z0-9_./?=&%:-]", "", (path[len("/bchft"):].lstrip("/") + ("?" + u.query if u.query else "")))
+                    return self._send(200, BCHFT_LOCAL.replace("__REST__", rest).encode("utf-8"), "text/html; charset=utf-8")
                 if STATIC_PATH.match(path[1:]):
                     return self._static(path[1:])
                 if path == "/api/rules":

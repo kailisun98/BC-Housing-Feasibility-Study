@@ -23,13 +23,15 @@ export const ROLES = {
   // and developer as separate options"): the manager's flow with the funders sought, a budget, and a board PDF
   nonprofit: {
     label: "Non-profit", who: "a non-profit", mode: "manager", built: true, hands_to: "architect",
-    line: "Whether your site is allowed and fundable before money goes to design: the funders' tests, a first budget, and a PDF your board can read.",
+    line: "Whether your site is allowed and fundable before money goes to design: the funders' tests, a first budget, and a PDF your board can read. This opens the BC Housing funding check, a tool of its own.",
     steps: ["Enter the address", "Read the site and choose the programs", "Shape the option, or let the rules suggest one", "Run the rules", "Add the land, equity and other sources", "Mark it issued, and print the board's PDF"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "full", money: "full", area: "off", handoff: "issue" },
-    // the specialist tool (1 Dec 2026, Kai: "keep the role, point it at the specialist"): BCHFT, in bchft/, is the
-    // funding check as it was before First Read had roles, published beside this tool and run apart from it
-    specialist: { href: "bchft/", label: "Open the BC Housing funding check",
-      line: "The funders' tests are also a tool of their own, simpler than this one: a site, an option, the memo and the board's PDF." },
+    // the specialist tool (1 Dec 2026, Kai: "keep the role, point it at the specialist", then "it should redirect them
+    // [to] the BCHFT"): BCHFT, in bchft/, is the funding check as it was before First Read had roles, published beside
+    // this tool and run apart from it. Choosing this role, or following a link that names it, leaves for BCHFT
+    // (specialistUrl, leaveForSpecialist); First Read lays no page out for it
+    specialist: { href: "bchft/", app: "bchft/app.html", label: "Open the BC Housing funding check",
+      line: "A non-profit's funding memo is a tool of its own, simpler than this one: a site, an option, the funders' tests, the memo and the board's PDF." },
   },
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
@@ -78,15 +80,40 @@ export const ROLES = {
 /* A role with `plain` reads the six statuses in plain words (core/util.js PLAIN_STATUS_WORD, through `pill`): none
    says "approved", because nothing here is an approval. */
 
+/* Where a role that is a tool of its own is opened: BCHFT's page, as its development manager, with what the link asked
+   for (a run, a comparison, the walkthrough) carried over; the committed runs have the same names in both tools. */
+const CARRIED = ["run", "compare", "tour", "demo", "tab", "site", "option"];
+export function specialistUrl(id, search = "") {
+  const r = ROLES[id];
+  if (!r || !r.specialist) return null;
+  const from = new URLSearchParams(search), to = new URLSearchParams();
+  to.set("mode", from.get("mode") || r.mode);
+  for (const k of CARRIED) if (from.has(k)) to.set(k, from.get(k));
+  return `${r.specialist.app}?${to.toString().replace(/%2F/g, "/")}`;
+}
+
+function leaveForSpecialist(id, replace) {
+  const url = specialistUrl(id, location.search);
+  if (!url) return false;
+  // a kept role must never send the next visit away again: the choice is not remembered
+  try { if (localStorage.getItem(ROLE_KEY) === id) localStorage.removeItem(ROLE_KEY); } catch (e) { /* storage off */ }
+  if (replace) location.replace(url); else location.assign(url);
+  return true;
+}
+
+// a link that names such a role (the site's door, a situation page) leaves before the page is laid out
+try { const q = new URLSearchParams(location.search).get("role"); if (q && ROLES[q] && ROLES[q].specialist) leaveForSpecialist(q, true); } catch (e) { /* no link to read */ }
+
 export const currentRole = () => (state.role && ROLES[state.role] ? state.role : null);
 export const roleProfile = () => ROLES[currentRole()] || null;
 
 export function initialRole() {
   try {
     const q = new URLSearchParams(location.search).get("role");
-    if (q && ROLES[q]) return q;
+    if (q && ROLES[q] && !ROLES[q].specialist) return q;
     const kept = localStorage.getItem(ROLE_KEY);
-    if (kept && ROLES[kept]) return kept;
+    // a role kept before it became a tool of its own (the non-profit's) is asked again, not followed out of the page
+    if (kept && ROLES[kept] && !ROLES[kept].specialist) return kept;
   } catch (e) { /* storage off: asked each visit */ }
   return null;
 }
@@ -138,6 +165,7 @@ function offerLots(lots, who) {
 
 export function setRole(id, { remember = true, announce = true, layout = true } = {}) {
   if (!ROLES[id]) return;
+  if (leaveForSpecialist(id, false)) return;
   const r = ROLES[id];
   // leaving the planner's map for a role that works on a site: the lots chosen there, and the demo case that stood
   // under the map, which is nobody's choice of site
@@ -182,17 +210,20 @@ function cardHtml(id, r, chosen) {
   return `<button type="button" class="role-card${chosen ? " chosen" : ""}" data-role="${h(id)}" aria-pressed="${chosen ? "true" : "false"}">
     <span class="role-name">${h(r.label)}</span>
     <span class="role-line">${h(r.line)}</span>
-    <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${r.built ? "Works today" : "Drawn, not built yet"}</span>
+    <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${r.specialist ? "A tool of its own" : r.built ? "Works today" : "Drawn, not built yet"}</span>
   </button>`;
 }
 
 function detailHtml(id) {
   const r = ROLES[id];
   if (!r) return `<p class="quiet">Choose one. You can change it at any time from the top bar; nothing you have entered is lost.</p>`;
+  if (r.specialist) return `<h3>${h(r.label)}: the BC Housing funding check</h3>
+    <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
+    <p class="quiet role-note">${h(r.specialist.line)} What you have entered here stays in this page.</p>
+    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${h(r.specialist.label)}</button></div>`;
   return `<h3>${h(r.label)}: the flow</h3>
     <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
     ${r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
-    ${r.specialist ? `<p class="quiet role-note">${h(r.specialist.line)} <a href="${h(r.specialist.href)}">${h(r.specialist.label)}</a></p>` : ""}
     <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
 }
 

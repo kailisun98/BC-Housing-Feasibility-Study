@@ -1,72 +1,51 @@
 ---
-version: 4
+version: 1
 slug: "ffm-ui-home-html"
 primary_target: "ffm/ui/home.html"
-related_targets: ["ffm/ui/home.css", "ffm/ui/home.js", "ffm/ui/hero-memo.jpg", "ffm/ui/hero-memo-790.jpg"]
+related_targets: ["ffm/ui/site.css","ffm/ui/site.js","ffm/ui/roles.js"]
 ---
 
 # Surface brief: home page (ffm/ui/home.html)
 
-Scope: the front door of First Read, served at `/` locally and on GitHub Pages; the tool is
-`/app.html` (source file `ffm/ui/index.html`). Visitor mode: Persuade, read like a short paper: the visitor
-should be able to browse it by its four sections and read any one of them comfortably.
+Scope: the front door of the First Read site (home, how, who, case, brand), served at `/` locally and as the published
+site's index; the tool is `/app.html`. Visitor mode: Persuade. Since 30 Nov 2026 the home serves five kinds of person
+(developer, architect, homeowner, city planner, cohousing planner), each a door whose words and status come from
+`ffm/ui/roles.js`; the non-profit funding memo on 998 E 19th Ave is the first worked case.
 
-Audience and job: practitioners first (non-profit development managers, feasibility architects); course
-reviewers and board readers read over their shoulder. They should understand why feasibility checks come
-late, see how the tool works (the massing and the Revit sheet included) and how one of the memo's rows reads,
-and try it on the real case.
+Audience and job: anyone with a Vancouver lot in mind. In one screen they should see what First Read does to a real lot,
+be able to start on their own address, then pick the door that is theirs.
 
-Action: one label per destination, the same in the hero and the close. "Run the real case with a
-walkthrough" (`app.html?tour=1`) is the page's one dark button; "See two options compared"
-(`app.html?run=998-e-19th-ave/what-if-funder-ready&compare=998-e-19th-ave/as-approved`) is a plain link beside
-it; the close adds "Read the approved case's memo" (`data/runs/998-e-19th-ave/as-approved/memo.html`). The
-top bar's "Open the tool" is a secondary button. The footer asks, through a GitHub issue link, for a
-20-minute session.
+Action: the hero's address field opens the tool on that address in the chosen role (`app.html?role=…&address=…`); the
+five doors follow directly under the hero. Secondary: the first case in the tool, the whole case, how it works.
 
-Proof and content: only the committed 998 E 19th Ave runs, the rule files and what the tool prints. The hero
-image is a capture of the tool's own as-approved memo (provenance in a comment beside the img); its three
-findings are set in type under it, from that run's answers. The rule count is dated (as of 23 Oct 2026).
-No testimonials, adoption claims or pricing. Open: the "$200,000 to $500,000" pre-development figure has no
-cited source yet; Kai to supply one or the page to drop the range.
+Proof and content: only what the tool reads and prints: the 998 E 19th Ave site file (City open data and OpenStreetMap,
+with their attribution), its committed runs, the rule files, and captures of the tool itself. No testimonials,
+adoption claims or pricing. Kai's answers (30 Nov 2026): the hero image drawn from the tool's data; real captures of the
+tool further down beside drawn diagrams; the doors right under the hero; the copy warm and plain, addressed to "you".
 
-Constraints: visual world is the tool's (DESIGN.md). `hero-memo.jpg` keeps its name: `server.py` serves it and
-`pages.py` copies it, as they do `hero-memo-790.jpg`, the same capture at half size for phones (srcset). The
-`?tour` / `?run` / `?compare` deep links live in app.js (`followLink`).
+Constraints: the site's visual world (DESIGN.md: The brand, Site devices). `roles.js` owns the doors' words and
+built status. Images live beside the pages and are listed in `server.py` SITE_FILES so the static build copies them.
+The Revit sheet image is not committed (it may come from an office template) and is not shown.
 
-## Direction contract (revised 23 Oct 2026: the critique fixes)
+## Direction contract (30 Nov 2026: the redesign with a hero image)
 
-THESIS: Will this scheme be allowed, and will a funder back it? The page answers the way the memo does: the
-problem, how it works, one row of the memo, then the real case, each section a heading and a short paragraph
-at reading size with the least material that carries it.
+THESIS: The first thing you can do is the tool's own first step. The page opens on a lot First Read has already read,
+drawn large, and hands you the address field; it refuses the category's headline-over-three-cards opening.
 
-OWN-WORLD: the tool's. Cool grey page, white panels with a 1px line and a whisper shadow, slate ink, blue only
-for links and focus, amber for what is pending, status pills with a glyph mark, Plex Mono for ids, dark-ink
-buttons.
+OWN-WORLD: the site's ink night ground and Plex, the drawing in the site's line work: neighbours as grey hairline
+volumes, the streets as quiet bands, the lot outlined, what is allowed today dashed, the approved building in signal
+blue, the 17 trees as rings; amber only for what is unsure. Captures of the tool sit on white paper with a hairline.
 
-QUIET: one sheet of white paper below the hero (the memo row) and nothing else boxed. The stages are dots on a
-hairline, the memo's stage noting that it reads layers A to E; the rule layers a plain table; the steps three
-columns under hairlines. One dark button on the page; the alternatives are plain links.
+STORY: you see a real lot read in one drawing (allowed today against what Council approved), understand that First Read
+does that for any Vancouver address, type yours or pick your door, then see the three moves (address, rules, what you
+keep) and the real screens you leave with.
 
-SEGMENTS (Kai, 23 Oct 2026: the page still read as one chunk): the sections alternate between the page grey
-and a slate band run edge to edge (`--band` #e7eef5, the page's own hue one shade deeper, with its own line
-and group tones; white paper keeps its cool rules on it). A beige band was tried first and replaced at Kai's
-request for a more complementary palette: it shared Amber's hue, so it read as pending and dulled the amber
-marks; on slate, amber is the one warm note. The problem and the memo row sit on the band; the hero, how it works and the real case on
-the grey; the footer follows under a hairline. Sections carry 56px top and bottom (44px on a phone).
+FIRST VIEWPORT: the aerial drawing of 998 E 19th Ave's block runs the full width under the nav, about 70% of the
+height, the lot slightly right of centre. Over its quiet left third: a short line ("What can this lot take?"), one
+sentence, and a working address field with the role and a Read button; two leader labels on the drawing name "allowed
+today" and "approved, July 2024". The doors' first row shows at the fold.
 
-REVISIONS: the page never shows a stamp's hash; as in the tool, each memo on a site is a revision (R1, R2…):
-the as-approved memo is R1, the funder-ready what-if R2.
+FORM: "The address on the drawing", position 7 on the ordered list of seven, seed key a72ae43a. Signature interaction:
+the field is real (it opens the tool on your address); the drawing's two masses ease in on load, the allowed one first.
 
-READING: labels and the memo row keep the tool's drafting density (13px, 11px keys); running prose, the steps
-included, is 14px on a 1.6 leading and a 52ch measure (about 68 characters); the headline is 22px (20px on a
-phone), section headings 18px. The top bar's anchors mark the
-section the reader is in, the last one at the foot of the page; on a phone they take a second row of a bar
-that no longer sticks.
-
-FIRST VIEWPORT: Top bar (wordmark, anchors, Open the tool). The headline and lede on the left with the button,
-the compare link and the engine's download note; the memo itself on the right, captured from the tool from
-its title down, its three findings in type under it.
-
-FINISH: the critique and audit fixes were checked at 1366 and 390 px, light and dark (no contrast failures, no
-overflow, 44px touch targets on a coarse pointer, section tracking to the last anchor, 68 characters a line,
-the 78 KB image on phones) on 23 Oct 2026.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

@@ -239,7 +239,8 @@ redesigned from those flows, and a brand package. State now:
   Site and Option forms sit in a `.form-fold` grid row (index.html) that goes 0fr to 1fr instead of
   `display: none`; the answers land staggered; the rail column and the status wash ease. Every effect has a
   reduced-motion path. The preview pane throttles transitions while hidden, so measure after a wait.
-- Not done: no screenshot of the tool is used anywhere (by design).
+- Not done: no screenshot of the tool is used anywhere (by design). Changed 30 Nov 2026: the home page now shows
+  real captures of the tool, at Kai's choice (see "The home page redesigned" below).
 - Hero drawings on the inner pages (17 Nov 2026): `how.html`, `who.html` and `case.html` carry `hero page two` (the home
   page's two columns) with an inline SVG beside the text, each on the home hero's classes and motion (`hero-iso` plus
   `hero-hw` / `hero-who` / `hero-case`; site.js adds `.play` to the first `.hero-iso`): the option over the six exploded
@@ -1559,6 +1560,27 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   keeps the match (`localStorage` `first-read.gate`). The local server is not gated. It keeps casual visitors out and
   nothing more: the files are still served and the repository is public. To open the site again: `gate --off`, then
   publish.
+- **The home page redesigned (30 Nov, `/impeccable`; Kai chose a hero drawn from the tool's data, real captures of the
+  tool, the doors right under the hero, and a warm, plain voice to "you").** This replaces the "Who are you?" home of
+  the bullet above; the doors and the subtitle stand.
+  - **The hero** is an axonometric of 998 E 19th Ave drawn by `ffm/home_art.py` (`python -m ffm.home_art`) from
+    `sites/998-e-19th-ave.json`'s `osm` block and `outputs/998-e-19th-ave/as-approved/massing.json`, inlined into
+    `home.html` between `<!-- block-drawing:start -->` and `<!-- block-drawing:end -->`. Neighbours' heights are guessed
+    from their OSM kind (`NEIGHBOUR_HEIGHT_M`; the credit says so). Re-run it after the massing or the context changes.
+  - **The address form** on the drawing sends `?address=&role=` to app.html; `main.js` `followLink` puts the address
+    into `guide.address` and calls `guideLookup()` when the link opens no run or tour. Arriving from the site, a
+    cross-document view transition could throw "Transition was aborted"; `transitionNoise` in main.js ignores it.
+  - **The doors** carry no "Works today" any more (every role is built); each is one stretched link from its h3, with
+    the role's words from `roles.js` (rewritten warmer that day, and `who.html` to match).
+  - **Captures of the tool** (this ends "no screenshot of the tool is used anywhere"): `ffm/ui/shot-memo.png`,
+    `shot-drawings.png`, `shot-homeowner.png`, and for phones (`<picture>`, under 600 px, at 2x)
+    `shot-memo-phone.png`, `shot-drawings-phone.png`. All are headless-Edge captures of the committed R1, cropped,
+    each with its provenance in a PNG tEXt chunk (`impeccable embed-prompt`). They are in `server.SITE_FILES`, so
+    `pages.py` publishes them. Retake them when R1's look changes.
+  - No eyebrow, kicker or section number above a heading on home; "By the numbers" was cut and its figures went into
+    the pipeline's caption. The surface brief is `.impeccable/surfaces/ffm-ui-home-html.md` (its direction contract).
+  - Reviewed by a finish reviewer (Opus, two rounds): the eight fixes it asked for were made; the last round left the
+    phone captures and the doors' accessible names, both fixed after it.
 
 ## Rules from the assignment brief (binding)
 

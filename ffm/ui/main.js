@@ -5,6 +5,7 @@
 
 import { $, $$, fmtNum, h, scrollBehavior, setPath, setStatus, toast, todayISO } from "./core/util.js";
 import { guide, PRELOAD_OPTION, PRELOAD_SITE, state, STATIC } from "./core/state.js";
+import { guideLookup } from "./guide.js";
 import { api } from "./core/api.js";
 import { checkForNewerBuild, loadEngine } from "./core/engine.js";
 import { OPTION_FIELDS } from "./fields.js";
@@ -252,6 +253,13 @@ async function followLink() {
       else if (stageShown()) renderStage();   // the stage held its map back for the memo; it draws it now
     }
   }
+  // ?address=<words> (30 Nov 2026, the home page's hero: "What can this lot take?" with a working field): stop 01 looks
+  // the address up at once, as if typed and Look up pressed; the role comes with it as ?role= (roles.js)
+  const addr = String(q.get("address") || "").trim().slice(0, 120);
+  if (addr && !run && !q.get("tour")) {
+    guide.address = addr;
+    guideLookup();
+  }
   if (q.get("tour")) startTour(0);
 }
 
@@ -261,7 +269,13 @@ window.addEventListener("error", e => {
   if (s && e.message) setStatus(`Something went wrong: ${e.message}${e.lineno ? ` (${String(e.filename || "").split("/").pop().split("?")[0] || "the page"} line ${e.lineno})` : ""}. Reload the page; saved sites, options and runs are files and are kept.`, "error");
 });
 
+// a page-to-page transition the browser gave up on is not the page's error: the site's pages opt into cross-document
+// view transitions and this one does not, so arriving from them rejects a promise the page never made (30 Nov 2026:
+// from the home page's address field, the strip said "Something went wrong: Transition was aborted…" over the lookup)
+const transitionNoise = r => !!r && (r.name === "InvalidStateError" || r.name === "AbortError") && /transition/i.test(String(r.message || ""));
+
 window.addEventListener("unhandledrejection", e => {
+  if (transitionNoise(e.reason)) { e.preventDefault(); return; }
   const s = $("#status"), msg = e.reason && e.reason.message ? e.reason.message : String(e.reason || "");
   if (s && msg) setStatus(`Something went wrong: ${msg}. Reload the page; saved sites, options and runs are files and are kept.`, "error");
 });

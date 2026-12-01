@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-23T01:31:21-07:00",
+  "generatedAt": "2026-11-30T12:00:00-08:00",
   "title": "Design System: First Read",
   "extensions": {
     "colorMeta": {
@@ -8,361 +8,193 @@
         "role": "primary",
         "displayName": "Ink",
         "canonical": "#2C3E50",
-        "tonalRamp": [
-          "#14181d",
-          "#1c2128",
-          "#2c3e50",
-          "#3f5368",
-          "#5f6672",
-          "#8a93a0",
-          "#b6bbc1",
-          "#e6ebf1"
-        ]
+        "tonalRamp": ["#14181d", "#1c2128", "#2c3e50", "#3f5368", "#5f6672", "#8a93a0", "#b6bbc1", "#e6ebf1"]
       },
       "blue": {
         "role": "primary",
         "displayName": "Blue",
         "canonical": "#2A6FB8",
-        "tonalRamp": [
-          "#0f2b4c",
-          "#184270",
-          "#245f9c",
-          "#2a6fb8",
-          "#3c8cdc",
-          "#5aa2ea",
-          "#8cc0f2",
-          "#eaf0f8"
-        ]
+        "tonalRamp": ["#0f2b4c", "#184270", "#245f9c", "#2a6fb8", "#3c8cdc", "#5aa2ea", "#8cc0f2", "#eaf0f8"]
       },
       "amber": {
         "role": "secondary",
         "displayName": "Amber",
         "canonical": "#C77D14",
-        "tonalRamp": [
-          "#3a2f14",
-          "#5c3f0a",
-          "#8f5a0e",
-          "#c77d14",
-          "#e0a03a",
-          "#ebb45c",
-          "#f1cf98",
-          "#fff1d6"
-        ]
+        "tonalRamp": ["#3a2f14", "#5c3f0a", "#8f5a0e", "#c77d14", "#e0a03a", "#ebb45c", "#f1cf98", "#fff1d6"]
       },
       "ok": {
         "role": "secondary",
         "displayName": "OK",
         "canonical": "#2F7D4A",
-        "tonalRamp": [
-          "#163121",
-          "#1c4a2d",
-          "#246a3d",
-          "#2f7d4a",
-          "#4cae6d",
-          "#6fcb8d",
-          "#a8dfbb",
-          "#e1f2e5"
-        ]
+        "tonalRamp": ["#163121", "#1c4a2d", "#246a3d", "#2f7d4a", "#4cae6d", "#6fcb8d", "#a8dfbb", "#e1f2e5"]
       },
       "warn": {
         "role": "secondary",
         "displayName": "Warn",
         "canonical": "#D9A520",
-        "tonalRamp": [
-          "#3a2f14",
-          "#5c4408",
-          "#7a5a00",
-          "#b8880f",
-          "#d9a520",
-          "#e0b43a",
-          "#e8c56a",
-          "#fff1d6"
-        ]
+        "tonalRamp": ["#3a2f14", "#5c4408", "#7a5a00", "#b8880f", "#d9a520", "#e0b43a", "#e8c56a", "#fff1d6"]
       },
       "red": {
         "role": "secondary",
         "displayName": "Red",
         "canonical": "#C81E1E",
-        "tonalRamp": [
-          "#3b1c1c",
-          "#6c1212",
-          "#a81a1a",
-          "#c81e1e",
-          "#e0554f",
-          "#ef8a85",
-          "#f5b5b2",
-          "#fbe1e1"
-        ]
+        "tonalRamp": ["#3b1c1c", "#6c1212", "#a81a1a", "#c81e1e", "#e0554f", "#ef8a85", "#f5b5b2", "#fbe1e1"]
       },
       "teal": {
         "role": "secondary",
         "displayName": "Teal",
         "canonical": "#2A9D8F",
-        "tonalRamp": [
-          "#0f3a35",
-          "#17594f",
-          "#1f7a6e",
-          "#2a9d8f",
-          "#3fb3a4",
-          "#6cc7bb",
-          "#a3ddd5",
-          "#dff2ef"
-        ]
+        "tonalRamp": ["#0f3a35", "#17594f", "#1f7a6e", "#2a9d8f", "#3fb3a4", "#6cc7bb", "#a3ddd5", "#dff2ef"]
       },
       "page": {
         "role": "neutral",
         "displayName": "Page",
         "canonical": "#F5F6F8",
-        "tonalRamp": [
-          "#14181d",
-          "#1c2128",
-          "#232c37",
-          "#2c343d",
-          "#8a93a0",
-          "#e1e5ea",
-          "#e9eef4",
-          "#f5f6f8"
-        ]
+        "tonalRamp": ["#14181d", "#1c2128", "#232c37", "#2c343d", "#8a93a0", "#e1e5ea", "#e9eef4", "#f5f6f8"]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted",
         "canonical": "#5F6672",
-        "tonalRamp": [
-          "#1f2933",
-          "#2c343d",
-          "#48505b",
-          "#5f6672",
-          "#6b7684",
-          "#8a93a0",
-          "#9aa4b1",
-          "#b6bbc1"
-        ]
+        "tonalRamp": ["#1f2933", "#2c343d", "#48505b", "#5f6672", "#6b7684", "#8a93a0", "#9aa4b1", "#b6bbc1"]
       },
       "envelope-blue": {
         "role": "tertiary",
         "displayName": "Envelope Blue",
         "canonical": "#3C8CDC",
-        "tonalRamp": [
-          "#123052",
-          "#1d4a7c",
-          "#2a6fb8",
-          "#3c8cdc",
-          "#6aa8e5",
-          "#95c1ec",
-          "#bfd9f3",
-          "#e6f0fa"
-        ]
+        "tonalRamp": ["#123052", "#1d4a7c", "#2a6fb8", "#3c8cdc", "#6aa8e5", "#95c1ec", "#bfd9f3", "#e6f0fa"]
       },
       "lane-grey": {
         "role": "tertiary",
         "displayName": "Lane Grey",
         "canonical": "#BDBDBD",
-        "tonalRamp": [
-          "#2e2e2e",
-          "#4a4a4a",
-          "#6b6b6b",
-          "#8e8e8e",
-          "#bdbdbd",
-          "#d6d6d6",
-          "#e8e8e8",
-          "#f4f4f2"
-        ]
+        "tonalRamp": ["#2e2e2e", "#4a4a4a", "#6b6b6b", "#8e8e8e", "#bdbdbd", "#d6d6d6", "#e8e8e8", "#f4f4f2"]
       },
       "amber-ink": {
         "role": "secondary",
         "displayName": "Amber Ink",
         "canonical": "#14181D",
-        "tonalRamp": [
-          "#0b0d10",
-          "#14181d",
-          "#1c2128",
-          "#2c343d",
-          "#3d4752",
-          "#5f6672",
-          "#9aa4b1",
-          "#e6ebf1"
-        ]
+        "tonalRamp": ["#0b0d10", "#14181d", "#1c2128", "#2c343d", "#3d4752", "#5f6672", "#9aa4b1", "#e6ebf1"]
       },
       "half-road": {
         "role": "tertiary",
         "displayName": "Half Road",
         "canonical": "#E9E9E6",
-        "tonalRamp": [
-          "#4a4a47",
-          "#6b6b67",
-          "#8e8e8a",
-          "#b3b3ae",
-          "#c9c9c5",
-          "#dcdcd8",
-          "#e9e9e6",
-          "#f6f6f4"
-        ]
+        "tonalRamp": ["#4a4a47", "#6b6b67", "#8e8e8a", "#b3b3ae", "#c9c9c5", "#dcdcd8", "#e9e9e6", "#f6f6f4"]
       },
       "half-parcel": {
         "role": "tertiary",
         "displayName": "Half Parcel",
         "canonical": "#F4F4F2",
-        "tonalRamp": [
-          "#4d4d4a",
-          "#6f6f6b",
-          "#929290",
-          "#b7b7b3",
-          "#d3d3cf",
-          "#e6e6e2",
-          "#f4f4f2",
-          "#fbfbfa"
-        ]
+        "tonalRamp": ["#4d4d4a", "#6f6f6b", "#929290", "#b7b7b3", "#d3d3cf", "#e6e6e2", "#f4f4f2", "#fbfbfa"]
       },
       "half-building": {
         "role": "tertiary",
         "displayName": "Half Building",
         "canonical": "#E2E2DF",
-        "tonalRamp": [
-          "#464644",
-          "#666663",
-          "#888885",
-          "#adadaa",
-          "#c9c9c5",
-          "#d7d7d4",
-          "#e2e2df",
-          "#f1f1ef"
-        ]
+        "tonalRamp": ["#464644", "#666663", "#888885", "#adadaa", "#c9c9c5", "#d7d7d4", "#e2e2df", "#f1f1ef"]
       },
       "half-line": {
         "role": "tertiary",
         "displayName": "Half Line",
         "canonical": "#C9C9C5",
-        "tonalRamp": [
-          "#3f3f3d",
-          "#5c5c59",
-          "#7c7c79",
-          "#9e9e9a",
-          "#b6b6b2",
-          "#c9c9c5",
-          "#dcdcd9",
-          "#efefed"
-        ]
+        "tonalRamp": ["#3f3f3d", "#5c5c59", "#7c7c79", "#9e9e9a", "#b6b6b2", "#c9c9c5", "#dcdcd9", "#efefed"]
       },
       "tree": {
         "role": "tertiary",
         "displayName": "Tree",
         "canonical": "#9FB07F",
-        "tonalRamp": [
-          "#2f3a1f",
-          "#46552d",
-          "#5f733d",
-          "#7f9664",
-          "#9fb07f",
-          "#bac8a1",
-          "#d5dfc4",
-          "#eef3e6"
-        ]
+        "tonalRamp": ["#2f3a1f", "#46552d", "#5f733d", "#7f9664", "#9fb07f", "#bac8a1", "#d5dfc4", "#eef3e6"]
       },
       "tree-line": {
         "role": "tertiary",
         "displayName": "Tree Line",
         "canonical": "#7F9664",
-        "tonalRamp": [
-          "#26301a",
-          "#3a4728",
-          "#506237",
-          "#677e48",
-          "#7f9664",
-          "#9fb07f",
-          "#c3d0ad",
-          "#e6ecdc"
-        ]
+        "tonalRamp": ["#26301a", "#3a4728", "#506237", "#677e48", "#7f9664", "#9fb07f", "#c3d0ad", "#e6ecdc"]
       },
       "street-text": {
         "role": "tertiary",
         "displayName": "Street Text",
         "canonical": "#63635F",
-        "tonalRamp": [
-          "#1f1f1e",
-          "#33332f",
-          "#4a4a47",
-          "#63635f",
-          "#8e8e8a",
-          "#b3b3ae",
-          "#dcdcd8",
-          "#f6f6f4"
-        ]
+        "tonalRamp": ["#1f1f1e", "#33332f", "#4a4a47", "#63635f", "#8e8e8a", "#b3b3ae", "#dcdcd8", "#f6f6f4"]
       },
       "bench-text": {
         "role": "tertiary",
         "displayName": "Bench Text",
         "canonical": "#8F5A0E",
-        "tonalRamp": [
-          "#2e1d05",
-          "#4c3008",
-          "#6e450b",
-          "#8f5a0e",
-          "#c77d14",
-          "#e0a03a",
-          "#f2cf94",
-          "#fff1d6"
-        ]
+        "tonalRamp": ["#2e1d05", "#4c3008", "#6e450b", "#8f5a0e", "#c77d14", "#e0a03a", "#f2cf94", "#fff1d6"]
       },
       "band": {
         "role": "neutral",
         "displayName": "Band",
         "canonical": "#E7EEF5",
-        "tonalRamp": [
-          "#1f2933",
-          "#2c3e50",
-          "#5f6672",
-          "#8a96a3",
-          "#b7c3d0",
-          "#d3dce6",
-          "#e7eef5",
-          "#f5f6f8"
-        ]
+        "tonalRamp": ["#1f2933", "#2c3e50", "#5f6672", "#8a96a3", "#b7c3d0", "#d3dce6", "#e7eef5", "#f5f6f8"]
       },
       "band-line": {
         "role": "neutral",
         "displayName": "Band Line",
         "canonical": "#D3DCE6",
-        "tonalRamp": [
-          "#1f2933",
-          "#2c3e50",
-          "#5f6672",
-          "#8a96a3",
-          "#b7c3d0",
-          "#d3dce6",
-          "#e7eef5",
-          "#f5f6f8"
-        ]
+        "tonalRamp": ["#1f2933", "#2c3e50", "#5f6672", "#8a96a3", "#b7c3d0", "#d3dce6", "#e7eef5", "#f5f6f8"]
       },
       "band-group": {
         "role": "neutral",
         "displayName": "Band Group",
         "canonical": "#DBE4EE",
-        "tonalRamp": [
-          "#1f2933",
-          "#2c3e50",
-          "#5f6672",
-          "#8a96a3",
-          "#b7c3d0",
-          "#dbe4ee",
-          "#e7eef5",
-          "#f5f6f8"
-        ]
+        "tonalRamp": ["#1f2933", "#2c3e50", "#5f6672", "#8a96a3", "#b7c3d0", "#dbe4ee", "#e7eef5", "#f5f6f8"]
       },
       "night-band": {
         "role": "neutral",
         "displayName": "Night Band",
         "canonical": "#191F26",
-        "tonalRamp": [
-          "#0b0e12",
-          "#14181d",
-          "#191f26",
-          "#252c35",
-          "#2b323c",
-          "#3d4752",
-          "#5f6672",
-          "#9aa4b1"
-        ]
+        "tonalRamp": ["#0b0e12", "#14181d", "#191f26", "#252c35", "#2b323c", "#3d4752", "#5f6672", "#9aa4b1"]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#0E1116",
+        "tonalRamp": ["#07090c", "#0e1116", "#161b22", "#1f262f", "#2c343d", "#3d4752", "#5f6672", "#9aa4b1"]
+      },
+      "night-2": {
+        "role": "neutral",
+        "displayName": "Night 2",
+        "canonical": "#161B22",
+        "tonalRamp": ["#07090c", "#0e1116", "#161b22", "#1f262f", "#2c343d", "#3d4752", "#5f6672", "#9aa4b1"]
+      },
+      "signal": {
+        "role": "primary",
+        "displayName": "Signal",
+        "canonical": "#3C8CDC",
+        "tonalRamp": ["#123052", "#1d4a7c", "#2a6fb8", "#3c8cdc", "#6fb1f2", "#95c1ec", "#bfd9f3", "#e6f0fa"]
+      },
+      "hero-neighbour-wall-left": {
+        "role": "tertiary",
+        "displayName": "Hero Neighbour Wall Left",
+        "canonical": "#181E26",
+        "tonalRamp": ["#0b0e12", "#12171d", "#181e26", "#212934", "#2a333e", "#3d4855", "#5f6672", "#9aa4b1"]
+      },
+      "hero-neighbour-wall-right": {
+        "role": "tertiary",
+        "displayName": "Hero Neighbour Wall Right",
+        "canonical": "#212934",
+        "tonalRamp": ["#0b0e12", "#181e26", "#212934", "#2a333e", "#343f4c", "#3d4855", "#5f6672", "#9aa4b1"]
+      },
+      "hero-neighbour-roof": {
+        "role": "tertiary",
+        "displayName": "Hero Neighbour Roof",
+        "canonical": "#2A333E",
+        "tonalRamp": ["#0b0e12", "#181e26", "#212934", "#2a333e", "#343f4c", "#3d4855", "#5f6672", "#9aa4b1"]
+      },
+      "hero-neighbour-line": {
+        "role": "tertiary",
+        "displayName": "Hero Neighbour Line",
+        "canonical": "#3D4855",
+        "tonalRamp": ["#14181d", "#212934", "#2a333e", "#3d4855", "#4f5b69", "#5f6672", "#8a93a0", "#b6bbc1"]
+      },
+      "hero-outright-line": {
+        "role": "tertiary",
+        "displayName": "Hero Outright Line",
+        "canonical": "#F4F6F8",
+        "tonalRamp": ["#3d4855", "#5f6672", "#8a93a0", "#b6bbc1", "#d3dce6", "#e6ebf1", "#f4f6f8", "#ffffff"]
       }
     },
     "typographyMeta": {
@@ -405,6 +237,14 @@
       "revision": {
         "displayName": "Revision",
         "purpose": "The memo's revision on its site, R1, R2…, in a 1px Ink box in the top bar and in bold in the title block."
+      },
+      "home-headline": {
+        "displayName": "Home headline",
+        "purpose": "The home page's one question over the hero drawing, 300 weight, never above a kicker."
+      },
+      "home-lede": {
+        "displayName": "Home lede",
+        "purpose": "The sentence under the home headline, 46ch, Night Fg 2."
       }
     },
     "shadows": [
@@ -427,13 +267,18 @@
         "name": "spotlight",
         "value": "0 0 0 9999px rgba(20, 30, 40, 0.45), 0 0 0 2px #2A6FB8",
         "purpose": "The walkthrough's cut-out."
+      },
+      {
+        "name": "capture-frame",
+        "value": "0 10px 24px rgba(0, 0, 0, 0.38)",
+        "purpose": "A capture of the tool on the home page's night: white paper above the page. Site only."
       }
     ],
     "motion": [
       {
         "name": "land",
         "value": "150ms ease-out, opacity 0 to 1 with a 3px rise",
-        "purpose": "The memo arriving after a run; the only entrance."
+        "purpose": "The memo arriving after a run; the only entrance in the tool."
       },
       {
         "name": "press",
@@ -454,6 +299,21 @@
         "name": "spot-fade",
         "value": "opacity 150ms ease-out",
         "purpose": "The walkthrough spotlight between stops."
+      },
+      {
+        "name": "ha-outright-draw",
+        "value": "iso-label 0.6s ease-out 0.25s both",
+        "purpose": "The home hero's dashed outright mass fades in first. Off under reduced motion."
+      },
+      {
+        "name": "ha-rise",
+        "value": "0.95s cubic-bezier(.16, 1, .3, 1) 0.55s both; scaleY(.04) to none, opacity .2 to 1, from the mass's own base",
+        "purpose": "The home hero's approved mass rises around the outright one. Off under reduced motion."
+      },
+      {
+        "name": "ha-labels",
+        "value": "iso-label 0.5s ease-out 0.95s both",
+        "purpose": "The two leader labels arrive last. Off under reduced motion; dropped on a phone."
       }
     ],
     "breakpoints": [
@@ -470,12 +330,32 @@
         "value": "1600px"
       },
       {
-        "name": "home-steps-stack",
-        "value": "860px"
+        "name": "home-hero-phone",
+        "value": "760px"
       },
       {
-        "name": "home-stages-vertical",
+        "name": "home-doors-three",
+        "value": "1180px"
+      },
+      {
+        "name": "home-doors-one",
+        "value": "600px"
+      },
+      {
+        "name": "home-pairs-stack",
+        "value": "1000px"
+      },
+      {
+        "name": "home-pipeline-two",
+        "value": "1100px"
+      },
+      {
+        "name": "home-pipeline-one",
         "value": "640px"
+      },
+      {
+        "name": "home-capture-phone-crop",
+        "value": "600px"
       }
     ]
   },
@@ -575,11 +455,43 @@
       "description": "A comparison's head: the two run pickers in a row laid on the A and B columns, a one-line trade-off, then the answers of each run as pills.",
       "html": "<div class=\"ds-sbs\"><div class=\"ds-pick-row\"><span></span><label><span>A · This run</span><select><option>2026-10-23 · what-if-funder-ready · What-if</option></select></label><label><span>B · Compared</span><select><option>2026-10-23 · as-approved · As approved by Council</option></select></label></div><p>A against B: 88 units against 105, 5 storeys against 6. Both read under the same rules.</p><table><tbody><tr><th>By rezoning</th><td>Yes</td><td>Yes, with conditions</td></tr></tbody></table></div>",
       "css": ".ds-sbs { font: 12px/1.45 'IBM Plex Sans', Helvetica, Arial, sans-serif; color: #2c3e50; } .ds-pick-row { display: grid; grid-template-columns: 120px 1fr 1fr; margin-bottom: 8px; } .ds-pick-row label { display: flex; flex-direction: column; gap: 3px; padding-right: 8px; } .ds-pick-row label span { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; } .ds-pick-row select { width: 100%; border: 1px solid #e1e5ea; border-radius: 4px; padding: 5px 8px; font: 12.5px 'IBM Plex Sans', sans-serif; background: #ffffff; color: #2c3e50; } .ds-sbs p { font-size: 13px; margin: 0 0 8px; } .ds-sbs table { width: 100%; table-layout: fixed; border-collapse: collapse; } .ds-sbs th, .ds-sbs td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid #e1e5ea; } .ds-sbs th { width: 120px; } .ds-pick-row select:focus-visible { outline: 2px solid #2a6fb8; outline-offset: 1px; }"
+    },
+    {
+      "name": "Capture frame",
+      "kind": "card",
+      "refersTo": "capture-frame",
+      "description": "The home page's capture of the tool: white paper, a hairline, a 14px corner and a 24px night shadow, the caption under it with its first words in bold. Shown at about 0.8x or more; a phone gets its own crop.",
+      "html": "<figure class=\"ds-shot\"><div class=\"ds-shot-frame\"><svg viewBox=\"0 0 360 120\" width=\"360\" height=\"120\" aria-hidden=\"true\"><rect width=\"360\" height=\"120\" fill=\"#ffffff\"/><rect x=\"16\" y=\"16\" width=\"220\" height=\"14\" fill=\"#e1e5ea\"/><rect x=\"16\" y=\"44\" width=\"300\" height=\"10\" fill=\"#e9eef4\"/><rect x=\"16\" y=\"64\" width=\"260\" height=\"10\" fill=\"#e9eef4\"/></svg></div><figcaption><b>For an architect.</b> The site plan drawn to the rules.</figcaption></figure>",
+      "css": ".ds-shot { margin: 0; max-width: 420px; background: #0e1116; padding: 24px; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; } .ds-shot-frame { overflow: hidden; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: #ffffff; box-shadow: 0 10px 24px rgba(0, 0, 0, .38); } .ds-shot-frame svg { display: block; width: 100%; height: auto; } .ds-shot figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.5; color: #aab3bf; max-width: 60ch; } .ds-shot figcaption b { color: #e8ecf1; font-weight: 600; }"
+    },
+    {
+      "name": "Address form",
+      "kind": "input",
+      "refersTo": "address-form",
+      "description": "The home page's first step, set on the hero drawing: a 46px address field, a 46px role select and one paper-white pill, sending ?address= and ?role= to the tool.",
+      "html": "<form class=\"ds-addr\" onsubmit=\"return false\"><div class=\"ds-addr-row\"><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">The address</span><input type=\"text\" placeholder=\"e.g. 609 Heatley Ave\"></label><label class=\"ds-addr-field\"><span class=\"ds-addr-k\">I'm a</span><select><option>Homeowner</option><option>Developer</option></select></label><button class=\"ds-addr-go\" type=\"submit\">Read this lot</button></div><p class=\"ds-addr-note\">Vancouver only, for now. The rules run on your own computer; only the address leaves it.</p></form>",
+      "css": ".ds-addr { padding: 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 14px; background: #161b22; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; color: #e8ecf1; max-width: 620px; } .ds-addr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: end; } .ds-addr-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .ds-addr-k { font: 600 11px/1.4 'IBM Plex Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #aab3bf; } .ds-addr input, .ds-addr select, .ds-addr-field input, .ds-addr-field select { height: 46px; min-width: 0; padding: 0 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: #0e1116; color: #e8ecf1; font: 400 15px/1 'IBM Plex Sans', sans-serif; } .ds-addr-field input::placeholder { color: #808b9a; } .ds-addr-field input:focus-visible, .ds-addr-field select:focus-visible { outline: 2px solid #6fb1f2; outline-offset: 1px; } .ds-addr-go { height: 46px; padding: 0 22px; border: 1px solid transparent; border-radius: 999px; background: #ffffff; color: #14181d; font: 500 14px/1 'IBM Plex Sans', sans-serif; cursor: pointer; } .ds-addr-go:hover { background: #dfe6ee; } .ds-addr-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #808b9a; }"
+    },
+    {
+      "name": "Door",
+      "kind": "card",
+      "refersTo": null,
+      "description": "One of the home page's five ways in: a heading that is the whole card's link, two lines of what you get, and Open the tool as Signal text, not a button.",
+      "html": "<div class=\"ds-door\"><h3><a href=\"#\">Architect</a></h3><p class=\"ds-door-get\">The site plan and section, the zoning limits in one table, and blocks you can move floor by floor.</p><p class=\"ds-door-go\"><span class=\"ds-door-open\">Open the tool</span></p></div>",
+      "css": ".ds-door { position: relative; max-width: 260px; padding: 18px; border: 1px solid rgba(255,255,255,.10); border-radius: 14px; background: #0e1116; color: #e8ecf1; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; transition: border-color .15s, background-color .15s; } .ds-door:hover, .ds-door:focus-within { border-color: rgba(60,140,220,.6); background: rgba(42,111,184,.10); } .ds-door h3 { margin: 0 0 8px; font-size: 20px; font-weight: 400; letter-spacing: -.015em; } .ds-door h3 a { color: inherit; text-decoration: none; } .ds-door h3 a::after { content: ''; position: absolute; inset: 0; border-radius: 14px; } .ds-door-get { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; color: #aab3bf; } .ds-door-open { font: 500 14px/1.3 'IBM Plex Sans', sans-serif; color: #6fb1f2; } .ds-door:focus-within { outline: 2px solid #6fb1f2; outline-offset: 2px; }"
+    },
+    {
+      "name": "One-sheet answer row",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The home page's four answers on one white sheet: a hairline row each, the verdict's status mark then its own words (the Marked Word Rule, no wash).",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-arow\" data-v=\"pass\"><p class=\"ds-q\">1 · Is it allowed?</p><p class=\"ds-v\">Not outright. By rezoning: <em>approved.</em></p></div><div class=\"ds-arow\" data-v=\"uncertain\"><p class=\"ds-q\">2 · Does it fit the funders?</p><p class=\"ds-v\"><em>Not yet confirmed.</em></p></div><div class=\"ds-arow\" data-v=\"conditional\"><p class=\"ds-q\">3 · What is still unsure?</p><p class=\"ds-v\"><em>Six open items,</em> each with a name beside it.</p></div></div>",
+      "css": ".ds-sheet { background: #ffffff; color: #14181d; border-radius: 14px; padding: 4px 24px; max-width: 460px; font-family: 'IBM Plex Sans', Helvetica, Arial, sans-serif; } .ds-arow { padding: 16px 0; border-top: 1px solid #e1e5ea; } .ds-arow:first-child { border-top: 0; } .ds-q { margin: 0 0 6px; font: 600 11px/1.4 'IBM Plex Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; } .ds-v { margin: 0; display: flex; align-items: baseline; gap: 9px; font-size: 20px; font-weight: 400; line-height: 1.25; letter-spacing: -.02em; } .ds-v::before { content: '–'; flex: none; align-self: center; display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font: 700 11px/1 'IBM Plex Sans', sans-serif; color: #fff; background: #8a93a0; } .ds-arow[data-v='pass'] .ds-v::before { content: '✓'; background: #2f7d4a; } .ds-arow[data-v='conditional'] .ds-v::before { content: '!'; background: #d9a520; color: #14181d; } .ds-arow[data-v='uncertain'] .ds-v::before { content: '?'; background: #fff; color: #8f5a0e; box-shadow: inset 0 0 0 1.5px #c77d14; } .ds-v em { font-style: normal; color: #246a3d; } .ds-arow[data-v='uncertain'] .ds-v em { color: #8f5a0e; } .ds-arow[data-v='conditional'] .ds-v em { color: #7a5a00; }"
     }
   ],
   "narrative": {
     "northStar": "The Drafting Tool",
-    "overview": "The memo is produced by a tool, and the tool looks like one: the same language as Kai's Lotwise massing app, which is the pinned precedent. One sans, IBM Plex Sans at 13px, does nearly all the talking; IBM Plex Mono is reserved for what a machine wrote down, rule ids, fingerprints, paths and the lines to paste into a shell. Slate ink on a cool grey page, with white panels separated by a 1px line and a whisper of shadow. Corners are small, 4 to 6px, and buttons are dark ink that lifts on hover and sinks on press. Nothing is decorative; the page is dense the way a good drawing set is dense, and it stays calm because every element has a fixed job.\n\nColour is meaning. Blue is for links, focus, the selection and the step you are on; amber is for what is pending, the \"not sure\" answer, the engine still loading, a benchmark line; green, yellow, red, blue and grey mark the six statuses, always beside the printed word, never instead of it. The status strip under the step bar carries one line of feedback for every action, with a dot that says info, busy, ok or error. The massing drawings sit on white paper in both themes and keep Lotwise's drawing tones: envelope blue for the proposed mass, lane grey for the outright one, a red dashed line for the setback envelope, amber dashes for the staff benchmark.\n\nTwo things it is not, confirmed: not a dashboard (no gauges, KPI tiles, charts for their own sake, no icon-and-heading cards as page structure) and not a startup landing page (no gradients, glass, hero numbers, floating shadows or marketing voice).\n\nThe home page in front of the tool speaks the same language. It is read rather than operated, so its running prose sits at a reading size while everything else keeps the tool's density, and it is kept quiet: headings, short paragraphs, one table and one sheet of white paper (a row of the memo) below a capture of the memo itself; the stages and the steps sit on the page under hairlines, without boxes. When something changes between two readings of the rules, it is marked the way a drawing marks a revision.",
+    "overview": "The memo is produced by a tool, and the tool looks like one: the same language as Kai's Lotwise massing app, which is the pinned precedent. One sans, IBM Plex Sans at 13px, does nearly all the talking; IBM Plex Mono is reserved for what a machine wrote down, rule ids, fingerprints, paths and the lines to paste into a shell. Slate ink on a cool grey page, with white panels separated by a 1px line and a whisper of shadow. Corners are small, 4 to 6px, and buttons are dark ink that lifts on hover and sinks on press. Nothing is decorative; the page is dense the way a good drawing set is dense, and it stays calm because every element has a fixed job.\n\nColour is meaning. Blue is for links, focus, the selection and the step you are on; amber is for what is pending, the \"not sure\" answer, the engine still loading, a benchmark line; green, yellow, red, blue and grey mark the six statuses, always beside the printed word, never instead of it. The status strip under the step bar carries one line of feedback for every action, with a dot that says info, busy, ok or error. The massing drawings sit on white paper in both themes and keep Lotwise's drawing tones: envelope blue for the proposed mass, lane grey for the outright one, a red dashed line for the setback envelope, amber dashes for the staff benchmark.\n\nTwo things the tool is not, confirmed: not a dashboard (no gauges, KPI tiles, charts for their own sake, no icon-and-heading cards as page structure) and not a startup landing page (no gradients, glass, hero numbers, floating shadows or marketing voice). The site in front of the tool is a second surface in the same brand, the desk at night. Since 30 Nov 2026 its home page opens on a drawing of a lot First Read has already read, generated from the tool's own data, with the tool's first step, an address field, set on it. Under it come five doors, one answer on one white sheet, the pipeline drawn as five nodes, and real captures of the tool (Kai chose \"Real captures of the tool\"), shown dated, at about 0.8x or more, with a narrower crop for a phone. The home page has no eyebrow, kicker or section number; the inner pages still carry numbered eyebrows, a defect they carry, not a pattern.",
     "keyCharacteristics": [
       "One sans at 13px with 11px uppercase keys; mono only for machine-written text.",
       "Slate ink, cool grey page, white panels; dark mode is the same tool at night, not an inversion.",
@@ -592,7 +504,7 @@
     "rules": [
       {
         "name": "The Marked Word Rule",
-        "body": "A status is a printed word with a coloured mark before it. The colour never appears without the word, and the word never appears without its mark.",
+        "body": "A status is a printed word with a coloured mark before it. The colour never appears without the word, and the word never appears without its mark. Where the word is the finding's own (\"Yes, with conditions\", \"Applied for\", \"Missing\", \"Conditional approval\"), it takes the status's mark without the pill's wash (`marked(status, words)` in util.js, `.mw`): the ask's answers, answer 1's routes, a capital source's status, an operator's check, a district's uses. (26 Nov 2026: those five printed coloured words with no mark.) Still to find is Conditional, not Fail: a gap is pending money, not a failed check. The home page's one-sheet answers follow it the same way (see Site devices).",
         "section": "colors"
       },
       {
@@ -607,7 +519,12 @@
       },
       {
         "name": "The Revision Rule",
-        "body": "When two readings of the rules are compared, what changed carries a delta with its letter (A) and the comparison's answer sits right under the title block, before the three answers. Two options read under the same rules are compared without it: their difference is in the numbers, not the rules. Nothing else uses the delta.",
+        "body": "When two readings of the rules are compared, what changed carries a delta with its letter (A). The comparison follows the four answers (20 Nov 2026: under the title block it put 1,200 px of tables before answer 01, 3,000 px on a phone), in a fold that opens for the manager and the architect and stays shut for the reader. Two options read under the same rules are compared without the delta: their difference is in the numbers, not the rules. Nothing else uses the delta.",
+        "section": "colors"
+      },
+      {
+        "name": "The Drawn Answer Rule (20 Nov 2026)",
+        "body": "Where an answer turns on a relation a sentence cannot hold, it carries a drawing in the drawing language, on white paper, from the run's own files: answer 1 the envelope (allowed today against proposed), answer 3 the lanes (who settles what, in order), answer 4 the capital stack (cost against what pays for it). A drawing never replaces the words or the table beside it, and none is a chart for its own sake: no axis that isn't metres or dollars of this memo, no gauge.",
         "section": "colors"
       },
       {
@@ -617,7 +534,7 @@
       },
       {
         "name": "The Key Rule",
-        "body": "Every small uppercase label is the same key: 11px, 600, 0.06em. It names a group, a column, a figure or a title-block field, and nothing else. It never sits above a heading as a kicker: a heading speaks for itself.",
+        "body": "Every small uppercase label is the same key: 11px, 600, 0.06em. It names a group, a column, a figure or a title-block field, and nothing else. It never sits above a heading as a kicker: a heading speaks for itself. The home page has no eyebrow, kicker or section number above any heading (30 Nov 2026). The inner pages how, who, case and brand still carry `class=\"eyebrow\"` with a mono number above their section headings; that is a defect they carry, not a pattern for a new surface. The home page's two form labels (\"The address\", \"I'm a\") name fields, which the rule allows; they are set at 0.12em, a drift from the site key's 0.14em, left as built.",
         "section": "typography"
       },
       {
@@ -640,19 +557,21 @@
       "Do keep the drawings on white paper in both themes with Lotwise's drawing tones.",
       "Do mark a comparison as a drawing revision: a delta A beside each change, the answer under the title block.",
       "Do number a site's memos as revisions, R1, R2…, and keep the rules stamp's hash to the Rules fingerprint card.",
-      "Do alternate the home page's sections between the page grey and the slate Band, edge to edge.",
+      "Do alternate the home page's sections between the night and Night 2 (`.sec.slab`), edge to edge.",
       "Do reach for the drawing set's own devices (title block, schedule, general notes, an issued sheet) before a generic card.",
-      "Do draw explanatory figures in HTML, not SVG text, so they reflow on a phone and read at the page's own sizes."
+      "Do draw explanatory figures in HTML, not SVG text, so they reflow on a phone and read at the page's own sizes. The inner pages' diagrams keep to this; the home page's generated hero drawing is the exception (its two leader labels are SVG text, and a phone drops them).",
+      "Do show the tool on the home page as real captures of the committed R1, cropped, each at about 0.8x or more on desktop, with a narrower crop for a phone."
     ],
     "donts": [
       "Don't build a dashboard: no gauges, KPI tiles, sparklines, or icon-plus-heading cards as structure.",
       "Don't reach for a landing page's kit: no gradients, glass, hero numbers, floating shadows, marketing voice.",
-      "Don't bring back a serif, a 16px body, or large display type; the memo reads at drafting density, and the home page's prose stops at 14px.",
-      "Don't box what can sit on the page: the home page keeps one sheet of paper below the hero, one primary button per action group, and lets hairlines and space do the rest.",
+      "Don't bring back a serif, a 16px body or large display type in the tool; the memo reads at drafting density. The site's prose is 15 to 16px and its hero lede at most 18px.",
+      "Don't box what can sit on the page: the home page keeps one answers sheet, its capture frames and one primary button per action group, and lets hairlines and space do the rest.",
       "Don't put a status colour on a button, a heading or a background that carries no status.",
-      "Don't add a toast, a second accent, or a shadow deeper than one pixel on anything at rest.",
+      "Don't add a toast, a second accent, or a shadow deeper than one pixel on anything at rest in the tool. On the site's night, paper that sits above the page (a capture frame, a paper card) takes its deeper shadow.",
       "Don't use \"N/A\", a colour without its word, or a checkbox where \"not sure\" is a legitimate answer.",
-      "Don't set amber as text on white, put a key above a heading as a kicker, or end a page on a dark band of buttons."
+      "Don't set amber as text on white, put a key, an eyebrow or a section number above a heading as a kicker, or end a page on a dark band of buttons. The home page has none; the numbered eyebrows on how, who, case and brand are a defect those pages carry, not a pattern for a new surface.",
+      "Don't show a whole 1440px screen of the tool at a third of its size. A capture is at about 0.8x or more on desktop, and a phone gets its own crop."
     ]
   }
 }

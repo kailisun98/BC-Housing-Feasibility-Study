@@ -95,7 +95,10 @@ GZIP_TYPES = ("text/", "application/json", "image/svg+xml")
 _GZIP_CACHE: dict[str, bytes] = {}   # a static file's compressed bytes, by its ETag
 SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html")
 # copied by the static build as they are; the tool's modules are found from main.js by ffm/pages.py
-SITE_FILES = ("app.css", "brand.css", "site.css", "site.js")
+SITE_FILES = ("app.css", "brand.css", "site.css", "site.js",
+              # the home page's captures of the tool (30 Nov 2026, headless Edge at 1440 px from the committed R1)
+              "shot-memo.png", "shot-drawings.png", "shot-homeowner.png",
+              "shot-memo-phone.png", "shot-drawings-phone.png")
 RUN_FILES = {
     "memo.html": "text/html; charset=utf-8", "memo.md": "text/markdown; charset=utf-8",
     "ledger.json": "application/json; charset=utf-8", "massing.json": "application/json; charset=utf-8",

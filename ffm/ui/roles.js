@@ -19,36 +19,36 @@ const ROLE_KEY = "ffm.role";
 export const ROLES = {
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
-    line: "One lot or several, as zoned or with a district tested, a target mix, then the run issued to an architect.",
+    line: "See what one lot, or a few side by side, can hold as zoned or rezoned, with your own mix of homes and a first budget. Then hand it to your architect.",
     steps: ["Enter the address, or several to assemble", "Keep the zoning, or test a district", "See what the site takes", "Set the homes and sizes", "Run the rules", "Issue to the architect"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
   },
   architect: {
     label: "Architect", who: "an architect", mode: "architect", built: true, hands_to: "manager",
-    line: "The site plan and section, the district's limits in one table, the blocks on the plates, options compared, then DXF or Revit.",
+    line: "The site plan and section, the zoning limits in one table, and blocks you can move floor by floor. Compare options, then take it into Revit or CAD.",
     steps: ["Start a site, or open a package issued to you", "Site plan, section and the district guidelines", "Load the program", "Place the blocks", "Compare options", "Export, or issue back"],
     depth: { site: "full", zoning: "full", envelope: "full", program: "full", massing: "full", checks: "full", money: "off", area: "summary", handoff: "export" },
   },
   homeowner: {
     label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
-    line: "Your own lot: what the rules read here say it can take, in plain words, and who to ask about the rest.",
+    line: "What your own lot can hold, in plain words, and who to ask about the rest.",
     steps: ["Enter your address", "See your lot today and say what you want to do", "See what the lot takes and set the homes", "Run the rules", "Download, and ask an architect"],
     depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "off", area: "plain", handoff: "download" },
-    note: "The lot is read for homes you own, with no public funding. The multiplex the district allows is tested; a laneway house and what converting a house takes are not in the rules yet, and the memo says who to ask.",
+    note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows; a laneway house, or converting the house you have, isn't covered yet, and the memo tells you who to ask.",
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,
-    line: "Districts on a map, the largest envelopes over what stands today, and what a rezoning does to homes and people.",
+    line: "The lots around an address by zone, what each could hold next to what stands now, and what a rezoning would mean for homes and people.",
     steps: ["Give an address in the area", "See the lots by district and what stands today", "See the envelopes in 3D", "Test a rezoning, on every lot or the ones you pick", "See the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
-    note: "An area around one address, not a city-wide map. The figures are capacity under the written rules, not a forecast; people are homes times a placeholder; the envelopes drawn are schematic. Saving and comparing scenarios is not built.",
+    note: "One neighbourhood around an address, not the whole city. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Saving and comparing scenarios isn't built yet.",
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
-    line: "One lot or several, reuse or new build, households and shared spaces, and what each household carries.",
+    line: "One lot or several, keeping a house or building new: your households, the spaces you'll share, and what each household would carry.",
     steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
-    note: "The shared spaces start from this tool's placeholder sizes, and the cost a household carries is the building alone at a catalogue figure, not a quote. How the group holds the land is not read; the memo says who to ask.",
+    note: "Shared spaces start at rough sizes, and each household's cost is the building alone at a catalogue price, not a quote. How your group holds the land isn't covered yet; the memo tells you who to ask.",
   },
 };
 

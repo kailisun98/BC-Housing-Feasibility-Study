@@ -22,18 +22,10 @@
   <!-- the wordmark is not a heading: the pane's own title (the memo's address, the stage's site) is the page's one h1
        (24 Nov 2026: two h1s on every screen) -->
   <p class="wordmark"><a href="./" title="Back to the home page"><svg class="fr-mark" aria-hidden="true"><use href="brand/mark.svg#mark"/></svg>First Read</a> <em>the first read on what can be designed here</em></p>
-  <!-- who the person is (29 Nov 2026): a role, kept per browser; it picks the layout beside it and the words -->
+  <!-- who the person is (29 Nov 2026): a role, kept per browser; it lays the page out and picks the words. The one
+       control for it (1 Dec 2026: the Manager · Architect · Reader · Operator switch beside it is gone; a reader and an
+       operator arrive by a memo sent to them, send.js, and the operator is a role too) -->
   <button id="role-btn" class="me-btn role-btn unset" type="button" aria-haspopup="dialog">Who are you?</button>
-  <div class="mode" role="group" aria-label="Who is reading">
-    <span class="eyebrow" id="mode-key">Laid out for the</span>
-    <div class="seg-mode" id="mode-switch">
-      <span class="seg-thumb" aria-hidden="true"></span>
-      <button type="button" data-mode="manager" aria-pressed="true" title="Development manager: site and option in, the four answers and the PDF for the board out">Manager</button>
-      <button type="button" data-mode="architect" aria-pressed="false" title="Architect: the forms open, the ledger open, two runs compared, the massing to Revit">Architect</button>
-      <button type="button" data-mode="reader" aria-pressed="false" title="Reader: the board, a planner or a funder; the memo alone, as on paper, with Download PDF and Print">Reader</button>
-      <button type="button" data-mode="operator" aria-pressed="false" title="Operator: the operating figures to enter and sign, what an operator checks on the plans, then the memo">Operator</button>
-    </div>
-  </div>
   <div class="topbar-controls">
     <!-- the help is said once, as the field's description (24 Nov 2026: two titles and the description were read in turn) -->
     <label class="asof">
@@ -88,6 +80,12 @@
       <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
     </button>
     <div id="inputs-body" class="inputs-body">
+    <!-- the stops, or every input as the Site and Option schedules, for anyone working from the route (1 Dec 2026: the
+         schedules were the architect's alone, reached only by switching the page to Architect) -->
+    <div id="rail-view" class="seg rail-view" role="group" aria-label="What the left column shows">
+      <button class="segbtn" type="button" data-view="stops" aria-pressed="true">Stops</button>
+      <button class="segbtn" type="button" data-view="inputs" aria-pressed="false">Every input</button>
+    </div>
     <nav id="guide" class="route" aria-label="Stops" hidden></nav>
     <div id="rail-tabs" class="seg rail-tabs" role="group" aria-label="Which schedule">
       <button class="segbtn" type="button" data-tab="site" aria-pressed="true">Site</button>

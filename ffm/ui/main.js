@@ -21,7 +21,7 @@ import { enterOption, renderGuide, renderStage, stageShown } from "./route-stage
 import { renderClaude } from "./claude.js";
 import { closeIssuePanel, issueButtonLabel, openIssuePanel, startIssuePolling, wireMe } from "./issue.js";
 import {
-  firstOpenStep, initialMode, initTheme, MODES, placeModeThumb, RAIL_KEY, setMode, setStep, showInputs, watchSteps
+  firstOpenStep, initialMode, initTheme, MODES, RAIL_KEY, setMode, setRailView, setStep, showInputs, watchSteps
 } from "./modes.js";
 import { loadPaper } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
@@ -72,25 +72,21 @@ async function init() {
   $$("#rail-tabs .segbtn").forEach(b => b.addEventListener("click", () => setRailTab(b.dataset.tab)));
   $("#rail-toggle").addEventListener("click", () => showInputs($(".panes").classList.contains("no-inputs")));
   try { if (localStorage.getItem(RAIL_KEY) === "1") showInputs(false, false); } catch (e) { /* storage off: the rail starts open */ }
-  // who is reading: the switch in the top bar; the mode from the link or the last visit applies before the inputs load
-  $$("#mode-switch button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  // the left column's view for the route: the stops, or every input as schedules (modes.js)
+  $$("#rail-view .segbtn").forEach(b => b.addEventListener("click", () => setRailView(b.dataset.view)));
+  // the layout from the link or the last visit applies before the inputs load; the role then lays the page out (1 Dec
+  // 2026: no switch in the bar picks a layout any more)
   setMode(initialMode(), false, false);
   // who the person is: a kept role lays the page out; a first visit that no link steers is asked (roles.js)
   initRoles();
   wireHandoff();
   initTheme();
-  // the thumb is measured: again once the web font is in, and whenever the bar re-wraps (the issue chip arriving
-  // wraps it without a window resize, which once left the thumb under the wrong reader)
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeModeThumb);
-  if ("ResizeObserver" in window) new ResizeObserver(() => placeModeThumb()).observe($(".topbar"));
   // the bars' real height, for everything that sticks under them (the memo's tabs) and every jump's landing (26 Nov 2026:
   // a fixed 88 px, where the bar wraps to 119 px at 1366, landed the area schedule's heading under the bars)
   const bars = $(".bars");
   const barsH = () => { const hh = Math.round(bars.getBoundingClientRect().height); if (hh > 0) document.documentElement.style.setProperty("--bars-h", `${hh}px`); };
   if (bars && "ResizeObserver" in window) new ResizeObserver(barsH).observe(bars);
   if (bars) barsH();
-  let thumbFrame = 0;
-  window.addEventListener("resize", () => { if (!thumbFrame) thumbFrame = requestAnimationFrame(() => { thumbFrame = 0; placeModeThumb(); }); });
   // the top bar's date is the next run's: the memo on screen keeps its own, its title block says when they differ, and
   // Run again goes live and names the date (24 Nov 2026; since 26 Nov, Kai, no band and Issue stays available: the
   // memo is still what it was, read on its own date)
@@ -176,9 +172,9 @@ async function init() {
       renderStage();
     }
     syncCards();
-    if (state.mode === "reader" && !q.has("run") && !sentLink) renderNoMemo();
-    if (!sentLink) setStatus(state.mode === "reader"
-      ? "The memo reads here as on paper. Open one from a link, or switch to Manager to make one."
+    if ((state.mode === "reader" || state.mode === "operator") && !q.has("run") && !sentLink) renderNoMemo();
+    if (!sentLink) setStatus(state.mode === "reader" || state.mode === "operator"
+      ? `${state.mode === "operator" ? "The operating figures open with a memo" : "The memo reads here as on paper"}: open the one you were sent, from its link or its file, or one of this site's memos below.`
       : state.mode === "manager"
         ? (wantsDemo && state.site ? `The demo case is loaded: ${state.site.address}, the option as approved by Council. Continue to the run, or start from another candidate.` : "Start with the site: look up an address, or choose a saved site.")
         : `Laid out for ${MODES[state.mode].who}. The Site and Option schedules are on the left; set the date the rules are read on, then run the rules.`, "info");
@@ -259,7 +255,7 @@ async function followLink() {
       toast(`Could not open run ${run}: ${e.message}`, true);
       // the reader's pane stops saying "Opening the memo…" and offers what it can
       state.runLinkFailed = true;
-      if (state.mode === "reader") renderNoMemo();
+      if (state.mode === "reader" || state.mode === "operator") renderNoMemo();
       else if (stageShown()) renderStage();   // the stage held its map back for the memo; it draws it now
     }
   }

@@ -19,7 +19,7 @@ import { loadEngine } from "./core/engine.js";
 import { presentRun, rev } from "./runs.js";
 import { dateWords } from "./memo/memo.js";
 import { setMode } from "./modes.js";
-import { ROLES, setRole } from "./roles.js";
+import { openRoleDialog, roleProfile, ROLES, setRole } from "./roles.js";
 import { openIssuePanel } from "./issue.js";
 
 export const SCHEMA = "first-read.send/1";
@@ -260,12 +260,42 @@ export function replyRevision(of = state.sent && state.sent.label) {
 
 const SENDER_WORD = { manager: "the development manager", architect: "the architect", operator: "the operator", reader: "a reader" };
 
+/* "Work on it": a memo read only opens in the layout of the reader's own role, or asks who they are (the A/B test,
+   1 Dec 2026: "Read only" with a way to work on a copy was the line every tester trusted). */
+function workOnHtml() {
+  const r = roleProfile();
+  return r && r.mode !== "reader" ? `<button type="button" class="btn btn-quiet btn-small" data-work-on>Work on it as ${h(r.who)}</button>`
+    : `<button type="button" class="btn btn-quiet btn-small" data-work-on>Work on it…</button>`;
+}
+
+function wireWorkOn(el) {
+  const b = $("[data-work-on]", el);
+  if (!b) return;
+  b.addEventListener("click", () => {
+    const r = roleProfile();
+    if (r && r.mode !== "reader") setMode(r.mode, false);
+    else openRoleDialog();
+  });
+}
+
 export function syncArrival() {
   const el = $("#arrival");
   if (!el) return;
   const s = state.sent;
   document.documentElement.dataset.sent = s ? "1" : "";
-  if (!s) { el.hidden = true; el.innerHTML = ""; return; }
+  // a memo read only from a link (?mode=reader, the site's case page): said, with a way to work on it (1 Dec 2026: with
+  // the bar's layout switch gone, this is how a reader leaves the reading column)
+  const r = roleProfile();
+  const reading = !s && state.mode === "reader" && !!(state.run && state.run.ledger) && !(r && r.planner);
+  if (!s && !reading) { el.hidden = true; el.innerHTML = ""; return; }
+  if (reading) {
+    const address = (state.site && state.site.address) || (((state.run.ledger || {}).inputs || {}).site || {}).address || state.run.run_id.split("/")[0];
+    el.innerHTML = `<div class="arrival-line"><p class="arrival-who"><b>${h(rev(state.run.run_id))} · ${h(address)}</b>, laid out to read. <span class="arrival-keep">Read only.</span></p>
+        <div class="arrival-actions">${workOnHtml()}<a class="btn btn-quiet btn-small" href="${h(location.pathname)}">Start your own</a></div></div>`;
+    el.hidden = false;
+    wireWorkOn(el);
+    return;
+  }
   const m = s.made, label = s.label;
   const own = !!(state.run && state.run.run_id !== s.runId);
   const sender = m.by ? `<b>${h(m.by)}</b> (${h(SENDER_WORD[m.by_role] || "someone")})` : h(SENDER_WORD[m.by_role] || "someone");
@@ -283,11 +313,13 @@ export function syncArrival() {
   else if (s.source === "file") lines.push(`<p class="arrival-quiet">Opened from the file: ${h(label)} exactly as recorded, whatever the rules say now.</p>`);
   if (s.context === "trimmed" && !own) lines.push(`<p class="arrival-quiet">The link leaves out the buildings, streets and trees around the lot, so the drawings show them plainly; the file carries them.</p>`);
   const back = replying() ? `<button type="button" class="btn btn-primary btn-small" data-send-back>Send back to ${h(m.by || "them")}…</button>` : "";
+  const work = state.mode === "reader" ? workOnHtml() : "";
   el.innerHTML = `<div class="arrival-line"><p class="arrival-who">${head} <span class="arrival-keep">${keep}</span></p>
-      <div class="arrival-actions">${back}<a class="btn btn-quiet btn-small" href="${h(location.pathname)}">Start your own</a></div></div>${lines.join("")}`;
+      <div class="arrival-actions">${back}${work}<a class="btn btn-quiet btn-small" href="${h(location.pathname)}">Start your own</a></div></div>${lines.join("")}`;
   el.hidden = false;
   const b = $("[data-send-back]", el);
   if (b) b.addEventListener("click", () => openIssuePanel());
+  wireWorkOn(el);
 }
 
 /* Copies, and says so on the button for a moment as well as in the status strip (the A/B test: "Copy a line for the

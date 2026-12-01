@@ -3,6 +3,7 @@
 
 import { $, $$, fmtNum, getPath, h, setPath } from "./core/util.js";
 import { state } from "./core/state.js";
+import { schedulesShown } from "./modes.js";
 import { appliesHere, districtOf, OPTION_FIELDS, optWord, SITE_FIELDS, TRI } from "./fields.js";
 import { syncRunButton } from "./runs.js";
 import { memoRefs } from "./memo/memo.js";
@@ -375,7 +376,8 @@ const TAB_KEY = "ffm.rail.tab";
 export function syncCards() {
   const siteCard = $("#step-site"), optCard = $("#step-option");
   if (!siteCard || !optCard) return;
-  const arch = state.mode === "architect";
+  // the schedules show in the architect's column, and in the manager's when its view is Every input (modes.js)
+  const arch = schedulesShown();
   let tab = "site";
   try { tab = localStorage.getItem(TAB_KEY) === "option" ? "option" : "site"; } catch (e) { /* storage off: the site first */ }
   siteCard.hidden = !arch || tab !== "site";

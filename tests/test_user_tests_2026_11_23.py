@@ -1169,7 +1169,8 @@ class TheFourFeatures(unittest.TestCase):
         self.assertNotIn("operator.figures", open_ids(evaluate(SITE, READY, AS_OF)))       # no operator in play
 
     def test_the_page_has_an_operator_layout_and_lane(self):
-        self.assertIn('data-mode="operator"', (self.UI / "index.html").read_text(encoding="utf-8"))
+        # since 1 Dec 2026 no switch in the bar: the operator is a role, laid out in the operator's mode
+        self.assertIn('mode: "operator"', (self.UI / "roles.js").read_text(encoding="utf-8"))
         self.assertIn("operator: {", (self.UI / "modes.js").read_text(encoding="utf-8"))
         self.assertIn('["Operator", "The operator"]', (self.UI / "memo" / "lanes.js").read_text(encoding="utf-8"))
         self.assertIn('"operator"', (self.UI / "server.py").read_text(encoding="utf-8").split("ROLES = ")[1].split("\n")[0])

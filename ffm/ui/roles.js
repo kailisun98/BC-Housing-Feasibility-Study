@@ -50,6 +50,15 @@ export const ROLES = {
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
     note: "Shared spaces start at rough sizes, and each household's cost is the building alone at a catalogue price, not a quote. How your group holds the land isn't covered yet; the memo tells you who to ask.",
   },
+  // the operator who will run the building (1 Dec 2026, Kai: a role of its own once the bar's layout switch went; until
+  // then an operator reached the desk only by switching the page to Operator). A memo sent "for the operator" opens here
+  // too (send.js); without one, the page offers the memos to open
+  operator: {
+    label: "Operator", who: "an operator", mode: "operator", built: true, hands_to: "manager",
+    line: "The operating figures to enter and sign, and what an operator checks on the plans",
+    steps: ["Open the memo you were sent, or a saved one", "Enter the rents, the running costs, the staffing and the subsidy", "Check the plans: lifts, the staffed desk, laundry, garbage, the accessible homes", "Sign the figures as yours", "Run again, then send it back to the development manager"],
+    depth: { site: "summary", zoning: "off", envelope: "off", program: "summary", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
+  },
 };
 
 /* A role with `plain` reads the six statuses in plain words (core/util.js PLAIN_STATUS_WORD, through `pill`): none

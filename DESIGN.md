@@ -945,6 +945,16 @@ the Revit buttons are gone; the memo alone sits in a 980px reading column at 14p
 Print. The status strip says which layout is on; the page title says who it is for; a link can carry
 `?mode=` and the choice is kept for the next visit. Nothing in the engine or the memo changes with the mode.
 
+**One control, the role (1 Dec 2026, after the flow critique's A/B test).** The pill is gone: the bar holds the
+wordmark, "I am a …" (the role), the rules date, the revision, Send, the name and the theme, one row of 52px at 1366
+and 110px on a phone. A role lays the page out (its `mode`); a memo sent to someone lays it out for them (a board member
+reads, an operator signs); `?mode=` in a link still does. Operator is a role of its own. A memo read only carries the
+arrival band, "Read only." with "Work on it as a developer" (the role's own layout) or "Work on it…" (who are you?).
+The manager's column has a view of its own over it, **Stops | Every input**, the same segmented control as Site |
+Option on a line of its own above it: Every input shows the Site and Option schedules, as the architect's column
+always does. With no memo open, the reader and the operator are offered the site's memos and "Open a file someone
+sent you".
+
 ### The brand
 - **Mark:** a timeline of five stages with the diamond on the second, where the first reliable answer
   now arrives (the research document's own device). Drawn in currentColor; `brand/mark.svg` carries a

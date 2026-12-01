@@ -1720,6 +1720,25 @@ hosting; a passcode note while the site is gated; a reply is R1a; the file holds
 - Not done: a link opens only on the published site once it is rebuilt and pushed; recipients need the passcode while
   the gate is on; there are no read receipts, by design.
 
+## One control in the bar (1 Dec 2026; the critique's P1, the A/B test's T3, Kai's choices)
+
+The Manager · Architect · Reader · Operator switch (`#mode-switch`, `placeModeThumb`, `.seg-mode` CSS) is gone; the role
+button is the bar's one control. Kai chose: Operator becomes a role; every role with inputs gets a schedules view.
+- `roles.js`: `operator` in ROLES (last; `nonprofit` stays first), mode "operator". `linkDecides` counts a `#send=` link.
+- `modes.js`: `setMode` titles the page by the role where the role is in its layout (`titleWho`); `railView`,
+  `setRailView`, `syncRailView`, `schedulesShown` (the architect's column, or the manager's on Every input; kept as
+  `ffm.rail.view`, `html[data-rail]`); `setMode` calls `syncArrival`. `schedule.js` `syncCards` and `route-stage.js`
+  `renderRoute` read `schedulesShown()`.
+- `index.html`: `#rail-view` (Stops | Every input) over `#guide`. `app.css`: `.rail-view` on its own line, manager only.
+- `send.js` `syncArrival`: a memo in the reader's layout with no sender (a `?mode=reader` link) gets "Read only." and
+  "Work on it as <role>" / "Work on it…" (`workOnHtml`, `wireWorkOn`); `presentRun` calls it.
+- `memo/memo.js`: `renderQuiet` and `renderNoMemo` serve the operator too ("No memo is open", the site's memos, Open a
+  file someone sent you); main.js says so. `tour.js`: the first stop is `#role-btn`, the last `#rail-view`.
+- Checked in the browser: developer (Stops ↔ Every input), a reader link → Work on it as a developer, the Operator role
+  from cold (opens R1 on the operating figures), the architect, the role dialog (seven roles), the walkthrough; the bar
+  52px at desktop, 110px on a phone (was 220–272). `tests/test_one_control.py`; 600 tests.
+- The home page's seventh door (Operator) and its role select are the home-page session's to add (home.html is theirs).
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

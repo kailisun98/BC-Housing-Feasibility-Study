@@ -15,8 +15,8 @@ const toTab = id => () => { selectTab(id, { scroll: false }); };
    run, then shows the other two readers. A step's `before` sets the page up for it (a mode, a guide stop, a tab) and
    `action: "run"` runs the rules when the reader presses Next; the mode the reader started in comes back at the end. */
 const TOUR = [
-  { target: ".mode", title: "For the manager, the architect, a reader or the operator", before: () => setMode("manager", false, false),
-    text: "One page, four layouts. Manager: three stops, then the memo. Architect: the site and the option as schedules beside the memo, every ledger layer open, Revit at hand. Reader: the memo alone, as on paper. Operator: the building's operating figures to enter and sign, then the memo. This walkthrough follows the manager; the last stop shows the other three." },
+  { target: "#role-btn", title: "Who you are lays the page out", before: () => setMode("manager", false, false),
+    text: "Say who you are here: a non-profit, a developer, an architect, a homeowner, a city planner, a cohousing planner or an operator. The page lays itself out for that person, in their words, and keeps the choice in this browser. This walkthrough follows a development manager; the last stop says how the others differ." },
   { target: "#guide", title: "Three stops", before: () => { guide.over = false; if (!state.run) { guide.step = 1; renderGuide(); } },
     text: "The left column is the route: the site, the option, the run. Each row shows its decision once made, and a click brings its card back. Nothing else lives here." },
   { target: "#stage-card", fallback: "#memo", title: "01 The site", before: () => { if (state.run) { guide.step = 1; guide.over = true; } else guide.step = 1; renderGuide(); },
@@ -28,12 +28,12 @@ const TOUR = [
     text: "Land, equity and other grants are the three figures only the manager knows; everything else the money counts with is a dated, cited assumption. Then one button runs the rules. A run made here is a draft until it is marked issued. Here the walkthrough opens the demo case's own memo instead, R1, as Council approved it, so it makes no draft." },
   { target: ".answers", fallback: "#memo", title: "The four answers", before: () => { if (guide.over) backToMemo(); selectTab("answers", { scroll: false }); },
     text: "Is it allowed? Does it fit the funders? What is still unsure, and who resolves it? Does the money work? Every finding prints the numbers it used and links the clause it came from; the third answer names a person for each open item. Once a memo is in, the route folds to the left edge so the memo has the width." },
-  { target: "#memo-actions", fallback: "#step-export", title: "Download PDF, and issue it",
-    text: "Download PDF is the memo for the board, laid out for paper. First Read sends nothing: email the PDF or the link. Issue to the architect, in the top bar beside the revision, then records it: a draft takes the site's next revision number, with your name and a note; the architect's layout on this machine shows it, and they issue it back when the plans are drawn." },
+  { target: "#memo-actions", fallback: "#step-export", title: "Download PDF, and send it",
+    text: "Download PDF is the memo for the board, laid out for paper. Send R1, in the top bar beside the revision, makes an unlisted link and a file of the memo for your own email: whoever opens it sees R1 as you sent it, laid out for them, and can send it back. On this machine a draft takes the site's next revision number as it goes." },
   { target: "#memo-tabs", fallback: "#memo", title: "The memo, one part at a time",
     text: "Answers, Drawings and areas, Clauses, Ledger, Inputs and sources: each part is a tab under a strip that stays in reach as you scroll, and the comparison is a tab of its own while two memos are compared. The arrow keys move between them, and the link names the tab, so it can be sent." },
-  { target: ".mode", title: "The architect, the reader and the operator",
-    text: "Switch to Architect and the left column holds the Site and Option schedules, one row per input, each citing the rules that read it; every ledger layer opens, Edit blocks appears on the plans, and Build it in Revit leads. Switch to Reader and the memo stands alone in a reading column. Switch to Operator and the memo opens on the operating figures to enter and sign; the manager can mark a memo issued to the operator. That is the whole page." },
+  { target: "#rail-view", fallback: "#role-btn", title: "Every input, and the other roles", before: () => showInputs(true, false),
+    text: "Every input, over the stops, shows the site and the option as schedules, one row per input, each citing the rules that read it. An architect opens on them, with every ledger layer open, the block editor on the plans and Build it in Revit. A board member opens a memo sent to them on its own, read only; an operator opens on the operating figures to enter and sign. Change who you are in the top bar. That is the whole page." },
 ];
 
 /* The operator's walkthrough (25 Nov 2026, the third panel: the operator had none): the desk, the signature, the

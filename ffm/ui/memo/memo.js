@@ -54,7 +54,8 @@ whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
 export function renderQuiet() {
   if (state.run) return;  // a run is on screen: leave it
   if (state.mode === "manager") { renderStage(); return; }   // the manager's pane answers each stop as it is taken
-  if (state.mode === "reader") { renderNoMemo(); return; }
+  // the reader and the operator work on a memo someone made: with none open, the page offers the ones there are
+  if (state.mode === "reader" || state.mode === "operator") { renderNoMemo(); return; }
   const site = state.site || {}, opt = state.option || {};
   const n = state.rules.length;
   placeRunTools(false);
@@ -92,9 +93,11 @@ export function renderNoMemo() {
     memo.innerHTML = `<div class="card memo-head no-memo"><h1>Opening the memo…</h1><p class="quiet">${h(asked.split("/")[0].replace(/-/g, " "))}, ${h(asked.split("/")[1] || "")}</p></div>`;
     return;
   }
+  // since 1 Dec 2026 a memo arrives as a link or a file (send.js), and no switch in the bar makes one: who you are does
+  const op = state.mode === "operator";
   memo.innerHTML = `<div class="card memo-head no-memo">
       <h1>No memo is open</h1>
-      <p class="quiet">A memo opens here from the link the development manager or the architect sends you (it ends in <code>?run=…</code>); a PDF they attach is the same memo on paper. To make one, switch to Manager in the top bar.</p>
+      <p class="quiet">${op ? "The operating figures open with a memo: the one the development manager sent you, from their link, or from its file with" : "A memo someone sends you opens here from their link, or from its file with"} <button type="button" class="linkish" data-open-package>Open a file someone sent you</button>. A PDF they attach is the same memo on paper. To make a memo yourself, say who you are in the top bar.</p>
       ${runs.length ? `<p class="stage-memos"><span class="cont">Or open one of ${h(String((state.site && state.site.address) || "this site's").split(",")[0])}'s memos:</span> ${runs.map(r => `<button type="button" class="linkish" data-open-run="${h(r.run_id)}">${h(runName(r))}</button>`).join(`<span class="cont"> · </span>`)}</p>` : ""}
     </div>`;
   $$("[data-open-run]", memo).forEach(b => b.addEventListener("click", () => openRun(b.dataset.openRun).catch(e => toast(e.message, true))));

@@ -32,7 +32,7 @@ import { tok } from "./figures/common.js";
 import {
   DERIVES, fallsShort, guideAdjoin, guideLookup, guideReadSite, guideTestDistrict, guideSuggest, guideUseSite, onlyCarriedEdits, suggestionName, suggestionWord, useSuggestion
 } from "./guide.js";
-import { showInputs } from "./modes.js";
+import { schedulesShown, showInputs } from "./modes.js";
 import { applyCohousing, cohousingBlock, wireCohousing } from "./cohousing.js";
 
 /* A parcel's shape in a manager's words, without the classifier's figures. */
@@ -233,7 +233,8 @@ function optionPending() {
 export function renderRoute() {
   const el = $("#guide");
   if (!el) return;
-  if (state.mode !== "manager") { el.hidden = true; return; }
+  // the route is the manager's column, unless its view is Every input (the schedules, modes.js)
+  if (state.mode !== "manager" || schedulesShown()) { el.hidden = true; return; }
   el.hidden = false;
   const p = progress();
   const cur = stageShown() ? (guide.step || 1) : 0;

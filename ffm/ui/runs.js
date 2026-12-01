@@ -373,6 +373,7 @@ export async function presentRun(run, { selfCompared = false, quiet = false } = 
   syncUrl();
   setStep(3);
   closeExportPanel();
+  syncArrival();   // a memo read only says so, with a way to work on it (send.js)
   // the folder is the architect's to know; the manager and the reader are told the revision and its date
   if (quiet) return;
   const where = state.mode === "architect" ? ` · ${run.in_browser ? "kept in this browser tab" : `outputs/${run.run_id}/`}` : "";

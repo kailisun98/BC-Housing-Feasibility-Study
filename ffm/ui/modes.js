@@ -11,6 +11,8 @@ import { renderGuide } from "./route-stage.js";
 import { closeIssuePanel, issueButtonLabel, pollIssues } from "./issue.js";
 import { loaded } from "./core/lazy.js";
 import { architectMoneyOpen } from "./memo/answers.js";
+import { ROLES } from "./roles.js";
+import { syncArrival } from "./send.js";
 
 /* The step bar: the current step is the one the reader is working in (aria-current); a step is done when its work is
    done (a site and an option chosen, a memo on screen), not when the page has scrolled past it. */
@@ -74,40 +76,68 @@ export function showInputs(show, remember = true) {
   if (remember) { try { localStorage.setItem(RAIL_KEY, show ? "0" : "1"); } catch (e) { /* storage off: the choice lasts this visit */ } }
 }
 
-/* Who is reading. The three flows in docs/user-flows.md each lay the same page out differently; the switch in the
-   top bar picks one, ?mode= in a link from the site picks it for a visitor, and the choice is kept for the next visit.
-     manager   the route of three stops on the left, one card at a time on the stage, then the memo with Download PDF
+/* The layout the page is in. The four flows in docs/user-flows.md each lay the same page out differently. Since 1 Dec
+   2026 no switch in the bar picks one: a role does (roles.js, each role's `mode`), a memo sent to someone does (send.js:
+   a board member reads, an operator signs), and ?mode= in a link does; the last one used is kept for the next visit.
+     manager   the route of three stops on the left (or every input, the rail's view), one card at a time on the
+               stage, then the memo with Download PDF
      architect the Site and Option schedules on the left; every ledger layer open; Build it in Revit leads
      reader    no inputs, no run controls: the memo alone in a reading column, Download PDF and Print
+     operator  the operating figures to enter and sign, what an operator checks on the plans, then the memo
    The engine and the memo are the same in every mode; only what is shown first changes (app.css does the rest). */
 const MODE_KEY = "ffm.mode";
 
 export const MODES = {
   manager: { who: "the development manager", line: "three stops, the site, the option and the run, then the memo with Download PDF for the board." },
   architect: { who: "the architect", line: "the Site and Option schedules beside the memo, every ledger layer open but the money's (Show the pro-forma on answer 4 opens it), two runs compared, the block editor on FIG 03, and the massing to Revit." },
-  reader: { who: "a reader", line: "the memo alone, as on paper, with Download PDF and Print. Switch to Manager or Architect to change anything." },
+  reader: { who: "a reader", line: "the memo alone, as on paper, with Download PDF and Print. Work on it, above the memo, to change anything." },
   operator: { who: "the operator", line: "the operating figures to enter and sign, what an operator checks on the plans, then the memo; Run again carries the figures in." },
 };
 
-/* The switch's paper thumb slides under the pressed reader; it is measured, so it follows the fonts and the window. */
-export function placeModeThumb() {
-  const sw = $("#mode-switch"), thumb = $(".seg-thumb", sw), on = $('button[aria-pressed="true"]', sw);
-  if (!thumb || !on) return;
-  thumb.style.width = `${on.offsetWidth}px`;
-  thumb.style.transform = `translateX(${on.offsetLeft}px)`;
-  sw.classList.add("placed");
+/* The left column's view where it is the manager's route: the three stops, or every input as the Site and Option
+   schedules (1 Dec 2026, Kai: schedules for every role that has inputs, not only the architect's). The architect's
+   column is always the schedules. Kept per browser. */
+const RAIL_SHOWS_KEY = "ffm.rail.view";
+
+export function railView() {
+  try { return localStorage.getItem(RAIL_SHOWS_KEY) === "inputs" ? "inputs" : "stops"; } catch (e) { return state.railView === "inputs" ? "inputs" : "stops"; }
+}
+
+/* Whether the left column shows the schedules: the architect's always, the manager's when its view says so. */
+export const schedulesShown = () => state.mode === "architect" || (state.mode === "manager" && railView() === "inputs");
+
+export function setRailView(view, announce = true) {
+  view = view === "inputs" ? "inputs" : "stops";
+  state.railView = view;
+  try { localStorage.setItem(RAIL_SHOWS_KEY, view); } catch (e) { /* the choice lasts this visit */ }
+  syncRailView();
+  syncCards();
+  renderGuide();
+  if (announce) setStatus(view === "inputs" ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Stops brings the route back." : "The three stops: the site, the option, the run.", "info");
+}
+
+export function syncRailView() {
+  const view = railView();
+  document.documentElement.dataset.rail = state.mode === "manager" ? view : "";
+  $$("#rail-view .segbtn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+  const label = $(".rail-label");
+  if (label) label.textContent = state.mode === "manager" && view === "stops" ? "Stops" : "Inputs";
+}
+
+/* The page's title says who it is laid out for: the role's own words where the role is in its layout, else the
+   layout's (a developer reading a memo sent to them is laid out for a reader). */
+function titleWho(mode) {
+  const r = state.role && ROLES[state.role];
+  return r && r.mode === mode ? r.who : MODES[mode].who;
 }
 
 export function setMode(mode, remember = true, announce = true) {
   if (!MODES[mode]) mode = "manager";
   state.mode = mode;
   document.documentElement.dataset.mode = mode;
-  $$("#mode-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
-  placeModeThumb();
-  document.title = `First Read · for ${MODES[mode].who}`;
+  document.title = `First Read · for ${titleWho(mode)}`;
   guide.over = false;
-  const railWord = mode === "manager" ? "Stops" : "Inputs";
-  $(".rail-label").textContent = railWord;
+  syncRailView();
   if (mode === "reader" || mode === "operator") {
     showInputs(false, false);
     closeExportPanel();
@@ -135,7 +165,8 @@ export function setMode(mode, remember = true, announce = true) {
     const q = new URLSearchParams(location.search);
     if (q.has("mode") && q.get("mode") !== mode) { q.set("mode", mode); history.replaceState(history.state, "", `${location.pathname}?${q.toString().replace(/%2F/g, "/")}`); }
   } catch (e) { /* a page without history (a file): the link keeps its own */ }
-  if (announce) { setStatus(`Laid out for ${MODES[mode].who}: ${MODES[mode].line}`, "info"); pollIssues(); }
+  syncArrival();   // a memo read only offers to be worked on, in the layout of the role (send.js)
+  if (announce) { setStatus(`Laid out for ${titleWho(mode)}: ${MODES[mode].line}`, "info"); pollIssues(); }
 }
 
 /* What a mode does to the memo on screen: the architect reads every ledger layer open, the others start closed.

@@ -90,7 +90,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }
 /* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
    where they need about 1,662 px) */
-@media (max-width: 1719.98px) { .wordmark em, #mode-key { display: none; } }
+@media (max-width: 1719.98px) { .wordmark em { display: none; } }
 .topbar-controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 .topbar .eyebrow { color: var(--on-chrome-muted); }
 .asof { display: flex; align-items: center; gap: 8px; }
@@ -99,19 +99,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* the one loud button: Run the rules, in the signal blue */
 .topbar .btn-primary { background: var(--b-signal-deep); color: #fff; border-radius: 999px; padding: 6px 16px; }
 .topbar .btn-primary:hover:not([disabled]) { background: var(--b-signal); color: #fff; box-shadow: 0 2px 10px rgba(60, 140, 220, .35); }
-/* who is reading: a key and a three-way pill in the top bar; the pressed segment is paper */
-.mode { display: flex; align-items: center; gap: 8px; }
-.mode .eyebrow { margin: 0; }
-.seg-mode { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid var(--chrome-line); }
-/* the pressed segment is one paper thumb that slides to the chosen reader (app.js places it); the buttons sit over it */
-.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px; background: var(--b-paper); transition: transform .22s cubic-bezier(.16, 1, .3, 1), width .22s cubic-bezier(.16, 1, .3, 1); }
-.seg-mode button { position: relative; z-index: 1; border: 0; border-radius: 999px; background: transparent; color: var(--on-chrome-muted); font: 500 12.5px/1 var(--sans); padding: 6px 12px; min-height: 26px; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
-.seg-mode button:hover { color: var(--on-chrome); background: rgba(255, 255, 255, .08); }
-.seg-mode button[aria-pressed="true"] { color: var(--b-ink); background: transparent; }
-/* before the thumb is placed, and wherever script is off, the pressed button keeps its own paper */
-.seg-mode:not(.placed) button[aria-pressed="true"] { background: var(--b-paper); }
-@media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
-.seg-mode button:focus-visible { outline: 2px solid var(--b-signal-night); outline-offset: 1px; }
 /* the memo's rules revision: a key, then R1, R2… in a small ruled box, the way a title block numbers revisions */
 .stamp { display: flex; align-items: center; gap: 6px; }
 .stamp .eyebrow { margin: 0; }
@@ -214,7 +201,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .bars { position: static; }
   .inputs-body { grid-template-columns: 1fr; }
   .topbar { padding: 8px 12px; }
-  .wordmark em, .mode .eyebrow { display: none; }
+  .wordmark em { display: none; }
   .input-card, .memo-pane, .memo .card, .export { scroll-margin-top: 8px; }
   /* the title block wraps two cells to a row, without a rule running into the empty space */
   .memo-meta > div { border-right: 0; margin-right: 0; padding-right: 12px; flex-basis: 45%; }
@@ -924,7 +911,7 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 
 /* ------------------------------------------------------------------ touch: 44px targets on a coarse pointer */
 @media (pointer: coarse) {
-  .btn, .tri button, .segbtn, .rail-toggle, .seg-mode button { min-height: 44px; }
+  .btn, .tri button, .segbtn, .rail-toggle { min-height: 44px; }
   .field input[type="text"], .field input[type="number"], .field select, .tool select, .asof input[type="date"] { min-height: 44px; }
   .tree-row { grid-template-columns: 40px 1fr 64px 84px 44px; }
   .tree-row input, .tree-row select, .tree-row .x { min-height: 44px; }
@@ -1518,7 +1505,12 @@ button.fig4-v:hover::after { background: var(--ink); }
 
 /* the architect's left column: two schedules under two tabs, one row per input */
 .rail-tabs { align-self: flex-start; }
-[data-mode="manager"] #rail-tabs, [data-mode="reader"] #rail-tabs { display: none; }
+[data-mode="manager"]:not([data-rail="inputs"]) #rail-tabs, [data-mode="reader"] #rail-tabs { display: none; }
+/* the manager's column: Stops | Every input over it (1 Dec 2026); the architect's is always the schedules, and the
+   reader and the operator have no column */
+.rail-view { display: none; }
+/* a line of its own, so it never reads as two more tabs beside Site | Option */
+[data-mode="manager"] .rail-view { display: flex; width: max-content; margin: 0 0 12px; }
 .file-pick { flex-direction: row; align-items: center; gap: 8px; }
 .file-pick label { flex: 0 0 auto; }
 .file-pick select { flex: 1 1 auto; min-width: 0; }
@@ -1665,7 +1657,7 @@ button.fig4-v:hover::after { background: var(--ink); }
 .clauses .na-list li { break-inside: avoid; margin: 0 0 4px; }
 .clauses .na-list .rule-id { display: inline; margin-left: 4px; }
 /* the first layout is placed, not animated (main.js adds .settled once init has opened what the link asks for) */
-html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
+html:not(.settled) .panes { transition: none; }
 /* a link on a status wash takes the card's ink, underlined in the signal colour (4.17:1 as plain blue on the fail wash) */
 .answer[data-verdict] a:not(.btn) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 2px; }
 @media (max-width: 760px) {

@@ -535,3 +535,64 @@ class TheGroundTheStreetsAndAnEnvelopeOfOnesOwn(AnAreaLotByLot):
         self.assertEqual(cut[0]["elevation_m"], 45.0)
         self.assertLessEqual(len(cut[0]["points"]), 11)
         self.assertEqual(self.area.clip_contours([{"elevation": None, "geom": rec["geom"]}], 49.2536, -123.0837, 100), [])
+
+
+class AfterTheArchitectsRun(unittest.TestCase):
+    """What three role-played architects found on 1 Dec 2026, held."""
+
+    def test_a_tested_run_does_not_say_the_lot_is_zoned_the_tested_district(self):
+        led = engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES)
+        rm1 = next(r for r in led["results"] if r["rule_id"] == "cov.rm1.outright_fsr")
+        self.assertIn("tested in place of the zoning in force (RM-1)", rm1["finding"])
+        self.assertNotIn("this site is zoned RM-4", rm1["finding"])
+        plain = next(r for r in engine.evaluate(SITE, OPTION, ON, RULES)["results"] if r["rule_id"] == "cov.rm4.outright_fsr")
+        self.assertIn("this site is zoned RM-1", plain["finding"])
+
+    def test_the_table_marks_a_figure_cited_at_second_hand_and_says_where_yards_are_missing(self):
+        led = engine.evaluate(SITE, OPTION, ON, RULES)
+        g = package.guidelines(led)
+        fsr = next(r for r in g["rows"] if r["figure"] == "Floor space ratio")
+        self.assertTrue(fsr["to_confirm"])                     # RM-1's figure is the referral report's, with a verify note
+        self.assertTrue(fsr["verify"])
+        yards = next(r for r in g["rows"] if r["figure"] == "Yards")
+        self.assertEqual((yards["status"], yards["rule_id"]), ("uncertain", "coverage.yards"))
+        self.assertIn("front 3.7 m", yards["proposed"])
+        self.assertIn("Council approved a rezoning", g["note"])
+        # the run's own open item keeps to rules marked unverified, as decided on 16 Nov 2026
+        self.assertNotIn("coverage.schedule_unverified", [u["rule_id"] for u in led["summary"]["answers"]["unsure"]])
+        # a district with a yard rule gets no such row
+        rows = package.guidelines(engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES))["rows"]
+        self.assertFalse([r for r in rows if r["figure"] == "Yards"])
+
+    def test_fire_distances_read_the_corners_street_and_a_lane_the_lookup_found(self):
+        from ffm import fire
+        led = engine.evaluate(SITE, OPTION, ON, RULES)
+        m = massing.build(SITE, OPTION, led)
+        base = {x["face"]: x for x in fire.read(SITE, m)["faces"]}
+        self.assertEqual(base["front"]["basis"], "said")
+        cross = dict(SITE, osm={**SITE["osm"], "frame": {**SITE["osm"]["frame"], "snapped_m": {"x": 0, "y": 0, "cross_street": {"name": "Windsor St", "side": "left"}}}},
+                     suggested={"context.lane_behind": {"value": True, "also": {"context.lane_to_centre_line_m": 3.1}}})
+        f = {x["face"]: x for x in fire.read(cross, m)["faces"]}
+        self.assertEqual((f["left"]["runs_along"], f["left"]["basis"], f["left"]["said"]), ("street", "on file", False))
+        # the site records a 6 m lane: half its width is the centre line, before the lookup's own measure
+        self.assertEqual((f["rear"]["runs_along"], f["rear"]["basis"], f["rear"]["beyond_m"]), ("lane", "on file", 3.0))
+        self.assertIn("confirm", f["left"]["note"])
+        self.assertEqual(f["right"]["basis"], "assumed")
+        # a recorded street width is half to the centre line, and then nothing is a placeholder for the street
+        wide = dict(cross, context={**(SITE.get("context") or {}), "street": {"name": "E 19th Ave", "width_m": 20}})
+        r = fire.read(wide, m)
+        self.assertEqual(next(x for x in r["faces"] if x["face"] == "front")["beyond_m"], 10.0)
+        self.assertFalse([p for p in r["placeholders"] if "street" in p])
+        self.assertIn("never more than the distance at right angles", r["definition"]["measured"])
+
+    def test_a_tested_districts_limit_is_not_labelled_outright(self):
+        s = dict(SITE, tested_district="RM-4")
+        m = massing.build(s, OPTION, engine.evaluate(s, OPTION, ON, RULES))
+        label = next(x["label"] for x in m["masses"] if x["name"] == "outright")
+        self.assertTrue(label.startswith("RM-4, tested, not in force"))
+        plain = massing.build(SITE, OPTION, engine.evaluate(SITE, OPTION, ON, RULES))
+        self.assertTrue(next(x["label"] for x in plain["masses"] if x["name"] == "outright").startswith("Outright:"))
+
+    def test_a_road_is_found_by_its_name_however_its_suffix_is_written(self):
+        from ffm.osm import norm_name
+        self.assertEqual(norm_name("Windsor St"), norm_name("Windsor Street"))

@@ -60,7 +60,9 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
             continue
         if not rule.applies_to_site(site):
             results.append({**base, "status": NA,
-                            "finding": f"Written for {rule.written_for()}; this site is zoned {district or 'unknown'}.",
+                            # a district tested in place of the zoning in force is not what the lot "is zoned" (1 Dec 2026)
+                            "finding": (f"Written for {rule.written_for()}; this run reads {district}, tested in place of the zoning in force ({in_force_district_of(site) or 'not found'})."
+                                        if (tested_district(site) and rule.layer == "A") else f"Written for {rule.written_for()}; this site is zoned {district or 'unknown'}."),
                             "values": {"district": district}, "action": "", "elsewhere": "district"})
             continue
         fn = CHECKS.get(rule.check)
@@ -163,6 +165,16 @@ def operator_items(option: dict, kind: str, staffed: dict) -> list[dict]:
                     "finding": "Supportive, transitional and shelter housing runs on staffing this screen never assumes; none is entered, so the subsidy it needs is not known.",
                     "action": to + "give the staffing model (who is on site, by shift) and its yearly cost."})
     return out
+
+
+def source_unverified(source: dict | None) -> bool:
+    """A rule version whose figures were not read from the document itself: marked `verified: false`, or carrying a
+    `verify` note with no `verified: true` beside it (1 Dec 2026: RM-1's figures, cited from a referral report with
+    "confirm against the schedule", carried no flag). The district guidelines table marks these "to confirm"
+    (package.guidelines); the run's open item `coverage.schedule_unverified` keeps to `verified: false` alone, as
+    decided on 16 Nov 2026."""
+    s = source or {}
+    return s.get("verified") is False or (bool(s.get("verify")) and s.get("verified") is not True)
 
 
 def counts_outright(r: dict) -> bool:

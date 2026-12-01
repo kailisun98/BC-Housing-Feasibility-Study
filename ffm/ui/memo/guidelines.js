@@ -20,7 +20,7 @@ function fireHtml(f) {
   if (!f || !(f.faces || []).length) return "";
   const rows = f.faces.map(x => `<tr>
       <th scope="row">${h(cap(x.face))} face <span class="gl-kind">${h(String(x.length_m))} m long</span></th>
-      <td>${h(x.runs_along === "neighbour" ? "a neighbouring lot" : x.runs_along === "lane" ? "the lane" : "a street")}${x.said ? "" : ` <span class="gl-unverified">assumed</span>`}</td>
+      <td>${h(x.runs_along === "neighbour" ? "a neighbouring lot" : x.runs_along === "lane" ? "the lane" : "a street")}${x.said ? "" : ` <span class="gl-unverified">${x.basis === "on file" ? "from the streets on file" : "assumed"}</span>`}</td>
       <td class="num">${h(String(x.to_lot_line_m))} m</td>
       <td class="num"><b>${h(String(x.limiting_distance_m))} m</b> <span class="gl-kind">to ${h(x.measured_to)}</span></td>
     </tr>`).join("");
@@ -32,7 +32,7 @@ function fireHtml(f) {
       <tbody>${rows}</tbody>
     </table></div>
     <p class="gl-open">${pill(f.openings.status)} <b>${h(f.openings.title)}.</b> ${h(f.openings.finding)} <span class="gl-who">${h(f.openings.action)}</span></p>
-    <p class="quiet">Limiting distance: ${h(d.words || "")}. ${h(d.source || "")}${d.verified === false ? ` <span class="gl-unverified">typed from recollection, to confirm</span>` : ""}.${(f.placeholders || []).length ? ` Placeholders: ${h(f.placeholders.join("; "))}.` : ""}</p>
+    <p class="quiet">Limiting distance: ${h(d.words || "")}; ${h(d.measured || "")}. ${h(d.source || "")}${d.verified === false ? ` <span class="gl-unverified">typed from recollection, to confirm</span>` : ""}.${(f.placeholders || []).length ? ` Placeholders: ${h(f.placeholders.join("; "))}.` : ""}</p>
   </details>`;
 }
 
@@ -53,13 +53,14 @@ export function guidelinesHtml(run) {
   const rows = g.rows.map(r => {
     const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
     const doc = r.url ? `<a href="${h(r.url)}" target="_blank" rel="noopener">${h(r.ref || "source")}</a>` : h(r.ref || "");
-    const clause = r.clause ? h(String(r.clause).split(/[:;]/)[0].trim()) : `<i class="muted">no clause recorded</i>`;
+    // the whole clause (1 Dec 2026: cut at its first colon, a draft by-law's "draft" and a second clause's figure were lost)
+    const clause = r.clause ? h(String(r.clause)) : r.rule_id === "coverage.yards" ? h(r.finding) : `<i class="muted">no clause recorded</i>`;
     return `<tr>
       <th scope="row">${h(r.figure || "")}</th>
       <td class="num">${limit}</td>
       <td class="num">${figure(r.proposed, r.unit)}</td>
       <td>${pill(r.status)}</td>
-      <td class="gl-clause">${clause} <span class="gl-ref">${doc}</span>${r.verified === false ? ` <span class="gl-unverified">unverified</span>` : ""}</td>
+      <td class="gl-clause">${clause} <span class="gl-ref">${doc}</span>${r.verified === false ? ` <span class="gl-unverified">unverified</span>` : r.to_confirm ? ` <span class="gl-unverified" title="${h(r.verify || "")}">cited at second hand, to confirm</span>` : ""}</td>
     </tr>`;
   }).join("");
   return `<section class="card guidelines" id="guidelines" aria-labelledby="guidelines-h">

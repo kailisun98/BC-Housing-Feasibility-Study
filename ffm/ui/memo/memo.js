@@ -181,6 +181,9 @@ export function renderMemo(run) {
   // a reader in plain words (a homeowner, roles.js): the memo opens on a few sentences and who to ask, and the funders
   // and the money, which this reader did not ask for, stay in the ledger (memo/plain.js)
   const plain = document.documentElement.dataset.plain === "1";
+  // the architect reads the district's limits in one table before anything else (1 Dec 2026, an architect's run: the
+  // table the role promises sat on the third tab, behind the funders); the other layouts keep it at the head of Clauses
+  const archFirst = state.mode === "architect";
   const desk = operatorDesk(run);
   const areas = areaScheduleHtml(run);
   parts.push(`<div class="memo-tabs" id="memo-tabs" role="tablist" aria-label="The memo's parts" hidden></div>`);
@@ -188,13 +191,13 @@ export function renderMemo(run) {
     ${desk ? `<section class="memo-panel" id="panel-operating" data-tab="operating">${desk}</section>` : ""}
     <section class="memo-panel" id="panel-answers" data-tab="answers">
       ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
-        : `<div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`}
+        : `${archFirst ? guidelinesHtml(run) : ""}<div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`}
       ${cohousingCardHtml(run)}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
     </section>
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
     <section class="memo-panel" id="panel-drawings" data-tab="drawings">${figures}${areas ? `<div class="memo-areas">${areas}</div>` : ""}</section>
-    <section class="memo-panel" id="panel-clauses" data-tab="clauses">${guidelinesHtml(run)}<div class="memo-clauses">${renderClauses(res, L, changed, run)}</div></section>
+    <section class="memo-panel" id="panel-clauses" data-tab="clauses">${archFirst ? "" : guidelinesHtml(run)}<div class="memo-clauses">${renderClauses(res, L, changed, run)}</div></section>
     <section class="memo-panel" id="panel-ledger" data-tab="ledger">${rest[0]}</section>
     <section class="memo-panel" id="panel-inputs" data-tab="inputs"><div class="inputs-grid">${rest.slice(1).join("\n")}</div></section>
   </div>`);

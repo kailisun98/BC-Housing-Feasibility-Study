@@ -31,6 +31,7 @@ DEFINITION = {
              "thoroughfare, or to an imaginary line between two buildings on the same property, measured at right angles to the face",
     "source": "British Columbia Building Code, Division A, 1.4.1.2 (defined terms); the Vancouver Building By-law carries the same term",
     "verified": False,
+    "measured": "here, the shortest distance from the face to that line, which is never more than the distance at right angles to the face",
     "verify": "Typed from recollection: confirm the wording and the article against the Vancouver Building By-law in force.",
 }
 
@@ -45,17 +46,28 @@ def _seg_dist(a, b, c, d) -> float:
     return min(pt_seg(a, c, d), pt_seg(b, c, d), pt_seg(c, a, b), pt_seg(d, a, b))
 
 
-def _runs_along(side: str, massing: dict, site: dict) -> tuple[str, bool]:
-    """What runs along the lot line on a side of the lot as fronted, and whether a person said so (else it is assumed)."""
+def _runs_along(side: str, massing: dict, site: dict) -> tuple[str, str]:
+    """What runs along the lot line on a side of the lot as fronted, and on what basis: "said" (a person set the lot's
+    edges or answered the lane question), "on file" (the streets the lookup found: a corner's other street, a lane
+    behind; 1 Dec 2026, an architect's corner lot read its flanking street as a party wall) or "assumed" (nothing
+    says, so a neighbouring lot, the cautious reading)."""
     sides = (massing.get("lot") or {}).get("sides") or {}
     if sides.get(side):
-        return sides[side], True
+        return sides[side], "said"
     if side == "front":
-        return "street", True
+        return "street", "said"
+    turned = bool(site.get("front_face"))        # the sides below are as the lookup found them, before any turn
     if side == "rear":
         lane = lane_behind_of(site)
-        return ("lane", True) if lane else ("neighbour", lane is False)
-    return "neighbour", False
+        if lane is not None:
+            return ("lane" if lane else "neighbour"), "said"
+        if not turned and ((site.get("suggested") or {}).get("context.lane_behind") or {}).get("value") is True:
+            return "lane", "on file"
+        return "neighbour", "assumed"
+    cross = ((((site.get("osm") or {}).get("frame") or {}).get("snapped_m") or {}).get("cross_street") or {})
+    if not turned and cross.get("side") == side and cross.get("name"):
+        return "street", "on file"
+    return "neighbour", "assumed"
 
 
 def read(site: dict, massing: dict | None) -> dict[str, Any] | None:
@@ -69,8 +81,12 @@ def read(site: dict, massing: dict | None) -> dict[str, Any] | None:
     lot = _ccw(lot)
     fp = _ccw([tuple(map(float, p)) for p in mass["footprint"]])
     ctx = site.get("context") or {}
-    lane_cl = ctx.get("lane_to_centre_line_m") if isinstance(ctx.get("lane_to_centre_line_m"), (int, float)) else None
-    street_cl = ctx.get("street_to_centre_line_m") if isinstance(ctx.get("street_to_centre_line_m"), (int, float)) else None
+    num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None      # noqa: E731
+    # the centre line: the distance where it is recorded, else half a recorded width, else the lookup's own measure
+    also = (((site.get("suggested") or {}).get("context.lane_behind") or {}).get("also") or {})
+    lane_w, street_w = num((ctx.get("lane") or {}).get("width_m")), num((ctx.get("street") or {}).get("width_m"))
+    lane_cl = num(ctx.get("lane_to_centre_line_m")) or (lane_w / 2 if lane_w else None) or num(also.get("context.lane_to_centre_line_m"))
+    street_cl = num(ctx.get("street_to_centre_line_m")) or (street_w / 2 if street_w else None)
     placeholders: list[str] = []
     faces: list[dict] = []
     for i in range(len(fp)):
@@ -93,7 +109,8 @@ def read(site: dict, massing: dict | None) -> dict[str, Any] | None:
         if best is None:
             continue
         to_line, side = best
-        along, said = _runs_along(side, massing, site)
+        along, basis = _runs_along(side, massing, site)
+        said = basis == "said"
         beyond = None
         if along == "lane":
             beyond = lane_cl if lane_cl is not None else LANE_TO_CENTRE_LINE_M
@@ -105,11 +122,12 @@ def read(site: dict, massing: dict | None) -> dict[str, Any] | None:
                 placeholders.append(f"a street's centre line is taken {STREET_TO_CENTRE_LINE_M} m past the lot line (half a 20.1 m right-of-way): no width is recorded for this one")
         limiting = to_line + (beyond or 0.0)
         faces.append({
-            "face": side_of(a, b), "length_m": round(length, 1), "faces": side, "runs_along": along, "said": said,
+            "face": side_of(a, b), "length_m": round(length, 1), "faces": side, "runs_along": along, "said": said, "basis": basis,
             "to_lot_line_m": round(to_line, 2), "beyond_m": round(beyond, 2) if beyond is not None else None,
             "limiting_distance_m": round(limiting, 2),
             "measured_to": "the lot line" if along == "neighbour" else f"the centre line of the {along}",
-            "note": None if said else "what runs along this lot line is assumed: a neighbouring lot. Set the lot's edges in the Site schedule if it is a street or the lane.",
+            "note": (None if said else f"the {along} along this lot line is from the streets the lookup found; confirm it in the Site schedule's lot edges." if basis == "on file"
+                     else "what runs along this lot line is assumed: a neighbouring lot. Set the lot's edges in the Site schedule if it is a street or the lane."),
         })
     if not faces:
         return None

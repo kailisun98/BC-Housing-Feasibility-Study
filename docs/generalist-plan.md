@@ -8,21 +8,24 @@ engine.
 Dates this plan works to: user tests at Urban Arts Architecture on 4 Dec 2026, final review on 10 Dec 2026. Most of
 the plan lands after the course.
 
-## 0. Where it stands (29 Nov 2026, evening)
+## 0. Where it stands (1 Dec 2026)
 
-Kai chose "First Read" as the name of the whole tool, and asked for WP0, 1, 2, 3, 4, 6 and 9 first.
+"First Read" is the name of the whole tool; its subtitle is "the first read on what can be designed here", and the
+non-profit funding memo is its first worked case. Everything below is committed and published behind a passcode.
+`CLAUDE.md` has the build notes; `docs/user-tests-2026-12-01/README.md` has three role-played architects' run.
 
 | Package | Built | Not built yet |
 |---|---|---|
-| WP0 roles | The "Who are you?" question, five roles, kept per browser; plain status words for a homeowner | Per-role depth beyond the layout and the words |
-| WP1 package | `package.json` from any run; command line, server and browser | An "open a package" button on the page |
-| WP2 tested district | Engine, memo answers, picker on the site card | The suggested option does not yet name the rezoning as its route |
-| WP3 assembly | Merge with tolerance and refusals, on the site card and the command line; checked on real parcels | Each lot drawn separately on the plan; the lots' own context merged |
-| WP4 architect's site information | The district guidelines table | The site section as a sheet; fire distances (need the by-law tables) |
-| WP6 developer | "No public funding" switch; the developer role | A yield summary card of its own |
-| WP9 Revit | Flat toposolid, lot and envelope lines, blocks linked to schedule rows by id, a Mass schedule, a check file | Elevations; asked area as a schedule column; write-back; the review loop's page |
-
-Not started: WP5 homeowner flow, WP7 cohousing, WP8 city planner. Nothing is committed.
+| WP0 roles | "Who are you?", five roles kept per browser, plain status words, the memo's parts by role | A title block of its own for a homeowner |
+| WP1 package | `package.json` from any run; Open a package and Package for an architect on the page | Opening a package's blocks as an edited layout |
+| WP2 tested district | Engine, memo, picker, the suggestion's route, the massing's label | The limits a held schedule does not test |
+| WP3 assembly | Merge with refusals, each lot drawn, the lots' surroundings merged | |
+| WP4 architect's site information | The district guidelines table first in the Architect layout; fire distances by face | The share of openings a distance allows (needs the code's tables) |
+| WP5 homeowner | Address to a plain memo, a summary to keep, the kept house drawn | Laneway house rules; a conversion's code reading; any cost |
+| WP6 developer | No public funding; who the lot is read for | A yield card of its own |
+| WP7 cohousing | Shared spaces, mixes, what each household carries | Sourced sizes; the legal form; a split by home size |
+| WP8 city planner | A map as the home, plan or axonometric on the contours, lots chosen by press or address, a rezoning or the planner's own envelope tested | Saved scenarios; a report; a true setback envelope |
+| WP9 Revit | Toposolid, a level a floor, blocks tied to schedule rows, schedule columns, a read-back as the next revision | Elevations; true north; native floor areas |
 
 ## 1. The idea in one paragraph
 

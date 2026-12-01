@@ -870,9 +870,20 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             bw, bd = float(rough["plate_w_m"]), float(rough["plate_d_m"])
             pw, pd = plate_dims(min(gfa / storeys, bw * bd), bw, bd, int(storeys))
             building = str((fixed_given or {}).get("building_type") or "").strip().lower() or None
+            by_area = dict(counts)
             counts, avg, alone, placed = fit_to_plans(res_gfa * eff, p_areas["min_net_area_m2"], p_fam, allowance, shares, pw, pd, int(storeys), building)
             kept = sum(counts.values())
-            if placed < kept:
+            if alone and kept < 0.5 * alone:
+                # the first plans fill under half of what the floor area holds (1 Dec 2026, an architect on a 13.4 m lot:
+                # six homes on 1,892 m², one a floor, beside 150 m² of spare floor): that is the plan solver's limit on
+                # a narrow plate, not the lot's, so the floor area's homes are kept and the plan is the architect's
+                counts = by_area
+                fit_words = (f"; the first plans place only {kept} of these on {int(storeys)} floors of {pw:.1f} × {pd:.1f} m, under half, "
+                             f"so the floor area's {alone} are kept and the plan is the architect's")
+                unsure.append({"key": "plan", "why": f"the floor area holds {alone} homes at these sizes, but the first plans place {kept} on {int(storeys)} floors of {pw:.1f} × {pd:.1f} m: "
+                                                    "the automatic plan does not fill a plate this narrow or this cut up by its cores",
+                               "who": "Architect: lay out the plan in Edit blocks; the count here is the floor area's, not a plan's"})
+            elif placed < kept:
                 # no count places whole: the floor area's count stands and the plan is the architect's (20 Nov 2026)
                 plans = plans_for(counts, pw, pd, int(storeys), p_areas["min_net_area_m2"], building) or {}
                 short = [s for s in plans.get("shortfall") or [] if s.get("units")]

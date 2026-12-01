@@ -81,7 +81,9 @@ def cmd_run(a: argparse.Namespace) -> int:
           + (f" · money: {proforma.VERDICT_WORDS.get(pf['verdict']['word'], pf['verdict']['word']).lower()}" if pf.get("available") else ""))
     print("counts: " + ", ".join(f"{k} {v}" for k, v in s["counts"].items() if v))
     if lay and lay.get("units_total") and lay["units_placed"] < lay["units_total"]:
-        print(f"NOTE: the first layout places {lay['units_placed']} of {lay['units_total']} homes; the funders' checks and the money count all {lay['units_total']} (answer 3 lists it)")
+        counted = ((pf.get("inputs") or {}).get("units_total")) if pf.get("available") else None
+        money = (f"the money counts the {counted} placed" if counted == lay["units_placed"] else f"the money counts {counted}" if counted else "the money is not worked out")
+        print(f"NOTE: the first layout places {lay['units_placed']} of {lay['units_total']} homes; the funders' checks read all {lay['units_total']}, {money} (answers 3 and 4 say so)")
     if lay:
         print(f"layout: {lay['units_placed']} of {lay['units_total']} units on {len(lay['floors'])} floors; " + ", ".join(f"{c['block'].replace('_', ' ')} {c['status']}" for c in lay["adjacencies"] if c["status"] != "info"))
     print(f"wrote {out / 'ledger.json'}, {pm.name}, {ph.name}, proforma.json" + (", massing.json, massing.svg" if m else "") + (", layout.json and five sheets" if lay else "") + (", diff.json" if d else ""))

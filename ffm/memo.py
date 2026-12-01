@@ -320,7 +320,13 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append(" · ".join(f"**{v['label']}: {v['verdict']}**" + (f" ({v['why']})" if v.get("why") and v["verdict"] not in ("not assessed",) else "") for v in rts.values()))
         L.append("")
     out_lines = [r for r in res if counts_outright(r) and r["status"] != "not_applicable"]
-    L.append(f"**Outright, under {district_of(site) or 'the district'}: {o['verdict']}.** " + " ".join(f"{r['finding']} ({r['rule_id']})" for r in out_lines)
+    # the routes' own word for outright (1 Dec 2026: "Outright: no" stood two lines above "Outright, under C-2A: yes,
+    # with conditions" where the building is within the Director's discretion)
+    r_out = ((rts or {}).get("outright") or {}).get("verdict")
+    out_word = r_out if (r_out == "no" and str(o["verdict"]).startswith("yes")) else o["verdict"]
+    disc_word = ((rts or {}).get("discretion") or {}).get("verdict")
+    L.append(f"**Outright, under {district_of(site) or 'the district'}: {out_word}"
+             + (f"; by the Director's discretion: {disc_word}" if (disc_word and out_word != o["verdict"]) else "") + ".** " + " ".join(f"{r['finding']} ({r['rule_id']})" for r in out_lines)
              + (f" Not assessed: {o['why']}; the envelope is the option's own figure, not a permitted one." if o.get("why") else ""))
     L.append("")
     from .checks import proposes_rezoning

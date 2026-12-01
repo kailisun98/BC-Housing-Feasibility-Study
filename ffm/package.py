@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .engine import memo_refs, takes_ref
+from .engine import memo_refs, source_unverified, takes_ref
 
 SCHEMA = "first-read.package/1"
 
@@ -55,7 +55,7 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
         v, src = r.get("values") or {}, r.get("source") or {}
         base = {"ref": refs.get(r["rule_id"]), "rule_id": r["rule_id"], "status": r["status"], "finding": r.get("finding"),
                 "clause": src.get("section"), "document": src.get("title"), "url": src.get("url"),
-                "verified": src.get("verified"), "read_from": src.get("read_from")}
+                "verified": src.get("verified"), "to_confirm": source_unverified(src), "read_from": src.get("read_from"), "verify": src.get("verify")}
         if check in _FIGURES:
             for label, proposed_key, limit_keys, unit in _FIGURES[check]:
                 limit = next((v[k] for k in limit_keys if v.get(k) is not None), None)
@@ -69,7 +69,16 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
                          "proposed": v.get("building"), "unit": ""})
         else:
             rows.append({**base, "figure": r.get("title"), "limit": None, "limit_kind": None, "proposed": None, "unit": ""})
-    order = ["Use", "Floor space ratio", "Building height", "Front yard", "Side yard", "Rear yard", "Lane yard"]
+    # a district whose yards the rules do not hold: said as a row, where the eye looks for them, not only as an open
+    # item (1 Dec 2026, a technical architect: "the table has no yards row")
+    option = (ledger.get("inputs") or {}).get("option") or {}
+    if rows and not any(r["figure"].endswith("yard") for r in rows):
+        sb = option.get("setbacks_m") or {}
+        drawn = ", ".join(f"{k} {sb[k]} m" for k in ("front", "side", "rear", "lane") if sb.get(k) is not None)
+        rows.append({"ref": None, "rule_id": "coverage.yards", "status": "uncertain", "figure": "Yards", "limit": None, "limit_kind": None,
+                     "proposed": drawn or None, "unit": "", "clause": None, "document": None, "url": None, "verified": None, "to_confirm": False, "read_from": None, "verify": None,
+                     "finding": "The rules hold no yard clause for this district, so the setbacks drawn are the option's own figures and nothing tested them."})
+    order = ["Use", "Floor space ratio", "Building height", "Front yard", "Side yard", "Rear yard", "Lane yard", "Yards"]
     rows.sort(key=lambda x: order.index(x["figure"]) if x["figure"] in order else len(order))
     tested = zoning.get("basis") == "tested"
     district = district_of(site) or None
@@ -80,6 +89,11 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
         note = f"{district} is tested here, not in force: the lot is zoned {zoning.get('in_force') or 'not found'}, and these limits apply only if Council rezones it."
     # the fire distances of the proposed mass, where there is a massing to read (ffm/fire.py): an architect's optional check
     from . import fire
+    # a rezoning Council has approved sets the limits now: this table is the district before it
+    from .checks import proposes_rezoning, rezoning_approved_on
+    if rows and not tested and proposes_rezoning(option) and rezoning_approved_on(option):
+        note = (f"Council approved a rezoning on {rezoning_approved_on(option)} ({option.get('rezoning_path')}). The limits it set are not in the rules, "
+                f"so this table is {district}, the zoning before it: a fail here is what the rezoning was for.")
     return {"district": district, "basis": "tested" if tested else "in force", "in_force": in_force_district_of(site) or None, "rows": rows, "note": note,
             "fire": fire.read(site, massing)}
 

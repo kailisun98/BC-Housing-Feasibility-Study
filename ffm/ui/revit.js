@@ -39,6 +39,7 @@ export function renderExportPanel(run) {
   panel.innerHTML = `
     <h3>Build it in Revit</h3>
     <p class="export-gets">${h(revitGets(run))}</p>
+    <p class="export-which"><b>Two scripts, two jobs.</b> The lines below build the memo's sheet: the proposed and outright masses, annotated, on FFM-01. To start design instead (the site, a level for each floor, a mass for every block tied to its schedule row), download <b>Package for an architect</b> under More formats and run <code>revit/first_read_package_pyrevit.py</code> on it; its docstring has the same three ways to run.</p>
     <div class="block">
       <span class="eyebrow">This run's massing.json</span>
       <div class="codeline"><code class="path" id="exp-path">${h(f.massing_json || (STATIC ? "Download massing.json from the action bar above and save it next to this run's ledger.json on the machine that has Revit." : "This run has no massing.json."))}</code><button class="btn btn-quiet btn-small" type="button" data-copy="exp-path">Copy</button></div>

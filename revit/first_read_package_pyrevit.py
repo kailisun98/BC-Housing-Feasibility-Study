@@ -21,9 +21,13 @@ stages and any traceback. Run it the same three ways as ffm_massing_pyrevit.py:
   $env:FFM_TEMPLATE       = "C:\\...\\template.rte"                  # optional
   pyrevit run C:\\...\\revit\\first_read_package_pyrevit.py --revit=2026
 
-What it does not do yet, said so the gap is not read as done: the site is flat; the lots of an assembly are drawn as
-one outline; the asked area is in each mass's Comments and in the result file, not in a schedule column (that needs a
-shared parameter); editing a mass in Revit does not write back to the package.
+Which script: this one is for an architect starting design from a package (site, levels, blocks, schedule). The
+older `ffm_massing_pyrevit.py` builds the two masses and the annotated sheet FFM-01 for the memo; it needs no package.
+
+What it does not do yet, said so the gap is not read as done: the site is flat (the package carries no elevations);
+true north and the survey point are not set; the masses are DirectShapes, so Revit's Mass Floors do not apply to them
+and the floor area is the schedule's FR Block m2, not a native one; a block turned in Revit is read back by its
+bounding box, so its area reads large.
 
 Units: the package is metres with the origin at the front-left lot corner (x along the frontage, y into the lot,
 z up); Revit works in feet. IronPython 2.7 and CPython 3 compatible: no f-strings, no annotations.
@@ -261,10 +265,49 @@ def stage_site(doc, pkg, stamp, created, result):
 
 # ---------------------------------------------------------------- stage 2: the blocks
 
+def clear_previous(doc):
+    """The masses an earlier run of this script left in the model, removed before building again: a second run on an
+    open model doubled every block, and the read-back then counted both (1 Dec 2026)."""
+    old = [ds.Id for ds in FilteredElementCollector(doc).OfClass(DirectShape) if ds.ApplicationId == "first-read"]
+    for eid in old:
+        doc.Delete(eid)
+    return len(old)
+
+
+def levels_for(doc, pkg, z0):
+    """A Level for every floor the package's blocks stand on, named after the floor ("FR Ground floor", "FR Level 2"),
+    made where the model has none within a centimetre of that height. Returns how many were made."""
+    have = [lv.Elevation for lv in FilteredElementCollector(doc).OfClass(Level)]
+    names = {}
+    for b in pkg.get("blocks") or []:
+        if b.get("z_m") is not None:
+            names.setdefault(round(float(b["z_m"]), 3), b.get("level_name") or "Level {0}".format(b.get("level")))
+    made = 0
+    for z in sorted(names):
+        elev = z0 + m(z)
+        if any(abs(e - elev) < m(0.01) for e in have):
+            continue
+        lv = Level.Create(doc, elev)
+        for i in range(0, 20):
+            try:
+                lv.Name = "FR {0}".format(names[z]) if i == 0 else "FR {0} ({1})".format(names[z], i)
+                break
+            except Exception:
+                continue
+        have.append(elev)
+        made += 1
+    return made
+
+
 def stage_blocks(doc, pkg, stamp, result):
     rows = dict((r.get("id"), r) for r in pkg.get("schedule") or [])
     level = first_level(doc)
     z0 = level.Elevation if level is not None else 0.0
+    result["removed_from_an_earlier_run"] = clear_previous(doc)
+    try:
+        result["levels_made"] = levels_for(doc, pkg, z0)
+    except Exception:
+        result["errors"].append({"stage": "blocks: levels", "traceback": traceback.format_exc()})
     made = []
     for b in pkg.get("blocks") or []:
         try:
@@ -410,6 +453,16 @@ def read_back(doc, pkg):
                         "area_m2": round(w * d, 1)})
         except Exception:
             continue
+    # what the package said of each block travels back with it (its floor, its kind, its label, the floor height it
+    # was given: the mass itself is drawn a hair short so stacked blocks do not share a face)
+    was = dict((str(b.get("id")), b) for b in pkg.get("blocks") or [])
+    for b in out:
+        src = was.get(str(b["id"]))
+        if src:
+            for k in ("level", "level_name", "block", "label"):
+                b[k] = src.get(k)
+            if src.get("height_m") is not None:
+                b["height_m"] = src["height_m"]
     out.sort(key=lambda b: (b["z_m"], str(b["id"])))
     return out
 
@@ -470,6 +523,12 @@ def main():
         out_pkg["placed"] = [{"id": r["id"], "label": r["label"], "asked_m2": r["asked_m2"], "drawn_m2": r["built_m2"], "blocks": r["masses"],
                               "difference_m2": r["difference_m2"]} for r in result["rows"]]
         out_pkg["read_back"] = {"from": result["mode"], "blocks": len(back)}
+        # the read-back is the architect's to send on: it goes back to whoever handed the package over, as the next revision
+        sent = pkg.get("made") or {}
+        rev = str(sent.get("revision") or "")
+        nxt = "R{0}".format(int(rev[1:]) + 1) if (rev[:1] == "R" and rev[1:].isdigit()) else None
+        out_pkg["made"] = {"by": sent.get("to"), "role": "architect", "to": sent.get("by"), "on": None, "revision": nxt,
+                           "note": "The blocks as they stand in the Revit model, read back by first_read_package_pyrevit.py; replies to {0}.".format(rev or "the package")}
         with open(os.path.join(folder, "package_from_revit.json"), "w") as fh:
             json.dump(out_pkg, fh, indent=2)
         result["package_from_revit"] = os.path.join(folder, "package_from_revit.json")

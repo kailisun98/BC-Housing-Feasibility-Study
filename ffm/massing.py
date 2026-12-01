@@ -197,6 +197,8 @@ def place(spec: dict, plate_m2: float, w: float, d: float, box: dict, default_an
 
 def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     results = ledger["results"]
+    from .rules_loader import tested_district
+    _tested = tested_district(site)      # the schedule read where a district is tested in place of the zoning in force
     W = float(site.get("frontage_m") or 0)
     D = float(site.get("depth_m") or 0)
     area = float(site.get("site_area_m2") or (W * D))
@@ -501,7 +503,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         o_plate = min(o_gfa / o_storeys, plate_cap)
         o_ring, o_w, o_d = footprint(o_plate, o_storeys)
         masses.append({
-            "name": "outright", "label": f"Outright: FSR {max_fsr}, {max_h} m",
+            "name": "outright", "label": (f"{_tested}, tested, not in force: FSR {max_fsr}, {max_h} m" if _tested else f"Outright: FSR {max_fsr}, {max_h} m"),
             "footprint": o_ring, "plate_width_m": round(o_w, 2), "plate_depth_m": round(o_d, 2), "at_street_corner": "right" if at_right else "left",
             "base_z": 0.0, "height_m": round(min(o_storeys * f2f, max_h), 2), "storeys": o_storeys, "floor_to_floor_m": f2f,
             "plate_area_m2": round(o_plate, 1), "gfa_m2": round(o_plate * o_storeys, 1), "fsr": round(o_plate * o_storeys / area, 3),

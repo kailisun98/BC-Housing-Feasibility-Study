@@ -1593,6 +1593,25 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - Checked in the page with real data: 38 contour runs named 43 to 54 m, ten street names, two tested envelopes with
     their labels, the wheel changing the view box; the own envelope through the server route. Not seen by eye: the
     preview pane crops its captures and suspends the page's network. `tests/test_generalist.py`; 567 tests.
+- **Three role-played architects ran the architect flow, and the top ten findings were fixed (1 Dec;
+  `docs/user-tests-2026-12-01/README.md` has the ranking, what was fixed and what was left with the reason).**
+  `fire._runs_along` returns a basis ("said", "on file", "assumed"): a corner's other street
+  (`site.osm.frame.snapped_m.cross_street.side`) and a lane the lookup suggested are read before a neighbour is
+  assumed, and the centre line is half a recorded `context.street.width_m` / `context.lane.width_m`. The memo's
+  outright sentence takes the routes' word where the two would contradict. `cli` says which homes the money counts.
+  A rule of the zoning in force, on a tested run, reads "this run reads RM-4, tested in place of the zoning in force
+  (R1-1)". `package.guidelines` adds a "Yards" row (uncertain) where the rules hold no yard clause, `to_confirm` and
+  `verify` on a figure cited at second hand (`engine.source_unverified`; the run's `coverage.schedule_unverified`
+  item keeps to `verified: false`, as decided on 16 Nov), and a note where a rezoning is approved; `guidelines.js`
+  prints the clause whole. In the Architect layout the table heads the Answers tab (`archFirst` in memo.js). The
+  suggester keeps the floor area's homes where the first plans place under half of them. The massing labels a tested
+  schedule's mass "RM-4, tested, not in force". `boundary._face_edge` matches a road by `osm.norm_name`. The package
+  script makes a Level per floor (`levels_for`), removes an earlier run's masses (`clear_previous`), keeps each block's
+  floor, kind and label in the read-back and addresses it back to the sender as the next revision. Left: the plan
+  solver's spare floor and its core and corridor overlap, the FSR comparison's rounding (Kai's choice), exits passing
+  on unverified figures, the limits a held schedule does not test, the diff's silence on the option's own figures.
+  `tests/test_generalist.py` `AfterTheArchitectsRun`; 572 tests, one of which (`test_ui_modules`) fails while another
+  session's uncommitted `ffm/ui/home-hero.js` sits in the tree unreached from main.js.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

@@ -252,7 +252,8 @@ def _face_edge(site: dict, corners: list[Point], ff: dict) -> tuple[int, Point, 
     if "street" in ff:
         roads = adjoining_roads(site, corners)
         name = str(ff["street"])
-        match = next((k for k in roads if k.lower() == name.strip().lower()), None)
+        from .osm import norm_name     # 'Windsor St' and 'Windsor Street' are one road (1 Dec 2026)
+        match = next((k for k in roads if k.lower() == name.strip().lower()), None) or next((k for k in roads if norm_name(k) == norm_name(name)), None)
         if match is None:
             listed = ", ".join(sorted(roads)) or "none (fetch the context with python -m ffm context)"
             raise ValueError(f"No road named {name!r} adjoins the lot. The roads that adjoin it are: {listed}.")

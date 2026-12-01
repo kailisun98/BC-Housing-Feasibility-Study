@@ -488,3 +488,50 @@ class AnAreaLotByLot(unittest.TestCase):
             self.assertIn(word, text)
         with self.assertRaises(ValueError):
             self.area.read(dict(self.data, parcels=[]), self.on, rules=RULES)
+
+
+class TheGroundTheStreetsAndAnEnvelopeOfOnesOwn(AnAreaLotByLot):
+    """The same made-up block with two contours across it and a street, and a planner's own height and footprint."""
+
+    def test_the_planners_own_envelope_stands_in_and_says_where_it_goes_past_the_schedule(self):
+        r = self.area.read(self.data, self.on, tested="RM-4", selected=["L1"], own={"height_m": 20, "coverage": 0.5}, rules=RULES)
+        lot = next(x for x in r["lots"] if x["id"] == "L1")
+        o = lot["own"]
+        self.assertEqual((o["storeys"], o["height_m"], o["coverage"]), (6, 20.0, 0.5))
+        self.assertEqual(o["gfa_m2"], round(370 * 0.5 * 6))
+        self.assertGreater(o["homes"], lot["tested"]["homes"])
+        self.assertEqual(lot["scenario"], o)
+        self.assertIn("height_m", o["over"])
+        self.assertIn("fsr", o["over"])
+        self.assertEqual(lot["envelope_scenario"]["height_m"], 20.0)
+        self.assertIsNone(next(x for x in r["lots"] if x["id"] == "L0")["own"])
+        self.assertEqual(r["own"], {"height_m": 20, "coverage": 0.5})
+        self.assertTrue(any("not anything a schedule allows" in a for a in r["assumptions"]))
+
+    def test_an_envelope_of_ones_own_needs_no_tested_district_and_half_of_one_is_none(self):
+        r = self.area.read(self.data, self.on, own={"height_m": 9, "coverage": 0.4}, rules=RULES)
+        self.assertIsNotNone(r["totals"]["scenario"])
+        self.assertEqual(r["selected"], 6)
+        r2 = self.area.read(self.data, self.on, own={"height_m": 9}, rules=RULES)
+        self.assertIsNone(r2["totals"]["scenario"])
+
+    def test_lots_sit_on_the_nearest_contour_and_streets_keep_their_names(self):
+        line = lambda y, e: {"elevation_m": e, "points": _lonlat([(x, y) for x in range(-20, 81, 10)])}
+        data = dict(self.data, contours=[line(-5, 40.0), line(45, 43.0)],
+                    streets=[{"name": "E 19th Ave", "use": "residential", "points": _lonlat([(-20, -8), (80, -8)])}, {"name": "", "use": "lane", "points": _lonlat([(-20, 40), (80, 40)])}])
+        r = self.area.read(data, self.on, rules=RULES)
+        self.assertEqual(r["ground"], {"lowest_m": 40.0, "highest_m": 43.0, "contours": 2})
+        self.assertIn(r["lots"][0]["ground_m"], (0.0, 3.0))
+        self.assertEqual([s["name"] for s in r["streets"]], ["E 19th Ave", ""])
+        self.assertEqual(r["streets"][0]["ground_m"], 0.0)
+        self.assertEqual(r["streets"][1]["ground_m"], 3.0)
+        # with no contours every lot is on the flat
+        self.assertEqual({x["ground_m"] for x in self.area.read(self.data, self.on, rules=RULES)["lots"]}, {0.0})
+
+    def test_a_citywide_contour_is_cut_to_the_runs_inside_the_radius(self):
+        rec = {"elevation": 45.0, "geom": {"geometry": {"type": "LineString", "coordinates": _lonlat([(x, 0) for x in range(-500, 501, 20)])}}}
+        cut = self.area.clip_contours([rec], 49.2536, -123.0837, 100)
+        self.assertEqual(len(cut), 1)
+        self.assertEqual(cut[0]["elevation_m"], 45.0)
+        self.assertLessEqual(len(cut[0]["points"]), 11)
+        self.assertEqual(self.area.clip_contours([{"elevation": None, "geom": rec["geom"]}], 49.2536, -123.0837, 100), [])

@@ -1571,6 +1571,28 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   and buildings carry `ring_lonlat`; a lot carries its `index` among the parcels. Inspected once at 1366 px and 375
   px with real data; the fixes after that round (the sheet's entrance playing once, the token colours) were checked
   in the DOM only, because the browser pane had suspended the page's network.
+- **The axonometric after Kai looked (1 Dec: "pan and zoom in axon... show the proposed rezoning envelopes...
+  annotations for streets and topography"; then "allow planners to edit heights and footprints of proposed rezonings").**
+  - `area.fetch` also brings the City's `public-streets` and `elevation-contour-lines-1-metre-contours` (each contour
+    runs across the city, so `clip_contours` keeps only the runs inside the radius; `streets_from` names the blocks);
+    `area.read` returns `streets` [{name, points_m, ground_m}], `contours` [{elevation_m, points_m, points}], `ground`
+    {lowest_m, highest_m} and each lot's `ground_m`, the height of the contour nearest its centre above the lowest in
+    view. The web build fetches and clips the same in `staticAreaFetch`.
+  - `axoSvg` draws, from the ground up: the contours at their heights (every fifth heavier, each elevation named
+    once), the lots at their ground level, the streets with each name once along its longest block, the buildings,
+    and over each chosen lot its own schedule's envelope and the tested one, drawn last with "RM-4 · 9.9 m · 7 homes";
+    a building under a tested envelope is ghosted. `wireAxo` makes the sheet drag and zoom by moving the SVG's view
+    box (wheel about the cursor, drag, + − and All buttons, arrow keys, + − 0; `V.axoView`, reset when another area
+    is read; a drag that ends on a lot is not a choice). The plan carries the contours too.
+  - A planner's own envelope: `area.read(..., own={"height_m", "coverage"})` and `_own_envelope`: on the lots chosen
+    the floors are the height over 3.3 m, the floor area the footprint times the floors, the homes what that floor
+    holds; `lot.own.over` says where the figures go past the tested schedule (or the zoning in force). The sheet's
+    "Shape the envelope yourself" fold (height in metres, footprint as a share of the lot; both needed) sends it, the
+    table's column reads "Your envelope", and a line says how far past the schedule it is. Arithmetic on the
+    planner's figures, said so beside the result; it works with or without a tested district.
+  - Checked in the page with real data: 38 contour runs named 43 to 54 m, ten street names, two tested envelopes with
+    their labels, the wheel changing the view box; the own envelope through the server route. Not seen by eye: the
+    preview pane crops its captures and suspends the page's network. `tests/test_generalist.py`; 567 tests.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

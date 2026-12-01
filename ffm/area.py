@@ -56,9 +56,69 @@ def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
             fp = outer.submit(within, PARCEL_DATASET, r, 3)
             fz = outer.submit(within, ZONING_DATASET, r + 60, 1)
             fb = outer.submit(within, CITY_CONTEXT["buildings"], r, 4)
+            # the streets by name and the ground's 1 m contours (1 Dec 2026, for the axonometric): a failure of either
+            # leaves the drawing without them, never without its lots
+            fs = outer.submit(within, CITY_CONTEXT["streets"], r + 40, 1)
+            fc = outer.submit(within, CONTOUR_DATASET, r + 40, 1)
             parcels, zoning, buildings = fp.result(), fz.result(), fb.result()
+            try:
+                streets = streets_from(fs.result())
+            except (OSError, ValueError):
+                streets = []
+            try:
+                contours = clip_contours(fc.result(), lat, lon, r + 40)
+            except (OSError, ValueError):
+                contours = []
         return {"center": {"lat": lat, "lon": lon}, "radius_m": r, "parcels": parcels, "zoning": zoning, "buildings": buildings,
-                "capped": len(parcels) >= 300}
+                "streets": streets, "contours": contours, "capped": len(parcels) >= 300}
+
+
+CONTOUR_DATASET = "elevation-contour-lines-1-metre-contours"     # the City's 1 m contours, lines that run across the whole city
+
+
+def _line(record: dict) -> list[list]:
+    geom = ((record.get("geom") or {}).get("geometry") or {})
+    coords = geom.get("coordinates") or []
+    if geom.get("type") == "MultiLineString":
+        return [p for line in coords for p in line]
+    return coords
+
+
+def streets_from(records: list[dict]) -> list[dict[str, Any]]:
+    """The City's street blocks as named lines, [{name, use, points: [[lon, lat], ...]}]; lanes carry no name."""
+    from .lookup import street_name_from_hblock
+    out = []
+    for s in records:
+        pts = _line(s)
+        if len(pts) < 2:
+            continue
+        use = str(s.get("streetuse") or "").strip().lower()
+        out.append({"name": "" if use == "lane" else street_name_from_hblock(s.get("hblock")), "use": use or None,
+                    "points": [[round(float(p[0]), 7), round(float(p[1]), 7)] for p in pts]})
+    return out
+
+
+def clip_contours(records: list[dict], lat: float, lon: float, radius_m: float) -> list[dict[str, Any]]:
+    """The contour lines within the radius, [{elevation_m, points: [[lon, lat], ...]}]: each of the City's lines runs
+    for kilometres (thousands of points), so only the runs of points inside the radius are kept, one record a run."""
+    P = project(lat, lon)
+    out = []
+    for c in records:
+        elev = c.get("elevation")
+        if not isinstance(elev, (int, float)):
+            continue
+        run: list[list[float]] = []
+        for p in _line(c):
+            x, y = P(float(p[0]), float(p[1]))
+            if x * x + y * y <= radius_m * radius_m:
+                run.append([round(float(p[0]), 7), round(float(p[1]), 7)])
+            else:
+                if len(run) >= 2:
+                    out.append({"elevation_m": float(elev), "points": run})
+                run = []
+        if len(run) >= 2:
+            out.append({"elevation_m": float(elev), "points": run})
+    return out
 
 
 def zoning_around(lat: float, lon: float, radius_m: float = 800.0) -> list[dict[str, Any]]:
@@ -122,6 +182,43 @@ def _yield(site: dict, on: date, rules: list[Rule], cache: dict) -> dict[str, An
     return cache[key]
 
 
+def _own_envelope(site: dict, own: dict, limit: dict | None, on: date, rules: list[Rule]) -> dict[str, Any] | None:
+    """A lot read under the planner's own height and footprint instead of a schedule's (1 Dec 2026, Kai: "allow
+    planners to edit heights and footprints of proposed rezonings so they can test what the neighbourhood
+    characteristic would be like"). `own` is {"height_m", "coverage"} (the share of the lot the building stands on).
+    Arithmetic, not a rule: the floors are the height over the tool's floor-to-floor height, the floor area the
+    footprint times the floors, the homes what that floor holds at the tool's starting mix. `limit` is the lot's
+    reading under the tested schedule (or its own): where the planner's figures go past it, `over` says by how much,
+    so a made-up envelope is never mistaken for one a schedule allows."""
+    from . import suggest
+    try:
+        height, cover = float(own.get("height_m") or 0), float(own.get("coverage") or 0)
+    except (TypeError, ValueError):
+        return None
+    if height <= 0 or cover <= 0:
+        return None
+    cover = min(cover, 1.0)
+    f2f = suggest.ASSUMPTIONS["floor_to_floor_m"][0]
+    storeys = max(1, int(height // f2f))
+    plate = site["site_area_m2"] * cover
+    gfa = round(plate * storeys)
+    homes = 0
+    p_areas = suggest._params(rules, on, "bch.design_guidelines.unit_areas", site.get("zoning_district") or "*")
+    if p_areas:
+        counts, _ = suggest.unit_mix(gfa * suggest.ASSUMPTIONS["net_efficiency"][0], p_areas["min_net_area_m2"], None,
+                                     suggest.ASSUMPTIONS["design_allowance"][0], dict(suggest.ASSUMPTIONS["mix_shares"][0]))
+        homes = sum(counts.values())
+    fsr = round(gfa / site["site_area_m2"], 2)
+    over = {}
+    if limit and limit.get("assessed"):
+        if limit.get("height_m") and height > limit["height_m"] + 0.05:
+            over["height_m"] = {"own": round(height, 1), "schedule": limit["height_m"]}
+        if limit.get("fsr") and fsr > limit["fsr"] + 0.005:
+            over["fsr"] = {"own": fsr, "schedule": limit["fsr"]}
+    return {"assessed": True, "own": True, "from": "the planner's own height and footprint", "storeys": storeys, "height_m": round(height, 1),
+            "gfa_m2": gfa, "fsr": fsr, "homes": homes, "plate_m2": round(plate, 1), "coverage": round(cover, 3), "rule_ids": [], "over": over}
+
+
 def _shrunk(ring_m: list, share: float) -> list[list[float]]:
     """A ring shrunk about its centre to `share` of its area: the schematic envelope."""
     k = math.sqrt(max(0.05, min(1.0, share)))
@@ -142,7 +239,7 @@ def _totals(lots: list[dict], key: str) -> dict[str, Any]:
 
 
 def read(data: dict, on: date, tested: str | None = None, selected: list | None = None, tenure: str = "other",
-         rules: list[Rule] | None = None) -> dict[str, Any]:
+         rules: list[Rule] | None = None, own: dict | None = None) -> dict[str, Any]:
     """The area lot by lot. `selected` is the ids of the lots the tested district is applied to (None: every lot);
     the others keep their own zoning in the scenario. `tenure` is who the lots are read for (suggest.reading_as)."""
     rules = rules if rules is not None else load_rules()
@@ -158,6 +255,27 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         for ring in _rings(b)[:1]:
             h = b.get("hgt_agl") or b.get("avght_m") or b.get("maxht_m")
             footprints.append({"ring": ring, "centroid": _centroid(ring), "height_m": float(h) if h else None})
+    # the ground (1 Dec 2026): the contours in the area's metres, and for any point the elevation of the nearest
+    # contour, taken above the lowest one in view, so a lot and what stands on it sit on the slope
+    contours = []
+    for c in data.get("contours") or []:
+        pts = [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in c.get("points") or [])]
+        if len(pts) >= 2 and isinstance(c.get("elevation_m"), (int, float)):
+            contours.append({"elevation_m": float(c["elevation_m"]), "points_m": pts, "points": c["points"]})
+    low = min((c["elevation_m"] for c in contours), default=0.0)
+    samples = [(x, y, c["elevation_m"]) for c in contours for x, y in c["points_m"][::3]]
+
+    def ground_at(x: float, y: float) -> float:
+        if not samples:
+            return 0.0
+        return round(min(samples, key=lambda s: (s[0] - x) ** 2 + (s[1] - y) ** 2)[2] - low, 1)
+
+    streets = []
+    for s in data.get("streets") or []:
+        pts = [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in s.get("points") or [])]
+        if len(pts) >= 2:
+            mid = pts[len(pts) // 2]
+            streets.append({"name": s.get("name") or "", "use": s.get("use"), "points_m": pts, "ground_m": ground_at(mid[0], mid[1])})
     chosen = None if selected is None else {str(s) for s in selected}
     cache: dict = {}
     lots: list[dict] = []
@@ -191,12 +309,15 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         floor_today = sum(ring_area([P(float(q[0]), float(q[1])) for q in f["ring"]]) * max(1, round((f["height_m"] or STOREY_M) / STOREY_M)) for f in mine)
         blank = {"assessed": False, "from": None, "storeys": None, "height_m": None, "gfa_m2": None, "fsr": None, "homes": 0, "plate_m2": None, "rule_ids": []}
         z = zoned or blank
-        scen = test if test else z
+        # the planner's own height and footprint, where given, stand in for the schedule's on the lots chosen
+        own_y = _own_envelope(site, own, test or zoned, on, rules) if (own and is_sel) else None
+        scen = own_y or (test if test else z)
         lot = {"id": lot_id, "index": i, "address": civic_address(p.get("civic_number"), p.get("streetname")) or None, "district": district,
-               "cd1": cd1, "area_m2": m["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m, "selected": bool(tested and is_sel),
+               "cd1": cd1, "area_m2": m["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m, "selected": bool((tested or own_y) and is_sel),
+               "ground_m": ground_at(sum(q[0] for q in ring_m) / len(ring_m), sum(q[1] for q in ring_m) / len(ring_m)),
                # the same outline as the City gives it, for a map: [lon, lat]
                "ring_lonlat": [[round(float(q[0]), 7), round(float(q[1]), 7)] for q in poly], "centre_lonlat": [round(cen[0], 7), round(cen[1], 7)],
-               "as_zoned": z, "tested": test, "scenario": scen,
+               "as_zoned": z, "tested": test, "own": own_y, "scenario": scen,
                "existing": {"buildings": len(mine), "footprint_m2": round(fp_m2, 1), "height_m": round(tall, 1) if tall else None, "floor_m2_rough": round(floor_today)},
                "buildings_m": [{"ring": [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in f["ring"])], "height_m": f["height_m"],
                                 "ring_lonlat": [[round(float(q[0]), 7), round(float(q[1]), 7)] for q in f["ring"]]} for f in mine]}
@@ -217,8 +338,9 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         d["area_m2"] = round(d["area_m2"] + x["area_m2"], 1)
         d["assessed"] += 1 if x["as_zoned"]["assessed"] else 0
         d["homes"] += x["as_zoned"]["homes"] if x["as_zoned"]["assessed"] else 0
+    scenario_on = bool(tested or any(x.get("own") for x in lots))
     change = None
-    if tested:
+    if scenario_on:
         change = {k: (scenario[k] - as_zoned[k]) if isinstance(scenario.get(k), (int, float)) and isinstance(as_zoned.get(k), (int, float)) else None
                   for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha")}
         for k in ("fsr", "homes_per_ha"):
@@ -228,12 +350,14 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
     return {
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"],
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
-        "tested": tested or None, "tenure": tenure, "lots": lots,
+        "tested": tested or None, "own": ({"height_m": own.get("height_m"), "coverage": own.get("coverage")} if own else None), "tenure": tenure, "lots": lots,
         "selected": sum(1 for x in lots if x["selected"]),
-        "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if tested else None, "change": change,
+        "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today),
                                 "fsr_rough": round(floor_today / area_all, 2) if area_all else None}},
         "by_district": sorted(by_district.values(), key=lambda d: -d["area_m2"]),
+        "streets": streets, "contours": contours,
+        "ground": {"lowest_m": low if contours else None, "highest_m": max((c["elevation_m"] for c in contours), default=None), "contours": len(contours)},
         "assumptions": [
             "Capacity under the written rules, not a forecast: no lot is assumed to redevelop, and a tested district is not a rezoning anyone has supported.",
             f"People are homes times {PERSONS_NOTE}.",
@@ -243,6 +367,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             "What stands today is the City's 2009 building footprints, a floor roughly every 3 m of their height.",
             "A lot whose district the rules do not hold, and every CD-1, is counted as not assessed, never as zero.",
             "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
+            "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
+            "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",
         ],
-        "sources": ["City of Vancouver Open Data: property parcel polygons, zoning districts and labels, building footprints 2009 (Open Government Licence, Vancouver)"],
+        "sources": ["City of Vancouver Open Data: property parcel polygons, zoning districts and labels, building footprints 2009, public streets, elevation contour lines 1 metre (Open Government Licence, Vancouver)"],
     }

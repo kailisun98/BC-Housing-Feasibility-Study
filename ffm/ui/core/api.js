@@ -184,8 +184,34 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     return out;
   };
-  const [parcels, zoning, buildings] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4)]);
-  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, address: display };
+  const [parcels, zoning, buildings, streetRows, contourRows] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4),
+    within("public-streets", r + 40, 1).catch(() => []), within("elevation-contour-lines-1-metre-contours", r + 40, 1).catch(() => [])]);
+  // as ffm.area.streets_from and clip_contours: named street lines, and only the runs of each city-long contour that
+  // fall inside the radius
+  const lineOf = rec => { const g = (rec.geom && rec.geom.geometry) || {}; return g.type === "MultiLineString" ? (g.coordinates || []).flat() : (g.coordinates || []); };
+  const streets = [];
+  for (const s of streetRows) {
+    const pts = lineOf(s);
+    if (pts.length < 2) continue;
+    const use = String(s.streetuse || "").trim().toLowerCase();
+    const words = String(s.hblock || "").split(/\s+/).filter(Boolean);
+    while (words.length && /^[\d-]+$/.test(words[0])) words.shift();
+    const civic = words.length ? JSON.parse(engine ? engine.civicAddress("0", words.join(" ")) : JSON.stringify("")) : "";
+    streets.push({ name: use === "lane" ? "" : String(civic).replace(/^0 /, ""), use: use || null, points: pts });
+  }
+  const mLat = 111132.954, mLon = 111412.84 * Math.cos(lat * Math.PI / 180), rr = (r + 40) * (r + 40);
+  const contours = [];
+  for (const c of contourRows) {
+    if (typeof c.elevation !== "number") continue;
+    let run = [];
+    const flush = () => { if (run.length >= 2) contours.push({ elevation_m: c.elevation, points: run }); run = []; };
+    for (const p of lineOf(c)) {
+      const x = (p[0] - lon) * mLon, y = (p[1] - lat) * mLat;
+      if (x * x + y * y <= rr) run.push(p); else flush();
+    }
+    flush();
+  }
+  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, address: display };
 }
 
 async function staticRun(body) {

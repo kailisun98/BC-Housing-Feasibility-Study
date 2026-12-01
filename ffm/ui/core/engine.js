@@ -142,7 +142,8 @@ def ffm_area_read(body_json):
     b = json.loads(body_json)
     try:
         return json.dumps(area.read(b["data"], date.fromisoformat(b["as_of"]), tested=b.get("tested") or None,
-                                    selected=b.get("selected") if isinstance(b.get("selected"), list) else None, tenure=b.get("tenure") or "other"))
+                                    selected=b.get("selected") if isinstance(b.get("selected"), list) else None, tenure=b.get("tenure") or "other",
+                                    own=b.get("own") if isinstance(b.get("own"), dict) else None))
     except ValueError as e:
         return json.dumps({"error": str(e)})
 

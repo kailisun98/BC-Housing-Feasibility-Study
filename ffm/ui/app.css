@@ -2177,3 +2177,33 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
   .planner .pl-axo-box { padding: 170px 8px 60px; }
 }
 @keyframes pl-sheet-up { from { transform: translateY(18px); opacity: 0; } }
+
+/* the axonometric drags and zooms; the ground, the streets and the tested envelope's name are drawn on it (1 Dec 2026) */
+.planner .pl-axo-box { padding: 0; }
+.pl-axo { cursor: grab; touch-action: none; user-select: none; }
+.pl-axo.dragging { cursor: grabbing; }
+.pl-axo:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: -3px; }
+.ax-contour { fill: none; stroke: var(--c-bench); stroke-width: 0.5; stroke-opacity: .55; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-contour.five { stroke-width: 1; stroke-opacity: .8; }
+.ax-contour-n { font: 500 8px/1 var(--sans); fill: var(--c-drawnote); pointer-events: none; }
+.ax-street { fill: none; stroke: var(--c-paper); stroke-width: 5; stroke-linecap: round; stroke-opacity: .9; pointer-events: none; }
+.ax-street.lane { stroke-width: 2.5; }
+.ax-street-n { font: 500 9px/1 var(--sans); letter-spacing: .04em; fill: var(--c-drawmuted); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2.5; pointer-events: none; }
+.ax-building.ghost.side, .ax-building.ghost.top { fill-opacity: .28; stroke-opacity: .45; }
+.ax-env-n { font: 600 10px/1 var(--sans); fill: var(--c-envelope-line); paint-order: stroke; stroke: var(--c-paper); stroke-width: 3; pointer-events: none; }
+.ax-building, .ax-env { vector-effect: non-scaling-stroke; }
+.pl-axo-tools { position: absolute; right: 12px; bottom: 34px; z-index: 2; display: flex; flex-direction: column; border: 1px solid var(--c-half-line); border-radius: 4px; overflow: hidden; box-shadow: var(--shadow); }
+.pl-axo-tools button { min-width: 30px; min-height: 28px; padding: 0 6px; font: 500 14px/1 var(--sans); color: var(--c-drawink); background: var(--c-paper); border: 0; border-bottom: 1px solid var(--c-half-line); cursor: pointer; }
+.pl-axo-tools button:last-child { border-bottom: 0; font-size: 11px; }
+.pl-axo-tools button:hover { background: var(--c-half-road); }
+.pl-axo-tools button:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: -2px; }
+.planner.has-sheet .pl-axo-tools { right: 408px; }
+.pl-key i.k-contour { height: 0; border: 0; border-top: 1px solid var(--c-bench); width: 14px; }
+/* the planner's own height and footprint, in the sheet */
+.pl-own { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.pl-own summary { cursor: pointer; font: 600 12px/1.4 var(--sans); }
+.pl-own[open] summary { margin-bottom: 8px; }
+.pl-own input { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.pl-own input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+@media (max-width: 760px) { .planner.has-sheet .pl-axo-tools { right: 12px; display: none; } }
+.pl-results.busy { opacity: .45; }   /* the last reading, greyed while the next is on its way */

@@ -43,7 +43,9 @@ LAYOUT_ASSUMPTIONS = {
     "min_home_depth_m": (4.0, "the shallowest strip a point tower lays homes in, round its ringed core; a home this shallow runs long along the facade"),
     "max_home_depth_m": (12.0, "the deepest a home runs back from its window wall before the back of it has no daylight; a placeholder, and the reason a deep plate takes its corridor the other way or wants a courtyard"),
     "lobby_m2": (25.0, "an entry lobby on the street side of the ground floor, where the building is entered; a placeholder until the architect draws the entry"),
-    "min_room_width_m": (2.0, "a leftover of a ground-floor room narrower than this along the strip is not drawn: the room is that much smaller and the notes say so"),
+    "blank_wall_m": (0.3, "a side of the building nearer than this to a lot line with a neighbour beyond stands on the line (no side yard): a party wall, taken to have no windows, so a "
+                          "home there needs another wall for its daylight. A wall set back further may still take few or none: that is the fire distances' reading, not this one"),
+    "min_room_width_m": (2.0,"a leftover of a ground-floor room narrower than this along the strip is not drawn: the room is that much smaller and the notes say so"),
 }
 
 # A walk-up (20 Nov 2026, on 609 Heatley Ave: a 9.4 × 12 m plate of three storeys placed no homes, its 7 m core bay and
@@ -1161,6 +1163,7 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     import copy
     slab = _solve(site, option, ledger, massing, prog, None)
     rank = lambda L: _STATUS_RANK.get((L.get("egress") or {}).get("status") or "pass", 0)
+    dark = lambda L: int((L.get("daylight") or {}).get("no_window_wall") or 0)      # homes with no window wall
     # the corridor run across the plate, from the street to the lane (23 Nov 2026, from an architect's test: on a lot
     # 20 m wide and 26 m deep the corridor along the street served five homes a floor where one run back from the street
     # serves seven). Tried on a plate deeper than it is wide, and kept where it places more homes with exits no worse.
@@ -1174,7 +1177,11 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
         # laid along the street "placed" homes 23.6 m deep and 3 m wide)
         deep_max, _ = LAYOUT_ASSUMPTIONS["max_home_depth_m"]
         too_deep = lambda L: float(L["plate"].get("unit_depth_m") or 0) > deep_max + 0.05
-        if ((too_deep(slab) and not too_deep(cross))
+        # not where it would put homes against a wall that takes no windows and the corridor along the street would not
+        # (unless that one's homes run deeper than daylight reaches: then neither is a plan, and the notes say so)
+        if dark(cross) > dark(slab) and not too_deep(slab):
+            pass
+        elif ((too_deep(slab) and not too_deep(cross))
                 or (not (too_deep(cross) and not too_deep(slab)) and ((cross["units_placed"] > slab["units_placed"] and rank(cross) <= rank(slab))
                                                                       or (cross["units_placed"] == slab["units_placed"] and rank(cross) < rank(slab))))):
             slab = cross
@@ -1194,8 +1201,9 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     en = _ends_geometry(option, massing, float(ev.get("separation_min_m") or 9.0))
     if en is not None:
         two = _solve(site, option, ledger, massing, copy.deepcopy(prog), en)
-        if ((two["units_placed"] > slab["units_placed"] and rank(two) <= rank(slab))
-                or (two["units_placed"] == slab["units_placed"] and rank(two) < rank(slab))):
+        lit = lambda L: L["units_placed"] - dark(L)          # a home with no window wall is not one to count
+        if ((lit(two) > lit(slab) and rank(two) <= rank(slab))
+                or (lit(two) == lit(slab) and rank(two) < rank(slab))):
             slab = two
     # a low building is also tried as a walk-up (`_walkup_geometries`); one is kept only where it places more homes, its
     # exits no worse, or where the corridor plan places none
@@ -1842,7 +1850,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
                         "and the homes counted here are not ones anyone would build.")
     if ground_extra(option, f2f):
         plate["ground_floor_m"] = round(f2f + ground_extra(option, f2f), 2)
-    L = _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited=False, geometry=[])
+    L = _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited=False, geometry=[], turned=across)
     return _turn_back(L, option) if across else L
 
 
@@ -1871,9 +1879,38 @@ def _turn_back(L: dict, option: dict) -> dict:
     return L
 
 
-def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited, geometry) -> dict[str, Any]:
-    """The layout record both paths return: the rules read back from the zones, the totals, the log."""
+def blank_sides(site: dict, massing: dict) -> list[str]:
+    """The sides of the plate ("left", "right", "rear") that take no windows (1 Dec 2026: the daylight check read a
+    side lot line as a window wall, so a plan with its homes in strips against the party walls was never flagged). A
+    side is blank where every face of the proposed mass on it looks at a lot line with a neighbour beyond (`fire.read`:
+    said, or assumed where nothing says a street or the lane runs there) and stands nearer to it than `blank_wall_m`,
+    a declared placeholder. Never the front; none for a mass turned on its lot, whose sides are not the lot's. Pure."""
+    from . import fire
+    pm = next((x for x in (massing or {}).get("masses") or [] if x.get("name") == "proposed"), None) or {}
+    if abs(float(pm.get("angle_deg") or 0.0)) > 1e-9:
+        return []
+    try:
+        fr = fire.read(site or {}, massing)
+    except (TypeError, ValueError, KeyError):
+        fr = None
+    least, _ = LAYOUT_ASSUMPTIONS["blank_wall_m"]
+    out = []
+    for side in ("left", "right", "rear"):
+        fs = [f for f in (fr or {}).get("faces") or [] if f["face"] == side]
+        if fs and all(f["runs_along"] == "neighbour" and f["to_lot_line_m"] < least - 1e-6 for f in fs):
+            out.append(side)
+    return out
+
+
+def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited, geometry, turned: bool = False) -> dict[str, Any]:
+    """The layout record both paths return: the rules read back from the zones, the totals, the log. `turned`: the
+    plate is laid out turned a quarter (`_solve`, `across`), so its blank sides are read in that frame."""
     net_corridors(floors)
+    blank = blank_sides(site, massing)
+    if blank:
+        plate["blank_sides"] = blank
+    # in the turned frame the lot's left is this frame's front, its right the rear, its rear the right
+    blank_here = [{"left": "front", "right": "rear", "rear": "right"}[s] for s in blank] if turned else blank
     checks =[_check(rule, floors, prog, shortfall) for rule in adjacencies_for(option)]
     placed_units = sum(1 for fl in floors for z in fl["zones"] if z.get("unit"))
     gross_plates = round(plate["width_m"] * plate["depth_m"] * plate["storeys"], 1)
@@ -1883,10 +1920,10 @@ def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, war
                 "rule_ids": [r["rule_id"] for r in (fsr_rule, h_rule) if r]}
     used = round(sum(z["area_m2"] for fl in floors for z in fl["zones"] if z["block"] not in ("spare", "void")), 1)
     cut = round(sum(z["area_m2"] for fl in floors for z in fl["zones"] if z["block"] == "void"), 1)
-    light = daylight(floors, plate)
+    light = daylight(floors, plate, blank=blank_here)
     if light["status"] != "pass":
         warnings = list(warnings) + [light["note"]]
-    shape = proportions(floors, plate)
+    shape = proportions(floors, plate, blank=blank_here)
     if shape["status"] != "pass":
         warnings = list(warnings) + [shape["note"]]
     exits_rule = _find(ledger["results"], rule_id=EGRESS_RULE)
@@ -1931,12 +1968,14 @@ def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, war
 UNIT_DEPTH_MAX_M = 10.0
 
 
-def _wide_deep(z: dict, x0: float, y0: float, W: float, D: float, tol: float = 0.06, voids: list[dict] | tuple = ()) -> tuple[float, float]:
+def _wide_deep(z: dict, x0: float, y0: float, W: float, D: float, tol: float = 0.06, voids: list[dict] | tuple = (), blank: list[str] | tuple = ()) -> tuple[float, float]:
     """A home's width along its window wall and its depth from it: the wall is the street or lane side of the plate
     where the home stands on one (width along x), else a side of the plate (width along y), else its longer side; a
-    home from the street side through to the lane side is lit at both ends and reads half its depth."""
-    along_x = z["y"] <= y0 + tol or z["y"] + z["d"] >= y0 + D - tol
-    along_y = z["x"] <= x0 + tol or z["x"] + z["w"] >= x0 + W - tol
+    home from the street side through to the lane side is lit at both ends and reads half its depth. `blank`: the
+    sides of the plate that take no windows (`blank_sides`), which are no window wall."""
+    f_, r_ = z["y"] <= y0 + tol and "front" not in blank, z["y"] + z["d"] >= y0 + D - tol and "rear" not in blank
+    along_x = f_ or r_
+    along_y = (z["x"] <= x0 + tol and "left" not in blank) or (z["x"] + z["w"] >= x0 + W - tol and "right" not in blank)
     # a cut-out is open air: a home that stands on one (a step-back along the street, a courtyard) has its window
     # wall there (25 Nov 2026: behind a 2 m step-back a home 19.5 m long read as "5.4 m wide" off the side of the plate)
     for v in voids:
@@ -1945,14 +1984,14 @@ def _wide_deep(z: dict, x0: float, y0: float, W: float, D: float, tol: float = 0
         elif min(z["y"] + z["d"], v["y"] + v["d"]) - max(z["y"], v["y"]) > 0.5 and (abs(v["x"] + v["w"] - z["x"]) <= tol or abs(z["x"] + z["w"] - v["x"]) <= tol):
             along_y = True
     wide, deep = (z["w"], z["d"]) if along_x or not along_y else (z["d"], z["w"])
-    if along_x and z["y"] <= y0 + tol and z["y"] + z["d"] >= y0 + D - tol:
+    if f_ and r_:
         deep = deep / 2
     if not along_x and not along_y:
         wide, deep = max(z["w"], z["d"]), min(z["w"], z["d"])
     return wide, deep
 
 
-def proportions(floors: list[dict], plate: dict) -> dict[str, Any]:
+def proportions(floors: list[dict], plate: dict, blank: list[str] | tuple | None = None) -> dict[str, Any]:
     """Every home's width along its window wall against the minimum for its type (UNIT_MIN_WIDTH_M), and its depth
     against UNIT_DEPTH_RATIO_MAX times that width. The window wall is the plate edge the home stands on: the street
     or lane side (its width runs along x), else a side of the plate (its width runs along y); a home on no edge is
@@ -1966,7 +2005,8 @@ def proportions(floors: list[dict], plate: dict) -> dict[str, Any]:
         for z in fl["zones"]:
             if not z.get("unit"):
                 continue
-            wide, deep = _wide_deep(z, x0, y0, W, D, voids=[v for v in fl["zones"] if v["block"] == "void"])
+            wide, deep = _wide_deep(z, x0, y0, W, D, voids=[v for v in fl["zones"] if v["block"] == "void"],
+                                    blank=plate.get("blank_sides") or () if blank is None else blank)
             least = UNIT_MIN_WIDTH_M.get(z["unit"])
             if least and wide + 0.05 < least:
                 narrow.append((z["unit"], wide, least))
@@ -1984,13 +2024,14 @@ def proportions(floors: list[dict], plate: dict) -> dict[str, Any]:
             "note": ("Proportions (placeholders, not rules): " + "; ".join(bits) + ". Wider homes, or a shallower plate.") if bits else ""}
 
 
-def daylight(floors: list[dict], plate: dict) -> dict[str, Any]:
+def daylight(floors: list[dict], plate: dict, blank: list[str] | tuple | None = None) -> dict[str, Any]:
     """Every home's depth from its window wall, read from the zones: the wall is a plate edge the home stands on, or
     an edge it shares with a cut-out (a courtyard, a notch); a home that runs from the street side through to the lane
     side is lit from both and reads half its depth. Homes deeper than UNIT_DEPTH_MAX_M, and homes with no window wall
     at all, are counted and said in `note`; `status` is conditional where there are any. Pure."""
     x0, y0, W, D = float(plate["x"]), float(plate["y"]), float(plate["width_m"]), float(plate["depth_m"])
     tol = 0.06
+    blank = list(plate.get("blank_sides") or ()) if blank is None else list(blank)
     deep: list[float] = []
     dark = 0
     for fl in floors:
@@ -1998,8 +2039,9 @@ def daylight(floors: list[dict], plate: dict) -> dict[str, Any]:
         for z in fl["zones"]:
             if not z.get("unit"):
                 continue
-            front, rear = z["y"] <= y0 + tol, z["y"] + z["d"] >= y0 + D - tol
-            left, right = z["x"] <= x0 + tol, z["x"] + z["w"] >= x0 + W - tol
+            # a side of the plate that stands on a neighbour's lot line takes no windows (`blank_sides`)
+            front, rear = z["y"] <= y0 + tol and "front" not in blank, z["y"] + z["d"] >= y0 + D - tol and "rear" not in blank
+            left, right = z["x"] <= x0 + tol and "left" not in blank, z["x"] + z["w"] >= x0 + W - tol and "right" not in blank
             for v in voids:
                 span_x = min(z["x"] + z["w"], v["x"] + v["w"]) - max(z["x"], v["x"])
                 span_y = min(z["y"] + z["d"], v["y"] + v["d"]) - max(z["y"], v["y"])
@@ -2020,8 +2062,10 @@ def daylight(floors: list[dict], plate: dict) -> dict[str, Any]:
     if deep:
         bits.append(f"{len(deep)} home{'s' if len(deep) != 1 else ''} run{'s' if len(deep) == 1 else ''} {max(deep):.1f} m from the window wall, past the {UNIT_DEPTH_MAX_M:g} m a home is usually lit to")
     if dark:
-        bits.append(f"{dark} home{'s' if dark != 1 else ''} {'has' if dark == 1 else 'have'} no wall on the outside of the plate or on a cut-out, so no window")
+        bits.append(f"{dark} home{'s' if dark != 1 else ''} {'has' if dark == 1 else 'have'} no wall on the outside of the plate or on a cut-out, so no window"
+                    + (" (a side of the plate that stands on a neighbour's lot line, with no side yard, is taken to have none)" if blank else ""))
     return {"limit_m": UNIT_DEPTH_MAX_M, "deep_units": len(deep), "deepest_m": round(max(deep), 2) if deep else None, "no_window_wall": dark,
+            **({"blank_sides": len(blank)} if blank else {}),
             "status": "conditional" if bits else "pass",
             "note": ("Daylight (a placeholder for the architect's study, not a rule): " + "; ".join(bits) + ". A shallower plate, a courtyard cut out of it, or wider homes.") if bits else ""}
 

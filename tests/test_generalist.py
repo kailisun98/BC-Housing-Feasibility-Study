@@ -685,3 +685,40 @@ class ThePlanSolverAfterTheArchitects(unittest.TestCase):
         self.assertEqual(again["units_placed"], self.narrow["units_placed"])
         tall = {**self.m_n, "masses": [{**x, "storeys": 12} if x["name"] == "proposed" else x for x in self.m_n["masses"]]}
         self.assertIsNone(layout._ends_geometry(self.o_n, tall))
+
+
+class AWallOnTheLotLineHasNoWindows(unittest.TestCase):
+    """1 Dec 2026: the daylight check read a side lot line as a window wall, so homes in strips against the party
+    walls of a lot with no side yards were never flagged."""
+
+    PLATE = {"x": 0.0, "y": 0.0, "width_m": 12.0, "depth_m": 30.0}
+    SIDE_HOME = {"block": "one_bed", "unit": "one_bed", "x": 0.0, "y": 10.0, "w": 5.0, "d": 10.0, "area_m2": 50.0}
+    END_HOME = {"block": "one_bed", "unit": "one_bed", "x": 0.0, "y": 0.0, "w": 6.0, "d": 9.0, "area_m2": 54.0}
+
+    def test_a_home_against_a_blank_side_alone_has_no_window_wall(self):
+        floors = [{"level": 1, "name": "Level 2", "zones": [dict(self.SIDE_HOME), dict(self.END_HOME)]}]
+        self.assertEqual(layout.daylight(floors, self.PLATE)["no_window_wall"], 0)                 # as before, nothing said
+        d = layout.daylight(floors, {**self.PLATE, "blank_sides": ["left", "right"]})
+        self.assertEqual((d["no_window_wall"], d["status"]), (1, "conditional"))                   # the end home keeps the street
+        self.assertIn("no side yard", d["note"])
+        self.assertEqual(layout._wide_deep(self.END_HOME, 0.0, 0.0, 12.0, 30.0, blank=["left"]), (6.0, 9.0))
+
+    def test_the_sides_are_blank_only_where_the_wall_stands_on_a_neighbours_line(self):
+        lot = [[0.0, 0.0], [12.0, 0.0], [12.0, 30.0], [0.0, 30.0]]
+        mass = lambda x0, x1: {"lot": {"polygon": lot, "sides": {"rear": "lane"}},
+                               "masses": [{"name": "proposed", "footprint": [[x0, 2.0], [x1, 2.0], [x1, 28.0], [x0, 28.0]]}]}
+        self.assertEqual(layout.blank_sides({}, mass(0.0, 12.0)), ["left", "right"])               # on both side lot lines; the lane is not blank
+        self.assertEqual(layout.blank_sides({}, mass(1.5, 12.0)), ["right"])                       # a side yard on the left
+        corner = mass(0.0, 12.0)
+        corner["lot"]["sides"]["right"] = "street"
+        self.assertEqual(layout.blank_sides({}, corner), ["left"])                                 # a corner's flanking street
+        turned = mass(0.0, 12.0)
+        turned["masses"][0]["angle_deg"] = 12.0
+        self.assertEqual(layout.blank_sides({}, turned), [])
+
+    def test_the_committed_sample_has_side_yards_and_reads_as_it_did(self):
+        L = engine.evaluate(SITE, OPTION, ON, RULES)
+        m = massing.build(SITE, OPTION, L)
+        lay = layout.solve(SITE, OPTION, L, m)
+        self.assertNotIn("blank_sides", lay["plate"])
+        self.assertEqual(lay["daylight"]["no_window_wall"], 0)

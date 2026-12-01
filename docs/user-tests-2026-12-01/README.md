@@ -48,8 +48,8 @@ credited as one.** It stands in for a walk-through until the session at Urban Ar
   to take it on.** The core now stands beside the corridor, so the blocks sum to the plates; a leftover too short for
   any home goes to the homes beside it; and a narrow, deep plate (A's 11.1 × 28.4 m) is laid out with its homes across
   the street end and the lane end and two exit stairs between them, 10 homes against 9, each on a window wall. What
-  stays short on that plate is the mix: two one-bedrooms do not fit side by side on 11 m. Still open: the daylight
-  check reads a side lot line as a window wall.
+  stays short on that plate is the mix: two one-bedrooms do not fit side by side on 11 m. The daylight check no
+  longer takes a wall on a neighbour's lot line (no side yard) as a window wall.
 - *FSR "within 6.9" while 1.6 m² over on 375 Glen Drive* (C): the comparison rounds to two places, a choice Kai made
   and documented; left for him.
 - *Every exit check passes on figures entered from recollection* (C), and nothing on high buildings: left as it is

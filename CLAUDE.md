@@ -1634,7 +1634,15 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   plate of 3207 Main St it places 10 homes against 9, every one on the street or the lane (before, 4.7 m strips
   against the side lot lines), exits pass, and the homes are 50% of the floor against 28%. What is still short there
   is the mix: two one-bedrooms do not fit side by side on an 11 m plate. `zones_of`, `place_zones` and the editor's
-  `zonesFromLayout` keep `stairs: "none"`. Not done: the daylight check still reads a side lot line as a window wall.
+  `zonesFromLayout` keep `stairs: "none"`. (4) *A wall on a neighbour's lot line has no windows* (Kai: "Yes, fix
+  daylight"). `blank_sides(site, massing)` names the plate's sides (left, right, rear; never the front) where every
+  face of the mass looks at a lot line with a neighbour beyond (`fire.read`, said or assumed) and stands under
+  `blank_wall_m` from it (0.3 m: on the line, no side yard; a wall set back further is the fire distances' reading).
+  `_assemble` puts them on `plate.blank_sides` and `daylight`, `proportions` and `_wide_deep` no longer take such a
+  side as a window wall (a plate laid out turned a quarter reads them in its own frame, `turned`). `_solve_plate`
+  does not take the corridor across the plate where that makes more windowless homes than the corridor along the
+  street, unless that one's homes run past daylight too, and compares the narrow-lot plan on the homes that have a
+  window wall. None for a mass turned on its lot.
   `tests/test_generalist.py` `ThePlanSolverAfterTheArchitects`; 579 tests, the two failing ones both read the other
   session's uncommitted home page (`home-hero.js` unreached, "two pages" in `home.html`).
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open

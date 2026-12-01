@@ -1645,6 +1645,25 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   window wall. None for a mass turned on its lot.
   `tests/test_generalist.py` `ThePlanSolverAfterTheArchitects`; 579 tests, the two failing ones both read the other
   session's uncommitted home page (`home-hero.js` unreached, "two pages" in `home.html`).
+- **Limits the schedules held and nothing tested (1 Dec, Kai: "Untested schedule limits"; `checks.district_setbacks`).**
+  Three, each read again from the schedule saved in `inbox/` before it was written. (1) *Maximum site frontage*
+  (RM-4 s.3.1.2.2, 45.8 m, `max_site_frontage_m` with `max_site_frontage_clause` and `max_site_frontage_variance`): a
+  site wider than it is conditional, with the Director's power to vary it (s.3.1.2.11(a), for 100% social housing) and
+  the other way out, keeping the lots apart; two lots assembled are where it bites. (2) *A corner site's exterior side
+  yard* (`exterior_side_yard` {share_of_width, min_m, max_m, clause, plus?} on RM-3, RM-3A, RM-4 and RM-5: 20% of the
+  width, 3.0 to 6.0 m; RM-3 adds 0.3 m for each 1.5 m or fraction over 12.2 m of height). `checks.exterior_side_yard`
+  works it out where the lot's edges name a side as a street, or the site is a corner with no edges named. A named
+  side is held to it with the front setback, which a street side takes (before, to the front minimum); with no edges
+  named the side setback is read against it and the finding says to name the edges. (3) *The height the Director may
+  vary to* is in the height check's values whoever may ask (`height_by_discretion`: max_m, clause, for, open), and the
+  guidelines table prints it under the outright figure, "not this option" where the tenure does not open it. The
+  table gains "Site frontage" and "Exterior side yard (corner)" rows, and a row takes its own standing where the check
+  records one (`values.row_status`), so a site over its frontage no longer marks its yards conditional. Still held in
+  notes and not tested: building depth and width limits (R1-1, RT-5, RT-7, RT-8, RT-10, RT-11, RM-7, RM-8, RM-10,
+  RM-12), dwelling units a hectare (RT-5, RT-8, RT-10, RT-11, RM-7 to RM-9), a side yard that depends on the
+  neighbour's district (C-2 family, RR-3, M-1), RM-4's minimum site area (550 m², s.3.1.2.1) and its height envelope
+  from the north property line (s.3.1.2.8), front yards set by the neighbours' average (RT-3, RT-8, RT-10, RT-11).
+  The suggester does not yet widen a corner's side yard itself. `tests/test_generalist.py` `LimitsTheScheduleHeldButNothingTested`; 593 tests pass.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

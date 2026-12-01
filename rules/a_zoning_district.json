@@ -211,7 +211,10 @@
             "min_side_yard_m": 2.1,
             "min_rear_yard_m": 10.7,
             "max_site_frontage_m": 45.8,
-            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.9), not tested here.",
+            "max_site_frontage_clause": "s.3.1.2.2",
+            "max_site_frontage_variance": "s.3.1.2.11(a), where 100% of the residential floor area is developed as social housing",
+            "exterior_side_yard": {"share_of_width": 0.2, "min_m": 3.0, "max_m": 6.0, "clause": "s.3.1.2.9"},
+            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.9), tested where the site is a corner.",
             "rear_yard_note": "10.7 m, less the lane width between the rear property line and the lane's ultimate centre line where the rear abuts a lane (s.3.1.2.10(a)); narrow wings may extend 3.0 m into it (s.3.1.2.10(b), (c)).",
             "rear_yard_lane_reduction": "s.3.1.2.10(a)",
             "affordable_variance": {
@@ -412,7 +415,8 @@
             "min_side_yard_m": 2.1,
             "min_rear_yard_m": 10.7,
             "rear_yard_lane_reduction": "s.3.1.2.12(a)",
-            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width plus 0.3 m for every 1.5 m the building exceeds 12.2 m in height, at least 3.0 m and at most 6.0 m (s.3.1.2.11), not tested here.",
+            "exterior_side_yard": {"share_of_width": 0.2, "min_m": 3.0, "max_m": 6.0, "clause": "s.3.1.2.11", "plus": {"add_m": 0.3, "per_m": 1.5, "over_height_m": 12.2}},
+            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width plus 0.3 m for every 1.5 m or fraction the building exceeds 12.2 m in height, at least 3.0 m and at most 6.0 m (s.3.1.2.11), tested where the site is a corner.",
             "rear_yard_note": "10.7 m, less the lane width to the lane's ultimate centre line where the rear abuts a lane (s.3.1.2.12(a)); narrow wings may extend 3.0 m into it (s.3.1.2.12(b), (c))."
           },
           "source": {
@@ -494,7 +498,8 @@
             "min_side_yard_m": 2.1,
             "min_rear_yard_m": 10.7,
             "rear_yard_lane_reduction": "s.3.1.2.9(a)",
-            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.7), not tested here.",
+            "exterior_side_yard": {"share_of_width": 0.2, "min_m": 3.0, "max_m": 6.0, "clause": "s.3.1.2.7"},
+            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.7), tested where the site is a corner.",
             "rear_yard_note": "10.7 m, less the lane width to the lane's ultimate centre line where the rear abuts a lane (s.3.1.2.9(a)); narrow wings may extend 3.0 m into it (s.3.1.2.9(b), (c)).",
             "affordable_variance": {
               "clause": "s.3.1.2.8, 3.1.2.10 and 3.1.2.11(b)",
@@ -714,7 +719,8 @@
             "min_side_yard_m": 2.1,
             "min_rear_yard_m": 2.1,
             "max_site_coverage": 0.5,
-            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.9), not tested here.",
+            "exterior_side_yard": {"share_of_width": 0.2, "min_m": 3.0, "max_m": 6.0, "clause": "s.3.1.2.9"},
+            "side_yard_note": "2.1 m; on a corner site the exterior side yard is 20% of the site width, at least 3.0 m and at most 6.0 m (s.3.1.2.9), tested where the site is a corner.",
             "affordable_variance": {
               "clause": "s.3.1.2.10 and 3.1.2.11",
               "needs": "open to any building: the Director of Planning or the Development Permit Board may decrease the side yard and vary the front and rear yards and the site coverage"

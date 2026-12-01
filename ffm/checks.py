@@ -512,6 +512,13 @@ def district_outright_height(site, option, p) -> Result:
     mx, ms = lim["max"], lim["storeys"]
     st = option.get("storeys")
     vals = {"height_m": h, "max_height_m_outright": mx, "storeys": st}
+    # what the schedule lets the Director vary the height to, whoever may ask: the table of limits shows it beside
+    # the outright figure (1 Dec 2026: the variance appeared only once an option was over the limit)
+    social_var, any_var = p.get("max_height_m_social_housing_variance"), p.get("max_height_m_discretionary")
+    if social_var or any_var:
+        vals["height_by_discretion"] = [x for x in (
+            {"max_m": social_var, "clause": p.get("social_housing_height_clause"), "for": "100% social housing", "open": option.get("tenure") == SOCIAL} if social_var else None,
+            {"max_m": any_var, "clause": p.get("height_discretionary_clause"), "for": "any building", "open": True} if any_var else None) if x]
     if mx is None:      # a sub-area the plan gives no maximum for (the Oppenheimer plan's sub-area 4): discretion only
         var = lim["discretionary"]
         why = p.get("no_maximum_note") or "the plan states no maximum height here"
@@ -1282,30 +1289,75 @@ def yard_clause(p: Params, which: str) -> str | None:
 MIN_ENVELOPE_M = 5.0
 
 
-def kept_yards(sb: dict, mins: dict, roles: dict | None) -> dict[str, float]:
+def exterior_side_yard(site: Site, option: Option, p: Params) -> dict | None:
+    """The exterior side yard a schedule asks of a corner site (1 Dec 2026; RM-3, RM-3A, RM-4, RM-5: 20% of the site's
+    width, at least 3.0 m and no more than 6.0 m need be asked; RM-3 adds 0.3 m for every 1.5 m or fraction the building
+    is over 12.2 m). The rule's `exterior_side_yard` {share_of_width, min_m, max_m, clause, plus?}. Returns {"min_m",
+    "clause", "width_m", "sides": the sides the lot's edges name as a street, "known": whether any is named}, or None
+    where the schedule sets none or the site is no corner (no lot edge on a street beside it and no second street
+    found by the lookup)."""
+    e = p.get("exterior_side_yard")
+    if not isinstance(e, dict):
+        return None
+    roles = lot_edge_roles(site)
+    named = [s for s in ("left", "right") if ((roles or {}).get("sides") or {}).get(s) == "street"]
+    if not named and (roles or not _is_corner(site)):      # edges set with no street beside the lot: not a corner
+        return None
+    W, _ = lot_as_fronted(site)
+    if not W:
+        return None
+    m = float(e.get("share_of_width") or 0) * W
+    plus = e.get("plus") or {}
+    h = option.get("height_m")
+    if plus and isinstance(h, (int, float)) and h > float(plus["over_height_m"]):
+        import math
+        m += float(plus["add_m"]) * math.ceil((h - float(plus["over_height_m"])) / float(plus["per_m"]) - 1e-9)
+    if e.get("min_m") is not None:
+        m = max(m, float(e["min_m"]))
+    if e.get("max_m") is not None:
+        m = min(m, float(e["max_m"]))
+    return {"min_m": round(m, 2), "clause": e.get("clause"), "width_m": round(W, 2), "sides": named, "known": bool(named)}
+
+
+def kept_yards(sb: dict, mins: dict, roles: dict | None, ext: dict | None = None) -> dict[str, float]:
     """The yard kept on each side of the lot as fronted (front, rear, left, right): the larger of the setback the side
     takes (`boundary.yard_for`: a street the front's, the lane the lane's else the rear's) and the schedule's minimum
-    for it (a street's the front minimum, the lane's the minimum of the side it is on). Without roles: the front, the
-    rear and the side twice, each at least its minimum, as before."""
+    for it (a street's the front minimum, or the schedule's exterior side yard for a corner where it sets one, `ext`;
+    the lane's the minimum of the side it is on). Without roles: the front, the rear and the side twice, each at least
+    its minimum, as before."""
     from .boundary import yard_for
     sides = (roles or {}).get("sides") or {}
     out = {}
     for side, kind in (("front", "front"), ("rear", "rear"), ("left", "side"), ("right", "side")):
         role = None if side == "front" else sides.get(side)
         least = mins["front"] if role == "street" else mins[kind]
+        if ext and role == "street" and kind == "side":
+            least = ext["min_m"]
         out[side] = max(float(yard_for(kind, role, sb)), float(least or 0))
     return out
 
 
-def _short_yards(sb: dict, mins: dict, roles: dict | None) -> list[str]:
+def _short_yards(sb: dict, mins: dict, roles: dict | None, ext: dict | None = None) -> list[str]:
     """The option's setbacks under the schedule's minimums, in words. With roles a street side is held to the front
     minimum with the front setback, and the lane to the minimum of the side it is on with the lane setback (else the
-    rear one); a side no edge takes is not tested."""
+    rear one); a side no edge takes is not tested. `ext` (`exterior_side_yard`): a corner's side on its flanking
+    street against the schedule's exterior side yard, with the setback that side takes (the front's where the lot's
+    edges name it, else the side setback, which both sides take)."""
+    from .boundary import yard_for
     out: list[str] = []
 
     def add(label: str, v, m) -> None:
         if m is not None and v is not None and v + 1e-9 < m:
             out.append(f"{label} {v} m against a {m} m minimum")
+    if ext:
+        why = f" ({ext['clause']}: a corner site's exterior side yard)" if ext.get("clause") else " (a corner site's exterior side yard)"
+        if ext["known"]:
+            for s in ext["sides"]:
+                v = yard_for("side", "street", sb)
+                if sb.get("front") is not None and v + 1e-9 < ext["min_m"]:
+                    out.append(f"{s} side, on the flanking street, {v} m against a {ext['min_m']} m minimum{why}")
+        elif sb.get("side") is not None and sb["side"] + 1e-9 < ext["min_m"]:
+            out.append(f"the side on the flanking street {sb['side']} m against a {ext['min_m']} m minimum{why}; name the lot's edges in the Site schedule and that side takes the front setback instead")
     if not roles:
         for k in mins:
             add(k, sb.get(k), mins[k])
@@ -1557,20 +1609,56 @@ def district_setbacks(site, option, p) -> Result:
                   + ("" if lane["given"] else ", a standard lane assumed")) if lane else ""
     said = "; ".join(f"{k} {v} m" + (lane_words if k == "rear" else "") for k, v in mins.items() if v is not None) or "no minimum yards given"
     edges = edges_words(roles, sb)
-    if not any(v is not None for v in sb.values()):
-        return _r(INFO, f"The schedule's minimum yards are {said}; the option states no setbacks yet.{edges}", vals)
-    short = _short_yards(sb, mins, roles)
     W, D = lot_as_fronted(site)
+    # a corner site's exterior side yard, where the schedule sets one (1 Dec 2026: held in a note, "not tested here")
+    ext = exterior_side_yard(site, option, p)
+    if ext:
+        vals["min_exterior_side_yard_m"] = ext["min_m"]
+        vals["exterior_side_yard"] = ext
+        vals["setback_exterior_side_m"] = (sb.get("front") if ext["known"] else sb.get("side"))
+        said += (f"; on this corner site the exterior side yard {ext['min_m']} m, worked from its {ext['width_m']:g} m width"
+                 + (f" ({ext['clause']})" if ext.get("clause") else "")
+                 + ("" if ext["known"] else ", read against the side setback because the lot's edges do not say which side is the flanking street"))
+    # the widest a site may be, where the schedule sets it (RM-4 s.3.1.2.2: two lots assembled can pass it)
+    mf = p.get("max_site_frontage_m")
+    wide = ""
+    if isinstance(mf, (int, float)) and W > 0:
+        vals["site_frontage_m"], vals["max_site_frontage_m"] = round(W, 2), mf
+        if W > float(mf) + 0.05:
+            vary = p.get("max_site_frontage_variance")
+            wide = (f"The site is {W:.1f} m wide, over the schedule's maximum site frontage of {mf} m" + (f" ({p['max_site_frontage_clause']})" if p.get("max_site_frontage_clause") else "")
+                    + (f"; the Director of Planning or the Development Permit Board may vary it under {vary}, a discretionary approval, not assumed" if vary else "") + ".")
+    wide_action = ("Architect: ask for the maximum site frontage to be varied with the development permit application, or keep the lots as separate sites." if wide else "")
+    if not any(v is not None for v in sb.values()):
+        if wide:
+            return _r(COND, f"{wide} The schedule's minimum yards are {said}; the option states no setbacks yet.{edges}", vals, action=wide_action)
+        return _r(INFO, f"The schedule's minimum yards are {said}; the option states no setbacks yet.{edges}", vals)
+    short = _short_yards(sb, mins, roles, ext)
     eff = {k: max(float(sb.get(k) or 0), float(mins[k] or 0)) for k in mins}
-    kept = kept_yards(sb, mins, roles)
+    kept = kept_yards(sb, mins, roles, ext)
     if W > 0 and D > 0 and (D - kept["front"] - kept["rear"] < MIN_ENVELOPE_M or W - kept["left"] - kept["right"] < MIN_ENVELOPE_M):
         return _no_envelope(site, option, p, mins, lane, eff, W, D, short, vals, kept)
+    # each figure's own standing, for the table of limits: a site over its frontage does not make its yards short,
+    # nor a corner's exterior side yard its interior one (the rule's status is the worst of them)
+    ext_short = [s for s in short if "flanking street" in s]
+    rows = {}
+    if "site_frontage_m" in vals:
+        rows["site_frontage_m"] = COND if wide else PASS
+    if ext:
+        rows["setback_exterior_side_m"] = COND if ext_short else PASS
+    if len(ext_short) == len(short):
+        rows.update({f"setback_{k}_m": PASS for k in ("front", "side", "rear", "lane") if sb.get(k) is not None and (k == "lane" or mins.get(k) is not None)})
+    if rows:
+        vals["row_status"] = rows
     if short:
         var = p.get("affordable_variance")
         clause = (var.get("clause") if isinstance(var, dict) else str(var)) if var else None
-        return _r(COND, f"The option sits inside the schedule's minimum yards: {'; '.join(short)}. A relaxation is needed or the envelope moves in.{edges}",
+        return _r(COND, f"{wide + ' ' if wide else ''}The option sits inside the schedule's minimum yards: {'; '.join(short)}. A relaxation is needed or the envelope moves in.{edges}",
                   vals, action="Architect: move the mass to the minimum yards or state the relaxation to ask for"
-                  + (f" (the Director of Planning may vary the yards for affordable housing under {clause})." if clause else "."))
+                  + (f" (the Director of Planning may vary the yards for affordable housing under {clause})." if clause else ".")
+                  + (" " + wide_action if wide else ""))
+    if wide:
+        return _r(COND, f"{wide} The option's setbacks keep the schedule's minimum yards ({said}).{edges}", vals, action=wide_action)
     return _r(PASS, f"The option's setbacks keep the schedule's minimum yards ({said}).{edges}", vals)
 
 

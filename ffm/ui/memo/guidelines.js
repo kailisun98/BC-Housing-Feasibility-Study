@@ -51,7 +51,9 @@ export function guidelinesHtml(run) {
     </section>`;
   }
   const rows = g.rows.map(r => {
-    const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
+    // what the Director may vary the figure to, and for whom (1 Dec 2026: RM-4's 19.9 m for social housing was not in the table)
+    const more = (r.by_discretion || []).map(d => `<br><span class="gl-kind">up to ${figure(d.max_m, r.unit)} by the Director's discretion for ${h(d.for)}${d.clause ? ` (${h(d.clause)})` : ""}${d.open ? "" : ", not this option"}</span>`).join("");
+    const limit = (r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`) + more;
     const doc = r.url ? `<a href="${h(r.url)}" target="_blank" rel="noopener">${h(r.ref || "source")}</a>` : h(r.ref || "");
     // the whole clause (1 Dec 2026: cut at its first colon, a draft by-law's "draft" and a second clause's figure were lost)
     const clause = r.clause ? h(String(r.clause)) : r.rule_id === "coverage.yards" ? h(r.finding) : `<i class="muted">no clause recorded</i>`;

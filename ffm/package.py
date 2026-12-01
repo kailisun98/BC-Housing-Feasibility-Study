@@ -27,8 +27,10 @@ SCHEMA = "first-read.package/1"
 _FIGURES = {
     "district_outright_fsr": [("Floor space ratio", "fsr", ("max_fsr_outright",), "")],
     "district_outright_height": [("Building height", "height_m", ("max_height_m_outright",), "m")],
-    "district_setbacks": [("Front yard", "setback_front_m", ("min_front_yard_m",), "m"),
+    "district_setbacks": [("Site frontage", "site_frontage_m", ("max_site_frontage_m",), "m", "maximum"),
+                          ("Front yard", "setback_front_m", ("min_front_yard_m",), "m"),
                           ("Side yard", "setback_side_m", ("min_side_yard_m",), "m"),
+                          ("Exterior side yard (corner)", "setback_exterior_side_m", ("min_exterior_side_yard_m",), "m"),
                           ("Rear yard", "setback_rear_m", ("min_rear_yard_m",), "m"),
                           ("Lane yard", "setback_lane_m", ("min_lane_yard_m",), "m")],
 }
@@ -57,12 +59,18 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
                 "clause": src.get("section"), "document": src.get("title"), "url": src.get("url"),
                 "verified": src.get("verified"), "to_confirm": source_unverified(src), "read_from": src.get("read_from"), "verify": src.get("verify")}
         if check in _FIGURES:
-            for label, proposed_key, limit_keys, unit in _FIGURES[check]:
+            for label, proposed_key, limit_keys, unit, *kind in _FIGURES[check]:
                 limit = next((v[k] for k in limit_keys if v.get(k) is not None), None)
                 proposed = v.get(proposed_key)
-                if limit is None and proposed is None:
-                    continue
-                rows.append({**base, "figure": label, "limit": limit, "limit_kind": _LIMIT_KIND[check], "proposed": proposed, "unit": unit})
+                if limit is None and (proposed is None or kind or label.startswith("Exterior")):
+                    continue      # a limit only some schedules set (a maximum frontage, a corner's exterior side yard) has no row without it
+                row = {**base, "figure": label, "limit": limit, "limit_kind": kind[0] if kind else _LIMIT_KIND[check], "proposed": proposed, "unit": unit}
+                # the figure's own standing where the check recorded one (a site over its frontage does not make its yards short)
+                row["status"] = (v.get("row_status") or {}).get(proposed_key, row["status"])
+                # what the Director may vary the height to, and for whom, beside the outright figure
+                if label == "Building height" and v.get("height_by_discretion"):
+                    row["by_discretion"] = v["height_by_discretion"]
+                rows.append(row)
         elif check == "district_outright_use":
             listed = v.get("uses_listed") or {}
             rows.append({**base, "figure": "Use", "limit": "; ".join(f"{k}: {w}" for k, w in listed.items()) or None, "limit_kind": "listed",
@@ -78,7 +86,7 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
         rows.append({"ref": None, "rule_id": "coverage.yards", "status": "uncertain", "figure": "Yards", "limit": None, "limit_kind": None,
                      "proposed": drawn or None, "unit": "", "clause": None, "document": None, "url": None, "verified": None, "to_confirm": False, "read_from": None, "verify": None,
                      "finding": "The rules hold no yard clause for this district, so the setbacks drawn are the option's own figures and nothing tested them."})
-    order = ["Use", "Floor space ratio", "Building height", "Front yard", "Side yard", "Rear yard", "Lane yard", "Yards"]
+    order = ["Use", "Site frontage", "Floor space ratio", "Building height", "Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard", "Yards"]
     rows.sort(key=lambda x: order.index(x["figure"]) if x["figure"] in order else len(order))
     tested = zoning.get("basis") == "tested"
     district = district_of(site) or None

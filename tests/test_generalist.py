@@ -722,3 +722,66 @@ class AWallOnTheLotLineHasNoWindows(unittest.TestCase):
         lay = layout.solve(SITE, OPTION, L, m)
         self.assertNotIn("blank_sides", lay["plate"])
         self.assertEqual(lay["daylight"]["no_window_wall"], 0)
+
+
+class LimitsTheScheduleHeldButNothingTested(unittest.TestCase):
+    """1 Dec 2026, from the technical architect's run: RM-4's maximum site frontage (s.3.1.2.2), a corner site's exterior
+    side yard (RM-3, RM-3A, RM-4, RM-5) and the height the Director may vary to were in the rules and in no check."""
+
+    LOT = {"id": "t", "address": "a test lot", "zoning_district": "RM-4", "site_area_m2": 1200.0, "frontage_m": 30.0, "depth_m": 40.0}
+    OPT = {"id": "o", "name": "o", "tenure": "social_housing", "storeys": 4, "height_m": 13.0, "gfa_m2": 1700, "units": {"one_bed": 20},
+           "setbacks_m": {"front": 6.1, "rear": 10.7, "side": 2.1}, "target_programs": []}
+
+    def read(self, site=None, option=None):
+        L = engine.evaluate({**self.LOT, **(site or {})}, {**self.OPT, **(option or {})}, date(2026, 12, 1), RULES)
+        sb = next(r for r in L["results"] if r["rule_id"] == "cov.rm4.setbacks")
+        rows = {r["figure"]: r for r in package.guidelines(L)["rows"]}
+        return sb, rows
+
+    def test_a_site_within_the_frontage_passes_and_the_table_says_the_limit(self):
+        sb, rows = self.read()
+        self.assertEqual(sb["status"], "pass")
+        self.assertEqual((rows["Site frontage"]["limit"], rows["Site frontage"]["limit_kind"], rows["Site frontage"]["proposed"], rows["Site frontage"]["status"]),
+                         (45.8, "maximum", 30.0, "pass"))
+        self.assertNotIn("Exterior side yard (corner)", rows)
+
+    def test_a_site_over_the_frontage_is_conditional_and_its_yards_still_pass(self):
+        sb, rows = self.read({"frontage_m": 50.0, "site_area_m2": 2000.0})
+        self.assertEqual(sb["status"], "conditional")
+        self.assertIn("50.0 m wide, over the schedule's maximum site frontage of 45.8 m (s.3.1.2.2)", sb["finding"])
+        self.assertIn("s.3.1.2.11(a)", sb["finding"])
+        self.assertEqual(rows["Site frontage"]["status"], "conditional")
+        self.assertEqual(rows["Front yard"]["status"], "pass")
+
+    def test_a_corners_exterior_side_yard_is_a_fifth_of_the_width_between_three_and_six_metres(self):
+        from ffm import checks
+        p = next(r for r in RULES if r.id == "cov.rm4.setbacks").version_on(date(2026, 12, 1)).params
+        ext = lambda w: checks.exterior_side_yard({**self.LOT, "frontage_m": w, "corner_lot": True}, self.OPT, p)["min_m"]
+        self.assertEqual((ext(12.0), ext(20.0), ext(40.0)), (3.0, 4.0, 6.0))
+        self.assertIsNone(checks.exterior_side_yard(self.LOT, self.OPT, p))                          # not a corner
+        p3 = next(r for r in RULES if r.id == "cov.rm3.setbacks").version_on(date(2026, 12, 1)).params
+        low = checks.exterior_side_yard({**self.LOT, "frontage_m": 20.0, "corner_lot": True}, {**self.OPT, "height_m": 12.0}, p3)["min_m"]
+        tall = checks.exterior_side_yard({**self.LOT, "frontage_m": 20.0, "corner_lot": True}, {**self.OPT, "height_m": 14.0}, p3)["min_m"]
+        self.assertEqual((low, tall), (4.0, 4.6))                                                    # 0.3 m for each 1.5 m or fraction over 12.2 m
+
+    def test_a_corner_with_no_edges_named_reads_the_side_setback_and_says_so(self):
+        sb, rows = self.read({"corner_lot": True})
+        self.assertEqual(sb["status"], "conditional")
+        self.assertIn("the side on the flanking street 2.1 m against a 6.0 m minimum (s.3.1.2.9", sb["finding"])
+        self.assertIn("name the lot's edges", sb["finding"])
+        self.assertEqual((rows["Exterior side yard (corner)"]["limit"], rows["Exterior side yard (corner)"]["status"]), (6.0, "conditional"))
+        self.assertEqual(rows["Side yard"]["status"], "pass")                                        # the interior side keeps its 2.1 m
+
+    def test_a_corner_whose_flanking_street_is_named_takes_the_front_setback_there(self):
+        sb, rows = self.read({"corner_lot": True, "lot_edges": {"right": "street"}})
+        self.assertEqual(sb["status"], "pass")
+        self.assertEqual((rows["Exterior side yard (corner)"]["proposed"], rows["Exterior side yard (corner)"]["status"]), (6.1, "pass"))
+        short, _ = self.read({"corner_lot": True, "lot_edges": {"right": "street"}}, {"setbacks_m": {"front": 4.0, "rear": 10.7, "side": 2.1}})
+        self.assertIn("right side, on the flanking street, 4.0 m against a 6.0 m minimum", short["finding"])
+
+    def test_the_table_shows_the_height_the_director_may_vary_to_and_for_whom(self):
+        _, rows = self.read()
+        self.assertEqual(rows["Building height"]["by_discretion"], [{"max_m": 19.9, "clause": "s.3.1.2.11", "for": "100% social housing", "open": True}])
+        _, market = self.read(option={"tenure": "market_rental"})
+        self.assertFalse(market["Building height"]["by_discretion"][0]["open"])
+        self.assertIn("by the Director's discretion", (ROOT / "ffm" / "ui" / "memo" / "guidelines.js").read_text(encoding="utf-8"))

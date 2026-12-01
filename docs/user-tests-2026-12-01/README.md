@@ -54,8 +54,10 @@ credited as one.** It stands in for a walk-through until the session at Urban Ar
   and documented; left for him.
 - *Every exit check passes on figures entered from recollection* (C), and nothing on high buildings: left as it is
   until the exits rule is read from the code; the memo already says the figures are unverified.
-- *Untested limits in a schedule the rules hold* (C: RM-4's maximum frontage, a corner's exterior side yard, the
-  height variance missing from the table). Each needs its own check written.
+- *Untested limits in a schedule the rules hold* (C). **Fixed the same day:** RM-4's maximum site frontage, a corner
+  site's exterior side yard (RM-3, RM-3A, RM-4, RM-5) and the height the Director may vary to are now tested or shown
+  in the table, each read again from the saved schedule. Other limits still sit in notes (building depth and width,
+  dwelling units a hectare, yards that depend on the neighbour's district); `CLAUDE.md` lists them.
 - *Turning the front forgets the old front street* (C): the turned lot's other sides are now "assumed" rather than
   read from a frame that no longer applies; naming the old front as a street on the new side is not built.
 - *The diff shows no change to the option's own figures* (A), *the page drops a package's blocks when it opens one*

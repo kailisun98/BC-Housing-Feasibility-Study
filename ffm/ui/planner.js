@@ -53,7 +53,8 @@ async function readSelection() {
   // moved every tested envelope in the axonometric off its lot; axoSvg also re-places them after a pan)
   const center = (V.data && V.data.center) || { lat: first.centre[1], lon: first.centre[0] };
   V.result = await postJSON("/api/area/read", { data: { center, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()] },
-    as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven() });
+    as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven(),
+    assemble: true });     // chosen lots that adjoin are one property for the new development (area._assemblies)
 }
 
 async function loadView() {
@@ -194,6 +195,12 @@ function paintMap() {
       L.polyline(cn.points.map(p => [p[1], p[0]]), { color: tok("--c-bench", "#c77d14"), weight: five ? 1.1 : 0.6, opacity: five ? 0.75 : 0.5, className: "pl-contour" })
         .bindTooltip(`${Math.round(cn.elevation_m)} m above sea level`, { sticky: true }).addTo(V.layers);
     }
+    // the street trees, each at its crown's width (the City's inventory records the height; the crown is a placeholder)
+    const leaf = tok("--c-tree", "#9fb07f"), leafLine = tok("--c-tree-line", "#7f9664");
+    for (const tr of V.read.trees || []) {
+      L.circle([tr.point[1], tr.point[0]], { radius: Math.max(1, (tr.crown_m || 3) / 2), color: leafLine, weight: 0.8, fillColor: leaf, fillOpacity: 0.6, className: "pl-tree" })
+        .bindTooltip(`${h(tr.name || "A street tree")}${tr.height_given ? `, about ${fmtNum(tr.height_m)} m tall` : ", height not recorded"}`, { sticky: true }).addTo(V.layers);
+    }
     if (V.pending) {
       const hit = V.read.lots.find(l => inRing(V.pending, l.ring_lonlat));
       V.pending = null;
@@ -202,41 +209,73 @@ function paintMap() {
   }
 }
 
-/* The lots in view as an axonometric on white paper, seen from the south-west and above (1 Dec 2026, redrawn the
-   same day after Kai: "pan and zoom in axon... show the proposed rezoning envelopes... annotations for streets and
-   topography"). From the ground up: the 1 m contours at their own heights, each lot at the level of the contour
-   nearest its centre, the streets by name, what stands today as massing, and over every chosen lot the envelope its
-   own schedule allows (a fine dash) and the tested district's (blue, drawn last so nothing hides it, with its name
-   and height). The sheet drags and zooms like the map: its view is kept in V.axoView until another area is read. */
 const AXO_W = 1200, AXO_H = 760;
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
-function axoSvg() {
-  const R = V.read;
-  if (!R || !R.lots.length) return `<p class="pl-empty">Zoom in on the map until the lots are drawn, then switch to the axonometric.</p>`;
-  const tested = new Map(((V.result && V.result.lots) || []).map(l => [l.id, l]));
-  const W = AXO_W, H = AXO_H, c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
-  const gz = l => l.ground_m || 0;
-  const tallest = l => Math.max(...(l.buildings_m || []).map(b => b.height_m || 3), (l.envelope_as_zoned || {}).height_m || 0, ((tested.get(l.id) || {}).envelope_scenario || {}).height_m || 0, 0);
-  // the tested or self-shaped envelope keeps the view's own scale: the sheet does not jump when a height is typed
-  const zmax = Math.max(12, ...R.lots.map(l => gz(l) + tallest(l)));
-  const flat = [];
-  for (const l of R.lots) for (const [x, y] of l.ring_m) flat.push([(x - y) * c, -(x + y) * sn - gz(l)]);
-  for (const k of R.contours || []) for (const [x, y] of k.points_m) flat.push([(x - y) * c, -(x + y) * sn]);
-  const x0 = Math.min(...flat.map(p => p[0])), x1 = Math.max(...flat.map(p => p[0])), y0 = Math.min(...flat.map(p => p[1])) - zmax, y1 = Math.max(...flat.map(p => p[1]));
+/* Where the viewer stands, in words: at angle 0 the drawing is seen from the south-west, and the turn moves them round. */
+function axoFrom(angle) {
+  const t = angle * Math.PI / 180, x = -Math.cos(t) - Math.sin(t), y = Math.sin(t) - Math.cos(t);     // (-1, -1) turned back
+  const bearing = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+  return COMPASS[Math.round(bearing / 45) % 8];
+}
+
+/* The drawing's frame: the area's widest reach from its centre fixes the scale, so a turn of the drawing never
+   changes its size and the view box (V.axoView) stays where the planner put it. */
+function axoGeom(R, zTop) {
+  const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+  let reach = 1;
+  for (const l of R.lots) for (const [x, y] of l.ring_m) reach = Math.max(reach, Math.hypot(x, y));
+  for (const k of R.contours || []) for (const [x, y] of k.points_m) reach = Math.max(reach, Math.hypot(x, y));
+  const x0 = -reach * Math.SQRT2 * c, x1 = -x0, y0 = -reach * Math.SQRT2 * sn - zTop, y1 = reach * Math.SQRT2 * sn;
   // the drawing keeps clear of the find bar above and the caption below
   const padT = 150, padB = 70, padX = 30;
-  const k = Math.min((W - 2 * padX) / (x1 - x0 || 1), (H - padT - padB) / (y1 - y0 || 1));
-  const pr = (x, y, z) => [padX + ((x - y) * c - x0) * k, padT + (-(x + y) * sn - z - y0) * k];
+  const k = Math.min((AXO_W - 2 * padX) / (x1 - x0), (AXO_H - padT - padB) / (y1 - y0));
+  return { c, sn, k, x0, y0, ox: padX + ((AXO_W - 2 * padX) - (x1 - x0) * k) / 2, oy: padT + ((AXO_H - padT - padB) - (y1 - y0) * k) / 2 };
+}
+
+/* The chosen lots' read is measured from the centre of the area it was asked with (a pan reads the area again while
+   the selection stays): the gap between two reads' outlines of the same lot moves its envelope onto V.read's lot. */
+const ringMid = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
+function shiftOf(lotRead, lotResult) {
+  if (!lotRead || !lotResult || !(lotResult.ring_m || []).length) return [0, 0];
+  const [ax, ay] = ringMid(lotRead.ring_m), [bx, by] = ringMid(lotResult.ring_m);
+  return [ax - bx, ay - by];
+}
+
+/* The lots in view as an axonometric on white paper (1 Dec 2026, redrawn the same day after Kai: "pan and zoom in
+   axon... show the proposed rezoning envelopes... annotations for streets and topography"; turned and planted the same
+   evening: "add ability to rotate the axon view. add street trees as well"). From the ground up: the 1 m contours at
+   their own heights, each lot at the level of the contour nearest its centre, the streets by name, what stands today
+   as massing and the City's street trees, sorted far to near, and over every chosen lot the envelope its own schedule
+   allows (a fine dash) and the tested district's (blue, drawn last so nothing hides it, with its name and height).
+   Chosen lots that adjoin carry one tested envelope over their merged outline: they are one property in the test.
+   The sheet drags, zooms and turns: its view is kept in V.axoView and V.axoAngle until another area is read. */
+function axoInner() {
+  const R = V.read;
+  const res = V.result || {};
+  const tested = new Map((res.lots || []).map(l => [l.id, l]));
+  const groups = new Map((res.assemblies || []).map(a => [a.id, a]));
+  const byId = new Map(R.lots.map(l => [l.id, l]));
+  const gz = l => l.ground_m || 0;
+  const tallest = l => Math.max(...(l.buildings_m || []).map(b => b.height_m || 3), (l.envelope_as_zoned || {}).height_m || 0, ((tested.get(l.id) || {}).envelope_scenario || {}).height_m || 0, 0);
+  const zmax = Math.max(12, ...R.lots.map(l => gz(l) + tallest(l)), ...[...groups.values()].map(a => ((a.envelope_scenario || {}).height_m || 0) + 2));
+  const low = (R.ground && R.ground.lowest_m) || 0;
+  const zTop = Math.max(zmax, ...(R.contours || []).map(k => k.elevation_m - low));
+  const G = axoGeom(R, zTop);
+  V.axoGeom = G;
+  const t = (V.axoAngle || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t);
+  const rot = (x, y) => [x * ct - y * st, x * st + y * ct];
+  const depth = (x, y) => { const [a, b] = rot(x, y); return a + b; };       // larger is further from the viewer
+  const pr = (x, y, z) => { const [a, b] = rot(x, y); return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z - G.y0) * G.k]; };
   const at = ps => ps.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   const poly = (ps, cls, extra = "") => `<polygon class="${cls}" points="${at(ps)}"${extra}/>`;
+  // a prism's walls far to near, then its top, so a wall at the back never paints over one at the front
   const prism = (ring, base, z, cls) => {
-    let o = "";
-    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; o += poly([pr(a[0], a[1], base), pr(b[0], b[1], base), pr(b[0], b[1], base + z), pr(a[0], a[1], base + z)], `${cls} side`); }
-    return o + poly(ring.map(p => pr(p[0], p[1], base + z)), `${cls} top`);
+    const walls = ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return { a, b, d: depth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; }).sort((p, q) => q.d - p.d);
+    return walls.map(({ a, b }) => poly([pr(a[0], a[1], base), pr(b[0], b[1], base), pr(b[0], b[1], base + z), pr(a[0], a[1], base + z)], `${cls} side`)).join("")
+      + poly(ring.map(p => pr(p[0], p[1], base + z)), `${cls} top`);
   };
-  const low = (R.ground && R.ground.lowest_m) || 0;
-  // the far lots first: a lot is nearer the viewer the smaller its x + y
-  const far = l => l.ring_m.reduce((t, p) => t + p[0] + p[1], 0) / l.ring_m.length;
+  const far = l => l.ring_m.reduce((s, p) => s + depth(p[0], p[1]), 0) / l.ring_m.length;
   const order = R.lots.slice().sort((a, b) => far(b) - far(a));
 
   // the ground: every contour as a line at its height above the lowest in view; each elevation named once
@@ -277,32 +316,84 @@ function axoSvg() {
     streets += `<text class="ax-street-n" transform="translate(${((a[0] + b[0]) / 2).toFixed(1)},${((a[1] + b[1]) / 2).toFixed(1)}) rotate(${ang.toFixed(1)})" text-anchor="middle" dy="-3">${h(name)}</text>`;
   }
 
-  let mass = "", zoned = "", test = "";
-  for (const l of order) {
-    const on = V.chosen.has(l.id), t = tested.get(l.id);
-    const y = t && (t.own || t.tested);
-    const showTest = on && (V.tested || ownGiven()) && y && y.assessed && t.envelope_scenario;
-    // a building on a lot with a tested envelope is ghosted, so the envelope reads through it
-    for (const b of l.buildings_m || []) mass += prism(b.ring, gz(l), b.height_m || 3, `ax-building${showTest ? " ghost" : ""}`);
-    if (on && l.envelope_as_zoned) zoned += prism(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env");
-    if (showTest) {
-      // the chosen lots' read may be measured from another centre than V.read (a pan reads the area again, the
-      // selection stays): move the envelope by the gap between the two reads' outlines of the same lot
-      const mid = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
-      const [ax, ay] = mid(l.ring_m), [bx, by] = t.ring_m && t.ring_m.length ? mid(t.ring_m) : [ax, ay];
-      const e = { ...t.envelope_scenario, ring: t.envelope_scenario.ring.map(p => [p[0] + ax - bx, p[1] + ay - by]) };
-      test += prism(e.ring, gz(l), e.height_m, "ax-env tested");
-      const cx = e.ring.reduce((s, p) => s + p[0], 0) / e.ring.length, cy = e.ring.reduce((s, p) => s + p[1], 0) / e.ring.length;
-      const p = pr(cx, cy, gz(l) + e.height_m);
-      test += `<text class="ax-env-n" x="${p[0].toFixed(1)}" y="${(p[1] - 6).toFixed(1)}" text-anchor="middle">${h(t.own ? "Your envelope" : V.tested)} · ${h(fmtNum(e.height_m))} m · ${h(y.homes)} homes</text>`;
+  // what stands today and the street trees, one list sorted far to near
+  const things = [];
+  const showsTest = l => {
+    const r = tested.get(l.id);
+    if (!V.chosen.has(l.id) || !r || !(V.tested || ownGiven())) return false;
+    if (r.assembly) return !!(groups.get(r.assembly) || {}).envelope_scenario;
+    const y = r.own || r.tested;
+    return !!(y && y.assessed && r.envelope_scenario);
+  };
+  for (const l of R.lots) {
+    const ghost = showsTest(l);
+    for (const b of l.buildings_m || []) {
+      const [mx, my] = ringMid(b.ring);
+      // a building on a lot with a tested envelope is ghosted, so the envelope reads through it
+      things.push({ d: depth(mx, my), svg: prism(b.ring, gz(l), b.height_m || 3, `ax-building${ghost ? " ghost" : ""}`) });
     }
   }
-  const view = (V.axoView || [0, 0, W, H]).join(" ");
-  return `<svg class="pl-axo" viewBox="${view}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the south-west and above, on the ground's contours: the buildings standing today as massing, the streets by name, and over each chosen lot the envelope its schedule allows and the tested district's. Drag to move, scroll or press plus and minus to zoom, 0 to see it all.">${ground}${lots}${streets}${mass}${zoned}${test}</svg>
-    <div class="pl-axo-tools" role="group" aria-label="Zoom the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="all" aria-label="See it all">All</button></div>`;
+  for (const tr of R.trees || []) {
+    const g = tr.ground_m || 0, rad = (tr.crown_m || 3) / 2, top = g + (tr.height_m || 6);
+    const foot = pr(tr.x, tr.y, g), mid = pr(tr.x, tr.y, top - rad);
+    things.push({ d: depth(tr.x, tr.y), svg: `<g class="ax-tree"><title>${h(tr.name || "A street tree")}${tr.height_given ? `, about ${h(fmtNum(tr.height_m))} m tall` : ", height not recorded"}</title><line x1="${foot[0].toFixed(1)}" y1="${foot[1].toFixed(1)}" x2="${mid[0].toFixed(1)}" y2="${mid[1].toFixed(1)}"/><circle cx="${mid[0].toFixed(1)}" cy="${mid[1].toFixed(1)}" r="${Math.max(1.5, rad * G.k).toFixed(1)}"/></g>` });
+  }
+  const mass = things.sort((a, b) => b.d - a.d).map(x => x.svg).join("");
+
+  let zoned = "", test = "";
+  const label = (ring, base, e, words) => {
+    const [cx, cy] = ringMid(ring);
+    const p = pr(cx, cy, base + e.height_m);
+    return `<text class="ax-env-n" x="${p[0].toFixed(1)}" y="${(p[1] - 6).toFixed(1)}" text-anchor="middle">${words}</text>`;
+  };
+  const drawn = new Set();
+  for (const l of order) {
+    const on = V.chosen.has(l.id), r = tested.get(l.id);
+    if (on && l.envelope_as_zoned) zoned += prism(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env");
+    if (!showsTest(l)) continue;
+    if (r.assembly) {
+      // adjoining lots chosen together: one envelope over their merged outline, drawn once
+      if (drawn.has(r.assembly)) continue;
+      drawn.add(r.assembly);
+      const a = groups.get(r.assembly), [dx, dy] = shiftOf(l, r);
+      const ring = a.envelope_scenario.ring.map(p => [p[0] + dx, p[1] + dy]);
+      const base = a.lots.reduce((s, id) => s + gz(byId.get(id) || {}), 0) / a.lots.length;
+      const y = a.scenario;
+      test += prism(ring, base, a.envelope_scenario.height_m, "ax-env tested");
+      test += label(ring, base, a.envelope_scenario, `${h(a.own ? "Your envelope" : V.tested)} · ${h(fmtNum(a.envelope_scenario.height_m))} m · ${h(y.homes)} homes · ${a.lots.length} lots as one`);
+      continue;
+    }
+    const [dx, dy] = shiftOf(l, r);
+    const e = { ...r.envelope_scenario, ring: r.envelope_scenario.ring.map(p => [p[0] + dx, p[1] + dy]) };
+    const y = r.own || r.tested;
+    test += prism(e.ring, gz(l), e.height_m, "ax-env tested");
+    test += label(e.ring, gz(l), e, `${h(r.own ? "Your envelope" : V.tested)} · ${h(fmtNum(e.height_m))} m · ${h(y.homes)} homes`);
+  }
+  // which way north points on screen, for the compass beside the drawing (it stays put while the drawing pans)
+  const n0 = pr(0, 0, 0), n1 = pr(0, 12, 0);
+  V.axoNorthDeg = Math.atan2(n1[1] - n0[1], n1[0] - n0[0]) * 180 / Math.PI;
+  return `${ground}${lots}${streets}${mass}${zoned}${test}`;
 }
 
-/* The axonometric drags and zooms: the view box moves, so the lines stay sharp at any size. */
+/* The compass beside the drawing: an arrow to north, turned with the drawing, with N at its tip, and where the viewer stands. */
+function compassHtml(from) {
+  const d = V.axoNorthDeg || 0, r = d * Math.PI / 180;
+  return `<svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="20"/><g transform="rotate(${d.toFixed(1)})"><line x1="-12" y1="0" x2="4" y2="0"/><path d="M8 0 L2 -3.5 L2 3.5 Z"/></g><text x="${(Math.cos(r) * 14).toFixed(1)}" y="${(Math.sin(r) * 14 + 3).toFixed(1)}" text-anchor="middle">N</text></svg><span>Seen from the ${h(from)}</span>`;
+}
+
+function axoSvg() {
+  const R = V.read;
+  if (!R || !R.lots.length) return `<p class="pl-empty">Zoom in on the map until the lots are drawn, then switch to the axonometric.</p>`;
+  const view = (V.axoView || [0, 0, AXO_W, AXO_H]).join(" ");
+  const from = axoFrom(V.axoAngle || 0);
+  const inner = axoInner();      // first: it sets the north the compass shows
+  return `<svg class="pl-axo" viewBox="${view}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot the envelope its schedule allows and the tested district's. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; Shift and drag, or the turn buttons, or the square brackets, to turn it.">${inner}</svg>
+    <div class="pl-axo-tools" role="group" aria-label="Zoom and turn the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right">⟳</button><button type="button" data-axo="all" aria-label="See it all, from the south-west">All</button></div>
+    <p class="pl-axo-from" aria-live="polite">${compassHtml(from)}</p>`;
+}
+
+/* The axonometric drags, zooms and turns: the view box moves, so the lines stay sharp at any size, and a turn is about
+   the middle of what is on screen, so the part being looked at stays put. */
 function wireAxo(box) {
   const svg = $(".pl-axo", box);
   if (!svg) return;
@@ -319,39 +410,71 @@ function wireAxo(box) {
     const w = Math.max(W / 14, Math.min(W * 1.6, v[2] * factor)), f = w / v[2];
     set([px - (px - v[0]) * f, py - (py - v[1]) * f, w, w * H / W]);
   };
+  const fromLine = $(".pl-axo-from", box);
+  // the ground point under the middle of the view, found in the plan before the turn and put back there after it
+  const turnTo = deg => {
+    const G = V.axoGeom, v = get();
+    const sx = v[0] + v[2] / 2, sy = v[1] + v[3] / 2;
+    const plan = ang => {
+      const u = ((sx - G.ox) / G.k + G.x0) / G.c, w = -(((sy - G.oy) / G.k) + G.y0) / G.sn;
+      const a = (u + w) / 2, b = (w - u) / 2, t = ang * Math.PI / 180;
+      return [a * Math.cos(t) + b * Math.sin(t), -a * Math.sin(t) + b * Math.cos(t)];
+    };
+    const [x, y] = G ? plan(V.axoAngle || 0) : [0, 0];
+    V.axoAngle = ((deg % 360) + 360) % 360;
+    svg.innerHTML = axoInner();
+    if (G) {
+      const t = V.axoAngle * Math.PI / 180, a = x * Math.cos(t) - y * Math.sin(t), b = x * Math.sin(t) + y * Math.cos(t);
+      const nx = G.ox + ((a - b) * G.c - G.x0) * G.k, ny = G.oy + (-(a + b) * G.sn - G.y0) * G.k;
+      if (V.axoView) set([v[0] + nx - sx, v[1] + ny - sy, v[2], v[3]]);
+    }
+    const from = axoFrom(V.axoAngle);
+    if (fromLine) fromLine.innerHTML = compassHtml(from);
+    svg.setAttribute("aria-label", svg.getAttribute("aria-label").replace(/from the [a-z-]+ and above/, `from the ${from} and above`));
+  };
   svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 0.84 : 1 / 0.84, e.clientX, e.clientY); }, { passive: false });
   let drag = null;
-  svg.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, v: get(), moved: false }; });
+  svg.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, v: get(), turn: e.shiftKey, angle: V.axoAngle || 0, moved: false, frame: 0 }; });
   svg.addEventListener("pointermove", e => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-    if (!drag.moved) { drag.moved = true; svg.classList.add("dragging"); try { svg.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that cannot be held */ } }
+    if (!drag.moved) { drag.moved = true; svg.classList.add(drag.turn ? "turning" : "dragging"); try { svg.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that cannot be held */ } }
+    if (drag.turn) {
+      // Shift and drag turns the drawing: a third of a degree a pixel, drawn once a frame
+      const want = drag.angle + dx / 3;
+      if (!drag.frame) drag.frame = requestAnimationFrame(() => { if (drag) { drag.frame = 0; turnTo(want); } });
+      return;
+    }
     const m = svg.getScreenCTM(), s = m ? 1 / m.a : 1;
     set([drag.v[0] - dx * s, drag.v[1] - dy * s, drag.v[2], drag.v[3]]);
   });
-  const end = () => { if (drag && drag.moved) V.axoDragged = Date.now(); drag = null; svg.classList.remove("dragging"); };
+  const end = () => { if (drag && drag.moved) V.axoDragged = Date.now(); if (drag && drag.frame) cancelAnimationFrame(drag.frame); drag = null; svg.classList.remove("dragging", "turning"); };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
   svg.addEventListener("keydown", e => {
+    const lot = e.target.closest && e.target.closest(".ax-lot");
+    if (lot && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(lot); return; }
     if (e.target !== svg) return;
     const v = get(), step = v[2] / 8;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (move) { e.preventDefault(); set([v[0] + move[0], v[1] + move[1], v[2], v[3]]); }
     else if (e.key === "+" || e.key === "=") { e.preventDefault(); zoom(0.8); }
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoom(1.25); }
+    else if (e.key === "[") { e.preventDefault(); turnTo((V.axoAngle || 0) - 15); }
+    else if (e.key === "]") { e.preventDefault(); turnTo((V.axoAngle || 0) + 15); }
     else if (e.key === "0") { e.preventDefault(); V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
   });
   $$(".pl-axo-tools button", box).forEach(b => b.addEventListener("click", () => {
-    if (b.dataset.axo === "in") zoom(0.75); else if (b.dataset.axo === "out") zoom(1 / 0.75);
-    else { V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
+    const k = b.dataset.axo;
+    if (k === "in") zoom(0.75); else if (k === "out") zoom(1 / 0.75);
+    else if (k === "left") turnTo((V.axoAngle || 0) - 45); else if (k === "right") turnTo((V.axoAngle || 0) + 45);
+    else { V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); if (V.axoAngle) turnTo(0); }
   }));
-  $$(".ax-lot", box).forEach(g => {
-    // a drag that ends on a lot is a drag, not a choice
-    const pick = () => { if (V.axoDragged && Date.now() - V.axoDragged < 250) return; const l = V.read && V.read.lots.find(x => x.id === g.dataset.lot); if (l) toggleLot(l); };
-    g.addEventListener("click", pick);
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
-  });
+  // a lot is chosen by pressing it; the lots are found by delegation, since a turn draws them again.
+  // A drag that ends on a lot is a drag, not a choice.
+  function pick(g) { if (V.axoDragged && Date.now() - V.axoDragged < 250) return; const l = V.read && V.read.lots.find(x => x.id === g.dataset.lot); if (l) toggleLot(l); }
+  svg.addEventListener("click", e => { const g = e.target.closest && e.target.closest(".ax-lot"); if (g) pick(g); });
 }
 
 // ---- the page around the drawing
@@ -389,7 +512,7 @@ function sheetHtml() {
         </tbody>
       </table>
       ${sc.lots_not_assessed || z.lots_not_assessed ? `<p class="pl-warn">${z.lots_not_assessed ? `${z.lots_not_assessed} of the lots ${z.lots_not_assessed === 1 ? "is" : "are"} not assessed as zoned: the rules hold no schedule for ${z.lots_not_assessed === 1 ? "its" : "their"} district, so ${z.lots_not_assessed === 1 ? "it is" : "they are"} left out of that column, never counted as zero.` : ""}</p>` : ""}
-      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own height and footprint, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>${overHtml(R)}
+      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own height and footprint, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>${overHtml(R)}${assemblyHtml(R)}
       <form class="pl-keep" id="pl-keep-form">
         <label class="field"><span class="label">Keep it as</span><input type="text" id="pl-keep-name" maxlength="80" value="${h(V.keepName)}" placeholder="${h(defaultName({ tested: V.tested, own, lots: [...V.chosen.values()] }))}" autocomplete="off"></label>
         <button type="submit" class="btn btn-primary btn-small"${V.busy ? " disabled" : ""}>Keep this scenario</button>
@@ -416,9 +539,144 @@ function sheetHtml() {
         <h3 class="pl-sub">${n === 1 ? "The lot" : `The ${n} lots`}</h3>
         <ul class="pl-lots">${lots}</ul>
         ${keptHtml(list, V.openId)}
-        <details class="pl-notes"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary><ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>
+        <details class="pl-notes"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary>
+          ${schedulesHtml(R)}
+          ${lotsCompareHtml(R)}
+          <h4 class="pl-cmp-h">What they rest on</h4>
+          <ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>
       </div>
     </aside>`;
+}
+
+/* The district schedules side by side (1 Dec 2026, Kai: "include full comparisons for the zoning changes in the 'what
+   these figures are' expand. Populate fields from actual district schedules"). Every figure is the rule stack's own,
+   read from the version in force (state.rules carries each version's params and source); a row is printed where any
+   of the districts compared has the figure, and a blank means that schedule, as entered, does not set it. */
+const SCHEDULE_ROWS = [
+  ["Density", "district_outright_fsr", "max_fsr", "Floor space ratio, outright", "fsr"],
+  ["Density", "district_outright_fsr", "max_fsr_conditional", "Floor space ratio, conditional", "fsr"],
+  ["Density", "district_outright_fsr", "max_fsr_discretionary", "Floor space ratio, at the Director's discretion", "fsr"],
+  ["Density", "district_outright_fsr", "max_fsr_rental", "Floor space ratio, rental tenure", "fsr"],
+  ["Density", "district_outright_fsr", "max_fsr_social_housing", "Floor space ratio, 100% social housing", "fsr"],
+  ["Density", "district_outright_fsr", "max_dwelling_units", "Homes on a lot, at most", "int"],
+  ["Density", "district_outright_fsr", "max_dwelling_units_rental", "Homes on a lot, rental, at most", "int"],
+  ["Density", "district_outright_fsr", "units_per_hectare_max", "Homes a hectare, at most", "int"],
+  ["Height", "district_outright_height", "max_height_m", "Height, m", "m"],
+  ["Height", "district_outright_height", "max_storeys", "Storeys", "int"],
+  ["Height", "district_outright_height", "max_height_m_discretionary", "Height at the Director's discretion, m", "m"],
+  ["Height", "district_outright_height", "max_height_m_rental", "Height, rental tenure, m", "m"],
+  ["Height", "district_outright_height", "max_storeys_rental", "Storeys, rental tenure", "int"],
+  ["Height", "district_outright_height", "max_height_m_social_housing", "Height, social housing, m", "m"],
+  ["Height", "district_outright_height", "max_height_m_social_housing_variance", "Height the Director may allow for social housing, m", "m"],
+  ["Height", "district_outright_height", "max_height_m_toa", "Height in a transit-oriented area, m", "m"],
+  ["Siting", "district_setbacks", "min_front_yard_m", "Front yard, m", "m"],
+  ["Siting", "district_setbacks", "min_side_yard_m", "Side yard, m", "m"],
+  ["Siting", "district_setbacks", "min_rear_yard_m", "Rear yard, m", "m"],
+  ["Siting", "district_setbacks", "max_site_coverage", "Site coverage, at most", "share"],
+  ["Siting", "district_setbacks", "max_site_frontage_m", "Site frontage, at most, m", "m"],
+];
+const SCHEDULE_USES = ["Multiple Dwelling", "Apartment", "Townhouse", "Mixed-Use Residential Building", "Triplex", "Duplex"];
+
+/* A district's schedule as the rule stack holds it: {fsr, height, setbacks, uses} rules in force, or null for each. */
+function scheduleOf(d) {
+  const of = check => (state.rules || []).find(r => r.check === check && !(r.applies_to_cd1 || []).length && (r.applies_to_districts || []).some(x => x !== "*" && x.toUpperCase() === String(d).toUpperCase())) || null;
+  return { district_outright_fsr: of("district_outright_fsr"), district_outright_height: of("district_outright_height"), district_setbacks: of("district_setbacks"), district_outright_use: of("district_outright_use") };
+}
+
+function scheduleCell(v, kind) {
+  if (v == null || typeof v === "object") return "";
+  if (kind === "fsr") return Number(v).toFixed(2);
+  if (kind === "share") return `${Math.round(Number(v) * 100)}%`;
+  if (kind === "m") return fmtNum(v);
+  return h(String(v));
+}
+
+function schedulesHtml(R) {
+  const inForce = [...new Set([...V.chosen.values()].map(c => c.district).filter(Boolean))];
+  const cols = inForce.map(d => ({ d, role: "in force" }));
+  if (V.tested && !inForce.some(d => d.toUpperCase() === V.tested.toUpperCase())) cols.push({ d: V.tested, role: "tested" });
+  if (!cols.length) return "";
+  for (const c of cols) c.s = scheduleOf(c.d);
+  const base = cols[0], test = cols.find(c => c.role === "tested");
+  const body = [];
+  let group = "";
+  for (const [g, check, key, label, kind] of SCHEDULE_ROWS) {
+    const vals = cols.map(c => (c.s[check] && c.s[check].params ? c.s[check].params[key] : null));
+    if (vals.every(v => v == null || typeof v === "object")) continue;
+    if (g !== group) { group = g; body.push(`<tr class="pl-cmp-group"><th scope="rowgroup" colspan="${cols.length + 1}">${g}</th></tr>`); }
+    body.push(`<tr><th scope="row">${label}</th>${vals.map((v, i) => `<td class="num${test && cols[i] === test && String(v) !== String(vals[0]) ? " pl-diff" : ""}">${scheduleCell(v, kind)}</td>`).join("")}</tr>`);
+  }
+  // the uses a housing scheme is read under: outright, conditional, or not in the schedule's table
+  const useWord = (c, u) => {
+    const r = c.s.district_outright_use;
+    if (!r) return "";
+    const x = (r.params.uses || {})[u];
+    return x ? x.approval : "not listed";
+  };
+  const useRows = SCHEDULE_USES.filter(u => cols.some(c => { const w = useWord(c, u); return w && w !== "not listed"; }));
+  if (useRows.length) {
+    body.push(`<tr class="pl-cmp-group"><th scope="rowgroup" colspan="${cols.length + 1}">Uses</th></tr>`);
+    for (const u of useRows) {
+      const ws = cols.map(c => useWord(c, u));
+      body.push(`<tr><th scope="row">${h(u)}</th>${ws.map((w, i) => `<td class="num${test && cols[i] === test && w !== ws[0] ? " pl-diff" : ""}">${h(w)}</td>`).join("")}</tr>`);
+    }
+  }
+  // where a figure moves with the site (a table by frontage, sub-areas), the single figure above is not the whole of it
+  const varies = cols.filter(c => Object.values(c.s).some(r => r && r.params && (r.params.fsr_table || r.params.by_sub_area || r.params.height_table)));
+  const srcOf = c => { const r = c.s.district_outright_fsr || c.s.district_outright_height || c.s.district_setbacks; return r && r.source ? r.source : null; };
+  const sources = cols.map(c => {
+    const s = srcOf(c);
+    if (!s) return `<li><b>${h(c.d)}</b>: no schedule in the rules, so its column is blank and its lots are not assessed.</li>`;
+    return `<li><b>${h(c.d)}</b>: ${s.url ? `<a href="${h(s.url)}" target="_blank" rel="noopener">${h(s.title || "the district schedule")}</a>` : h(s.title || "the district schedule")}${s.verified === false ? ` <span class="warn-text">(entered unverified)</span>` : ""}</li>`;
+  }).join("");
+  return `<h4 class="pl-cmp-h">The schedules, side by side</h4>
+    <table class="pl-results pl-cmp">
+      <thead><tr><td></td>${cols.map(c => `<th scope="col" class="num">${h(c.d)}<span class="pl-cmp-role">${c.role}</span></th>`).join("")}</tr></thead>
+      <tbody>${body.join("")}</tbody>
+    </table>
+    ${test ? `<p class="pl-fine"><span class="pl-diff-key"></span> where ${h(test.d)} differs from ${h(base.d)}. A blank: that schedule, as the rules hold it, sets no such figure.</p>` : ""}
+    ${varies.length ? `<p class="pl-fine">${varies.map(c => h(c.d)).join(" and ")} ${varies.length === 1 ? "sets" : "set"} some figures by frontage, site or sub-area; the schedule has the table.</p>` : ""}
+    <ul class="pl-cmp-src">${sources}</ul>`;
+}
+
+/* Lot by lot (and an assembly as the one property it is in the test): what the zoning in force gives, what the tested
+   district or the planner's envelope gives, and the difference in homes. */
+function lotsCompareHtml(R) {
+  if (!R || !(R.lots || []).length || !(V.tested || ownGiven())) return "";
+  const words = y => (y && y.assessed ? `${y.storeys ?? "–"} storeys · FSR ${y.fsr != null ? Number(y.fsr).toFixed(2) : "–"}` : "not assessed");
+  const homes = y => (y && y.assessed ? y.homes : null);
+  const rows = [];
+  const groups = new Map((R.assemblies || []).map(a => [a.id, a]));
+  const done = new Set();
+  for (const l of R.lots) {
+    if (l.assembly) {
+      if (done.has(l.assembly)) continue;
+      done.add(l.assembly);
+      const a = groups.get(l.assembly), members = R.lots.filter(x => x.assembly === a.id);
+      const zh = members.every(x => x.as_zoned && x.as_zoned.assessed) ? members.reduce((s, x) => s + x.as_zoned.homes, 0) : null;
+      const sh = homes(a.scenario);
+      rows.push(`<tr><th scope="row">${members.map(x => h(x.address || "a lot")).join(" + ")}<span class="pl-cmp-sub">as one site, ${h(fmtNum(Math.round(a.area_m2)))} m², ${h(fmtNum(a.frontage_m))} m across</span></th>
+        <td class="num">${zh ?? "–"}<span class="pl-cmp-sub">${members.length} parcels as zoned</span></td><td class="num"><b>${sh ?? "–"}</b><span class="pl-cmp-sub">${words(a.scenario)}</span></td><td class="num pl-delta">${zh != null && sh != null ? signed(sh - zh) : ""}</td></tr>`);
+      continue;
+    }
+    const z = l.as_zoned, s = l.scenario, zh = homes(z), sh = homes(s);
+    rows.push(`<tr><th scope="row">${h(l.address || "A lot")}<span class="pl-cmp-sub">${h(l.district || "district not found")} · ${h(fmtNum(Math.round(l.area_m2)))} m²</span></th>
+      <td class="num">${zh ?? "–"}<span class="pl-cmp-sub">${words(z)}</span></td><td class="num"><b>${sh ?? "–"}</b><span class="pl-cmp-sub">${words(s)}</span></td><td class="num pl-delta">${zh != null && sh != null ? signed(sh - zh) : ""}</td></tr>`);
+  }
+  return `<h4 class="pl-cmp-h">Lot by lot, in homes</h4>
+    <table class="pl-results pl-cmp pl-cmp-lots">
+      <thead><tr><td></td><th scope="col" class="num">As zoned</th><th scope="col" class="num">${h(ownGiven() ? "Your envelope" : V.tested)}</th><th scope="col" class="num">Change</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table>`;
+}
+
+/* Which chosen lots are one property in the test (they share a lot line), and which stand alone. */
+function assemblyHtml(R) {
+  const groups = (R && R.assemblies) || [];
+  if (!groups.length) return "";
+  const alone = (R.lots || []).filter(l => !l.assembly);
+  const one = groups.map(a => `${a.addresses.map(x => h(x || "a lot")).join(" + ")} (${h(fmtNum(Math.round(a.area_m2)))} m², sharing ${h(fmtNum(a.shared_m))} m of lot line${a.one_district ? "" : `; zoned ${h([...new Set(a.districts.map(d => d || "not found"))].join(" and "))} today`})`);
+  return `<p class="pl-assembly">Read as one site for the new building: ${one.join("; ")}.${alone.length ? ` ${alone.map(l => h(l.address || "A lot")).join(", ")} ${alone.length === 1 ? "touches" : "touch"} none of the others and ${alone.length === 1 ? "is" : "are"} read alone.` : ""} As zoned, each stays a parcel of its own; a consolidation is the City's to approve.</p>`;
 }
 
 /* Where the planner's own envelope goes past the schedule it is read against, said in a line: how many lots, and by
@@ -446,7 +704,7 @@ function chromeHtml() {
       ${!n && !V.sheetOpen && kept().length ? `<button type="button" class="btn btn-small" id="pl-sheet-open">Kept scenarios (${kept().length})</button>` : ""}
       <p class="pl-find-help${V.findError ? " warn-text" : ""}" id="pl-find-help" role="${V.findError ? "alert" : "note"}">${V.findError ? h(V.findError) : "Each address found adds its lot. Or press lots on the drawing."}</p>
     </div>
-    <p class="pl-caption" role="status">${V.busy ? "Reading…" : h(V.hint)}<span class="pl-keys"><span class="pl-key"><i class="k-building"></i>stands today (2009 footprints)</span><span class="pl-key"><i class="k-chosen"></i>chosen</span><span class="pl-key"><i class="k-contour"></i>1 m contours</span>${V.mode === "axo" ? `<span class="pl-key"><i class="k-env"></i>envelope as zoned</span><span class="pl-key"><i class="k-tested"></i>envelope tested</span>` : ""}</span></p>`;
+    <p class="pl-caption" role="status">${V.busy ? "Reading…" : h(V.hint)}<span class="pl-keys"><span class="pl-key"><i class="k-building"></i>stands today (2009 footprints)</span><span class="pl-key"><i class="k-chosen"></i>chosen</span><span class="pl-key"><i class="k-contour"></i>1 m contours</span><span class="pl-key"><i class="k-tree"></i>street trees</span>${V.mode === "axo" ? `<span class="pl-key"><i class="k-env"></i>envelope as zoned</span><span class="pl-key"><i class="k-tested"></i>envelope tested</span>` : ""}</span></p>`;
 }
 
 /* The bar, the caption and the sheet are drawn again; the map itself is kept. */

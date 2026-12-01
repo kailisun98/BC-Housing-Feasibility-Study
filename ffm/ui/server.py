@@ -657,7 +657,8 @@ def do_area_read(body: Any) -> dict:
     sel = body.get("selected")
     try:
         return area.read(body["data"], on, tested=body.get("tested") or None, selected=sel if isinstance(sel, list) else None,
-                         tenure=body.get("tenure") or "other", own=body.get("own") if isinstance(body.get("own"), dict) else None)
+                         tenure=body.get("tenure") or "other", own=body.get("own") if isinstance(body.get("own"), dict) else None,
+                         assemble=body.get("assemble") is True)
     except ValueError as e:
         raise ApiError(422, str(e))
 

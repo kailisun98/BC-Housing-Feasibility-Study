@@ -489,6 +489,40 @@ class AnAreaLotByLot(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.area.read(dict(self.data, parcels=[]), self.on, rules=RULES)
 
+    def test_adjoining_lots_chosen_together_are_one_property_in_the_scenario(self):
+        r = self.area.read(self.data, self.on, tested="RM-4", selected=["L1", "L2", "L4"], rules=RULES, assemble=True)
+        self.assertEqual(len(r["assemblies"]), 1)
+        a = r["assemblies"][0]
+        self.assertEqual(a["lots"], ["L1", "L2"])
+        self.assertAlmostEqual(a["area_m2"], 740.0, delta=2.0)
+        self.assertAlmostEqual(a["frontage_m"], 20.0, delta=0.2)
+        self.assertAlmostEqual(a["shared_m"], 37.0, delta=0.2)
+        by = {x["id"]: x for x in r["lots"]}
+        self.assertEqual((by["L1"].get("assembly"), by["L2"].get("assembly"), by["L4"].get("assembly")), (a["id"], a["id"], None))
+        self.assertNotIn("envelope_scenario", by["L1"])
+        # the scenario counts the assembly once, beside L4 and the lots left as zoned
+        others = [x for x in r["lots"] if not x.get("assembly")]
+        homes = sum(x["scenario"]["homes"] for x in others if x["scenario"]["assessed"]) + (a["scenario"]["homes"] if a["scenario"]["assessed"] else 0)
+        self.assertEqual(r["totals"]["scenario"]["homes"], homes)
+        self.assertEqual(r["totals"]["scenario"]["lots_assessed"] + r["totals"]["scenario"]["lots_not_assessed"], 5)
+        # as zoned, every lot stays a parcel of its own
+        self.assertEqual(r["totals"]["as_zoned"]["lots_assessed"], 6)
+        self.assertTrue(any("one site" in x for x in r["assumptions"]))
+        # without the flag, or with no test, nothing is assembled
+        self.assertEqual(self.area.read(self.data, self.on, tested="RM-4", selected=["L1", "L2"], rules=RULES)["assemblies"], [])
+        self.assertEqual(self.area.read(self.data, self.on, selected=["L1", "L2"], rules=RULES, assemble=True)["assemblies"], [])
+
+    def test_the_street_trees_are_carried_into_the_areas_metres(self):
+        trees = [{"point": _lonlat([(5, -4)])[0], "height_m": 10.0, "diameter_cm": 30.0, "name": "Red Maple"}, {"point": _lonlat([(25, -4)])[0], "height_m": None, "diameter_cm": None, "name": None}]
+        r = self.area.read(dict(self.data, trees=trees), self.on, rules=RULES)
+        self.assertEqual(len(r["trees"]), 2)
+        t0, t1 = r["trees"]
+        self.assertEqual((t0["height_m"], t0["crown_m"], t0["height_given"]), (10.0, 6.0, True))
+        self.assertEqual((t1["height_m"], t1["height_given"]), (self.area.TREE_HEIGHT_UNKNOWN_M, False))
+        self.assertTrue(any("public-trees" in x for x in r["assumptions"]))
+        self.assertEqual(self.area.trees_from([{"geom": {"geometry": {"type": "Point", "coordinates": [-123.08, 49.25]}}, "common_name": "GINKGO OR MAIDENHAIR TREE", "height_m": 7.6, "diameter_cm": 12.7}]),
+                         [{"point": [-123.08, 49.25], "height_m": 7.6, "diameter_cm": 12.7, "name": "Ginkgo Or Maidenhair Tree"}])
+
 
 class TheGroundTheStreetsAndAnEnvelopeOfOnesOwn(AnAreaLotByLot):
     """The same made-up block with two contours across it and a street, and a planner's own height and footprint."""

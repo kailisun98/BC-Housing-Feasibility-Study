@@ -1593,6 +1593,21 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   - Checked in the page with real data: 38 contour runs named 43 to 54 m, ten street names, two tested envelopes with
     their labels, the wheel changing the view box; the own envelope through the server route. Not seen by eye: the
     preview pane crops its captures and suspends the page's network. `tests/test_generalist.py`; 567 tests.
+  - Later on 1 Dec (Kai: the massing "offset" in axon; then "transparency to the tab on the right... full comparisons
+    for the zoning changes in the 'what these figures are' expand... from actual district schedules... rotate the axon...
+    street trees... when two sites are combined, the combined lots should be considered as one property"). The chosen
+    lots are read from the area's own centre (`readSelection`; the first lot's centre had shifted every tested envelope)
+    and `axoSvg` re-places envelopes by `shiftOf` after a pan. `area.read(..., assemble=True)` (the planner sends it):
+    chosen lots that share a lot line (`_adjoining_groups`, `assembly.merge_rings` per pair) are one site in the scenario
+    (`_assemblies`: merged outline, frontage the merged rectangle's shorter side, one reading, one envelope); `assemblies`
+    in the result, members carry `assembly`; totals count the assembly once; as zoned each lot stays a parcel. Trees:
+    `area.fetch` and `staticAreaFetch` bring `public-trees` (`trees_from`), `read` returns `trees` in metres (crown
+    `TREE_CROWN_SHARE` 0.6 of the height, `TREE_HEIGHT_UNKNOWN_M` 6 m, both placeholders); plan circles and axon trees.
+    The axon turns (`V.axoAngle`; ⟲ ⟳ 45°, [ ] 15°, Shift-drag; about the middle of the view, `axoGeom` fixes the scale by
+    the area's reach so a turn never resizes), walls drawn far to near, a compass overlay. The sheet is frosted
+    (`backdrop-filter`, opaque under reduced transparency). The fold holds `schedulesHtml` (the in-force and tested
+    schedules' figures from `state.rules`, differences marked, sources linked) and `lotsCompareHtml` (lot by lot, an
+    assembly as one row). Checked in the page on 876 + 882 E 19th Ave (748 m² as one, 14 homes under RM-4) with 855 alone.
 - **Three role-played architects ran the architect flow, and the top ten findings were fixed (1 Dec;
   `docs/user-tests-2026-12-01/README.md` has the ranking, what was fixed and what was left with the reason).**
   `fire._runs_along` returns a basis ("said", "on file", "assumed"): a corner's other street

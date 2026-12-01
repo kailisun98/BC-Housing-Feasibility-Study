@@ -184,8 +184,17 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     return out;
   };
-  const [parcels, zoning, buildings, streetRows, contourRows] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4),
-    within("public-streets", r + 40, 1).catch(() => []), within("elevation-contour-lines-1-metre-contours", r + 40, 1).catch(() => [])]);
+  const [parcels, zoning, buildings, streetRows, contourRows, treeRows] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4),
+    within("public-streets", r + 40, 1).catch(() => []), within("elevation-contour-lines-1-metre-contours", r + 40, 1).catch(() => []), within("public-trees", r + 20, 5).catch(() => [])]);
+  // as ffm.area.trees_from: the City's street and park trees as points
+  const trees = [];
+  for (const t of treeRows) {
+    const c = (t.geom && t.geom.geometry && t.geom.geometry.coordinates) || [];
+    if (c.length < 2) continue;
+    const name = String(t.common_name || "").split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+    trees.push({ point: [c[0], c[1]], height_m: typeof t.height_m === "number" && t.height_m > 0 ? t.height_m : null,
+      diameter_cm: typeof t.diameter_cm === "number" ? t.diameter_cm : null, name: !name || name.toLowerCase() === "none" ? null : name });
+  }
   // as ffm.area.streets_from and clip_contours: named street lines, and only the runs of each city-long contour that
   // fall inside the radius
   const lineOf = rec => { const g = (rec.geom && rec.geom.geometry) || {}; return g.type === "MultiLineString" ? (g.coordinates || []).flat() : (g.coordinates || []); };
@@ -211,7 +220,7 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     flush();
   }
-  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, address: display };
+  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, trees, address: display };
 }
 
 async function staticRun(body, keep = true) {

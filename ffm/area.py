@@ -60,6 +60,8 @@ def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
             # leaves the drawing without them, never without its lots
             fs = outer.submit(within, CITY_CONTEXT["streets"], r + 40, 1)
             fc = outer.submit(within, CONTOUR_DATASET, r + 40, 1)
+            # the street trees (1 Dec 2026, Kai: "add street trees as well"): the City's public-trees inventory
+            ft = outer.submit(within, CITY_CONTEXT["trees"], r + 20, 5)
             parcels, zoning, buildings = fp.result(), fz.result(), fb.result()
             try:
                 streets = streets_from(fs.result())
@@ -69,8 +71,32 @@ def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
                 contours = clip_contours(fc.result(), lat, lon, r + 40)
             except (OSError, ValueError):
                 contours = []
+            try:
+                trees = trees_from(ft.result())
+            except (OSError, ValueError):
+                trees = []
         return {"center": {"lat": lat, "lon": lon}, "radius_m": r, "parcels": parcels, "zoning": zoning, "buildings": buildings,
-                "streets": streets, "contours": contours, "capped": len(parcels) >= 300}
+                "streets": streets, "contours": contours, "trees": trees, "capped": len(parcels) >= 300}
+
+
+TREE_CROWN_SHARE = 0.6        # a crown about six tenths of the tree's height across, as lookup.city_elements draws it
+TREE_HEIGHT_UNKNOWN_M = 6.0   # a tree the inventory gives no height for is drawn at this, a placeholder
+
+
+def trees_from(records: list[dict]) -> list[dict[str, Any]]:
+    """The City's public trees as points, [{point: [lon, lat], height_m, diameter_cm, name}]: the inventory's street
+    and park trees, not the trees on private lots."""
+    out = []
+    for t in records:
+        c = ((t.get("geom") or {}).get("geometry") or {}).get("coordinates") or []
+        if len(c) < 2:
+            continue
+        name = " ".join(w.capitalize() for w in str(t.get("common_name") or "").split())
+        h = t.get("height_m")
+        out.append({"point": [round(float(c[0]), 7), round(float(c[1]), 7)], "height_m": float(h) if isinstance(h, (int, float)) and h > 0 else None,
+                    "diameter_cm": t.get("diameter_cm") if isinstance(t.get("diameter_cm"), (int, float)) else None,
+                    "name": None if not name or name.lower() == "none" else name})
+    return out
 
 
 CONTOUR_DATASET = "elevation-contour-lines-1-metre-contours"     # the City's 1 m contours, lines that run across the whole city
@@ -238,10 +264,90 @@ def _totals(lots: list[dict], key: str) -> dict[str, Any]:
             "homes_per_ha": round(homes / area * 10000, 1) if area else None}
 
 
+def _adjoining_groups(lots: list[dict]) -> list[list[int]]:
+    """The lots that share a lot line, grouped (indices into `lots`): `assembly.merge_rings` is asked of each pair whose
+    outlines come within a metre of each other, and the pairs it merges are joined."""
+    from .assembly import merge_rings
+    n = len(lots)
+    parent = list(range(n))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    boxes = [(min(p[0] for p in x["ring_m"]), min(p[1] for p in x["ring_m"]), max(p[0] for p in x["ring_m"]), max(p[1] for p in x["ring_m"])) for x in lots]
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = boxes[i], boxes[j]
+            if a[0] > b[2] + 1 or b[0] > a[2] + 1 or a[1] > b[3] + 1 or b[1] > a[3] + 1 or find(i) == find(j):
+                continue
+            try:
+                merge_rings([lots[i]["ring_m"], lots[j]["ring_m"]])
+            except ValueError:
+                continue
+            parent[find(i)] = find(j)
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    return list(groups.values())
+
+
+def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenure: str, on: date, rules: list[Rule], cache: dict) -> list[dict[str, Any]]:
+    """The chosen lots that adjoin, each group read as one site for the new development (1 Dec 2026, Kai: "when two
+    sites are combined, the combined lots should be considered as one property for the new development"). The group's
+    outline is `assembly.merge_lonlat`'s, its frontage the shorter side of that outline's equivalent rectangle, and it
+    is read once, under the tested district or the planner's own envelope, as one lot is. Each member lot carries
+    `assembly` (the group's id) and keeps its own reading as zoned: today the lots are separate parcels. A group whose
+    outlines do not merge is left as separate lots."""
+    from .assembly import merge_lonlat
+    out = []
+    for group in _adjoining_groups(lots):
+        if len(group) < 2:
+            continue
+        members = [lots[i] for i in group]
+        try:
+            res = merge_lonlat([x["ring_lonlat"] for x in members])
+            m = parcel_metrics(res["polygon_lonlat"])
+        except (ValueError, ZeroDivisionError):
+            continue
+        districts = [x["district"] for x in members]
+        one = all(d == districts[0] for d in districts)
+        short, long_ = sorted((m["frontage_m"], m["depth_m"]))
+        aid = "assembly:" + "+".join(x["id"] for x in members)
+        site = {"id": aid, "municipality": "City of Vancouver", "zoning_district": districts[0] if one else next((d for d in districts if d), None),
+                "site_area_m2": res["area_m2"], "frontage_m": short, "depth_m": long_, "reading_as": {"tenure": tenure}}
+        cd1 = members[0].get("cd1") if one else None
+        if cd1 is not None:
+            site["cd1_bylaw_number"] = cd1
+        zoned = _yield(site, on, rules, cache) if (one and districts[0]) else None
+        test = _yield(dict(site, tested_district=tested), on, rules, cache) if (tested and site["zoning_district"]) else None
+        own_y = _own_envelope(site, own, test or zoned, on, rules) if own else None
+        scen = own_y or test
+        if not scen:
+            continue
+        ring_m = [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in res["polygon_lonlat"][:-1])]
+        a = {"id": aid, "lots": [x["id"] for x in members], "addresses": [x["address"] for x in members], "districts": districts, "one_district": one,
+             "area_m2": res["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m,
+             "shared_m": round(sum(s["length_m"] for s in res["shared"]), 1), "holes_m2": res["holes"], "overlap_m2": res["overlap_m2"],
+             "ground_m": round(sum(x["ground_m"] for x in members) / len(members), 1),
+             "as_zoned": zoned, "tested": test, "own": own_y, "scenario": scen}
+        if scen.get("assessed") and scen.get("plate_m2") and scen.get("height_m"):
+            a["envelope_scenario"] = {"ring": _shrunk(ring_m, scen["plate_m2"] / res["area_m2"]), "height_m": scen["height_m"]}
+        for x in members:
+            x["assembly"] = aid
+            x.pop("envelope_scenario", None)
+        out.append(a)
+    return out
+
+
 def read(data: dict, on: date, tested: str | None = None, selected: list | None = None, tenure: str = "other",
-         rules: list[Rule] | None = None, own: dict | None = None) -> dict[str, Any]:
+         rules: list[Rule] | None = None, own: dict | None = None, assemble: bool = False) -> dict[str, Any]:
     """The area lot by lot. `selected` is the ids of the lots the tested district is applied to (None: every lot);
-    the others keep their own zoning in the scenario. `tenure` is who the lots are read for (suggest.reading_as)."""
+    the others keep their own zoning in the scenario. `tenure` is who the lots are read for (suggest.reading_as).
+    `assemble`: the selected lots that share a lot line are read as one site in the scenario (`_assemblies`); as
+    zoned, every lot stays a parcel of its own."""
     rules = rules if rules is not None else load_rules()
     c = data.get("center") or {}
     parcels = (data.get("parcels") or [])[:MAX_LOTS]
@@ -276,7 +382,16 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         if len(pts) >= 2:
             mid = pts[len(pts) // 2]
             streets.append({"name": s.get("name") or "", "use": s.get("use"), "points_m": pts, "ground_m": ground_at(mid[0], mid[1])})
-    chosen = None if selected is None else {str(s) for s in selected}
+    trees = []
+    for t in data.get("trees") or []:
+        try:
+            x, y = P(float(t["point"][0]), float(t["point"][1]))
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        hgt = t.get("height_m") or TREE_HEIGHT_UNKNOWN_M
+        trees.append({"x": round(x, 2), "y": round(y, 2), "point": t["point"], "height_m": round(hgt, 1), "height_given": bool(t.get("height_m")),
+                      "crown_m": round(hgt * TREE_CROWN_SHARE, 1), "diameter_cm": t.get("diameter_cm"), "name": t.get("name"), "ground_m": ground_at(x, y)})
+    chosen =None if selected is None else {str(s) for s in selected}
     cache: dict = {}
     lots: list[dict] = []
     for i, p in enumerate(parcels):
@@ -328,7 +443,9 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         lots.append(lot)
     if not lots:
         raise ValueError("None of the parcels found there could be read.")
-    as_zoned, scenario = _totals(lots, "as_zoned"), _totals(lots, "scenario")
+    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache) if (assemble and (tested or own)) else []
+    # in the scenario an assembly is one property: its members' own readings give way to the assembly's
+    as_zoned, scenario = _totals(lots, "as_zoned"), _totals([x for x in lots if not x.get("assembly")] + groups, "scenario")
     area_all = sum(x["area_m2"] for x in lots)
     floor_today = sum(x["existing"]["floor_m2_rough"] for x in lots)
     by_district: dict[str, dict] = {}
@@ -351,12 +468,13 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"],
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({"height_m": own.get("height_m"), "coverage": own.get("coverage")} if own else None), "tenure": tenure, "lots": lots,
+        "assemblies": groups,
         "selected": sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today),
                                 "fsr_rough": round(floor_today / area_all, 2) if area_all else None}},
         "by_district": sorted(by_district.values(), key=lambda d: -d["area_m2"]),
-        "streets": streets, "contours": contours,
+        "streets": streets, "contours": contours, "trees": trees,
         "ground": {"lowest_m": low if contours else None, "highest_m": max((c["elevation_m"] for c in contours), default=None), "contours": len(contours)},
         "assumptions": [
             "Capacity under the written rules, not a forecast: no lot is assumed to redevelop, and a tested district is not a rezoning anyone has supported.",
@@ -369,6 +487,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
             "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
             "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",
+            *(["Chosen lots that share a lot line are read as one site in the tested column: their outlines merged, the frontage the shorter side of the merged outline's equivalent rectangle, and one building on it. As zoned, each stays a parcel of its own. A consolidation is a proposal: the parcels are separate until the City approves one. Chosen lots that touch no other are read by themselves."] if groups else []),
+            f"The trees are the City's public-trees inventory (street and park trees; trees on private lots are not in it), drawn at the height it records with a crown {TREE_CROWN_SHARE:g} of that height across, a placeholder; a tree with no recorded height is drawn at {TREE_HEIGHT_UNKNOWN_M:g} m.",
         ],
-        "sources": ["City of Vancouver Open Data: property parcel polygons, zoning districts and labels, building footprints 2009, public streets, elevation contour lines 1 metre (Open Government Licence, Vancouver)"],
+        "sources": ["City of Vancouver Open Data: property parcel polygons, zoning districts and labels, building footprints 2009, public streets, elevation contour lines 1 metre, public trees (Open Government Licence, Vancouver)"],
     }

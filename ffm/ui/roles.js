@@ -57,7 +57,7 @@ export const ROLES = {
     line: "A map of lots and the buildings on them, in plan or 3D. Choose lots, test a rezoning, and see what it would mean for homes and people.",
     steps: ["Open on the map: lots and buildings, in plan or 3D", "Choose lots by pressing them or finding their address", "Test a rezoning on the lots chosen", "Read the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
-    note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Saving and comparing scenarios isn't built yet.",
+    note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Scenarios you keep stay in this browser and can be written out as one comparison; there is no link to share one yet.",
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
@@ -141,7 +141,9 @@ function syncRoleButton() {
   const b = $("#role-btn");
   if (!b) return;
   const r = roleProfile();
-  b.textContent = r ? r.label : "Who are you?";
+  // the article is the role's own (5 Dec 2026, the architect's walk-through: the stylesheet's "I am a " read "I am a
+  // Architect"); `who` begins with it
+  b.innerHTML = r ? `<span class="role-pre">I am ${h(String(r.who).split(" ")[0])}</span> ${h(r.label)}` : "Who are you?";
   b.classList.toggle("unset", !r);
   b.title = r ? `You are reading as ${r.who}. Change it here.` : "Say who you are: the page lays itself out for you.";
 }

@@ -26,6 +26,7 @@ import {
 import { loadPaper } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
 import { wireHandoff } from "./handoff.js";
+import { plannerGoTo } from "./planner.js";
 import { followSentLink } from "./send.js";
 
 async function init() {
@@ -269,16 +270,23 @@ async function followLink() {
   // ?address=<words> (30 Nov 2026, the home page's hero: "What can this lot take?" with a working field): stop 01 looks
   // the address up at once, as if typed and Look up pressed; the role comes with it as ?role= (roles.js)
   const addr = String(q.get("address") || "").trim().slice(0, 120);
+  // the city planner has no stop 01: the address goes to the map's Find, which takes the map there and chooses nothing
+  // (5 Dec 2026, the planner's walk-through: the map opened on the demo block under the manager's lookup message)
   if (addr && !run && !q.get("tour")) {
-    guide.address = addr;
-    guideLookup();
+    if (state.role === "planner") plannerGoTo(addr);
+    else { guide.address = addr; guideLookup(); }
   }
   if (q.get("tour")) startTour(0);
 }
 
 /* Nothing fails silently: an error the page did not expect is written to the status strip, with what to do. */
+// the browser's "ResizeObserver loop…" notice is not an error: a box that observes its size redrew within one frame and
+// the rest waited for the next. It said "Something went wrong… Reload the page" at stop 02 and when the rail folded
+// beside the editor (5 Dec 2026, the homeowner's and the architect's walk-throughs), over work that was never saved
+const resizeNoise = msg => /ResizeObserver loop/i.test(String(msg || ""));
 window.addEventListener("error", e => {
   const s = $("#status");
+  if (resizeNoise(e.message)) { e.preventDefault(); return; }
   if (s && e.message) setStatus(`Something went wrong: ${e.message}${e.lineno ? ` (${String(e.filename || "").split("/").pop().split("?")[0] || "the page"} line ${e.lineno})` : ""}. Reload the page; saved sites, options and runs are files and are kept.`, "error");
 });
 

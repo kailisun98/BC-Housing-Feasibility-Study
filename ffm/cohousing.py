@@ -75,13 +75,17 @@ def mixes(site: dict, on: date, gfa_m2: float | None, shared_m2: float = 0.0, ru
     eff = suggest.ASSUMPTIONS["net_efficiency"][0]
     allowance = suggest.ASSUMPTIONS["design_allowance"][0]
     net = max(0.0, float(gfa_m2) * eff - float(shared_m2 or 0.0))
+    # the most homes the schedule allows on a lot outright, for the tenure the site is read for (5 Dec 2026, the cohousing
+    # walk-through: mixes of 7 to 10 households were offered on R1-1, whose schedule allows 6 to own); a mix over it is
+    # still shown, marked, since a group may mean to ask for more
+    cap = suggest.units_cap(rules, on, district_of(site), suggest.reading_as(site).get("tenure"))
     out = []
     for name, preset in suggest.MIX_PRESETS.items():
         counts, avg = suggest.unit_mix(net, p_areas["min_net_area_m2"], None, allowance, preset["shares"])
         n = sum(counts.values())
         if n:
             out.append({"id": name, "note": preset["note"], "units": counts, "households": n, "average_home_m2": avg,
-                        "net_for_homes_m2": round(net, 1)})
+                        "net_for_homes_m2": round(net, 1), "cap": cap, "over_cap": bool(cap and n > cap["homes"])})
     return out
 
 

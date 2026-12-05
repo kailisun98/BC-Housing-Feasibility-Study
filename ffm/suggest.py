@@ -28,8 +28,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .checks import (LANE_TO_CENTRE_LINE_M, _schedule_c_required, corner_streets, district_setbacks, exterior_side_yard, fsr_limit, height_limit, lot_as_fronted, lot_edge_roles,
-                     other_front, yard_minimums)
+from .checks import (LANE_TO_CENTRE_LINE_M, RENTAL_TENURES, _schedule_c_required, corner_streets, district_setbacks, exterior_side_yard, fsr_limit, height_limit,
+                     lot_as_fronted, lot_edge_roles, other_front, yard_minimums)
 from .engine import evaluate
 from .rules_loader import RULES_DIR, Rule, district_of, load_rules, stamp
 
@@ -381,6 +381,21 @@ def _social_height(site: dict, p_h: dict) -> tuple[float, str]:
                                                  "the plan states no outright maximum there, so this is a discretion to ask for, not a right")
         return None, "no height applies until the site's sub-area is recorded"
     return float(lim["max"]), f"the outright maximum of {lim['max']} m{lim['words']}"
+
+
+def units_cap(rules: list[Rule], on: date, district: str | None, tenure: str | None) -> dict[str, Any] | None:
+    """The most homes a schedule allows on a lot outright, as checks.district_outright_fsr tests it (R1-1 s.3.1.1.3: 8
+    when every home is rental, else 6): {"homes", "words", "clause", "rental"}, or None where the schedule sets none."""
+    r = _district_rule(rules, on, "district_outright_fsr", district) if district else None
+    if not r:
+        return None
+    p = r[1]
+    rental = p.get("max_dwelling_units_rental")
+    n = (rental if tenure in RENTAL_TENURES else None) or p.get("max_dwelling_units")
+    if not n:
+        return None
+    words = (" with every home rental" if tenure in RENTAL_TENURES and rental else f" ({rental} if every home is rental)" if rental and rental != n else "")
+    return {"homes": int(n), "words": words, "clause": p.get("dwelling_units_clause") or "the schedule", "rental": rental}
 
 
 def _largest_remainder(total: int, shares: dict[str, float]) -> dict[str, int]:
@@ -915,6 +930,17 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             elif alone > kept:
                 fit_words = (f"; the floor area alone holds {alone} at these sizes, the plans place {kept} on {int(storeys)} floors "
                              f"of {pw:.1f} × {pd:.1f} m, so {kept} it is")
+        # an outright building holds no more homes than the schedule allows on a lot (5 Dec 2026, the cohousing
+        # walk-through: "Outright · 10 homes" at stop 02, then "7 homes exceed the schedule's 6" in the memo); the floor
+        # area stays, so each home is larger
+        cap_units = units_cap(rules, on, district, read_tenure) if candidate == "outright" and not fixed.get("units") else None
+        if cap_units and sum(counts.values()) > cap_units["homes"]:
+            n0 = sum(counts.values())
+            counts = _largest_remainder(cap_units["homes"], {k: v / n0 for k, v in counts.items()})
+            avg = round(res_gfa * eff / cap_units["homes"], 1)
+            # what the plans placed of the uncapped count no longer describes these homes, so it is not said
+            fit_words = (f"; {district} allows at most {cap_units['homes']} homes on a lot outright{cap_units['words']} ({cap_units['clause']}), "
+                         f"so {n0} homes become {cap_units['homes']}, each larger")
         option["units"] = counts
         n = sum(counts.values())
         # how many homes the family-unit minimums moved up from the shares
@@ -1189,10 +1215,12 @@ def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True)
     # what the Director of Planning may allow above it (25 Nov 2026: RT-3's 0.75, and 1.00 for a non-profit multiple
     # dwelling, never appeared before an option was run)
     r_fsr = _district_rule(rules, on, "district_outright_fsr", district_of(site))
+    fsr_limits = None
     if r_fsr:
         lim = fsr_limit(site, reading_as(site), r_fsr[1])
         if lim.get("discretionary"):
             yield_["discretionary_fsr"], yield_["discretionary_clause"] = lim["discretionary"], lim["discretionary_clause"]
+        fsr_limits = fsr_limits_by_tenure(site, r_fsr[1])
     # each yard from the schedule's rule or a placeholder (RT-3 sets a rear and a side yard and no front)
     yard_rules = {k: (f.get(f"setbacks_m.{k}") or {}).get("rule_id") for k in ("front", "rear", "side")}
     plate = {"width_m": env.get("plate_w_m"), "depth_m": env.get("plate_d_m"), "area_m2": env.get("plate_m2"),
@@ -1215,4 +1243,22 @@ def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True)
         uses["kinds"].append({"kind": "A clinic", "status": ("pass" if any(v["approval"] == "outright" for _, v in clinic) else "conditional" if clinic else "fail"),
                               "finding": ("; ".join(f"{v['as']}: {v['approval']} (p. {v['page']})" for _, v in clinic) + "." if clinic
                                           else "The schedule lists no health care office or health enhancement centre.")})
-    return {"plate": plate, "yield": yield_, "ssmuh": ssmuh_homes(site, rules, on), "uses": uses}
+    return {"plate": plate, "yield": yield_, "ssmuh": ssmuh_homes(site, rules, on), "uses": uses, "fsr_limits": fsr_limits}
+
+
+def fsr_limits_by_tenure(site: dict, p: dict) -> dict[str, Any]:
+    """The floor area the schedule allows this lot without discretion, by tenure (5 Dec 2026, the architect's walk-through:
+    the option schedule offered the plate × storeys, 889 m² on a lot whose FSR allows 824, and the run failed it).
+    {tenure: {"max_fsr", "max_m2", "words", "rental": {"max_fsr", "max_m2", "needs_non_dwelling_m2"} | None}}, read by
+    checks.fsr_limit as the run reads it; "other" is any tenure that is neither social housing nor secured rental."""
+    area = float(p.get("fsr_site_area_m2") or site.get("site_area_m2") or 0)
+    out: dict[str, Any] = {}
+    for tenure in ("social_housing", "secured_market_rental", "other"):
+        lim = fsr_limit(site, {"tenure": tenure}, p)
+        mx = lim.get("max")
+        m2 = lim["floor_area_cap"] if lim.get("floor_area_cap") is not None else (round(mx * area, 1) if mx is not None and area else None)
+        short = lim.get("rental_short")
+        out[tenure] = {"max_fsr": mx, "max_m2": m2, "words": (lim.get("words") or "").strip(),
+                       "rental": ({"max_fsr": short["max_fsr_rental"], "max_m2": round(short["max_fsr_rental"] * area, 1) if area else None,
+                                   "needs_non_dwelling_m2": short.get("needs_m2")} if short else None)}
+    return out

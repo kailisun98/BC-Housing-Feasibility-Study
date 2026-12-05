@@ -484,6 +484,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             "Density is over the lots' own area: streets and lanes are left out.",
             "What stands today is the City's 2009 building footprints, a floor roughly every 3 m of their height.",
             "A lot whose district the rules do not hold, and every CD-1, is counted as not assessed, never as zero.",
+            # 5 Dec 2026, the planner's walk-through: lots by a station were read on their schedule alone with nothing said
+            "The Province's transit-oriented area minimums, around SkyTrain stations and bus exchanges, are not read here: a lot inside one may be allowed more height and density than its district schedule shows. The City's map says which lots are in one.",
             "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
             "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
             "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",

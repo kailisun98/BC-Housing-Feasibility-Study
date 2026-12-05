@@ -1901,6 +1901,33 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   before. Nothing was taken out of the engine, the rules or the committed runs. BCHFT's site pages (home, how, who,
   case) are the old ones and still describe the tool as it was; its who page lists user-session dates from then.
 
+## Four role walk-throughs and the nine small fixes (5 Dec 2026)
+
+`docs/user-tests-2026-12-05/`: four UX designers, each paired with an architect, a homeowner, a city planner and a group
+starting cohousing, walked First Read in their flows (AI role-plays, never to be quoted or credited; the homeowner's
+and cohousing lots are not named anywhere in the repository and their runs stayed outside it). Its README has the
+findings, the larger pieces left for Kai, and a table of the nine small fixes Kai approved ("yes fix all of these"),
+all done in First Read only (BCHFT untouched). What a later session must know:
+- `suggest.units_cap(rules, on, district, tenure)`: the homes a schedule allows on a lot outright (R1-1 s.3.1.1.3: 6, or 8
+  if every home is rental), or None. An **outright** suggestion over it is cut to the cap with the floor area kept (each
+  home larger; homes the person typed in `fixed.units` are not cut). `cohousing.mixes` gives each mix `cap` and
+  `over_cap`; the page prints the cap over the mixes (`capLine` in cohousing.js) and keeps a mix over it, marked
+  "over N: a rezoning" (`.coh-over`, `.coh-over-note`, `.coh-cap`).
+- `suggest.fsr_limits_by_tenure(site, p)` → `lot_reading`'s `fsr_limits` {social_housing, secured_market_rental, other}.
+  `schedule.js` `fsrCap` reads it (asking `/api/read-site` once, quietly, when no reading is on the page) and
+  `envelopeLive` offers the lesser of plate × storeys and the FSR for the option's tenure, saying which governs. A
+  rental figure needs its non-dwelling floor; an option that states or has a rezoning (`proposesRezoning`, the twin of
+  `checks.proposes_rezoning`) is not capped by the schedule in force, unless a district is tested here.
+- `guideAdjoin` keeps `site.reading_as` across a merge and calls `applyReading`. `main.js` drops "ResizeObserver loop"
+  errors. `?address=` for the planner goes to `plannerGoTo` (planner.js: the map is taken there, nothing is chosen, the
+  manager's lookup does not run). `area.py`'s assumptions say the Province's transit-oriented minimums are not read.
+  The role button is `<span class="role-pre">I am a|an</span> Label` from the role's `who` (the CSS prefix is gone). The
+  planner's note (roles.js, home.html, who-block.html) says kept scenarios stay in the browser and can be written out,
+  with no link to share one yet; home.html's door folds read "What it doesn't cover yet".
+- `tests/test_walkthrough_fixes.py` (12 tests). The full suite: 638 of 639 pass; the one failure is
+  `test_options_by_site` on `options/636-keefer-st-option2.json`, an untracked option saved on 1 Dec that names no saved
+  site, not part of this work.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

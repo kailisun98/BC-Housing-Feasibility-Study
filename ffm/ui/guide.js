@@ -89,10 +89,16 @@ export async function guideAdjoin() {
   try {
     const found = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
     if (found.refused) throw new Error(`the City's list has no such number on that street (${found.refused})`);
+    const was = state.site.reading_as;
     const res = await postJSON("/api/assemble", { sites: [state.site, found.site] });
     const s = res.site;
     state.siteId = null;
     state.site = Object.assign(blankSite(), s);
+    // the reading the site was given goes with it (5 Dec 2026, the cohousing walk-through: a group's owned homes turned
+    // into "Social housing by a non-profit" when the second lot joined); a role that seeks no funding reads a merged site
+    // with none for an owner, as it read the first lot
+    if (was && !state.site.reading_as) state.site.reading_as = { ...was };
+    applyReading(state.site);
     state.siteDirty = true;
     $("#site-select").value = "__new__";
     renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);

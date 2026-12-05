@@ -32,6 +32,7 @@ const V = {
   zoning: new Map(), buildings: new Map(),     // every record seen, so chosen lots off screen are still read
   tested: "", tenure: "other", own: null, ownOpen: false, result: null, sheetOpen: false, notesOpen: false, find: "", findError: "",
   keepName: "", openId: "", reopen: false,      // the kept scenarios (planner-scenarios.js): the name typed, the one put back on the drawing
+  goto: "",                     // an address a link brought, waiting for the map (plannerGoTo)
 };
 
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("the City's open data did not answer in time; drag the map a little to try again")), ms))]);
@@ -157,6 +158,28 @@ async function findAddress() {
     V.find = "";
     setStatus(`Found ${String(g.display || q).split(",")[0]}. Its lot is chosen once the lots there are drawn; find another to add it.`, "ok");
   } catch (e) {
+    V.findError = `Not found: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")}`;
+  } finally { V.busy = false; chrome(); }
+}
+
+/* An address a link brought (the home page's field, ?address=; 5 Dec 2026, the planner's walk-through): the map is
+   taken there once it stands, and no lot is chosen, since the planner may mean the block round it. */
+export function plannerGoTo(addr) {
+  V.goto = String(addr || "").trim();
+  if (V.map) goTo();
+}
+
+async function goTo() {
+  const q = V.goto;
+  V.goto = "";
+  if (!q || !V.map) return;
+  V.busy = true; chrome();
+  try {
+    const g = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
+    V.map.setView([g.lat, g.lon], Math.max(18, V.map.getZoom()));
+    setStatus(`The map is on ${String(g.display || q).split(",")[0]}. Press its lot, or lots round it, to choose them; nothing is chosen yet.`, "ok");
+  } catch (e) {
+    V.find = q;
     V.findError = `Not found: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")}`;
   } finally { V.busy = false; chrome(); }
 }
@@ -834,6 +857,7 @@ async function mount() {
     V.map.on("moveend", () => { clearTimeout(V.timer); V.timer = setTimeout(loadView, 350); });
     setTimeout(() => { V.map.invalidateSize(); loadView(); }, 60);
     setStatus("Drag and zoom the map. Press a lot, or find an address, to choose it; then test a rezoning on what you chose.", "info");
+    if (V.goto) goTo();
   } else paint();
 }
 

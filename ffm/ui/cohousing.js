@@ -57,6 +57,14 @@ async function load(option, renderAgain) {
   }
 }
 
+/* How many households the zoning allows before any mix is chosen (5 Dec 2026, the cohousing walk-through: mixes of 7
+   to 10 were offered, then the run said "7 homes exceed the schedule's 6"). */
+function capLine(cap) {
+  if (!cap) return "";
+  const d = (state.site && (state.site.tested_district || state.site.zoning_district)) || "The zoning";
+  return `<p class="dd-line coh-cap">${h(d)} allows up to <b>${h(cap.homes)} homes</b> on a lot outright${h(cap.words)} <span class="cont">(${h(cap.clause)})</span>. A mix with more households needs a rezoning, which only City Council can grant.</p>`;
+}
+
 /* Stop 02's row: "Shared spaces and the mixes that may work". Empty unless the reader is a cohousing planner. */
 export function cohousingBlock(o, renderAgain) {
   if (!isCohousing() || !o) return "";
@@ -77,7 +85,7 @@ export function cohousingBlock(o, renderAgain) {
     </div>${!shared.length && usual.length ? `<p class="help">The usual list is this tool's starting sizes, placeholders the group's own brief replaces: ${h(usual.map(u => `${u.label} ${fmtNum(u.area_m2)} m²`).join("; "))}.</p>` : ""}`;
   const mixes = guide.cohousingBusy && !C ? `<p class="help">Working out the mixes the floor takes…</p>`
     : C && C.error ? `<p class="help warn-text">The mixes were not worked out: ${h(C.error)}</p>`
-    : C && (C.mixes || []).length ? `<table class="plain coh-mixes"><thead><tr><th scope="col">Mix</th><th scope="col">Households</th><th scope="col">Homes</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>${C.mixes.map((m, i) => `<tr><th scope="row">${h((m.id.charAt(0).toUpperCase() + m.id.slice(1)).replace(/_/g, " "))} <span class="cont">· ${h(m.note)}</span></th><td class="num"><b>${h(m.households)}</b></td><td>${h(mixWords(m.units))}</td><td><button type="button" class="btn btn-small coh-use" data-i="${i}">Use this mix</button></td></tr>`).join("")}</tbody></table>
+    : C && (C.mixes || []).length ? `${capLine(C.mixes[0].cap)}<table class="plain coh-mixes"><thead><tr><th scope="col">Mix</th><th scope="col">Households</th><th scope="col">Homes</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>${C.mixes.map((m, i) => `<tr${m.over_cap ? ` class="coh-over"` : ""}><th scope="row">${h((m.id.charAt(0).toUpperCase() + m.id.slice(1)).replace(/_/g, " "))} <span class="cont">· ${h(m.note)}</span></th><td class="num"><b>${h(m.households)}</b>${m.over_cap ? `<span class="coh-over-note">over ${h(m.cap.homes)}: a rezoning</span>` : ""}</td><td>${h(mixWords(m.units))}</td><td><button type="button" class="btn btn-small coh-use" data-i="${i}">Use this mix</button></td></tr>`).join("")}</tbody></table>
         <p class="help">What ${h(fmtNum(Math.round(C.mixes[0].net_for_homes_m2)))} m² of home floor holds once the shared spaces are out, at the smallest home sizes the rules name plus a tenth. A starting point: the run tests the mix you keep.</p>`
     : C ? `<p class="help">No mix could be worked out: the option has no floor area yet, or the rules hold no home sizes.</p>` : "";
   return `<div><dt>Shared spaces</dt><dd><div class="coh-block" id="coh-block">${table}${add}</div></dd></div>

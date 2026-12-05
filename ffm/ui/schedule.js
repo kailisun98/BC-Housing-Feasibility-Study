@@ -1,8 +1,9 @@
 /* The architect's left column: the Site and Option schedules (Item | Value | Ref rows), the live envelope and unit
    counts under them, the card summaries, and the two tabs. */
 
-import { $, $$, fmtNum, getPath, h, setPath } from "./core/util.js";
-import { state } from "./core/state.js";
+import { $, $$, fmtNum, getPath, h, setPath, todayISO } from "./core/util.js";
+import { guide, state } from "./core/state.js";
+import { postJSON } from "./core/api.js";
 import { schedulesShown } from "./modes.js";
 import { appliesHere, districtOf, OPTION_FIELDS, optWord, SITE_FIELDS, TRI } from "./fields.js";
 import { syncRunButton } from "./runs.js";
@@ -295,6 +296,48 @@ export function unitsLive(option) {
   return `total <b>${total}</b> units · two-bed or more <b>${fam}</b> (<b>${(100 * fam / total).toFixed(1)}%</b>) · three-bed or more <b>${n("three_bed_plus")}</b> (<b>${(100 * n("three_bed_plus") / total).toFixed(1)}%</b>)`;
 }
 
+/* The floor area the district allows this lot outright for the option's tenure, from the site's reading (suggest.
+   fsr_limits_by_tenure): {fsr, m2, words}, or null where the rules hold no figure or the reading has not come. A rental
+   building gets the schedule's higher figure only with the non-dwelling floor it asks for (C-2's 0.35 FSR at the street).
+   Where no reading is on the page yet it is asked for once, quietly, and the live line is drawn again when it comes. */
+let readingAsked = "";
+// checks.proposes_rezoning's twin: an option that states or has a rezoning is not held to the schedule in force (998 E
+// 19th Ave as approved was offered FSR 1.2 against its rezoned 8,299 m²); a district tested here is still its cap
+const proposesRezoning = o => {
+  const route = o.approval_route || "";
+  if (route === "development_permit" || route === "outright") return false;
+  if (route === "rezoning" || o.rezoning_approved_on) return true;
+  const p = String(o.rezoning_path || "").trim();
+  return !!p && !/^(none|no rezoning|not a rezoning)/i.test(p);
+};
+function fsrCap(o) {
+  const site = state.site;
+  if (!site || (proposesRezoning(o) && !site.tested_district)) return null;
+  const R = guide.reading;
+  if (!R || !R.lot) {
+    const key = `${site.id || site.address || ""}|${site.site_area_m2 || ""}|${site.tested_district || ""}`;
+    if (readingAsked !== key && !guide.busy.read) {
+      readingAsked = key;
+      postJSON("/api/read-site", { site, as_of: ($("#as-of") || {}).value || todayISO() }).then(r => {
+        if (state.site !== site || guide.reading) return;
+        guide.reading = r;
+        const live = $('[data-live="envelope"]');
+        if (live) live.innerHTML = envelopeLive(state.option);
+      }).catch(() => { /* no cap is offered; the run still tests the FSR */ });
+    }
+    return null;
+  }
+  const L = R.lot.fsr_limits;
+  const t = o.tenure === "social_housing" || o.tenure === "secured_market_rental" ? o.tenure : "other";
+  const lim = L && L[t];
+  if (!lim || lim.max_m2 == null) return null;
+  const nonRes = Number(o.non_residential_gfa_m2) || 0;
+  if (lim.rental && lim.rental.max_m2 != null && lim.rental.needs_non_dwelling_m2 != null && nonRes + 0.5 >= lim.rental.needs_non_dwelling_m2) {
+    return { fsr: lim.rental.max_fsr, m2: Math.floor(lim.rental.max_m2), words: "for rental with its non-dwelling floor at the street" };
+  }
+  return { fsr: lim.max_fsr, m2: Math.floor(lim.max_m2), words: lim.rental ? `(${lim.rental.max_fsr} with ${fmtNum(lim.rental.needs_non_dwelling_m2)} m² of non-dwelling floor at the street)` : "" };
+}
+
 /* What the storeys and the setbacks imply, so the architect need not multiply by hand: the plate the setbacks leave
    on this site (or the last massing's plate box on a polygon lot), × storeys = a floor area; storeys × floor to floor
    = a height. Each can be taken into the option with one click; what was typed stays until then (15 Nov 2026). */
@@ -315,11 +358,18 @@ export function envelopeLive(option) {
     if (w > 0 && d > 0) { plate = w * d; how = `the envelope the setbacks leave, ${w.toFixed(1)} × ${d.toFixed(1)} m`; }
   }
   if (!st) return `<span class="cont">Give the storeys and the floor area and height can be derived from the plate here.</span>`;
-  const gfa = plate ? Math.round(plate * st) : null, hgt = Math.round(st * f2f * 10) / 10;
+  const boxGfa = plate ? Math.round(plate * st) : null, hgt = Math.round(st * f2f * 10) / 10;
+  // the floor area offered is the lesser of the plate's and the FSR's for this option's tenure (5 Dec 2026)
+  const cap = fsrCap(o);
+  const capped = boxGfa != null && cap && cap.m2 < boxGfa;
+  const gfa = capped ? cap.m2 : boxGfa;
+  const why = capped
+    ? `FSR ${cap.fsr} governs${cap.words ? ` ${cap.words}` : ""}: ${fmtNum(cap.m2)} m² on this lot, where ${how}, ${fmtNum(Math.round(plate))} m² × ${st}, would give ${fmtNum(boxGfa)} m²`
+    : `${how}, ${fmtNum(Math.round(plate || 0))} m² × ${st}; a plate smaller than the envelope gives less${cap ? `; FSR ${cap.fsr} allows ${fmtNum(cap.m2)} m²` : ""}`;
   const diffG = gfa != null && o.gfa_m2 != null && Math.abs(gfa - o.gfa_m2) > 1;
   const diffH = o.height_m != null && Math.abs(hgt - o.height_m) > 0.05;
   const own = `<span class="cont">· the figure in the option</span>`;
-  return `<span class="cont">From ${st} storeys:</span> ${gfa != null ? `floor area up to <b>${fmtNum(gfa)} m²</b> <span class="cont">(${how}, ${fmtNum(Math.round(plate))} m² × ${st}; a plate smaller than the envelope gives less)</span> ${o.gfa_m2 == null || diffG ? `<button type="button" class="btn btn-quiet btn-small" data-use="gfa_m2" data-value="${gfa}">${o.gfa_m2 == null ? "Use it" : "Use it instead of " + fmtNum(o.gfa_m2)}</button>` : own}` : `<span class="cont">no plate known yet: give the site its frontage and depth</span>`}
+  return `<span class="cont">From ${st} storeys:</span> ${gfa != null ? `floor area up to <b>${fmtNum(gfa)} m²</b> <span class="cont">(${why})</span> ${o.gfa_m2 == null || diffG ? `<button type="button" class="btn btn-quiet btn-small" data-use="gfa_m2" data-value="${gfa}">${o.gfa_m2 == null ? "Use it" : "Use it instead of " + fmtNum(o.gfa_m2)}</button>` : own}` : `<span class="cont">no plate known yet: give the site its frontage and depth</span>`}
     · height <b>${hgt} m</b> <span class="cont">(${st} × ${f2f} m)</span> ${o.height_m == null || diffH ? `<button type="button" class="btn btn-quiet btn-small" data-use="height_m" data-value="${hgt}">${o.height_m == null ? "Use it" : "Use it instead of " + o.height_m}</button>` : own}`;
 }
 

@@ -64,7 +64,12 @@
   </div>
 </header>
 
-<div id="status" class="strip"><span class="dot"></span><span id="status-text" role="status" aria-live="polite">Loading the sites, options and rules…</span><a href="#" id="tour-link" class="tour-link">Walkthrough</a></div>
+<div id="status" class="strip"><span class="dot"></span><span id="status-text" role="status" aria-live="polite">Loading the sites, options and rules…</span><a href="#" id="tour-link" class="tour-link">Walkthrough</a>
+<!-- the way back to the general tool (5 Dec 2026, Kai: "add a button to be able to switch back to the gneralist tool"):
+     First Read's non-profit door lands here. It sits at the strip's end, after the walkthrough, because the top bar holds
+     one row at 1366 px only with nothing more in it. Run on this machine it opens First Read's own local server; the
+     published build points it at ../app.html (pages.py, _with_general) -->
+<a class="general-link" id="general-link" href="http://127.0.0.1:8765/app.html" title="Open First Read, the general tool this funding check is a specialist case of"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 4 3.5 8l4 4"/></svg><span class="gl-long">Switch to the general tool</span><span class="gl-short">General tool</span></a></div>
 </div>
 
 <main class="panes">

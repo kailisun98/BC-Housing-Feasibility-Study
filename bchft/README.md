@@ -42,4 +42,7 @@ repository root), this tool is closed by the same one, and a visitor who has ent
   otherwise read each other's drafts and settings. The day or night choice and a person's own Claude key are shared.
 - The local server's default port is 8766.
 - `ffm/pages.py` adds the passcode gate and the link back to First Read.
-- `tests/test_bchft_apart.py` holds those three.
+- The tool's status strip ends with "Switch to the general tool" (5 Dec 2026), since First Read's non-profit choice
+  lands here. Run on a machine it opens First Read's own local server (http://127.0.0.1:8765/app.html); the published
+  build points it at First Read's tool beside this one (`../app.html`).
+- `tests/test_bchft_apart.py` holds these.

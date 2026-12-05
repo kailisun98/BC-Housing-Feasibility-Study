@@ -56,6 +56,17 @@ class Apart(unittest.TestCase):
         self.assertIn('href="../"', pages._with_parent(home, pages.PARENT_URL))
         self.assertEqual(pages._with_parent(home, None), home)
 
+    def test_the_tool_switches_to_the_general_tool(self):
+        # 5 Dec 2026: the non-profit door in First Read lands in this tool, so its bar has the way back: First Read's
+        # local server on this machine, the general tool beside it once published
+        tool = (UI / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f'href="{pages.GENERAL_LOCAL}"', tool)
+        self.assertIn("Switch to the general tool", tool)
+        built = pages._with_general(tool, pages.PARENT_URL)
+        self.assertIn('id="general-link" href="../app.html"', built)
+        self.assertNotIn(pages.GENERAL_LOCAL, built)
+        self.assertEqual(pages._with_general(tool, None), tool)
+
 
 if __name__ == "__main__":
     unittest.main()

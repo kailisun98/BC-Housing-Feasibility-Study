@@ -181,6 +181,17 @@ def _with_parent(html: str, parent_url: str | None) -> str:
     return html.replace("  </nav>", _PARENT_LINK.format(url=parent_url), 1) if "  </nav>" in html else html
 
 
+GENERAL_LOCAL = "http://127.0.0.1:8765/app.html"   # the tool's "Switch to the general tool", run on this machine
+
+
+def _with_general(html: str, parent_url: str | None) -> str:
+    """The tool with its "Switch to the general tool" pointed at First Read's tool beside it (5 Dec 2026). Run on this
+    machine the link opens First Read's own local server, which runs on its own port."""
+    if not parent_url:
+        return html
+    return html.replace(f'href="{GENERAL_LOCAL}"', f'href="{parent_url}app.html"')
+
+
 def build(out: Path, pyodide_url: str = PYODIDE_URL, parent_url: str | None = PARENT_URL) -> dict:
     out = Path(out)
     if out.exists():
@@ -216,7 +227,7 @@ def build(out: Path, pyodide_url: str = PYODIDE_URL, parent_url: str | None = PA
     # every page names its scripts and styles with the build's version, so a browser that cached the last
     # deploy's files (Pages serves them with max-age=600, and browsers keep them longer) fetches the new ones
     v = _build_version(ui.STATIC_DIR)
-    (out / "app.html").write_text(_gated(_versioned(html, v), gate), encoding="utf-8")
+    (out / "app.html").write_text(_gated(_versioned(_with_general(html, parent_url), v), gate), encoding="utf-8")
     home = _with_parent((ui.STATIC_DIR / "home.html").read_text(encoding="utf-8"), parent_url)
     (out / "index.html").write_text(_gated(_versioned(home, v), gate), encoding="utf-8")
     n += 2

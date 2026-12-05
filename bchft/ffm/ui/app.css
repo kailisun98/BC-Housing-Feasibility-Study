@@ -87,8 +87,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .wordmark a { color: var(--on-chrome); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; }
 .wordmark a:hover { color: #fff; }
 .wordmark .fr-mark { width: 22px; height: 22px; }
-.wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }
-/* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
+.wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }/* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
    where they need about 1,662 px) */
 @media (max-width: 1719.98px) { .wordmark em, #mode-key { display: none; } }
 .topbar-controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
@@ -148,6 +147,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
    blue was 4.44:1 on the ok wash); on a touch screen it is a 44 px target */
 .strip .tour-link { color: var(--s-info-text); }
 @media (pointer: coarse) { .strip .tour-link { min-height: 44px; padding-inline: 12px 4px; } }
+/* the way back to the general tool (5 Dec 2026): a pill at the strip's end, after the walkthrough, in the walkthrough's
+   blue (4.5:1 or more on every wash); "General tool" on a phone, where the status needs the room */
+.strip .general-link { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 4px 12px 4px 9px; min-height: 26px; border: 1px solid currentColor; border-radius: 999px; color: var(--s-info-text); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast); }
+.strip .general-link:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.strip .general-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.strip .general-link svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.strip .general-link .gl-short { display: none; }
+@media (max-width: 760px) {
+  .strip .general-link .gl-long { display: none; } .strip .general-link .gl-short { display: inline; }
+  /* the status keeps its row and the two links take the next, at its right */
+  .strip { flex-wrap: wrap; row-gap: 2px; }
+  .strip #status-text { flex: 1 1 calc(100% - 19px); }
+}
+@media (pointer: coarse) { .strip .general-link { min-height: 44px; } }
 
 .strip { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 12.5px; border-bottom: 1px solid var(--line); background: var(--status-info); min-width: 0; min-height: var(--strip-h); transition: background-color .25s ease-out; }
 .strip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); flex: 0 0 9px; transition: background-color .25s ease-out; }

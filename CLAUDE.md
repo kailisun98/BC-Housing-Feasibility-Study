@@ -1873,6 +1873,15 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   carries the passcode gate (it reads `site-gate.json` in its own folder, then one level up, with the same storage key,
   so one passcode opens both) and adds a "The general tool" link (`../`) to the published pages' navigation
   (`_with_parent`; the local pages have none). `bchft/tests/test_bchft_apart.py`.
+- **The tool's way back** (5 Dec 2026, Kai: "right now if i switch to first read for Non-profits, there is no button to
+  navigate back to the main tool. add a button to be able to switch back to the gneralist tool"). BCHFT's tool
+  (`bchft/ffm/ui/index.html`) ends its status strip with a pill, "Switch to the general tool" ("General tool" under
+  760px, where the strip wraps and the status keeps its own row), after the walkthrough and in its blue. It is in the
+  strip, not the top bar, because the bar holds one row at 1366px with a memo open only with nothing more in it (with
+  the pill beside the wordmark it went to 83px). Its href is First Read's local server
+  (`pages.GENERAL_LOCAL`, http://127.0.0.1:8765/app.html); the static build rewrites it to `../app.html`
+  (`_with_general`). It opens First Read's tool as it would open anyway: the role kept in that browser, or the "Who are
+  you?" question where there is none (the non-profit choice is never kept).
 - **Published** by the same workflow: after the site is built, `pages.yml` runs BCHFT's tests and builds it into
   `_site/bchft` (the site's own build empties `_site` first, so the order matters). It is at
   https://kailisun98.github.io/BC-Housing-Feasibility-Study/bchft/.

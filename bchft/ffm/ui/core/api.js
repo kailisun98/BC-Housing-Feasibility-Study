@@ -37,10 +37,11 @@ async function loadStaticRun(runId) {
   // (16 Nov 2026); a run the listing does not name is asked for as before
   const listed = (await runListing().catch(() => [])).find(r => r.run_id === runId);
   const wantDiff = !listed || !!listed.has_diff;
-  const [ledger, massing, svg, diff, proforma, layout] = await Promise.all([
+  const [ledger, massing, svg, diff, proforma, layout, predev, decisions] = await Promise.all([
     fetchJSON(`data/runs/${runId}/ledger.json`), fetchJSON(`data/runs/${runId}/massing.json`, true),
     fetchText(`data/runs/${runId}/massing.svg`, true), wantDiff ? fetchJSON(`data/runs/${runId}/diff.json`, true) : null,
     fetchJSON(`data/runs/${runId}/proforma.json`, true), fetchJSON(`data/runs/${runId}/layout.json`, true),
+    fetchJSON(`data/runs/${runId}/predev.json`, true), fetchJSON(`data/runs/${runId}/decisions.json`, true),
   ]);
   let sheets = null;
   if (layout) {
@@ -50,7 +51,7 @@ async function loadStaticRun(runId) {
   }
   const base = `data/runs/${runId}`;
   return { run_id: runId, folder: runId.split("/")[1], folder_abs: null, as_of: ledger.run.as_of, stamp: ledger.run.stamp.stamp,
-           ledger, massing, svg, diff, proforma, layout, sheets, massing_note: null, revit: null, files: {},
+           ledger, massing, svg, diff, proforma, layout, predev, decisions: decisions || [], sheets, massing_note: null, revit: null, files: {},
            downloads: { html: `${base}/memo.html`, md: `${base}/memo.md`, massing: massing ? `${base}/massing.json` : null } };
 }
 
@@ -148,7 +149,7 @@ async function staticRun(body) {
   const runId = `${siteId}/${folder}`;
   const L = out.ledger, ans = L.summary.answers;
   const payload = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp,
-    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, sheets: out.sheets, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
+    ledger: L, massing: out.massing, svg: out.svg, diff: out.diff, proforma: out.proforma, layout: out.layout, predev: out.predev, decisions: [], sheets: out.sheets, massing_note: out.massing_note, revit: null, files: {}, in_browser: true,
     downloads: { html: blobUrl(out.memo_html, "text/html"), md: blobUrl(out.memo_md, "text/markdown"),
                  massing: out.massing ? blobUrl(JSON.stringify(out.massing, null, 2), "application/json") : null } };
   const summary = { run_id: runId, folder, folder_abs: null, as_of: L.run.as_of, stamp: L.run.stamp.stamp, option_id: L.run.option_id,
@@ -209,6 +210,7 @@ async function staticApi(path, opts) {
   if (p === "/api/layout") { await loadEngine(); return JSON.parse(engine.layout(JSON.stringify(body.site), JSON.stringify(body.option), body.as_of || todayISO())); }
   if (p === "/api/read-site") { await loadEngine(); return JSON.parse(engine.readSite(JSON.stringify(body.site), body.as_of || todayISO())); }
   if (/^\/api\/runs\/[^/]+\/[^/]+\/issue$/.test(p)) throw new Error("Issuing a run to another reader needs the local server (python -m ffm ui).");
+  if (/^\/api\/runs\/[^/]+\/[^/]+\/decision$/.test(p)) throw new Error("Recording a funder's answer or the board's decision needs the local server (python -m ffm ui).");
   if (p === "/api/options" || p === "/api/sites") { downloadJSON(body, `${body.id}.json`); return { id: body.id, file: `${body.id}.json`, downloaded: true }; }
   if (/^\/api\/runs\/[^/]+\/[^/]+\/memo$/.test(p)) return { revit: null };
   throw new Error(`The web version has no route for ${method} ${p}.`);

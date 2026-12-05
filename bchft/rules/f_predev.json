@@ -1,0 +1,79 @@
+{
+  "layer": "F",
+  "layer_title": "Pre-development consultant placeholders (dated, declared)",
+  "note": "Starting figures for 'Start from placeholders' in the pre-development budget (5 Dec 2026): what a surveyor, an arborist, a geotechnical engineer, a code consultant, a cost consultant and a lawyer typically cost to engage before a rezoning or permit application on a small non-profit housing project. No public source gives these; each is a declared placeholder, visibly marked one, until a person enters the project's own quote. Nothing here tracks a published figure that moves over time (unlike the rest of layer F), so every version is backdated to 2020-01-01 and is in force on any run date this tool is likely to see; a later, better-sourced placeholder is still added as a new dated version, never an edit in place. This file uses its own `items` key, not `rules`: ffm.predev reads it directly and it is never run as a rule against a site, so adding or dating a new version here changes no run's fingerprint.",
+  "items": [
+    {
+      "key": "surveyor",
+      "label": "Surveyor",
+      "task": "a legal and topographic survey of the lot",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 8000,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    },
+    {
+      "key": "arborist",
+      "label": "Arborist",
+      "task": "a tree survey and arborist's report",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 4500,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    },
+    {
+      "key": "geotechnical",
+      "label": "Geotechnical engineer",
+      "task": "a geotechnical (soils) report",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 15000,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    },
+    {
+      "key": "code_consultant",
+      "label": "Code consultant",
+      "task": "a building-code review of the proposal",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 12000,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    },
+    {
+      "key": "cost_consultant",
+      "label": "Cost consultant",
+      "task": "a Class D cost estimate for this building",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 18000,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    },
+    {
+      "key": "lawyer",
+      "label": "Lawyer",
+      "task": "the land tenure, corporate and financing documents",
+      "versions": [
+        {
+          "effective_from": "2020-01-01",
+          "value_cad": 10000,
+          "source": { "title": "Declared placeholder (no public source): replace with the proponent's own quote", "url": "", "placeholder": true }
+        }
+      ]
+    }
+  ]
+}

@@ -187,7 +187,9 @@ function enableExports(run) {
   const on = !!run;
   const base = run ? `api/runs/${run.run_id}` : "";
   const urls = on ? (run.downloads || { html: `${base}/memo.html?download=1`, md: `${base}/memo.md?download=1`, massing: run.massing ? `${base}/massing.json?download=1` : null }) : {};
-  const stem = run ? run.run_id.replace("/", "_") : "memo";
+  // a confidential site's downloaded file is never named with its (possibly address-derived) site id
+  const siteConfidential = run && run.ledger && run.ledger.inputs && run.ledger.inputs.site && run.ledger.inputs.site.confidential;
+  const stem = run ? (siteConfidential ? `confidential_${rev(run.run_id)}` : run.run_id.replace("/", "_")) : "memo";
   // a disabled download has no href, so it is neither clickable nor in the tab order
   const set = (sel, key, name) => {
     const a = $(sel);

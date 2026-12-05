@@ -5,7 +5,7 @@ import { cap, fmtNum, h, setStatus, STATUS_WORD, todayISO, verdictStatus } from 
 import { state, STATIC } from "./core/state.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
-import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
+import { boardDecisionWords, briefName, compareKind, confidentialBand, dateWords, funderAnswerWords, idBreak, issuedWords, memoRefs, optionName, siteHeading, takesRef } from "./memo/memo.js";
 import { amountWords, frontOf, routeStatus } from "./memo/front.js";
 import { CONTRIBUTION_WORD, outOfTotal, fundedWord, intakeNote, isOutrightLimit, layoutOpenItems, money, MONEY_STATUS, moneyNext, moneyPhrase, moneyWord, moneyWords, operatingRows, outrightWords, partsTable, unverifiedRules } from "./memo/answers.js";
 import { splitValues, withPlans } from "./memo/clauses.js";
@@ -101,6 +101,26 @@ function issuedPaper(run) {
   return `<br><span class="muted">${h(cap(issuedWords(first)))}${last !== first ? `; last ${h(issuedWords(last))}` : ""}</span>`;
 }
 
+/* The latest funder answer and the latest board decision, under the title block (5 Dec 2026, a funder's wish):
+   recorded by the manager, never invented by the tool. The screen's title block says the same words. */
+function decisionsPaper(run) {
+  const list = (run.decisions || []).slice().sort((a, b) => String(a.recorded_at).localeCompare(String(b.recorded_at)));
+  if (!list.length) return "";
+  const f = list.filter(x => x.kind === "funder").slice(-1)[0];
+  const b = list.filter(x => x.kind === "board").slice(-1)[0];
+  return `<div style="grid-column: span 2"><b>Funder / Board</b>${f ? `Funder: ${h(funderAnswerWords(f))}` : ""}${f && b ? "<br>" : ""}${b ? `Board: ${h(boardDecisionWords(b))}` : ""}</div>`;
+}
+
+/* The same, one side of the comparison table (5 Dec 2026): the latest funder answer and board decision that side's
+   own revision carries. */
+function decisionsCompareCell(side) {
+  const list = (side.decisions || []).slice().sort((a, b) => String(a.recorded_at).localeCompare(String(b.recorded_at)));
+  const f = list.filter(x => x.kind === "funder").slice(-1)[0];
+  const b = list.filter(x => x.kind === "board").slice(-1)[0];
+  if (!f && !b) return `<span class="muted">nothing recorded</span>`;
+  return `${f ? `<div class="note">Funder: ${h(funderAnswerWords(f))}</div>` : ""}${b ? `<div class="note">Board: ${h(boardDecisionWords(b))}</div>` : ""}`;
+}
+
 /* `short` (25 Nov 2026, the small-lot architect of the second panel): the front sheet, the answers, the open items, the
    money and the sources of the rules that apply; the clauses, the drawings, the ledger, the inputs and the
    reproduction notes are the full memo's. */
@@ -111,7 +131,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   const st = L.run.stamp, d = run.diff, B = d && run.compareLedger ? run.compareLedger : null;
   const kind = d ? compareKind(d) : null;
   const revA = rev(run.run_id), revB = state.compareRun ? rev(state.compareRun) : "an earlier memo";
-  const address = site.address || site.id || "";
+  const address = siteHeading(site);
   // the memo's own date (the day its ledger was written) and the day it was printed, never one for the other (20 Nov
   // 2026: "issued" was the print date, so an old memo's issue date changed every time it was printed)
   const listed = (state.runs || []).find(r => r.run_id === run.run_id) || {};
@@ -187,9 +207,10 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   // the answers table names the money's section (16 Nov 2026: declared below it, `s` threw for every run with money)
   const sn = (k => () => ++k)(d ? 3 : 2);
   const pfOk = !!(run.proforma && run.proforma.available);
+  const pdOk = !short && !!(run.predev && run.predev.available);
   const terms = wordsFor(run);
   const lay = run.layout || {};
-  const s = { money: pfOk ? sn() : null, clauses: short ? null : sn(), massing: !short && (run.massing || run.massing_note) ? sn() : null,
+  const s = { money: pfOk ? sn() : null, predev: pdOk ? sn() : null, clauses: short ? null : sn(), massing: !short && (run.massing || run.massing_note) ? sn() : null,
               areas: !short && (lay.area_schedule || lay.operability) ? sn() : null,
               words: terms.length ? sn() : null, ledger: short ? null : sn(), inputs: short ? null : sn(), sources: sn(), verify: short ? null : sn() };
   const ledgerAt = s.ledger ? `section ${s.ledger}` : "the full memo";
@@ -235,6 +256,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
           <tr><th scope="row">Funders' criteria</th><td>${fundCell(sides.left.L)}</td><td>${fundCell(sides.right.L)}</td></tr>
           ${sides.left.pf || sides.right.pf ? `<tr><th scope="row">The money</th><td>${moneyCell(sides.left.pf)}</td><td>${moneyCell(sides.right.pf)}</td></tr>` : ""}
           <tr><th scope="row">Open items</th><td>${(sides.left.L.summary.answers.unsure || []).length}</td><td>${(sides.right.L.summary.answers.unsure || []).length}</td></tr>
+          <tr><th scope="row">Funder / board</th><td>${decisionsCompareCell(sides.left)}</td><td>${decisionsCompareCell(sides.right)}</td></tr>
         </tbody></table>
         ${kind !== "rules" && sides.left.pf && sides.right.pf ? stackFigure([stackOf(sides.left.pf, sides.left.label), stackOf(sides.right.pf, sides.right.label)], { unit: "mm", H: 40, lh: 3.3, names: true, cls: "pair" }, "The two capital stacks at one scale: what each costs against what pays for it; the hatched part is the gap, not yet found; the amber line is 15% of the cost below the top.") : ""}` : "";
     const trade = sides && kind !== "rules" ? tradeOff(sides.right.L, sides.left.L) : "";
@@ -276,6 +298,16 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         return `<tr><td>${ln.rule_id ? refTag(ln.rule_id) : '<span class="muted">option</span>'}</td><td><b>${h(ln.label)}</b>${ln.placeholder ? ' <span class="st st-uncertain">placeholder</span>' : ""}</td><td class="num">${h(shown)}</td><td>${h(ln.note || "")}${ln.rule_id ? ` <span class="muted">(${h(ref(ln.rule_id))}: ${h(titleOf[ln.rule_id] || ln.rule_id)})</span>` : ""}</td></tr>`; }).join("")}
       </tbody></table>
       <p class="note">Capital cost ${h(money(run.proforma.capital.total))}, less funding ${h(money(run.proforma.funding.total))}, gives the gap ${h(money(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the capital cost)` : ""}. ${h(run.proforma.verdict.why.map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} A feasibility screen, not a lender's model: hard costs from a Class D catalogue estimate escalated by the Statistics Canada index; rents from the CMHC survey; debt at the posted five-year rate under CMHC's coverage ratio. Placeholders are marked; each rule's source is in ${ledgerAt}.</p>${srcPaper}${opTable}` : "";
+
+  // the pre-development budget, beside the money (5 Dec 2026): closing each open item against a loan ceiling, never assumed
+  const pd = run.predev;
+  const predevLines = pdOk ? `<p class="lead">${h(pd.mode === "placeholders" ? "Started from declared placeholders; the manager's own figures stand over them." : "Every figure typed by the manager; a blank line is not costed yet.")}</p>
+      <table class="money"><colgroup><col style="width:22%"><col style="width:30%"><col style="width:14%"><col></colgroup>
+      <thead><tr><th>Role</th><th>Closes what it studies</th><th>Cost</th><th>Closes this run's own open items, and its note</th></tr></thead><tbody>
+      ${pd.items.map(i => `<tr><td><b>${h(i.label)}</b>${i.placeholder ? ' <span class="st st-uncertain">placeholder</span>' : ""}</td><td>${h(i.task || "")}</td><td class="num">${i.value == null ? "not yet typed" : h(money(i.value))}</td><td>${i.closes.length ? h(i.closes.map(c => c.title).join("; ")) + " — " : ""}${h(i.note)}</td></tr>`).join("")}
+      <tr class="total"><td><b>Total</b></td><td></td><td class="num"><b>${pd.total != null ? h(money(pd.total)) : "not yet complete"}</b></td><td>${pd.total_is_partial ? "Every figure needs a number before this totals." : ""}</td></tr>
+      </tbody></table>
+      <p class="note">Pre-development loan ceiling: ${pd.ceiling.value != null ? `${h(money(pd.ceiling.value))}${pd.ceiling.source ? `, ${h(pd.ceiling.source)}` : ""}` : "not typed; never assumed"}. ${pd.against_ceiling ? `The total is ${h(pd.against_ceiling.over >= 0 ? "over" : "under")} the ceiling by ${h(money(Math.abs(pd.against_ceiling.over)))} (${h(Math.round(pd.against_ceiling.share * 100))}% of it).` : "Waiting on every figure and a typed ceiling before reading the total against it."}</p>` : "";
 
   // 4. every clause that applies, in reference order
   const applied = res.filter(r => r.status !== "not_applicable");
@@ -345,16 +377,23 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   const inputTable = (obj, skip) => `<table class="kv"><tbody>${Object.entries(obj)
     .filter(([k, x]) => !skip.includes(k) && x !== null && x !== undefined && x !== "")
     .map(([k, x]) => `<tr><th scope="row">${h(human(k))}</th><td>${h(describe(x))}</td></tr>`).join("")}</tbody></table>`;
-  const inputs = `<h3>Site · <span class="mono">${h(site.id || "")}</span></h3>${inputTable(site, ["osm", "sources", "context", "notes", "id"])}
+  const siteSkip = ["osm", "sources", "context", "notes", "id"];
+  // a confidential site: nothing that names or locates it, only the district and the lot's own size (parcel and
+  // lookup carry the real coordinates and the geocoded address; front_street/front_face and suggested can carry a
+  // street name; existing_trees_on_site's ids can echo the id an address-naming manager chose)
+  if (site.confidential) siteSkip.push("address", "existing_trees_on_site", "parcel", "lookup", "front_street", "front_face", "suggested", "assembly");
+  const inputs = `<h3>Site · <span class="mono">${site.confidential ? "confidential" : h(site.id || "")}</span></h3>${inputTable(site, siteSkip)}
     <h3>Option · <span class="mono">${h(opt.id || "")}</span></h3>${inputTable(opt, ["sources", "notes", "id"])}
-    ${site.notes ? `<p class="note"><b>Site notes.</b> ${h(site.notes)}</p>` : ""}
+    ${site.notes && !site.confidential ? `<p class="note"><b>Site notes.</b> ${h(site.notes)}</p>` : ""}
     ${opt.notes ? `<p class="note"><b>Option notes.</b> ${h(opt.notes)}</p>` : ""}`;
 
   // 8. sources, with their addresses printed for paper
   const srcList = `<ol class="sources">${sources.map((s, i) => `<li><b class="ref">S${i + 1}</b> <span>${h(s.title || s.url)}${s.section ? `<span class="muted">, ${h(s.section)}</span>` : ""}${s.cites.length ? ` <span class="muted">· cited by ${s.cites.map(ref).join(", ")}</span>` : ""}${s.url ? `<br><a class="mono url" href="${h(s.url)}">${h(s.url)}</a>` : ""}${s.verify ? `<br><span class="muted">Verify: ${h(s.verify)}</span>` : ""}</span></li>`).join("")}</ol>`;
 
-  // 9. how to reproduce it and check the fingerprint
-  const cmd = `python -m ffm run --site sites/${L.run.site_id}.json --option options/${L.run.option_id}.json --as-of ${L.run.as_of} --out outputs/${run.run_id}${state.compareRun && d ? ` --previous outputs/${state.compareRun}/ledger.json` : ""}`;
+  // 9. how to reproduce it and check the fingerprint (a confidential site names no site, option or run id)
+  const cmd = site.confidential
+    ? `python -m ffm run --site <confidential> --option <confidential> --as-of ${L.run.as_of}`
+    : `python -m ffm run --site sites/${L.run.site_id}.json --option options/${L.run.option_id}.json --as-of ${L.run.as_of} --out outputs/${run.run_id}${state.compareRun && d ? ` --previous outputs/${state.compareRun}/ledger.json` : ""}`;
   const files = Object.entries(st.rules_files || {}).map(([f, hsh]) => `<tr><td class="mono">${h(f)}</td><td class="mono">${h(hsh)}</td></tr>`).join("");
   // the versions the fingerprint is built from, in reference order
   const versions = (Array.isArray(st.rule_versions) ? st.rule_versions : [])
@@ -368,7 +407,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <tr><th scope="row">Rules hash</th><td class="mono">${h(st.rules_hash)}</td></tr>
       <tr><th scope="row">Rules as of</th><td>${h(asOf)} <span class="mono muted">(--as-of ${h(L.run.as_of)})</span></td></tr>
       <tr><th scope="row">Engine</th><td>${h(L.run.engine_version)}</td></tr>
-      <tr><th scope="row">Run folder</th><td class="mono">outputs/${h(run.run_id)}</td></tr>
+      <tr><th scope="row">Run folder</th><td class="mono">${site.confidential ? "confidential" : `outputs/${h(run.run_id)}`}</td></tr>
     </tbody></table>
     <h3>Rule files</h3><table class="files"><colgroup><col style="width:30%"><col></colgroup><thead><tr><th>File</th><th>SHA-256</th></tr></thead><tbody>${files}</tbody></table>
     ${versions ? `<h3>Rule versions in force on ${h(asOf)}</h3><table class="versions"><colgroup><col style="width:6%"><col style="width:52%"><col></colgroup><thead><tr><th>Ref</th><th>Rule</th><th>Version in force</th></tr></thead><tbody>${versions}</tbody></table>` : ""}
@@ -400,6 +439,8 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     .tb b { display: block; font-size: 6.4pt; letter-spacing: .07em; text-transform: uppercase; color: #5f6672; font-weight: 600; margin-bottom: 1pt; }
     .tb .big { font-size: 13pt; font-weight: 600; color: #1f2933; }
     .howto { font-size: 7.8pt; color: #3d4752; margin: 0 0 4pt; }
+    /* a deliberate mode, not a warning: a hairline and a faint wash in the printed link blue (5 Dec 2026) */
+    .confidential-note { font-size: 8pt; color: #1f2933; margin: 0 0 8pt; padding: 5pt 8pt; border: 0.6pt solid #1f4f8a; background: #eaf1fa; }
     /* sections */
     .sec { margin-top: 12pt; }
     h2 { font-size: 11pt; margin: 0 0 5pt; padding-top: 5pt; border-top: 1.2pt solid #1f2933; break-after: avoid; display: flex; gap: 8pt; align-items: baseline; }
@@ -542,6 +583,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <div><b>Site</b>${h(site.zoning_district || "—")} · ${h(fmtNum(site.site_area_m2 ?? "—"))} m² · ${h(site.frontage_m ?? "—")} × ${h(site.depth_m ?? "—")} m</div>
       <div><b>${d && !board ? (kind === "rules" ? "Revised from" : "Compared with") : "Run"}</b>${d && !board ? `${h(revB)}${B ? ` · ${h(briefName(optionName(B), site))}` : ""}` : h(ran || "not recorded")}<br><span class="muted">printed ${h(printed)}</span></div>
       <div><b>Fingerprint</b><span class="mono">${h(st.stamp)}</span><br><span class="muted">engine ${h(L.run.engine_version)}</span></div>
+      ${decisionsPaper(run)}
     </div>`;
   // the first page: the answers with the money drawn beside them, and the outright-against-proposed drawing where the
   // figures module gives one
@@ -594,6 +636,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     return `${head}
     <h1>${h(address)}</h1>
     <p class="sub">First Read board memo · ${h(revA)} · rules as of ${h(asOf)} · printed ${h(printed)}</p>
+    ${site.confidential ? `<p class="confidential-note"><b>Confidential address.</b> This site's address, map, street names and parcel coordinates are withheld from these pages.</p>` : ""}
     ${titleBlock}
     <section class="sec ask board-ask"><h2>The decision wanted</h2>
       <p class="decision">${decisionText ? h(decisionText) : '<span class="muted">Not stated by the development manager.</span>'}</p>
@@ -615,6 +658,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     <style>${css}</style></head><body>
     <h1>${h(address)}</h1>
     <p class="sub">First Read memo · ${h(revA)}${ran ? ` · run ${h(ran)}` : ""} · printed ${h(printed)}</p>
+    ${site.confidential ? `<p class="confidential-note"><b>Confidential address.</b> This site's address, map, street names and parcel coordinates are withheld from this memo, its PDF and the board PDF.</p>` : ""}
     ${titleBlock}
     <p class="howto"><b class="disclaimer">A feasibility screen, not legal, planning or funding advice; an independent student tool, not affiliated with, reviewed by or a position of BC Housing, the Province, CMHC or the City of Vancouver.</b> Rules are named by layer and place (A1, C4…) throughout.${s.words ? ` Section ${s.words} explains the words;` : ""} ${short ? "this is the short memo: the full memo adds the clauses, the drawings, every rule with its numbers, the inputs and how to reproduce it." : `section ${s.ledger} gives each rule's finding, numbers and source; section ${s.verify} says how to reproduce the memo.`}</p>
     ${askPaper}
@@ -622,6 +666,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     <section class="sec"><h2><span class="no">2</span> Open items and who resolves them</h2>${open}</section>
     ${compare}
     ${pfOk ? `<section class="sec"><h2><span class="no">${s.money}</span> The money, line by line</h2>${moneyLines}</section>` : ""}
+    ${pdOk ? `<section class="sec"><h2><span class="no">${s.predev}</span> Pre-development budget</h2>${predevLines}</section>` : ""}
     ${s.clauses ? `<section class="sec"><h2><span class="no">${s.clauses}</span> Clauses applied</h2><p class="note">${applied.length} of ${res.length} rules apply. Proposed is what the option puts forward; permitted or required is the clause's own limit; the ask is what stands between them.</p>${clauses}</section>` : ""}
     ${s.massing ? `<section class="sec"><h2><span class="no">${s.massing}</span> Massing</h2>${figures}</section>` : ""}
     ${s.areas ? `<section class="sec"><h2><span class="no">${s.areas}</span> Area schedule, and what an operator checks</h2>${areasPaper(run)}</section>` : ""}
@@ -643,7 +688,8 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
   if (!run) return;
   const board = mode === "board", short = mode === true;
   const html = paperDocument(run, { short, board, decision });
-  const name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_${board ? "board-memo" : `memo${short ? "-short" : ""}`}.pdf`;
+  const confidential = (run.ledger && run.ledger.inputs && run.ledger.inputs.site || {}).confidential;
+  const name = `${confidential ? "confidential" : run.run_id.replace("/", "_")}_${rev(run.run_id)}_${board ? "board-memo" : `memo${short ? "-short" : ""}`}.pdf`;
   if (!STATIC) {
     setStatus("Laying out the PDF…", "busy");
     try {

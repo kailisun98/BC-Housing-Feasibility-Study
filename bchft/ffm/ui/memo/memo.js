@@ -4,10 +4,11 @@
 import { areaScheduleHtml, operatorDesk, wireAreaSchedule, wireOperatorDesk } from "./operator.js";
 import { $, $$, cap, fmtNum, h, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
 import { state, STATIC } from "../core/state.js";
-import { optWord } from "../fields.js";
+import { districtOf, optWord } from "../fields.js";
 import { syncStaleBand } from "../files.js";
 import { byRev, isDraft, nextRev, openRun, rev, runName } from "../runs.js";
 import { answerAllowed, answerFunders, answerMoney, answerUnsure, unverifiedLine, wireMoneyFold } from "./answers.js";
+import { predevSection, wirePredev } from "./predev.js";
 import { renderClauses, UNIT_WORD, withPlans } from "./clauses.js";
 import { renderLedger, wireLedger } from "./ledger.js";
 import { compareFoldLine, compareResult, renderSideBySide, wireSideBySide } from "./side-by-side.js";
@@ -24,6 +25,22 @@ export function dateWords(iso, withTime = false) {
   if (!m) return String(iso || "");
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}${withTime && m[4] ? `, ${m[4]}:${m[5]}` : ""}`;
 }
+
+/* How a confidential site is named instead of its address (5 Dec 2026, for transition housing where the address is
+   not shared): the district and the lot's size, nothing that places it. ffm.memo.confidential_words is its twin. Pure. */
+export function confidentialWords(site) {
+  const d = districtOf(site) || "district not given";
+  const area = typeof site.site_area_m2 === "number" ? `${fmtNum(site.site_area_m2)} m²` : null;
+  return `A confidential ${d} lot${area ? `, ${area}` : ""}`;
+}
+
+/* The site as the memo, its PDF and the paper name it: the address, unless the site is confidential. Every place
+   that would otherwise print the address goes through this. Pure. */
+export const siteHeading = site => (site && site.confidential ? confidentialWords(site) : (site && (site.address || site.id)) || "");
+
+/* The band a confidential site shows on screen (5 Dec 2026, the task's own "a band on screen says the mode is
+   on"): the memo's own band, in its title block, beside the issue note and the stale band. */
+export const confidentialBand = () => `<div class="card confidential-band"><b>Confidential address.</b> This site's address, map, street names, parcel coordinates and context drawing are withheld here, in its PDF, the board PDF and the downloaded memo.</div>`;
 
 /* An option's name as a short title (20 Nov 2026: the Option cell ran six lines in 160 px; Side by side named "R1 · As
    approved"): the part before the colon, the site's own address taken off its front, a bracket kept to its first
@@ -43,6 +60,7 @@ import { refitFigures, renderFigures, wireFigures } from "../figures/cards.js";
 import { foot, renderStage } from "../route-stage.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
+import { decisionsSection, wireDecisions } from "../decisions.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
@@ -59,7 +77,7 @@ export function renderQuiet() {
   $("#memo").className = "memo";
   $("#memo").innerHTML = `
     <div class="card memo-head">
-      <h1>${h(site.address || site.id || "A site")}</h1>
+      <h1>${h(siteHeading(site) || "A site")}</h1>
       <div class="memo-meta">
         <div><b>Option</b><span>${h(opt.name || opt.id || "—")}</span></div>
         <div><b>Proponent</b><span>${h(opt.proponent || "—")}</span></div>
@@ -67,6 +85,7 @@ export function renderQuiet() {
       </div>
       <p class="quiet">Run the rules evaluates this site and option against the ${n || "dated"} rules in force on that date, ${STATIC ? "in your browser, with nothing uploaded, and keeps the memo in this tab" : "writes the memo to <code>outputs/</code>"}, and reads it here: four answers first, then the massing and the full ledger.</p>
     </div>
+    ${site.confidential ? confidentialBand() : ""}
     <div class="answers">
       ${quietCard("01 · Is it allowed", "Is it allowed?", "Outright under the district, then by rezoning under the City policy that applies.")}
       ${quietCard("02 · Does it fit the funders", "Does it fit the funders?", "The programs the option targets, tested against their published criteria.")}
@@ -92,7 +111,7 @@ export function renderNoMemo() {
   memo.innerHTML = `<div class="card memo-head no-memo">
       <h1>No memo is open</h1>
       <p class="quiet">A memo opens here from the link the development manager or the architect sends you (it ends in <code>?run=…</code>); a PDF they attach is the same memo on paper. To make one, switch to Manager in the top bar.</p>
-      ${runs.length ? `<p class="stage-memos"><span class="cont">Or open one of ${h(String((state.site && state.site.address) || "this site's").split(",")[0])}'s memos:</span> ${runs.map(r => `<button type="button" class="linkish" data-open-run="${h(r.run_id)}">${h(runName(r))}</button>`).join(`<span class="cont"> · </span>`)}</p>` : ""}
+      ${runs.length ? `<p class="stage-memos"><span class="cont">Or open one of ${h(String((state.site && siteHeading(state.site)) || "this site's").split(",")[0])}'s memos:</span> ${runs.map(r => `<button type="button" class="linkish" data-open-run="${h(r.run_id)}">${h(runName(r))}</button>`).join(`<span class="cont"> · </span>`)}</p>` : ""}
     </div>`;
   $$("[data-open-run]", memo).forEach(b => b.addEventListener("click", () => openRun(b.dataset.openRun).catch(e => toast(e.message, true))));
 }
@@ -131,7 +150,7 @@ export function renderMemo(run) {
   const fullName = String(opt.name || opt.id || "");
   const shortOpt = briefName(fullName, site);
   parts.push(`<div class="card memo-head">
-    <h1>${h(site.address || site.id)}</h1>
+    <h1>${h(siteHeading(site))}</h1>
     <div class="memo-meta">
       <div class="opt-cell${fullName.length > 90 ? " long" : ""}"><b>Option</b><span>${h(shortOpt)}${shortOpt !== fullName ? `<span class="opt-full">${h(fullName)}</span>` : ""}</span></div>
       <div><b>Proponent</b><span>${opt.proponent ? h(opt.proponent) : "<i>not named</i>"}${opt.proponent_type ? ` <span class="cont">· ${h(optWord("option", "proponent_type", opt.proponent_type))}</span>` : ""}</span></div>
@@ -140,15 +159,18 @@ export function renderMemo(run) {
       ${cmpCell}
     </div>
     ${optionFiguresHtml(site, opt, run)}
+    ${decisionsLine(run)}
     <div class="memo-actions" id="memo-actions"></div>
     <nav class="memo-index" id="memo-index" aria-label="In this memo"></nav>
     <p class="quiet memo-disclaimer head-disclaimer">${DISCLAIMER}</p>
   </div>`);
+  if (site.confidential) parts.push(confidentialBand());
   // a run handed to this reader carries the sender's note, where the reader can see it (15 Nov 2026)
   // the note addressed to this browser's name, else to the layout on screen where it named no one (26 Nov 2026)
   const me = myName().toLowerCase();
   const note = (run.issues || []).filter(i => (i.to_name ? me && String(i.to_name).trim().toLowerCase() === me : i.to === state.mode)).slice(-1)[0];
   if (note) parts.push(`<div class="card issue-note"><b>From ${note.name ? `${h(note.name)} (the ${h(note.by)})` : `the ${h(note.by)}`}, ${h(dateWords(note.issued_at, true))}:</b> ${note.note ? h(note.note) : "<i>no note</i>"}</div>`);
+  parts.push(decisionsSection(run));
 
   // 2. the four answers come first in every layout (20 Nov 2026: a manager read ~1,200 px of comparison tables before
   // answer 01, and on a phone the first answer moved from 1,236 px to 4,279 px), with the words they use and the rules
@@ -181,7 +203,7 @@ export function renderMemo(run) {
   parts.push(`<div class="memo-panels">
     ${desk ? `<section class="memo-panel" id="panel-operating" data-tab="operating">${desk}</section>` : ""}
     <section class="memo-panel" id="panel-answers" data-tab="answers">
-      <div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>
+      <div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${predevSection(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
     </section>
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
@@ -214,6 +236,8 @@ export function renderMemo(run) {
   wireLedger();
   applyModeToMemo();
   wireMoneyFold();
+  wirePredev(run);
+  wireDecisions(run);
   wireOperatorDesk();
   wireAreaSchedule(run);
   setPrintFooter(run);
@@ -288,6 +312,32 @@ function issuedLine(run) {
   if (!list.length) return "";
   const first = list[0], last = list[list.length - 1];
   return `<span class="cont issued-by">${h(cap(issuedWords(first)))}${last !== first ? `; last ${h(issuedWords(last))}` : ""}</span>`;
+}
+
+/* A funder's answer and the board's decision, against this revision (5 Dec 2026, a funder's wish): recorded by the
+   manager, never invented by the tool. decisions.js records them; the paper prints the same words. */
+const FUNDER_ANSWER_WORD = { invited: "invited to apply", declined: "declined", more_info: "asked for more information", conditions: "would consider it with conditions" };
+const BOARD_DECISION_WORD = { approved: "approved", approved_conditions: "approved with conditions", declined: "declined", deferred: "deferred" };
+
+export function funderAnswerWords(d) {
+  if (!d) return "";
+  return `${d.program || "a program"}: ${FUNDER_ANSWER_WORD[d.answer] || d.answer}${d.date ? `, ${dateWords(d.date)}` : ""}${d.officer_said ? ` — "${d.officer_said}"` : ""}${d.by ? ` (recorded by ${d.by})` : ""}`;
+}
+
+export function boardDecisionWords(d) {
+  if (!d) return "";
+  return `${BOARD_DECISION_WORD[d.decision] || d.decision}${d.conditions ? `, ${d.conditions}` : ""}${d.date ? `, ${dateWords(d.date)}` : ""}${d.by ? ` (recorded by ${d.by})` : ""}`;
+}
+
+export function latestDecision(run, kind) {
+  const list = ((run && run.decisions) || []).filter(d => d.kind === kind).slice().sort((a, b) => String(a.recorded_at).localeCompare(String(b.recorded_at)));
+  return list.length ? list[list.length - 1] : null;
+}
+
+function decisionsLine(run) {
+  const f = latestDecision(run, "funder"), b = latestDecision(run, "board");
+  if (!f && !b) return "";
+  return `<div class="cont decisions-line">${f ? `<b>Funder</b> ${h(funderAnswerWords(f))}` : ""}${b ? `<span class="board-part"><b>Board</b> ${h(boardDecisionWords(b))}</span>` : ""}</div>`;
 }
 
 /* Beside the memo's own rules date, the next run's where the top bar's differs (26 Nov 2026, Kai: opening a memo no
@@ -388,7 +438,7 @@ function setPrintFooter(run) {
   let st = $("#print-page");
   if (!st) { st = document.createElement("style"); st.id = "print-page"; document.head.appendChild(st); }
   const site = (run.ledger && run.ledger.inputs && run.ledger.inputs.site) || {};
-  const text = `First Read · ${site.address || site.id || ""} · rules as of ${dateWords(run.as_of)} · ${rev(run.run_id)}`.replace(/["\\\n]/g, " ");
+  const text = `First Read · ${siteHeading(site)} · rules as of ${dateWords(run.as_of)} · ${rev(run.run_id)}`.replace(/["\\\n]/g, " ");
   st.textContent = `@media print { @page { margin: 14mm 14mm 16mm;
     @bottom-left { content: "${text}"; font: 7.5pt "IBM Plex Mono", monospace; color: #444; }
     @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "IBM Plex Sans", sans-serif; color: #444; } } }`;

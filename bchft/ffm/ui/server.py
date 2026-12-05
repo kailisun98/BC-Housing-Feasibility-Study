@@ -46,6 +46,8 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
                                             rules/a_zoning_district.json
     GET  /api/issues?site=<id>              the issue notes on the site's runs, newest first
     POST /api/runs/<site>/<folder>/issue    body {by, to, note}: hand the run from one reader to another
+    POST /api/runs/<site>/<folder>/decision  body {kind: funder|board, ...}: record a funder's answer or the
+                                            board's decision against this revision (never invented by the tool)
     POST /api/pdf                           body {html}: the page's paper memo, printed to PDF by a headless Edge
                                             or Chrome found on this machine (FFM_BROWSER names another); 501 when
                                             there is none, and the page falls back to its print dialog
@@ -73,7 +75,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from .. import engine, layout, massing, memo, proforma, suggest
+from .. import engine, layout, massing, memo, predev, proforma, suggest
 from ..rules_loader import RULES_DIR, district_of, load_rules
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -300,13 +302,18 @@ def list_runs(site_id: str | None) -> list[dict]:
 
 
 def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str | None, d: dict | None,
-                massing_note: str | None = None, pf: dict | None = None) -> dict:
+                massing_note: str | None = None, pf: dict | None = None, pd: dict | None = None) -> dict:
     stamp = ledger["run"]["stamp"]["stamp"]
     if pf is None and (out / "proforma.json").exists():
         try:
             pf = _read(out / "proforma.json")
         except Exception:
             pf = None
+    if pd is None and (out / "predev.json").exists():
+        try:
+            pd = _read(out / "predev.json")
+        except Exception:
+            pd = None
     lay = _read(out / "layout.json") if (out / "layout.json").exists() else None
     sheets = {name: (out / f"{name}.svg").read_text(encoding="utf-8") for name in layout.SHEETS if (out / f"{name}.svg").exists()} if lay else None
     issues = []
@@ -315,9 +322,15 @@ def run_payload(out: Path, site_id: str, ledger: dict, m: dict | None, svg: str 
             issues = _read(out / "issues.json")
         except Exception:
             issues = []
+    decisions = []
+    if (out / "decisions.json").exists():
+        try:
+            decisions = _read(out / "decisions.json")
+        except Exception:
+            decisions = []
     return {"run_id": f"{site_id}/{out.name}", "folder": out.name, "folder_abs": str(out),
             "as_of": ledger["run"]["as_of"], "stamp": stamp, "ledger": ledger, "massing": m, "svg": svg, "diff": d, "proforma": pf,
-            "layout": lay, "sheets": sheets, "issues": issues, "made_by": _made_by(out),
+            "predev": pd, "layout": lay, "sheets": sheets, "issues": issues, "decisions": decisions, "made_by": _made_by(out),
             "massing_note": massing_note, "revit": revit_summary(out, stamp),
             "files": {"massing_json": str(out / "massing.json") if m else None, "ledger_json": str(out / "ledger.json"),
                       "script": str(ROOT / "revit" / "ffm_massing_pyrevit.py")}}
@@ -380,13 +393,15 @@ def do_run(body: Any) -> dict:
     # command line's does
     pfm = proforma.build(site, option, ledger, m, lay)
     (out / "proforma.json").write_text(json.dumps(pfm, indent=2, ensure_ascii=False), encoding="utf-8")
-    memo.write(ledger, out, m, d, svg, proforma=pfm, layout=lay, massing_error=massing_note if m is None else None)
+    pdv = predev.build(ledger, option)
+    (out / "predev.json").write_text(json.dumps(pdv, indent=2, ensure_ascii=False), encoding="utf-8")
+    memo.write(ledger, out, m, d, svg, proforma=pfm, layout=lay, massing_error=massing_note if m is None else None, predev=pdv)
     # who made it, as the page's own name for its person says (26 Nov 2026): a name kept in one browser, not a login,
     # so a run list can say whose draft is whose
     made_by = str(body.get("made_by") or "").strip()[:80]
     if made_by:
         (out / "made.json").write_text(json.dumps({"made_by": made_by}, ensure_ascii=False), encoding="utf-8")
-    return run_payload(out, site_id, ledger, m, svg, d, massing_note, pfm)
+    return run_payload(out, site_id, ledger, m, svg, d, massing_note, pfm, pdv)
 
 
 def _made_by(folder: Path) -> str | None:
@@ -628,6 +643,52 @@ def add_issue(site_id: str, folder: str, body: Any) -> dict:
     return {**item, "run_id": f"{site_id}/{folder}", "folder": folder}
 
 
+# ------------------------------------------- a funder's answer and the board's decision, against a revision (5 Dec 2026)
+
+FUNDER_ANSWERS = ("invited", "declined", "more_info", "conditions")
+BOARD_DECISIONS = ("approved", "approved_conditions", "declined", "deferred")
+
+
+def add_decision(site_id: str, folder: str, body: Any) -> dict:
+    """Record a funder's answer or the board's decision against this revision: only what the manager was told or
+    what the board decided, never a figure, a score or a likelihood the tool worked out itself."""
+    out = _run_folder(site_id, folder)
+    if not isinstance(body, dict):
+        raise ApiError(400, "Send {kind: funder|board, ...}.")
+    kind = body.get("kind")
+    if kind not in ("funder", "board"):
+        raise ApiError(400, "kind must be funder or board.")
+    item = {"id": datetime.now().strftime("%Y%m%dT%H%M%S%f"), "recorded_at": datetime.now().isoformat(timespec="seconds"),
+            "kind": kind, "by": str(body.get("by") or "").strip()[:80], "date": str(body.get("date") or "")[:10]}
+    if kind == "funder":
+        program = str(body.get("program") or "").strip()[:160]
+        answer = body.get("answer")
+        if not program:
+            raise ApiError(400, "Name the program the funder answered on.")
+        if answer not in FUNDER_ANSWERS:
+            raise ApiError(400, f"answer must be one of {', '.join(FUNDER_ANSWERS)}.")
+        item.update({"program": program, "answer": answer, "officer_said": str(body.get("officer_said") or "")[:600]})
+    else:
+        decision = body.get("decision")
+        if decision not in BOARD_DECISIONS:
+            raise ApiError(400, f"decision must be one of {', '.join(BOARD_DECISIONS)}.")
+        item.update({"decision": decision, "conditions": str(body.get("conditions") or "")[:600]})
+    f = out / "decisions.json"
+    items = _read(f) if f.exists() else []
+    items.append(item)
+    f.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    # the memo prints the same words (its title block and its own section): rewrite it now, as a Revit result does
+    try:
+        ledger = _read(out / "ledger.json")
+        m = _read(out / "massing.json") if (out / "massing.json").exists() else None
+        svg = (out / "massing.svg").read_text(encoding="utf-8") if (out / "massing.svg").exists() else None
+        d = _read(out / "diff.json") if (out / "diff.json").exists() else None
+        memo.write(ledger, out, m, d, svg, decisions=items)
+    except Exception:
+        pass
+    return {**item, "run_id": f"{site_id}/{folder}", "folder": folder}
+
+
 # ---------------------------------------------------------------- PDF
 
 def find_browser() -> str | None:
@@ -819,6 +880,9 @@ class Handler(BaseHTTPRequestHandler):
             mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/issue$", path)
             if mm:
                 return self._json(add_issue(mm.group(1), mm.group(2), body), 201)
+            mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/decision$", path)
+            if mm:
+                return self._json(add_decision(mm.group(1), mm.group(2), body), 201)
             if path == "/api/options":
                 return self._json(save_new(OPTIONS_DIR, body, "option"), 201)
             if path == "/api/sites":

@@ -1244,7 +1244,8 @@ function wireEditor(box, ctx) {
   });
   $("#ed-apply", box).addEventListener("click", applyEditor);
   $("#ed-dxf", box).addEventListener("click", () => {
-    const name = `${(state.site && state.site.id) || "site"}-${(state.option && state.option.id) || "option"}-plans.dxf`;
+    const confidential = state.site && state.site.confidential;
+    const name = confidential ? "confidential-plans.dxf" : `${(state.site && state.site.id) || "site"}-${(state.option && state.option.id) || "option"}-plans.dxf`;
     const blob = new Blob([dxfOf(L, editor.zones)], { type: "application/dxf" }), a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);

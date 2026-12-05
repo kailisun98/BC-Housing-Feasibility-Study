@@ -506,6 +506,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     return {
         "units": "m", "origin": "front-left lot corner; x along frontage, y into the lot, z up",
         "site_id": site.get("id"), "option_id": option.get("id"), "as_of": ledger["run"]["as_of"], "stamp": ledger["run"]["stamp"]["stamp"],
+        # a confidential site's id never prints on the drawing (5 Dec 2026); massing.json keeps it, for the file itself
+        "confidential": bool(site.get("confidential")),
         "lot": lot, "envelope": env, "masses": masses, "policy_benchmark": bench, "trees": tree_note, "warnings": warnings,
         # the district's outright height, beside the masses (the outright mass is drawn at its whole storeys, often under
         # it); FIG 02 names both. Kept off the mass record so the committed massing.json files still compare.
@@ -574,7 +576,7 @@ def svg(m: dict[str, Any]) -> str:
     C = DRAWING_COLOURS
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height:.0f}" viewBox="0 0 {width:.0f} {height:.0f}" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="{C["ink"]}">',
            f'<rect width="100%" height="100%" fill="{C["paper"]}"/>',
-           f'<text x="{ox}" y="{pad - 4}" font-size="14" font-weight="600">Plan · {m["site_id"]} · {"the lot polygon, " + format(bw, ".1f") + " × " + format(bd, ".1f") + " m across" if m["lot"].get("bbox") else str(m["lot"]["frontage_m"]) + " × " + str(m["lot"]["depth_m"]) + " m"}, {m["lot"]["area_m2"]:,.0f} m² recorded</text>',
+           f'<text x="{ox}" y="{pad - 4}" font-size="14" font-weight="600">Plan · {"a confidential site" if m.get("confidential") else m["site_id"]} · {"the lot polygon, " + format(bw, ".1f") + " × " + format(bd, ".1f") + " m across" if m["lot"].get("bbox") else str(m["lot"]["frontage_m"]) + " × " + str(m["lot"]["depth_m"]) + " m"}, {m["lot"]["area_m2"]:,.0f} m² recorded</text>',
            P(m["lot"]["polygon"], C["lot"], C["ink"]),
            P(m["envelope"]["polygon"], "none", C["envelope"], dash="6 4")]
     if "outright" in masses:

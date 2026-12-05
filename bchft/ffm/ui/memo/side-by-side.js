@@ -9,7 +9,7 @@
 import { $, cap, fmtNum, h, pill, verdictStatus } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
-import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
+import { boardDecisionWords, briefName, compareKind, dateWords, funderAnswerWords, idBreak, optionName } from "./memo.js";
 import { fundedWord, intakeNote, layoutOpenItems, MONEY_STATUS, moneyPhrase, moneyWord } from "./answers.js";
 import { splitValues } from "./clauses.js";
 import { millionsOf, stackFigure, stackOf } from "./stack.js";
@@ -35,8 +35,8 @@ export function sidesOf(run) {
   const A = run.ledger, B = run.compareLedger;
   if (!A || !B) return null;
   const site = (A.inputs && A.inputs.site) || {};
-  const me = { slot: "open", isThis: true, L: A, rev: rev(run.run_id), pf: run.proforma && run.proforma.available ? run.proforma : null, lay: run.layout || null, m: run.massing || null };
-  const other = { slot: "compare", isThis: false, L: B, rev: rev(state.compareRun), pf: run.compareProforma && run.compareProforma.available ? run.compareProforma : null, lay: run.compareLayout || null, m: run.compareMassing || null };
+  const me = { slot: "open", isThis: true, L: A, rev: rev(run.run_id), pf: run.proforma && run.proforma.available ? run.proforma : null, lay: run.layout || null, m: run.massing || null, decisions: run.decisions || [] };
+  const other = { slot: "compare", isThis: false, L: B, rev: rev(state.compareRun), pf: run.compareProforma && run.compareProforma.available ? run.compareProforma : null, lay: run.compareLayout || null, m: run.compareMassing || null, decisions: run.compareDecisions || [] };
   for (const s of [me, other]) { s.name = briefName(optionName(s.L), site); s.label = `${s.rev} · ${s.name}`; s.opt = (s.L.inputs && s.L.inputs.option) || {}; }
   const [left, right] = revNo(other.rev) < revNo(me.rev) ? [other, me] : [me, other];
   return { left, right, me, other, site };
@@ -202,6 +202,10 @@ export function renderSideBySide(run) {
   // the open items as answer 3 counts them: the rules' and the drawings' (answers.layoutOpenItems), so the two agree
   const openOf = s => [...(ans(s.L).unsure || []), ...layoutOpenItems({ layout: s.lay })];
   const openCell = s => { const u = openOf(s); return u.length ? vword(u.some(x => x.status === "fail") ? "fail" : "uncertain", `${u.length} open item${u.length === 1 ? "" : "s"}`) : vword("pass", "Nothing open"); };
+  // the funder's answer and the board's decision, carried into the comparison (5 Dec 2026): the latest of each kind,
+  // never invented by the tool
+  const latestOf = (s, kind) => { const l = (s.decisions || []).filter(x => x.kind === kind).sort((a, b) => String(a.recorded_at).localeCompare(String(b.recorded_at))); return l.length ? l[l.length - 1] : null; };
+  const decisionCell = s => { const f = latestOf(s, "funder"), b = latestOf(s, "board"); return f || b ? `${f ? `<div class="cont side-cellnote">Funder: ${h(funderAnswerWords(f))}</div>` : ""}${b ? `<div class="cont side-cellnote">Board: ${h(boardDecisionWords(b))}</div>` : ""}` : `<span class="cont">nothing recorded</span>`; };
   const head = [
     // the three verdicts where the runs carry them, so the Director's discretion is never read as outright (25 Nov 2026)
     ["Allowed outright", verdictCell(outrightOf(ans(left.L).allowed)), verdictCell(outrightOf(ans(right.L).allowed))],
@@ -211,6 +215,7 @@ export function renderSideBySide(run) {
     ["Funders' criteria", fundCell(left.L), fundCell(right.L)],
     ...(left.pf || right.pf ? [["The money", moneyCell(left.pf), moneyCell(right.pf)]] : []),
     ["Open items", openCell(left), openCell(right)],
+    ["Funder / board", decisionCell(left), decisionCell(right)],
   ];
   // the building and the money, side by side: what a board decides between (15 Nov 2026, from an architect's test);
   // numbers right-aligned under right-aligned headers, the change read right less left

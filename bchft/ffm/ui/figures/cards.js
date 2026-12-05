@@ -276,7 +276,7 @@ function planCaption(m, ctx) {
     const around = [ctx.street.name + " in front"];
     if (ctx.lane) around.push("a lane behind");
     for (const x of ctx.cross) around.push(`${x.name} to the ${x.side}`);
-    context = `Context schematic: ${h(around.join(", "))}.${state.mode === "architect" ? ` <code>python -m ffm context --site sites/${h(m.site_id)}.json</code> draws it from OpenStreetMap.` : ""}`;
+    context = `Context schematic: ${h(around.join(", "))}.${state.mode === "architect" && !m.confidential ? ` <code>python -m ffm context --site sites/${h(m.site_id)}.json</code> draws it from OpenStreetMap.` : ""}`;
   }
   const kept = ctx.trees.filter(t => t.retained).length, gone = ctx.trees.length - kept, tr = m.trees;
   const trees = ctx.trees.length || tr

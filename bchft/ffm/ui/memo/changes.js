@@ -79,6 +79,7 @@ export async function attachCause(run) {
     run.compareProforma = prev.proforma || null;   // its money, its drawings and its fit, for the same card (15 Nov 2026)
     run.compareLayout = prev.layout || null;
     run.compareMassing = prev.massing || null;
+    run.compareDecisions = prev.decisions || [];   // its own funder answer and board decision (5 Dec 2026)
     const a = (prev.ledger && prev.ledger.inputs) || {}, b = (run.ledger && run.ledger.inputs) || {};
     const changed = [stable(a.site) !== stable(b.site) && "the site's inputs", stable(a.option) !== stable(b.option) && "the option's inputs"].filter(Boolean);
     const date = d.previous_as_of !== d.current_as_of ? `the rules date (${dateWords(d.previous_as_of)} → ${dateWords(d.current_as_of)})` : null;

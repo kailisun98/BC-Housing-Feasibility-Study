@@ -187,6 +187,11 @@ function controlFor(f, obj, onChange, id) {
   }
   const el = document.createElement("div");
   el.className = "sch-ctl";
+  if (f.type === "bool") {
+    el.innerHTML = `<input id="${id}" type="checkbox"${value === true ? " checked" : ""}>`;
+    $("input", el).addEventListener("change", e => { setPath(obj, f.key, e.target.checked); onChange(f.key); });
+    return el;
+  }
   if (f.type === "select") {
     // a value the file carries that the list does not offer is kept and shown, not dropped to the first choice
     let options = f.options;

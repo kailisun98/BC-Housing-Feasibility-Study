@@ -39,6 +39,8 @@ const FIELDS = [
     info: "Names the file (sites/<id>.json or options/<id>.json) and the outputs folder. Letters, digits and hyphens." },
   { on: "site", key: "address", group: "Identity", label: "Address", type: "text", need: "", ref: "title",
     info: "Printed as the memo's title; python -m ffm context geocodes it to draw the surroundings." },
+  { on: "site", key: "confidential", group: "Identity", label: "Confidential address", type: "bool", need: "", ref: "note",
+    info: "For transition housing where the address is not shared, such as for women and children leaving violence. On, the memo, its PDF, the board PDF and memo.md/memo.html name none of the address, the map, street names, the parcel's coordinates or the context drawing; the district and the lot's size stand in. A band on the memo says the mode is on. Choose a site id that does not spell out the address either." },
   { on: "site", key: "municipality", group: "Identity", label: "Municipality", type: "text", need: "", ref: "note",
     info: "A note: the rule stack is written for the City of Vancouver." },
   { on: "site", key: "zoning_district", group: "Identity", label: "Zoning district", type: "text", need: "run",

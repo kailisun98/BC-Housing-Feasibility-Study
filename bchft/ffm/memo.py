@@ -43,6 +43,20 @@ def _src(r: dict) -> str:
     return f"[{label}]({u})" if u else label
 
 
+def confidential_words(site: dict) -> str:
+    """How a confidential site is named instead of its address (5 Dec 2026, for transition housing where the
+    address is not shared): the district and the lot's size, nothing that places it. Pure."""
+    d = district_of(site) or "district not given"
+    area = site.get("site_area_m2")
+    return f"A confidential {d} lot, {area:,.0f} m²" if isinstance(area, (int, float)) else f"A confidential {d} lot"
+
+
+def site_heading(site: dict) -> str:
+    """The site as the memo names it: the address, unless the site is confidential, when it is the district and
+    the lot's size instead. Every place the memo would otherwise print the address goes through this. Pure."""
+    return confidential_words(site) if site.get("confidential") else str(site.get("address") or site.get("id") or "")
+
+
 def _n(x: Any, unit: str = "") -> str:
     """A figure with a thousands separator, or 'not given' where the input left it blank."""
     if x is None or x == "":
@@ -241,9 +255,58 @@ def front_markdown(fs: dict) -> list[str]:
     return L
 
 
+# ------------------------------------------- a funder's answer and the board's decision, against a revision (5 Dec 2026)
+
+FUNDER_ANSWER_WORD = {"invited": "invited to apply", "declined": "declined", "more_info": "asked for more information", "conditions": "would consider it with conditions"}
+BOARD_DECISION_WORD = {"approved": "approved", "approved_conditions": "approved with conditions", "declined": "declined", "deferred": "deferred"}
+
+
+def latest_decision(decisions: list[dict] | None, kind: str) -> dict | None:
+    """The most recently recorded answer or decision of this kind, or none: never invented by the tool."""
+    items = [d for d in (decisions or []) if d.get("kind") == kind]
+    return max(items, key=lambda d: d.get("recorded_at") or "") if items else None
+
+
+def funder_answer_words(d: dict) -> str:
+    return (f"{d.get('program', 'a program')}: {FUNDER_ANSWER_WORD.get(d.get('answer'), d.get('answer'))}"
+            + (f", {d['date']}" if d.get("date") else "") + (f" — “{d['officer_said']}”" if d.get("officer_said") else "")
+            + (f" (recorded by {d['by']})" if d.get("by") else ""))
+
+
+def board_decision_words(d: dict) -> str:
+    return (f"{BOARD_DECISION_WORD.get(d.get('decision'), d.get('decision'))}"
+            + (f", {d['conditions']}" if d.get("conditions") else "") + (f", {d['date']}" if d.get("date") else "")
+            + (f" (recorded by {d['by']})" if d.get("by") else ""))
+
+
+def decisions_words(decisions: list[dict] | None) -> list[str]:
+    """The title block's one line each for the latest funder answer and the latest board decision, where there is one."""
+    L: list[str] = []
+    f = latest_decision(decisions, "funder")
+    if f:
+        L.append(f"**Funder:** {funder_answer_words(f)}  ")
+    b = latest_decision(decisions, "board")
+    if b:
+        L.append(f"**Board:** {board_decision_words(b)}  ")
+    return L
+
+
+def decisions_markdown(decisions: list[dict] | None) -> list[str]:
+    """Every funder answer and board decision recorded against this revision, oldest first: only what the manager
+    was told or what the board decided, never a figure, a score or a likelihood the tool worked out itself."""
+    items = decisions or []
+    if not items:
+        return []
+    L = ["## Funder answers and the board's decision", ""]
+    for d in sorted(items, key=lambda d: d.get("recorded_at") or ""):
+        L.append(f"- **{'Funder' if d.get('kind') == 'funder' else 'Board'}:** " + (funder_answer_words(d) if d.get("kind") == "funder" else board_decision_words(d)))
+    L.append("")
+    return L
+
+
 def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None, title: str | None = None,
              revit: dict | None = None, proforma: dict | None = None, layout: dict | None = None, massing_error: str | None = None,
-             short: bool = False) -> str:
+             short: bool = False, predev: dict | None = None, decisions: list[dict] | None = None) -> str:
     """The memo. `short` (25 Nov 2026, the second panel's small-lot architect) keeps the front sheet, the answers, the
     money's summary and the sources the rules that apply cite, and leaves the massing, the layout, the full ledger and
     the stamp's file hashes to the full memo."""
@@ -251,13 +314,16 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
     site, opt = ledger["inputs"]["site"], ledger["inputs"]["option"]
     ans = summ["answers"]
     L: list[str] = []
-    L.append(f"# First Read memo: {site.get('address', site.get('id'))}")
+    L.append(f"# First Read memo: {site_heading(site)}")
     L.append("")
     # the address as the person typed it, where the City lists the lot under another (23 Nov 2026: a board would not
-    # recognise "438 Gore Ave" as 320 East Hastings Street)
+    # recognise "438 Gore Ave" as 320 East Hastings Street); a confidential site names neither (5 Dec 2026)
     typed = str((site.get("lookup") or {}).get("typed") or "").strip()
-    if typed and (site.get("lookup") or {}).get("civic_mismatch"):
+    if typed and (site.get("lookup") or {}).get("civic_mismatch") and not site.get("confidential"):
         L.append(f"*Looked up as \"{typed}\"; the City lists the lot as {site.get('address')}.*  ")
+    if site.get("confidential"):
+        L.append("> **Confidential address.** This site's address, map, street names, parcel coordinates and context drawing are withheld from this memo, its PDF and the board PDF.")
+        L.append("")
     if opt.get("as_built") is True:
         L.append("> **A calibration run against a completed project.** The figures are the project's as built or approved; a fail or a \"not assessed\" below shows a limit of the rules in this tool, not of the building.")
         L.append("")
@@ -272,6 +338,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append(f"**Operating figures:** signed by {signed['by']}" + (f" of {signed['org']}" if signed.get("org") else "") + (f", {signed['on']}" if signed.get("on") else "") + "  ")
     elif opt.get("operations") or opt.get("operator"):
         L.append("**Operating figures:** not yet signed by an operator  ")
+    L.extend(decisions_words(decisions))
     L.append(f"**Rules as of:** {run['as_of']} · **version stamp:** `{run['stamp']['stamp']}` · engine {run['engine_version']}  ")
     L.append("")
     L.append("> Deterministic output of the rule stack listed under *Sources*. Same inputs and rule set give the same memo. "
@@ -284,6 +351,8 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
     L.append("")
     # the front sheet, shaped as an ask (25 Nov 2026)
     L.extend(front_markdown(front_sheet(ledger, proforma, layout)))
+    # every funder answer and the board's decision, recorded against this revision (5 Dec 2026)
+    L.extend(decisions_markdown(decisions))
     if short:
         L.append("*The short memo: the full memo (memo.md) adds the massing, the layout, every rule in force and the version stamp's files.*")
         L.append("")
@@ -370,6 +439,11 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
     if proforma:
         from . import proforma as _pf
         L.extend(_pf.markdown(proforma, short=short))
+
+    # ---------------- the pre-development budget, beside the money answer (5 Dec 2026)
+    if predev and predev.get("available"):
+        from . import predev as _pd
+        L.extend(_pd.markdown(predev))
 
     # ---------------- massing
     if massing and not short:
@@ -492,11 +566,14 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
 
     # ---------------- inputs and sources
     L.append("## Inputs")
-    L.append(f"- Site `{site.get('id')}`: {site.get('zoning_district') or 'district not given'}, {_n(site.get('site_area_m2'), ' m²')}, {_n(site.get('frontage_m'))} × {_n(site.get('depth_m'))} m; owner: {site.get('owner') or '—'}.")
+    # the site's own id and notes are withheld with the address (5 Dec 2026): either can be the address itself, or
+    # name the street in words (a corner, a neighbour)
+    site_label = "confidential" if site.get("confidential") else (site.get("id") or "—")
+    L.append(f"- Site `{site_label}`: {site.get('zoning_district') or 'district not given'}, {_n(site.get('site_area_m2'), ' m²')}, {_n(site.get('frontage_m'))} × {_n(site.get('depth_m'))} m; owner: {site.get('owner') or '—'}.")
     u = opt.get("units") or {}
     units_txt = ", ".join("{0} {1}".format(k.replace("_", " "), "not given" if v is None else v) for k, v in u.items()) or "not given"
     L.append(f"- Option `{opt.get('id')}`: {_n(opt.get('storeys'))} storeys, {_n(opt.get('height_m'))} m, {_n(opt.get('gfa_m2'), ' m²')} GFA; units {units_txt}; tenure {str(opt.get('tenure') or 'not given').replace('_', ' ')}.")
-    if site.get("notes"):
+    if site.get("notes") and not site.get("confidential"):
         L.append(f"- Site notes: {site['notes']}")
     if opt.get("notes"):
         L.append(f"- Option notes: {opt['notes']}")
@@ -662,7 +739,8 @@ def load_revit_result(out_dir: Path, stamp: str) -> dict | None:
 
 
 def write(ledger: dict, out_dir: Path, massing: dict | None = None, diff: dict | None = None, svg_text: str | None = None,
-          revit: dict | None = None, proforma: dict | None = None, layout: dict | None = None, massing_error: str | None = None) -> tuple[Path, Path]:
+          revit: dict | None = None, proforma: dict | None = None, layout: dict | None = None, massing_error: str | None = None,
+          predev: dict | None = None, decisions: list[dict] | None = None) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     if revit is None:
         revit = load_revit_result(out_dir, ledger["run"]["stamp"]["stamp"])
@@ -676,18 +754,28 @@ def write(ledger: dict, out_dir: Path, massing: dict | None = None, diff: dict |
             layout = json.loads((out_dir / "layout.json").read_text(encoding="utf-8"))
         except Exception:
             layout = None
+    if predev is None and (out_dir / "predev.json").exists():
+        try:
+            predev = json.loads((out_dir / "predev.json").read_text(encoding="utf-8"))
+        except Exception:
+            predev = None
+    if decisions is None and (out_dir / "decisions.json").exists():
+        try:
+            decisions = json.loads((out_dir / "decisions.json").read_text(encoding="utf-8"))
+        except Exception:
+            decisions = None
     # the sheets beside the ledger go inline, so the HTML memo stands alone
     svgs = {}
     for name in ("stacking", "plans", "elevations", "axon", "site-plan"):
         p = out_dir / f"{name}.svg"
         if p.exists():
             svgs[p.name] = p.read_text(encoding="utf-8")
-    md = markdown(ledger, massing, diff, revit=revit, proforma=proforma, layout=layout, massing_error=massing_error)
+    md = markdown(ledger, massing, diff, revit=revit, proforma=proforma, layout=layout, massing_error=massing_error, predev=predev, decisions=decisions)
     pm = out_dir / "memo.md"
     ph = out_dir / "memo.html"
     pm.write_text(md, encoding="utf-8")
     # the short memo beside it, for every run: a board reads the ask and the answers (25 Nov 2026)
     (out_dir / "memo-short.md").write_text(markdown(ledger, massing, diff, revit=revit, proforma=proforma, layout=layout,
-                                                    massing_error=massing_error, short=True), encoding="utf-8")
+                                                    massing_error=massing_error, short=True, predev=predev, decisions=decisions), encoding="utf-8")
     ph.write_text(html_page(md, svg_text, svgs), encoding="utf-8")
     return pm, ph

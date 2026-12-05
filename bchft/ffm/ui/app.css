@@ -474,6 +474,9 @@ html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head
 .save-inline .field { flex: 1 1 180px; margin: 0; }
 .save-inline .help { flex-basis: 100%; }
 .stale-band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 11%, var(--panel)); font-size: 13px; }
+/* a deliberate mode, not a warning, so signal blue rather than amber: a hairline and a faint wash, the same shape
+   as .stale-band (5 Dec 2026, confidential-address mode for transition housing) */
+.confidential-band { padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--blue) 45%, var(--line)); background: color-mix(in srgb, var(--blue) 9%, var(--panel)); font-size: 13px; }
 .stage-head .resume { margin-bottom: 8px; }
 /* the pickers and the view switch wait until there is a run to open or compare */
 [data-mode="manager"] .memo-pane.no-run .memo-tools { display: none; }
@@ -528,7 +531,7 @@ details.sg-group[open] > summary.sg-head::before { content: "▾ "; }
 .op-table tr.op-result td, .op-table tr.op-result th { border-top: 1px solid var(--line-strong, var(--line)); }
 .ops-confirm label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .pf-lines code { font: 11px var(--mono); overflow-wrap: anywhere; }
-.pf-lines .ph-tag, .prop-row .conf { font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--s-uncertain-text); white-space: nowrap; }
+.pf-lines .ph-tag, .predev-table .ph-tag, .prop-row .conf { font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--s-uncertain-text); white-space: nowrap; }
 .pf-lines p.cont { color: var(--muted); font-size: 11.5px; margin: 8px 0 0; max-width: 70ch; }
 .money-next { max-width: 70ch; }
 /* the architect's money (17 Nov 2026): the verdict, then the pro-forma behind one line that carries its three figures;
@@ -1889,6 +1892,31 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .brief-table td { vertical-align: middle; padding: 3px 6px; }
 @media (pointer: coarse) { .brief-table input, .brief-table select { min-height: 44px; } }
 .operator-desk h2 .cont { display: block; font-size: 13px; margin-top: 2px; }
+
+/* The pre-development budget, beside the money answer (5 Dec 2026) */
+.predev-budget h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+.predev-budget h2 .cont { display: block; font-size: 13px; margin-top: 2px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.predev-table th.num, .predev-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.predev-table input[type="number"] { width: 9em; text-align: right; }
+.predev-table tfoot td, .predev-table tfoot th { border-top: 1px solid var(--ink); border-bottom: 0; }
+.predev-ceiling { margin-top: 10px; }
+.predev-ceiling input[type="number"] { width: 9em; }
+.predev-ceiling input[type="text"] { width: 100%; min-width: 160px; margin-top: 2px; }
+@media (pointer: coarse) { .predev-table input, .predev-ceiling input { min-height: 44px; } }
+
+/* The funder's answer and the board's decision, against a revision (5 Dec 2026) */
+.decisions-line { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; }
+.decisions-line b { font-weight: 600; color: var(--ink); margin-right: 4px; }
+.decisions-card h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+.decisions-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.decisions-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.decisions-list li:last-child { border-bottom: 0; }
+.decision-kind { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.decision-kind button.is-active { background: var(--accent, var(--ink)); color: var(--panel); border-color: transparent; }
+.decision-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
+.decision-fields textarea { min-height: 54px; }
+.decision-form .form-actions { margin-top: 4px; }
+@media (pointer: coarse) { .decision-fields input, .decision-fields select, .decision-fields textarea { min-height: 40px; } }
 
 /* The front sheet, shaped as an ask; answer 1's three verdicts; where the money comes from; the sources at 03 (25 Nov 2026) */
 .memo-ask h2 { font: 600 12px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }

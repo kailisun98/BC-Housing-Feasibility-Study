@@ -185,7 +185,8 @@ export function wireAreaSchedule(run) {
     const blob = new Blob([areaScheduleCsv(s)], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${String(run.run_id || "run").replace(/\//g, "-")}-area-schedule.csv`;
+    const confidential = run.ledger && run.ledger.inputs && run.ledger.inputs.site && run.ledger.inputs.site.confidential;
+    a.download = `${confidential ? "confidential" : String(run.run_id || "run").replace(/\//g, "-")}-area-schedule.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });

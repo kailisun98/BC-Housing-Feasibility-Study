@@ -24,7 +24,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from . import engine, layout, massing, memo, proforma
+from . import engine, layout, massing, memo, predev, proforma
 from .rules_loader import RULES_DIR, load_rules, stamp
 
 
@@ -66,7 +66,10 @@ def cmd_run(a: argparse.Namespace) -> int:
     pf = proforma.build(site, option, ledger, m, lay)        # the money counts the homes the first plans place
     (out / "proforma.json").write_text(json.dumps(pf, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    pm, ph = memo.write(ledger, out, m, d, svg_text, proforma=pf, layout=lay, massing_error=massing_error)
+    pd = predev.build(ledger, option)                        # the pre-development budget, beside the money
+    (out / "predev.json").write_text(json.dumps(pd, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    pm, ph = memo.write(ledger, out, m, d, svg_text, proforma=pf, layout=lay, massing_error=massing_error, predev=pd)
 
     s = ledger["summary"]
     print(f"as of {ledger['run']['as_of']} · stamp {ledger['run']['stamp']['stamp']}")
@@ -81,7 +84,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         print(f"NOTE: the first layout places {lay['units_placed']} of {lay['units_total']} homes; the funders' checks and the money count all {lay['units_total']} (answer 3 lists it)")
     if lay:
         print(f"layout: {lay['units_placed']} of {lay['units_total']} units on {len(lay['floors'])} floors; " + ", ".join(f"{c['block'].replace('_', ' ')} {c['status']}" for c in lay["adjacencies"] if c["status"] != "info"))
-    print(f"wrote {out / 'ledger.json'}, {pm.name}, {ph.name}, proforma.json" + (", massing.json, massing.svg" if m else "") + (", layout.json and five sheets" if lay else "") + (", diff.json" if d else ""))
+    print(f"wrote {out / 'ledger.json'}, {pm.name}, {ph.name}, proforma.json, predev.json" + (", massing.json, massing.svg" if m else "") + (", layout.json and five sheets" if lay else "") + (", diff.json" if d else ""))
     return 0
 
 

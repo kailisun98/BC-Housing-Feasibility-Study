@@ -191,6 +191,15 @@ export const HALF = { street: tok("--c-half-road", "#e9e9e6"), parcel: tok("--c-
 
 export function siteContext(site, m) {
   const W = m.lot.frontage_m, D = m.lot.depth_m;
+  // Confidential address (5 Dec 2026): no street, lane, neighbour or OSM context is drawn, so no street name, parcel
+  // coordinate or context shape ever reaches a figure; only the lot's own box, at its own size.
+  if (site && site.confidential) {
+    // a generic street, as a site with no context on file already draws: the building's own drawing still needs a
+    // ground line, but it names no street and draws no neighbour, tree or OSM shape
+    return { W, D, street: { name: "street", width: 20 }, lane: null, cross: [], neighbours: [], streetTrees: [],
+             trees: [], schematic: true, ground: [], labels: [], buildings: [], osmTrees: [], roads: [],
+             xmin: 0, xmax: W, ymin: -20, ymax: D, osm: null };
+  }
   const c = (site && site.context) || {};
   const street = { name: (c.street && c.street.name) || (site && site.street_trees && site.street_trees.street) || "street", width: (c.street && c.street.width_m) || 20 };
   const lane = c.lane === false || c.lane === null ? null : { width: (c.lane && c.lane.width_m) || 6 };

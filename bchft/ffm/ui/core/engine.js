@@ -50,7 +50,7 @@ const ENGINE_SHIM = `
 import json, sys
 from datetime import date
 sys.path.insert(0, ".")
-from ffm import engine, layout, massing, memo, proforma
+from ffm import engine, layout, massing, memo, predev, proforma
 
 def ffm_run(site_json, option_json, as_of, previous_json):
     site, option = json.loads(site_json), json.loads(option_json)
@@ -69,8 +69,9 @@ def ffm_run(site_json, option_json, as_of, previous_json):
             note = (note + " " if note else "") + "Layout skipped: " + str(e)
     d = engine.diff(json.loads(previous_json), L) if previous_json else None
     pf = proforma.build(site, option, L, m, lay)
-    md = memo.markdown(L, m, d, proforma=pf, layout=lay)
-    return json.dumps({"ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "sheets": sheets,
+    pd = predev.build(L, option)
+    md = memo.markdown(L, m, d, proforma=pf, layout=lay, predev=pd)
+    return json.dumps({"ledger": L, "massing": m, "svg": svg, "diff": d, "massing_note": note, "proforma": pf, "layout": lay, "predev": pd, "sheets": sheets,
                        "memo_md": md, "memo_html": memo.html_page(md, svg, {k + ".svg": v for k, v in (sheets or {}).items()})})
 
 def ffm_diff(a_json, b_json):

@@ -1907,8 +1907,9 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   budget (`ffm/predev.py`, `rules/f_predev.json` with its own `items` key, not run as rules, so no fingerprint moves),
   from declared placeholders or every figure typed, against a typed loan ceiling; a confidential-address mode
   (`site.confidential`: no address, map, street names or context in any issued output; the district and lot size stand
-  in). BCHFT has 529 tests. Open for Kai: the pre-development placeholders are dollar figures with no source (surveyor
-  $8,000, geotechnical $15,000, …), tagged PLACEHOLDER and dated 2020-01-01.
+  in). The pre-development placeholders are dollar figures with no source (surveyor $8,000, geotechnical $15,000, …);
+  Kai chose to keep them, labelled as placeholders wherever they print: on each figure, in the total ("including
+  $59,500 in placeholders (5 of 6 figures)") and on the ceiling reading (`bchft/README.md` has the detail). 535 tests.
 
 ## Four role walk-throughs and the nine small fixes (5 Dec 2026)
 

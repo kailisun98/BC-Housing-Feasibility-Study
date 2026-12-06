@@ -1899,6 +1899,11 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .predev-table th.num, .predev-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .predev-table input[type="number"] { width: 9em; text-align: right; }
 .predev-table tfoot td, .predev-table tfoot th { border-top: 1px solid var(--ink); border-bottom: 0; }
+/* a placeholder labelled on the figure: the figure and its tag over the box that takes the quote (5 Dec 2026) */
+.predev-lead { margin: 0 0 10px; max-width: 68ch; }
+.predev-table .ph-figure { display: block; margin-bottom: 4px; }
+.predev-table td.num .ph-tag { margin-left: 4px; }
+.predev-held { white-space: normal; }
 .predev-ceiling { margin-top: 10px; }
 .predev-ceiling input[type="number"] { width: 9em; }
 .predev-ceiling input[type="text"] { width: 100%; min-width: 160px; margin-top: 2px; }

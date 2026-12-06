@@ -34,6 +34,13 @@ from typing import Any
 
 PREDEV_RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "f_predev.json"
 
+# How a placeholder is labelled wherever it prints (5 Dec 2026, Kai: "keep the pre-dev placeholders but label them as
+# placeholders"): on the figure itself, in the total (how much of it is placeholders) and on the ceiling reading.
+# The page (memo/predev.js) and the paper (paper.js) say the same.
+PLACEHOLDER_NOTE = "Declared placeholder (no public source): replace with the proponent's own quote"
+PLACEHOLDER_LEAD = ("Started from placeholders: unsourced starting figures, not estimates or quotes. Each is labelled a "
+                    "placeholder until the project's own quote is typed over it.")
+
 # The standing pre-development checklist (5 Dec 2026): six roles a non-profit housing project typically engages
 # before a rezoning or permit application, in the order the task named them. A role not on this list but named by
 # an open item's own contact still shows, appended, so nothing an item calls for is left out silently.
@@ -132,7 +139,9 @@ def build(ledger: dict, option: dict, rules_path: Path = PREDEV_RULES_PATH) -> d
         if own is not None:
             note = "entered: the project's own figure"
         elif ph is not None:
-            note = f"a declared placeholder, {ph['effective_from']}: {(ph.get('source') or {}).get('title', '')}"
+            # the source's own words; its backdated effective date is bookkeeping, not a date of the figure, so it is
+            # not printed (5 Dec 2026, Kai: keep the placeholders, labelled as placeholders)
+            note = (ph.get("source") or {}).get("title") or PLACEHOLDER_NOTE
         else:
             note = "not yet typed"
         items.append({"key": key, "label": label, "task": task or (ph["task"] if ph else ""), "value": value,
@@ -140,6 +149,8 @@ def build(ledger: dict, option: dict, rules_path: Path = PREDEV_RULES_PATH) -> d
 
     have_any = any(i["value"] is not None for i in items)
     total = round(sum(i["value"] for i in items if i["value"] is not None)) if have_any else None
+    held = [i for i in items if i["placeholder"]]
+    placeholders_held = {"count": len(held), "of": len(items), "total": round(sum(i["value"] for i in held))} if held else None
 
     ceiling = _num(predev.get("ceiling_cad"))
     ceiling = ceiling if ceiling and ceiling > 0 else None
@@ -149,8 +160,21 @@ def build(ledger: dict, option: dict, rules_path: Path = PREDEV_RULES_PATH) -> d
         against = {"over": round(total - ceiling), "share": round(total / ceiling, 3)}
 
     return {"available": mode is not None, "mode": mode, "items": items, "total": total,
-            "total_is_partial": any_blank, "ceiling": {"value": ceiling, "source": ceiling_source},
+            "total_is_partial": any_blank, "placeholders": placeholders_held,
+            "ceiling": {"value": ceiling, "source": ceiling_source},
             "against_ceiling": against}
+
+
+def placeholder_words(pd: dict) -> str:
+    """What the total holds in placeholders, said after it: "every figure a placeholder (6 of 6)" or "including
+    $37,500 in placeholders (4 of 6 figures)"; "" when no figure is one. The page's twin is `placeholderWords` in
+    memo/predev.js. Pure."""
+    ph = (pd or {}).get("placeholders")
+    if not ph:
+        return ""
+    if ph["count"] == ph["of"]:
+        return f"every figure a placeholder ({ph['count']} of {ph['of']})"
+    return f"including ${ph['total']:,.0f} in placeholders ({ph['count']} of {ph['of']} figures)"
 
 
 def markdown(pd: dict) -> list[str]:
@@ -158,22 +182,26 @@ def markdown(pd: dict) -> list[str]:
     never $0; the total is marked partial while any item is still blank."""
     if not pd or not pd.get("available"):
         return []
+    lead = PLACEHOLDER_LEAD if pd["mode"] == "placeholders" else "Every figure typed by hand; a blank line is not costed yet."
     L = ["## Pre-development budget",
-         f"*{'Starting from declared placeholders' if pd['mode'] == 'placeholders' else 'Every figure typed by hand'}, against a pre-development loan ceiling.*",
+         f"*{lead} Read against a pre-development loan ceiling.*",
          "", "| Consultant | Closes | Cost | Note |", "|---|---|---|---|"]
     for i in pd["items"]:
         closes = "; ".join(c["title"] for c in i["closes"] if c.get("title")) or "a standard pre-development item"
         cost = f"${i['value']:,.0f}" if i["value"] is not None else "not yet typed"
         mark = " **(placeholder)**" if i["placeholder"] else ""
         L.append(f"| {i['label']} | {closes} | {cost}{mark} | {i['note']} |")
-    total = f"${pd['total']:,.0f}" + (" (partial: one or more figures are still blank)" if pd["total_is_partial"] else "") if pd["total"] is not None else "not yet costed (every figure is blank)"
+    held = placeholder_words(pd)
+    total = (f"${pd['total']:,.0f}" + (f", {held}" if held else "")
+             + (" (partial: one or more figures are still blank)" if pd["total_is_partial"] else "")) if pd["total"] is not None else "not yet costed (every figure is blank)"
     L += ["", f"**Total:** {total}"]
     c = pd["ceiling"]
     if c["value"] is not None:
         L.append(f"**Pre-development loan ceiling:** ${c['value']:,.0f} ({c['source'] or 'source not given'})")
         a = pd["against_ceiling"]
         if a is not None:
-            L.append(f"**Against the ceiling:** {'over by $' + format(abs(a['over']), ',.0f') if a['over'] > 0 else '$' + format(abs(a['over']), ',.0f') + ' of headroom'} ({a['share']:.0%} of the ceiling)")
+            L.append(f"**Against the ceiling:** {'over by $' + format(abs(a['over']), ',.0f') if a['over'] > 0 else '$' + format(abs(a['over']), ',.0f') + ' of headroom'} ({a['share']:.0%} of the ceiling)"
+                     + ("; read on placeholder figures, so it moves when the quotes come in" if held else ""))
     else:
         L.append("**Pre-development loan ceiling:** not yet typed")
     L.append("")

@@ -119,5 +119,56 @@ class Markdown(unittest.TestCase):
         self.assertIn("Board motion", text)
 
 
+class PlaceholdersLabelled(unittest.TestCase):
+    """Kai, 5 Dec 2026: "keep the pre-dev placeholders but label them as placeholders". Each figure, the total and
+    the reading against the ceiling say so, in the memo, on the page and in the PDF."""
+
+    def setUp(self):
+        self.L = evaluate(SITE, OPTION, AS_OF)
+
+    def md(self, predev_opt):
+        pd = predev.build(self.L, {**OPTION, "predev": predev_opt})
+        return pd, "\n".join(predev.markdown(pd))
+
+    def test_every_figure_and_the_total_are_labelled(self):
+        pd, text = self.md({"mode": "placeholders"})
+        self.assertEqual(pd["placeholders"], {"count": 6, "of": 6, "total": pd["total"]})
+        self.assertEqual(text.count("**(placeholder)**"), 6)
+        self.assertIn(predev.PLACEHOLDER_LEAD, text)
+        self.assertIn(f"**Total:** ${pd['total']:,.0f}, every figure a placeholder (6 of 6)", text)
+
+    def test_the_backdated_effective_date_is_not_printed_as_if_it_dated_the_figure(self):
+        pd, text = self.md({"mode": "placeholders"})
+        self.assertNotIn("2020-01-01", text)
+        self.assertTrue(all("placeholder" in i["note"].lower() for i in pd["items"]))
+
+    def test_a_typed_quote_leaves_the_rest_labelled_and_counted(self):
+        pd, text = self.md({"mode": "placeholders", "items": {"surveyor": 9500}})
+        held = sum(i["value"] for i in pd["items"] if i["placeholder"])
+        self.assertEqual(pd["placeholders"], {"count": 5, "of": 6, "total": held})
+        self.assertIn(f"including ${held:,.0f} in placeholders (5 of 6 figures)", text)
+        self.assertEqual(text.count("**(placeholder)**"), 5)
+
+    def test_the_ceiling_reading_says_it_rests_on_placeholders(self):
+        _, text = self.md({"mode": "placeholders", "ceiling_cad": 50000, "ceiling_source": "Board motion"})
+        self.assertIn("read on placeholder figures", text)
+
+    def test_typed_figures_carry_no_placeholder_label(self):
+        typed = {k: 1000 for k in ("surveyor", "arborist", "geotechnical", "code_consultant", "cost_consultant", "lawyer")}
+        pd, text = self.md({"mode": "typed", "items": typed, "ceiling_cad": 50000, "ceiling_source": "Board motion"})
+        self.assertIsNone(pd["placeholders"])
+        self.assertNotIn("placeholder", text.lower())
+
+    def test_the_page_and_the_paper_say_the_same(self):
+        js = (ROOT / "ffm" / "ui" / "memo" / "predev.js").read_text(encoding="utf-8")
+        self.assertIn(f'export const PLACEHOLDER_LEAD = "{predev.PLACEHOLDER_LEAD}";', js)
+        self.assertIn("every figure a placeholder (${held.length} of ${of})", js)
+        self.assertIn("in placeholders (${held.length} of ${of} figures)", js)
+        self.assertIn("read on placeholder figures, so it moves when the quotes come in", js)
+        paper = (ROOT / "ffm" / "ui" / "paper.js").read_text(encoding="utf-8")
+        self.assertIn('import { PLACEHOLDER_LEAD, placeholderWords } from "./memo/predev.js";', paper)
+        self.assertIn("read on placeholder figures, so it moves when the quotes come in", paper)
+
+
 if __name__ == "__main__":
     unittest.main()

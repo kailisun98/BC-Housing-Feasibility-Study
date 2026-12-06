@@ -79,6 +79,16 @@ beside the table and in the PDF (full memo only, not the board PDF or the short 
 codebase's own "mark stale → Run again" convention, the same one `option.operations` already uses.
 `tests/test_predev.py`.
 
+*The placeholders labelled (5 Dec 2026, Kai: "keep the pre-dev placeholders but label them as placeholders").* The
+figures stay, and each says it is a placeholder wherever it prints: the tag sits on the figure itself (on the page,
+for every role; for the manager over a "type a quote" box, since the old greyed hint read as an empty field; in the
+PDF under the figure; `**(placeholder)**` in memo.md); a lead line says they are "unsourced starting figures, not
+estimates or quotes" (`predev.PLACEHOLDER_LEAD`, the page's `PLACEHOLDER_LEAD`); the total says how much of it is
+placeholders ("$69,000, including $59,500 in placeholders (5 of 6 figures)", `predev.placeholder_words` and its twin
+`placeholderWords`; `build` returns `placeholders` {count, of, total}); and the reading against the ceiling adds "read
+on placeholder figures, so it moves when the quotes come in". The note no longer prints the backdated 2020-01-01,
+which read as a date of the figure. Six tests in `PlaceholdersLabelled`; 535 tests.
+
 **3. A confidential-address mode for transition housing.** `site.confidential` (a switch in the Site schedule's
 Identity group): on, nothing issued or exported — `memo.md`, `memo.html`, the full PDF, the board PDF, the
 downloaded memo, `massing.svg` — names the address, the site's own id, the map, street names, the parcel's

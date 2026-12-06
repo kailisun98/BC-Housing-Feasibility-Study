@@ -12,6 +12,7 @@ import { splitValues, withPlans } from "./memo/clauses.js";
 import { sidesOf, tradeOff } from "./memo/side-by-side.js";
 import { changeWord, naChange } from "./memo/changes.js";
 import { stackFigure, stackOf } from "./memo/stack.js";
+import { PLACEHOLDER_LEAD, placeholderWords } from "./memo/predev.js";
 import { fewWords, lanesHtml } from "./memo/lanes.js";
 import { wordsFor } from "./memo/words.js";
 import { numberWords, valuesWords } from "./memo/ledger.js";
@@ -301,13 +302,15 @@ export function paperDocument(run, { short = false, board = false, decision = nu
 
   // the pre-development budget, beside the money (5 Dec 2026): closing each open item against a loan ceiling, never assumed
   const pd = run.predev;
-  const predevLines = pdOk ? `<p class="lead">${h(pd.mode === "placeholders" ? "Started from declared placeholders; the manager's own figures stand over them." : "Every figure typed by the manager; a blank line is not costed yet.")}</p>
+  // a placeholder is labelled on the figure itself, in the total and on the ceiling reading (5 Dec 2026, Kai)
+  const pdHeld = pdOk ? placeholderWords(pd) : "";
+  const predevLines = pdOk ? `<p class="lead">${h(pd.mode === "placeholders" ? PLACEHOLDER_LEAD : "Every figure typed by the manager; a blank line is not costed yet.")}</p>
       <table class="money"><colgroup><col style="width:22%"><col style="width:30%"><col style="width:14%"><col></colgroup>
       <thead><tr><th>Role</th><th>Closes what it studies</th><th>Cost</th><th>Closes this run's own open items, and its note</th></tr></thead><tbody>
-      ${pd.items.map(i => `<tr><td><b>${h(i.label)}</b>${i.placeholder ? ' <span class="st st-uncertain">placeholder</span>' : ""}</td><td>${h(i.task || "")}</td><td class="num">${i.value == null ? "not yet typed" : h(money(i.value))}</td><td>${i.closes.length ? h(i.closes.map(c => c.title).join("; ")) + " — " : ""}${h(i.note)}</td></tr>`).join("")}
-      <tr class="total"><td><b>Total</b></td><td></td><td class="num"><b>${pd.total != null ? h(money(pd.total)) : "not yet complete"}</b></td><td>${pd.total_is_partial ? "Every figure needs a number before this totals." : ""}</td></tr>
+      ${pd.items.map(i => `<tr><td><b>${h(i.label)}</b></td><td>${h(i.task || "")}</td><td class="num">${i.value == null ? "not yet typed" : h(money(i.value))}${i.placeholder ? '<br><span class="st st-uncertain">placeholder</span>' : ""}</td><td>${i.closes.length ? h(i.closes.map(c => c.title).join("; ")) + " — " : ""}${h(i.note)}</td></tr>`).join("")}
+      <tr class="total"><td><b>Total</b></td><td></td><td class="num"><b>${pd.total != null ? h(money(pd.total)) : "not yet complete"}</b></td><td>${pdHeld ? `<span class="st st-uncertain">placeholder</span> ${h(pdHeld[0].toUpperCase() + pdHeld.slice(1))}. ` : ""}${pd.total_is_partial ? "Every figure needs a number before this totals." : ""}</td></tr>
       </tbody></table>
-      <p class="note">Pre-development loan ceiling: ${pd.ceiling.value != null ? `${h(money(pd.ceiling.value))}${pd.ceiling.source ? `, ${h(pd.ceiling.source)}` : ""}` : "not typed; never assumed"}. ${pd.against_ceiling ? `The total is ${h(pd.against_ceiling.over >= 0 ? "over" : "under")} the ceiling by ${h(money(Math.abs(pd.against_ceiling.over)))} (${h(Math.round(pd.against_ceiling.share * 100))}% of it).` : "Waiting on every figure and a typed ceiling before reading the total against it."}</p>` : "";
+      <p class="note">Pre-development loan ceiling: ${pd.ceiling.value != null ? `${h(money(pd.ceiling.value))}${pd.ceiling.source ? `, ${h(pd.ceiling.source)}` : ""}` : "not typed; never assumed"}. ${pd.against_ceiling ? `The total is ${h(pd.against_ceiling.over >= 0 ? "over" : "under")} the ceiling by ${h(money(Math.abs(pd.against_ceiling.over)))} (${h(Math.round(pd.against_ceiling.share * 100))}% of it)${pdHeld ? ", read on placeholder figures, so it moves when the quotes come in" : ""}.` : "Waiting on every figure and a typed ceiling before reading the total against it."}</p>` : "";
 
   // 4. every clause that applies, in reference order
   const applied = res.filter(r => r.status !== "not_applicable");

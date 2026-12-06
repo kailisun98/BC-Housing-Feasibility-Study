@@ -267,7 +267,9 @@ class Editor(unittest.TestCase):
     def test_homes_keep_a_minimum_width_and_a_proportion(self):
         # the solver's homes on this plate already stand within both
         self.assertEqual(self.solved["proportions"]["status"], "pass")
-        self.assertEqual({b["key"]: b["min_width_m"] for b in self.solved["program"] if b["key"] in layout.UNIT_KEYS}, layout.UNIT_MIN_WIDTH_M)
+        widths = {b["key"]: b["min_width_m"] for b in self.solved["program"] if b["key"] in layout.UNIT_KEYS}
+        # the option has no four-bedroom homes (a type since 5 Dec 2026): every type it has takes its width
+        self.assertEqual(widths, {k: v for k, v in layout.UNIT_MIN_WIDTH_M.items() if k != "four_bed"})
         # on a deep plate a home is as wide as its minimum and its depth ask, not its area over the depth alone
         deep = dict(OPTION, massing={"width_m": 69.6, "depth_m": 27.0})
         md = massing.build(SITE, deep, self.L)

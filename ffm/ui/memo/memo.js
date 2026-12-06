@@ -2,8 +2,10 @@
    answers, figures, clauses, ledger, inputs, sources, stamp), with the run tools moved into its title block. */
 
 import { areaScheduleHtml, operatorDesk, wireAreaSchedule, wireOperatorDesk } from "./operator.js";
-import { $, $$, cap, fmtNum, h, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
-import { state, STATIC } from "../core/state.js";
+import { $, $$, cap, fmtNum, h, leadCont, pill, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
+import { guide, state, STATIC } from "../core/state.js";
+import { limitsHtml, wireLimits } from "../limits.js";
+import { guideReadSite } from "../guide.js";
 import { optWord } from "../fields.js";
 import { syncStaleBand } from "../files.js";
 import { byRev, isDraft, nextRev, openRun, rev, rulesChangedBy, runName } from "../runs.js";
@@ -47,6 +49,7 @@ import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
 import { guidelinesHtml } from "./guidelines.js";
 import { plainFrontHtml, wirePlainFront } from "./plain.js";
 import { cohousingCardHtml } from "../cohousing.js";
+import { printEnquiry } from "./enquiry.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
 whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
@@ -59,25 +62,38 @@ export function renderQuiet() {
   if (state.mode === "reader" || state.mode === "operator") { renderNoMemo(); return; }
   const site = state.site || {}, opt = state.option || {};
   const n = state.rules.length;
+  // the architect with a site in use: the limits first, before any program (5 Dec 2026, wish list piece 3); read from
+  // the rules once, and again when the site changes (a failed read is not tried again for the same site)
+  const limitsFirst = state.mode === "architect" && !!state.site;
+  if (limitsFirst && !guide.busy.read && (guide.readStale || (!guide.reading && guide.readFailedFor !== state.site))) guideReadSite();
   placeRunTools(false);
   $(".memo-pane").classList.remove("staging", "has-memo");
   $("#memo").className = "memo";
+  const R = guide.reading;
+  const findings = limitsFirst && R && (R.results || []).length
+    ? `<details class="card fold reading-fold lim-reading"><summary>What the rules ask of the site <span class="cont">· ${R.results.length} rule${R.results.length === 1 ? "" : "s"}, layers A to C, before any option</span></summary>
+        <ul class="reading-findings">${R.results.map(r => `<li class="finding-row">${pill(r.status)} <div><b>${h(r.title)}</b> <span class="rule-id">${h(r.rule_id)}</span><p class="finding">${leadCont(r.finding)}</p>${r.action ? `<p class="who">${h(r.action)}</p>` : ""}</div></li>`).join("")}</ul>
+      </details>` : "";
+  const failed = limitsFirst && !R && !guide.busy.read && guide.readFailedFor === state.site
+    ? `<section class="card limits"><p class="help warn-text">The limits could not be read for this lot. Change a site figure to read them again; the run still tests every one.</p></section>` : "";
   $("#memo").innerHTML = `
     <div class="card memo-head">
       <h1>${h(site.address || site.id || "A site")}</h1>
       <div class="memo-meta">
+        ${limitsFirst ? `<div><b>District</b><span>${h(site.tested_district ? `${site.tested_district}, tested` : site.zoning_district || "—")}</span></div><div><b>Lot</b><span>${site.site_area_m2 ? `${h(fmtNum(site.site_area_m2))} m²` : "—"}${site.frontage_m ? ` · ${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m` : ""}</span></div>` : ""}
         <div><b>Option</b><span>${h(opt.name || opt.id || "—")}</span></div>
-        <div><b>Proponent</b><span>${h(opt.proponent || "—")}</span></div>
+        ${limitsFirst ? "" : `<div><b>Proponent</b><span>${h(opt.proponent || "—")}</span></div>`}
         <div><b>Rules as of</b><span>${h(dateWords($("#as-of").value || todayISO()))}</span></div>
       </div>
-      <p class="quiet">Run the rules evaluates this site and option against the ${n || "dated"} rules in force on that date, ${STATIC ? "in your browser, with nothing uploaded, and keeps the memo in this tab" : "writes the memo to <code>outputs/</code>"}, and reads it here: four answers first, then the massing and the full ledger.</p>
+      <p class="quiet">Run the rules evaluates this site and option against the ${n || "dated"} rules in force on that date, ${STATIC ? "in your browser, with nothing uploaded, and keeps the memo in this tab" : "writes the memo to <code>outputs/</code>"}, and reads it here: ${limitsFirst ? "the answers with their verdicts, the drawings of the option, the clauses and the full ledger. Before then, the limits below are the lot's." : "four answers first, then the massing and the full ledger."}</p>
     </div>
-    <div class="answers">
+    ${limitsFirst ? `${limitsHtml(R)}${failed}${findings}` : `<div class="answers">
       ${quietCard("01 · Is it allowed", "Is it allowed?", "Outright under the district, then by rezoning under the City policy that applies.")}
       ${quietCard("02 · Does it fit the funders", "Does it fit the funders?", "The programs the option targets, tested against their published criteria.")}
       ${quietCard("03 · Still unsure", "What is still unsure, and who resolves it?", "Every open item names the person and the document.")}
       ${quietCard("04 · Does the money work", "Does the money work?", "Capital cost, net operating income, the funding stack and the gap, feasibility grade, every line citing its assumption.")}
-    </div>`;
+    </div>`}`;
+  if (limitsFirst) wireLimits($("#memo"), renderQuiet);
 }
 
 /* The reader with no memo open (16 Nov 2026; before, four placeholder verdicts and an instruction to run, with the
@@ -183,8 +199,10 @@ export function renderMemo(run) {
   // with the sources and the fingerprint. The Reader reads them in one column, in the paper's order (app.css).
   const figures = renderFigures(run);
   // a reader in plain words (a homeowner, roles.js): the memo opens on a few sentences and who to ask, and the funders
-  // and the money, which this reader did not ask for, stay in the ledger (memo/plain.js)
+  // stay in the ledger (memo/plain.js). The money is answer 4 only as the rough building cost the role asks for
+  // (5 Dec 2026, Kai: "building cost only"; the pro-forma's cost view, no rents, loans or grants)
   const plain = document.documentElement.dataset.plain === "1";
+  const plainMoney = plain && run.proforma && run.proforma.view ? answerMoney(run) : "";
   // the architect reads the district's limits in one table before anything else (1 Dec 2026, an architect's run: the
   // table the role promises sat on the third tab, behind the funders); the other layouts keep it at the head of Clauses
   const archFirst = state.mode === "architect";
@@ -194,7 +212,7 @@ export function renderMemo(run) {
   parts.push(`<div class="memo-panels">
     ${desk ? `<section class="memo-panel" id="panel-operating" data-tab="operating">${desk}</section>` : ""}
     <section class="memo-panel" id="panel-answers" data-tab="answers">
-      ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
+      ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${plainMoney}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
         : `${archFirst ? guidelinesHtml(run) : ""}<div class="answers-grid">${frontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerFunders(L, run)}${answerUnsure(L, run)}${answerMoney(run)}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`}
       ${cohousingCardHtml(run)}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
@@ -223,6 +241,7 @@ export function renderMemo(run) {
   // keyboard is not left in a hidden panel
   renderTabs(memoEl, focused && compare ? "comparison" : null);
   wireJumps(memoEl);
+  wireEnquiry(memoEl);
   if (focused && document.activeElement !== focused) focused.focus({ preventScroll: !!focused.closest("#side-by-side") });
   wireSideBySide(run);
   wireFigures(run);
@@ -288,6 +307,17 @@ function wireJumps(memoEl) {
     t.focus({ preventScroll: true });
     // a rule's row, reached from its reference, is marked for a moment so the eye finds it in the table
     if (t.matches("tr")) { t.classList.add("is-landed"); setTimeout(() => t.classList.remove("is-landed"), 2400); }
+  });
+}
+
+/* The enquiry sheet for the City, from answer 3's "By who must be hired" (5 Dec 2026, the wish list's piece 6). Wired
+   once on #memo; it prints the memo on screen now. */
+function wireEnquiry(memoEl) {
+  if (memoEl.dataset.enquiry) return;
+  memoEl.dataset.enquiry = "1";
+  memoEl.addEventListener("click", e => {
+    if (!e.target.closest("[data-enquiry]") || !state.run) return;
+    printEnquiry(state.run, refOf);
   });
 }
 

@@ -94,6 +94,51 @@
             "section": "Part 3 vs Part 9 basis (Div A 1.3.3.2); encapsulated mass timber",
             "bcbc_url": "https://news.gov.bc.ca/30004"
           }
+        },
+        {
+          "effective_from": "2026-12-05",
+          "params": {
+            "part9_max_storeys": 3,
+            "part9_max_building_area_m2": 600,
+            "mass_timber_max_storeys_vbbl": 18,
+            "seismic_vbbl_from": "2026-09-15",
+            "construction_types": {
+              "wood_frame": {
+                "label": "Wood frame",
+                "max_storeys": 6,
+                "floor_to_floor_m": 3.0,
+                "core_bay_m": 7.0,
+                "core": "two stairs and an elevator in a bay at the plate's centre, wood-framed or concrete-block shafts",
+                "basis": "combustible construction to six storeys for a residential building"
+              },
+              "mass_timber": {
+                "label": "Mass timber",
+                "max_storeys": 18,
+                "floor_to_floor_m": 3.3,
+                "core_bay_m": 7.4,
+                "core": "a concrete core holding the stairs, the elevators and the risers, which also takes the sideways loads",
+                "basis": "encapsulated mass timber construction, to 18 storeys under the VBBL"
+              },
+              "concrete": {
+                "label": "Concrete",
+                "max_storeys": null,
+                "floor_to_floor_m": 2.9,
+                "core_bay_m": 7.4,
+                "core": "a concrete core with shear walls, holding the stairs, the elevators and the risers",
+                "basis": "non-combustible construction, no storey limit from the construction type"
+              }
+            },
+            "construction_types_note": "each type's floor to floor, core bay and core are placeholders for the layout, not code figures; the type is not costed: the hard cost stays on the pro-forma's base rate whatever the type"
+          },
+          "source": {
+            "title": "Province of BC, BC Building Code 2024; City of Vancouver, Guide to 2025 Vancouver Building By-law updates",
+            "url": "https://vancouver.ca/files/cov/guide-to-2025-vbbl-updates-v1.01.pdf",
+            "section": "Part 3 vs Part 9 basis (Div A 1.3.3.2); combustible construction to six storeys; encapsulated mass timber",
+            "bcbc_url": "https://news.gov.bc.ca/30004",
+            "verified": false,
+            "effective_from_basis": "the day the construction types were entered (5 Dec 2026, the wish list's building model); runs before it read the version above",
+            "verify": "The construction types were entered from general practice, not read from the code: the six-storey wood-frame limit and the 18-storey encapsulated mass timber limit must be confirmed against BCBC 2024 Div B 3.2.2 and the VBBL 2025; the floor to floor heights (3.0, 3.3, 2.9 m), the core bays (7.0, 7.4 m) and the core descriptions are layout placeholders an architect replaces, and no cost source for the types has been found."
+          }
         }
       ]
     },

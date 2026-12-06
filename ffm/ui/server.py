@@ -32,6 +32,8 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
                                             | ffm_sheet.png | ffm_sheet.pdf   (?download=1 to attach)
     POST /api/runs/<site>/<folder>/memo     rewrite memo.md / memo.html for that run (picks up a Revit result)
     GET  /api/lookup?q=<address>            a proposed site file from Nominatim and the City's open data (network)
+    GET  /api/lookup?site_id=<id>           the same for the City's parcel of that id (a neighbour pressed on the map)
+    POST /api/neighbours                    body {site}: the parcels sharing a lot line with it (ffm.assembly.neighbours)
     POST /api/read-site                     body {site, as_of?}: the site alone against layers A to C, nothing written
     POST /api/suggest                       body {site, programs, as_of?, candidate?, mix_shares?, fixed?}: a rule-derived
                                             option carried on from the manager's fixed figures, every
@@ -557,13 +559,15 @@ def rewrite_memo(site_id: str, folder: str) -> dict:
 
 # ---------------------------------------------------------------- the guided start: lookup, read the site, suggest
 
-def do_lookup(q: Any) -> dict:
-    """A proposed site file for an address, from Nominatim and the City's open data (needs the network)."""
-    if not isinstance(q, str) or len(q.strip()) < 4:
+def do_lookup(q: Any, site_id: Any = None) -> dict:
+    """A proposed site file for an address, from Nominatim and the City's open data (needs the network); or, with
+    `site_id`, for the City's parcel of that id, a neighbour pressed on the map (5 Dec 2026)."""
+    by_id = isinstance(site_id, str) and site_id.strip() != ""
+    if not by_id and (not isinstance(q, str) or len(q.strip()) < 4):
         raise ApiError(400, "Give an address to look up.")
     from .. import lookup
     try:
-        return lookup.lookup(q.strip())
+        return lookup.lookup("", site_id=site_id.strip()) if by_id else lookup.lookup(q.strip())
     except ValueError as e:
         raise ApiError(404, str(e))
     except OSError as e:
@@ -595,11 +599,7 @@ def do_cohousing(body: Any) -> dict:
     site, on = _site_and_date(body)
     option = body.get("option") if isinstance(body.get("option"), dict) else {}
     from .. import cohousing
-    households = sum(int(v) for v in (option.get("units") or {}).values() if isinstance(v, (int, float)) and v)
-    shared = cohousing._shared_of(option)
-    shared_m2 = sum(s["area_m2"] for s in shared)
-    return {"households": households, "shared": shared, "shared_m2": round(shared_m2, 1), "usual": cohousing.shared_spaces(households),
-            "mixes": cohousing.mixes(site, on, option.get("gfa_m2"), shared_m2)}
+    return cohousing.guide(site, option, on)
 
 
 def do_geocode(q: Any) -> dict:
@@ -621,11 +621,18 @@ def do_zoning_around(lat: Any, lon: Any, radius: Any) -> dict:
     """The zoning districts around a point, as outlines for a map (one page of the City's dataset; network)."""
     from .. import area
     try:
-        return {"districts": area.zoning_around(float(lat), float(lon), float(radius or 800))}
+        districts = area.zoning_around(float(lat), float(lon), float(radius or 800))
     except (TypeError, ValueError):
         raise ApiError(400, "lat, lon and radius must be numbers.")
     except OSError as e:
         raise ApiError(502, f"The City's open data could not be reached: {e}")
+    # the SkyTrain stations with them, for the transit-oriented rings the map draws (5 Dec 2026); the districts come
+    # back without them if the City's station data does not answer
+    try:
+        stations = area.stations_fetch()
+    except (OSError, ValueError):
+        stations = None
+    return {"districts": districts, "stations": stations}
 
 
 def do_area_fetch(q: Any, radius: Any, lat: Any = None, lon: Any = None) -> dict:
@@ -683,6 +690,31 @@ def do_assemble(body: Any) -> dict:
         return {"site": assembly.assemble_sites(body["sites"])}
     except ValueError as e:
         raise ApiError(422, str(e))
+
+
+def do_neighbours(body: Any) -> dict:
+    """The parcels that share a lot line with a site, to press on its map and add (ffm.assembly.neighbours; network):
+    {site} in, {neighbours: [...]} out. A site with no parcel outline has none."""
+    if not isinstance(body, dict) or not isinstance(body.get("site"), dict):
+        raise ApiError(400, "Send {site: {...}} with its parcel outline.")
+    from .. import assembly, lookup
+    reach = assembly.neighbours_reach(body["site"])
+    if not reach:
+        return {"neighbours": [], "reach_m": None}
+    lat, lon, r = reach
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fp = pool.submit(lookup.records_within, lookup.PARCEL_DATASET, lat, lon, r, 3)
+            fz = pool.submit(lookup.records_within, lookup.ZONING_DATASET, lat, lon, r + 40, 1)
+            parcels = fp.result()
+            try:
+                zoning = fz.result()
+            except (OSError, ValueError):
+                zoning = None    # the neighbours come back without their districts
+    except (OSError, ValueError) as e:
+        raise ApiError(502, f"The City's parcel data could not be reached: {e}")
+    return {"neighbours": assembly.neighbours(body["site"], parcels, zoning), "reach_m": r}
 
 
 def do_package(body: Any) -> dict:
@@ -956,7 +988,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/diff":
                     return self._json(diff_runs(first("from"), first("to")))
                 if path == "/api/lookup":
-                    return self._json(do_lookup(first("q")))
+                    return self._json(do_lookup(first("q"), first("site_id")))
                 if path == "/api/area":
                     return self._json(do_area_fetch(first("q"), first("radius"), first("lat"), first("lon")))
                 if path == "/api/geocode":
@@ -985,6 +1017,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(do_layout(body))
             if path == "/api/assemble":
                 return self._json(do_assemble(body))
+            if path == "/api/neighbours":
+                return self._json(do_neighbours(body))
             if path == "/api/cohousing":
                 return self._json(do_cohousing(body))
             if path == "/api/area/read":

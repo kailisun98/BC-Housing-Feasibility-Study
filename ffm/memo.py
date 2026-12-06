@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .engine import counts_outright, takes_ref
+from .engine import counts_outright, sentence, takes_ref
 from .rules_loader import district_of
 
 STATUS_WORD = {
@@ -102,7 +102,7 @@ def layout_open_items(lay: dict | None) -> list[dict]:
     if tested and drawn is not None and float(tested) - float(drawn) > max(10.0, 0.05 * float(tested)):
         why = []
         if tot.get("plates_m2") is not None and float(tested) - float(tot["plates_m2"]) > 1:
-            why.append(f"the plates the yards leave hold {float(tot['plates_m2']):,.0f} m²")
+            why.append(f"the plates {'the yards and the building kept leave' if tot.get('clear_of_kept_m') else 'the yards leave'} hold {float(tot['plates_m2']):,.0f} m²")
         if tot.get("void_m2"):
             why.append(f"{float(tot['void_m2']):,.0f} m² of the plates is open: a yard, a courtyard or a cut-out")
         out.append({"title": "Floor area drawn under the floor area tested", "status": "conditional",
@@ -160,6 +160,9 @@ def _cad(x) -> str:
 
 from .checks import operator_of      # who operates: the option's operator, the signing organization, or the proponent line
 
+# who is housed, where the homes are not social housing
+OWN_TENURE_WORDS = {"other": "homes to own or to sell", "secured_market_rental": "secured market rental"}
+
 
 def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None = None) -> dict:
     """The memo's front sheet, shaped as an ask (25 Nov 2026; all four first-panel reviewers: "who is housed, who
@@ -176,11 +179,14 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     units = opt.get("units") or {}
     homes = sum(int(v or 0) for v in units.values() if isinstance(v, (int, float)))
     beds = opt.get("beds") if isinstance(opt.get("beds"), (int, float)) and not isinstance(opt.get("beds"), bool) and opt.get("beds") > 0 else None
-    what = "independent rental" if kind == "independent" else HOUSING_WORDS[kind]
+    # homes to own or a market rental say so (5 Dec 2026, the role pass: "independent rental (other)" for homes sold);
+    # the page's memo/front.js OWN_TENURE_WORDS is the twin
+    own = OWN_TENURE_WORDS.get(opt.get("tenure")) if kind == "independent" else None
+    what = own or ("independent rental" if kind == "independent" else HOUSING_WORDS[kind])
     head = (f"{homes} home{'s' if homes != 1 else ''}" if homes else "") + (f"{' and ' if homes else ''}{int(beds)} beds" if beds else "")
     housed = f"{head or 'No homes entered'}, {what}"
     tenure = str(opt.get("tenure") or "").replace("_", " ")
-    if tenure:
+    if tenure and not own:
         housed += f" ({tenure})"
     sup = int(opt.get("supportive_units") or 0)
     if sup and kind == "independent":
@@ -191,7 +197,9 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     lay = layout or {}
     if homes and lay.get("units_total") and lay.get("units_placed") is not None and lay["units_placed"] < lay["units_total"]:
         # and why it matters (26 Nov 2026: "70 of the 105 fit the first plans" reached the board unexplained)
-        placed = ((proforma or {}).get("inputs") or {}).get("homes_basis") == "placed"
+        # a cost or a household's share is read by floor area and the households entered, not the homes placed
+        placed = (((proforma or {}).get("inputs") or {}).get("homes_basis") == "placed"
+                  and (proforma or {}).get("view") not in ("cost", "household"))
         housed += (f"; the first plans place {lay['units_placed']} of the {lay['units_total']}"
                    + (f", and the money counts those {lay['units_placed']}" if placed else ""))
     signed = (opt.get("operations") or {}).get("signed") if isinstance((opt.get("operations") or {}).get("signed"), dict) else None
@@ -203,7 +211,10 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     res = ledger.get("results") or []
     named = [program_name(r) for r in res if r.get("layer") == "E" and r["rule_id"] in targets]
     fd = ans.get("funded") or {}
-    if named:
+    if opt.get("public_funding") is False:
+        # an owner, a group or a market developer (5 Dec 2026, the role pass): no program is listed as theirs
+        programs = "None: no public funding is sought"
+    elif named:
         programs = ", ".join(named)   # whether the option meets them is the answers row's (26 Nov 2026)
     else:
         doors = [m["program"] for m in fd.get("matches") or [] if not m.get("ended") and not m.get("if")]
@@ -219,11 +230,16 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
                  "share": (proforma.get("gap") or {}).get("share_of_capital"),
                  "surplus": -gap if gap is not None and gap < 0 else None,
                  "verdict": proforma["verdict"]["word"]}
+        # the money read for a role (proforma.MONEY_VIEWS): the cost, a household's share, or the sales and the margin
+        if proforma.get("view"):
+            money["view"] = proforma["view"]
+            money["per_household"] = (proforma.get("household") or {}).get("per_household")
+            money["sale"] = proforma.get("sale")
     routes = (ans.get("allowed") or {}).get("routes") or {}
     verdicts = [{"label": v["label"], "verdict": v["verdict"]} for v in routes.values()] or [
         {"label": "Outright", "verdict": ans["allowed"]["outright"]["verdict"]}, {"label": "By rezoning", "verdict": ans["allowed"]["by_rezoning"]["verdict"]}]
     # answer 2's short word, as the page's fundedWord gives it (26 Nov 2026: the engine's long sentence stood here)
-    verdicts.append({"label": "The funders' criteria", "verdict": FUNDED_WORD.get(fd.get("verdict"), fd.get("verdict"))})
+    verdicts.append({"label": "The funders' criteria", "verdict": "Not sought" if fd.get("not_sought") else FUNDED_WORD.get(fd.get("verdict"), fd.get("verdict"))})
     if money:
         from .proforma import VERDICT_WORDS
         verdicts.append({"label": "The money", "verdict": VERDICT_WORDS.get(money["verdict"], money["verdict"])})
@@ -240,10 +256,35 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
             "verdicts": verdicts, "open_items": top, "open_total": len(items)}
 
 
+def view_amount(m: dict) -> str:
+    """The front sheet's amount for a money view (proforma.MONEY_VIEWS); memo/front.js amountWords is the twin."""
+    view, cap = m.get("view"), m.get("capital")
+    if cap is None:
+        return "Not computed: no floor area."
+    if view == "cost":
+        return f"A rough building cost of {_cad(cap)}, a catalogue placeholder, not a quote."
+    if view == "household":
+        return f"A rough building cost of {_cad(cap)}" + (f", {_cad(m['per_household'])} a household." if m.get("per_household") is not None else ".")
+    if view == "sale":
+        s = m.get("sale") or {}
+        if s.get("revenue") is None:
+            return f"Capital cost {_cad(cap)}. Sales not computed: no sale price is entered."
+        mg = s.get("margin")
+        return (f"Capital cost {_cad(cap)}. Sales {_cad(s['revenue'])}. "
+                + (f"Margin {_cad(mg)}" + (f" ({s['margin_on_cost'] * 100:.0f}% of the cost)." if s.get("margin_on_cost") is not None else ".") if mg is not None and mg > 0
+                   else f"{_cad(-mg)} less than it costs." if mg is not None else ""))
+    # a market rental: the gap is what equity or the cost must close
+    share = f" ({m['share'] * 100:.0f}% of the cost)" if m.get("share") is not None else ""
+    return (f"Capital cost {_cad(cap)}. " + (f"Still to find: {_cad(m['to_find'])}{share}, from equity or a lower cost." if m.get("to_find") else
+                                             f"The debt the rents carry and the equity cover it, {_cad(m['surplus'])} to spare." if m.get("surplus") else "The debt the rents carry and the equity cover it."))
+
+
 def front_markdown(fs: dict) -> list[str]:
     """The front sheet for memo.md: a table a board reads first."""
     m = fs["money"]
-    if m:
+    if m and m.get("view"):
+        amount = view_amount(m)
+    elif m:
         ask = "; ".join(f"{a['label']}, {_cad(a['value'])} ({a['status']})" for a in m["asked"]) or "none named yet"
         amount = (f"Capital cost {_cad(m['capital'])}. Asked: {ask}. "
                   + (f"Still to find: {_cad(m['to_find'])} ({m['share'] * 100:.0f}% of the cost)." if m.get("to_find") else
@@ -391,8 +432,21 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append("|---|---|---|")
         for u in open_items:
             L.append(f"| {u['title']} | {STATUS_WORD[u['status']]} | {u['action'] or '—'} |")
+        # the same items by who must be hired (5 Dec 2026, the wish list's piece 6; the page's twin is answers.js hireHtml)
+        groups = ans.get("by_hire") or []
+        if groups:
+            L.append("")
+            L.append("**By who must be hired:**")
+            for g in groups:
+                L.append(f"- {g['who'][:1].upper() + g['who'][1:]}: " + "; ".join(i["title"] for i in g["items"]) + ".")
     else:
         L.append("Nothing outstanding.")
+    said = [s for s in ans.get("staff_said") or [] if s.get("current")]
+    if said:
+        L.append("")
+        L.append("**What City staff said** (by role, never by name; each answer replaced the one it was recorded against, and this run read it):")
+        for s in said:
+            L.append(f"- {sentence(s['line'])}")
     L.append("")
 
     # ---------------- the pro-forma, feasibility grade (layer F and layer E)

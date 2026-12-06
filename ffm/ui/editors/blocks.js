@@ -18,17 +18,17 @@ import { egressLine } from "../memo/answers.js";
 import { refreshPlanFloor, scrollUnderBars } from "../figures/cards.js";
 import { HALF, northArrow, projectTurn, siteContext, sunShadows, turnFrame, upright } from "../figures/common.js";
 
-const EDIT_BLOCKS = [["studio", "Studio"], ["one_bed", "One-bedroom"], ["two_bed", "Two-bedroom"], ["three_bed_plus", "Three-bedroom+"], ["non_residential", "Non-residential"], ["amenity", "Amenity"], ["services", "Services, bicycles"], ["core", "Core"], ["corridor", "Corridor"],
+const EDIT_BLOCKS = [["studio", "Studio"], ["one_bed", "One-bedroom"], ["two_bed", "Two-bedroom"], ["three_bed_plus", "Three-bedroom+"], ["four_bed", "Four-bedroom"], ["non_residential", "Non-residential"], ["amenity", "Amenity"], ["services", "Services, bicycles"], ["core", "Core"], ["corridor", "Corridor"],
   ["design_space", "Design space"], ["commercial", "Commercial"], ["void", "Cut-out"]];
 
 /* the architect's own blocks: no program asks for them, so they are never short; a cut-out is not floor area */
 const OPTIONAL = [["design_space", "Design space", "a lobby, an atrium"], ["commercial", "Commercial", "shops, offices, a café · counts as non-residential"]];
 
-const ZONE_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", design_space: "#d9e6d2", commercial: "#f3c9b5", void: "url(#ed-hatch)" };
+const ZONE_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", four_bed: "#4f87c2", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", design_space: "#d9e6d2", commercial: "#f3c9b5", void: "url(#ed-hatch)" };
 
-const ZONE_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus: "3b", corridor: "corridor", core: "core", services: "services", amenity: "amenity", non_residential: "non-res", design_space: "design", commercial: "commercial", void: "open" };
+const ZONE_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus: "3b", four_bed: "4b", corridor: "corridor", core: "core", services: "services", amenity: "amenity", non_residential: "non-res", design_space: "design", commercial: "commercial", void: "open" };
 
-const UNIT_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus"];
+const UNIT_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const isUnit = k => UNIT_KEYS.includes(k);
 const zoneShort = z => z.name ? String(z.name).slice(0, 16) : z.block === "other" ? String(z.label || "other").slice(0, 12).toLowerCase() : (ZONE_SHORT[z.block] || z.block);
 const blockName = z => z.name ? String(z.name) : z.block === "other" ? (z.label || "Other") : (EDIT_BLOCKS.find(([k]) => k === z.block)?.[1] || z.block);

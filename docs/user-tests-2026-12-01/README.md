@@ -7,7 +7,7 @@ credited as one.** It stands in for a walk-through until the session at Urban Ar
 | | Persona | What they ran |
 |---|---|---|
 | A | A feasibility architect, a new site | 3207 Main St (C-2A, a 13.4 m corner lot): lookup, suggest, two runs, a package |
-| B | An architect who receives a package and takes it to Revit | 3536 + 3530 W 13th Ave assembled, RM-4 tested, packaged; read the Revit script |
+| B | An architect who receives a package and takes it to Revit | two adjoining private R1-1 lots assembled (addresses kept out of the repository), RM-4 tested, packaged; read the Revit script |
 | C | A technical architect checking the checks | 998 E 19th Ave and 375 Glen Drive: the guidelines table, fire distances, yards, exits |
 
 ## What they found, ranked, and what was done the same day
@@ -63,7 +63,7 @@ credited as one.** It stands in for a walk-through until the session at Urban Ar
 - *The diff shows no change to the option's own figures* (A), *the page drops a package's blocks when it opens one*
   (B), *Issue goes to "the development manager" whoever sent it* (B), *no true north or survey point in Revit* (B).
 - *Lookup oddities to check by hand* (A, B): 4508 Fraser St as one 8,140 m² parcel; a frontage bearing that looks a
-  quarter turn off on W 13th Ave.
+  quarter turn off on the assembled R1-1 lots.
 
 ## What they would keep
 

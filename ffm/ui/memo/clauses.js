@@ -9,7 +9,7 @@ const pct = x => (typeof x === "number" ? `${(100 * x).toFixed(x * 100 % 1 ? 1 :
 const paramWords = numberWords;   // a share as a percentage, as the ledger prints it (20 Nov 2026)
 
 // non-breaking hyphens: a count reads "70 1‑bed", never "70 1-" at a line's end and "bed" on the next (17 Nov 2026)
-export const UNIT_WORD = { studio: "studio", one_bed: "1‑bed", two_bed: "2‑bed", three_bed_plus: "3‑bed+" };
+export const UNIT_WORD = { studio: "studio", one_bed: "1‑bed", two_bed: "2‑bed", three_bed_plus: "3‑bed+", four_bed: "4‑bed" };
 
 /* Every figure a check carries that is a number, a word or a yes/no, in words. */
 const flatWords = v => Object.entries(v || {}).filter(([, x]) => x !== null && x !== undefined && typeof x !== "object").map(([k, x]) => paramWords(k, x));

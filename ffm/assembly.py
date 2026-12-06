@@ -207,6 +207,85 @@ def merge_lonlat(polygons: list[list], tol_m: float = TOL_M) -> dict[str, Any]:
     return res
 
 
+NEIGHBOURS_REACH_M = 30.0   # the parcels asked for reach this far past the site's farthest corner from its centre
+NEIGHBOURS_MAX = 16
+
+
+def neighbours(site: dict, parcels: list[dict], zoning: list[dict] | None = None, tol_m: float = TOL_M) -> list[dict[str, Any]]:
+    """The City's parcels that share a lot line with the site, so a person can add one by pressing it on the map (5 Dec
+    2026, the wish list's piece 5; the architect's and the cohousing walk-throughs both had to know a neighbour's exact
+    civic number before it could join). `parcels` are the parcel dataset's records around the site; `zoning`, if given,
+    names each neighbour's district at its centre.
+
+    Each is {site_id, address, polygon_lonlat, shared_m, area_m2, district, cd1}, the longest shared line first. The
+    site's own parcels are left out (by site_id, or a parcel whose centre lies inside the site), and so is a parcel that
+    meets the site only at a corner, across a lane, or along less than MIN_SHARED_M: the same test assemble_sites makes,
+    so every lot offered here is one it will merge. Pure; no network."""
+    from .area import _district_at       # area builds on lookup, as this module does; asked here, not at import
+    from .lookup import civic_address
+    poly = (site.get("parcel") or {}).get("polygon_lonlat")
+    ring = _open(poly or [])
+    if len(ring) < 3:
+        return []
+    asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else {}
+    own = {str(x.get("site_id")) for x in (asm.get("lots") or []) if isinstance(x, dict) and x.get("site_id")}
+    if (site.get("parcel") or {}).get("site_id"):
+        own.add(str(site["parcel"]["site_id"]))
+    lon0, lat0 = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+    P = project(lat0, lon0)
+    site_m = [P(lon, lat) for lon, lat in ring]
+    sx, sy = [p[0] for p in site_m], [p[1] for p in site_m]
+    box = (min(sx) - 1, min(sy) - 1, max(sx) + 1, max(sy) + 1)
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for rec in parcels or []:
+        sid = str(rec.get("site_id") or "")
+        if sid and (sid in own or sid in seen):
+            continue
+        geom = ((rec.get("geom") or {}).get("geometry") or {})
+        coords = geom.get("coordinates") or []
+        outer = (coords[0][0] if coords and coords[0] else []) if geom.get("type") == "MultiPolygon" else (coords[0] if coords else [])
+        pts_ll = _open(outer)
+        if len(pts_ll) < 3:
+            continue
+        pts = [P(lon, lat) for lon, lat in pts_ll]
+        if max(p[0] for p in pts) < box[0] or min(p[0] for p in pts) > box[2] or max(p[1] for p in pts) < box[1] or min(p[1] for p in pts) > box[3]:
+            continue
+        cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        if point_in((cx, cy), site_m):
+            continue                     # the site's own parcel, or one inside it
+        try:
+            res = merge_rings([site_m, pts], tol_m)
+        except ValueError:
+            continue
+        shared = sum(x["length_m"] for x in res["shared"])
+        area = abs(signed_area(pts))
+        if shared < MIN_SHARED_M or res["overlap_m2"] > 0.5 * area:
+            continue
+        if sid:
+            seen.add(sid)
+        clon, clat = sum(p[0] for p in pts_ll) / len(pts_ll), sum(p[1] for p in pts_ll) / len(pts_ll)
+        district, cd1 = _district_at((clon, clat), zoning) if zoning else (None, None)
+        out.append({"site_id": sid or None, "address": civic_address(rec.get("civic_number"), rec.get("streetname")) or None,
+                    "civic_number": rec.get("civic_number"), "polygon_lonlat": [list(p) for p in pts_ll] + [list(pts_ll[0])],
+                    "shared_m": round(shared, 1), "area_m2": round(area, 1), "district": district, "cd1": cd1,
+                    "centre": {"lat": round(clat, 7), "lon": round(clon, 7)}})
+    out.sort(key=lambda n: -n["shared_m"])
+    return out[:NEIGHBOURS_MAX]
+
+
+def neighbours_reach(site: dict) -> tuple[float, float, float] | None:
+    """(lat, lon, radius in metres) of the parcels to ask the City for around the site: its farthest corner from its
+    centre, and NEIGHBOURS_REACH_M more. None for a site with no parcel polygon."""
+    ring = _open((site.get("parcel") or {}).get("polygon_lonlat") or [])
+    if len(ring) < 3:
+        return None
+    lon0, lat0 = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+    P = project(lat0, lon0)
+    far = max(math.hypot(*P(lon, lat)) for lon, lat in ring)
+    return lat0, lon0, round(min(far + NEIGHBOURS_REACH_M, 250.0), 1)
+
+
 def _same(values: list) -> Any:
     """The value every lot agrees on, else None (a person answers for the assembly)."""
     return values[0] if values and all(v == values[0] for v in values) else None

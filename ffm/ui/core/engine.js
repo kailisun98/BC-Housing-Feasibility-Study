@@ -128,14 +128,17 @@ def ffm_assemble(sites_json):
     except ValueError as e:
         return json.dumps({"error": str(e)})
 
+def ffm_neighbours_reach(site_json):
+    r = assembly.neighbours_reach(json.loads(site_json))
+    return json.dumps(list(r) if r else None)
+
+def ffm_neighbours(site_json, parcels_json, zoning_json=""):
+    return json.dumps(assembly.neighbours(json.loads(site_json), json.loads(parcels_json), json.loads(zoning_json) if zoning_json else None))
+
 def ffm_cohousing(site_json, option_json, as_of):
     from ffm import cohousing
     site, option = json.loads(site_json), json.loads(option_json)
-    households = sum(int(v) for v in (option.get("units") or {}).values() if isinstance(v, (int, float)) and v)
-    shared = cohousing._shared_of(option)
-    shared_m2 = sum(s["area_m2"] for s in shared)
-    return json.dumps({"households": households, "shared": shared, "shared_m2": round(shared_m2, 1), "usual": cohousing.shared_spaces(households),
-                       "mixes": cohousing.mixes(site, date.fromisoformat(as_of), option.get("gfa_m2"), shared_m2)})
+    return json.dumps(cohousing.guide(site, option, date.fromisoformat(as_of)))
 
 def ffm_area_read(body_json):
     from ffm import area
@@ -190,6 +193,7 @@ export function loadEngine() {
                proposeRequest: pyodide.globals.get("ffm_propose_request"), proposalFromResponse: pyodide.globals.get("ffm_proposal_from_response"),
                layout: pyodide.globals.get("ffm_layout"),
                assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package"),
+               neighbours: pyodide.globals.get("ffm_neighbours"), neighboursReach: pyodide.globals.get("ffm_neighbours_reach"),
                cohousing: pyodide.globals.get("ffm_cohousing"), areaRead: pyodide.globals.get("ffm_area_read") };
     setEngineChip(`Engine ready in your browser · Python ${pyodide.runPython("import sys; '%d.%d' % sys.version_info[:2]")}`, "ready");
     return engine;

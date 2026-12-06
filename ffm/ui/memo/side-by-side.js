@@ -12,7 +12,7 @@ import { rev } from "../runs.js";
 import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
 import { fundedWord, intakeNote, layoutOpenItems, MONEY_STATUS, moneyPhrase, moneyWord } from "./answers.js";
 import { splitValues } from "./clauses.js";
-import { millionsOf, stackFigure, stackOf } from "./stack.js";
+import { millionsOf, stackable, stackFigure, stackOf } from "./stack.js";
 import { FIG, fitLabels, NS, SVG_OPEN } from "../figures/common.js";
 
 /* What the two options trade, in the units a board reads: units, storeys, height and floor area, A against B. */
@@ -228,7 +228,7 @@ export function renderSideBySide(run) {
     return unit === "%" ? `${dv > 0 ? "+" : "−"}${Math.abs(dv).toFixed(digits)} points` : `${dv > 0 ? "+" : ""}${numCell(dv, unit, digits)}`;
   };
   const fsr = s => (s.opt.gfa_m2 && s.L.inputs.site.site_area_m2 ? s.opt.gfa_m2 / s.L.inputs.site.site_area_m2 : null);
-  const fam = o => (Number((o.units || {}).two_bed) || 0) + (Number((o.units || {}).three_bed_plus) || 0);
+  const fam = o => (Number((o.units || {}).two_bed) || 0) + (Number((o.units || {}).three_bed_plus) || 0) + (Number((o.units || {}).four_bed) || 0);
   const yards = o => `${(o.setbacks_m || {}).front ?? "—"} / ${(o.setbacks_m || {}).rear ?? "—"} / ${(o.setbacks_m || {}).side ?? "—"}${(o.setbacks_m || {}).lane != null ? ` / lane ${o.setbacks_m.lane}` : ""} m`;
   const pfv = (s, f) => (s.pf ? f(s.pf) : null);
   const moneyRows = [
@@ -258,7 +258,7 @@ export function renderSideBySide(run) {
         return `<tr><th scope="row">${h(k)}</th><td class="num">${numCell(a, unit, digits)}</td><td class="num">${numCell(b, unit, digits)}</td><td class="num">${delta(b, a, unit, digits)}</td></tr>`;
       }).join("")}</tbody></table>`;
   // the two capital stacks at one scale: why one gap is larger than the other is in the drawing
-  const stacks = kind === "rules" || !(left.pf && right.pf) ? "" : stackFigure([stackOf(left.pf, left.label), stackOf(right.pf, right.label)], { H: 200, lh: 15, names: true, cls: "side-stacks", label: "The two capital stacks at one scale" }, h(whyGap(sides)));
+  const stacks = kind === "rules" || !(stackable(left.pf) && stackable(right.pf)) ? "" : stackFigure([stackOf(left.pf, left.label), stackOf(right.pf, right.label)], { H: 200, lh: 15, names: true, cls: "side-stacks", label: "The two capital stacks at one scale" }, h(whyGap(sides)));
   // one section, both buildings on one ground line
   const diffs = kind === "rules" ? [] : differences(sides);
   const section = kind !== "rules" && me.m && other.m ? `<figure class="side-overlay">

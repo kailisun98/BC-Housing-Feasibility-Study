@@ -193,7 +193,7 @@ export function wireOperatorDesk() {
 /* ---- the area schedule ---- */
 
 const SHORT = { homes: "Homes", circulation: "Circulation", core: "Cores", program: "Program", amenity: "Amenity", services: "Services", non_residential: "Non-res.", spare: "Spare" };
-const UNIT_WORD = { three_bed_plus: "3B+", two_bed: "2B", one_bed: "1B", studio: "ST" };
+const UNIT_WORD = { four_bed: "4B", three_bed_plus: "3B+", two_bed: "2B", one_bed: "1B", studio: "ST" };
 
 export function areaScheduleHtml(run) {
   const s = (run.layout || {}).area_schedule;
@@ -212,8 +212,8 @@ export function areaScheduleHtml(run) {
   </section>`;
 }
 
-const UNIT_KEYS = ["three_bed_plus", "two_bed", "one_bed", "studio"];
-const UNIT_LABEL = { three_bed_plus: "Three-bedroom+", two_bed: "Two-bedroom", one_bed: "One-bedroom", studio: "Studio" };
+const UNIT_KEYS = ["four_bed", "three_bed_plus", "two_bed", "one_bed", "studio"];
+const UNIT_LABEL = { four_bed: "Four-bedroom", three_bed_plus: "Three-bedroom+", two_bed: "Two-bedroom", one_bed: "One-bedroom", studio: "Studio" };
 
 /* layout.area_schedule_csv's twin: the same columns and rows. */
 export function areaScheduleCsv(s) {

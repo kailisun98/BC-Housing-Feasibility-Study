@@ -131,6 +131,12 @@ function titleWho(mode) {
   return r && r.mode === mode ? r.who : MODES[mode].who;
 }
 
+/* The tab's title for the layout and the role (5 Dec 2026: a link naming both, ?role=homeowner&mode=manager, laid the
+   page out before the role was known and the tab read "for the development manager"). */
+export function syncTitle() {
+  if (MODES[state.mode]) document.title = `First Read · for ${titleWho(state.mode)}`;
+}
+
 export function setMode(mode, remember = true, announce = true) {
   if (!MODES[mode]) mode = "manager";
   state.mode = mode;

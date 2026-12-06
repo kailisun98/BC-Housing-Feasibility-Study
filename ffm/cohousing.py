@@ -10,10 +10,15 @@ capital cost) and does the group's arithmetic on it:
     mixes(site, on, gfa, shared_m2)      the bedroom mixes the floor area holds once the shared spaces are taken out
     read(ledger, layout, proforma)       the group's table for a run: households, shared spaces and their share of the
                                          floor, the floor and the cost each kind of home carries, what is not counted
+    guide(site, option, on)              what stop 02 shows before a run (the server and the static page both return it)
+    common_house(site, option)           the house kept on the lot as the group's common house, and whether the shared
+                                         spaces put in it fit its floor
 
 The shared spaces live on the option as `layout.extra_programs` [{label, area_m2}], which the plans already place as
 blocks, so they are in the floor area, the plans, the package and the Revit schedule with nothing new to carry.
-A run is read as cohousing where `option.cohousing` is true.
+A run is read as cohousing where `option.cohousing` is true. Where the group keeps the house on the lot as its common
+house (site.kept_as "common_house", 5 Dec 2026, wish list piece 2), the spaces it holds are `option.common_house.shared`
+instead: the plans do not place them, and they take none of the new building's floor or cost.
 
 Declared placeholders, to be replaced by the group's own brief: every figure in SHARED_SPACES. They are this tool's
 starting sizes, not a standard and not from a source. Pure standard library.
@@ -49,16 +54,59 @@ def shared_spaces(households: int) -> list[dict[str, Any]]:
     return out
 
 
-def _shared_of(option: dict) -> list[dict[str, Any]]:
+def _spaces(items: Any) -> list[dict[str, Any]]:
     out = []
-    for ex in ((option.get("layout") or {}).get("extra_programs") or []):
+    for ex in (items if isinstance(items, list) else []):
         try:
             area = float(ex.get("area_m2"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, AttributeError):
             continue
         if area > 0 and str(ex.get("label") or "").strip():
             out.append({"label": str(ex["label"]).strip(), "area_m2": round(area, 1)})
     return out
+
+
+def _shared_of(option: dict) -> list[dict[str, Any]]:
+    """The shared spaces placed in the new building (option.layout.extra_programs)."""
+    return _spaces((option.get("layout") or {}).get("extra_programs"))
+
+
+def _in_house_of(option: dict) -> list[dict[str, Any]]:
+    """The shared spaces the group puts in the house it keeps (option.common_house.shared; 5 Dec 2026, wish list piece 2)."""
+    return _spaces((option.get("common_house") or {}).get("shared") if isinstance(option.get("common_house"), dict) else None)
+
+
+def common_house(site: dict, option: dict) -> dict[str, Any] | None:
+    """The house kept on the lot as the group's common house (site.keep_existing_buildings and site.kept_as
+    "common_house"), or None: its floor as checks.kept_floor reads it, what the group puts in it and whether that fits.
+    {floor_m2, floor_words, holds_m2, fits (None where the floor is not known), words}"""
+    from .checks import kept_floor
+    k = kept_floor(site)
+    if not k or k.get("kept_as") != "common_house":
+        return None
+    holds = round(sum(s["area_m2"] for s in _in_house_of(option)), 1)
+    floor = k.get("floor_m2")
+    fits = (holds <= floor) if floor else None
+    words = (f"the house kept on the lot is the common house, {k['words']}"
+             + (f"; the shared spaces in it take {holds:,.0f} m²" if holds else "; no shared spaces are put in it yet")
+             + ("" if fits is None or not holds else ", which it holds" if fits else f", more than its {floor:,.0f} m²: some must go in the new building or be smaller"))
+    return {"floor_m2": floor, "floor_words": k["words"], "holds_m2": holds, "fits": fits, "words": words}
+
+
+def guide(site: dict, option: dict, on: date, rules: list[Rule] | None = None) -> dict[str, Any]:
+    """What stop 02 shows a group before a run (the server's /api/cohousing and the static page's twin both return
+    this): the households on the option, its shared spaces, the usual list for the group's size, the mixes the new
+    building's floor holds, and the common house where the group keeps one. Spaces in the common house take no floor
+    from the new building, so only the others come off the mixes' net area."""
+    households = sum(int(v) for v in (option.get("units") or {}).values() if isinstance(v, (int, float)) and v)
+    house = common_house(site, option)
+    new = _shared_of(option)
+    inside = _in_house_of(option) if house else []
+    shared = [{**s, "in": "common_house"} for s in inside] + [{**s, "in": "new"} for s in new]
+    new_m2 = round(sum(s["area_m2"] for s in new), 1)
+    return {"households": households, "shared": shared, "shared_m2": round(sum(s["area_m2"] for s in shared), 1), "new_shared_m2": new_m2,
+            "usual": shared_spaces(households), "common_house": house,
+            "mixes": mixes(site, on, option.get("gfa_m2"), new_m2, rules)}
 
 
 def mixes(site: dict, on: date, gfa_m2: float | None, shared_m2: float = 0.0, rules: list[Rule] | None = None) -> list[dict[str, Any]]:
@@ -105,8 +153,13 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         return None
     units = {k: int(v) for k, v in (option.get("units") or {}).items() if isinstance(v, (int, float)) and v}
     households = sum(units.values())
-    shared = _shared_of(option)
+    # the shared spaces in the new building, and those in the house kept as the common house (wish list piece 2), which
+    # take none of the new floor and none of its cost
+    house = common_house(site, option)
+    new = _shared_of(option)
+    shared = [{**s, "in": "common_house"} for s in (_in_house_of(option) if house else [])] + [{**s, "in": "new"} for s in new]
     shared_m2 = round(sum(s["area_m2"] for s in shared), 1)
+    new_m2 = round(sum(s["area_m2"] for s in new), 1)
     gfa = option.get("gfa_m2") if isinstance(option.get("gfa_m2"), (int, float)) else None
     rows = {p.get("key"): p for p in ((layout or {}).get("program") or [])}
     homes = []
@@ -130,15 +183,18 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
     land = (cap or {}).get("land") if isinstance(cap, dict) else None
     if not land:
         not_counted.insert(0, "the land: no price is entered, so the cost here is the building alone")
+    if house:
+        not_counted.append("renovating the house kept as the common house, and bringing it up to the building code for its new use")
     return {
         "households": households,
-        "shared": shared, "shared_m2": shared_m2,
-        "shared_share": round(shared_m2 / gfa, 3) if gfa else None,
+        "shared": shared, "shared_m2": shared_m2, "new_shared_m2": new_m2,
+        "shared_share": round(new_m2 / gfa, 3) if gfa else None,
+        "common_house": house,
         "floor_m2": gfa,
         "floor_per_household_m2": round(gfa / households, 1) if (gfa and households) else None,
         "homes": homes,
         "cost": ({"total_cad": round(total), "per_household_cad": round(total / households) if households else None,
-                  "shared_cad": round(total * shared_m2 / gfa) if gfa else None, "land_cad": round(land) if land else 0,
+                  "shared_cad": round(total * new_m2 / gfa) if gfa else None, "land_cad": round(land) if land else 0,
                   "hard_cad": round(cap.get("hard") or 0), "soft_cad": round(cap.get("soft") or 0), "contingency_cad": round(cap.get("contingency") or 0)}
                  if total else None),
         "suggested_shared": shared_spaces(households) if not shared else [],

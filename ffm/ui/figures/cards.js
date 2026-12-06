@@ -276,7 +276,10 @@ export function yardWords(env) {
 function planCaption(m, ctx) {
   const lot = m.lot;
   const plate = m.envelope.width_m > 0 && m.envelope.depth_m > 0;
-  const room = plate ? `<b>${h(m.envelope.width_m)} × ${h(m.envelope.depth_m)} m</b> ${lot.bbox ? "of plate box, dotted" : "to build on, dashed red"}` : "<b>no plate on the lot as fronted</b>";
+  // a building kept on the lot (5 Dec 2026): the plate box keeps its distance from it, and the caption says so
+  const gap = m.envelope.clear_of_kept_m, kb = m.envelope.box;
+  const room = gap ? (kb && kb.w > 0 && kb.d > 0 ? `<b>${h(fmtNum(Math.round(kb.w * 10) / 10))} × ${h(fmtNum(Math.round(kb.d * 10) / 10))} m</b> of plate box ${h(gap)} m clear of the building kept, dotted` : `<b>no plate ${h(gap)} m clear of the building kept</b>`)
+    : plate ? `<b>${h(m.envelope.width_m)} × ${h(m.envelope.depth_m)} m</b> ${lot.bbox ? "of plate box, dotted" : "to build on, dashed red"}` : "<b>no plate on the lot as fronted</b>";
   const first = lot.bbox
     ? `<b>Lot ${fmtNum(Math.round(lot.polygon_area_m2 || lot.area_m2))} m²</b>, ${lot.source === "drawn" ? "drawn in the tool" : "the City's parcel"} (${h(String((lot.shape || {}).class || "polygon").replace(/_/g, " "))}, ${h(cornerCount(lot))} corners; equivalent rectangle ${h(lot.frontage_m)} × ${h(lot.depth_m)} m); ${yardWords(m.envelope)} leave ${room}.`
     : `<b>Lot ${h(lot.frontage_m)} × ${h(lot.depth_m)} m, ${fmtNum(lot.area_m2)} m²</b>; ${yardWords(m.envelope)} leave ${room}.`;
@@ -284,7 +287,8 @@ function planCaption(m, ctx) {
   let context;
   if (ctx.osm) {
     const om = ctx.osm.omitted || [];
-    context = `Context: ${h(ctx.osm.attribution)}, fetched ${h(ctx.osm.fetched)}${om.length ? `; ${om.length === 1 ? "the building now on the lot" : `the ${om.length} buildings now on the lot`} left out` : ""}.`;
+    const keptN = (lot.existing || []).length;
+    context = `Context: ${h(ctx.osm.attribution)}, fetched ${h(ctx.osm.fetched)}${om.length ? `; ${om.length === 1 ? "the building now on the lot" : `the ${om.length} buildings now on the lot`} ${keptN ? "kept, drawn dashed" : "left out"}` : ""}.`;
   } else {
     const around = [ctx.street.name + " in front"];
     if (ctx.lane) around.push("a lane behind");
@@ -316,10 +320,12 @@ function sectionCaption(m) {
   const lim = outrightLimit(m), b = m.policy_benchmark;
   const hm = v => { const r = Math.round(Number(v) * 100) / 100; return Math.abs(r * 10 - Math.round(r * 10)) < 1e-6 ? r.toFixed(1) : r.toFixed(2); };
   const parts = [];
+  // the FSR counts a building kept on the lot with the new floor (5 Dec 2026): said, so 160 m² does not read as FSR 0.60
+  const kept = om && om.kept_floor_m2 ? ` with the ${fmtNum(Math.round(om.kept_floor_m2))} m² kept` : "";
   if (pm) parts.push(pm.plate_area_m2 > 0
-    ? `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}.`
-    : `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>; no plate fits on the lot as fronted.`);
-  if (om) parts.push(`<b>Outright: ${h(om.storeys)} storeys, ${hm(om.height_m)} m</b>${lim ? (Math.abs(lim - om.height_m) > 0.05 ? `, whole storeys under the ${hm(lim)} m limit` : `, at the ${hm(lim)} m limit`) : ""}, FSR ${h(om.fsr)}${om.plate_area_m2 > 0 ? "" : "; no plate fits"}.`);
+    ? `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}${kept}.`
+    : `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>; ${m.envelope && m.envelope.clear_of_kept_m ? "no plate fits clear of the building kept" : "no plate fits on the lot as fronted"}.`);
+  if (om) parts.push(`<b>Outright: ${h(om.storeys)} storeys, ${hm(om.height_m)} m</b>${lim ? (Math.abs(lim - om.height_m) > 0.05 ? `, whole storeys under the ${hm(lim)} m limit` : `, at the ${hm(lim)} m limit`) : ""}, FSR ${h(om.fsr)}${kept}${om.plate_area_m2 > 0 ? "" : "; no plate fits"}.`);
   if (b && b.height_m) parts.push(`Staff benchmark ${hm(b.height_m[0])} to ${hm(b.height_m[1])} m, about FSR ${h(b.fsr)} (<code>${h(b.rule_id)}</code>).`);
   return parts.join(" ");
 }
@@ -408,9 +414,9 @@ function renderSheets(run, n0) {
    title. The block editor's checks redraw it (`refreshPlanFloor`). */
 let planFloor = null;   // null: the sheet's overview; else the level shown
 
-const PLAN_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", spare: "#ffffff", design_space: "#d9e6d2", commercial: "#f3c9b5", void: "#ffffff" };
-const PLAN_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus: "3b", corridor: "corridor", core: "core", services: "services", amenity: "amenity", non_residential: "non-res", spare: "", design_space: "design space", commercial: "commercial", void: "open" };
-const PLAN_UNITS = [["three_bed_plus", "three-bedroom"], ["two_bed", "two-bedroom"], ["one_bed", "one-bedroom"], ["studio", "studio"]];
+const PLAN_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", four_bed: "#4f87c2", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", spare: "#ffffff", design_space: "#d9e6d2", commercial: "#f3c9b5", void: "#ffffff" };
+const PLAN_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus: "3b", four_bed: "4b", corridor: "corridor", core: "core", services: "services", amenity: "amenity", non_residential: "non-res", spare: "", design_space: "design space", commercial: "commercial", void: "open" };
+const PLAN_UNITS = [["four_bed", "four-bedroom"], ["three_bed_plus", "three-bedroom"], ["two_bed", "two-bedroom"], ["one_bed", "one-bedroom"], ["studio", "studio"]];
 const planLayout = run => editor.result || run.layout;
 const floorShort = lv => lv === 0 ? "Ground" : `L${lv + 1}`;
 

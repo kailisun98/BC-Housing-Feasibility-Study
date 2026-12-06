@@ -20,21 +20,33 @@ const OWNER_TYPES = [["", "Not sure"], ["church", "A church"], ["society", "A no
 const SITE_CONTROL = [["", "Not sure"], ["letter_of_intent", "Letter of intent"], ["purchase_agreement", "Purchase agreement"],
   ["council_resolution", "Council resolution"], ["finalized", "Finalized"], ["none", "None yet"]];
 
-const TENURES = [["social_housing", "Social housing"], ["secured_market_rental", "Secured market rental"], ["other", "Other"]];
+// "other" is homes to own or to sell (suggest's note), so its word says so (5 Dec 2026: a homeowner's run card read "other")
+const TENURES = [["social_housing", "Social housing"], ["secured_market_rental", "Secured market rental"], ["other", "Owned, to live in or to sell"]];
 
 /* What kind of housing the option is (23 Nov 2026; checks.HOUSING_TYPES, housing_kind): the funder and family-unit rules
    in the stack are written for independent rental, and say so for the other three instead of failing them. */
 // layout.BUILDING_TYPES (24 Nov 2026): what kind of building the homes are laid out as
 const BUILDING_TYPES = [["", "Not said (an apartment building)"], ["apartment", "An apartment building: homes off a corridor, a core with the lift"],
   ["ground_oriented", "Ground-oriented: townhouses, a multiplex, stacked townhouses, each home its own door"], ["tower", "A tower: a podium and a tower plate over it"]];
+/* What the building is built in (5 Dec 2026, the wish list's building model): bc.code_basis's construction types in the
+   version of that day, the twin a test keeps equal ([key, label, most storeys or null, floor to floor m]). The type sets
+   the storeys allowed, the floor to floor and the core; each figure is a placeholder, and none is costed. */
+export const CONSTRUCTION_TYPES = [["wood_frame", "Wood frame", 6, 3.0], ["mass_timber", "Mass timber", 18, 3.3], ["concrete", "Concrete", null, 2.9]];
+const CONSTRUCTION_OPTIONS = [["", "Not said (the option's own floor to floor and the usual core)"],
+  ...CONSTRUCTION_TYPES.map(([k, l, n, f]) => [k, `${l}: ${n ? `up to ${n} storeys` : "no storey limit from the type"}, ${f.toFixed(1)} m floor to floor`])];
 const HOUSING_TYPES = [["", "Not said (read as independent rental)"], ["independent", "Independent rental: families, seniors, singles"],
   ["supportive", "Supportive housing"], ["transitional", "Transitional housing"], ["shelter", "A shelter"]];
 const AREA_PLANS = [["", "None, or not sure"], ["downtown_eastside", "The Downtown Eastside Plan"]];
 // what runs along a side of the lot (boundary.EDGE_ROLES)
 const EDGE_OPTIONS = [["", "Not set"], ["street", "A street: a full frontage"], ["lane", "The lane"], ["neighbour", "A neighbouring lot"]];
-const READ_TENURES = [["", "Social housing by a non-profit (as before)"], ["secured_market_rental", "Rented: secured market rental"], ["other", "Owned: to live in or to sell"]];
+const READ_TENURES = [["", "Social housing by a non-profit"], ["secured_market_rental", "Rented: secured market rental"], ["other", "Owned: to live in or to sell"]];
+// the roles asked at 01 who the lot is read for (roles.js gives each a reading to start from)
+const READ_ROLES = ["homeowner", "developer", "cohousing"];
 const INTENTS = [["", "Not said"], ["convert", "Keep the house and divide it into homes"], ["laneway", "Keep the house and add a laneway house"],
   ["both", "Divide the house and add a laneway house"], ["rebuild", "Take the house down and build a multiplex"]];
+// what the building kept on the lot becomes (5 Dec 2026, wish list piece 2): a cohousing group's common house holds the
+// shared rooms, so the new building gives none of its floor to them (cohousing.js, cohousing.py)
+const KEPT_AS = [["", "Homes, or not said"], ["common_house", "The group's common house"]];
 const ODP_SUB_AREAS =[["", "Not sure"], ["1", "1 Main/Hastings"], ["2", "2 Cordova Street"], ["3", "3 Powell Street/Japantown"], ["4", "4 Alexander/Powell"]];
 
 const FIELDS = [
@@ -64,7 +76,7 @@ const FIELDS = [
   { on: "site", key: "odp_sub_area", group: "Identity", label: "Sub-area of the Oppenheimer plan", type: "select", options: ODP_SUB_AREAS, need: "rule",
     only: site => /^DEOD/i.test(String(site.zoning_district || "")),
     reads: ["district_outright_fsr", "district_outright_height"],
-    ask: { stop: 1, q: "Which sub-area of the Downtown-Eastside/Oppenheimer plan?", who: "you, from the plan's map", kind: "select", options: ODP_SUB_AREAS,
+    ask: { stop: 1, q: "Which sub-area of the Downtown-Eastside/Oppenheimer plan?", who: "you, from the plan's map", kind: "select", options: ODP_SUB_AREAS, staff: true,
       when: site => /^DEOD/i.test(String(site.zoning_district || "")),
       why: "The plan sets the floor space ratio and the height by sub-area: 30 m in Main/Hastings, 15 m in Cordova Street and Powell Street/Japantown." },
     info: "A DEOD lot is under the Downtown-Eastside/Oppenheimer Official Development Plan, which has four sub-areas with their own limits. Find the lot on the plan's sub-area map." },
@@ -82,13 +94,13 @@ const FIELDS = [
     info: "With the frontage, the rectangle the massing is drawn in; the street is along the frontage, the lane behind the depth." },
   { on: "site", key: "in_former_community_vision_area", group: "Policy areas", label: "In a former Community Vision area", type: TRI, need: "rule",
     reads: ["rezoning_policy_social_housing"],
-    ask: { stop: 1, q: "Inside a former Community Vision area?", who: "you, from Map 1 of the Interim Rezoning Policy",
+    ask: { stop: 1, q: "Inside a former Community Vision area?", who: "you, from Map 1 of the Interim Rezoning Policy", funders: true, staff: true,
       why: "Decides whether the social housing rezoning policy, and its staff benchmark, applies.",
       where: ["Map 1 of the policy", "https://guidelines.vancouver.ca/policy-rezoning-former-community-visions-areas.pdf"] },
     info: "Map 1 of the Interim Rezoning Policy for Social Housing (1 Nov 2023, amended 31 Mar 2026). Inside the map, 100% social housing can rezone to CD-1 against a staff benchmark (here about 19.9 to 21.3 m and FSR 3.0). Outside it, the Affordable Housing Policies (1989) or an area plan apply and this rule reads 'not applicable'." },
   { on: "site", key: "in_transit_oriented_area", group: "Policy areas", label: "In a transit-oriented area", type: TRI, need: "rule",
     reads: ["toa_status", "ssmuh_minimum_units"],
-    ask: { stop: 1, q: "Inside a transit-oriented area?", who: "you, from the City's TOA map",
+    ask: { stop: 1, q: "Inside a transit-oriented area?", who: "you, from the City's TOA map", staff: true,
       why: "Inside one, the Province sets a minimum height and density by tier.",
       where: ["the City's June 2024 release on the areas", "https://vancouver.ca/news-calendar/city-passes-housing-transit-friendly-action-june-2024.aspx"] },
     info: "Bill 47 (2023): inside a provincially designated transit-oriented area the City may not refuse the minimum height and density for the tier. Vancouver designated 29 such areas in June 2024, around SkyTrain stations and bus exchanges. Check the City's TOA map; 'Not sure' comes back as uncertain." },
@@ -96,7 +108,7 @@ const FIELDS = [
     // short enough for the architect's schedule (17 Nov 2026: "Tier 4 · bus exchange, within 200 m" was cut in it)
     options: [["", "Not sure"], ["1", "1 · SkyTrain, 200 m"], ["2", "2 · SkyTrain, 400 m"], ["3", "3 · SkyTrain, 800 m"],
       ["4", "4 · bus exchange, 200 m"], ["5", "5 · bus exchange, 400 m"]],
-    ask: { stop: 1, q: "Which tier?", who: "you, from the same map", when: site => site.in_transit_oriented_area === true,
+    ask: { stop: 1, q: "Which tier?", who: "you, from the same map", when: site => site.in_transit_oriented_area === true, staff: true,
       why: "Sets the minimum: 20, 12 or 8 storeys, by the distance to the station or exchange." },
     info: "Distance bands: around a SkyTrain station Tier 1 within 200 m, minimum allowable 20 storeys; Tier 2 200 to 400 m, 12 storeys; Tier 3 400 to 800 m, 8 storeys. Around a bus exchange (the Kootenay Loop, say) Tier 4 within 200 m, 12 storeys; Tier 5 200 to 400 m, 8 storeys. The tier comes from the City's TOA map, which the tool does not read." },
   { on: "site", key: "frequent_bus_stop_within_400m", group: "Policy areas", label: "Frequent bus stop within 400 m", type: TRI, need: "", ref: "note",
@@ -113,17 +125,17 @@ const FIELDS = [
     info: "Printed in the memo's inputs." },
   // the architect's schedule offers the manager's choices (17 Nov 2026: it was free text showing "municipality")
   { on: "site", key: "owner_type", group: "Owner", label: "Owner type", type: "select", options: OWNER_TYPES, need: "", reads: ["dcl_cac"],
-    ask: { stop: 1, q: "Who owns the land?", who: "you", kind: "select", options: OWNER_TYPES,
+    ask: { stop: 1, q: "Who owns the land?", who: "you", kind: "select", options: OWNER_TYPES, funders: true,
       why: "A church, society or government owner lets the money count the land at a nominal value.",
       where: ["the land title, or BC Assessment", "https://www.bcassessment.ca/"] },
     info: "A note for the memo: church, society, municipality, private. The DCL exemption for church use is read from the referral report, not from this field. The pro-forma carries the land at a nominal value where the owner is a church, a society or a government on a long lease." },
   { on: "site", key: "area_plan", group: "Policy areas", label: "Area plan", type: "select", options: AREA_PLANS, need: "rule", reads: ["family_unit_share"],
-    ask: { stop: 1, q: "Inside an area plan the rules hold?", who: "you, or the City's planner", kind: "select", options: AREA_PLANS,
+    ask: { stop: 1, q: "Inside an area plan the rules hold?", who: "you, or the City's planner", kind: "select", options: AREA_PLANS, staff: true,
       why: "Inside the Downtown Eastside the Plan's own family-unit target (25%, supportive homes left out) is read in place of the city-wide one.",
       where: ["the Downtown Eastside Plan's map of its area"] },
     info: "The rules hold one area plan's housing target so far, the Downtown Eastside Plan's. Other area plans are not in the rules; the memo does not test them." },
   { on: "site", key: "builds_to_lot_lines", group: "Lot", label: "The street is built to its lot lines", type: TRI, need: "figure",
-    ask: { stop: 1, q: "Do buildings on this street stand on their lot lines?", who: "you, or the architect",
+    ask: { stop: 1, q: "Do buildings on this street stand on their lot lines?", who: "you, or the architect", staff: true,
       why: "Where the rules have no yards for the district, the suggestion assumes front and side yards, which shrink the building. On a downtown or shopping street say yes and none are assumed." },
     info: "Used only where the rules hold no yard rule for the district: yes drops the placeholder front and side yards to zero (the rear one stays, for the lane). Where the district's yards are in the rules, they are read instead." },
   // who the lot is read for and what its owner means to do (30 Nov 2026, the generalist tool): asked of a homeowner, a
@@ -132,7 +144,7 @@ const FIELDS = [
   { on: "site", key: "reading_as.tenure", group: "Owner", label: "The lot is read for", type: "select", options: READ_TENURES, need: "rule",
     reads: ["district_outright_fsr", "district_outright_height"],
     ask: { stop: 1, q: "Will the homes be rented, or owned?", who: "you", kind: "select", options: READ_TENURES,
-      when: site => ["homeowner", "developer", "cohousing"].includes(document.documentElement.dataset.role || "") || !!(site.reading_as && site.reading_as.tenure),
+      when: site => READ_ROLES.includes(document.documentElement.dataset.role || "") || !!(site.reading_as && site.reading_as.tenure),
       why: "Many districts allow more floor area or more homes for rental or for social housing than for homes that are owned, so the answer changes what the lot takes." },
     info: "The tenure the suggested option and 'what the lot takes' are read under. Blank reads every lot as social housing by a non-profit, as First Read did before it had roles. The option's own Tenure row is what a run tests." },
   { on: "site", key: "intent", group: "Owner", label: "What the owner means to do", type: "select", options: INTENTS, need: "",
@@ -143,7 +155,19 @@ const FIELDS = [
   { on: "site", key: "keep_existing_buildings", group: "Owner", label: "The buildings on the lot stay", type: TRI, need: "rule", ref: "open item",
     ask: { stop: 1, q: "Do the buildings on the lot stay?", who: "you, then the architect",
       why: "The drawings assume a clear lot; a building that stays changes the massing." },
-    info: "The massing is drawn on a clear lot. Yes means a building stays and the architect must draw the kept footprint; No means the lot is cleared; Not sure becomes an open item with the manager's name." },
+    info: "No means the lot is cleared; Not sure becomes an open item with the manager's name. Yes keeps the building the lookup found on the lot: the plan draws it, the new plate stands 3 m clear of it all round (a placeholder until the City says the separation), and its floor counts toward the floor space ratio with the new floor. The open item asks the City to confirm both." },
+  // wish list piece 2 (5 Dec 2026): the kept building's floor, the person's figure first (checks.kept_floor), else the
+  // lookup's footprint × its storeys
+  { on: "site", key: "kept_floor_area_m2", group: "Owner", label: "Floor area of the building that stays (m²)", type: "number", need: "rule", reads: ["district_outright_fsr"],
+    ask: { stop: 1, q: "How much floor does the building that stays have?", who: "you, or the architect from a survey", when: site => site.keep_existing_buildings === true,
+      why: "Its floor counts toward the floor space ratio with the new building's, so the new one gets less. Left blank, the City's footprint and height on file give a rough figure.",
+      where: ["BC Assessment's finished floor area, or the house's drawings", "https://www.bcassessment.ca/"] },
+    info: "Counted toward the floor space ratio with the new floor, and taken off what the suggestion gives the new building. Left blank, the floor is the footprint the lookup found times its storeys (its levels on file, else its height over 3 m): rough, and said so. Whether a basement or a house kept under a heritage or multiplex clause counts this way is the City's to say; the open item asks." },
+  { on: "site", key: "kept_as", group: "Owner", label: "The building that stays is", type: "select", options: KEPT_AS, need: "",
+    ask: { stop: 1, q: "What will the house that stays be?", who: "the group", kind: "select", options: KEPT_AS,
+      when: site => site.keep_existing_buildings === true && (document.documentElement.dataset.role === "cohousing" || !!site.kept_as),
+      why: "As the common house it holds the shared rooms, so the new building gives none of its floor to them." },
+    info: "A cohousing group can keep the house as its common house: the shared rooms the guide counts go in it, not in the new building, and the table of shared spaces says so. Renovating it is not costed." },
   { on: "site", key: "land_tenure_plan", group: "Owner", label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
     // asked once, at 02, as the option's "How will the land under the homes be held?" (24 Nov 2026: it was asked here
     // as free text and again at 02 as a choice); the architect's schedule keeps this field
@@ -153,12 +177,12 @@ const FIELDS = [
     info: "Placeholders, assumptions and what still needs checking. The memo prints them." },
   // the front of a corner lot: asked at stop 1 only where the lookup found two streets; not a schedule row
   { on: "site", key: "front_street", label: "Which street is the front", type: "select", need: "rule", ref: "drawings",
-    ask: { stop: 1, q: "Which street is the front?", who: "you, or the architect confirms it", when: site => cornerStreets(site).length > 0,
+    ask: { stop: 1, q: "Which street is the front?", who: "you, or the architect confirms it", when: site => cornerStreets(site).length > 0, staff: true,
       why: "Sets which yards are front, side and rear, and so the envelope.", where: ["the survey, or the address the City lists"] },
     info: "The front street sets the yards, the envelope and the massing; choosing the other street turns the lot to it (the site's front_face)." },
   // a lane behind the lot as fronted: RT-3 takes the distance to the lane's centre line off the rear yard (s.3.1.2.17)
   { on: "site", key: "context.lane_behind", group: "Lot", label: "A lane behind the lot", type: TRI, need: "rule", reads: ["district_setbacks"],
-    ask: { stop: 1, q: "A lane behind the lot, opposite the front?", who: "you, or the architect from the survey",
+    ask: { stop: 1, q: "A lane behind the lot, opposite the front?", who: "you, or the architect from the survey", staff: true,
       why: "A lane behind can shorten the rear yard (RT-3 takes off the distance to its centre line).", where: ["the map above, or the survey"] },
     info: "Where the rear of the lot (the side opposite the front) runs along a lane. RT-3 reduces the 20.0 m rear yard by the distance from the rear property line to the lane's ultimate centre line (s.3.1.2.17), taken as 3.05 m, half a standard 6.1 m lane, unless the site gives its own figure (context.lane_to_centre_line_m). The lookup suggests a lane from the City's lanes data, with its distance; a person takes it or not. Not sure leaves the full rear yard. Where the architect sets what runs along the rear (Along the rear, below), that answer is read instead." },
   // the streets and the lane along the lot (26 Nov 2026, Kai: "allow architects to set multiple primary full street
@@ -187,7 +211,7 @@ const FIELDS = [
     info: "The Community Housing Fund takes non-profit societies, housing co-operatives, municipal housing providers and First Nations; private or other proponents fail that check. BC Builds takes any proponent that meets its below-market terms." },
   { on: "option", key: "housing_type", group: "Option", label: "Kind of housing", type: "select", options: HOUSING_TYPES, need: "rule",
     reads: ["chf_fit", "bc_builds_fit", "family_unit_share"],
-    ask: { stop: 2, q: "Who are the homes for?", who: "you", kind: "select", options: HOUSING_TYPES,
+    ask: { stop: 2, q: "Who are the homes for?", who: "you", kind: "select", options: HOUSING_TYPES, funders: true,
       why: "The funders and the family-unit rule in the rules are written for independent rental. Supportive, transitional and shelter housing are not failed against them: the memo says no program in the rules fits and who to ask." },
     info: "Independent rental is what the Community Housing Fund, BC Builds and the family-unit requirement are written for. For supportive or transitional housing or a shelter those rules read not applicable or uncertain, with the question handed to BC Housing or the City's planner; the money then needs the project's own rents and running costs." },
   { on: "option", key: "building_type", group: "Building", label: "Building type", type: "select", options: BUILDING_TYPES, need: "figure",
@@ -198,14 +222,18 @@ const FIELDS = [
     ask: { stop: 2, q: "How many storeys of podium under the tower?", who: "you, or the architect", when: (site, val) => !!val && val("building_type") === "tower",
       why: "The podium takes the plate the floor area gives; the tower plate stands over it. 0 runs the tower plate from the ground." },
     info: "The storeys the podium has. The ground floor's uses go in it, the tower's homes over it." },
+  { on: "option", key: "construction_type", group: "Building", label: "Construction type", type: "select", options: CONSTRUCTION_OPTIONS, need: "figure", reads: ["code_basis_flags"],
+    ask: { stop: 2, q: "Built in what?", who: "you, or the architect", kind: "select", options: CONSTRUCTION_OPTIONS,
+      why: "Sets the storeys the building may have, its floor to floor and its core: wood frame to six storeys, mass timber to 18 round a concrete core, concrete with no limit from the type. Each figure is a placeholder, and the type is not costed." },
+    info: "Wood frame to six storeys, mass timber to 18 (encapsulated, under the VBBL) round a concrete core, concrete with no limit from the type. Choosing one sets the floor to floor to the type's placeholder and the core the plans draw; more storeys than the type allows is a condition in the memo. The hard cost does not change with the type: no cost source for the types has been found." },
   { on: "option", key: "tower_plate_m2", group: "Building", label: "Tower plate (m²)", type: "number", need: "figure",
     info: "A tower floor's area. Blank uses 650 m², a placeholder within the 550 to 750 m² one core with a scissor stair serves well." },
   { on: "option", key: "indigenous_led", group: "Option", label: "Indigenous-led or partnered", type: TRI, need: "rule", reads: ["program_match"],
-    ask: { stop: 2, q: "Indigenous-led, or partnered with an Indigenous housing provider or Nation?", who: "you",
+    ask: { stop: 2, q: "Indigenous-led, or partnered with an Indigenous housing provider or Nation?", who: "you", funders: true,
       why: "The Indigenous Housing Fund is for housing built with Indigenous housing providers, First Nations and Indigenous organizations. Not sure leaves it listed as a program that would fit." },
     info: "Read by the list of programs in answer 2: yes names the Indigenous Housing Fund as written for the housing, no leaves it out, not sure lists it as depending on this answer. Its criteria are not tested." },
   { on: "option", key: "women_leaving_violence", group: "Option", label: "For women and children leaving violence", type: TRI, need: "rule", reads: ["program_match"],
-    ask: { stop: 2, q: "For women, gender-diverse people and children leaving violence?", who: "you",
+    ask: { stop: 2, q: "For women, gender-diverse people and children leaving violence?", who: "you", funders: true,
       why: "The Women's Transition Housing Fund is for transition houses, safe homes, second-stage and long-term housing for them." },
     info: "Read by the list of programs in answer 2, as the question above it is." },
   { on: "option", key: "approval_route", group: "Rezoning path", label: "How it is approved", type: "select", need: "rule", reads: ["family_unit_share", "rezoning_policy_social_housing"],
@@ -223,7 +251,7 @@ const FIELDS = [
     info: "The date the City issued the development permit. The memo's front sheet lists it as already decided, and the items a permit settles (the yards, the trees, the buildings that stay, heritage) leave the open items." },
   { on: "option", key: "land_agreement_signed_on", group: "Funding", label: "Land agreement signed on", type: "text", need: "rule",
     help: "A date. Blank: not yet signed.",
-    ask: { stop: 2, q: "Is the land agreement signed? The date, if so", who: "you", placeholder: "2026-03-31",
+    ask: { stop: 2, q: "Is the land agreement signed? The date, if so", who: "you", placeholder: "2026-03-31", funders: true,
       when: (site, val) => !!val && !!val("land_tenure"),
       why: "A signed lease or transfer is decided, not assumed: the front sheet says so beside how the land is held." },
     info: "The date the lease, the transfer or the air-space parcel agreement was signed. The front sheet lists it as already decided." },
@@ -236,7 +264,7 @@ const FIELDS = [
       why: "An approved rezoning is not asked for again: answer 1 reads it as approved, and the rules written for a rezoning application leave the open items." },
     info: "The date Council approved the rezoning the path names (after the public hearing). Answer 1 then reads By rezoning: approved, and the policy the rezoning was tested against is no longer an open item; what the permit still asks (trees, the yards) stays." },
   { on: "option", key: "developer_partner", group: "Option", label: "Teamed with a developer or builder", type: TRI, need: "rule", reads: ["bc_builds_fit"],
-    ask: { stop: 2, q: "Teamed with a developer or builder?", who: "you",
+    ask: { stop: 2, q: "Teamed with a developer or builder?", who: "you", funders: true,
       why: "BC Builds asks a non-profit to team with a developer or builder; No fails that check." },
     info: "BC Builds asks a non-profit to team with a developer or builder; a 'No' here fails that check for a non-profit." },
   { on: "option", key: "storeys", group: "Building", rowOf: "b1", label: "Storeys", type: "number", int: true, need: "run",
@@ -284,10 +312,13 @@ const FIELDS = [
   { on: "option", key: "units.three_bed_plus", group: "Homes", rowOf: "u", label: "3-bed+ homes", type: "number", int: true, need: "rule", reads: ["family_unit_share"],
     figure: { g: "homes", n: 8, kind: "int" },
     info: "Counts as a family unit, and from 27 Oct 2026 at least 5% of units must have three or more bedrooms." },
+  { on: "option", key: "units.four_bed", group: "Homes", rowOf: "u", label: "4-bed homes", type: "number", int: true, need: "figure", reads: ["family_unit_share"],
+    info: "Four-bedroom homes, BC Housing's 112 m² net each. They count as family units with three or more bedrooms, are placed with the three-bedroom homes on the lowest floors, and are priced at the three-bedroom rents, the tables having no four-bedroom column. Blank is none." },
   { on: "option", group: "Homes", type: "units-live" },
   { on: "option", key: "tenure", group: "Tenure", label: "Tenure", type: "select", need: "run",
     reads: ["rezoning_policy_social_housing", "social_housing_definition", "below_market_rental_policy", "dcl_cac"], options: TENURES,
-    ask: { stop: 2, q: "Tenure", who: "you",
+    // a role asked "rented, or owned?" at 01 is not asked again here (5 Dec 2026, the role pass): the reading sets it
+    ask: { stop: 2, q: "Tenure", who: "you", when: () => !READ_ROLES.includes(document.documentElement.dataset.role || ""),
       why: "Social housing pays no development cost levies and rezones under the social housing policy; secured market rental answers to the below-market rental policy." },
     info: "Social housing, as the DCL By-law defines it, is exempt from development cost levies and community amenity contributions and rezones under the social housing policy. Secured market rental answers to the below-market rental policy instead (20% of floor area at 20% below the CMHC average)." },
   { on: "option", key: "share_below_hils", group: "Tenure", rowOf: "t1", label: "Share below HILs", type: "number", share: true, need: "rule",
@@ -305,6 +336,9 @@ const FIELDS = [
     info: "The social housing definition needs the building owned by a non-profit society, a housing co-operative, the City, the Province or Canada. A private owner fails it." },
   { on: "option", key: "public_funding", group: "Funding", label: "Public funding sought", type: TRI, need: "",
     reads: ["chf_fit", "bc_builds_fit"],
+    // asked of a developer (5 Dec 2026, the role pass): a market project by default, the funders' questions on a yes
+    ask: { stop: 2, q: "Will you seek public funding?", who: "you", when: () => (document.documentElement.dataset.role || "") === "developer",
+      why: "Yes, or not sure, tests the funders' criteria (BC Builds, the Community Housing Fund) and asks their questions. No reads the option as a market project: no program's grant is counted." },
     info: "No: a market developer, a homeowner or a group paying its own way. The funders' criteria are then not read as this option's open items and answer 2 says no funding is sought; the programs stay listed in the ledger. Yes or not sure: the target programs below are tested as before." },
   { on: "option", key: "target_programs", group: "Funding", label: "Target programs", type: "programs", need: "rule", reads: ["chf_fit", "bc_builds_fit"],
     info: "The funders whose fit decides the memo's second answer. Programs left unticked are still run and listed in the ledger as information." },
@@ -327,7 +361,7 @@ const FIELDS = [
     reads: ["bc_builds_fit", "below_market_rental_policy"], help: "0.20 = 20%", figure: { g: "terms", n: 16, kind: "number" },
     info: "The discount of those units to market: at least 20% for BC Builds (0.20)." },
   { on: "option", key: "site_control", group: "Funding", label: "Site control", type: "select", need: "rule", reads: ["chf_fit"], options: SITE_CONTROL,
-    ask: { stop: 2, q: "Site control", who: "you",
+    ask: { stop: 2, q: "Site control", who: "you", funders: true,
       why: "The Community Housing Fund's readiness bar: a finalized deal, a purchase agreement, a letter of intent or a council resolution; none yet fails it." },
     info: "Readiness for a funding call. The Community Housing Fund accepts a finalized deal, a purchase agreement, a letter of intent or a council resolution; 'none yet' fails the readiness bar. Construction must also be able to start within 18 months of an award." },
   { on: "option", key: "land_tenure_plan", group: "Funding", label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
@@ -352,25 +386,31 @@ const FIELDS = [
     info: "A capital campaign, a grant or a partner's contribution toward the space that is not homes, which housing programs do not pay for. It is shown as its own line in what pays for the building." },
   { on: "option", key: "finance.equity_cad", group: "Money", rowOf: "fin", label: "Equity ($)", type: "number", need: "rule", ref: "money", money: true,
     info: "Cash the proponent brings. Blank means none; the funding stack is then grants plus the debt the net operating income can carry." },
+  // homes sold (5 Dec 2026, the role pass: a developer's owned homes): no default, so no sale is guessed
+  { on: "option", key: "finance.sale_price_per_m2_cad", group: "Money", rowOf: "fin", label: "Sale price ($ a m² of the homes)", type: "number", need: "rule", ref: "money", money: true,
+    info: "What homes like these sell for, a square metre of their own floor inside their walls (an appraiser's or a realtor's figure for the area). Read only where the homes are owned and no public funding is sought; the margin is the sales less the capital cost. Blank: no sale is assumed and the money answer is unsure." },
   { on: "option", key: "finance.other_grants_cad", group: "Money", rowOf: "fin", label: "Other grants ($)", type: "number", need: "rule", ref: "money", money: true,
     info: "Grants beyond the Community Housing Fund's provisional per-unit grant, which the pro-forma counts on its own when the fund is targeted." },
   { on: "option", key: "ground_floor_height_m", group: "Building", label: "Ground floor height (m)", type: "number", need: "figure",
     help: "blank = the same as the floors above",
     info: "A shop or community floor taller than the homes above it. The section, the elevations and the building's height then carry it; blank draws every floor at the floor-to-floor height." },
+  { on: "option", key: "storey_heights_m", group: "Building", label: "Each storey's height (m)", type: "heights", need: "figure", ref: "drawings",
+    help: "4.5, , 3.6",
+    info: "A height for each storey, ground floor first, separated by commas: \"4.5, , 3.6\" is a 4.5 m ground floor, the second storey at the floor to floor, a 3.6 m third. A blank keeps the floor to floor; a height under 2.4 m or over 8 m is ignored. A ground floor given here stands over the ground floor height above, and like it is taken only where it is taller than the floor to floor. The section, the elevations, the 3D view and the building's height add them up." },
   { on: "option", key: "unit_area_allowance", group: "Homes", label: "Home sizes, as a factor on BC Housing's areas", type: "number", need: "figure",
     help: "1.00 = the areas as published; blank = 1.10",
     info: "The first layout draws each home at BC Housing's minimum net area times this factor (then 8% for partitions). Blank is 10% over; 1.00 is the published areas; a built scheme with smaller homes may need less. Between 0.8 and 1.5." },
   { on: "option", key: "beds", group: "Homes", label: "Beds (a shelter or shared rooms)", type: "number", int: true, need: "rule", reads: ["shelter_beds"],
     info: "For a shelter or rooms that sleep more than one: the number of beds, beside the homes. The operating table then gives the subsidy a bed a month as well, and for a shelter the rules give the sleeping floor the beds need (4.6 m² a bed space, four beds a room at most)." },
   { on: "option", key: "operator", group: "Option", label: "Who operates the homes", type: "text", need: "rule", ref: "open item",
-    ask: { stop: 2, q: "Who will operate the homes?", who: "you", placeholder: "the society itself, or the partner's name",
+    ask: { stop: 2, q: "Who will operate the homes?", who: "you", placeholder: "the society itself, or the partner's name", funders: true,
       why: "A funder asks who runs the building before anything else. Blank is an open item where the housing is supportive, transitional or a shelter, or where the land owner is not the proponent." },
     info: "The operator's name, printed in the memo's title block. Where it differs from the proponent, the memo asks for the agreement between them." },
   { on: "option", key: "land_tenure", group: "Funding", label: "How the homes' land is held", type: "select", need: "rule", reads: ["chf_fit"],
     // one "Not sure" (24 Nov 2026: "Not sure" and "Still to settle" sat side by side and meant the same; the engine
     // still reads a saved "to_confirm" as unsure)
     options: [["", "Not sure"], ["owned", "Owned by the proponent"], ["lease_60_plus", "A lease of 60 years or more at a nominal rent"], ["lease_shorter", "A shorter lease"], ["air_space_parcel", "An air-space parcel or strata lot"]],
-    ask: { stop: 2, q: "How will the land under the homes be held?", who: "you, with the land owner",
+    ask: { stop: 2, q: "How will the land under the homes be held?", who: "you, with the land owner", funders: true,
       why: "The Community Housing Fund needs ownership, or a lease of 60 years or more at a nominal rent. Not sure comes back as an open item." },
     info: "Read by the Community Housing Fund check in place of the free-text land tenure plan: ownership, an air-space parcel or a lease of 60 years or more passes; a shorter lease fails; not sure is uncertain." },
   { on: "option", key: "as_built", group: "Option", label: "A completed project, entered to check the tool", type: TRI, need: "figure",
@@ -490,13 +530,21 @@ export function hasPart(option, part) {
   return false;
 }
 
+/* City staff by role, never by name (5 Dec 2026, the wish list's piece 6): the choices a recorded staff answer takes,
+   the keys and words of engine.STAFF_ROLES. */
+export const STAFF_ROLES = [["enquiry_officer", "An enquiry officer at the Development and Building Services Centre"], ["project_facilitator", "A project facilitator"],
+  ["rezoning_planner", "A rezoning planner"], ["area_planner", "The area's planner"], ["heritage_planner", "A heritage planner"],
+  ["engineering", "Engineering services staff"], ["other", "City staff, role not recorded"]];
+
 /* What the rules leave to a person, asked in the flow: the site's at stop 1, the option's at stop 2. */
 /* (20 Nov 2026) `why`: what the answer changes, in a few words; `where`: [where to find it, its public URL if any];
    `examples`: suggestions a text answer offers (a datalist), for a question that takes a phrase. */
 export const ANSWERS = Object.fromEntries(FIELDS.filter(f => f.ask).map(f => [f.key, {
-  on: f.on, stop: f.ask.stop, who: f.ask.who, when: f.ask.when || null, label: f.ask.q, placeholder: f.ask.placeholder || "",
+  // `funders`: asked only where public funding may be sought (route-stage.js askedHere)
+  // `staff`: City staff can answer it, so the answer can be recorded as theirs (engine.STAFF_READS holds the same keys)
+  on: f.on, stop: f.ask.stop, who: f.ask.who, when: f.ask.when || null, funders: !!f.ask.funders, staff: !!f.ask.staff, label: f.ask.q, placeholder: f.ask.placeholder || "",
   why: f.ask.why || "", where: f.ask.where || null, examples: f.ask.examples || null,
-  kind: f.ask.kind || (f.type === TRI ? "tri" : f.type === "select" ? "select" : "text"), options: f.ask.options || f.options || [] }]));
+  kind: f.ask.kind || (f.type === TRI ? "tri" : f.type === "select" ? "select" : f.type === "number" ? "number" : "text"), options: f.ask.options || f.options || [] }]));
 
 const NEED_WORD = { run: "needed to run", rule: "read by a rule; blank means uncertain", figure: "drawings only" };
 

@@ -85,7 +85,8 @@ class TheWordsOnThePage(unittest.TestCase):
             text = (UI / f).read_text(encoding="utf-8")
             self.assertNotIn("isn't built yet. Saving", text, f)
             self.assertNotIn("scenarios can't be saved", text, f)
-            self.assertIn("no link to share one yet", text, f)
+            # the link was built the same day (wish list piece 4, tests/test_planner_toa.py): the note says it works
+            self.assertIn("Scenarios you keep stay in this browser", text, f)
 
     def test_the_doors_fold_names_what_is_not_covered(self):
         html = (UI / "home.html").read_text(encoding="utf-8")

@@ -11,7 +11,7 @@
 
 import { $, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
-import { setMode } from "./modes.js";
+import { setMode, syncTitle } from "./modes.js";
 import { chosenAddresses, openPlanner } from "./planner.js";
 import { clearPreloadedSite } from "./files.js";
 import { guideLookup } from "./guide.js";
@@ -33,10 +33,16 @@ export const ROLES = {
     specialist: { href: "bchft/", app: "bchft/app.html", label: "Open the BC Housing funding check",
       line: "A non-profit's funding memo is a tool of its own, simpler than this one: a site, an option, the funders' tests, the memo and the board's PDF." },
   },
+  // `reading`: who a site is read for until the person says otherwise at 01 (applyReading); `money`: how answer 4 reads
+  // the money (moneyViewFor, proforma.MONEY_VIEWS); `route`: the route's lines, in the role's own words (5 Dec 2026, the
+  // role pass, Kai: "each role's own questions, words and money; no non-profit default")
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
+    reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "tenure",
     line: "See what one lot, or a few side by side, can hold as zoned or rezoned, with your own mix of homes and a first budget. Then hand it to your architect.",
     steps: ["Enter the address, or several to assemble", "Keep the zoning, or test a district", "See what the site takes", "Set the homes and sizes", "Run the rules", "Issue to the architect"],
+    route: { 1: "An address, or several lots to assemble", 2: "The homes, their sizes, rented or owned", 3: "Land, cost, and rents or a sale price",
+      then: "Then the memo: what is allowed, what is unsure, the money, and a package for your architect." },
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
   },
   architect: {
@@ -47,22 +53,28 @@ export const ROLES = {
   },
   homeowner: {
     label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
+    reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "cost",
     line: "What your own lot can hold, in plain words, and who to ask about the rest.",
     steps: ["Enter your address", "See your lot today and say what you want to do", "See what the lot takes and set the homes", "Run the rules", "Download, and ask an architect"],
-    depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "off", area: "plain", handoff: "download" },
-    note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows; a laneway house, or converting the house you have, isn't covered yet, and the memo tells you who to ask.",
+    route: { 1: "Your address, and what you want to do", 2: "What your lot could hold", 3: "Check it, then read the rules",
+      then: "Then the summary: what the rules say, a rough building cost, and who to ask about the rest." },
+    depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "plain", area: "plain", handoff: "download" },
+    note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows and gives a rough building cost, not a quote; a laneway house, or converting the house you have, isn't covered yet, and the memo tells you who to ask.",
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,
     line: "A map of lots and the buildings on them, in plan or 3D. Choose lots, test a rezoning, and see what it would mean for homes and people.",
     steps: ["Open on the map: lots and buildings, in plan or 3D", "Choose lots by pressing them or finding their address", "Test a rezoning on the lots chosen", "Read the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
-    note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Scenarios you keep stay in this browser and can be written out as one comparison; there is no link to share one yet.",
+    note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Scenarios you keep stay in this browser and can be written out as one comparison; a link opens one in another browser, read again under that day's rules, and the view prints on one page. Transit-oriented tiers are read from the SkyTrain stations only; bus exchanges are not.",
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
+    reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "household",
     line: "One lot or several, keeping a house or building new: your households, the spaces you'll share, and what each household would carry.",
     steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
+    route: { 1: "The lots, and whether a house stays", 2: "Households, shared spaces and the mix", 3: "A land price if you have one",
+      then: "Then the memo: what is allowed, what each household would carry, and who to ask." },
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
     note: "Shared spaces start at rough sizes, and each household's cost is the building alone at a catalogue price, not a quote. How your group holds the land isn't covered yet; the memo tells you who to ask.",
   },
@@ -132,9 +144,20 @@ export function linkDecides() {
    that already says is left as it is. Called when the role is taken and when a site is set (guide.js). */
 export function applyReading(site) {
   const r = roleProfile();
-  if (!site || !r || !r.no_funders || (site.reading_as && site.reading_as.tenure)) return false;
-  site.reading_as = { tenure: "other", proponent_type: "private", public_funding: false };
+  if (!site || !r || !r.reading || (site.reading_as && site.reading_as.tenure)) return false;
+  site.reading_as = { ...r.reading };
   return true;
+}
+
+/* How answer 4 reads the money for the role taken (proforma.MONEY_VIEWS), from the option about to run: a homeowner the
+   building's cost, a cohousing group the cost per household, a developer by the tenure (a market rental, or homes
+   sold) unless public funding is sought, when the funders' money is read as before. Null: the money as it always was.
+   Pure. */
+export function moneyViewFor(r, o) {
+  if (!r || !r.money || !o) return null;
+  if (r.money !== "tenure") return r.money;
+  if (o.public_funding !== false) return null;
+  return o.tenure === "secured_market_rental" ? "rental" : o.tenure === "other" ? "sale" : null;
 }
 
 function syncRoleButton() {
@@ -186,8 +209,13 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
     guide.candidate = "outright";
     guide.programs = [];
     applyReading(state.site);
+  } else if (r.reading) {
+    // a developer starts as a market project: no program in view until they say they will seek public funding at 02
+    if (r.reading.public_funding === false) guide.programs = [];
+    applyReading(state.site);
   }
   if (layout) setMode(r.mode, true, false);
+  else syncTitle();
   if (r.planner) openPlanner();      // the planner's view takes the memo pane (planner.js)
   if (fresh) clearPreloadedSite().then(() => offerLots(lots, r.who)).catch(() => { /* the stage says what it could not load */ });
   else offerLots(lots, r.who);

@@ -26,7 +26,7 @@ import {
 import { loadPaper } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
 import { wireHandoff } from "./handoff.js";
-import { plannerGoTo } from "./planner.js";
+import { plannerGoTo, plannerOpenLink } from "./planner.js";
 import { followSentLink } from "./send.js";
 
 async function init() {
@@ -272,7 +272,9 @@ async function followLink() {
   const addr = String(q.get("address") || "").trim().slice(0, 120);
   // the city planner has no stop 01: the address goes to the map's Find, which takes the map there and chooses nothing
   // (5 Dec 2026, the planner's walk-through: the map opened on the demo block under the manager's lookup message)
-  if (addr && !run && !q.get("tour")) {
+  // ?lots=…&at=… (5 Dec 2026, the wish list's piece 4): a planner's scenario sent as a link opens on its lots, read again
+  const linked = state.role === "planner" && !run && q.get("lots") ? plannerOpenLink(q) : false;
+  if (addr && !run && !q.get("tour") && !linked) {
     if (state.role === "planner") plannerGoTo(addr);
     else { guide.address = addr; guideLookup(); }
   }

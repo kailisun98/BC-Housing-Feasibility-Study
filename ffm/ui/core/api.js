@@ -57,21 +57,35 @@ async function loadStaticRun(runId) {
 
 /* On the web the browser fetches the point and the City's records itself (both sources allow it) and the engine
    assembles the site from them, as lookup.py does on the local server. */
-async function staticLookup(q) {
-  if (!q || q.trim().length < 4) throw new Error("Give an address to look up.");
+async function staticLookup(q, siteId = null) {
+  const byId = siteId != null && String(siteId).trim() !== "";
+  if (!byId && (!q || q.trim().length < 4)) throw new Error("Give an address to look up.");
   await loadEngine();
   const cov = (ds, params) => fetch(`https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/${ds}/records?${new URLSearchParams(params)}`).then(r => r.ok ? r.json() : { results: [] }).then(j => j.results || []);
   // the point: the City's own address list first (exact, and it names the parcel), Nominatim within Metro Vancouver
   // otherwise, preferring a building over a street
   let lat, lon, display, parcels;
-  const parsed = JSON.parse(engine.parseAddress(q.trim()));
+  const parsed = byId ? {} : JSON.parse(engine.parseAddress(q.trim()));
   let found = null;
-  if (parsed.civic_number && parsed.like) {
+  if (byId) {
+    // a neighbour pressed on the map (5 Dec 2026, as lookup.lookup's site_id): the City's parcel of that id, its centre
+    // the point and its own civic number the address
+    const id = String(siteId).trim();
+    if (!/^[A-Za-z0-9._-]{1,40}$/.test(id)) throw new Error("That is not a parcel id the City's data uses.");
+    parcels = await cov("property-parcel-polygons", { where: `site_id="${id}"`, limit: "3" });
+    const at = parcels.length ? JSON.parse(engine.parcelCenter(JSON.stringify(parcels), "")) : null;
+    if (!at) throw new Error(`The City's parcel data has no lot ${id} with an outline.`);
+    [lat, lon] = at;
+    q = JSON.parse(engine.civicAddress(String(parcels[0].civic_number || ""), String(parcels[0].streetname || ""))) || `lot ${id}`;
+    display = `${q}, Vancouver, BC (City of Vancouver property parcel ${id}, chosen on the map)`;
+  } else if (parsed.civic_number && parsed.like) {
     const rows = await cov("property-addresses", { where: `civic_number=${parsed.civic_number} AND std_street like "${parsed.like.replace(/"/g, "")}%"`, limit: "10" });
     const exact = parsed.suffix ? rows.filter(r => String(r.std_street || "").toUpperCase() === parsed.street) : [];
     found = (exact.length ? exact : rows)[0] || null;
   }
-  if (found && found.geo_point_2d && found.geo_point_2d.lat != null) {
+  if (byId) {
+    /* the point and the parcel are found above */
+  } else if (found && found.geo_point_2d && found.geo_point_2d.lat != null) {
     lat = Number(found.geo_point_2d.lat); lon = Number(found.geo_point_2d.lon);
     display = `${JSON.parse(engine.civicAddress(String(found.civic_number), String(found.std_street)))}, Vancouver, BC (City of Vancouver property address${found.geo_local_area ? `, ${found.geo_local_area}` : ""})`;
     parcels = found.site_id ? await cov("property-parcel-polygons", { where: `site_id="${found.site_id}"`, limit: "3" }) : [];
@@ -102,7 +116,7 @@ async function staticLookup(q) {
     if (pc) extra.zoning_centre = await cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${pc[1]} ${pc[0]})', 3m)`, limit: "3" });
     extra.stations = await cov("rapid-transit-stations", { limit: "100" });
     const nw = JSON.parse(engine.nearestWhere(q.trim()));
-    if (!found && nw) extra.nearest_rows = await cov("property-addresses", { where: nw, limit: "100" });
+    if (!found && !byId && nw) extra.nearest_rows = await cov("property-addresses", { where: nw, limit: "100" });
   } catch (e) { /* the site comes back without them */ }
   const within = async ds => {
     const out = [];
@@ -165,7 +179,7 @@ async function staticZoning(lat, lon, radius) {
     const rings = g.type === "MultiPolygon" ? (g.coordinates || []).map(p => p[0]) : (g.coordinates || []).slice(0, 1);
     if (rings.length) districts.push({ district: z.zoning_district || null, cd1: z.cd_1_number || null, rings });
   }
-  return { districts };
+  return { districts, stations: await staticStations() };
 }
 
 async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
@@ -220,7 +234,42 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     flush();
   }
-  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, trees, address: display };
+  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, trees, stations: await staticStations(), address: display };
+}
+
+/* The parcels that share a lot line with a site (5 Dec 2026, as server.do_neighbours): the browser asks the City for
+   the parcels and districts round it, and the engine keeps the ones that adjoin. */
+async function staticNeighbours(site) {
+  await loadEngine();
+  const reach = JSON.parse(engine.neighboursReach(JSON.stringify(site || {})));
+  if (!reach) return { neighbours: [], reach_m: null };
+  const [lat, lon, r] = reach;
+  const within = async (ds, rr, pages) => {
+    const out = [];
+    for (let page = 0; page < pages; page++) {
+      const res = await fetch(`${COV(ds)}?${new URLSearchParams({ where: `within_distance(geom, geom'POINT(${lon} ${lat})', ${Math.round(rr)}m)`, limit: "100", offset: String(page * 100) })}`);
+      if (!res.ok) { if (page === 0) throw new Error(`the City's parcel data answered ${res.status}`); break; }
+      const j = await res.json();
+      out.push(...(j.results || []));
+      if ((j.results || []).length < 100 || out.length >= (j.total_count || 0)) break;
+    }
+    return out;
+  };
+  const [parcels, zoning] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 40, 1).catch(() => null)]);
+  return { neighbours: JSON.parse(engine.neighbours(JSON.stringify(site), JSON.stringify(parcels), zoning ? JSON.stringify(zoning) : "")), reach_m: r };
+}
+
+/* The City's SkyTrain stations, once a visit (as ffm.area.stations_fetch): each lot's transit-oriented tier is read
+   from them, and the map draws their rings. null when the City's data does not answer: the tiers then go unread, and
+   the engine's notes say so. */
+let stationsKept = null;
+async function staticStations() {
+  if (stationsKept) return stationsKept;
+  try {
+    const j = await fetch(`${COV("rapid-transit-stations")}?${new URLSearchParams({ limit: "100" })}`).then(x => (x.ok ? x.json() : null));
+    stationsKept = j && (j.results || []).length ? j.results : null;
+  } catch (e) { stationsKept = null; }
+  return stationsKept;
 }
 
 async function staticRun(body, keep = true) {
@@ -290,7 +339,7 @@ async function staticApi(path, opts) {
       return fetchJSON(`data/runs/${id}/${m[3]}`);
     }
     if (p === "/api/issues") return [];   // issues live beside the runs on the local server
-    if (p === "/api/lookup") return staticLookup(q.get("q") || "");
+    if (p === "/api/lookup") return staticLookup(q.get("q") || "", q.get("site_id"));
     if (p === "/api/area") return staticAreaFetch(q.get("q") || "", q.get("radius"), q.get("lat") ? Number(q.get("lat")) : null, q.get("lon") ? Number(q.get("lon")) : null);
     if (p === "/api/geocode") return staticGeocode(q.get("q") || "");
     if (p === "/api/area/zoning") return staticZoning(Number(q.get("lat")), Number(q.get("lon")), q.get("radius"));
@@ -307,6 +356,7 @@ async function staticApi(path, opts) {
     if (res.error) throw new Error(res.error);
     return res;
   }
+  if (p === "/api/neighbours") return staticNeighbours(body && body.site);
   if (p === "/api/area/read") {
     await loadEngine();
     const res = JSON.parse(engine.areaRead(JSON.stringify({ ...body, as_of: body.as_of || todayISO() })));

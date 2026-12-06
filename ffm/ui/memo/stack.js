@@ -16,6 +16,10 @@ export const SCREEN_SHARE = 0.15;
 /* A figure in millions: $41.3M, $0, "not given". */
 export const millionsOf = x => (x == null || Number.isNaN(Number(x)) ? "not given" : Math.abs(x) < 5e4 ? `${x < 0 ? "−" : ""}$${Math.round(Math.abs(x)).toLocaleString("en-CA")}` : `${x < 0 ? "−" : ""}$${(Math.abs(x) / 1e6).toFixed(1)}M`);
 
+/* Whether a run's money has a stack to draw: not where it is read as a cost, a household's share or homes sold
+   (proforma.MONEY_VIEWS, 5 Dec 2026), which have nothing paying for them. */
+export const stackable = pf => !!(pf && pf.available && (!pf.view || pf.view === "rental"));
+
 /* One run's stack: the segments of each column, bottom first, and the totals. */
 export function stackOf(pf, name = "") {
   if (!pf || !pf.available) return null;

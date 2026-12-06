@@ -48,7 +48,7 @@ export function snapshot({ name, chosen, tested, tenure, tenureWords, own, R, to
     name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen }),
     kept_on: today, as_of: R.as_of, tested: tested || "", tenure, tenure_words: tenureWords, own: own || null,
     lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, parcel: c.parcel })),
-    totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing },
+    totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing, toa: t.toa || null },
     over: { height: over.filter(l => l.own.over.height_m).length, fsr: over.filter(l => l.own.over.fsr).length },
     assumptions: R.assumptions || [],
   };
@@ -60,6 +60,36 @@ export function keep(s) {
   const dropped = list.length >= KEPT_MAX ? list.shift() : null;
   list.push(s);
   return { ok: save(list), list, dropped };
+}
+
+/* A link that opens a scenario in another browser (5 Dec 2026, the wish list's piece 4, Kai: "a link that reopens a kept
+   scenario"): the lots by the City's parcel id, the point the map is taken to, the district tested or the planner's own
+   height and footprint, the tenure and the name. No figure travels: whoever opens it has the lots read again under the
+   rules of their day, as a kept scenario put back on the drawing is. */
+export const LINK_LOTS_MAX = 60;
+export function scenarioLink({ lots, tested, tenure, own, name }, base = location.origin + location.pathname) {
+  const cs = (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
+  if (!cs.length) return "";
+  const lon = cs.reduce((s, c) => s + c[0], 0) / cs.length, lat = cs.reduce((s, c) => s + c[1], 0) / cs.length;
+  const q = new URLSearchParams({ role: "planner", at: `${lat.toFixed(6)},${lon.toFixed(6)}`, lots: lots.slice(0, LINK_LOTS_MAX).map(l => l.id).join("~") });
+  if (tested) q.set("test", tested);
+  if (tenure && tenure !== "other") q.set("for", tenure);
+  if (own && own.height_m && own.coverage) q.set("own", `${own.height_m},${Math.round(own.coverage * 100)}`);
+  if (name) q.set("name", String(name).slice(0, 80));
+  // the comma and the tilde are safe in a query: kept as they are, the link reads, and prints, shorter
+  return `${base}?${String(q).replace(/%2C/gi, ",").replace(/%7E/gi, "~")}`;
+}
+
+/* What a link asks for, or null when it names no lots or no point: {ids, lat, lon, tested, tenure, own, name}. The
+   tenure is one of the three the sheet offers, and the planner's own figures are held to the sheet's own bounds. */
+export function readLink(q) {
+  const ids = String(q.get("lots") || "").split("~").map(s => s.trim()).filter(Boolean).slice(0, LINK_LOTS_MAX);
+  const at = String(q.get("at") || "").split(",").map(Number);
+  if (!ids.length || at.length !== 2 || !at.every(Number.isFinite) || Math.abs(at[0]) > 90 || Math.abs(at[1]) > 180) return null;
+  const tenure = ["other", "secured_market_rental", "social_housing"].includes(q.get("for")) ? q.get("for") : "other";
+  const [hgt, cov] = String(q.get("own") || "").split(",").map(Number);
+  const own = hgt >= 3 && hgt <= 200 && cov >= 5 && cov <= 100 ? { height_m: hgt, cover_pct: cov } : null;
+  return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, name: String(q.get("name") || "").trim().slice(0, 80) };
 }
 
 export function drop(id) {
@@ -80,7 +110,7 @@ export function keptHtml(list, openId) {
         ${cell(h(fmtNum(sc.homes)), h(signed(ch.homes)))}
         ${cell(h(fmtNum(sc.people)), h(signed(ch.people)))}
         ${cell(h(fsr(sc.fsr)), h(signed(ch.fsr, 2)))}
-        <td><button type="button" class="pl-drop pl-kept-drop" data-unkeep="${h(s.id)}" aria-label="Remove the kept scenario ${h(s.name)}">Remove</button></td>
+        <td class="pl-kept-acts"><button type="button" class="pl-drop pl-kept-link" data-link="${h(s.id)}" aria-label="Copy a link that opens ${h(s.name)} in another browser">Link</button><button type="button" class="pl-drop pl-kept-drop" data-unkeep="${h(s.id)}" aria-label="Remove the kept scenario ${h(s.name)}">Remove</button></td>
       </tr>`;
   }).join("");
   return `<section class="pl-kept" aria-labelledby="pl-kept-h">
@@ -91,7 +121,7 @@ export function keptHtml(list, openId) {
         <tbody>${rows}</tbody>
       </table></div>
       <p class="pl-keep-row"><button type="button" class="btn btn-small" id="pl-report">Download the comparison</button></p>
-      <p class="pl-fine">Kept in this browser only. Press a name to put its lots and its test back on the drawing and read it again under today's rules.</p>
+      <p class="pl-fine">Kept in this browser. Press a name to put its lots and its test back on the drawing and read it again under today's rules; Link copies an address that does the same in another browser.</p>
     </section>`;
 }
 
@@ -122,6 +152,9 @@ export function reportMarkdown(list, today) {
     L.push(`| Floor area, m² | ${n0(z.floor_m2)} | ${n0(sc.floor_m2)} | ${signed(ch.floor_m2)} |`);
     L.push(`| Floor space ratio | ${fsr(z.fsr)} | ${fsr(sc.fsr)} | ${signed(ch.fsr, 2)} |`);
     L.push(`| Homes a hectare | ${z.homes_per_ha ?? ""} | ${sc.homes_per_ha ?? ""} | ${signed(ch.homes_per_ha, 1)} |`, "");
+    if (t.toa) L.push(`At the Province's transit-oriented minimum, for the lots in a tier and the others as zoned: ${n0(t.toa.homes)} homes, ${n0(t.toa.people)} people, a floor space ratio of ${fsr(t.toa.fsr)}. A floor the City may not refuse, not a rezoning; the tier is read from the distance to the nearest SkyTrain station, to confirm on the City's map.`, "");
+    const link = scenarioLink(s);
+    if (link) L.push(`To open it again: ${link}`, "");
     if (t.existing) L.push(`Standing on ${t.lots === 1 ? "it" : "them"} today, roughly ${n0(t.existing.floor_m2_rough)} m² of floor in ${plural(t.existing.buildings, "building")} (2009 footprints).`, "");
     if (z.lots_not_assessed) L.push(`${plural(z.lots_not_assessed, "lot is", "lots are")} not assessed as zoned: the rules hold no schedule for the district, so the as-zoned column leaves ${z.lots_not_assessed === 1 ? "it" : "them"} out, never counted as zero.`, "");
     if (sc.lots_not_assessed) L.push(`${plural(sc.lots_not_assessed, "lot is", "lots are")} not assessed under the test.`, "");

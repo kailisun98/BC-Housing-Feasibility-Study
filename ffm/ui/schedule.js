@@ -142,6 +142,14 @@ function scheduleRow(f, obj, onChange, on) {
   return [row, note];
 }
 
+/* Storey heights as typed ("4.5, , 3.6") to the option's list ([4.5, null, 3.6]): a blank or a word is null (the
+   floor to floor), the blanks at the end dropped; nothing given is null. Pure. */
+export function parseHeights(text) {
+  const out = String(text || "").split(/[,;]/).map(s => { const t = s.trim(); const v = t === "" ? NaN : Number(t); return Number.isFinite(v) && v > 0 ? v : null; });
+  while (out.length && out[out.length - 1] == null) out.pop();
+  return out.length ? out : null;
+}
+
 /* A text input that holds words (an address, an owner, a tenure plan), not a short code (a district, a CD-1 number). */
 const wordsField = f => !["zoning_district", "cd1_bylaw_number", "cd1_sub_area"].includes(f.key);
 
@@ -266,6 +274,14 @@ function controlFor(f, obj, onChange, id) {
     requestAnimationFrame(fit);
     return el;
   }
+  // each storey's own height (5 Dec 2026, the wish list's building model): "4.5, , 3.6" is a 4.5 m ground floor, the
+  // second storey at the floor to floor and a 3.6 m third; the option keeps the list, a blank as null
+  if (f.type === "heights") {
+    const shown = Array.isArray(value) ? value.map(x => (x == null ? "" : String(x))).join(", ") : "";
+    el.innerHTML = `<input id="${id}" type="text" inputmode="decimal" spellcheck="false"${f.help ? ` placeholder="${h(f.help)}"` : ""} value="${h(shown)}">`;
+    $("input", el).addEventListener("input", e => { setPath(obj, f.key, parseHeights(e.target.value)); onChange(f.key); });
+    return el;
+  }
   // text, slug, number. A blank number is read as "not sure", and the empty field says so.
   const isNum = f.type === "number";
   const warnId = `${id}-warn`;
@@ -290,10 +306,11 @@ function controlFor(f, obj, onChange, id) {
 export function unitsLive(option) {
   const u = (option && option.units) || {};
   const n = k => Number(u[k]) || 0;
-  const total = n("studio") + n("one_bed") + n("two_bed") + n("three_bed_plus");
-  const fam = n("two_bed") + n("three_bed_plus");
+  const three = n("three_bed_plus") + n("four_bed");     // four-bedroom homes (5 Dec 2026) have three or more
+  const total = n("studio") + n("one_bed") + n("two_bed") + three;
+  const fam = n("two_bed") + three;
   if (!total) return `total <b>0</b> units`;
-  return `total <b>${total}</b> units · two-bed or more <b>${fam}</b> (<b>${(100 * fam / total).toFixed(1)}%</b>) · three-bed or more <b>${n("three_bed_plus")}</b> (<b>${(100 * n("three_bed_plus") / total).toFixed(1)}%</b>)`;
+  return `total <b>${total}</b> units · two-bed or more <b>${fam}</b> (<b>${(100 * fam / total).toFixed(1)}%</b>) · three-bed or more <b>${three}</b> (<b>${(100 * three / total).toFixed(1)}%</b>)`;
 }
 
 /* The floor area the district allows this lot outright for the option's tenure, from the site's reading (suggest.
@@ -373,10 +390,14 @@ export function envelopeLive(option) {
     · height <b>${hgt} m</b> <span class="cont">(${st} × ${f2f} m)</span> ${o.height_m == null || diffH ? `<button type="button" class="btn btn-quiet btn-small" data-use="height_m" data-value="${hgt}">${o.height_m == null ? "Use it" : "Use it instead of " + o.height_m}</button>` : own}`;
 }
 
-/* How many three-state answers in a form are "not sure" (null), for the card's one-line summary. */
-function countUnsure(obj, schema) {
+/* How many three-state answers in a form are "not sure" (null), for the card's one-line summary. With no public funding
+   sought, the funders' questions are not asked and not counted (5 Dec 2026, the role pass: a homeowner's run card said
+   "7 option answers not sure", most of them the funders'). `asked`: only the questions the route asks (the run card;
+   the operator's and the architect's own answers are not the manager's to leave not sure). */
+function countUnsure(obj, schema, noFunding = false, asked = false) {
   let n = 0;
-  const walk = fields => { for (const f of fields) { if (f.row) walk(f.fields); else if (f.type === TRI && getPath(obj, f.key) == null) n++; } };
+  const counts = f => f.type === TRI && getPath(obj, f.key) == null && (!asked || !!f.ask) && !(noFunding && f.ask && f.ask.funders);
+  const walk = fields => { for (const f of fields) { if (f.row) walk(f.fields); else if (counts(f)) n++; } };
   for (const g of schema) walk(g.fields);
   return n;
 }
@@ -388,7 +409,7 @@ function unsureNote(n, whose) { return n ? ` · <span class="unsure-n">${n} ${wh
 function siteSummary(s) {
   if (!s) return "";
   const dims = s.frontage_m != null && s.depth_m != null ? ` · ${h(s.frontage_m)} × ${h(s.depth_m)} m` : "";
-  return `<b>${h(s.address || s.id || "A new site")}</b> · ${h(districtOf(s) || "district not set")} · ${s.site_area_m2 != null ? `${h(fmtNum(s.site_area_m2))} m²` : "area not set"}${dims}${unsureNote(countUnsure(s, SITE_FIELDS), "site")}`;
+  return `<b>${h(s.address || s.id || "A new site")}</b> · ${h(districtOf(s) || "district not set")} · ${s.site_area_m2 != null ? `${h(fmtNum(s.site_area_m2))} m²` : "area not set"}${dims}${unsureNote(countUnsure(s, SITE_FIELDS, unfunded(null, s)), "site")}`;
 }
 
 /* The option in a line, in the route's words (homes, floor area), with what is still not sure on the option and, on
@@ -396,15 +417,20 @@ function siteSummary(s) {
 export function optionSummary(o, site = null) {
   if (!o) return "";
   const u = o.units || {};
-  const total = ["studio", "one_bed", "two_bed", "three_bed_plus"].reduce((t, k) => t + (Number(u[k]) || 0), 0);
+  const total = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"].reduce((t, k) => t + (Number(u[k]) || 0), 0);
   const bits = [];
   if (o.storeys != null) bits.push(`${h(o.storeys)} storeys`);
   if (o.height_m != null) bits.push(`${h(o.height_m)} m`);
   if (o.gfa_m2 != null) bits.push(`${h(fmtNum(o.gfa_m2))} m² of floor area`);
   if (total) bits.push(`${total} homes`);
   if (o.tenure) bits.push(h(optWord("option", "tenure", o.tenure)));
-  return `<b>${h(o.name || o.id || "A new option")}</b>${bits.length ? ` · ${bits.join(" · ")}` : ""}${unsureNote(countUnsure(o, OPTION_FIELDS), "option")}${site ? unsureNote(countUnsure(site, SITE_FIELDS), "site") : ""}`;
+  const nf = unfunded(o, site);
+  return `<b>${h(o.name || o.id || "A new option")}</b>${bits.length ? ` · ${bits.join(" · ")}` : ""}${unsureNote(countUnsure(o, OPTION_FIELDS, nf, !!site), "option")}${site ? unsureNote(countUnsure(site, SITE_FIELDS, nf, true), "site") : ""}`;
 }
+
+/* No public funding sought, by the option's answer, else by who the site is read for. */
+const unfunded = (o, s) => (o && o.public_funding !== undefined && o.public_funding !== null ? o.public_funding === false
+  : !!(s && s.reading_as && s.reading_as.public_funding === false));
 
 /* The schedules are always open now (16 Nov 2026: the cards no longer fold to a summary; the architect's column is
    the two schedules, the manager's the route); kept so older callers need no change. */

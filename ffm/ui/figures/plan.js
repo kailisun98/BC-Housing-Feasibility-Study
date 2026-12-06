@@ -63,7 +63,14 @@ export function figPlan(m, ctx, fsIn = null) {
 
   s += polyEl(P(lotRing), `id="lot-poly" fill="${FIG.paper}" stroke="${FIG.lot}" stroke-width="1.2"`);
   // a building that stays (massing: lot.existing): its outline as found, hatched light, under what is proposed
-  for (const ex of m.lot.existing || []) s += polyEl(P(ex.ring), `class="lot-existing" fill="${FIG.lot}" fill-opacity="0.12" stroke="${FIG.lot}" stroke-width="0.9" stroke-dasharray="2 2"`);
+  // and named, so it is not read as a footprint proposed (5 Dec 2026, wish list piece 2: a group's common house says so)
+  // a group's common house is the largest kept outline; any other is a building kept
+  const kept = m.lot.existing || [], biggest = kept.reduce((b, ex, i) => (Number(ex.footprint_m2) || 0) > (Number((kept[b] || {}).footprint_m2) || 0) ? i : b, 0);
+  kept.forEach((ex, i) => {
+    s += polyEl(P(ex.ring), `class="lot-existing" fill="${FIG.lot}" fill-opacity="0.12" stroke="${FIG.lot}" stroke-width="0.9" stroke-dasharray="2 2"`);
+    const c = ex.ring.reduce((a, p) => [a[0] + p[0] / ex.ring.length, a[1] + p[1] / ex.ring.length], [0, 0]);
+    s += `<text class="lot-existing-name" x="${f2(X(c[0]))}" y="${f2(Y(c[1]) + fs * 0.35)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)}>${m.lot.existing_as === "common_house" && i === biggest ? "Common house" : "Kept building"}</text>`;
+  });
   // an assembly: each lot's own outline, a long dash, so the lot lines the building crosses read under it
   if (!bnd.open) for (const lt of m.lot.lots || []) s += polyEl(P(lt.ring), `class="lot-part" fill="none" stroke="${FIG.lot}" stroke-width="0.6" stroke-dasharray="8 3 1.5 3"`);
   s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);

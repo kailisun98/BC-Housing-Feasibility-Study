@@ -595,16 +595,36 @@ def nearest_where(address: str) -> str | None:
     return f'std_street like "{p["like"].replace(chr(34), "")}%" AND civic_number in ({near})'
 
 
-def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_M) -> dict[str, Any]:
+SITE_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+ON_MAP = "City of Vancouver property parcel"     # said in `display` of a lot chosen on the map, not found by its address
+
+
+def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_M, site_id: str | None = None) -> dict[str, Any]:
     """A proposed site file for the address, with every field's source, for a person to confirm. With `context`
     the streets, buildings and trees around the parcel come too, from the City's open data (a second or two),
     or from OpenStreetMap's Overpass API where the City has nothing (outside Vancouver; half a minute), so the
-    figures draw the real surroundings and the frontage is the side on the street."""
+    figures draw the real surroundings and the frontage is the side on the street.
+
+    With `site_id` (5 Dec 2026, a neighbour pressed on the map) the lot is the City's parcel of that id, found
+    without its address: the point is the parcel's centre, and the address is the parcel's own civic number."""
     from concurrent.futures import ThreadPoolExecutor
+    found = None
+    if site_id is not None:
+        site_id = str(site_id).strip()
+        if not SITE_ID_RE.match(site_id):
+            raise ValueError("That is not a parcel id the City's data uses.")
+        parcels = records_where(PARCEL_DATASET, f'site_id="{site_id}"', 3)
+        pc = _parcel_center(parcels) if parcels else None
+        if not pc:
+            raise ValueError(f"The City's parcel data has no lot {site_id} with an outline.")
+        lat, lon = pc
+        p = parcels[0]
+        address = civic_address(p.get("civic_number"), p.get("streetname")) or f"lot {site_id}"
+        display = f"{address}, Vancouver, BC ({ON_MAP} {site_id}, chosen on the map)"
+        zoning = records_at(ZONING_DATASET, lat, lon)
     # the point: the City's own address list first (exact, and it names the parcel), Nominatim within Metro
     # Vancouver otherwise
-    found = city_geocode(address)
-    if found:
+    elif (found := city_geocode(address)):
         lat, lon, display = found["lat"], found["lon"], found["display"]
         with ThreadPoolExecutor(max_workers=2) as pool:
             fz = pool.submit(records_at, ZONING_DATASET, lat, lon)
@@ -626,7 +646,7 @@ def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_
         if pc:
             extra["zoning_centre"] = records_at(ZONING_DATASET, pc[0], pc[1])
         extra["stations"] = _get(COV_RECORDS.format(dataset=STATIONS_DATASET), {"limit": 100}).get("results") or []
-        if not found and nearest_where(address):
+        if not found and site_id is None and nearest_where(address):
             extra["nearest_rows"] = records_where(ADDRESS_DATASET, nearest_where(address), 100)
     except (OSError, ValueError):
         pass
@@ -701,7 +721,9 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
             cd1 = int(f) if f.is_integer() else str(cd1).strip()
         except ValueError:
             cd1 = str(cd1).strip() or None
-    notes = [f"Found by First Read on the address {address!r}: " + (f"the City's property address {display!r}." if "property address" in display else f"geocoded by Nominatim as {display!r}.")]
+    on_map = ON_MAP in (display or "")
+    notes = [f"Chosen on the map by First Read, as a lot sharing a lot line with the site: {display!r}." if on_map else
+             f"Found by First Read on the address {address!r}: " + (f"the City's property address {display!r}." if "property address" in display else f"geocoded by Nominatim as {display!r}.")]
     if district:
         notes.append(f"Zoning district {district}" + (f" (CD-1 by-law {cd1})" if cd1 else "") + f" from the City's zoning districts dataset at {zoning_at}."
                      + (f" A CD-1 district has no general schedule: its limits are in CD-1 by-law No. {cd1}." if cd1 else ""))
@@ -746,7 +768,7 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
     # the municipality is read from the point, never assumed (15 Nov 2026: a Burnaby address came back as the City of
     # Vancouver and the flow carried on with Vancouver's rules). The City's address list means Vancouver; a Nominatim
     # point is placed by the town in its display name.
-    from_city_list = "property address" in display
+    from_city_list = "property address" in display or on_map
     town = _municipality_of(display) if display and not from_city_list else None
     municipality = "City of Vancouver" if (from_city_list or not town or "vancouver" == town.lower()) else town
     typed_civic = parse_address(address).get("civic_number")
@@ -781,7 +803,7 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         notes.insert(0, f"{municipality} is outside the City of Vancouver: the rule stack reads Vancouver's by-laws and policies, so the zoning answers will say not assessed.")
     site = {
         "id": _slug(civic or address),
-        "address": f"{civic}, Vancouver, BC" if civic else (display.split(", Metro Vancouver")[0] if display else address),
+        "address": f"{civic}, Vancouver, BC" if civic else f"{address}, Vancouver, BC" if on_map else (display.split(", Metro Vancouver")[0] if display else address),
         "municipality": municipality,
         "zoning_district": district,
         "site_area_m2": metrics["area_m2"] if metrics else None,
@@ -798,7 +820,7 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         "lookup": {"center": {"lat": lat, "lon": lon}, "geocoded_as": display, "typed": address, "civic_typed": typed_civic, "civic_found": found_civic,
                    "civic_mismatch": mismatch, "outside_vancouver": municipality != "City of Vancouver", "zoning_at": zoning_at,
                    "zoning_record": {k: v for k, v in z.items() if k not in ("geom", "geo_point_2d")}},
-        "sources": [SOURCES["address"] if "property address" in display else SOURCES["geocode"], SOURCES["zoning"], SOURCES["parcel"]],
+        "sources": ([] if on_map else [SOURCES["address"] if "property address" in display else SOURCES["geocode"]]) + [SOURCES["zoning"], SOURCES["parcel"]],
     }
     if cd1:
         site["cd1_bylaw_number"] = cd1

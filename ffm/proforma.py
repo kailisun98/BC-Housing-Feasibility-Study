@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any
 
-UNIT_KEYS = ("studio", "one_bed", "two_bed", "three_bed_plus")
+UNIT_KEYS = ("studio", "one_bed", "two_bed", "three_bed_plus", "four_bed")   # four-bedroom homes since 5 Dec 2026
 TIER_KEYS = ("market", "rgi", "deep_subsidy")
 GAP_UNLIKELY_SHARE = 0.15   # a gap above this share of the capital cost reads "unlikely"; below it, "unsure"
 # how the memo says what the 15% is (20 Nov 2026, a reviewer read it as a funder's threshold)
@@ -30,7 +30,28 @@ SCREEN_LINE = f"the {GAP_UNLIKELY_SHARE * 100:.0f}% line (this tool's screening 
 # How the memo words each verdict (17 Nov 2026, Kai: "Unlikely" read as "will not be funded"; a gap past the screen's
 # line is the development manager's cue to look for more sources). The key in proforma.json stays "unlikely", so the
 # committed runs read the same; only the words a person sees change. The tool mirrors these in memo/answers.js.
-VERDICT_WORDS = {"likely": "Likely", "unlikely": "Needs more sources", "unsure": "Unsure"}
+VERDICT_WORDS = {"likely": "Likely", "unlikely": "Needs more sources", "unsure": "Unsure",
+                 # the money read for a person who is not a non-profit seeking funders (5 Dec 2026, the role pass): a rough
+                 # cost, and homes sold for more or less than they cost. No hurdle rate is assumed: the margin is said as a
+                 # figure, never as a pass
+                 "estimate": "A rough cost", "margin": "Sells for more than it costs", "loss": "Costs more than it sells for"}
+
+# How the money is read (5 Dec 2026, Kai's answers on the wish list: "Developer: both, chosen by tenure"; "Homeowner:
+# building cost only"; cohousing "cost per household"). `option.money_view`, set by the page from the person's role and
+# the option's tenure (roles.js moneyViewFor); absent, the money is read as it always was, for a non-profit with funders,
+# so every committed run reads the same.
+#   rental     a market rental: the CMHC rents on every home, no program grant, the debt the rent carries
+#   sale       homes sold: a sale price a m² the person types (no default) × the homes' own floor, less the capital cost
+#   cost       the building alone: the catalogue rate × the floor area, with soft costs and contingency (a placeholder)
+#   household  the same cost, shared over the households (a cohousing group)
+MONEY_VIEWS = ("rental", "sale", "cost", "household")
+# what a gap means to a market developer: no program to apply to, so equity, the land price or the cost closes it
+RENTAL_GAP = ("The gap is what more equity, a lower land price or a lower building cost must close; a revised memo counts the equity "
+              "put in, and a cost consultant's rate in place of the catalogue figure.")
+# answer 4's question, by view (the page's memo/answers.js MONEY_QUESTION is the twin)
+MONEY_QUESTION = {None: "Does the money work?", "rental": "Does the money work?", "sale": "Do the homes sell for more than they cost?",
+                  "cost": "What would it cost to build?", "household": "What would each household carry?"}
+SALE_PRICE = "Enter a sale price a square metre for homes like these (an appraiser's or a realtor's figure for the area), and a revised memo gives the margin."
 # Written for whoever reads the memo, on screen or on paper (24 Nov 2026: "run again" and "at 03" were the tool's
 # operator talking to a board).
 # No program is named here (24 Nov 2026: this named CMHC's Affordable Housing Fund, closed on 19 Dec 2025 by the tool's
@@ -58,6 +79,13 @@ def next_step(pf: dict) -> str | None:
     gap, cap = ((pf or {}).get("gap") or {}).get("value"), (pf or {}).get("capital") or {}
     homes = ((pf or {}).get("inputs") or {}).get("units_total")
     page = ((pf or {}).get("operating") or {}).get("page") or {}
+    view = (pf or {}).get("view")
+    if view in ("cost", "household"):
+        return None
+    if view == "sale":
+        return SALE_PRICE if ((pf or {}).get("sale") or {}).get("price_per_m2") is None and homes else None
+    if view == "rental" and not v.get("operating_shortfall"):
+        return RENTAL_GAP if v.get("word") in ("unlikely", "unsure") and gap is not None and gap > 0 else None
     if v.get("operating_shortfall"):
         return OPERATING_FUNDER + ("" if page.get("own_figures") else PLACEHOLDERS_LEFT)
     kind = page.get("housing_type")
@@ -236,6 +264,10 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
             gfa = float(proposed["gfa_m2"])
             gfa_from = "the massing"
     fin = option.get("finance") or {}
+    view = option.get("money_view") if option.get("money_view") in MONEY_VIEWS else None
+    # no program's grant is counted for an option that asks for no public funding (5 Dec 2026: answer 2 said "not
+    # sought" while answer 4 counted the Community Housing Fund's grant for a developer whose option still targeted it)
+    no_grants = view is not None or option.get("public_funding") is False
 
     # ---------------- capital cost
     hc, esc, soft, land = P("f.hard_cost_base"), P("f.escalation_bcpi"), P("f.soft_costs"), P("f.land")
@@ -317,13 +349,21 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
         line("land", "Land", land_cost, "$", "f.land",
              f"nominal: the owner is a {owner_type.replace('_', ' ')}, and this screen carries the land of a church, a society or a government "
              f"at ${land_cost:,.0f} on a long lease or a transfer ({ref.get('f.land', 'f.land')})", False)
+    elif view in ("cost", "household"):
+        # an owner who has the land, or a group that has not priced it: the building alone, said so, and not a question
+        land_cost = None
+        line("land", "Land", None, "$", None, "not counted: the cost here is the building alone; a land price entered is added to it", False)
     else:
         land_cost = None
         line("land", "Land", None, "$", "f.land", "not settled: enter the assessed value or the agreed price in the option's finance block", False)
-        unsure.append("land cost (the owner is not a church, a society or a government, and no price is entered)")
+        unsure.append("land cost (the owner is not a church, a society or a government, and no price is entered)"
+                      if view is None else "land cost (no price is entered)")
 
     capital = round(hard + soft_cost + contingency + (land_cost or 0)) if hard else None
     line("capital", "Capital cost", capital, "$", None, "hard + soft + contingency + land" + ("; no land price yet, so this is the cost before land" if land_cost is None else ""), False)
+    if view in ("cost", "household", "sale"):
+        return _priced(view, site, option, fin, lines, unsure, why, layout, units, n, entered_n, homes_basis, gfa, gfa_from, rate_m2, factor,
+                       {"hard": hard, "escalation": factor, "soft": soft_cost, "contingency": contingency, "land": land_cost, "total": capital}, ledger)
 
     # ---------------- operating
     rents, ops = P("f.rents"), P("f.operating")
@@ -337,7 +377,11 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
     kind0 = _kind(option)
     sup_n = int(option.get("supportive_units") or 0)
     tier_basis = None
-    if n and kind0 in ("supportive", "transitional"):
+    if n and view == "rental":
+        # a market rental: every home at the CMHC survey's rent, whatever tiers the option still carries
+        tiers = {"market": n, "rgi": 0, "deep_subsidy": 0}
+        tier_basis = "every home at market rent: a market rental, with no income-geared tier"
+    elif n and kind0 in ("supportive", "transitional"):
         only = "deep_subsidy" if kind0 == "supportive" else "rgi"
         tiers = {k: (n if k == only else 0) for k in TIER_KEYS}
         tier_basis = ("every home at the shelter component of income assistance, as supportive housing's residents pay" if kind0 == "supportive"
@@ -378,7 +422,11 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
         deep_total = 0.0
         deep_flat = float(rents.get("deep_subsidy_rent_monthly_cad") or 0) * 12
         hil_deep = {k: float(v) * 12 for k, v in hil_deep_month.items()}
-        for k, cnt in units.items():
+        for k0, cnt in units.items():
+            # a four-bedroom home (5 Dec 2026) takes the three-bedroom-or-more figures: no rent table has a column of its own
+            k = "three_bed_plus" if k0 == "four_bed" else k0
+            if k0 == "four_bed" and cnt and "four-bedroom" not in " ".join(note_rent):
+                note_rent.append("four-bedroom homes priced at the three-bedroom-or-more rents: the tables have no four-bedroom column")
             r, fl = market_rent(k)
             flagged = flagged or (fl and cnt > 0)
             market_total += cnt * share["market"] * r * 12
@@ -425,7 +473,9 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
          said("deep_subsidy", "rent_deep_monthly_cad",
               (f"the income assistance shelter allowance, ${hil_deep_month.get('one_bed', 0):,.0f} a month for one bedroom or less and ${hil_deep_month.get('two_bed', 0):,.0f} for two; "
                f"${hil_deep_month.get('three_bed_plus', 0):,.0f} for three, 30% of the deep-subsidy income limit") if hil_deep_month
-              else f"the shelter rate, ${rents.get('deep_subsidy_rent_monthly_cad')} a month") + (f"; {tier_basis}" if tier_basis and kind0 != "transitional" else ""), False)
+              else f"the shelter rate, ${rents.get('deep_subsidy_rent_monthly_cad')} a month") + (f"; {tier_basis}" if tier_basis and kind0 != "transitional" and view != "rental" else ""), False)
+    if view == "rental":
+        lines[-3]["note"] += f"; {tier_basis}"        # the market line, written three lines up
     if tier_basis and kind0 == "transitional":
         lines[-2]["note"] += f"; {tier_basis}"        # the RGI line, written just before
     gross = sum(v for v in rev.values() if v) if n else None
@@ -558,7 +608,7 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
     # counted as illustrative, and the verdict below says when it leans on a fund with no open intake.
     not_counted: list[dict] = []
     chf_grant = None
-    if "bch.chf.eligibility" in E and (not targets or "bch.chf.eligibility" in targets) and n:
+    if "bch.chf.eligibility" in E and (not targets or "bch.chf.eligibility" in targets) and n and not no_grants:
         per = float(chf.get("provisional_grant_per_unit_cad") or 0)
         g = round(per * n)
         chf_res = E.get("bch.chf.eligibility") or {}
@@ -711,7 +761,7 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
     to_run = (max(0, -noi) if noi is not None else None) if not staffing_missing else None
     financed = None
     # the whole capital gap borrowed is no ask for housing whose program pays the capital (supportive, shelter)
-    if noi is not None and gap is not None and gap > 0 and k and n and not staffed:
+    if noi is not None and gap is not None and gap > 0 and k and n and not staffed and view is None:
         loan = (debt or 0) + max(0, gap)
         pay = round(loan * k)
         need = max(0, pay - noi)
@@ -832,7 +882,7 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
         line("homes", "Homes counted", n, "homes", None,
              f"the {n} homes the first plans place, of the {entered_n} the option enters (answer 3 names the rest); the rents, running costs, grant and debt count these", False)
 
-    return {
+    out = {
         "grade": "feasibility", "available": True,
         "inputs": {"units": units, "units_total": n, "units_entered": entered_n, "homes_basis": homes_basis,
                    "gfa_m2": gfa or None, "gfa_from": gfa_from if gfa else None, "rent_tiers_units": tiers, "finance": fin},
@@ -846,6 +896,104 @@ def build(site: dict, option: dict, ledger: dict, massing: dict | None = None, l
         "lines": lines,
         "as_of": ledger.get("run", {}).get("as_of"), "stamp": ledger.get("run", {}).get("stamp", {}).get("stamp"),
     }
+    if view:
+        out["view"] = view
+    return out
+
+
+def _num(fin: dict, key: str) -> float | None:
+    v = fin.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
+def _priced(view: str, site: dict, option: dict, fin: dict, lines: list[dict], unsure: list[str], why: list[str], layout: dict | None,
+            units: dict[str, int], n: int, entered_n: int, homes_basis: str, gfa: float, gfa_from: str, rate_m2: float, factor: float,
+            capital: dict, ledger: dict) -> dict[str, Any]:
+    """The money read as a cost, a cost per household, or homes sold (MONEY_VIEWS): the capital cost as `build` priced
+    it, and no rents, grants or loans. A sale is the homes' own floor, as the first plans draw them, at the price a
+    person types; with no price nothing is assumed and the answer is unsure."""
+    total, land = capital["total"], capital["land"]
+    sale = None
+    word = "unsure"
+    # the group's households are the homes it asks for, whether or not the first plans place them all: the building's
+    # cost is shared over them, as cohousing.read shares it, so the two figures are one
+    households = entered_n
+
+    def line(key: str, label: str, value: Any, unit: str, note: str) -> None:
+        lines.append({"key": key, "label": label, "value": value, "unit": unit, "rule_id": None, "note": note, "placeholder": False})
+
+    if total is None:
+        why.append("no floor area, so no building cost")
+        unsure.insert(0, "floor area and unit count")
+    elif view in ("cost", "household"):
+        word = "estimate"
+        built = (f"a rough building cost of ${total:,.0f}: {gfa:,.0f} m² of floor at ${rate_m2:,.0f} a m²"
+                 + (f" (×{factor} to the index in force)" if factor != 1.0 else "") + ", with soft costs and contingency"
+                 + (", and the land" if land else "; the land is not in it"))
+        if view == "household" and households:
+            built += f"; ${total / households:,.0f} a household, shared equally over {households} households"
+        why.append(built)
+    else:
+        price = _num(fin, "sale_price_per_m2_cad")
+        prog = {p.get("key"): p for p in ((layout or {}).get("program") or []) if isinstance(p, dict)}
+        net = {k: (prog.get(k) or {}).get("net_m2_each") for k in UNIT_KEYS}
+        sized = bool(n) and all(isinstance(net[k], (int, float)) for k in UNIT_KEYS if units.get(k))
+        saleable = round(sum(units[k] * net[k] for k in UNIT_KEYS if units.get(k)), 1) if sized else None
+        revenue = round(price * saleable) if (price and saleable) else None
+        margin = (revenue - total) if revenue is not None else None
+        on_cost = round(margin / total, 3) if (margin is not None and total) else None
+        line("saleable", "Floor sold", saleable, "m²",
+             ("the homes' own floor, inside their walls, as the first plans draw them: " + ", ".join(f"{units[k]} × {net[k]:g} m²" for k in UNIT_KEYS if units.get(k)))
+             if saleable else "not measured: the first plans place no homes")
+        line("sale_price", "Sale price", price, "$/m²", "entered: what homes like these sell for, a square metre of their own floor (the option's finance block)"
+             if price else "not entered: no sale price is assumed")
+        line("sales", "Sales", revenue, "$", f"{saleable:,.0f} m² × ${price:,.0f}" if revenue is not None else "not computed")
+        line("margin", "Margin", margin, "$", "sales less the capital cost; financing during construction, marketing and commissions are not counted apart"
+             + (f"; {on_cost * 100:.0f}% of the cost" if on_cost is not None else ""))
+        sale = {"price_per_m2": price, "saleable_m2": saleable, "revenue": revenue, "margin": margin, "margin_on_cost": on_cost}
+        if not n:
+            why.append("the option has no homes to sell")
+            unsure.insert(0, "the unit mix (homes by type: studio, one-, two- and three-bedroom)")
+        elif saleable is None:
+            why.append("the first plans place no homes, so the floor to sell is not measured")
+            unsure.insert(0, "plans that hold the homes (the architect's, in Edit blocks)")
+        elif price is None:
+            why.append(f"no sale price is entered, so what the homes sell for is not known; they cost ${total:,.0f}" + ("" if land is not None else " before any land price"))
+            unsure.insert(0, "a sale price a m² for homes like these (an appraiser's or a realtor's figure for the area)")
+        elif land is None and margin <= 0:
+            word = "loss"
+            why.append(f"the homes sell for ${revenue:,.0f} and cost ${total:,.0f} before any land price: ${-margin:,.0f} less than they cost, and a land price would only widen it")
+        elif land is None:
+            why.append(f"the land cost is not settled: before any land price, the homes sell for ${revenue:,.0f} and cost ${total:,.0f}, ${margin:,.0f} more")
+        elif margin > 0:
+            word = "margin"
+            why.append(f"the homes sell for ${revenue:,.0f} and cost ${total:,.0f}: a margin of ${margin:,.0f}, {on_cost * 100:.0f}% of the cost, "
+                       "before financing, marketing and commissions")
+        else:
+            word = "loss"
+            why.append(f"the homes sell for ${revenue:,.0f} and cost ${total:,.0f}: ${-margin:,.0f} less than they cost")
+    if gfa and gfa_from == "the massing":
+        why.append(f"the floor area, {gfa:,.0f} m², is the massing's (plate × storeys), not a figure in the option")
+    placeholders = [ln["label"] for ln in lines if ln["placeholder"]]
+    if placeholders:
+        why.append("placeholders in use: " + ", ".join(placeholders))
+    out = {
+        "grade": "feasibility", "available": True, "view": view,
+        "inputs": {"units": units, "units_total": n, "units_entered": entered_n, "homes_basis": homes_basis,
+                   "gfa_m2": gfa or None, "gfa_from": gfa_from if gfa else None, "rent_tiers_units": None, "finance": fin},
+        "capital": capital,
+        "operating": {"revenue": {}, "gross": None, "vacancy": None, "operating_cost": None, "reserve": None, "support_staffing": None, "noi": None, "subsidy": None, "page": {}},
+        "funding": {"grants": [], "not_counted": [], "equity": 0.0, "debt": {"supportable": None}, "total": None, "sources": [], "uncommitted": 0, "land_contribution": None},
+        "gap": {"value": None, "share_of_capital": None},
+        "verdict": {"word": word, "why": why, "unsure": unsure, "operating_shortfall": None},
+        "lines": lines,
+        "as_of": ledger.get("run", {}).get("as_of"), "stamp": ledger.get("run", {}).get("stamp", {}).get("stamp"),
+    }
+    if view == "household":
+        out["household"] = {"households": households, "per_household": round(total / households) if (total and households) else None}
+    if sale is not None:
+        out["sale"] = sale
+    return out
 
 
 BCPI_PUBLISHING_LAG_DAYS = 120   # a quarter's index is released about four months after the quarter begins
@@ -911,13 +1059,41 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
         return L
     v = pf["verdict"]
     c, o, f, g = pf["capital"], pf["operating"], pf["funding"], pf["gap"]
-    L.append("## 4. Does the money work? (feasibility grade)")
+    view = pf.get("view")
+    L.append(f"## 4. {MONEY_QUESTION.get(view, MONEY_QUESTION[None])} (feasibility grade)")
     L.append(f"**{VERDICT_WORDS.get(v['word'], v['word'].capitalize())}.** " + " ".join(w[0].upper() + w[1:] + "." for w in v["why"]))
     L.append("")
     nxt = next_step(pf)
     if nxt:
-        L.append(f"**For the development manager:** {nxt}")
+        L.append(f"**{'For the development manager' if view is None else 'Next'}:** {nxt}")
         L.append("")
+    if view in ("cost", "household", "sale"):
+        L.append(f"- {'Building cost' if view != 'sale' else 'Capital cost'} **{_money(c['total'])}**: hard {_money(c['hard'])} (escalated ×{c['escalation']}), soft {_money(c['soft'])}, contingency {_money(c['contingency'])}"
+                 + (f", land {_money(c['land'])}" if c.get("land") else ", no land") + ".")
+        hh = pf.get("household") or {}
+        if hh.get("per_household") is not None:
+            L.append(f"- Per household **{_money(hh['per_household'])}**, over {hh['households']} households, shared equally.")
+        s = pf.get("sale") or {}
+        if view == "sale":
+            L.append(f"- Sales **{_money(s.get('revenue'))}**: " + (f"{s['saleable_m2']:,.0f} m² of the homes' own floor at {_money(s['price_per_m2'])} a m²." if s.get("revenue") is not None else "no sale price entered, or no homes placed to measure."))
+            if s.get("margin") is not None:
+                L.append(f"- Margin **{_money(s['margin'])}**" + (f" ({s['margin_on_cost'] * 100:.0f}% of the cost)" if s.get("margin_on_cost") is not None else "") + ", before financing, marketing and commissions.")
+        if v["unsure"]:
+            L.append("- Left to a person: " + "; ".join(v["unsure"]) + ".")
+        L.append("")
+        if not short:
+            L.append("| Line | Figure | From | Note |")
+            L.append("|---|---|---|---|")
+            for ln in pf["lines"]:
+                val = ln["value"]
+                shown = (_money(val) + (" per m²" if ln["unit"] == "$/m²" else "") if ln["unit"] in ("$", "$/m²")
+                         else f"×{val}" if ln["unit"] == "×" and val is not None else f"{val:,.1f} m²" if ln["unit"] == "m²" and val is not None
+                         else str(val) if val is not None else "not given")
+                L.append(f"| {ln['label']} | {shown} | {('`' + ln['rule_id'] + '`') if ln['rule_id'] else 'the option'}{' (placeholder)' if ln['placeholder'] else ''} | {ln['note']} |")
+            L.append("")
+        L.append("> A rough figure, not a quote: the hard cost is a Class D catalogue rate for small wood-frame buildings, escalated by the Statistics Canada index, with soft-cost and contingency shares. A builder or a quantity surveyor prices the building.")
+        L.append("")
+        return L
     L.append(f"- Capital cost **{_money(c['total'])}**: hard {_money(c['hard'])} (escalated ×{c['escalation']}), soft {_money(c['soft'])}, contingency {_money(c['contingency'])}, land {_money(c['land'])}.")
     L.append(f"- Net operating income **{_money(o['noi'])} a year**: rent {_money(o['gross'])} less vacancy {_money(o['vacancy'])}, operating cost {_money(o['operating_cost'])} and reserve {_money(o['reserve'])}"
              + (f" and support staffing {_money(o['support_staffing'])}" if o.get("support_staffing") is not None else "") + ".")

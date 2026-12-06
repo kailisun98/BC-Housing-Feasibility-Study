@@ -55,11 +55,9 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
     for (const f of faces) {
       s += poly(f.ring, `fill="${fill}" fill-opacity="${f.top ? Math.min(1, opacity + 0.15) : opacity}" stroke="${stroke}" stroke-width="1" stroke-linejoin="round"`);
       if (floors && f.side) {
-        for (let k = 1; k < floors.storeys; k++) {
-          const z = z0 + k * floors.f2f;
-          if (z >= z1) break;
-          s += line([f.side[0][0], f.side[0][1], z], [f.side[1][0], f.side[1][1], z], `stroke="${stroke}" stroke-width="0.6" stroke-opacity="0.5"`);
-        }
+        // the floors' own levels where the mass carries them (a taller ground floor, a storey's own height, 5 Dec 2026)
+        const zs = floors.zs ? floors.zs.filter(z => z > z0 + 0.05 && z < z1 - 0.05) : Array.from({ length: Math.max(0, floors.storeys - 1) }, (_, k) => z0 + (k + 1) * floors.f2f).filter(z => z < z1);
+        for (const z of zs) s += line([f.side[0][0], f.side[0][1], z], [f.side[1][0], f.side[1][1], z], `stroke="${stroke}" stroke-width="0.6" stroke-opacity="0.5"`);
       }
     }
     return s;
@@ -105,8 +103,8 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
         for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null);
       }
       items.push({ d: depth, s });
-    } else if (p.tiers && p.tiers.length > 1) p.tiers.forEach((t, k) => items.push({ d: depth - k * 1e-4, s: box(t.footprint, t.base_z, t.base_z + t.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: t.storeys, f2f: p.floor_to_floor_m }) }));
-    else items.push({ d: depth, s: box(p.footprint, p.base_z || 0, (p.base_z || 0) + p.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: p.storeys, f2f: p.floor_to_floor_m }) });
+    } else if (p.tiers && p.tiers.length > 1) p.tiers.forEach((t, k) => items.push({ d: depth - k * 1e-4, s: box(t.footprint, t.base_z, t.base_z + t.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: t.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) }));
+    else items.push({ d: depth, s: box(p.footprint, p.base_z || 0, (p.base_z || 0) + p.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: p.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) });
   }
   // the outright mass sits inside the proposed one: paint it right before the proposed box
   const prop = items.find(i => i.d !== -1e9 && i.s.includes(FIG.proposedFill));

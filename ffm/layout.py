@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from . import boundary
+from .checks import FOUR_BED_NET_M2
 from .massing import MIDRISE_MAX_STOREYS, date_words
 from .suggest import ASSUMPTIONS
 
@@ -67,16 +68,19 @@ WALKUP_ASSUMPTIONS = {
 # practice, so the egress check assumes it; `option.sprinklered: false` switches the unsprinklered limits on.
 SPRINKLERED_DEFAULT = True
 
-UNIT_KEYS = ("three_bed_plus", "two_bed", "one_bed", "studio")   # the order they are placed, bottom up
+UNIT_KEYS = ("four_bed", "three_bed_plus", "two_bed", "one_bed", "studio")   # the order they are placed, bottom up
+FAMILY_KEYS = ("four_bed", "three_bed_plus")     # the homes `family_low` stacks from the lowest residential floor
 
 # Declared placeholders, not rules, for a home's proportions (23 Nov 2026, Kai's figures to change): the least width
 # along its window wall by type, and how many times as deep as it is wide a home may be. The solver sizes homes to
-# them; a home drawn by hand under them is counted and said (`proportions`), never a failure.
-UNIT_MIN_WIDTH_M = {"studio": 4.0, "one_bed": 5.5, "two_bed": 7.5, "three_bed_plus": 9.5}
+# them; a home drawn by hand under them is counted and said (`proportions`), never a failure. A four-bedroom home
+# (5 Dec 2026, the wish list's building model) is BC Housing's 112 m²; its width is a placeholder of the same kind.
+UNIT_MIN_WIDTH_M = {"studio": 4.0, "one_bed": 5.5, "two_bed": 7.5, "three_bed_plus": 9.5, "four_bed": 11.5}
 UNIT_DEPTH_RATIO_MAX = 2.5
 SLACK_SHARE_MAX = 0.35          # a declared placeholder: homes take a leftover beside them only up to this share of their own length
 SLACK_SAID = 0.05               # and the notes count the homes that grew by more than this
-UNIT_LABEL = {"studio": "Studio", "one_bed": "One-bedroom", "two_bed": "Two-bedroom", "three_bed_plus": "Three-bedroom+"}
+UNIT_LABEL = {"studio": "Studio", "one_bed": "One-bedroom", "two_bed": "Two-bedroom", "three_bed_plus": "Three-bedroom+", "four_bed": "Four-bedroom"}
+CONSTRUCTION_WORDS = {"wood_frame": "Wood frame", "mass_timber": "Mass timber", "concrete": "Concrete"}   # bc.code_basis's types
 
 # The default adjacency rules, in plain words. Each names a block and what the solver does with it; the check
 # reads the placed zones back and says whether the rule held.
@@ -94,7 +98,7 @@ ADJACENCIES = [
 # non-residential in the amber of a note; ink and muted as the massing drawing.
 TONES = {
     "paper": "#ffffff", "ink": "#1f2933", "muted": "#5f6672", "rule": "#e1e5ea", "lot": "#f4f4f2",
-    "studio": "#dbe9f8", "one_bed": "#b9d4f0", "two_bed": "#8fb8e3", "three_bed_plus": "#6b9fd4",
+    "studio": "#dbe9f8", "one_bed": "#b9d4f0", "two_bed": "#8fb8e3", "three_bed_plus": "#6b9fd4", "four_bed": "#4f87c2",
     "corridor": "#f4f4f2", "core": "#c9c9c5", "services": "#e2e2df", "amenity": "#f6e7c1", "non_residential": "#f0cf9a",
     "spare": "#ffffff", "envelope": "#c81e1e", "outright": "#8e8e8e", "benchmark": "#c77d14", "benchmark_text": "#8f5a0e", "tree": "#9fb07f", "tree_line": "#7f9664",
     "accessible": "#245f9c", "other": "#e6dfd0",
@@ -122,6 +126,8 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
     results = ledger["results"]
     areas_rule = _find(results, rule_id="bch.design_guidelines.unit_areas")
     mins = (areas_rule or {}).get("values", {}).get("min_net_area_m2") or {"studio": 33, "one_bed": 49, "two_bed": 67, "three_bed_plus": 86}
+    # a four-bedroom home: BC Housing's four-bedroom area where the rule's version gives one (5 Dec 2026)
+    mins = {**mins, "four_bed": (areas_rule or {}).get("values", {}).get("four_bed_net_area_m2") or mins.get("four_bed") or FOUR_BED_NET_M2}
     allowance, _ = ASSUMPTIONS["design_allowance"]
     # the architect's own unit sizes (23 Nov 2026: a built scheme of 103 homes placed 58 at "the minimum + 10%"): a
     # factor on the BC Housing areas, 1.00 for the areas as published, kept between 0.8 and 1.5; blank is the 10%
@@ -234,6 +240,17 @@ def _plate(massing: dict) -> tuple[dict, float, float, float, float, int, float]
     return pm, float(ring[0][0]), float(ring[0][1]), max(0.0, float(pm["plate_width_m"])), max(0.0, float(pm["plate_depth_m"])), int(pm["storeys"]), float(pm["floor_to_floor_m"])
 
 
+def core_bay(pm: dict | None) -> float:
+    """The core bay the layout draws: the construction type's (the proposed mass's `core_bay_m`, 5 Dec 2026: a mass
+    timber or concrete building's concrete core is a little wider), else the placeholder. Reading a core already drawn
+    (its stairs, its elevators, its exits) keeps the placeholder's width as the line between one stair and two."""
+    try:
+        v = float((pm or {}).get("core_bay_m") or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return round(v, 2) if 5.0 <= v <= 12.0 else LAYOUT_ASSUMPTIONS["core_bay_m"][0]
+
+
 # The lane, where the architect set it (26 Nov 2026, after `site.lot_edges`; Kai: "yes" to the plans putting the core and
 # the services on the lane side wherever the lane is). Before, the plans took the lane to be behind the plate.
 _PLATE_SIDES = {"front": (0.0, -1.0), "rear": (0.0, 1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}
@@ -285,7 +302,7 @@ def _point_geometry(option: dict, massing: dict) -> dict | None:
     if min(W, D) <= 0 or max(W, D) / min(W, D) > POINT_ASPECT_MAX + 1e-9:
         return None
     corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
-    cw = cd = LAYOUT_ASSUMPTIONS["core_bay_m"][0]
+    cw = cd = core_bay(pm)
     # the elevators the homes want (26 Nov 2026): the core runs a shaft longer along the plate's longer side (else the
     # other) for each one its square holds too few of (`lift_room`), where the homes round it keep their least depth;
     # where neither side has the room the square stays, and the operator's checklist says the elevators it lacks
@@ -333,7 +350,7 @@ def _ends_geometry(option: dict, massing: dict, sep_min: float = 9.0) -> dict | 
     if storeys > MIDRISE_MAX_STOREYS or grid_of(option) is not None or _cores_of(option, x0, y0, W, D):
         return None
     corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
-    bay, _ = LAYOUT_ASSUMPTIONS["core_bay_m"]
+    bay = core_bay(pm)
     shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
     (sw, sl), _ = WALKUP_ASSUMPTIONS["walkup_stair_m"]
     half = (W - corr) / 2
@@ -422,16 +439,53 @@ def ground_extra(option: dict, f2f: float) -> float:
     """How much taller the ground floor is than the floors above (`option.ground_floor_height_m`, 23 Nov 2026: a 4.5 m
     shop floor was drawn at the 3.3 m of the floors over it). 0 where none is given, or where it is not taller; a
     ground floor of 2.8 to 8 m is taken, anything else ignored."""
+    own = _given_storey(option, 0)       # the ground floor's own height in the storey heights, where one is given
     try:
-        g = float((option or {}).get("ground_floor_height_m") or 0)
+        g = own if own is not None else float((option or {}).get("ground_floor_height_m") or 0)
     except (TypeError, ValueError):
         return 0.0
     return round(g - f2f, 2) if 2.8 <= g <= 8.0 and g > f2f + 0.01 else 0.0
 
 
+STOREY_HEIGHT_RANGE_M = (2.4, 8.0)      # a storey's own height outside this is ignored and the typical one used
+
+
+def _given_storey(option: dict, lv: int) -> float | None:
+    """A storey's own height (`option.storey_heights_m`, ground floor first, 5 Dec 2026, the wish list's "a height per
+    storey"), where one is given for that storey and lies in STOREY_HEIGHT_RANGE_M; None otherwise."""
+    hs = (option or {}).get("storey_heights_m")
+    if not isinstance(hs, list) or not 0 <= lv < len(hs) or hs[lv] in (None, "") or isinstance(hs[lv], bool):
+        return None
+    try:
+        v = float(hs[lv])
+    except (TypeError, ValueError):
+        return None
+    lo, hi = STOREY_HEIGHT_RANGE_M
+    return round(v, 2) if lo <= v <= hi else None
+
+
+def storey_height(option: dict, lv: int, f2f: float) -> float:
+    """One storey's floor to floor: its own height where the option gives one, the ground floor's (a taller ground
+    floor) at level 0, else the typical floor to floor."""
+    if lv == 0:
+        return round(f2f + ground_extra(option, f2f), 2)
+    own = _given_storey(option, lv)
+    return own if own is not None else f2f
+
+
+def storey_heights(option: dict, storeys: int, f2f: float) -> list[float]:
+    """Every storey's floor to floor, ground floor first."""
+    return [storey_height(option, lv, f2f) for lv in range(max(0, int(storeys or 0)))]
+
+
+def own_storey_heights(option: dict, storeys: int) -> bool:
+    """Whether any storey above the ground floor has its own height (the ground floor's is ground_extra's)."""
+    return any(_given_storey(option, lv) is not None for lv in range(1, max(0, int(storeys or 0))))
+
+
 def _floor_z(option: dict, lv: int, f2f: float) -> float:
-    """A floor's height above the ground floor: the storeys under it, the ground floor at its own height."""
-    return round(lv * f2f + (ground_extra(option, f2f) if lv >= 1 else 0.0), 2)
+    """A floor's height above the ground floor: the storeys under it, each at its own height."""
+    return round(float(sum(storey_height(option, i, f2f) for i in range(max(0, lv)))), 2)
 
 
 def _run_rect(r: dict, length: float) -> tuple[float, float, float, float]:
@@ -905,7 +959,7 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
         zones = [dict(z) for z in (B["floors"][i]["zones"] if B else [])] + [dict(v) for v in ring_voids]
         if not B:
             zones.append({"block": "spare", "label": "Spare", "x": r2(tw["x"]), "y": r2(tw["y"]), "w": r2(tw["w"]), "d": r2(tw["d"]), "area_m2": round(tw["w"] * tw["d"], 1), "side": "front"})
-        floors.append({"level": lv, "name": f"Level {lv + 1}", "z": round(top + i * f2f, 2), "zones": zones,
+        floors.append({"level": lv, "name": f"Level {lv + 1}", "z": _floor_z(option, lv, f2f) if own_storey_heights(option, S) else round(top + i * f2f, 2), "zones": zones,
                        "spare_m2": (B["floors"][i]["spare_m2"] if B else round(tw["w"] * tw["d"], 1))})
     plate = dict(A["plate"], storeys=S, arrangement="tower",
                  tower={**{k: r2(tw[k]) for k in ("x", "y", "w", "d")}, "from_level": P, "arrangement": (B["plate"]["arrangement"] if B else None)})
@@ -1067,7 +1121,20 @@ def solve(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, An
     the option carries a placement of its own (`layout.zones`, written by the block editor), that placement is
     re-checked instead, so a run reproduces what a person drew. A compact tower plate is laid out both ways, along a
     corridor and as a point tower (`_point_geometry`), and the one that places more homes with exits no worse is
-    kept, the point tower on a tie."""
+    kept, the point tower on a tie. The plate records the construction type and its core bay, and each storey's
+    height where any storey has its own (5 Dec 2026, the wish list's building model)."""
+    L = _solve_any(site, option, ledger, massing)
+    pm = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
+    plate = L.get("plate")
+    if isinstance(plate, dict):
+        if pm.get("construction_type"):
+            plate.update({"construction_type": pm["construction_type"], "core_bay_m": core_bay(pm)})
+        if pm.get("storey_heights_m"):
+            plate["storey_heights_m"] = list(pm["storey_heights_m"])
+    return L
+
+
+def _solve_any(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, Any]:
     zones = (option.get("layout") or {}).get("zones")
     if zones:
         return place_zones(site, option, ledger, massing, zones)
@@ -1313,7 +1380,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     lane_end = _lane_end(lane, across)
     street_end = "x0" if across else "y0"
     corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
-    core_w, _ = LAYOUT_ASSUMPTIONS["core_bay_m"]
+    core_w = core_bay(pm)
     warnings: list[str] = []
     if D < corr + 2 * 4.0:
         warnings.append(f"The plate is {D:.1f} m deep: too shallow for a double-loaded corridor (about 12 m); the units are drawn single-loaded on the street side and the depth is the limit.")
@@ -1949,6 +2016,8 @@ def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, war
         # the floor area the rules test is the option's (25 Nov 2026: 340 m² tested beside 307 m² drawn, with nothing said)
         "totals": {"plates_m2": gross_plates, "used_m2": used, "spare_m2": round(gross_plates - used - cut, 1), "gfa_m2": massing["masses"][0].get("gfa_m2"),
                    "gfa_tested_m2": option.get("gfa_m2"),
+                   # the plates keep clear of a building kept on the lot (5 Dec 2026): the memo says what limits them
+                   **({"clear_of_kept_m": (massing.get("envelope") or {})["clear_of_kept_m"]} if (massing.get("envelope") or {}).get("clear_of_kept_m") else {}),
                    **({"void_m2": cut, "floor_area_m2": round(gross_plates - cut, 1)} if cut else {})},
         "assumptions": prog["assumptions"], "warnings": warnings + list(massing.get("warnings") or []),
         "derived_from": (["option.layout.zones (placed by hand)"] if edited else []) + (["option.layout.grid"] if plate.get("grid") else []) + ["option.units", "option.non_residential_gfa_m2", "option.accessible_units", "option.bicycle_spaces", "massing.masses[proposed]", "bch.design_guidelines.unit_areas"],
@@ -2217,7 +2286,7 @@ def _egress_along(L_floors: list[dict], plate: dict, prog: dict, params: dict, s
     travel_limit = float(params.get("travel_limit_sprinklered_m" if sprinklered else "travel_limit_unsprinklered_m", 45 if sprinklered else 30))
     dead_limit = float(params.get("dead_end_max_m", 6))
     per_room = float(params.get("occupant_load_persons_per_sleeping_room", 2))
-    rooms = params.get("sleeping_rooms_by_unit") or {"studio": 1, "one_bed": 1, "two_bed": 2, "three_bed_plus": 3}
+    rooms = {"four_bed": 4, **(params.get("sleeping_rooms_by_unit") or {"studio": 1, "one_bed": 1, "two_bed": 2, "three_bed_plus": 3})}
     W, D = float(plate["width_m"]), float(plate["depth_m"])
     floor_area = W * D
     diag = (W * W + D * D) ** 0.5
@@ -2436,7 +2505,7 @@ def lift_room(core: dict, zones: list[dict] | None = None) -> int:
 # `design_space` (a lobby, an atrium), `commercial` and `void` (a cut-out: open to below, a notch, a courtyard) are
 # the architect's own: no program asks for them, so they are measured and drawn but never short; a void is not
 # floor area, so it comes off the floor area the FSR is read on (`capacity`) and is never spare.
-EDITABLE_BLOCKS = ("studio", "one_bed", "two_bed", "three_bed_plus", "non_residential", "amenity", "services", "core", "corridor", "other",
+EDITABLE_BLOCKS = ("studio", "one_bed", "two_bed", "three_bed_plus", "four_bed", "non_residential", "amenity", "services", "core", "corridor", "other",
                    "design_space", "commercial", "void")
 
 
@@ -2700,23 +2769,25 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
             out.update(status="conditional", note=out["note"] + "; " + ", ".join(f"{s.get('units', '')} {s['label'].lower()} ({s['area_m2']:,.0f} m²) did not fit".replace("  ", " ") for s in shortfall) + ": more storeys, a larger plate or a smaller program")
         return out
     elif key == "three_bed_plus":
-        fam = [fl["level"] for fl, z in zones if z.get("unit") == "three_bed_plus"]
+        # four-bedroom homes (5 Dec 2026) are family homes with the three-bedroom ones
+        fam = [fl["level"] for fl, z in zones if z.get("unit") in FAMILY_KEYS]
         small = [fl["level"] for fl, z in zones if z.get("unit") in ("studio", "one_bed")]
+        word = "three- and four-bedroom" if any(z.get("unit") == "four_bed" for fl, z in zones) else "three-bedroom"
         if not fam:
             out["note"] = "no three-bedroom units in the mix"
             return out
         # stacked in bays (the zones carry `bay`): the rule holds where the three-bedroom bays start at the lowest floor
         # that has homes; placed floor by floor, where they sit under the smaller homes
-        stacked = any(z.get("bay") for fl, z in zones if z.get("unit") == "three_bed_plus")
+        stacked = any(z.get("bay") for fl, z in zones if z.get("unit") in FAMILY_KEYS)
         if stacked:
             lowest = min(fl["level"] for fl, z in zones if z.get("unit"))
-            bays = len({z["bay"] for fl, z in zones if z.get("unit") == "three_bed_plus" and z.get("bay")})
+            bays = len({z["bay"] for fl, z in zones if z.get("unit") in FAMILY_KEYS and z.get("bay")})
             ok = min(fam) <= lowest + 1
             out.update(status="pass" if ok else "conditional",
-                       note=f"three-bedroom homes stacked in {bays} bay{'s' if bays != 1 else ''}, levels {min(fam) + 1} to {max(fam) + 1}" + ("" if ok else ", starting above the lowest floor of homes"))
+                       note=f"{word} homes stacked in {bays} bay{'s' if bays != 1 else ''}, levels {min(fam) + 1} to {max(fam) + 1}" + ("" if ok else ", starting above the lowest floor of homes"))
             return out
         ok = not small or max(fam) <= min(small) + 1
-        out.update(status="pass" if ok else "conditional", note=f"three-bedroom units on levels {min(fam) + 1} to {max(fam) + 1}" + ("" if ok else ", above some smaller units"))
+        out.update(status="pass" if ok else "conditional", note=f"{word} units on levels {min(fam) + 1} to {max(fam) + 1}" + ("" if ok else ", above some smaller units"))
     elif key == "accessible":
         acc = [(fl, z) for fl, z in zones if z.get("accessible")]
         if not acc:
@@ -2751,7 +2822,7 @@ def _svg_open(w: float, h: float, title: str) -> list[str]:
 EM_PER_CHAR = 0.6
 
 # Short names for the blocks where the full name does not fit its box, and the key that spells them out
-BLOCK_SHORT = {"three_bed_plus": "3B", "two_bed": "2B", "one_bed": "1B", "studio": "ST", "core": "C", "corridor": "CR", "services": "SV",
+BLOCK_SHORT = {"four_bed": "4B", "three_bed_plus": "3B", "two_bed": "2B", "one_bed": "1B", "studio": "ST", "core": "C", "corridor": "CR", "services": "SV",
                "amenity": "AM", "non_residential": "NR", "spare": "SP", "design_space": "DS", "commercial": "CM", "void": "V", "other": "OT"}
 
 
@@ -2869,7 +2940,7 @@ def svg_stacking(L: dict) -> str:
              "A segment too short for its name carries its short name from the key, or none; the levels at the right are each floor's height above the ground floor.",
              _stamp_line(L)]
     width = pad + 80 + bar_w + mark_w + pad
-    keys = ["non_residential", "amenity", "services", "core", "corridor", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
+    keys = ["non_residential", "amenity", "services", "core", "corridor", "four_bed", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
     legend, leg_h = _legend(pad, 0, keys, width - 2 * pad, short=True)
     bars_bottom = pad + 24 + n * (bar_h + gap)
     foot_y = bars_bottom + 18 + leg_h + 14
@@ -3204,9 +3275,11 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
                     f'every home {p["unit_depth_m"]} m deep with its door on the stair\'s landing;') if walkup else
                    (f'Homes {p["unit_depth_m"]} m deep across the plate at its street end and its lane end; between them a {corr_m} m corridor, '
                     'an exit stair at each end of it and the elevator;') if p.get("arrangement") == "ends" else
-                   f'Unit depth {p["unit_depth_m"]} m either side of a {corr_m} m corridor; core bay {LAYOUT_ASSUMPTIONS["core_bay_m"][0]} m;')
+                   f'Unit depth {p["unit_depth_m"]} m either side of a {corr_m} m corridor; core bay {p.get("core_bay_m") or LAYOUT_ASSUMPTIONS["core_bay_m"][0]} m;')
     lines = [arrangement,
              f'partitions +{int((LAYOUT_ASSUMPTIONS["partition_allowance"][0] - 1) * 100)}% over net areas (declared placeholders). The rules read back from the plates are listed with the figure.',
+             *([f'{CONSTRUCTION_WORDS.get(p["construction_type"], p["construction_type"])}, as the option is built: a {p.get("core_bay_m") or LAYOUT_ASSUMPTIONS["core_bay_m"][0]:g} m core bay and '
+                f'{p["floor_to_floor_m"]:g} m floor to floor, the type\'s placeholders (bc.code_basis); the type is not costed.'] if p.get("construction_type") else []),
              *([f'The typical floor stands for {_levels_words(typ["levels"])}'
                 + (("; other floors differ: " + "; ".join(f'{_levels_words(x["levels"])}, {_homes_words(x["homes"]) or "no homes"}' for x in typ["differ"])) if typ["differ"] else ", every floor above the ground the same")
                 + "."] if typ else []),
@@ -3224,7 +3297,7 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
                 *(["One stair serves each floor as the Part 3 figure allows a floor of 150 m² or less; Part 9's own exit clauses are not in the rules, a placeholder to confirm."] if walkup else [])]
                if eg and not gor else []),
              _stamp_line(L)]
-    keys = ["non_residential", "amenity", "services", "core", "corridor", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
+    keys = ["non_residential", "amenity", "services", "core", "corridor", "four_bed", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
     # and every other kind the sheet draws, so no short name on a plan goes unexplained (26 Nov 2026, an architect's
     # session: "DS" on 998's ground floor and thirteen "OT" blocks on Glen Drive's were in no key)
     drawn = {z["block"] for fl in L.get("floors") or [] for z in fl.get("zones") or []}
@@ -3293,7 +3366,8 @@ def svg_elevations(L: dict, massing: dict) -> str:
     p = L["plate"]
     f2f, n = p["floor_to_floor_m"], p["storeys"]
     g_extra = max(0.0, float(p.get("ground_floor_m") or f2f) - f2f)     # a taller ground floor lifts every level above it
-    H = f2f * n + g_extra
+    own = p.get("storey_heights_m") if isinstance(p.get("storey_heights_m"), list) and len(p["storey_heights_m"]) == n else None
+    H = round(sum(float(x) for x in own), 2) if own else f2f * n + g_extra    # each storey at its own height, where any has one
     masses = {m["name"]: m for m in massing["masses"]}
     bench = massing.get("policy_benchmark") or {}
     out_h = (L.get("outright") or {}).get("height_m") or (masses.get("outright") or {}).get("height_m")
@@ -3322,8 +3396,9 @@ def svg_elevations(L: dict, massing: dict) -> str:
     gap = lab_w + 36
     width = max(pad + marks + fw + gap + sw + lab_w + pad, 720)
     inner = width - 2 * pad
-    lines = [f'{_metres(Hp)} m high, as the section' + (f': {n} storeys × {f2f} m{f" with a ground floor of {_metres(p['ground_floor_m'])} m" if g_extra else ""} = {_metres(H)} m to the top floor level (thin line), the {_metres(Hp - H)} m above it parapet{"" if g_extra else ", roof or a taller ground floor"}' if Hp > H + 0.05
-              else f': {n} storeys × {f2f} m' + (f", the ground floor {_metres(p['ground_floor_m'])} m" if g_extra else "")),
+    each = f"{n} storeys at their own heights ({' + '.join(_metres(x) for x in own)} m)" if own else None
+    lines = [f'{_metres(Hp)} m high, as the section' + (f': {each or f"{n} storeys × {f2f} m"}{f" with a ground floor of {_metres(p['ground_floor_m'])} m" if g_extra and not own else ""} = {_metres(H)} m to the top floor level (thin line), the {_metres(Hp - H)} m above it parapet{"" if g_extra or own else ", roof or a taller ground floor"}' if Hp > H + 0.05
+              else (f': {each}' if own else f': {n} storeys × {f2f} m' + (f", the ground floor {_metres(p['ground_floor_m'])} m" if g_extra else ""))),
              (f'Outright maximum height {_metres(out_h)} m, dashed grey' if out_h else "No outright height in the stack for this district"),
              *([f'Staff benchmark {_metres(bench["height_m"][0])} to {_metres(bench["height_m"][1])} m, amber'] if bench.get("height_m") else []),
              f'Windows: one per unit on its side, {LAYOUT_ASSUMPTIONS["window_width_m"][0]} m wide, the unit module as the rhythm; a placeholder for the elevation study',
@@ -3345,7 +3420,8 @@ def svg_elevations(L: dict, massing: dict) -> str:
             out.append(f'<line x1="{ox:.1f}" y1="{base - H * scale:.1f}" x2="{ox + length:.1f}" y2="{base - H * scale:.1f}" stroke="{TONES["muted"]}" stroke-width="0.6" stroke-dasharray="3 2"/>')
         below = (0.0, 0.0)
         for fl in L["floors"]:
-            y_top = base - (fl["z"] + f2f) * scale
+            sh = float(own[fl["level"]]) if own and 0 <= fl["level"] < len(own) else f2f
+            y_top = base - (fl["z"] + sh) * scale
             y_floor = base - fl["z"] * scale
             # a stepped floor (the step-back's cut-outs along its edges) stands in from the face below: the strip it
             # gives up is cleared to the top of the building and its own face drawn, the roof of the floor below under it

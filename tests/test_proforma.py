@@ -196,7 +196,9 @@ class Wording(unittest.TestCase):
         self.assertIsNone(proforma.next_step(no_land))
         covered = {"verdict": {"word": "likely"}, "gap": {"value": -5}, "capital": {"total": 20_000_000, "land": 0}}
         self.assertIsNone(proforma.next_step(covered))
-        self.assertEqual(set(proforma.VERDICT_WORDS), {"likely", "unlikely", "unsure"})
+        # the funding memo's three words, and the three of a role's own money view (5 Dec 2026: a rough cost; a sale's
+        # margin or loss)
+        self.assertEqual(set(proforma.VERDICT_WORDS), {"likely", "unlikely", "unsure", "estimate", "margin", "loss"})
 
 
 if __name__ == "__main__":

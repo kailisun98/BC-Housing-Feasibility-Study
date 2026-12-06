@@ -28,8 +28,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from .checks import (LANE_TO_CENTRE_LINE_M, RENTAL_TENURES, _schedule_c_required, corner_streets, district_setbacks, exterior_side_yard, fsr_limit, height_limit,
-                     lot_as_fronted, lot_edge_roles, other_front, yard_minimums)
+from .checks import (FOUR_BED_NET_M2, LANE_TO_CENTRE_LINE_M, RENTAL_TENURES, _schedule_c_required, construction_of, corner_streets, district_setbacks,
+                     exterior_side_yard, fsr_limit, height_limit, kept_floor_m2, lot_as_fronted, lot_edge_roles, other_front, yard_minimums)
 from .engine import evaluate
 from .rules_loader import RULES_DIR, Rule, district_of, load_rules, stamp
 
@@ -44,6 +44,9 @@ ASSUMPTIONS = {
 }
 
 MIX_KEYS = ("studio", "one_bed", "two_bed", "three_bed_plus")
+# the counts a manager may type: four-bedroom homes too (5 Dec 2026, the wish list's building model), which the derived
+# mix never proposes
+COUNT_KEYS = MIX_KEYS + ("four_bed",)
 
 # Bedroom mixes a manager can start from. Not rules: each is a starting point the family-unit minimums still apply to.
 MIX_PRESETS = {
@@ -85,7 +88,7 @@ def check_mix(mix: Any) -> dict[str, float] | None:
 FIXED_KEYS = ("storeys", "height_m", "gfa_m2")
 
 
-DESCRIBES = ("housing_type", "building_type", "podium_storeys", "tower_plate_m2", "beds")
+DESCRIBES = ("housing_type", "building_type", "podium_storeys", "tower_plate_m2", "beds", "construction_type")
 
 
 # When the suggester proposes ground-oriented homes or a tower (declared placeholders, 25 Nov 2026): at most this many
@@ -135,8 +138,8 @@ def check_fixed(fixed: Any) -> dict[str, Any]:
         out[k] = int(v) if k == "storeys" else float(v)
     units = fixed.get("units")
     if units is not None:
-        if not isinstance(units, dict) or any(k not in MIX_KEYS for k in units):
-            raise ValueError("The fixed units must be counts of studio, one_bed, two_bed, three_bed_plus.")
+        if not isinstance(units, dict) or any(k not in COUNT_KEYS for k in units):
+            raise ValueError("The fixed units must be counts of studio, one_bed, two_bed, three_bed_plus, four_bed.")
         u = {}
         for k, v in units.items():
             if v is None:
@@ -158,15 +161,20 @@ def _plate(site: dict, sb: dict[str, float]) -> dict[str, Any] | None:
     by the setbacks, else the equivalent rectangle less the yards. None when the site has neither, or when the yards
     leave nothing. The lot is turned to `site.front_face` where one is named, as the massing turns it."""
     from . import boundary
+    from .massing import KEPT_GAP_M, kept_clear, kept_on_lot
     roles = lot_edge_roles(site)      # the streets and the lane along the lot (site.lot_edges): a street takes the front yard
+    # a building kept on the lot: the box keeps its distance from it, as massing.build's does (5 Dec 2026, wish list piece 2)
+    clear = kept_clear(kept_on_lot(site))
+    clear_words = f", clear of the kept building by {KEPT_GAP_M:g} m" if clear else ""
     try:
         ring = boundary.oriented_ring(site) or boundary.lot_ring(site)
         if ring:
             env_poly = boundary.inset(ring["ring"], sb, roles)
-            box = boundary.turned_rect(env_poly, PLATE_GRID_M) if env_poly else None      # as massing.build finds it for a suggestion
+            box = ((boundary.largest_rect(env_poly, PLATE_GRID_M, exclude=clear) if clear else boundary.turned_rect(env_poly, PLATE_GRID_M))
+                   if env_poly else None)      # as massing.build finds it for a suggestion
             if box and box.get("area_m2"):
                 return {"w": round(box["w"], 1), "d": round(box["d"], 1), "area": round(box["area_m2"], 1),
-                        "how": "the largest rectangle inside the lot polygon less the setbacks" + (", turned to the lot's longest side" if box.get("angle_deg") else "")}
+                        "how": "the largest rectangle inside the lot polygon less the setbacks" + (", turned to the lot's longest side" if box.get("angle_deg") else "") + clear_words}
     except Exception:
         pass
     W, D = lot_as_fronted(site)
@@ -177,14 +185,43 @@ def _plate(site: dict, sb: dict[str, float]) -> dict[str, Any] | None:
     d = D - y["front"] - y["rear"]
     if w <= 0 or d <= 0:
         return None
+    if clear:
+        free = boundary.largest_rect([[y["left"], y["front"]], [y["left"] + w, y["front"]], [y["left"] + w, y["front"] + d], [y["left"], y["front"] + d]],
+                                     PLATE_GRID_M, exclude=clear)
+        if not free:
+            return None
+        return {"w": round(free["w"], 1), "d": round(free["d"], 1), "area": round(free["area_m2"], 1), "how": "the frontage and depth less the setbacks" + clear_words}
     return {"w": round(w, 1), "d": round(d, 1), "area": round(w * d, 1), "how": "the frontage and depth less the setbacks"}
 
 
-def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], sb_rule: str | None = None) -> dict[str, Any]:
+def built_in(rules: list[Rule], on: date, district: str, ctype: Any) -> dict | None:
+    """The construction type the manager chose (wood_frame, mass_timber, concrete) with the figures `bc.code_basis`
+    gives it on the date, or None: none chosen, or a version without types."""
+    if not ctype:
+        return None
+    return construction_of({"construction_type": ctype}, _params(rules, on, "bc.code_basis", district) or {})
+
+
+def _type_cap(c: dict | None, wood_max: int) -> tuple[int | None, str]:
+    """The most storeys the suggestion stacks, and its words: the chosen construction type's limit (none for concrete),
+    else the wood-frame standard."""
+    if c is None:
+        return wood_max, f"the wood-frame standard of {wood_max}"
+    cap = int(c["max_storeys"]) if c.get("max_storeys") else None
+    return cap, (f"the {c['label'].lower()} limit of {cap}" if cap else "")
+
+
+def _capped(n: int, cap: int | None) -> int:
+    return min(n, cap) if cap else n
+
+
+def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], sb_rule: str | None = None, ctype: Any = None) -> dict[str, Any]:
     """A rough allowed envelope from the site and the code, always: the most storeys the district's outright schedule
     lets in (else the Province's transit-oriented minimum for the tier, else the staff benchmark, else the wood-frame
     standard), and the plate the setbacks leave times the storeys, capped by the schedule's FSR where there is one.
-    Rough, not a permission: the schedule, a rezoning or the Development Permit Board decides."""
+    Rough, not a permission: the schedule, a rezoning or the Development Permit Board decides. `ctype`: the
+    construction type the manager chose (5 Dec 2026), whose floor to floor and storey limit stand in for the
+    placeholder's and the wood-frame standard's."""
     district = district_of(site)     # "CD-1 (324)" for a CD-1 site whose number is known: its own by-law's rules match
     area = float(site.get("site_area_m2") or 0)
     f2f, _ = ASSUMPTIONS["floor_to_floor_m"]
@@ -192,6 +229,10 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
     r_h = _district_rule(rules, on, "district_outright_height", district)
     p_wood = _params(rules, on, "bch.design_guidelines.unit_areas", district) or {}
     wood_max = int(p_wood.get("wood_frame_standard_max_storeys") or 6)
+    c = built_in(rules, on, district, ctype)
+    if c:
+        f2f = float(c["floor_to_floor_m"])
+    cap_st, cap_words = _type_cap(c, wood_max)
     p_toa = _params(rules, on, "bc.toa.minimum_density", district)
     p_irp = _params(rules, on, "cov.irp.social_housing_rezoning", district)
     tier = site.get("toa_tier")
@@ -206,13 +247,13 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
         max_h, h_word = _social_height(site, p_h)     # the suggestion is 100% social housing (RM-4: the Director's variance)
         hl = height_limit(site, reading_as(site), p_h)
         cap_storeys = hl["storeys"] if (hl["storeys"] and max_h == hl["max"]) else None
-        storeys = min(int(math.floor(max_h / f2f)), wood_max)
+        storeys = _capped(int(math.floor(max_h / f2f)), cap_st)
         if cap_storeys:
             storeys = min(storeys, int(cap_storeys))
         basis = "schedule"
         storeys_from = (f"the most storeys of {f2f} m under {h_word} ({id_h}, {district})"
                         + (f", at most {cap_storeys} storeys" if cap_storeys else "")
-                        + (f", capped at the wood-frame standard of {wood_max}" if storeys == wood_max else ""))
+                        + (f", capped at {cap_words}" if cap_st and storeys == cap_st else ""))
         s_fsr, _, s_cap = _social_fsr(site, p_fsr)
         if s_cap is not None:
             fsr_cap = (s_cap / area if area else 0.0, id_fsr, area)    # a CD-1 sub-area's fixed floor area, as an FSR on the site
@@ -223,6 +264,9 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
         storeys = int(tier_storeys)
         basis = "toa"
         storeys_from = f"the Province's minimum allowable height in a tier {tier} transit-oriented area, {storeys} storeys (bc.toa.minimum_density); a floor the City must allow, not a cap"
+        if c and cap_st and storeys > cap_st:       # the type chosen stops short of the tier's height
+            storeys_from += f"; {storeys} is more than {cap_words}, so {cap_st}"
+            storeys = cap_st
         rule_ids = ["bc.toa.minimum_density"]
         # the tier's density with it (24 Nov 2026: a tier-1 CD-1 site was derived at 20 storeys and FSR 11.19, the plate
         # times the storeys, where the tier protects 5.0): above the tier's FSR is a rezoning's negotiation, not a figure
@@ -232,17 +276,21 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
             fsr_cap = (float(t_fsr), "bc.toa.minimum_density", area)
     elif p_irp and site.get("in_former_community_vision_area") is True:
         hi = p_irp["benchmark_height_m_high"]
-        storeys = min(int(math.floor(hi / f2f)), wood_max)
+        storeys = _capped(int(math.floor(hi / f2f)), cap_st)
         basis = "benchmark"
         storeys_from = f"the most storeys of {f2f} m inside the staff benchmark of up to {hi} m for social housing (cov.irp.social_housing_rezoning)"
         fsr_cap = (float(p_irp["benchmark_fsr"]), "cov.irp.social_housing_rezoning", area)
         rule_ids = ["cov.irp.social_housing_rezoning"]
     else:
+        # whatever the type chosen, the rough envelope with no schedule stays at the wood-frame standard: what a
+        # non-profit usually builds, not what mass timber or concrete could reach
         storeys = wood_max
         basis = "wood_frame"
         storeys_from = (f"no schedule for {district or 'this district'} in the rule stack, so the wood-frame standard of {wood_max} storeys "
                         "(bch.design_guidelines.unit_areas): a placeholder basis for what a non-profit usually builds, not a zoning limit")
         rule_ids = ["bch.design_guidelines.unit_areas"]
+    if c:
+        rule_ids.append("bc.code_basis")
     if sb_rule:
         rule_ids.append(sb_rule)
     height = round(storeys * f2f, 1)
@@ -258,6 +306,7 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
                     f"leave no envelope on a lot {W:g} m wide and {D:g} m deep as fronted")
     else:
         gfa_from = "no frontage, depth or lot polygon, so no plate to multiply"
+    cap = None
     if fsr_cap and fsr_cap[2]:
         cap = round(fsr_cap[0] * fsr_cap[2], 0)
         if gfa is None or gfa > cap:
@@ -267,9 +316,10 @@ def envelope_for(site: dict, rules: list[Rule], on: date, sb: dict[str, float], 
         else:
             gfa_from += f"; under the FSR of {fsr_cap[0]} × {fsr_cap[2]:,.0f} m² = {cap:,.0f} m² ({fsr_cap[1]}): the setbacks govern"
     return {
-        "storeys": storeys, "height_m": height, "gfa_m2": gfa,
+        "storeys": storeys, "height_m": height, "gfa_m2": gfa, "fsr_floor_m2": cap,
         "plate_m2": plate["area"] if plate else None, "plate_w_m": plate["w"] if plate else None, "plate_d_m": plate["d"] if plate else None,
         "basis": basis, "storeys_from": storeys_from, "gfa_from": gfa_from, "rule_ids": rule_ids,
+        **({"floor_to_floor_m": f2f, "construction_type": c["key"]} if c else {}),
         "note": (f"Rough allowed, not a permission: {storeys} storeys at {f2f} m ({height} m) and about {gfa:,.0f} m² of floor area. " if gfa is not None else
                  f"Rough allowed, not a permission: {storeys} storeys at {f2f} m ({height} m). ")
                 + "Take it or keep your own; the district schedule, a rezoning or the permit decides what is allowed.",
@@ -281,6 +331,8 @@ CANDIDATES = [
     {"id": "benchmark", "title": "Benchmark", "what": "the staff benchmark under the social housing rezoning policy"},
     {"id": "funder-ready", "title": "Funder-ready", "what": "the envelope the site gets (the benchmark where it applies, else the schedule, else the rough envelope) with every funder question answered"},
 ]
+# funder-ready's name and words where no public funding is sought (the page's route-stage.js cardOption says the same)
+UNFUNDED_FULLEST = "the most the site gets: the schedule's limits, or the transit-oriented minimum for its tier"
 
 
 def setbacks_for(site: dict) -> dict[str, float]:
@@ -420,7 +472,7 @@ def floor_area_for_homes(units: dict[str, int], mins: dict[str, float], allowanc
     residential_m2, amenity_m2, services_m2, how}. Pure."""
     from .layout import LAYOUT_ASSUMPTIONS    # layout imports this module's ASSUMPTIONS, so it is imported here
     n = sum(int(v or 0) for v in units.values())
-    net = sum(int(units.get(k) or 0) * float(mins[k]) * allowance for k in MIX_KEYS if k in mins)
+    net = sum(int(units.get(k) or 0) * float(mins[k]) * allowance for k in COUNT_KEYS if k in mins)
     res = net / efficiency if efficiency else net
     per, _ = LAYOUT_ASSUMPTIONS["amenity_m2_per_unit"]
     amenity = max(40.0, per * n) if n else 0.0
@@ -525,9 +577,10 @@ def _outright_beats_benchmark(site: dict, rules: list[Rule], on: date, rough: di
     return None
 
 
-def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: dict, unsure: list, rough: dict | None = None) -> dict[str, Any]:
+def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: dict, unsure: list, rough: dict | None = None, ctype: Any = None) -> dict[str, Any]:
     """Storeys, height, FSR and GFA for the candidate, from layer A (or B on a small lot); with neither, the rough
-    envelope (`envelope_for`) fills them, each field marked basis "envelope" and citing no rule."""
+    envelope (`envelope_for`) fills them, each field marked basis "envelope" and citing no rule. `ctype`: the
+    construction type the manager chose, whose floor to floor and storey limit stand in (5 Dec 2026)."""
     district = district_of(site)     # "CD-1 (324)" for a CD-1 site whose number is known: its own by-law's rules match
     area = float(site.get("site_area_m2") or 0)
     f2f, _ = ASSUMPTIONS["floor_to_floor_m"]
@@ -540,8 +593,16 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
     p_ssmuh = _params(rules, on, "bc.ssmuh.minimum_units", district)
     p_wood = _params(rules, on, "bch.design_guidelines.unit_areas", district) or {}
     wood_max = int(p_wood.get("wood_frame_standard_max_storeys") or 6)
+    c = built_in(rules, on, district, ctype)
+    if c:
+        f2f = float(c["floor_to_floor_m"])
+    cap_st, cap_words = _type_cap(c, wood_max)
 
     in_cv = site.get("in_former_community_vision_area")
+    # the benchmark is the social housing rezoning policy's: not offered on a lot read for homes to own or a market
+    # rental (5 Dec 2026, the role pass)
+    if reading_as(site)["tenure"] != "social_housing":
+        p_irp = None
     irp_ok = p_irp is not None and in_cv is True
     # where the schedule allows at least the benchmark's floor area outright, no rezoning to the benchmark (25 Nov 2026)
     if irp_ok and candidate in ("benchmark", "funder-ready") and _outright_beats_benchmark(site, rules, on, rough, p_irp):
@@ -549,9 +610,9 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
 
     if candidate in ("benchmark", "funder-ready") and irp_ok:
         hi, bf = p_irp["benchmark_height_m_high"], p_irp["benchmark_fsr"]
-        storeys = min(int(math.floor(hi / f2f)), wood_max)
-        out.update({"storeys": storeys, "height_m": round(storeys * f2f, 1), "fsr": bf, "gfa_m2": round(bf * area, 0)})
-        fields["storeys"] = {"value": storeys, "rule_id": "cov.irp.social_housing_rezoning", "basis": "benchmark", "note": f"the most storeys of {f2f} m inside the staff benchmark of {p_irp['benchmark_height_m_low']} to {hi} m" + (f", capped at the wood-frame standard of {wood_max}" if storeys == wood_max else "")}
+        storeys = _capped(int(math.floor(hi / f2f)), cap_st)
+        out.update({"storeys": storeys, "height_m": round(storeys * f2f, 1), "fsr": bf, "gfa_m2": round(bf * area, 0), "fsr_floor_m2": round(bf * area, 0)})
+        fields["storeys"] = {"value": storeys, "rule_id": "cov.irp.social_housing_rezoning", "basis": "benchmark", "note": f"the most storeys of {f2f} m inside the staff benchmark of {p_irp['benchmark_height_m_low']} to {hi} m" + (f", capped at {cap_words}" if cap_st and storeys == cap_st else "")}
         fields["height_m"] = {"value": out["height_m"], "rule_id": "cov.irp.social_housing_rezoning", "basis": "benchmark", "note": f"{storeys} storeys × {f2f} m, inside the benchmark"}
         fields["gfa_m2"] = {"value": out["gfa_m2"], "rule_id": "cov.irp.social_housing_rezoning", "basis": "benchmark", "note": f"the benchmark FSR of about {bf} × the site area {area:,.0f} m²"}
         fields["rezoning_path"] = {"value": "CD-1 under the Interim Rezoning Policy for Social Housing", "rule_id": "cov.irp.social_housing_rezoning", "basis": "benchmark", "note": "the site is inside a former Community Vision area and the option is 100% social housing"}
@@ -576,7 +637,7 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
         max_h, h_word = _social_height(site, p_h)
         hl = height_limit(site, reading_as(site), p_h)
         cap_storeys = hl["storeys"] if (hl["storeys"] and max_h == hl["max"]) else None
-        storeys = min(int(math.floor(max_h / f2f)), wood_max)
+        storeys = _capped(int(math.floor(max_h / f2f)), cap_st)
         if cap_storeys:
             storeys = min(storeys, int(cap_storeys))
         fsr_area = float(p_fsr.get("fsr_site_area_m2") or area)    # a CD-1 by-law can fix the site area its FSR is computed on
@@ -587,12 +648,13 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
             # 91 m tower, at the wood-frame standard's 6 storeys): the plate times the storeys governs, and the note says so
             gfa = round(rough["gfa_m2"], 0)
             plate_words = f"; at {storeys} storeys the plate the yards leave holds {gfa:,.0f} m², which governs"
-        out.update({"storeys": storeys, "height_m": round(min(storeys * f2f, max_h), 1), "fsr": round(gfa / area, 2) if (floor_cap is not None and area) else max_fsr, "gfa_m2": gfa})
+        out.update({"storeys": storeys, "height_m": round(min(storeys * f2f, max_h), 1), "fsr": round(gfa / area, 2) if (floor_cap is not None and area) else max_fsr, "gfa_m2": gfa,
+                    "fsr_floor_m2": round(floor_cap, 0) if floor_cap is not None else round(max_fsr * fsr_area, 0)})
         if street_floor_m2(site, p_fsr) and max_fsr > float(p_fsr.get("max_fsr") or 0):
             out["non_residential_gfa_m2"] = street_floor_m2(site, p_fsr)
             out["non_residential_rule"] = id_fsr
         fields["storeys"] = {"value": storeys, "rule_id": id_h, "basis": "rule", "note": f"the most storeys of {f2f} m under {h_word}" + (f", at most {cap_storeys} storeys" if cap_storeys else "")
-                             + (f", capped at the wood-frame standard of {wood_max}" if storeys == wood_max and max_h > wood_max * f2f else "")}
+                             + (f", capped at {cap_words}" if cap_st and storeys == cap_st and max_h > cap_st * f2f else "")}
         fields["height_m"] = {"value": out["height_m"], "rule_id": id_h, "basis": "rule", "note": f"{storeys} storeys × {f2f} m, under {h_word}"}
         fields["gfa_m2"] = {"value": gfa, "rule_id": id_fsr, "basis": "rule",
                             "note": fsr_word + plate_words if floor_cap is not None else f"{fsr_word} × the site area {fsr_area:,.0f} m²" + (" the by-law fixes for its FSR" if p_fsr.get("fsr_site_area_m2") else "")}
@@ -601,6 +663,9 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
         # rezoning under the TOA policy (17 Nov 2026: 3475 E Hastings St, tier 4 beside the Kootenay Loop, a 12-storey
         # minimum, was still offered C-2's outright 6)
         t = toa_tier(site, rules, on, district) if candidate == "funder-ready" else None
+        # the construction type chosen stops the raise at its limit (5 Dec 2026)
+        if t and c and cap_st and t["storeys"] > cap_st:
+            t = {**t, "storeys": cap_st, "where": ((t.get("where") or "") + f"; at most {cap_st}, {cap_words}").lstrip("; ")}
         if t and t["storeys"] > storeys:
             st = t["storeys"]
             g = round(t["fsr"] * area, 0) if t["fsr"] and area else None
@@ -609,7 +674,8 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
             if g is None or (held is not None and held < g):
                 g = held
             where = f" ({t['where']})" if t["where"] else ""
-            out.update({"storeys": st, "height_m": round(st * f2f, 1), "fsr": round(g / area, 2) if g and area else t["fsr"], "gfa_m2": g})
+            out.update({"storeys": st, "height_m": round(st * f2f, 1), "fsr": round(g / area, 2) if g and area else t["fsr"], "gfa_m2": g,
+                        "fsr_floor_m2": round(t["fsr"] * area, 0) if t["fsr"] and area else None})
             fields["storeys"] = {"value": st, "rule_id": "bc.toa.minimum_density", "basis": "toa",
                                  "note": f"the minimum allowable height in a tier {t['tier']} transit-oriented area{where}: {st} storeys the City may not refuse; above {district}'s outright {storeys}, by rezoning"}
             fields["height_m"] = {"value": out["height_m"], "rule_id": "bc.toa.minimum_density", "basis": "toa", "note": f"{st} storeys × {f2f} m"}
@@ -637,7 +703,7 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
     rough = rough or {}
     if rough.get("storeys"):
         st, h, g = rough["storeys"], rough.get("height_m"), rough.get("gfa_m2")
-        out.update({"storeys": st, "height_m": h, "gfa_m2": g})
+        out.update({"storeys": st, "height_m": h, "gfa_m2": g, "fsr_floor_m2": rough.get("fsr_floor_m2")})
         why = rough.get("storeys_from") or ""
         fields["storeys"] = {"value": st, "rule_id": None, "basis": "envelope", "note": f"rough: {why}; not a permitted figure"}
         fields["height_m"] = {"value": h, "rule_id": None, "basis": "envelope", "note": f"rough: {st} storeys × {f2f} m; not a permitted figure"}
@@ -703,8 +769,13 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         shares = {"studio": 1.0, "one_bed": 0.0, "two_bed": 0.0, "three_bed_plus": 0.0}
         shares_words = "all studios, as supportive housing is laid out (a placeholder; the operator's brief decides)"
     mix_basis = "rule" if mine is not None else "placeholder"
+    # the construction type the manager chose (5 Dec 2026): its floor to floor and storey limit stand in
+    ctype = (fixed_given or {}).get("construction_type")
+    built = built_in(rules, on, district, ctype)
+    if built:
+        f2f = float(built["floor_to_floor_m"])
 
-    rough = envelope_for(site, rules, on, sb, sb_rule)
+    rough = envelope_for(site, rules, on, sb, sb_rule, ctype=ctype)
     # which candidates the site can take
     p_irp = _params(rules, on, "cov.irp.social_housing_rezoning", district)
     has_outright = _district_rule(rules, on, "district_outright_fsr", district) is not None or _params(rules, on, "bc.ssmuh.minimum_units", district) is not None
@@ -714,8 +785,10 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             ok, why = has_outright, "" if has_outright else (f"{district}'s by-law is not in the rule stack" if district.upper().startswith("CD-1 (")
                                                              else f"no outright schedule for {district or 'this district'} in the rule stack")
         elif c["id"] == "benchmark":
-            ok = p_irp is not None and site.get("in_former_community_vision_area") is not False
+            social_read = reading_as(site)["tenure"] == "social_housing"
+            ok = p_irp is not None and site.get("in_former_community_vision_area") is not False and social_read
             why = "" if ok else ("no social housing rezoning policy in the rule stack for this site" if p_irp is None else
+                                 "the benchmark is for 100% social housing, and the lot is read for other homes" if not social_read else
                                  "the site is outside the former Community Vision areas, so the social housing benchmark does not apply")
             # a rezoning to build less than the schedule allows outright is not offered (25 Nov 2026, 4250 Fraser St, C-2A:
             # the benchmark's FSR 3.0 was offered first against 3.50 outright for rental)
@@ -727,6 +800,17 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             # funder-ready is always available: it takes whatever envelope the site gets and answers the funders
             ok, why = True, ""
         cands.append({**c, "available": ok, "why": why})
+    # a lot read for homes to own or a market rental, with no public funding (5 Dec 2026, the role pass; the page's
+    # cardOption is the twin): the staff benchmark is for 100% social housing and is not offered, and funder-ready, which
+    # then answers no funder, is named for what it gives
+    ras0 = site.get("reading_as") if isinstance(site.get("reading_as"), dict) else {}
+    if ras0.get("public_funding") is False and reading_as(site)["tenure"] != "social_housing":
+        cands = [c for c in cands if c["id"] != "benchmark"]
+        for c in cands:
+            if c["id"] == "funder-ready":
+                c.update(title="Fullest", what=UNFUNDED_FULLEST)
+        if candidate == "benchmark":
+            candidate = "funder-ready"
     candidate_note = None
     known = {c["id"]: c for c in cands}
     if candidate not in known:
@@ -737,18 +821,29 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         candidate_note = f"{known[candidate]['title']} was not built: {known[candidate]['why']}; built {known[fallback]['title'].lower()} instead"
         candidate = fallback
 
-    env = _envelope(site, candidate, rules, on, fields, unsure, rough)
+    env = _envelope(site, candidate, rules, on, fields, unsure, rough, ctype=ctype)
     # the candidates that would give this same building (23 Nov 2026: three choices that were one building, with
     # nothing to say so): each other available candidate's envelope is derived, and the note names the ones that match
     same = []
     for c in cands:
         if c.get("available") and c["id"] != candidate:
-            e2 = _envelope(site, c["id"], rules, on, {}, [], rough)
+            e2 = _envelope(site, c["id"], rules, on, {}, [], rough, ctype=ctype)
             c["same_building"] = (e2.get("storeys"), e2.get("height_m"), e2.get("gfa_m2")) == (env.get("storeys"), env.get("height_m"), env.get("gfa_m2"))
             if c["same_building"]:
                 same.append(str(c.get("title") or c["id"]))
-    same_note = (f"{' and '.join(same)} would give this same building here (the same storeys, height and floor area); between them only the rent tiers and the funders' answers change"
+    funders_differ = "; between them only the rent tiers and the funders' answers change" if reading_as(site)["tenure"] == "social_housing" else ""
+    same_note = (f"{' and '.join(same)} would give this same building here (the same storeys, height and floor area){funders_differ}"
                  if same else None)
+    # a building kept on the lot (5 Dec 2026, wish list piece 2): its floor counts toward the FSR (checks.kept_floor), so
+    # the new building gets what the FSR leaves after it; where the plate governs, the plate already keeps clear of it
+    kept_m2 = kept_floor_m2(site)
+    if kept_m2 and env.get("gfa_m2") and env.get("fsr_floor_m2"):
+        room = max(0.0, round(float(env["fsr_floor_m2"]) - kept_m2, 0))
+        if room < float(env["gfa_m2"]):
+            env = {**env, "gfa_m2": room}
+            f = fields.get("gfa_m2") or {}
+            fields["gfa_m2"] = {**f, "value": room, "note": (f"{f.get('note') or ''}; less the {kept_m2:,.0f} m² of the building kept on the lot, which counts "
+                                                             f"toward the FSR: {room:,.0f} m² new (a reading for the City to confirm)").lstrip("; ")}
     gfa = env.get("gfa_m2")
     storeys = env.get("storeys")
     height = env.get("height_m")
@@ -762,7 +857,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     from_homes = None
     p_areas_early = _params(rules, on, "bch.design_guidelines.unit_areas", district)
     if fixed.get("units") and not fixed.get("gfa_m2") and p_areas_early and sum(fixed["units"].values()):
-        from_homes = floor_area_for_homes(fixed["units"], p_areas_early["min_net_area_m2"], allowance, eff)
+        from_homes = floor_area_for_homes(fixed["units"], {**p_areas_early["min_net_area_m2"], "four_bed": p_areas_early.get("four_bed_net_area_m2") or FOUR_BED_NET_M2}, allowance, eff)
         cap = env.get("gfa_m2")
         basis = (fields.get("gfa_m2") or {}).get("basis")
         allows = {"rule": "the outright FSR", "benchmark": "the staff benchmark", "toa": "the transit-oriented minimum",
@@ -823,13 +918,18 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     # whether public funding is sought at all
     ras = site.get("reading_as") if isinstance(site.get("reading_as"), dict) else {}
     read_tenure = reading_as(site)["tenure"]
+    # no non-profit default (5 Dec 2026, the role pass): a lot read for homes to own or a market rental is a private
+    # owner's, and the City's social-housing terms are not its. A non-profit owner written here opened RT-3's s.3.1.1.2
+    # (FSR 1.00 for a non-profit's multiple dwelling) to a homeowner
+    social = read_tenure == "social_housing"
+    proponent = ras.get("proponent_type") if ras.get("proponent_type") in READ_PROPONENTS else "non_profit_society"
 
     # the building
     option: dict[str, Any] = {
         "id": f"{site.get('id') or 'site'}-suggested-{candidate}",
         "name": f"Suggested, {candidate}: rule-derived as of {on.isoformat()}",
         "proponent": site.get("owner") or None,
-        "proponent_type": ras.get("proponent_type") if ras.get("proponent_type") in READ_PROPONENTS else "non_profit_society",
+        "proponent_type": proponent,
         "developer_partner": None,
         "tenure": read_tenure,
         "rezoning_path": fields.get("rezoning_path", {}).get("value"),
@@ -837,7 +937,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         "residential_gfa_m2": (gfa - nonres) if gfa else gfa, "non_residential_gfa_m2": nonres if gfa else None,
         "units": {"studio": None, "one_bed": None, "two_bed": None, "three_bed_plus": None},
         "rent_tiers_units": None, "share_below_hils": None, "max_rent_share_of_income": None,
-        "owner_type_at_completion": "non_profit_society", "housing_agreement_years": None,
+        "owner_type_at_completion": "non_profit_society" if social or proponent == "non_profit_society" else None, "housing_agreement_years": None,
         "accessible_units": None, "below_market_unit_share": None, "below_market_discount": None,
         "site_control": None, "parking_spaces": None, "bicycle_spaces": None,
         "replacement_trees_proposed": None, "target_programs": programs,
@@ -852,14 +952,20 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         if 2.8 <= ftf <= 4.5:
             option["floor_to_floor_m"] = round(ftf, 2)
             option["notes"] = option["notes"].replace(f"Placeholders: floor to floor {f2f} m, ", f"Floor to floor {round(ftf, 2)} m, the manager's height ÷ storeys. Placeholders: ")
-    fields["proponent_type"] = {"value": "non_profit_society", "rule_id": "bch.chf.eligibility", "note": "assumed a society; change for a co-operative, a municipal provider or a First Nation"}
+    fields["proponent_type"] = ({"value": "non_profit_society", "rule_id": "bch.chf.eligibility", "note": "assumed a society; change for a co-operative, a municipal provider or a First Nation"}
+                                if proponent == "non_profit_society" else
+                                {"value": proponent, "rule_id": None, "basis": "reading_as", "note": "as the site is read for"})
     fields["tenure"] = ({"value": "social_housing", "rule_id": "cov.social_housing_definition", "note": "100% social housing: exempt from levies and the path the rezoning policy takes"}
                         if read_tenure == "social_housing" else
                         {"value": read_tenure, "rule_id": None, "basis": "reading_as",
                          "note": ("secured market rental" if read_tenure == "secured_market_rental" else "homes to own or sell") + ", as the site is read for; the district's limits for that tenure are the ones used"})
     if ras.get("public_funding") is False:
         option["public_funding"] = False
-    fields["floor_to_floor_m"] = {"value": f2f, "rule_id": None, "note": "placeholder"}
+    fields["floor_to_floor_m"] = ({"value": f2f, "rule_id": "bc.code_basis", "basis": "construction_type", "note": f"{built['label'].lower()}'s floor to floor, a placeholder of the type (not costed)"}
+                                  if built else {"value": f2f, "rule_id": None, "note": "placeholder"})
+    if built:
+        option["construction_type"] = built["key"]
+        option["notes"] = option["notes"].replace(f"Placeholders: floor to floor {f2f} m, ", f"Built in {built['label'].lower()}: floor to floor {f2f} m, the type's placeholder, not costed. Placeholders: ")
     for k in ("front", "rear", "side"):
         if sb_rule and p_sb.get(f"min_{k}_yard_m") is None:
             # the schedule fixes no minimum for this yard (RT-3's front: the neighbours' average): the placeholder stands
@@ -969,10 +1075,12 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     if fixed.get("units"):
         derived = option["units"]
         option["units"] = {k: fixed["units"].get(k, derived.get(k) or 0) for k in MIX_KEYS}
+        if fixed["units"].get("four_bed"):        # the manager's four-bedroom homes (5 Dec 2026): never derived, only typed
+            option["units"]["four_bed"] = fixed["units"]["four_bed"]
         n = sum(option["units"].values())
 
-    # tenure terms, from layer C
-    p_soc = _params(rules, on, "cov.social_housing_definition", district)
+    # tenure terms, from layer C: the City's social-housing definition, only where the lot is read for social housing
+    p_soc = _params(rules, on, "cov.social_housing_definition", district) if social else None
     if p_soc:
         option["share_below_hils"] = p_soc["min_share_below_hils"]
         option["max_rent_share_of_income"] = p_soc["max_rent_share_of_income"]
@@ -1163,7 +1271,12 @@ def read_site(site: dict, on: date, rules: list[Rule] | None = None, rules_dir: 
     probe = {"id": f"{site.get('id') or 'site'}-read", "name": "Reading the site", **reading_as(site), "target_programs": []}
     L = evaluate(site, probe, on, rules=rules, rules_dir=rules_dir)
     keep = [r for r in L["results"] if r["layer"] in ("A", "B", "C") and r["status"] != "not_applicable"]
-    return {"as_of": on.isoformat(), "stamp": L["run"]["stamp"], "results": keep, "site": site, "lot": lot_reading(site, on, rules)}
+    lot = lot_reading(site, on, rules)
+    # the limits by tenure, each tenure's envelope filled and drawn (5 Dec 2026, wish list piece 3: the architect's
+    # limits as soon as a site is used, before any program)
+    from . import limits
+    return {"as_of": on.isoformat(), "stamp": L["run"]["stamp"], "results": keep, "site": site, "lot": lot,
+            "limits": limits.read(site, on, rules, lot, {"as_of": on.isoformat(), "stamp": L["run"]["stamp"]})}
 
 
 def ssmuh_homes(site: dict, rules: list[Rule], on: date) -> dict[str, Any]:
@@ -1226,6 +1339,10 @@ def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True)
     plate = {"width_m": env.get("plate_w_m"), "depth_m": env.get("plate_d_m"), "area_m2": env.get("plate_m2"),
              "setbacks_m": o.get("setbacks_m"), "yards_from": next((r for r in yard_rules.values() if r), None) or "placeholder",
              "placeholder_yards": [k for k, r in yard_rules.items() if not r]}
+    # a building kept on the lot: the plate keeps its distance from it, so where none is left the page says why (5 Dec 2026)
+    from .massing import KEPT_GAP_M, kept_on_lot
+    if kept_on_lot(site):
+        plate["clear_of_kept_m"] = KEPT_GAP_M
     # the use table: what the schedule says of each kind of building, read by the same check the run uses
     from .checks import district_outright_use
     use_rule = _district_rule(rules, on, "district_outright_use", district_of(site))

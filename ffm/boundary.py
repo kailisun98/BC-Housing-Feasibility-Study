@@ -660,10 +660,19 @@ def _on_edge(p: Point, pts: list, tol: float = 0.01) -> bool:
     return False
 
 
-def largest_rect(poly: list, step: float = 0.5, exclude: dict | None = None) -> dict[str, float] | None:
+def _excludes(exclude: dict | list | None) -> list[dict]:
+    """`exclude` as a list of {x, y, w, d} (one rectangle, several, or none)."""
+    if not exclude:
+        return []
+    return [exclude] if isinstance(exclude, dict) else [e for e in exclude if e]
+
+
+def largest_rect(poly: list, step: float = 0.5, exclude: dict | list | None = None) -> dict[str, float] | None:
     """The largest rectangle aligned with the axes inside the polygon, found on a grid of `step` metres (the
-    answer is good to about a step on each side). None for a polygon too small for one cell. `exclude` {x, y, w, d}:
-    a rectangle the answer may not overlap (the plate box, when a second one is looked for beside it)."""
+    answer is good to about a step on each side). None for a polygon too small for one cell. `exclude` {x, y, w, d}, or
+    a list of them: rectangles the answer may not overlap (the plate box, when a second one is looked for beside it; a
+    building kept on the lot, with the space round it)."""
+    exclude = _excludes(exclude)
     pts = _ccw(_open(poly))
     if len(pts) < 3:
         return None
@@ -700,10 +709,10 @@ def largest_rect(poly: list, step: float = 0.5, exclude: dict | None = None) -> 
     for r in range(rows):
         above = cells_inside(spans(y0 + (r + 1) * step - eps))
         inside = [below[c] and above[c] for c in range(cols)]
-        if exclude:
+        for ex in exclude:
             ry0, ry1 = y0 + r * step, y0 + (r + 1) * step
-            if ry1 > exclude["y"] + 1e-6 and ry0 < exclude["y"] + exclude["d"] - 1e-6:
-                inside = [inside[c] and not (x0 + (c + 1) * step > exclude["x"] + 1e-6 and x0 + c * step < exclude["x"] + exclude["w"] - 1e-6) for c in range(cols)]
+            if ry1 > ex["y"] + 1e-6 and ry0 < ex["y"] + ex["d"] - 1e-6:
+                inside = [inside[c] and not (x0 + (c + 1) * step > ex["x"] + 1e-6 and x0 + c * step < ex["x"] + ex["w"] - 1e-6) for c in range(cols)]
         below = cells_inside(spans(y0 + (r + 1) * step + eps))
         heights = [heights[c] + 1 if inside[c] else 0 for c in range(cols)]
         # the largest rectangle under the histogram of column heights ending at this row
@@ -726,11 +735,12 @@ def largest_rect(poly: list, step: float = 0.5, exclude: dict | None = None) -> 
     return {"x": round(x, 2), "y": round(y, 2), "w": round(w, 2), "d": round(d, 2), "area_m2": round(w * d, 1)}
 
 
-def _rect_in(pts: list, x: float, y: float, w: float, d: float, exclude: dict | None) -> bool:
+def _rect_in(pts: list, x: float, y: float, w: float, d: float, exclude: dict | list | None) -> bool:
     """The rectangle stands inside the polygon: its edges, read every 0.25 m a hair inside, are inside, no vertex of the
-    polygon is inside it, and it does not overlap `exclude`. Pure."""
-    if exclude and x < exclude["x"] + exclude["w"] - 1e-6 and x + w > exclude["x"] + 1e-6 and y < exclude["y"] + exclude["d"] - 1e-6 and y + d > exclude["y"] + 1e-6:
-        return False
+    polygon is inside it, and it overlaps none of `exclude`. Pure."""
+    for ex in _excludes(exclude):
+        if x < ex["x"] + ex["w"] - 1e-6 and x + w > ex["x"] + 1e-6 and y < ex["y"] + ex["d"] - 1e-6 and y + d > ex["y"] + 1e-6:
+            return False
     e = 1e-4
     nw, nd = max(2, int(w / 0.25) + 2), max(2, int(d / 0.25) + 2)
     xs = [x + e + (w - 2 * e) * i / (nw - 1) for i in range(nw)]
@@ -741,7 +751,7 @@ def _rect_in(pts: list, x: float, y: float, w: float, d: float, exclude: dict | 
     return not any(x + e < px < x + w - e and y + e < py < y + d - e for px, py in pts)
 
 
-def _grow(pts: list, x: float, y: float, w: float, d: float, step: float, exclude: dict | None) -> tuple[float, float, float, float]:
+def _grow(pts: list, x: float, y: float, w: float, d: float, step: float, exclude: dict | list | None) -> tuple[float, float, float, float]:
     """The grid's answer pushed out to the polygon (25 Nov 2026, the small-lot architect: the plate box was 11.5 × 17 m
     where the yards leave 12.2 × 17.4): each side moves out by up to a step, as far as the rectangle stays inside,
     found by halving to a few millimetres. Twice round, since one side's room can depend on another's. Pure."""

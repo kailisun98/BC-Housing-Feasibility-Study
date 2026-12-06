@@ -45,6 +45,13 @@ export function plainSentences(run) {
   const lay = run.layout;
   if (lay && lay.units_total && lay.units_placed < lay.units_total) out.push(`The first rough floor plans fit ${lay.units_placed} of the ${lay.units_total} homes in that building area. The count is what the zoning was tested on; fitting them is an architect's work.`);
   out.push(verdictSentence(L));
+  // the building's cost, roughly (5 Dec 2026, Kai: "building cost only"): the pro-forma's cost view, said as a
+  // placeholder, with nothing on rents or loans
+  const pf = run.proforma;
+  if (pf && pf.available && pf.view === "cost" && (pf.capital || {}).total != null) {
+    const c = pf.capital, rate = ((pf.lines || []).find(l => l.key === "hard_rate") || {});
+    out.push(`A rough building cost: about $${Math.round(c.total / 1000).toLocaleString("en-CA")},000 for ${fmtNum(pf.inputs.gfa_m2)} m² of floor, at ${rate.placeholder ? "a catalogue rate for small wood-frame buildings" : "the rate you entered"} with fees, permits and a contingency${c.land ? ", and the land" : ", not counting the land"}. It is a placeholder, not a quote: a builder or a quantity surveyor prices the real thing.`);
+  }
   const open = L.summary.answers.unsure || [];
   out.push(open.length ? `${open.length} thing${open.length === 1 ? " is" : "s are"} still open. Each is listed below with who can settle it.` : "Nothing was left open by the rules read here.");
   return out;

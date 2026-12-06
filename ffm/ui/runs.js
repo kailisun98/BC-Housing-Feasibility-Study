@@ -16,7 +16,7 @@ import { closeExportPanel } from "./revit.js";
 import { backToMemo, progress, renderGuide, renderRoute, renderStage, stageShown } from "./route-stage.js";
 import { myName, syncIssueButton } from "./issue.js";
 import { MODES, setMode, setStep, showInputs } from "./modes.js";
-import { roleProfile } from "./roles.js";
+import { moneyViewFor, roleProfile } from "./roles.js";
 import { syncArrival } from "./send.js";
 
 /* The top bar's Run. The architect's is the one loud button. The manager runs from the card at 03, so theirs waits
@@ -166,6 +166,12 @@ export async function runRules() {
     if (role && role.no_funders && state.option.public_funding == null) state.option.public_funding = false;
     // a cohousing planner's run is read as cohousing: the group's table rides with the memo (ffm/cohousing.py)
     if (role && role.cohousing && state.option.cohousing == null) state.option.cohousing = true;
+    // how answer 4 reads the money for this person (5 Dec 2026, the role pass; proforma.MONEY_VIEWS): set again on every
+    // run from the role and the option's tenure, so a tenure changed since is read; a role with no view leaves it
+    if (role && role.money) {
+      const view = moneyViewFor(role, state.option);
+      if (view) state.option.money_view = view; else delete state.option.money_view;
+    }
     const body = { site: state.site, option: tidyOption(state.option), as_of: $("#as-of").value || todayISO(), previous_run: state.compareRun || null, made_by: myName() || null };
     const t0 = performance.now();
     const run = await postJSON("/api/run", body);

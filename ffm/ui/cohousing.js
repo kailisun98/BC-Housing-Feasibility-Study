@@ -12,12 +12,27 @@ import { renderForm } from "./schedule.js";
 import { onOptionChange } from "./files.js";
 
 const isCohousing = () => (document.documentElement.dataset.role || "") === "cohousing" || !!(state.option && state.option.cohousing === true);
-const UNIT_LABEL = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+" };
+const UNIT_LABEL = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+", four_bed: "4-bed" };
 const mixWords = units => Object.entries(units).filter(([, n]) => n).map(([k, n]) => `${n} ${UNIT_LABEL[k] || k}`).join(", ");
 const money = n => (n == null ? "not worked out" : `$${fmtNum(Math.round(n / 1000) * 1000)}`);     // to the thousand: a catalogue figure is no finer
 
 let stageOption = null;       // the option the card last drew: the suggestion with the group's choices, or the page's own
-const sharedOf = o =>((o && o.layout && o.layout.extra_programs) || []).filter(x => x && x.label && Number(x.area_m2) > 0);
+// the house kept on the lot as the group's common house (5 Dec 2026, wish list piece 2): the shared spaces go in it
+// (option.common_house.shared), not in the new building, so the plans do not place them (cohousing.common_house)
+const inHouse = () => !!(state.site && state.site.keep_existing_buildings === true && state.site.kept_as === "common_house");
+const spaces = list => (Array.isArray(list) ? list : []).filter(x => x && x.label && Number(x.area_m2) > 0);
+const sharedOf = o => spaces(inHouse() ? o && o.common_house && o.common_house.shared : o && o.layout && o.layout.extra_programs);
+
+/* The group's list where the site says it stands: in the kept house, or in the new building. Called whenever the
+   option is staged or taken, and when the answer at 01 changes, so a list moves with the answer. */
+export function placeShared(o) {
+  if (!o || !(o.cohousing === true || isCohousing())) return o;
+  const lay = o.layout && typeof o.layout === "object" ? o.layout : null;
+  const inNew = spaces(lay && lay.extra_programs), inOld = spaces(o.common_house && o.common_house.shared);
+  if (inHouse() && inNew.length && !inOld.length) { o.common_house = { shared: inNew.map(x => ({ ...x })) }; lay.extra_programs = []; }
+  else if (!inHouse() && inOld.length) { o.layout = lay || {}; o.layout.extra_programs = inNew.concat(inOld.map(x => ({ ...x }))); delete o.common_house; }
+  return o;
+}
 
 /* While the option on the stage is still a suggestion (not yet taken at Continue), the group's choices are kept in
    `guide.coh` {shared, units} and laid over it: on the card (route-stage.js stageOptionNow) and when it is taken
@@ -26,8 +41,13 @@ const suggesting = () => !!(guide.suggestion && !guide.suggestionUsed);
 
 export function applyCohousing(o) {
   const c = guide.coh;
-  if (!o || !c) return o;
-  if (Array.isArray(c.shared)) { o.layout = o.layout && typeof o.layout === "object" ? o.layout : {}; o.layout.extra_programs = c.shared.map(x => ({ ...x })); }
+  if (!o || !c) return placeShared(o);
+  if (Array.isArray(c.shared)) {
+    const list = c.shared.map(x => ({ ...x }));
+    o.layout = o.layout && typeof o.layout === "object" ? o.layout : {};
+    if (inHouse()) { o.common_house = { shared: list }; o.layout.extra_programs = []; }
+    else { o.layout.extra_programs = list; delete o.common_house; }
+  }
   if (c.units) o.units = { ...c.units };
   o.cohousing = true;
   return o;
@@ -35,8 +55,19 @@ export function applyCohousing(o) {
 
 function keep(change) {
   guide.coh = { ...(guide.coh || {}), ...change };
-  if (!suggesting() && state.option) { applyCohousing(state.option); onOptionChange(change.units ? "units" : "layout.extra_programs"); }
+  if (!suggesting() && state.option) { applyCohousing(state.option); onOptionChange(change.units ? "units" : inHouse() ? "common_house" : "layout.extra_programs"); }
   guide.cohousing = null;      // the mixes are read again with the new shared area
+}
+
+/* The line over the table where the group keeps the house as its common house: its floor, and whether the list fits. */
+function houseLine(C) {
+  const ch = C && C.common_house;
+  if (!inHouse()) return "";
+  if (!ch) return `<p class="dd-line">The shared spaces below go in the house you keep, the common house. The plans do not place them in the new building.</p>`;
+  const tight = ch.fits === false;
+  return `<p class="dd-line${tight ? " warn-text" : ""}">In the house you keep, the common house: ${ch.floor_m2 ? `about <b>${h(fmtNum(Math.round(ch.floor_m2)))} m²</b> of floor` : "its floor is not known (enter it at 01)"}.`
+    + (ch.holds_m2 ? ` The shared spaces take ${h(fmtNum(Math.round(ch.holds_m2)))} m²${ch.fits === true ? ", which it holds" : tight ? `, more than it has: make some smaller` : ""}.` : "")
+    + ` The new building gives none of its floor to them.</p>`;
 }
 
 function setShared(list) {
@@ -77,8 +108,9 @@ export function cohousingBlock(o, renderAgain) {
   const rows = shared.map((s, i) => `<tr><th scope="row">${h(s.label)}</th><td class="num"><input type="number" class="coh-area" data-i="${i}" min="1" step="1" value="${h(s.area_m2)}" aria-label="${h(s.label)}, area in square metres"> m²</td><td><button type="button" class="btn btn-quiet btn-small coh-remove" data-i="${i}" aria-label="Remove ${h(s.label)}">Remove</button></td></tr>`).join("");
   const total = shared.reduce((t, s) => t + Number(s.area_m2), 0);
   const usual = C && C.usual ? C.usual : [];
-  const table = shared.length ? `<table class="plain coh-shared"><tbody>${rows}</tbody><tfoot><tr><th scope="row">Shared, in all</th><td class="num"><b>${h(fmtNum(Math.round(total)))} m²</b>${o.gfa_m2 ? ` <span class="cont">· ${Math.round(total / o.gfa_m2 * 100)}% of the floor</span>` : ""}</td><td></td></tr></tfoot></table>`
-    : `<p class="help">No shared spaces yet. A group usually shares a common room with a kitchen, a guest room, a workshop and a laundry.</p>`;
+  const share = inHouse() ? ` <span class="cont">· in the common house</span>` : o.gfa_m2 ? ` <span class="cont">· ${Math.round(total / o.gfa_m2 * 100)}% of the floor</span>` : "";
+  const table = houseLine(C) + (shared.length ? `<table class="plain coh-shared"><tbody>${rows}</tbody><tfoot><tr><th scope="row">Shared, in all</th><td class="num"><b>${h(fmtNum(Math.round(total)))} m²</b>${share}</td><td></td></tr></tfoot></table>`
+    : `<p class="help">No shared spaces yet. A group usually shares a common room with a kitchen, a guest room, a workshop and a laundry.</p>`);
   const add = `<div class="form-actions coh-add">
       ${!shared.length && usual.length ? `<button type="button" class="btn btn-small" id="coh-usual">Add the usual shared spaces${C && C.households ? ` for ${C.households} households` : ""}</button>` : ""}
       <label class="field coh-new"><span class="label">Add a space</span><span class="lots-add-row"><input type="text" id="coh-label" placeholder="e.g. Children's room" autocomplete="off"><input type="number" id="coh-m2" min="1" step="1" placeholder="m²" aria-label="Its area in square metres"><button type="button" class="btn btn-small" id="coh-add">Add</button></span></label>
@@ -86,7 +118,7 @@ export function cohousingBlock(o, renderAgain) {
   const mixes = guide.cohousingBusy && !C ? `<p class="help">Working out the mixes the floor takes…</p>`
     : C && C.error ? `<p class="help warn-text">The mixes were not worked out: ${h(C.error)}</p>`
     : C && (C.mixes || []).length ? `${capLine(C.mixes[0].cap)}<table class="plain coh-mixes"><thead><tr><th scope="col">Mix</th><th scope="col">Households</th><th scope="col">Homes</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>${C.mixes.map((m, i) => `<tr${m.over_cap ? ` class="coh-over"` : ""}><th scope="row">${h((m.id.charAt(0).toUpperCase() + m.id.slice(1)).replace(/_/g, " "))} <span class="cont">· ${h(m.note)}</span></th><td class="num"><b>${h(m.households)}</b>${m.over_cap ? `<span class="coh-over-note">over ${h(m.cap.homes)}: a rezoning</span>` : ""}</td><td>${h(mixWords(m.units))}</td><td><button type="button" class="btn btn-small coh-use" data-i="${i}">Use this mix</button></td></tr>`).join("")}</tbody></table>
-        <p class="help">What ${h(fmtNum(Math.round(C.mixes[0].net_for_homes_m2)))} m² of home floor holds once the shared spaces are out, at the smallest home sizes the rules name plus a tenth. A starting point: the run tests the mix you keep.</p>`
+        <p class="help">What ${h(fmtNum(Math.round(C.mixes[0].net_for_homes_m2)))} m² of home floor holds ${inHouse() ? "with the shared spaces in the common house" : "once the shared spaces are out"}, at the smallest home sizes the rules name plus a tenth. A starting point: the run tests the mix you keep.</p>`
     : C ? `<p class="help">No mix could be worked out: the option has no floor area yet, or the rules hold no home sizes.</p>` : "";
   return `<div><dt>Shared spaces</dt><dd><div class="coh-block" id="coh-block">${table}${add}</div></dd></div>
       <div><dt>Mixes that may work</dt><dd><div class="coh-block">${mixes}</div></dd></div>`;
@@ -101,7 +133,8 @@ export function wireCohousing(el, renderAgain) {
     const list = (guide.cohousing && guide.cohousing.usual) || [];
     setShared(list);
     again();
-    setStatus(`${list.length} shared spaces added to the option, ${fmtNum(Math.round(list.reduce((t, s) => t + s.area_m2, 0)))} m² in all: starting sizes, yours to change. The plans place them with the homes.`, "ok");
+    setStatus(`${list.length} shared spaces added ${inHouse() ? "to the common house" : "to the option"}, ${fmtNum(Math.round(list.reduce((t, s) => t + s.area_m2, 0)))} m² in all: starting sizes, yours to change. `
+      + (inHouse() ? "They take none of the new building's floor." : "The plans place them with the homes."), "ok");
   });
   const add = $("#coh-add", el);
   if (add) add.addEventListener("click", () => {
@@ -132,9 +165,15 @@ export function cohousingCardHtml(run) {
   const c = run && run.cohousing;
   if (!c) return "";
   const cost = c.cost;
-  const shared = (c.shared || []).length
-    ? `<p class="dd-line">Shared: ${h(c.shared.map(s => `${s.label} ${fmtNum(s.area_m2)} m²`).join("; "))}. <b>${h(fmtNum(Math.round(c.shared_m2)))} m²</b> in all${c.shared_share != null ? `, ${Math.round(c.shared_share * 100)}% of the floor` : ""}${cost && cost.shared_cad ? `, about ${h(money(cost.shared_cad))} of the cost` : ""}.</p>`
-    : `<p class="dd-line warn-text">No shared spaces are on the option, so this reads as homes alone. Add them at stop 02.</p>`;
+  const listed = xs => h(xs.map(s => `${s.label} ${fmtNum(s.area_m2)} m²`).join("; "));
+  const inOld = (c.shared || []).filter(s => s.in === "common_house"), inNew = (c.shared || []).filter(s => s.in !== "common_house");
+  const ch = c.common_house;
+  // the house kept as the common house (wish list piece 2): what it holds, and that the new floor and cost carry none of it
+  const house = ch ? `<p class="dd-line${ch.fits === false ? " warn-text" : ""}">The common house is the house kept on the lot${ch.floor_m2 ? `, about ${h(fmtNum(Math.round(ch.floor_m2)))} m²` : ""}. `
+      + (inOld.length ? `In it: ${listed(inOld)}, <b>${h(fmtNum(Math.round(ch.holds_m2)))} m²</b>${ch.fits === false ? `, more than it has` : ""}. They take none of the new building's floor or cost.` : "No shared spaces are put in it.") + `</p>` : "";
+  const shared = house + (inNew.length
+    ? `<p class="dd-line">Shared${ch ? " in the new building" : ""}: ${listed(inNew)}. <b>${h(fmtNum(Math.round(c.new_shared_m2 != null ? c.new_shared_m2 : c.shared_m2)))} m²</b> in all${c.shared_share != null ? `, ${Math.round(c.shared_share * 100)}% of the floor` : ""}${cost && cost.shared_cad ? `, about ${h(money(cost.shared_cad))} of the cost` : ""}.</p>`
+    : inOld.length ? "" : `<p class="dd-line warn-text">No shared spaces are on the option, so this reads as homes alone. Add them at stop 02.</p>`);
   const rows = (c.homes || []).map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${x.home_m2 != null ? `${h(fmtNum(x.home_m2))} m²` : "<i class=\"muted\">no plans</i>"}</td><td class="num">${x.carries_m2 != null ? `${h(fmtNum(x.carries_m2))} m²` : ""}</td><td class="num">${x.cost_cad != null ? `<b>${h(money(x.cost_cad))}</b>` : `<i class="muted">not worked out</i>`}</td></tr>`).join("");
   return `<section class="card cohousing-card" id="cohousing" aria-labelledby="cohousing-h">
       <h3 id="cohousing-h">For the group: ${h(c.households)} households</h3>

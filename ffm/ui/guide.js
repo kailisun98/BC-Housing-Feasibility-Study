@@ -8,7 +8,7 @@ import { ANSWERS, GUIDE_FIELDS, OPTION_FIELDS, shareFromScreen, SITE_FIELDS } fr
 import { refreshSummary, renderForm } from "./schedule.js";
 import { blankOption, blankSite, loadOptions, markStale, onOptionChange, onSiteChange } from "./files.js";
 import { fillRunSelects, loadRuns, rev } from "./runs.js";
-import { dateWords, placeRunTools } from "./memo/memo.js";
+import { dateWords, placeRunTools, renderQuiet } from "./memo/memo.js";
 import { continueWords, defaultPrograms, focusStage, renderGuide, renderStage } from "./route-stage.js";
 import { setStep } from "./modes.js";
 import { applyReading } from "./roles.js";
@@ -84,10 +84,29 @@ export async function guideAdjoin() {
   if (!state.site) return;
   if (q.length < 4) { guide.adjoinError = "Type the next lot's address: a number and a street."; renderGuide(); const a = $("#guide-adjoin"); if (a) a.focus(); return; }
   guide.adjoinError = null;
+  await adjoin(`/api/lookup?q=${encodeURIComponent(q)}`, `Looking up ${q} and merging it with the site…`, null);
+}
+
+/* A lot beside the site, pressed on the map or in the list under the field (5 Dec 2026, the wish list's piece 5; the
+   architect's and the cohousing walk-throughs both stalled on a neighbour's exact civic number): it is found by the
+   City's parcel id, so nothing is typed, and merged as a typed lot is. Only lots the engine found sharing a lot line
+   are offered (ffm/assembly.py neighbours), so the merge does not refuse them. */
+export async function guideAdjoinLot(n, viaButton = false) {
+  if (!state.site || !n || !n.site_id || guide.busy.adjoin) return;
+  guide.adjoinError = null;
+  await adjoin(`/api/lookup?site_id=${encodeURIComponent(n.site_id)}`, `Adding ${n.address || "the lot"} to the site: its district, its parcel and the streets round it…`, n);
+  // a button pressed from the keyboard is drawn again with the card: the keyboard stays in the lots' block, where the
+  // next lot is offered, and the status line says what was merged
+  if (viaButton) { const b = $("#stage-lots"); if (b) b.focus({ preventScroll: true }); }
+}
+
+const shortAddr = a => String(a || "").replace(/,\s*Vancouver.*$/i, "").trim().toLowerCase();
+
+async function adjoin(url, busyWords, pressed) {
   guide.busy.adjoin = true; renderGuide();
-  setStatus(`Looking up ${q} and merging it with the site…`, "busy");
+  setStatus(busyWords, "busy");
   try {
-    const found = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
+    const found = await api(url);
     if (found.refused) throw new Error(`the City's list has no such number on that street (${found.refused})`);
     const was = state.site.reading_as;
     const res = await postJSON("/api/assemble", { sites: [state.site, found.site] });
@@ -104,7 +123,9 @@ export async function guideAdjoin() {
     renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);
     $("#site-dirty").hidden = false;
     refreshSummary("site");
-    guide.adjoin = (guide.fromPlanner || []).shift() || ""; guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
+    // the field moves on to the planner's next lot when its own lot was the one added, typed or pressed
+    if (!pressed || shortAddr(guide.adjoin) === shortAddr(pressed.address)) guide.adjoin = (guide.fromPlanner || []).shift() || "";
+    guide.reading = null; guide.suggestion = null; guide.suggestionUsed = false;
     markStale();
     const n = s.assembly.lots.length;
     setStatus(`${n} lots as one site: ${fmtNum(s.site_area_m2)} m², ${s.frontage_m} × ${s.depth_m} m`
@@ -114,8 +135,26 @@ export async function guideAdjoin() {
     toast(guide.adjoinError, true);
   } finally {
     guide.busy.adjoin = false; renderGuide();
-    const a = $("#guide-adjoin"); if (a) a.focus({ preventScroll: true });
+    const a = $("#guide-adjoin"); if (a && !pressed) a.focus({ preventScroll: true });
   }
+}
+
+/* The lots that share a lot line with the site (ffm/assembly.py neighbours), asked once for each parcel outline:
+   `sig` is the stage map's signature, so a merged site asks again. Only the outline and the lots' ids are sent. */
+export async function guideNeighbours(site, sig) {
+  const N = guide.neighbours;
+  if (N && N.sig === sig && (N.list || N.busy || N.error)) return N;
+  const parcel = (site && site.parcel) || {};
+  if (!parcel.polygon_lonlat) { guide.neighbours = { sig, busy: false, list: [], error: null }; return guide.neighbours; }
+  const lots = ((site.assembly || {}).lots || []).map(x => ({ site_id: x.site_id }));
+  guide.neighbours = { sig, busy: true, list: null, error: null };
+  try {
+    const res = await postJSON("/api/neighbours", { site: { parcel: { polygon_lonlat: parcel.polygon_lonlat, site_id: parcel.site_id || null }, assembly: lots.length ? { lots } : null } });
+    if (guide.neighbours && guide.neighbours.sig === sig) guide.neighbours = { sig, busy: false, list: res.neighbours || [], error: null };
+  } catch (e) {
+    if (guide.neighbours && guide.neighbours.sig === sig) guide.neighbours = { sig, busy: false, list: null, error: String(e.message || e) };
+  }
+  return guide.neighbours;
 }
 
 /* The district the run reads: the zoning in force (blank), or one of the rules' schedules tested in its place. */
@@ -135,21 +174,29 @@ export function guideTestDistrict(value) {
 
 export async function guideReadSite() {
   if (!state.site) return;
+  const site = state.site;
   guide.busy.read = true; guide.readStale = false; renderGuide();
   try {
-    guide.reading = await postJSON("/api/read-site", { site: state.site, as_of: $("#as-of").value || todayISO() });
+    const R = await postJSON("/api/read-site", { site, as_of: $("#as-of").value || todayISO() });
+    if (state.site !== site) return;      // another site was chosen meanwhile: its own read follows
+    guide.reading = R; guide.readFailedFor = null;
     renderSiteReading(guide.reading);
   } catch (e) {
+    guide.readFailedFor = site;
     toast(`Could not read the site: ${e.message}`, true);
   } finally {
     guide.busy.read = false; renderGuide();
+    // the architect's pane says what came of the read (the limits, or that they could not be read)
+    if (state.mode === "architect" && !state.run) renderQuiet();
   }
 }
 
-/* The site's reading sits in the memo pane until a run replaces it (the architect's and the reader's page); the
-   manager's stage carries it at 02. */
+/* The site's reading sits in the memo pane until a run replaces it: the manager's stage carries it at 02, the
+   architect's pane the limits and the reading together (memo.js renderQuiet, 5 Dec 2026); the reader's page, which no
+   flow brings here now, the findings alone. */
 function renderSiteReading(R) {
   if (state.mode === "manager") { renderStage(); return; }
+  if (state.mode === "architect") return;      // drawn by renderQuiet once the read is done
   const site = R.site || state.site || {};
   const rows = R.results.map(r => `<li class="finding-row">${pill(r.status)} <div><b>${h(r.title)}</b> <span class="rule-id">${h(r.rule_id)}</span><p class="finding">${leadCont(r.finding)}</p>${r.action ? `<p class="who">${h(r.action)}</p>` : ""}</div></li>`).join("");
   placeRunTools(false);
@@ -180,7 +227,7 @@ function fixedFigures() {
   const out = {};
   for (const k of ["storeys", "height_m", "gfa_m2"]) { const v = num(k); if (v != null) out[k] = k === "storeys" ? Math.round(v) : v; }
   const units = {};
-  for (const u of ["studio", "one_bed", "two_bed", "three_bed_plus"]) {
+  for (const u of ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"]) {
     const raw = guide.mine[`units.${u}`];
     if (raw === undefined || String(raw).trim() === "") continue;
     const v = Number(String(raw).trim());
@@ -189,7 +236,7 @@ function fixedFigures() {
   if (Object.keys(units).length) out.units = units;
   // what the manager said of the building at 02 shapes the derivation (24 Nov 2026): the kind of housing, the building
   // type and a tower's podium, from the answers before the suggestion is used, else the option
-  for (const k of ["housing_type", "building_type", "podium_storeys", "beds"]) {
+  for (const k of ["housing_type", "building_type", "podium_storeys", "beds", "construction_type"]) {
     const v = guide.answers && k in guide.answers ? guide.answers[k] : getPath(state.option || {}, k);
     if (v !== undefined && v !== null && v !== "") out[k] = v;
   }

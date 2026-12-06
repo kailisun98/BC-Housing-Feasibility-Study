@@ -114,7 +114,8 @@ class OtherCandidates(unittest.TestCase):
 class Envelope(unittest.TestCase):
     def test_demo_site_envelope_from_the_schedule_capped_by_fsr(self):
         E = suggest.suggest(SITE, PROGRAMS, AS_OF, "funder-ready")["envelope"]
-        self.assertEqual(set(E), {"storeys", "height_m", "gfa_m2", "plate_m2", "plate_w_m", "plate_d_m", "basis", "storeys_from", "gfa_from", "rule_ids", "note"})
+        # fsr_floor_m2: the FSR's floor area on the whole site, which a kept building's floor comes off (5 Dec 2026)
+        self.assertEqual(set(E), {"storeys", "height_m", "gfa_m2", "fsr_floor_m2", "plate_m2", "plate_w_m", "plate_d_m", "basis", "storeys_from", "gfa_from", "rule_ids", "note"})
         self.assertEqual(E["basis"], "schedule")
         self.assertEqual(E["storeys"], 3)
         self.assertAlmostEqual(E["height_m"], 9.9)

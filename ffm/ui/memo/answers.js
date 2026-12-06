@@ -8,7 +8,7 @@ import { withPlans } from "./clauses.js";
 import { ruleTitle } from "../route-stage.js";
 import { districtOf } from "../fields.js";
 import { millionsOf, SCREEN_SHARE, stackFigure, stackOf } from "./stack.js";
-import { fewWords, lanesHtml, todoOf, whoOf } from "./lanes.js";
+import { fewWords, hireGroups, hireHtml, lanesHtml, sentence, todoOf, whoOf } from "./lanes.js";
 import { envelopeFigure } from "../figures/envelope.js";
 import { routesHtml } from "./front.js";
 
@@ -119,6 +119,12 @@ export function intakeNote(f) {
    44% of the cost". */
 export function moneyPhrase(pf) {
   if (!pf || !pf.available) return "";
+  // a cost, a household's share, or the homes' sales (5 Dec 2026, the role pass)
+  const c = pf.capital || {};
+  const sum = x => (Math.abs(x) >= 1e6 ? millionsOf(x) : money(x));
+  if (pf.view === "cost") return `${moneyWord(pf.verdict || {})}${c.total != null ? `: ${sum(c.total)}` : ""}`;
+  if (pf.view === "household") { const per = (pf.household || {}).per_household; return `${moneyWord(pf.verdict || {})}${per != null ? `: ${sum(per)} a household` : ""}`; }
+  if (pf.view === "sale") { const s = pf.sale || {}; return `${moneyWord(pf.verdict || {})}${s.margin != null ? `: ${s.margin >= 0 ? `a ${sum(s.margin)} margin` : `${sum(-s.margin)} short`}${s.margin_on_cost != null ? `, ${Math.round(s.margin_on_cost * 100)}% of the cost` : ""}` : ""}`; }
   const g = pf.gap || {};
   return `${moneyWord(pf.verdict || {})}${g.value != null ? `: ${g.value > 0 ? `a ${millionsOf(g.value)} gap${g.share_of_capital != null ? `, ${Math.round(g.share_of_capital * 100)}% of the cost` : ""}` : g.value < 0 ? `${millionsOf(-g.value)} of headroom` : "no gap"}` : ""}`;
 }
@@ -185,7 +191,7 @@ export function layoutOpenItems(run) {
   const tot = lay.totals || {}, tested = Number(tot.gfa_tested_m2), drawn = ((lay.area_schedule || {}).totals || {}).gross_m2;
   if (tested && drawn != null && tested - drawn > Math.max(10, 0.05 * tested)) {
     const why = [];
-    if (tot.plates_m2 != null && tested - tot.plates_m2 > 1) why.push(`the plates the yards leave hold ${fmtNum(Math.round(tot.plates_m2))} m²`);
+    if (tot.plates_m2 != null && tested - tot.plates_m2 > 1) why.push(`the plates ${tot.clear_of_kept_m ? "the yards and the building kept leave" : "the yards leave"} hold ${fmtNum(Math.round(tot.plates_m2))} m²`);
     if (tot.void_m2) why.push(`${fmtNum(Math.round(tot.void_m2))} m² of the plates is open: a yard, a courtyard or a cut-out`);
     out.push({ title: "Floor area drawn under the floor area tested", status: "conditional",
       action: `Architect: the rules test ${fmtNum(Math.round(tested))} m² of floor area; the first plans draw ${fmtNum(Math.round(drawn))} m²${why.length ? ` (${why.join("; ")})` : ""}. Draw the plan to the floor area tested, or lower the floor area the option states: the FSR test, the hard cost and the funders read the option's figure.` });
@@ -222,7 +228,8 @@ export function egressLine(f) {
 }
 
 export function answerUnsure(L, run) {
-  const items = [...(L.summary.answers.unsure || []), ...layoutOpenItems(run)];
+  const lay = layoutOpenItems(run);
+  const items = [...(L.summary.answers.unsure || []), ...lay];
   const n = items.length;
   const verdict = n ? `${n === 1 ? "One open item" : `${["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][n] || n} open items`}. Each names who resolves it.` : "Nothing outstanding.";
   // the longest name first, so "Manager and owner" is not read as "Manager"; an action with no name is the
@@ -243,12 +250,20 @@ export function answerUnsure(L, run) {
   const rest = also.filter(r => !outright.includes(r));
   const refList = rs => rs.map(r => `${refOf(r.rule_id) ? `${refOf(r.rule_id)} ` : ""}${r.title}`).join("; ");
   const alsoLine = also.length ? `<p class="cont also-uncertain">Also uncertain in Clauses applied, with no open item of their own: ${h(refList(also))}.${outright.length && L.summary.answers.allowed.rezoning_path ? ` ${outright.length === 1 ? "The outright limit is" : "The outright limits are"} answered in 1: the rezoning decides ${outright.length === 1 ? "it" : "them"}.` : ""}${rest.length ? " The clause rows say what each needs." : ""}</p>` : "";
+  // by who must be hired, with the City's enquiry sheet, and what City staff have said (5 Dec 2026, the wish list's
+  // piece 6; memo.py prints the same under its table)
+  const toCity = (L.summary.answers.unsure || []).filter(u => u.answered_by === "city").length;
+  const hire = n ? hireHtml(hireGroups(L, lay), refOf, { role: document.documentElement.dataset.role || "", enquiry: toCity }) : "";
+  const said = (L.summary.answers.staff_said || []).filter(s => s.current);
+  const saidHtml = said.length ? `<div class="staff-said"><h3 class="hire-h">What City staff said</h3><ul>${said.map(s => `<li>${h(sentence(s.line))}</li>`).join("")}</ul><p class="cont">Recorded at 01 by role, never by name; each replaced the answer it was recorded against, and this run read it.</p></div>` : "";
   // a count of open items is not a verdict: the card carries no status wash; each row wears its own
   return `<section class="card answer" data-verdict="${n ? "plain" : "pass"}">
     <h2><span class="badge">3</span> What is still unsure, and who resolves it?</h2>
     <p class="verdict">${verdict}</p>
     ${table}
     ${alsoLine}
+    ${hire}
+    ${saidHtml}
   </section>`;
 }
 
@@ -263,13 +278,25 @@ const shortSource = s => { const t = String((s && s.title) || (s && s.url) || ""
 /* How a verdict is worded and what it asks of the development manager (17 Nov 2026, Kai: "Unlikely" read as "will not
    be funded"; a gap past the screen's line is the cue to look for more sources, so it reads Conditional, not Fail).
    The key stays the engine's; proforma.VERDICT_WORDS and proforma.next_step say the same in the memo file. */
-export const MONEY_STATUS = { likely: "pass", unlikely: "conditional", unsure: "uncertain" };
+export const MONEY_STATUS = { likely: "pass", unlikely: "conditional", unsure: "uncertain", estimate: "plain", margin: "plain", loss: "conditional" };
+/* Answer 4's question by how the money is read (proforma.MONEY_QUESTION is the twin; 5 Dec 2026, the role pass). */
+export const MONEY_QUESTION = { null: "Does the money work?", rental: "Does the money work?", sale: "Do the homes sell for more than they cost?",
+  cost: "What would it cost to build?", household: "What would each household carry?" };
+export const moneyQuestion = pf => MONEY_QUESTION[(pf && pf.view) || "null"] || MONEY_QUESTION.null;
 // checks.HOUSING_WORDS, for the money's next step
 const HOUSING_WORD = { supportive: "supportive housing", transitional: "transitional housing", shelter: "a shelter", independent: "independent rental housing" };
-export const MONEY_WORD = { likely: "Likely", unlikely: "Needs more sources", unsure: "Unsure" };
+export const MONEY_WORD = { likely: "Likely", unlikely: "Needs more sources", unsure: "Unsure",
+  estimate: "A rough cost", margin: "Sells for more than it costs", loss: "Costs more than it sells for" };
 export const moneyWord = v => MONEY_WORD[v.word] || cap(v.word);
+// proforma.RENTAL_GAP and SALE_PRICE
+const RENTAL_GAP = "The gap is what more equity, a lower land price or a lower building cost must close; a revised memo counts the equity put in, and a cost consultant's rate in place of the catalogue figure.";
+const SALE_PRICE = "Enter a sale price a square metre for homes like these (an appraiser's or a realtor's figure for the area), and a revised memo gives the margin.";
 export function moneyNext(pf) {
   const v = pf.verdict || {}, gap = (pf.gap || {}).value, c = pf.capital || {}, homes = (pf.inputs || {}).units_total;
+  // the twin of proforma.next_step's views
+  if (pf.view === "cost" || pf.view === "household") return "";
+  if (pf.view === "sale") return (pf.sale || {}).price_per_m2 == null && homes ? SALE_PRICE : "";
+  if (pf.view === "rental" && !v.operating_shortfall) return ["unlikely", "unsure"].includes(v.word) && gap != null && gap > 0 ? RENTAL_GAP : "";
   // rents that do not cover the running costs: the operating funder comes before the capital (proforma.OPERATING_FUNDER)
   // written for whoever reads the memo, on screen or on paper (24 Nov 2026: "run again" spoke to a board as an operator)
   const page = (pf.operating || {}).page || {};
@@ -417,14 +444,15 @@ export function answerMoney(run) {
   if (!pf) return "";
   if (!pf.available) {
     return `<section class="card answer" data-verdict="uncertain">
-      <h2><span class="badge">4</span> Does the money work?</h2>
+      <h2><span class="badge">4</span> ${h(moneyQuestion(pf))}</h2>
       <p class="verdict"><em>Not computed.</em></p><p class="finding">${h(pf.why || "")}</p></section>`;
   }
   const v = pf.verdict, c = pf.capital, o = pf.operating, f = pf.funding, g = pf.gap;
   const next = moneyNext(pf);
   const grants = (f.grants || []).reduce((t, x) => t + (x.value || 0), 0);
   const unit = u => (u === "$/yr" ? " a year" : u === "$/m²" ? " per m²" : "");
-  const shown = ln => (ln.unit === "×" ? (ln.value == null ? "not given" : `×${ln.value}`) : ln.unit && ln.unit.startsWith("$") ? money(ln.value) + unit(ln.unit) : (ln.value == null ? "not given" : fmtNum(ln.value)));
+  const shown = ln => (ln.unit === "×" ? (ln.value == null ? "not given" : `×${ln.value}`) : ln.unit && ln.unit.startsWith("$") ? money(ln.value) + unit(ln.unit)
+    : (ln.value == null ? "not given" : `${fmtNum(ln.value)}${ln.unit === "m²" ? " m²" : ""}`));
   // every line names the rule it came from and links the rule's source, as the ledger carries it
   const srcOf = id => { const r = (run.ledger && run.ledger.results || []).find(x => x.rule_id === id); return r && r.source ? r.source : null; };
   const rows = (pf.lines || []).map(ln => {
@@ -433,9 +461,32 @@ export function answerMoney(run) {
     const from = ln.rule_id ? `${refTagOf(ln.rule_id)}<code title="${h(ruleTitle(ln.rule_id))}">${h(ln.rule_id)}</code>${s ? `<div class="cont">${s.url ? `<a href="${h(s.url)}" target="_blank" rel="noopener" title="${h(s.title || s.url)}">${h(shortSource(s))}</a>` : h(shortSource(s))}</div>` : ""}` : `<span class="cont">the option's own figures</span>`;
     return `<tr><td>${h(ln.label)}</td><td class="num">${h(shown(ln))}</td><td>${from}${ln.placeholder ? ' <span class="ph-tag">placeholder</span>' : ""}</td><td class="cont"><span class="measure">${h(ln.note || "")}</span></td></tr>`;
   }).join("");
+  const head = `<h2><span class="badge">4</span> ${h(moneyQuestion(pf))}</h2>
+    <p class="verdict"><em>${h(moneyWord(v))}.</em></p>
+    ${v.why[0] ? `<p class="finding verdict-words">${h(v.why[0][0].toUpperCase() + v.why[0].slice(1) + ".")}</p>` : ""}`;
+  // a cost, a household's share, or homes sold (5 Dec 2026, the role pass; proforma._priced): the figures that view
+  // reads, and no stack, rents or loans
+  if (pf.view && pf.view !== "rental") {
+    const s = pf.sale || {}, hh = pf.household || {};
+    const fig = (t, b, note) => `<div><dt>${h(t)}</dt><dd><b>${h(b)}</b>${note ? `<span class="cont">${h(note)}</span>` : ""}</dd></div>`;
+    const costNote = `hard ${money(c.hard)} (×${c.escalation}), soft ${money(c.soft)}, contingency ${money(c.contingency)}${c.land ? `, land ${money(c.land)}` : ", no land"}`;
+    const figs = pf.view === "sale"
+      ? fig("Capital cost", money(c.total), costNote) + fig("Sales", money(s.revenue), s.revenue != null ? `${fmtNum(s.saleable_m2)} m² of the homes' own floor at ${money(s.price_per_m2)} a m²` : "no sale price entered")
+        + fig("Margin", money(s.margin), s.margin_on_cost != null ? `${Math.round(s.margin_on_cost * 100)}% of the cost, before financing, marketing and commissions` : "")
+      : fig("Building cost", money(c.total), costNote) + (pf.view === "household" ? fig("Each household", money(hh.per_household), hh.households ? `the cost shared equally over ${hh.households} households` : "") : "");
+    const body = `${next ? `<p class="finding money-next"><span class="cont">Next:</span> ${leadCont(next)}</p>` : ""}
+      <dl class="pf-four pf-view">${figs}</dl>
+      ${v.unsure && v.unsure.length ? `<p class="path">Left to a person: ${h(v.unsure.join("; "))}.</p>` : ""}
+      ${v.why.length > 1 ? `<p class="path">${h(v.why.slice(1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))}</p>` : ""}
+      <details class="pf-lines"><summary>Every line, where it came from <span class="cont">(${(pf.lines || []).length} lines)</span></summary>
+        <table class="plain"><thead><tr><th>Line</th><th>Figure</th><th>From</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="cont">A rough figure, not a quote: the hard cost is a Class D catalogue rate for small wood-frame buildings, escalated by the Statistics Canada index, with soft-cost and contingency shares. A builder or a quantity surveyor prices the building.</p>
+      </details>`;
+    return `<section class="card answer money" data-verdict="${MONEY_STATUS[v.word] || "uncertain"}">${head}${body}</section>`;
+  }
   // the stack drawn beside the four figures, then the three things a board reader asked about, in plain words
   const stack = stackFigure([stackOf(pf)], { H: 220, lh: 15 }, moneyCaption(pf));
-  const body = `${next ? `<p class="finding money-next"><span class="cont">For the development manager:</span> ${leadCont(next)}</p>` : ""}
+  const body = `${next ? `<p class="finding money-next"><span class="cont">${pf.view ? "Next" : "For the development manager"}:</span> ${leadCont(next)}</p>` : ""}
     <div class="money-draw">${stack}
     <dl class="pf-four">
       <div><dt>Capital cost</dt><dd><b>${h(money(c.total))}</b><span class="cont">hard ${h(money(c.hard))} (escalated ×${h(c.escalation)}), soft ${h(money(c.soft))}, contingency ${h(money(c.contingency))}, land ${h(money(c.land))}</span></dd></div>
@@ -460,9 +511,7 @@ export function answerMoney(run) {
       </details>`
     : body;
   return `<section class="card answer money" data-verdict="${MONEY_STATUS[v.word] || "uncertain"}">
-    <h2><span class="badge">4</span> Does the money work?</h2>
-    <p class="verdict"><em>${h(moneyWord(v))}.</em></p>
-    ${v.why[0] ? `<p class="finding verdict-words">${h(v.why[0][0].toUpperCase() + v.why[0].slice(1) + ".")}</p>` : ""}
+    ${head}
     ${fold}
   </section>`;
 }

@@ -42,14 +42,18 @@ export function operatorOf(o) {
   return m ? m[1].trim() : "";
 }
 
+// who is housed, where the homes are not social housing (memo.OWN_TENURE_WORDS is the twin; 5 Dec 2026)
+const OWN_TENURE_WORDS = { other: "homes to own or to sell", secured_market_rental: "secured market rental" };
+
 export function frontOf(run) {
   const L = run.ledger, o = L.inputs.option || {}, ans = L.summary.answers, pf = run.proforma;
   const kind = kindOf(o);
   const homes = Object.values(o.units || {}).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
   const beds = typeof o.beds === "number" && o.beds > 0 ? o.beds : null;
   const head = (homes ? `${homes} home${homes === 1 ? "" : "s"}` : "") + (beds ? `${homes ? " and " : ""}${beds} beds` : "");
-  let housed = `${head || "No homes entered"}, ${kind === "independent" ? "independent rental" : HOUSING[kind]}`;
-  if (o.tenure) housed += ` (${String(o.tenure).replace(/_/g, " ")})`;
+  const own = kind === "independent" ? OWN_TENURE_WORDS[o.tenure] : null;
+  let housed = `${head || "No homes entered"}, ${own || (kind === "independent" ? "independent rental" : HOUSING[kind])}`;
+  if (o.tenure && !own) housed += ` (${String(o.tenure).replace(/_/g, " ")})`;
   const sup = Number(o.supportive_units || 0);
   if (sup && kind === "independent") housed += `, ${sup} of them supportive homes`;
   const t = o.rent_tiers_units || {};
@@ -58,7 +62,8 @@ export function frontOf(run) {
   // "70 of the 105 fit the first plans" reached the board unexplained)
   const lay = run.layout || {};
   if (homes && lay.units_total && lay.units_placed != null && lay.units_placed < lay.units_total) {
-    const placed = (((pf || {}).inputs || {}).homes_basis) === "placed";
+    // a cost or a household's share is read by floor area and the households entered (memo.front_sheet is the twin)
+    const placed = (((pf || {}).inputs || {}).homes_basis) === "placed" && !["cost", "household"].includes((pf || {}).view);
     housed += `; the first plans place ${lay.units_placed} of the ${lay.units_total}${placed ? `, and the money counts those ${lay.units_placed}` : ""}`;
   }
   const ops = o.operations || {}, signed = ops.signed && typeof ops.signed === "object" ? ops.signed : null;
@@ -71,7 +76,9 @@ export function frontOf(run) {
   let programs;
   // the programs by name only: whether the option meets them is the answers row's (26 Nov 2026: the engine's sentence
   // here repeated answer 2 a third time)
-  if (named.length) programs = named.join(", ");
+  // an owner, a group or a market developer (5 Dec 2026, the role pass; twin of memo.front_sheet)
+  if (o.public_funding === false) programs = "None: no public funding is sought";
+  else if (named.length) programs = named.join(", ");
   else {
     const doors = (fd.matches || []).filter(m => !m.ended && !(m.if || []).length).map(m => m.program);
     programs = doors.length ? `None targeted; written for this kind of housing and not tested: ${doors.join(", ")}` : "None targeted";
@@ -83,6 +90,7 @@ export function frontOf(run) {
     money = { capital: (pf.capital || {}).total, asked: rows.filter(r => r.counted && ["illustrative", "applied", "assumed"].includes(r.status)).map(r => ({ label: r.label, value: r.value, status: r.status })),
       to_find: gap != null && gap > 0 ? gap : gap != null ? 0 : null, share: (pf.gap || {}).share_of_capital,
       surplus: gap != null && gap < 0 ? -gap : null, verdict: (pf.verdict || {}).word };
+    if (pf.view) Object.assign(money, { view: pf.view, per_household: (pf.household || {}).per_household ?? null, sale: pf.sale || null });
   }
   const rts = (ans.allowed || {}).routes;
   // each verdict with the status its mark wears (26 Nov 2026: the funders' row printed the engine's long sentence with no
@@ -90,7 +98,8 @@ export function frontOf(run) {
   const verdicts = (rts ? Object.values(rts).map(v => ({ label: v.label, verdict: v.verdict }))
     : [{ label: "Outright", verdict: ans.allowed.outright.verdict }, { label: "By rezoning", verdict: ans.allowed.by_rezoning.verdict }])
     .map(v => ({ ...v, status: routeStatus(v.verdict) }));
-  verdicts.push({ label: "The funders' criteria", verdict: fundedWord(fd), status: verdictStatus(fd.verdict) || "uncertain" });
+  verdicts.push(fd.not_sought ? { label: "The funders' criteria", verdict: "Not sought", status: "na" }
+    : { label: "The funders' criteria", verdict: fundedWord(fd), status: verdictStatus(fd.verdict) || "uncertain" });
   if (money) verdicts.push({ label: "The money", verdict: moneyWord(pf.verdict), status: MONEY_STATUS[(pf.verdict || {}).word] || "uncertain" });
   const items = [...(ans.unsure || []), ...layoutOpenItems(run)];
   const top = items.map((u, i) => [u, i]).sort((a, b) => (RANK[a[0].status] ?? 3) - (RANK[b[0].status] ?? 3) || a[1] - b[1]).slice(0, 3)
@@ -109,9 +118,29 @@ export const routeStatus = v => ROUTE_STATUS[v] || "";
 
 export function amountWords(m) {
   if (!m) return "Not computed.";
+  if (m.view) return viewAmount(m);
   const ask = m.asked.map(a => `${a.label}, ${cad(a.value)} (${a.status})`).join("; ") || "none named yet";
   return `Capital cost ${cad(m.capital)}. Asked: ${ask}. ` + (m.to_find ? `Still to find: ${cad(m.to_find)}${m.share != null ? ` (${Math.round(m.share * 100)}% of the cost)` : ""}.`
     : m.surplus ? `The sources counted cover it, ${cad(m.surplus)} to spare.` : "The sources counted cover it.");
+}
+
+/* The amount for a money view (memo.view_amount is the twin): the cost, a household's share, the sales and the margin,
+   or what a market rental's equity must close. */
+export function viewAmount(m) {
+  const cap = m.capital;
+  if (cap == null) return "Not computed: no floor area.";
+  if (m.view === "cost") return `A rough building cost of ${cad(cap)}, a catalogue placeholder, not a quote.`;
+  if (m.view === "household") return `A rough building cost of ${cad(cap)}${m.per_household != null ? `, ${cad(m.per_household)} a household.` : "."}`;
+  if (m.view === "sale") {
+    const s = m.sale || {};
+    if (s.revenue == null) return `Capital cost ${cad(cap)}. Sales not computed: no sale price is entered.`;
+    const mg = s.margin;
+    return `Capital cost ${cad(cap)}. Sales ${cad(s.revenue)}. ` + (mg != null && mg > 0 ? `Margin ${cad(mg)}${s.margin_on_cost != null ? ` (${Math.round(s.margin_on_cost * 100)}% of the cost).` : "."}`
+      : mg != null ? `${cad(-mg)} less than it costs.` : "");
+  }
+  const share = m.share != null ? ` (${Math.round(m.share * 100)}% of the cost)` : "";
+  return `Capital cost ${cad(cap)}. ` + (m.to_find ? `Still to find: ${cad(m.to_find)}${share}, from equity or a lower cost.`
+    : m.surplus ? `The debt the rents carry and the equity cover it, ${cad(m.surplus)} to spare.` : "The debt the rents carry and the equity cover it.");
 }
 
 /* The decision the memo states, else the one the manager has typed for the next run (kept in the option, on screen and
@@ -147,15 +176,17 @@ function decisionHtml(run, f) {
   const change = manager && shown && !editingDecision ? ` <button type="button" class="linkish ask-wanted-change">Change</button>` : "";
   if (shown && !editingDecision) {
     const fresh = shown !== f.decision;
-    return `<p class="ask-wanted">${h(shown)}</p>${fresh ? `<p class="cont ask-wanted-note" role="status">Typed for the next run: the board PDF prints it; ${h(rev(run.run_id))} itself ${f.decision ? `states "${h(f.decision)}"` : "states none"}.${change}</p>` : change ? `<p class="cont ask-wanted-note">${change.trim()}</p>` : ""}`;
+    return `<p class="ask-wanted">${h(shown)}</p>${fresh ? `<p class="cont ask-wanted-note" role="status">Typed for the next run: the PDF prints it; ${h(rev(run.run_id))} itself ${f.decision ? `states "${h(f.decision)}"` : "states none"}.${change}</p>` : change ? `<p class="cont ask-wanted-note">${change.trim()}</p>` : ""}`;
   }
   if (!manager) return `<p class="ask-wanted is-blank">This memo states no decision.</p>`;
+  // in words any reader of the memo uses (5 Dec 2026, the role pass: a developer and a cohousing group were asked what
+  // "the board" should decide)
   return `<form class="ask-wanted-form" aria-label="The decision wanted">
-      <label class="ask-wanted-label" for="ask-wanted-in">What should the board decide?</label>
-      <textarea id="ask-wanted-in" rows="2" maxlength="200" placeholder="e.g. Approve $250,000 for pre-development design">${h(shown || "")}</textarea>
+      <label class="ask-wanted-label" for="ask-wanted-in">What should be decided, and by whom?</label>
+      <textarea id="ask-wanted-in" rows="2" maxlength="200" placeholder="e.g. Approve $250,000 for design, or a go-ahead to buy the lot">${h(shown || "")}</textarea>
       <div class="ask-wanted-actions"><button type="submit" class="btn btn-small">Keep it</button>${editingDecision ? `<button type="button" class="btn btn-quiet btn-small ask-wanted-cancel">Not now</button>` : ""}</div>
     </form>
-    <p class="cont ask-wanted-note">Printed on the board PDF and kept in the option for the next run; ${h(rev(run.run_id))} itself does not change.</p>`;
+    <p class="cont ask-wanted-note">Printed on the PDF and kept in the option for the next run; ${h(rev(run.run_id))} itself does not change.</p>`;
 }
 
 /* The front sheet on screen: the first card of the memo in every layout. The decision wanted leads it, as a verdict

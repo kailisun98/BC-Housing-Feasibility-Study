@@ -6,12 +6,12 @@ import { state, STATIC } from "./core/state.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
 import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
-import { amountWords, cad, frontOf, routeStatus } from "./memo/front.js";
-import { CONTRIBUTION_WORD, outOfTotal, fundedWord, intakeNote, isOutrightLimit, layoutOpenItems, money, MONEY_STATUS, moneyNext, moneyPhrase, moneyWord, moneyWords, operatingRows, outrightWords, partsTable, unverifiedRules } from "./memo/answers.js";
+import { amountWords, cad, frontOf, routeStatus, viewAmount } from "./memo/front.js";
+import { CONTRIBUTION_WORD, outOfTotal, fundedWord, intakeNote, isOutrightLimit, layoutOpenItems, money, MONEY_STATUS, moneyNext, moneyPhrase, moneyQuestion, moneyWord, moneyWords, operatingRows, outrightWords, partsTable, unverifiedRules } from "./memo/answers.js";
 import { splitValues, withPlans } from "./memo/clauses.js";
 import { sidesOf, tradeOff } from "./memo/side-by-side.js";
 import { changeWord, naChange } from "./memo/changes.js";
-import { stackFigure, stackOf } from "./memo/stack.js";
+import { stackable, stackFigure, stackOf } from "./memo/stack.js";
 import { fewWords, lanesHtml } from "./memo/lanes.js";
 import { wordsFor } from "./memo/words.js";
 import { numberWords, valuesWords } from "./memo/ledger.js";
@@ -57,7 +57,7 @@ function signedWords(run) {
 /* The area schedule, the program brief and what an operator checks first (24 Nov 2026), for the paper: the same figures
    as the screen's area schedule (memo/operator.js) and the layout's operability list, set as tables that keep together. */
 const AREA_SHORT = { homes: "Homes", circulation: "Circulation", core: "Cores", program: "Program", amenity: "Amenity", services: "Services", non_residential: "Non-res.", spare: "Spare" };
-const UNIT_ABBR = { three_bed_plus: "3B+", two_bed: "2B", one_bed: "1B", studio: "ST" };
+const UNIT_ABBR = { four_bed: "4B", three_bed_plus: "3B+", two_bed: "2B", one_bed: "1B", studio: "ST" };
 function areasPaper(run) {
   const lay = run.layout || {}, sch = lay.area_schedule, ob = lay.operability;
   const out = [];
@@ -91,6 +91,7 @@ function areasPaper(run) {
    does not hold). What staff are doing about it, in $M, with no reference to the screen. */
 function boardNext(pf) {
   const v = pf.verdict || {}, gap = (pf.gap || {}).value, page = (pf.operating || {}).page || {};
+  if (pf.view) return moneyNext(pf);      // a role's own money reads its own next step, in no staff's voice
   if (v.operating_shortfall) return "Before the capital: the rents do not cover the running costs, so staff are seeking an operating agreement or subsidy first.";
   if (page.housing_type && page.housing_type !== "independent" && (v.word === "unlikely" || v.word === "unsure")) return "The capital for this kind of housing comes through the program's own route; staff are settling that route, the operator and the operating agreement first.";
   if (v.word === "unlikely" && gap > 0) return `Staff are looking for the ${cad(gap)} still to find: other grants, more equity, a land contribution or a partner.`;
@@ -208,6 +209,9 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   // the answers table names the money's section (16 Nov 2026: declared below it, `s` threw for every run with money)
   const sn = (k => () => ++k)(d ? 3 : 2);
   const pfOk = !!(run.proforma && run.proforma.available);
+  // the money read as a cost, a household's share or homes sold (5 Dec 2026, the role pass): no stack, no funding
+  const priced = pfOk && !!run.proforma.view && run.proforma.view !== "rental";
+  const fs0 = frontOf(run);
   const terms = wordsFor(run);
   const lay = run.layout || {};
   const s = { money: pfOk ? sn() : null, clauses: short ? null : sn(), massing: !short && (run.massing || run.massing_note) ? sn() : null,
@@ -225,7 +229,8 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         <tr><th scope="row">Is it allowed by rezoning?</th><td>${vmark(ans.allowed.by_rezoning.verdict)}</td><td>${decidedBy(ans.allowed.by_rezoning)}${ans.allowed.by_rezoning.verdict === "yes" ? `<p class="note">The rezoning policy supports it; a rezoning is Council's decision, and Council has not yet made it.</p>` : ""}${ans.allowed.rezoning_path ? `<p class="note">Path: ${h(ans.allowed.rezoning_path)}.</p>` : ""}</td></tr>
         <tr><th scope="row">Does it fit the funders?</th><td>${fundMark}</td><td>${intake ? `<p class="note intake">${h(intake)}</p>` : ""}${decidedBy(ans.funded)}${pfOk ? `<p class="note">The criteria are not the money: ${h(moneyPhrase(run.proforma))} (below).</p>` : ""}</td></tr>
         ${board ? "" : `<tr><th scope="row">What is still unsure?</th><td>${unsure.length ? `<span class="st st-${unsure.some(u => u.status === "fail") ? "fail" : "uncertain"}">${unsure.length} open item${unsure.length === 1 ? "" : "s"}</span>` : `<span class="st st-pass">Nothing open</span>`}</td><td>${unsure.length ? `Each with the person who resolves it, in section 2: ${h(unsure.map(itemName).join("; "))}.` : `<span class="muted">Every rule that applies is settled.</span>`}</td></tr>`}
-        ${run.proforma && run.proforma.available ? `<tr><th scope="row">Does the money work? <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>Capital cost ${h(dollars(run.proforma.capital.total))}; funding ${h(dollars(run.proforma.funding.total))}; gap ${h(dollars(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the cost, against this tool's 15% screening line)` : ""}. ${h((run.proforma.verdict.why || []).slice(run.proforma.gap.share_of_capital != null ? 1 : 0, run.proforma.gap.share_of_capital != null ? 1 : 2).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Drawn below; every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${board ? (boardNext(run.proforma) ? `<p class="note">${h(boardNext(run.proforma))}</p>` : "") : moneyNext(run.proforma) ? `<p class="note">For the development manager: ${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>` : ""}
+        ${pfOk && priced ? `<tr><th scope="row">${h(moneyQuestion(run.proforma))} <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>${h(viewAmount(fs0.money))} ${h((run.proforma.verdict.why || []).slice(0, 1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${moneyNext(run.proforma) ? `<p class="note">${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>`
+        : run.proforma && run.proforma.available ? `<tr><th scope="row">Does the money work? <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>Capital cost ${h(dollars(run.proforma.capital.total))}; funding ${h(dollars(run.proforma.funding.total))}; gap ${h(dollars(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the cost, against this tool's 15% screening line)` : ""}. ${h((run.proforma.verdict.why || []).slice(run.proforma.gap.share_of_capital != null ? 1 : 0, run.proforma.gap.share_of_capital != null ? 1 : 2).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Drawn below; every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${board ? (boardNext(run.proforma) ? `<p class="note">${h(boardNext(run.proforma))}</p>` : "") : moneyNext(run.proforma) ? `<p class="note">${run.proforma.view ? "Next" : "For the development manager"}: ${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>` : ""}
       </tbody></table>`;
 
   // 2. open items
@@ -257,7 +262,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
           ${sides.left.pf || sides.right.pf ? `<tr><th scope="row">The money</th><td>${moneyCell(sides.left.pf)}</td><td>${moneyCell(sides.right.pf)}</td></tr>` : ""}
           <tr><th scope="row">Open items</th><td>${(sides.left.L.summary.answers.unsure || []).length}</td><td>${(sides.right.L.summary.answers.unsure || []).length}</td></tr>
         </tbody></table>
-        ${kind !== "rules" && sides.left.pf && sides.right.pf ? stackFigure([stackOf(sides.left.pf, sides.left.label), stackOf(sides.right.pf, sides.right.label)], { unit: "mm", H: 40, lh: 3.3, names: true, cls: "pair" }, "The two capital stacks at one scale: what each costs against what pays for it; the hatched part is the gap, not yet found; the amber line is 15% of the cost below the top.") : ""}` : "";
+        ${kind !== "rules" && stackable(sides.left.pf) && stackable(sides.right.pf) ? stackFigure([stackOf(sides.left.pf, sides.left.label), stackOf(sides.right.pf, sides.right.label)], { unit: "mm", H: 40, lh: 3.3, names: true, cls: "pair" }, "The two capital stacks at one scale: what each costs against what pays for it; the hatched part is the gap, not yet found; the amber line is 15% of the cost below the top.") : ""}` : "";
     const trade = sides && kind !== "rules" ? tradeOff(sides.right.L, sides.left.L) : "";
     const lead = kind === "rules"
       ? `The same site and option read under the rules as of ${h(asOf)} (${h(revA)}) against ${h(dateWords(d.previous_as_of))} (${h(revB)}). ${h(String(d.cause || "").replace(/\d{4}-\d\d-\d\d/g, x => dateWords(x)))}`
@@ -291,12 +296,12 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         return `<tr><td>${lab}${r.ph ? ' <span class="st st-uncertain">placeholder</span>' : ""}${r.warn ? ' <span class="st st-uncertain">open</span>' : ""}</td><td class="num">${r.value == null ? (r.warn ? "not entered" : "none") : (strong ? `<b>${h(opMoney(r.value))}</b>` : h(opMoney(r.value)))}</td><td>${h(r.note || "")}</td></tr>`; }).join("")}
       </tbody></table>
       <p class="note">${signedWords(run)}${((run.proforma.operating || {}).page || {}).own_figures ? "The rents and the running cost are the operator's own, as entered" : "The rents and the running cost are placeholders until the operator's own are entered"}; support staffing and an operating subsidy are never assumed. The last line is an illustration on this screen's mortgage terms, not a funder's financing.</p>${partsTable(run.proforma)}` : "";
-  const moneyLines = pfOk ? `${moneyWords(run.proforma, run, "text") ? `<p class="lead">${h(moneyWords(run.proforma, run, "text"))}</p>` : ""}<table class="money"><colgroup><col style="width:6%"><col style="width:22%"><col style="width:16%"><col></colgroup>
+  const moneyLines = pfOk ? `${!priced && moneyWords(run.proforma, run, "text") ? `<p class="lead">${h(moneyWords(run.proforma, run, "text"))}</p>` : ""}<table class="money"><colgroup><col style="width:6%"><col style="width:22%"><col style="width:16%"><col></colgroup>
       <thead><tr><th>Ref</th><th>Line</th><th>Figure</th><th>How, and from what</th></tr></thead><tbody>
-      ${run.proforma.lines.map(ln => { const shown = ln.unit === "×" ? (ln.value == null ? "not given" : `×${ln.value}`) : ln.unit && ln.unit.startsWith("$") ? money(ln.value) + (ln.unit === "$/yr" ? " a year" : ln.unit === "$/m²" ? " per m²" : "") : (ln.value == null ? "not given" : fmtNum(ln.value));
+      ${run.proforma.lines.map(ln => { const shown = ln.unit === "×" ? (ln.value == null ? "not given" : `×${ln.value}`) : ln.unit && ln.unit.startsWith("$") ? money(ln.value) + (ln.unit === "$/yr" ? " a year" : ln.unit === "$/m²" ? " per m²" : "") : (ln.value == null ? "not given" : `${fmtNum(ln.value)}${ln.unit === "m²" ? " m²" : ""}`);
         return `<tr><td>${ln.rule_id ? refTag(ln.rule_id) : '<span class="muted">option</span>'}</td><td><b>${h(ln.label)}</b>${ln.placeholder ? ' <span class="st st-uncertain">placeholder</span>' : ""}</td><td class="num">${h(shown)}</td><td>${h(ln.note || "")}${ln.rule_id ? ` <span class="muted">(${h(ref(ln.rule_id))}: ${h(titleOf[ln.rule_id] || ln.rule_id)})</span>` : ""}</td></tr>`; }).join("")}
       </tbody></table>
-      <p class="note">Capital cost ${h(money(run.proforma.capital.total))}, less funding ${h(money(run.proforma.funding.total))}, gives the gap ${h(money(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the capital cost)` : ""}. ${h(run.proforma.verdict.why.map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} A feasibility screen, not a lender's model: hard costs from a Class D catalogue estimate escalated by the Statistics Canada index; rents from the CMHC survey; debt at the posted five-year rate under CMHC's coverage ratio. Placeholders are marked; each rule's source is in ${ledgerAt}.</p>${srcPaper}${opTable}` : "";
+      ${priced ? `<p class="note">${h(run.proforma.verdict.why.map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} A rough figure, not a quote: the hard cost is a Class D catalogue rate for small wood-frame buildings, escalated by the Statistics Canada index, with soft-cost and contingency shares. Placeholders are marked; each rule's source is in ${ledgerAt}.</p>` : `<p class="note">Capital cost ${h(money(run.proforma.capital.total))}, less funding ${h(money(run.proforma.funding.total))}, gives the gap ${h(money(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the capital cost)` : ""}. ${h(run.proforma.verdict.why.map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} A feasibility screen, not a lender's model: hard costs from a Class D catalogue estimate escalated by the Statistics Canada index; rents from the CMHC survey; debt at the posted five-year rate under CMHC's coverage ratio. Placeholders are marked; each rule's source is in ${ledgerAt}.</p>`}${srcPaper}${opTable}` : "";
 
   // 4. every clause that applies, in reference order
   const applied = res.filter(r => r.status !== "not_applicable");
@@ -569,7 +574,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   // the drawing is the screen's own (figures/envelope.js), laid out for paper by the .env-* rules above
   let env = "";
   try { const fig = String(envelopeFigure(run) || ""); if (/<svg/.test(fig)) env = `<div class="env-paper">${fig}</div>`; } catch (e) { env = ""; }
-  const stackP1 = pfOk ? stackFigure([stackOf(run.proforma)], { unit: "mm", H: 29, lh: 3.3 }, `<b>The money to one scale.</b> ${run.proforma.gap.value > 0 ? "Hatched: the gap. " : ""}Amber: the 15% screening line.`) : "";
+  const stackP1 = pfOk && !priced ? stackFigure([stackOf(run.proforma)], { unit: "mm", H: 29, lh: 3.3 }, `<b>The money to one scale.</b> ${run.proforma.gap.value > 0 ? "Hatched: the gap. " : ""}Amber: the 15% screening line.`) : "";
   const p1figs = stackP1 || env ? `<div class="p1-figs${stackP1 && env ? " two" : ""}">${stackP1}${env}</div>` : "";
   const unv = unverifiedRules(L);
   const unvLine = unv.length ? `<p class="unv-line"><span class="unv">UNVERIFIED</span>${unv.length === 1 ? "1 rule in this memo is" : `${unv.length} rules in this memo are`} not yet checked against ${unv.length === 1 ? "its" : "their"} source (marked UNVERIFIED in the ledger): ${h(unv.map(r => `${ref(r.rule_id)} ${fewWords(r.title)}`).join("; "))}.</p>` : "";

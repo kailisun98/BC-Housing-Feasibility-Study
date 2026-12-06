@@ -43,6 +43,43 @@ export function fewWords(title) {
   return w.length > 7 ? `${w.slice(0, 6).join(" ")}…` : t;
 }
 
+/* The open items by who must be hired (5 Dec 2026, the wish list's piece 6): the engine's groups (summary.answers.by_hire:
+   each trade in the order it first comes, then what City staff, a funder or the project settles), with the drawings'
+   own items (`extra`, the architect's) in the architect's group. A ledger from before the groups has none: []. Pure. */
+const ARCHITECT = "an architect";
+export function hireGroups(L, extra = []) {
+  const by = (((L || {}).summary || {}).answers || {}).by_hire;
+  if (!Array.isArray(by)) return [];
+  const groups = by.map(g => ({ ...g, items: [...(g.items || [])] }));
+  for (const u of extra || []) {
+    const arch = whoOf(u) === "Architect";
+    let g = groups.find(x => arch ? (x.kind === "hire" && x.who === ARCHITECT) : x.kind === "own");
+    if (!g) {
+      g = arch ? { kind: "hire", who: ARCHITECT, items: [] } : { kind: "own", who: "No one to hire: yours to settle", items: [] };
+      if (arch) groups.splice(groups.filter(x => x.kind === "hire").length, 0, g); else groups.push(g);
+    }
+    g.items.push({ rule_id: u.rule_id, title: u.title });
+  }
+  return groups.filter(g => g.items.length);
+}
+
+/* A line ended as a sentence: a full stop, unless it already ends in one or a closing quote (engine.sentence's twin). */
+export const sentence = line => { const s = String(line || "").trimEnd(); return /[.”?!]$/.test(s) ? s : `${s}.`; };
+
+/* The groups as a list under answer 3: the trade, how many, the items by reference and a few words. An architect
+   reading sees the architect's group as theirs. `enquiry`: how many items City staff answer, for the sheet's button. */
+export function hireHtml(groups, refOf = () => "", { role = "", enquiry = 0 } = {}) {
+  if (!groups || !groups.length) return "";
+  const who = g => g.kind === "hire" && g.who === ARCHITECT && role === "architect" ? "You, the architect" : cap(g.who);
+  return `<div class="hire" role="group" aria-labelledby="hire-h">
+    <h3 class="hire-h" id="hire-h">By who must be hired</h3>
+    <dl class="hire-list">${groups.map(g => `<div class="hire-g" data-kind="${h(g.kind)}"><dt>${h(who(g))} <span class="cont">· ${g.items.length}</span></dt>
+      <dd>${g.items.map(i => `<span class="hire-i" title="${h(i.title)}">${refOf(i.rule_id) ? `<b class="ref">${h(refOf(i.rule_id))}</b> ` : ""}${h(fewWords(i.title))}</span>`).join("")}</dd></div>`).join("")}
+    </dl>
+    ${enquiry ? `<p class="hire-enq"><button type="button" class="btn btn-small" data-enquiry>Enquiry sheet for the City</button> <span class="cont">${enquiry === 1 ? "One item asks" : `${enquiry} items ask`} City staff: the sheet lists ${enquiry === 1 ? "it" : "them"} with what the memo reads meanwhile, and room for staff's answers.</span></p>` : ""}
+  </div>`;
+}
+
 /* The diagram. items: the open items ({rule_id, title, status, action}); refOf: a rule's A1 reference. */
 export function lanesHtml(items, refOf = () => "") {
   if (!items || !items.length) return "";

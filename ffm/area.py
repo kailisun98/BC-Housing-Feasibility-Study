@@ -14,7 +14,9 @@ Declared placeholders and simplifications, each printed with the result:
   - a lot's frontage is taken as the shorter side of its equivalent rectangle (no street is read for each lot);
   - density is over the lots' own area: streets and lanes are left out;
   - what stands today is the 2009 footprints, a floor roughly every 3 m of their height;
-  - a lot whose district the rules do not hold (and every CD-1) is counted as not assessed, never as zero.
+  - a lot whose district the rules do not hold (and every CD-1) is counted as not assessed, never as zero;
+  - a lot's transit-oriented tier is its distance to the City's point for the nearest SkyTrain station (5 Dec 2026), a
+    suggestion to confirm on the City's map, and its column is the Province's minimum for the tier, not a rezoning.
 The envelope drawn for a lot is schematic: its outline shrunk about its centre to the plate's area, at the height
 the schedule allows. Pure standard library; `fetch` needs the network, `read` does not.
 """
@@ -25,7 +27,7 @@ import math
 from datetime import date
 from typing import Any
 
-from .lookup import civic_address, parcel_metrics, project, ring_area
+from .lookup import TOA_BAND_WORDS, civic_address, parcel_metrics, project, ring_area
 from .rules_loader import Rule, load_rules
 
 PERSONS_PER_HOME = 2.1
@@ -33,6 +35,94 @@ PERSONS_NOTE = ("2.1 people a home: the City of Vancouver's average household si
                 "new homes of a different size mix will differ")
 MAX_LOTS = 320
 STOREY_M = 3.0
+# the Province's transit-oriented minimums (5 Dec 2026, the wish list's piece 4, Kai: "TOA tiers and station rings, TOA
+# minimums as their own column"): each lot's tier from its distance to the nearest SkyTrain station (lookup's bands)
+TOA_RULE = "bc.toa.minimum_density"
+STATIONS_NEAR_M = 1200        # the stations named with an area: their 800 m ring can reach lots this far from its centre
+
+
+_STATIONS: list[dict] = []
+
+
+def stations_fetch() -> list[dict]:
+    """The City's SkyTrain stations (22 records on 25 Nov 2026), fetched once a session: an area's lots are each given
+    the tier their distance to the nearest falls in (needs the network)."""
+    from .lookup import COV_RECORDS, STATIONS_DATASET, _get
+    if not _STATIONS:
+        _STATIONS.extend(_get(COV_RECORDS.format(dataset=STATIONS_DATASET), {"limit": 100}).get("results") or [])
+    return list(_STATIONS)
+
+
+def stations_near(stations: list[dict], lat: float, lon: float, reach_m: float = STATIONS_NEAR_M) -> list[dict[str, Any]]:
+    """The stations within `reach_m` of a point, nearest first: {station, lat, lon, distance_m}, for the rings on a map. Pure."""
+    from .lookup import _metres
+    out = []
+    for s in stations or []:
+        pt = s.get("geo_point_2d") or {}
+        if pt.get("lat") is None or pt.get("lon") is None:
+            continue
+        d = _metres(lat, lon, float(pt["lat"]), float(pt["lon"]))
+        if d <= reach_m:
+            out.append({"station": str(s.get("station") or "a station").strip(), "lat": float(pt["lat"]), "lon": float(pt["lon"]), "distance_m": round(d)})
+    return sorted(out, key=lambda x: x["distance_m"])
+
+
+def toa_of(stations: list[dict], poly_lonlat: list, centre_latlon: tuple[float, float], half_m: float) -> dict[str, Any] | None:
+    """The lot's transit-oriented tier, as `lookup.toa_from_stations` reads it from the distance between the lot's
+    nearest edge and the City's point for the station: {tier, station, distance_m}, or None where no station is within
+    800 m. Only the stations whose 800 m could reach the lot (its centre's distance less its half-span) are measured.
+    A suggestion to confirm on the City's map, which measures from the station as the Province draws it. Pure."""
+    from .lookup import TOA_SKYTRAIN_BANDS, _metres, toa_from_stations
+    far = TOA_SKYTRAIN_BANDS[-1][0] + half_m
+    near = [s for s in stations or [] if (s.get("geo_point_2d") or {}).get("lat") is not None
+            and _metres(centre_latlon[0], centre_latlon[1], float(s["geo_point_2d"]["lat"]), float(s["geo_point_2d"]["lon"])) <= far]
+    t = toa_from_stations(near, poly_lonlat, centre_latlon) if near else None
+    return t if t and t.get("tier") else None
+
+
+def _homes_for(gfa: float, district: str | None, on: date, rules: list[Rule]) -> int:
+    """The homes a floor area holds at the tool's starting mix and its smallest home sizes plus a tenth, as one lot's
+    reading counts them; no plan is laid out."""
+    from . import suggest
+    p_areas = suggest._params(rules, on, "bch.design_guidelines.unit_areas", district or "*")
+    if not p_areas or not gfa:
+        return 0
+    counts, _ = suggest.unit_mix(gfa * suggest.ASSUMPTIONS["net_efficiency"][0], p_areas["min_net_area_m2"], None,
+                                 suggest.ASSUMPTIONS["design_allowance"][0], dict(suggest.ASSUMPTIONS["mix_shares"][0]))
+    return sum(counts.values())
+
+
+def _toa_yield(site: dict, tier: str, zoned: dict | None, p: dict, on: date, rules: list[Rule]) -> dict[str, Any] | None:
+    """A lot as it stands, read at the Province's minimum for its transit-oriented tier (bc.toa.minimum_density): the
+    tier's FSR on the lot's area, in as few storeys as the plate its own schedule's yards leave will take, and never more
+    than the tier's storeys. The minimum is a floor the City may not refuse, not a cap, and it asks that the zoning
+    permit housing: a lot the rules cannot assess as zoned is not assessed here either, and where the zoning in force
+    already allows more than the minimum the lot keeps that reading. None where the rules hold no figures for the tier."""
+    from . import suggest
+    if not (zoned and zoned.get("assessed")):
+        return None
+    storeys_max = (p.get("tiers_storeys") or {}).get(tier)
+    fsr_min = (p.get("tiers_fsr") or {}).get(tier)
+    if not storeys_max:
+        return None
+    area = float(site["site_area_m2"])
+    f2f = suggest.ASSUMPTIONS["floor_to_floor_m"][0]
+    plate = zoned.get("plate_m2")
+    if fsr_min:
+        gfa = math.floor(float(fsr_min) * area)
+        storeys = min(int(storeys_max), max(1, math.ceil(gfa / plate))) if plate else int(storeys_max)
+        how = f"the tier's floor space ratio of {float(fsr_min):g}, in {storeys} storeys" + (f" of the plate the yards leave (at most {int(storeys_max)})" if plate else "")
+    elif plate:
+        # a date before the tiers' densities were entered (the 2024 version gives heights only): the plate times the storeys
+        storeys, gfa = int(storeys_max), round(plate * int(storeys_max))
+        how = f"the tier's {storeys} storeys on the plate the yards leave (the rules as of that date give the tier no density)"
+    else:
+        return None
+    if (zoned.get("gfa_m2") or 0) >= gfa:
+        return dict(zoned, toa_tier=tier, toa_kept_zoned=True)
+    return {"assessed": True, "toa": True, "toa_tier": tier, "from": f"the Province's tier {tier} minimum: {how}", "storeys": storeys,
+            "height_m": round(storeys * f2f, 1), "gfa_m2": gfa, "fsr": round(gfa / area, 2), "homes": _homes_for(gfa, site.get("zoning_district"), on, rules),
+            "plate_m2": round(gfa / storeys, 1), "rule_ids": [TOA_RULE]}
 
 
 def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
@@ -62,7 +152,13 @@ def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
             fc = outer.submit(within, CONTOUR_DATASET, r + 40, 1)
             # the street trees (1 Dec 2026, Kai: "add street trees as well"): the City's public-trees inventory
             ft = outer.submit(within, CITY_CONTEXT["trees"], r + 20, 5)
+            # the SkyTrain stations, for each lot's transit-oriented tier (5 Dec 2026): without them the tiers go unread, and say so
+            fst = outer.submit(stations_fetch)
             parcels, zoning, buildings = fp.result(), fz.result(), fb.result()
+            try:
+                stations = fst.result()
+            except (OSError, ValueError):
+                stations = None
             try:
                 streets = streets_from(fs.result())
             except (OSError, ValueError):
@@ -76,7 +172,7 @@ def fetch(lat: float, lon: float, radius_m: float = 100.0) -> dict[str, Any]:
             except (OSError, ValueError):
                 trees = []
         return {"center": {"lat": lat, "lon": lon}, "radius_m": r, "parcels": parcels, "zoning": zoning, "buildings": buildings,
-                "streets": streets, "contours": contours, "trees": trees, "capped": len(parcels) >= 300}
+                "streets": streets, "contours": contours, "trees": trees, "stations": stations, "capped": len(parcels) >= 300}
 
 
 TREE_CROWN_SHARE = 0.6        # a crown about six tenths of the tree's height across, as lookup.city_elements draws it
@@ -228,12 +324,7 @@ def _own_envelope(site: dict, own: dict, limit: dict | None, on: date, rules: li
     storeys = max(1, int(height // f2f))
     plate = site["site_area_m2"] * cover
     gfa = round(plate * storeys)
-    homes = 0
-    p_areas = suggest._params(rules, on, "bch.design_guidelines.unit_areas", site.get("zoning_district") or "*")
-    if p_areas:
-        counts, _ = suggest.unit_mix(gfa * suggest.ASSUMPTIONS["net_efficiency"][0], p_areas["min_net_area_m2"], None,
-                                     suggest.ASSUMPTIONS["design_allowance"][0], dict(suggest.ASSUMPTIONS["mix_shares"][0]))
-        homes = sum(counts.values())
+    homes = _homes_for(gfa, site.get("zoning_district"), on, rules)
     fsr = round(gfa / site["site_area_m2"], 2)
     over = {}
     if limit and limit.get("assessed"):
@@ -391,7 +482,13 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         hgt = t.get("height_m") or TREE_HEIGHT_UNKNOWN_M
         trees.append({"x": round(x, 2), "y": round(y, 2), "point": t["point"], "height_m": round(hgt, 1), "height_given": bool(t.get("height_m")),
                       "crown_m": round(hgt * TREE_CROWN_SHARE, 1), "diameter_cm": t.get("diameter_cm"), "name": t.get("name"), "ground_m": ground_at(x, y)})
-    chosen =None if selected is None else {str(s) for s in selected}
+    chosen = None if selected is None else {str(s) for s in selected}
+    # the transit-oriented tiers: read where the stations came with the area (a failed fetch leaves them unread, and the
+    # assumptions say so), at the Province's minimums in force on the date
+    from . import suggest
+    stations = data.get("stations") if isinstance(data.get("stations"), list) else None
+    p_toa = suggest._params(rules, on, TOA_RULE, "*") if stations else None
+    toa_read = bool(stations and p_toa)
     cache: dict = {}
     lots: list[dict] = []
     for i, p in enumerate(parcels):
@@ -427,7 +524,19 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         # the planner's own height and footprint, where given, stand in for the schedule's on the lots chosen
         own_y = _own_envelope(site, own, test or zoned, on, rules) if (own and is_sel) else None
         scen = own_y or (test if test else z)
+        # the lot's transit-oriented tier and the Province's minimum for it, beside the zoning in force: a column of its
+        # own (Kai, 5 Dec 2026), never folded into the tested one
+        toa = None
+        if toa_read:
+            half = max(math.hypot(x - sum(q[0] for q in ring_m) / len(ring_m), y - sum(q[1] for q in ring_m) / len(ring_m)) for x, y in ring_m)
+            t = toa_of(stations, poly, (cen[1], cen[0]), half)
+            if t:
+                toa = {**t, "where": (p_toa.get("tiers_where") or {}).get(t["tier"]) or f"{TOA_BAND_WORDS.get(t['tier'], '')} of a SkyTrain station".strip(),
+                       "storeys": (p_toa.get("tiers_storeys") or {}).get(t["tier"]),
+                       "fsr": (p_toa.get("tiers_fsr") or {}).get(t["tier"])}
+        toa_y = _toa_yield(site, toa["tier"], zoned, p_toa, on, rules) if toa else None
         lot = {"id": lot_id, "index": i, "address": civic_address(p.get("civic_number"), p.get("streetname")) or None, "district": district,
+               "toa": toa, "toa_min": toa_y or z,
                "cd1": cd1, "area_m2": m["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m, "selected": bool((tested or own_y) and is_sel),
                "ground_m": ground_at(sum(q[0] for q in ring_m) / len(ring_m), sum(q[1] for q in ring_m) / len(ring_m)),
                # the same outline as the City gives it, for a map: [lon, lat]
@@ -456,6 +565,13 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         d["assessed"] += 1 if x["as_zoned"]["assessed"] else 0
         d["homes"] += x["as_zoned"]["homes"] if x["as_zoned"]["assessed"] else 0
     scenario_on = bool(tested or any(x.get("own") for x in lots))
+    in_toa = [x for x in lots if x.get("toa")]
+    toa_totals = _totals(lots, "toa_min") if in_toa else None
+    if toa_totals:
+        # what the tier minimums add to the zoning in force, as the tested column's change is said
+        toa_totals["change"] = {k: (round(toa_totals[k] - as_zoned[k], 2 if k == "fsr" else 1 if k == "homes_per_ha" else 0)
+                                    if isinstance(toa_totals.get(k), (int, float)) and isinstance(as_zoned.get(k), (int, float)) else None)
+                                for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha")}
     change = None
     if scenario_on:
         change = {k: (scenario[k] - as_zoned[k]) if isinstance(scenario.get(k), (int, float)) and isinstance(as_zoned.get(k), (int, float)) else None
@@ -465,14 +581,20 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
                 change[k] = round(change[k], 2 if k == "fsr" else 1)
     from .rules_loader import stamp
     return {
-        "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"],
+        "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"], "persons_per_home": PERSONS_PER_HOME,
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({"height_m": own.get("height_m"), "coverage": own.get("coverage")} if own else None), "tenure": tenure, "lots": lots,
         "assemblies": groups,
         "selected": sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
+                   "toa": toa_totals,
                    "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today),
                                 "fsr_rough": round(floor_today / area_all, 2) if area_all else None}},
+        # the transit-oriented reading: whether it was read, how many lots fall in a tier and in which, and the stations
+        # near enough for their rings to touch the area (the map draws them)
+        "toa": {"read": toa_read, "rule_id": TOA_RULE, "lots": len(in_toa),
+                "tiers": sorted({x["toa"]["tier"] for x in in_toa}),
+                "stations": stations_near(stations or [], lat0, lon0, (data.get("radius_m") or 250) + STATIONS_NEAR_M - 200) if stations else []},
         "by_district": sorted(by_district.values(), key=lambda d: -d["area_m2"]),
         "streets": streets, "contours": contours, "trees": trees,
         "ground": {"lowest_m": low if contours else None, "highest_m": max((c["elevation_m"] for c in contours), default=None), "contours": len(contours)},
@@ -484,8 +606,12 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             "Density is over the lots' own area: streets and lanes are left out.",
             "What stands today is the City's 2009 building footprints, a floor roughly every 3 m of their height.",
             "A lot whose district the rules do not hold, and every CD-1, is counted as not assessed, never as zero.",
-            # 5 Dec 2026, the planner's walk-through: lots by a station were read on their schedule alone with nothing said
-            "The Province's transit-oriented area minimums, around SkyTrain stations and bus exchanges, are not read here: a lot inside one may be allowed more height and density than its district schedule shows. The City's map says which lots are in one.",
+            # 5 Dec 2026, the planner's walk-through: lots by a station were read on their schedule alone with nothing said;
+            # the same day (the wish list's piece 4) each lot's tier is read from the SkyTrain stations, and said how
+            *(["A lot's transit-oriented tier is the distance from its nearest edge to the City's point for the nearest SkyTrain station: within 200 m tier 1, 200 to 400 m tier 2, 400 to 800 m tier 3 (bc.toa.minimum_density). It is a suggestion to confirm on the City's TOA map, which measures from the station as the Province draws it. Bus exchanges (tiers 4 and 5) are not in the City's station data and are not read.",
+               "The transit-oriented column gives each lot, as it stands, the Province's minimum for its tier, a floor the City may not refuse: the tier's floor space ratio on the lot's area, in as few storeys as the plate its own schedule's yards leave will take, never more than the tier's storeys. A lot outside every tier, or whose zoning in force already allows more, keeps its reading as zoned. The City's Transit-Oriented Areas Rezoning Policy decides the building's form and the site it needs; it is not read here, and a minimum is not a rezoning anyone has supported."]
+              if toa_read else
+              ["The Province's transit-oriented area minimums, around SkyTrain stations and bus exchanges, are not read here: the City's station data did not come with this area. A lot inside one may be allowed more height and density than its district schedule shows; the City's map says which lots are in one."]),
             "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
             "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
             "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",

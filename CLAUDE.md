@@ -1434,8 +1434,8 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   different districts give `zoning_district` None. The engine adds `coverage.assembly` and, with no tested district,
   `coverage.assembly_districts`. `python -m ffm assemble a.json b.json [--test-district RM-4] --out …`;
   `POST /api/assemble`; `engine.assemble`; on the page "Add an adjoining lot" on the site card (`guideAdjoin`).
-  Checked on the City's parcels: 3536 and 3530 W 13th Ave merge to 747.8 m² (373.9 + 373.9), and 3535 W 14th Ave is
-  refused, 6.1 m away across the lane.
+  Checked on the City's parcels: two adjoining private R1-1 lots (addresses kept out of the repository) merge to
+  747.8 m² (373.9 + 373.9), and the lot behind them is refused, 6.1 m away across the lane.
 - **District guidelines (WP4, the table).** `package.guidelines(ledger)`: one row per figure the schedule sets (use,
   FSR, height, each yard) with the limit, the option's figure, the status, the clause and the document. Sent with every
   run (`run.guidelines`; `pages.py` writes `guidelines.json` beside each published run) and drawn at the head of the
@@ -1507,7 +1507,7 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
     is hidden; the ledger still holds them.
   - A kept house on the plan: with `keep_existing_buildings` true, `massing.build` records `lot.existing` (the
     footprints the lookup found, turned with the lot) and FIG 01 draws them in a fine dash. Drawn, not subtracted.
-  - Walked in the browser on 3536 W 13th Ave (R1-1, 373.9 m²): address, "keep the house and divide it", 4 homes on 3
+  - Walked in the browser on a private R1-1 lot (373.9 m², address kept out of the repository): address, "keep the house and divide it", 4 homes on 3
     storeys at FSR 1.00, the run, the plain front with six open items. Not built: laneway house rules (they wait on
     the R1-1 sections Kai saves), any reading of the building by-law for a conversion, a cost range for an owner.
 - **The companion site one level up (30 Nov; built by a subagent on Opus, checked here).** `home.html` is "Who are
@@ -1533,7 +1533,7 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   cohousing role; while the option on the stage is still a suggestion the choices live in `guide.coh` and
   `applyCohousing` lays them over it (`stageOptionNow`, `useSuggestionNow`); the memo's Answers tab ends with the
   group's card. The role is `built: true`, sets `option.cohousing` at Run, and is asked the intent question; the site's
-  door and flow say "Works today". Walked in the browser on 3536 and 3530 W 13th Ave assembled (747.8 m², R1-1): the
+  door and flow say "Works today". Walked in the browser on two adjoining private R1-1 lots assembled (747.8 m²): the
   usual spaces (86 m²), the family mix, 7 households at about 107 m² a household. Not built: reuse of an existing
   building as its own reading, a split of the shared cost by home size, the land's legal form, operating costs.
 - **The city planner's area (1 Dec, WP8).** `ffm/area.py`: `fetch(lat, lon, radius_m)` (the City's parcels, zoning
@@ -1548,7 +1548,7 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   `staticAreaFetch` and `engine.areaRead` on the web. The page (`ffm/ui/planner.js`): the planner role (`built: true`,
   mode reader, `planner: true`) takes the memo pane with an address and radius, a district to test, a tenure, the plan
   (lots by district, footprints, envelopes, homes on each lot; a lot pressed joins the lots the test is put on), the
-  same in a simple axonometric, the totals table and every lot in a fold. Checked on 3536 W 13th Ave at 90 m: 58 R1-1
+  same in a simple axonometric, the totals table and every lot in a fold. Checked on a private R1-1 lot at 90 m: 58 R1-1
   lots, 268 homes as zoned, 424 with RM-4 on all (+156 homes, +327 people), +3 with RM-4 on one lot. The drawings
   were checked by their coordinates, not by eye (the browser pane was hidden). Not built: a city-wide map, saving and
   comparing scenarios, a report to download, streets in the density, indicators beyond these.
@@ -1900,6 +1900,15 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   or an architect who names a program; an operator opening a memo sent to them); homeowner and cohousing seek none, as
   before. Nothing was taken out of the engine, the rules or the committed runs. BCHFT's site pages (home, how, who,
   case) are the old ones and still describe the tool as it was; its who page lists user-session dates from then.
+- **Three funder wishes** (5 Dec 2026, BCHFT only; built by a separate session, commit `64d934d`, which touches only
+  `bchft/`; `bchft/README.md`, "Three funder wishes", is the record): the funder's answer and the board's decision
+  recorded against a revision from a fixed vocabulary (`decisions.json` beside the run, `POST
+  /api/runs/<site>/<folder>/decision`, printed in the title block, both PDFs and the comparison); a pre-development
+  budget (`ffm/predev.py`, `rules/f_predev.json` with its own `items` key, not run as rules, so no fingerprint moves),
+  from declared placeholders or every figure typed, against a typed loan ceiling; a confidential-address mode
+  (`site.confidential`: no address, map, street names or context in any issued output; the district and lot size stand
+  in). BCHFT has 529 tests. Open for Kai: the pre-development placeholders are dollar figures with no source (surveyor
+  $8,000, geotechnical $15,000, …), tagged PLACEHOLDER and dated 2020-01-01.
 
 ## Four role walk-throughs and the nine small fixes (5 Dec 2026)
 
@@ -1927,6 +1936,305 @@ all done in First Read only (BCHFT untouched). What a later session must know:
 - `tests/test_walkthrough_fixes.py` (12 tests). The full suite: 638 of 639 pass; the one failure is
   `test_options_by_site` on `options/636-keefer-st-option2.json`, an untracked option saved on 1 Dec that names no saved
   site, not part of this work.
+
+## The wish list, piece 1: the role pass (5 Dec 2026)
+
+Kai ranked the 5 Dec walk-throughs' wishes with pieces 3 to 6 of the 24 Nov wish list (`02 A2\00 Research\First Read -
+wish list and plan.docx`) into seven pieces for the 10 Dec review: 1 the role pass, 2 keep the house, 3 the architect's
+limits first, 4 the planner (TOA tiers, a printable sheet, a link to a kept scenario), 5 neighbours on the map, 6 the City
+hand-off, 7 the building model. Money over time was not chosen. BCHFT's funder wishes went to a separate session, in
+`bchft/` only. Piece 1, built and walked in the browser as homeowner, developer (sale and rental) and cohousing:
+- **Each role's money** (Kai: developer "both, chosen by tenure"; homeowner "building cost only"; cohousing a cost per
+  household). `option.money_view` ∈ `proforma.MONEY_VIEWS` (rental, sale, cost, household), set at each run by
+  `runs.js` from `roles.js` `moneyViewFor(role, option)`: a role's `money` ("cost", "household", or "tenure": a rental
+  tenure reads "rental", "other" reads "sale", and public funding sought reads the funding memo as before). With no
+  view every output is as before. `proforma.build`: a view counts no grant (`no_grants`, also `public_funding` false);
+  cost and household leave the land out unless entered; `_priced` gives cost/household ("estimate", $ a household over
+  the households entered, the same figure as `cohousing.read`) and sale (saleable m² from the layout's homes × the
+  `finance.sale_price_per_m2_cad` the person types, no default; "margin" or "loss", unsure with no price, `SALE_PRICE`
+  next step). Rental: every home at the CMHC market rent, `RENTAL_GAP` next step. `MONEY_QUESTION` per view heads
+  answer 4 (twins in `memo/answers.js`: `MONEY_QUESTION`, `moneyQuestion`, `MONEY_WORD`, `moneyNext`).
+  `memo.view_amount` / `front.js` `viewAmount` are the front sheet's amount; "Which program" reads "None: no public
+  funding is sought" and the funders' verdict "Not sought". `memo/stack.js` `stackable`: the capital stack only for the
+  funding and rental reads. The plain (homeowner) memo shows answer 4 when the run has a view, and `plainSentences`
+  says the rough cost.
+- **No non-profit default.** `roles.js` gives developer, homeowner and cohousing a `reading` {tenure "other",
+  proponent private, public_funding false} and a `route` (the role's own rail lines). The suggester, on a lot read for
+  owned homes or a market rental, writes a private proponent, no non-profit owner at completion (it had opened RT-3's
+  s.3.1.1.2, FSR 1.00 for a non-profit's multiple dwelling, to a homeowner), none of the City's social-housing terms, no
+  benchmark (the social housing rezoning policy's, in the candidates and in funder-ready's envelope), and names
+  funder-ready "Fullest" (`suggest.UNFUNDED_FULLEST`, twin in route-stage.js). A lot with no reading is social housing by
+  a non-profit as before, so committed runs are unchanged. `memo.OWN_TENURE_WORDS` / front.js: "homes to own or to sell",
+  "secured market rental" on the front sheet.
+- **The route.** The developer is asked "Will you seek public funding?" at 02 (in the For row); `fundingSought()` and
+  `askedHere(k)` keep the funders' questions (`ask.funders` in fields.js) off the route when none is sought, and the
+  run card's not-sure count (`schedule.js` `countUnsure(..., noFunding, asked)`) counts only the route's own questions.
+  Changing "rented, or owned?" at 01 after an option exists changes the option's tenure too (these roles are not asked
+  it at 02). Card 03 shows the money inputs per view (a sale price; equity; the homeowner's rate). The "All N figures"
+  fold names only the groups it holds (`figuresHold`). `TENURES`' "other" reads "Owned, to live in or to sell".
+  `modes.js` `syncTitle`: a link naming a role and a layout titles the tab for the role.
+- `tests/test_role_pass.py` (15 tests). 654 tests; the one failure is still the untracked 636 Keefer option.
+- Not done in piece 1: the saleable area uses BC Housing's minimum home sizes, so a sale on a small lot reads a low
+  saleable share (164 of 340 m² on a 609 Heatley walk-up); the "assumptions the money counts with" fold still lists the
+  mortgage for a sale or cost read; "Needs more sources" is still the word for a market rental's gap.
+
+## The wish list, piece 2: keep the house (5 Dec 2026)
+
+Kai: "a kept building leaves the plate and its floor counts toward the FSR, with an open item for the City. A cohousing
+group can name it the common house." Built and walked in the browser as a cohousing planner on 609 Heatley Ave:
+- **The kept floor.** `checks.kept_floor(site)` (None unless `keep_existing_buildings` is true): the person's
+  `site.kept_floor_area_m2` first, else each `osm.buildings_on_site_omitted` footprint × its storeys (levels, else
+  height / `KEPT_STOREY_M` 3 m, a placeholder); `kept_floor_m2` is 0 when nothing is known. `checks.fsr` and
+  `district_outright_fsr` count it ("160 m² new and 180 m² kept, 340 m² over 566.7 m²"); each mass's `fsr` and label
+  count it, and the outright mass gets the FSR's floor less the kept floor (`kept_floor_m2` on it; the section caption
+  says "with the 180 m² kept").
+- **The plate stands clear.** `massing.KEPT_GAP_M` 3 m, a placeholder until the City says the separation (said in
+  `engine.KEPT_GAP_WORDS`). `massing.kept_on_lot` / `kept_clear` give the kept outlines in the lot frame and their
+  bounding boxes grown by the gap; `boundary.largest_rect` / `_rect_in` / `_grow` take a list of excludes. With a kept
+  building the box is the largest rectangle clear of them (never turned, no wing), in both the polygon and the rectangle
+  branch; `envelope.clear_of_kept_m` and `layout.totals.clear_of_kept_m` mark it. No room is one warning ("no new
+  building is drawn. Check the kept outline…"); the City's footprints on file can take in more than the house (609
+  Heatley has 587 m² of footprint on a 567 m² lot), so the plan caption, the section and the memo's "floor area drawn"
+  item say "clear of the building kept" (`memo.layout_open_items` / `answers.js` twins).
+- **The suggester.** `suggest._plate` uses the same exclusion; `envelope_for` and `_envelope` record `fsr_floor_m2`, and
+  `suggest()` gives the new building what the FSR leaves after the kept floor (the note says "less the 192 m² of the
+  building kept on the lot… (a reading for the City to confirm)"). The lot summary's `plate.clear_of_kept_m` makes the
+  02 lines say "The building kept, with 3 m round it, leaves no plate inside the yards".
+- **The City's open item** `coverage.kept_building` (replacing "drawn, not subtracted"): conditional when the floor is
+  known (the architect measures; the City confirms how the floor counts and the separation), uncertain with "Manager:
+  enter the kept building's floor area" when not. Contact: the Development and Building Services Centre, an enquiry
+  officer. A permit issued settles it (`PERMIT_SETTLES`).
+- **The questions at 01** (fields.js): "How much floor does the building that stays have?" (`kept_floor_area_m2`, a
+  number; asked once the house stays) and, for a cohousing group, "What will the house that stays be?" (`kept_as`:
+  "common_house"). A number question at the route is now a number box kept as a number (`ANSWERS` kind "number",
+  `askControl`, `takeAnswer`); `podium_storeys` at 02 is the other one.
+- **The common house.** The group's shared spaces go in `option.common_house.shared` in place of
+  `layout.extra_programs`, so the plans do not place them and they take none of the new floor or cost. `cohousing.js`
+  `placeShared` moves the list with the answer at 01 (route-stage calls it for `kept_as`, `keep_existing_buildings`,
+  `intent`); `applyCohousing` writes to the right place. `cohousing.common_house(site, option)` {floor_m2, holds_m2,
+  fits, words}; `cohousing.guide(site, option, on)` is what stop 02 shows, returned by both `server.py` and the static
+  page's `engine.js` twin (the mixes' net area takes off only the spaces in the new building); `cohousing.read` marks
+  each space `in` "common_house" or "new", `shared_share` and `shared_cad` count the new ones, and "not counted" adds
+  renovating the house. The plan names the largest kept outline "Common house", any other "Kept building".
+- `tests/test_keep_house.py` (33 tests); `test_suggest` now expects `fsr_floor_m2`. 687 tests; the one failure is still
+  the untracked 636 Keefer option.
+- Not done in piece 2: the kept outline can't be redrawn in the tool (only its floor entered), so a lot whose footprints
+  on file run over the neighbour's leaves no plate; the section does not draw the kept building; renovating it is not
+  costed; stop 02's own section (`figures/envelope.js`) still says "no plate fits on the lot as fronted".
+
+## The wish list, piece 3: the architect's limits first (5 Dec 2026)
+
+Kai: "plan, section and limits table by tenure as soon as a site is used, plus 'fill the envelope'" (the 5 Dec
+architect's walk-through: the limits came only after a program, and a run with no figures dropped FSR and height from
+its table). Built and walked in the browser as an architect on 609 Heatley Ave (RT-3):
+- **`ffm/limits.py`** (new, in `pages.ENGINE_FILES`). `sheet(site, on, rules, lot)`: one row per figure the district's
+  schedule sets (Use, FSR, floor area, non-dwelling floor at the street, height, homes, site frontage, the yards, the
+  plate the yards leave), each with a cell per tenure (social housing, secured market rental, owned) read by the run's
+  own `checks.fsr_limit` / `height_limit` / `yard_minimums` / `exterior_side_yard`, or one cell where the tenures read
+  alike (RM-1 and CD-1 (819) are one column). Each row cites its clause (each yard its own: C-2A front s.3.1.2.2, side
+  s.3.1.2.3, rear s.3.1.2.4) and the pages from `read_from`. The Director's discretion is said beside a figure ("up to
+  0.75 at the Director of Planning's discretion (s.3.1.1.1), never assumed") and never taken. A rental figure that
+  asks for non-dwelling floor gives the higher FSR with the floor it asks (C-2A: 3.50 with 83 m², 2.50 without). Floor
+  areas are floored, never rounded past the limit (588 m², not 589); a kept building's floor comes off them.
+- **The fill** (`fill_for`): whole storeys of 3.3 m (`F2F_M`, the suggester's placeholder) under the height, the
+  schedule's storey count where it sets one, each the plate the yards leave, cut to the FSR's floor area where that is
+  less. What the FSR leaves over whole storeys: under 5% of a plate is left unbuilt and said (`SPARE_MAX`); under 25%
+  (`PART_FLOOR_MIN`) the floor area is spread over one more storey of a smaller plate (RT-3: 340 m² over 3 storeys of
+  113 m², not 2 and a 16 m² stair head); from 25% up a part top floor. `fill_option` turns it into option figures
+  (storeys, height, floor area, floor to floor, tenure, the non-dwelling floor, the yards the plate was read with).
+  Tested: the run passes the fill's FSR and height on C-2A and RM-1 for every tenure.
+- **The figures before a run** (`massing_for`): `massing.build` on the fill with an empty ledger; the proposed mass is
+  the fill ("Filled: 5 storeys, 823 m²"), no outright mass (the fill is the most the outright limits allow; the old
+  spread-thin outright mass would only confuse), `outright_height_limit_m` set, `filled.tenures` the tenures that share
+  the drawing. `suggest.read_site` returns all of it as `limits` (`limits.read`), so `/api/read-site` and the static
+  page's twin both carry it; about 0.05 to 0.2 s.
+- **The page** (`ffm/ui/limits.js`): after "Use this site: open its schedules" the architect's memo pane (`memo.js`
+  `renderQuiet`, architect with a site and no run) shows the title block with the district and lot, the limits card
+  (the table with the chosen tenure's column marked, the clauses in full in a fold), the fill for a tenure with a
+  tenure switch and "Fill the envelope: put these in the option" (`fillEnvelope`: writes the figures, keeps the homes,
+  the money and the answers; says so in the status line), then FIG 01 and FIG 02 drawn by the memo's own `figPlan` /
+  `figSection` (the section's tag reads "filled" when `m.filled`), then the site's reading (layers A to C) in a fold.
+  The four placeholder answers are gone for the architect. The read starts as the pane opens, again 700 ms after a site
+  change (`files.js onSiteChange` sets `guide.readStale`), and a failed read is said and not retried for the same site
+  (`guide.readFailedFor`). `guide.js` no longer draws the findings-only page for the architect.
+- `tests/test_limits.py` (21 tests). 708 tests; the one failure is still the untracked 636 Keefer option.
+- Not done in piece 3: the post-run guidelines table still drops FSR and height when the option has no figures (the
+  limits card covers the need before a run); the sheet does not print as its own one-page checklist; on a phone the
+  table scrolls sideways in its box rather than stacking; other roles (developer, homeowner) do not get the card (it is
+  the architect's pane; their stop 02 aside still has "What the lot takes"); a step-back is not drawn (the fill's mass
+  spreads its floor area evenly over its storeys).
+
+## The wish list, piece 4: the planner's transit tiers, print and link (5 Dec 2026)
+
+Kai: "TOA tiers and station rings, TOA minimums as their own column, a one-page printable sheet, a link that reopens a
+kept scenario" (the 5 Dec planner's walk-through, F2, F3 and its "shareable link"). Built and walked in the browser at
+29th Avenue Station (two R1-1 lots on Atlin St, tier 1):
+- **The tiers** (`ffm/area.py`): `fetch` also fetches the City's SkyTrain stations (`stations_fetch`, once a session;
+  a failure leaves `stations: None`). `read` gives each lot `toa` {tier, station, distance_m, where, storeys, fsr} by
+  `toa_of` (lookup's `toa_from_stations` on the stations whose 800 m could reach the lot) and `toa_min`, the lot at the
+  Province's minimum for its tier (`_toa_yield`: the tier's FSR on the lot's area, floored; in as few storeys as the
+  plate its own schedule's yards leave will take, never more than the tier's; homes by `_homes_for`, now shared with
+  `_own_envelope`). The minimum is a floor, not a cap: a lot whose zoning already allows more keeps that reading
+  (`toa_kept_zoned`), a lot not assessed as zoned is not assessed here (whether housing is permitted is not known), a
+  lot in no tier keeps `as_zoned`. `totals.toa` (with its own `change` from as zoned) only where a lot is in a tier;
+  `R.toa` {read, rule_id, lots, tiers, stations near}; `persons_per_home`. The assumptions say how the tier is read (to
+  confirm on the City's TOA map; bus exchanges, tiers 4 and 5, not read; the TOA Rezoning Policy decides form and
+  site) and fall back to "not read here" when the stations did not come.
+- **Both twins**: `/api/area` and `/api/area/zoning` (server.py `do_zoning_around`) carry `stations`; the static
+  page's `staticAreaFetch` / `staticZoning` fetch them once (`staticStations`). The planner posts them back with the
+  chosen lots (`readSelection`, `V.stationRecords`).
+- **The map** (`planner.js paintMap`): 200, 400 and 800 m rings round each station within reach of the view (tier 1
+  solid, 2 dashed, 3 dotted, `--c-toa` violet set on `.planner`), "Tier n · r m" where each ring crosses north, the
+  station named; at the lots zoom and the districts zoom; a key in the caption. A lot's tooltip gives its tier.
+- **The column**: the sheet's table (`resultsTable`, shared with the print) is As zoned | TOA minimum | the test |
+  Change (the test's from as zoned, as the engine gives it); with lots in a tier and nothing tested yet it shows As
+  zoned | TOA minimum | Change at once. "People, at 2.1 a home" names the factor (F4, in part). `toaNote` says which
+  lots are in which tier by which station, the tier's figures, and that it is a floor, not a rezoning; or that no lot
+  is within 800 m; or that the tiers were not read. The lot list tags "TOA tier n"; "Lot by lot" gains the column.
+- **One printed page** (`printView`, also on Ctrl+P while the planner is open via `beforeprint`): a landscape page
+  appended to the body (`#pl-print`, the only thing printed while `body.pl-printing`): title, the axonometric framed on
+  the chosen lots (`printFrame`; or the planner's own zoom), its words drawn twice the frame's size for paper
+  (`PRINT_TEXT`), the table, the TOA note, the lots, three lines (rules date and "capacity, not a forecast"; the people
+  factor; the TOA reading), sources and the link. "Save as PDF" in the dialog makes the file. About 133 mm of the
+  196 mm a Letter landscape page leaves.
+- **The link** (`planner-scenarios.js scenarioLink` / `readLink`): `app.html?role=planner&at=lat,lon&lots=id~id&test=
+  &for=&own=h,cover&name=`: the choices, never a figure. "Link" on each kept scenario and "Copy a link" under the test
+  copy it (the clipboard where allowed; it always shows in a field in the sheet). `main.js` hands `?lots=` to
+  `plannerOpenLink`; the map opens at `at`, and the first read there chooses the named lots and reads the test again
+  (`loadView`), saying how many were not found within 200 m. The Markdown comparison carries each scenario's link
+  and its TOA line. The role note, home.html and who-block.html now say a link opens one (`test_walkthrough_fixes`
+  updated).
+- `tests/test_planner_toa.py` (15 tests). 723 tests; the one failure is still the untracked 636 Keefer option.
+- Not done in piece 4: bus exchanges (tiers 4 and 5) are not in the City's station data and are not read; the tier is
+  the distance to the City's station point, not the Province's own TOA boundaries; the axonometric does not draw a
+  TOA envelope (the column and the rings carry it); people are still exact counts, not rounded, and the 2.1 factor is
+  still uncited (F4's other half); the print shows the axonometric, never the plan map; a link names at most 60 lots
+  and finds only those within 200 m of its point.
+
+## The wish list, piece 5: the lots beside the site, pressed on its map (5 Dec 2026)
+
+Kai: "Neighbours on the map: press an adjoining lot to add it" (the architect's walk-through P2 and the cohousing
+walk-through both stalled on a neighbour's exact civic number). Built and walked in the browser as a developer at
+4395 Atlin St (a public demo lot by 29th Avenue Station; never the private walk-through lots): two presses made three
+lots, 1,101.3 m².
+- **The engine** (`ffm/assembly.py`): `neighbours(site, parcels, zoning=None)` keeps the parcel records that share at
+  least `MIN_SHARED_M` of lot line with the site's outline, by the same `merge_rings` test `assemble_sites` makes, so
+  every lot offered is one the merge takes. The site's own parcels are left out (its `parcel.site_id`, an assembly's
+  lots' ids, or a parcel whose centre lies inside the outline); a lot across a lane, at a corner or overlapping is
+  not one. Each is {site_id, address (its own civic number), civic_number, polygon_lonlat, shared_m, area_m2,
+  district, cd1 (at its centre, from the zoning records if given), centre}, the longest shared line first, at most
+  `NEIGHBOURS_MAX` 16. `neighbours_reach(site)` is the point and radius to ask the City for (the farthest corner,
+  plus 30 m). Pure.
+- **A lot by its parcel id** (`ffm/lookup.py`): `lookup(address, ..., site_id=)` finds the City's parcel of that id
+  (`SITE_ID_RE` refuses anything else before a request), takes its centre as the point and its own civic number as
+  the address, then reads as an address lookup does (district at the centre, stations, context). `display` carries
+  `ON_MAP` ("City of Vancouver property parcel"): `assemble` then says "Chosen on the map by First Read, as a lot
+  sharing a lot line with the site", treats it as Vancouver, and cites the parcel and zoning data, not the address
+  list or Nominatim.
+- **Both twins**: `GET /api/lookup?site_id=` and `POST /api/neighbours {site}` (server.py `do_lookup`, `do_neighbours`:
+  the parcels and the zoning round the site, three pages and one); the static page's `staticLookup(q, siteId)` and
+  `staticNeighbours`, with `ffm_neighbours` / `ffm_neighbours_reach` in the Pyodide shim.
+- **The page** (`route-stage.js`): the chosen site's map (`data-near="1"`; not the "Is this the parcel?" preview, and a
+  preview map kept on "Use this site" gains them) outlines each lot beside the site dashed with its civic number on it
+  (`paintNeighbours`); a press adds it (`guide.js guideAdjoinLot`, which shares `adjoin` with the typed field, so the
+  answers given and the reading go with the merged site). Under the adjoining-lot field the same lots are buttons
+  (`nearHtml`, "Or press a lot beside it, on the map or here", with each lot's area and district, "another district"
+  where it differs); hovering or focusing one lights its lot on the map; a keyboard press keeps focus in the lots'
+  block. The list says when it is finding them, when none share a line, and when the City's data did not answer. The
+  merged site asks again (the map's signature changes), so a third lot is one press more. `who-two-lots.html`'s
+  inputs now read "one address, then the lot beside it pressed on the map".
+- `tests/test_neighbours.py` (13 tests: synthetic parcels in metres, the lots offered and refused, an assembly's
+  neighbours, the merge taking every lot offered, the on-map lookup's words and sources, the id refused before any
+  request, the Pyodide shim run in CPython giving the engine's answer, the routes). 736 tests; the one failure is
+  still the untracked 636 Keefer option.
+- Not done in piece 5: the static web build's fetch path was not walked in a browser (the shim is tested, the
+  fetches mirror `staticAreaFetch`); a neighbour's district is read at its centre, so a lot on a district line is
+  not flagged; a parcel with no civic number is offered as "A lot with no civic number"; the "Is this the parcel?"
+  preview shows no neighbours; the planner's own map is unchanged (it already chooses lots by pressing them).
+
+## The wish list, piece 6: the City hand-off (5 Dec 2026)
+
+Kai: "a pre-application enquiry sheet for the City, what staff said recorded and dated against the assumption it
+replaces, and open items grouped by who must be hired". On a staff answer Kai chose: the answer sets the field and the
+next run reads it; the memo shows "City staff said …, 4 Dec 2026" as its source. **Staff are recorded by role, never by
+name.** Walked in the browser on 998 E 19th Ave as a developer (record at 01, run, answer 3, the sheet, a changed
+answer, 375 px).
+- **Who must be hired** (`ffm/engine.py`): each open item carries `hire` (`hire_for`: `HIRES` by coverage id or check,
+  else "an architect" where the action starts "Architect") and `answered_by` ("city" / "funder" from its contact's
+  words, `_CITY_WORDS` / `_FUNDER_WORDS`, else None). `summary.answers.by_hire` (`hire_groups`): the trades first in the
+  order they come, then what City staff, a funder or the project settles (`HIRE_GROUP_WORDS`). On 998 R1: an architect
+  (yards, heritage), a certified arborist (trees), the funder (BC Builds, CHF). memo.md prints "By who must be hired"
+  under answer 3's table; the page's twin is `memo/lanes.js` `hireGroups` / `hireHtml` (the drawings' own items join
+  the architect's group; an architect reading sees "You, the architect"). A ledger from before the groups shows none.
+- **What City staff said** (`site.staff_said` {field: {value, said, role, on, words?}}): `engine.STAFF_ROLES` (seven
+  roles; anything else reads "City staff, role not recorded") and `STAFF_READS` (the eight site questions staff can
+  answer and the checks that read each). `staff_said(site)` returns each record with `current` (the field still holds
+  the value staff gave) and the memo's `line`; `cite_staff` (called at the end of `evaluate`) adds "Read with what City
+  staff said …" to every finding of those checks, a not-applicable one too (staff said the lot is outside a TOA: that
+  is why the minimum does not apply), never to a rule written for another district or date. `summary.answers.staff_said`;
+  memo.md and answer 3 list the current ones. `engine.sentence` / lanes.js `sentence` end a line without a second full
+  stop after a quote.
+- **The record at 01** (`route-stage.js`): the questions with `staff: true` in fields.js (the same eight keys; a test
+  keeps them and `STAFF_ROLES` equal to the engine's) show, once answered, "City staff said this…" in Who answers; it
+  opens a form under the row (role, date, their words; no name field). Record writes `site.staff_said[key]` (the site
+  is dirty, the memo stale); the cell then shows the date, the role and the words with Remove. `takeAnswer` removes the
+  record when the answer changes from the one staff gave, and says so.
+- **The enquiry sheet** (`memo/enquiry.js`, `enquiryHtml`, `printEnquiry`): "Enquiry sheet for the City" under answer 3
+  where any open item is the City's (memo.js `wireEnquiry`). One portrait page (`@page enq`, `body.enq-printing`, as the
+  planner's sheet): the site and what is proposed; the open items City staff answer, each with what the memo reads
+  meanwhile and who answers, and lines for staff's answer, role (not a name) and date; the site questions staff can
+  answer that the record leaves open (`openSiteQuestions`); what staff already said. The browser's print, so Save as PDF
+  makes the file; nothing is sent to the City.
+- The planner's print (piece 4) now uses a named page, `@page planner`: its bare `@page { size: landscape }` had made
+  every print from the app landscape, the memo's too.
+- `tests/test_city_handoff.py` (16 tests). 752 tests; the one failure is still the untracked 636 Keefer option.
+- Not done in piece 6: the paper memo (`paper.js`, PDF and board PDF) does not print the groups or the staff lines (the
+  enquiry sheet is the City's paper); a record travels with the site (Save site as… keeps it, an unsaved site's lives
+  in the browser's draft); the sheet was checked on screen, not printed through the dialog; the static web build was
+  not walked; the architect's Site schedule has no control for it (the record is made at the manager's 01).
+
+## The wish list, piece 7: the building model (5 Dec 2026)
+
+Kai: the construction type (wood frame, mass timber, concrete) sets the storeys allowed, the floor to floor and the core,
+**with no cost change** (the memo says the type is not costed); a height per storey; four-bedroom homes. Walked in the
+browser as an architect on 998 E 19th Ave (Concrete chosen, heights "4.5, , 3.6", 4 four-bedroom homes, run, FIG 02 and
+the plans checked).
+- **The rule.** `bc.code_basis` has a version from 2026-12-05 (runs before it read as they did) with `construction_types`
+  {wood_frame: 6 storeys, 3.0 m, a 7.0 m core bay; mass_timber: 18, 3.3, 7.4; concrete: no storey limit, 2.9, 7.4},
+  each with its core in words and its basis, and `construction_types_note`. Every figure is a declared placeholder
+  (`verified: false`) until a source is read.
+- **The engine.** `option.construction_type`; `checks.construction_of(option, p)`. `code_basis_flags` adds the type's
+  figures to its values (`costed: False`) and its sentence ("built in mass timber: up to 18 storeys, 3.3 m floor to
+  floor and a concrete core … The type is not costed: the hard cost stays on the pro-forma's base rate"); over the
+  type's storeys it is conditional with "Architect: build it in mass timber or concrete, or plan at most 6 storeys.";
+  no type, or one the rules do not hold, is info and reads as none. The option's own `floor_to_floor_m` wins over the
+  type's. `massing.build` takes the type's floor to floor and records `construction_type` and `core_bay_m` on the
+  mass; `layout.core_bay(pm)` (5–12 m, else 7.0) sizes the core in `_solve_plate`, `_point_geometry` and
+  `_ends_geometry`; the plan note names the type. `suggest.built_in` / `_type_cap`: the envelope's storeys are capped
+  at the type's limit (concrete: none; the TOA raise too) and the derived option carries the type. The pro-forma does
+  not read it.
+- **A height per storey.** `option.storey_heights_m` (a list; a blank entry takes the floor to floor;
+  `STOREY_HEIGHT_RANGE_M` 2.4–8.0): `layout.storey_heights` / `own_storey_heights` / `_floor_z`; `ground_extra` reads
+  the first entry first. The massing's height and `level_z_m` (now floats from 0.0), the mass's `storey_heights_m`, the
+  tower floors and the elevations ("6 storeys at their own heights (4.5 + 2.9 + 3.6 + … m)") follow it; the page's
+  `storeyZs(p)` (figures/section.js) draws the section's and the 3D view's floor lines from it. The input is "Each
+  storey's height (m)" (`type: "heights"`, `parseHeights` in schedule.js).
+- **Four-bedroom homes.** `units.four_bed`, sized from BC Housing's 112 m² (`checks.FOUR_BED_NET_M2`, or the unit-areas
+  rule's figure; 123.2 m² with the allowance), 11.5 m wide at least (a placeholder), four rooms for egress. They count
+  in `family_unit_share`'s two- and three-bedroom-or-more shares; the pro-forma prices them at the three-bedroom-or-more
+  rents and says the tables have no four-bedroom column. Every unit table in the page has them (tone `#4f87c2`, "4B").
+- **The page.** "Built in what?" at 02 and the Building group's select (`CONSTRUCTION_TYPES` in fields.js); choosing a
+  type writes its floor to floor into the option and says so (files.js `onOptionChange`).
+- **A recovery.** A PowerShell replace helper given a one-pair `@(@(a, b))` unrolled it and replaced single letters
+  through `memo/clauses.js` ('e' → 'x'), `paper.js`, `memo/side-by-side.js` and `cohousing.js` ('c' → 'o'). All four
+  were rebuilt from HEAD and the session's own edits, checked by re-applying the swap to the rebuilt file and matching
+  the damaged one byte for byte, then edited again with the Edit tool. For one replacement, use the Edit tool.
+- `tests/test_building_model.py` (19 tests). 771 tests; the one failure is still the untracked 636 Keefer option.
+- Not done in piece 7: no cost by type (by Kai's choice; a source is still to find); the Side by side card and the paper
+  memo do not print the type or the storey heights; stop 02's "Homes" split (route-stage.js, `UNIT_KEYS`) and its mix
+  presets leave four-bedroom homes out; the Revit scripts were not run with own heights (the massing script reads
+  `level_z_m`, so its plates should follow); the static web build was not walked; the 4-bed field's placeholder reads
+  "not sure" where blank means none; the courtyard plate and a shared core stay "later" on the wish list.
 
 ## Rules from the assignment brief (binding)
 

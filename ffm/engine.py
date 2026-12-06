@@ -91,6 +91,8 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
                 r["action"] = (f"Developer or architect: this holds only if Council rezones the lot to {tested}. " + (r.get("action") or "")).strip()
 
     results.sort(key=lambda r: (LAYER_ORDER.index(r["layer"]) if r["layer"] in LAYER_ORDER else 99, r["rule_id"]))
+    # what City staff said, cited by each finding that read the answer they gave (5 Dec 2026, piece 6)
+    cite_staff(results, site)
 
     ledger = {
         "run": {
@@ -291,9 +293,25 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
                            "finding": "The massing stands on a clear lot; whether the existing buildings (or part of them) stay is not stated.",
                            "action": "Manager: say whether the buildings on the lot stay; if they do, the architect draws the footprint that is kept and the massing moves off it."})
     elif keep:
-        extra_open.append({"rule_id": "coverage.existing_buildings", "title": "A building kept on the lot", "status": "conditional",
-                           "finding": "The existing buildings stay, but the massing is drawn on the whole lot: the floor area and the plate here assume the ground they stand on.",
-                           "action": "Architect: draw the kept footprint and reduce the plate (the boundary editor, or a smaller site area); the answers hold for the lot as drawn."})
+        # wish list piece 2 (5 Dec 2026): the kept floor counts toward the FSR and the new building stands clear of it;
+        # whether the City reads it so, and the space it asks between the two, are the City's to say
+        from .checks import kept_floor
+        k = kept_floor(site) or {}
+        role = " as the group's common house" if k.get("kept_as") == "common_house" else ""
+        clear = (" The new building is placed clear of its outline, " + f"{KEPT_GAP_WORDS}." if k.get("footprint_m2") else
+                 " No outline of it was found, so the new building is not kept clear of it on the plan.")
+        if k.get("floor_m2"):
+            extra_open.append({"rule_id": "coverage.kept_building", "title": "A building kept on the lot", "status": "conditional",
+                               "finding": f"The building that stays{role}, {k['words']}, is counted toward the floor space ratio with the new floor.{clear} "
+                                          "Whether the City counts the kept floor this way (a basement, or a house kept under a heritage or a "
+                                          "multiplex clause, can be read differently), and how far apart the two buildings must stand, are the City's to confirm.",
+                               "action": "Architect: measure the kept building; then confirm with the City how its floor area counts and the separation between the buildings."})
+        else:
+            extra_open.append({"rule_id": "coverage.kept_building", "title": "A building kept on the lot", "status": "uncertain",
+                               "finding": f"The existing building stays{role}, but {k.get('words') or 'its floor area is not known'}: the floor space ratio "
+                                          f"here counts the new floor alone.{clear}",
+                               "action": "Manager: enter the kept building's floor area (a survey's, or BC Assessment's); then confirm with the City how it "
+                                         "counts and the separation between the buildings."})
     if "church" in owner or "parish" in owner or "congregation" in owner:
         extra_open.append({"rule_id": "coverage.heritage", "title": "Heritage register and designation", "status": "uncertain",
                            "finding": "The rules hold no heritage rule, and a church site is where the City's Heritage Register and heritage designations are most likely to apply; a listed building changes what can be demolished and how the rezoning is read.",
@@ -502,15 +520,23 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     # who to ask, by organisation and role (23 Nov 2026: every item named "Manager" or "Architect" and nobody outside
     # the project). The role is the kind of person who settles the item; no name or phone number is invented.
     for u in unsure:
-        who = contact_for(u["rule_id"], next((r.get("check") for r in results if r["rule_id"] == u["rule_id"]), None))
+        check = next((r.get("check") for r in results if r["rule_id"] == u["rule_id"]), None)
+        # who must be hired, and who answers (5 Dec 2026, the wish list's piece 6), read before "Ask:" is added
+        u["hire"] = hire_for(u["rule_id"], check, u.get("action"))
+        who = contact_for(u["rule_id"], check)
+        u["answered_by"] = answered_by(who)
         if who:
             u["contact"] = who
             u["action"] = (u["action"].rstrip() + (" " if u["action"] else "") + f"Ask: {who}.").strip()
-    return {"counts": counts, "answers": {"allowed": allowed, "funded": funded, "unsure": unsure, "decided": decided}}
+    return {"counts": counts, "answers": {"allowed": allowed, "funded": funded, "unsure": unsure, "decided": decided,
+                                          "by_hire": hire_groups(unsure), "staff_said": staff_said(site or {})}}
 
 
 # what an issued development permit settles, so its items leave the open list (26 Nov 2026)
-PERMIT_SETTLES = ("cov.trees.replacement", "coverage.yards", "coverage.heritage", "coverage.existing_buildings")
+PERMIT_SETTLES = ("cov.trees.replacement", "coverage.yards", "coverage.heritage", "coverage.existing_buildings", "coverage.kept_building")
+
+# how far the new building stands from a kept one on the plan (massing.KEPT_GAP_M), in the open item's words
+KEPT_GAP_WORDS = "at least 3 m from it all round (a placeholder until the City says the separation)"
 
 
 CONTACTS = {      # by coverage item or check: the organisation and the role that settles it
@@ -523,6 +549,7 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "coverage.operator": "the operating society's executive director and board",
     "coverage.operator_agreement": "the two societies' boards and their lawyers; then BC Housing's development manager for the security it takes",
     "coverage.existing_buildings": "the land owner, then the architect",
+    "coverage.kept_building": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
     "coverage.cohousing_tenure": "a lawyer who works with cohousing groups or housing co-operatives, and the lender the group means to use",
     "coverage.laneway": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
     "coverage.conversion": "an architect or a building code consultant; then the City of Vancouver's building review staff",
@@ -549,6 +576,141 @@ def contact_for(rule_id: str, check: str | None) -> str | None:
     """The organisation and role to ask about an open item, from its coverage id or its rule's check; None where the
     item is the project's own to settle. Pure."""
     return CONTACTS.get(rule_id) or CONTACTS.get(check or "")
+
+
+# ---- the City hand-off (5 Dec 2026, the wish list's piece 6: "a pre-application enquiry sheet for the City, what staff
+# said recorded and dated against the assumption it replaces, and open items grouped by who must be hired")
+
+HIRES = {         # by coverage item or check: the trade a person hires to settle it, where it is not the architect
+    "coverage.assembly": "a BC land surveyor",
+    "coverage.conversion": "an architect or a building code consultant",
+    "coverage.cohousing_tenure": "a lawyer who works with cohousing groups or housing co-operatives",
+    "coverage.operator_agreement": "a lawyer for each society",
+    "tree_replacement": "a certified arborist",
+}
+ARCHITECT = "an architect"
+_ARCHITECT_ACTS = re.compile(r"^Architect\b", re.I)
+_CITY_WORDS = ("City of Vancouver", "municipality's planning", "City staff")
+_FUNDER_WORDS = ("BC Housing", "BC Builds", "CMHC")
+HIRE_GROUP_WORDS = {"city": "No one to hire: City staff answer it", "funder": "No one to hire: the funder answers it",
+                    "own": "No one to hire: yours to settle"}
+
+
+def hire_for(rule_id: str | None, check: str | None, action: str | None) -> str | None:
+    """Who must be hired to settle an open item: the trade HIRES names for it, else an architect where the action is the
+    architect's; None where no one is hired (the City, a funder or the project itself settles it). Pure."""
+    return HIRES.get(rule_id or "") or HIRES.get(check or "") or (ARCHITECT if _ARCHITECT_ACTS.match(action or "") else None)
+
+
+def answered_by(contact: str | None) -> str | None:
+    """'city' where the item's contact is a municipality's staff, 'funder' where it is a funder's, else None. Pure."""
+    c = contact or ""
+    if any(w in c for w in _CITY_WORDS):
+        return "city"
+    if any(w in c for w in _FUNDER_WORDS):
+        return "funder"
+    return None
+
+
+def hire_groups(items: list[dict]) -> list[dict[str, Any]]:
+    """The open items grouped by who must be hired: each trade in the order it first comes, then the items no one is
+    hired for, by who answers them (the City, a funder, the project). [{kind: hire|city|funder|own, who, items:
+    [{rule_id, title}]}]. An item that needs a trade and the City sits with the trade; the enquiry sheet still asks the
+    City (`answered_by`). Pure."""
+    groups: dict[str, dict[str, Any]] = {}
+    for u in items:
+        hire = u.get("hire")
+        kind = "hire" if hire else (u.get("answered_by") or "own")
+        key = f"hire:{hire}" if hire else kind
+        g = groups.setdefault(key, {"kind": kind, "who": hire or HIRE_GROUP_WORDS[kind], "items": []})
+        g["items"].append({"rule_id": u.get("rule_id"), "title": u.get("title")})
+    rank = {"hire": 0, "city": 1, "funder": 2, "own": 3}
+    return sorted(groups.values(), key=lambda g: rank[g["kind"]])      # stable: the trades keep their first-come order
+
+
+STAFF_ROLES = {   # City staff by role, never by name (Kai, 5 Dec 2026)
+    "enquiry_officer": "an enquiry officer at the Development and Building Services Centre",
+    "project_facilitator": "a project facilitator",
+    "rezoning_planner": "a rezoning planner",
+    "area_planner": "the area's planner",
+    "heritage_planner": "a heritage planner",
+    "engineering": "engineering services staff",
+    "other": "City staff, role not recorded",
+}
+STAFF_READS = {   # the site answers City staff can give, and the checks that read each
+    "in_former_community_vision_area": ("rezoning_policy_social_housing",),
+    "in_transit_oriented_area": ("toa_status", "ssmuh_minimum_units"),
+    "toa_tier": ("toa_status",),
+    "area_plan": ("family_unit_share",),
+    "odp_sub_area": ("district_outright_fsr", "district_outright_height"),
+    "builds_to_lot_lines": (),
+    "front_street": ("district_setbacks",),
+    "context.lane_behind": ("district_setbacks",),
+}
+
+
+def _at(d: dict, path: str) -> Any:
+    for k in path.split("."):
+        if not isinstance(d, dict):
+            return None
+        d = d.get(k)
+    return d
+
+
+def _same_value(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return str(a if a is not None else "").strip().lower() == str(b if b is not None else "").strip().lower()
+
+
+def staff_said(site: dict) -> list[dict[str, Any]]:
+    """What City staff said about the site's questions, recorded by a person against the answer it replaced (5 Dec
+    2026, the wish list's piece 6; Kai: the answer replaces the value, and staff are recorded by role, not by name).
+    `site.staff_said` {field: {value, said, role, on, words?}}: `said` is the answer in the page's words ("In a
+    transit-oriented area: yes"), `role` a key of STAFF_ROLES, `on` the date staff said it, `words` theirs, if kept.
+
+    Each comes back as {field, value, said, role, role_words, on, words, current, line}: `current` is whether the field
+    still holds the value staff gave (an answer changed since is not cited), and `line` the memo's sentence, "City staff
+    said in a transit-oriented area: yes, 4 Dec 2026 (a rezoning planner)". A field not in STAFF_READS is left out. Pure."""
+    out = []
+    for key, rec in sorted((site.get("staff_said") or {}).items()):
+        if key not in STAFF_READS or not isinstance(rec, dict) or rec.get("value") is None:
+            continue
+        role = str(rec.get("role") or "") if str(rec.get("role") or "") in STAFF_ROLES else "other"
+        try:
+            on = date.fromisoformat(str(rec.get("on") or "")[:10])
+        except ValueError:
+            on = None
+        said = (str(rec.get("said") or "").strip()[:200] or f"{key}: {rec.get('value')}").rstrip(".")
+        words = str(rec.get("words") or "").strip()[:300]
+        when = f"{on.day} {on.strftime('%b')} {on.year}" if on else "date not recorded"
+        line = f"City staff said {said[:1].lower() + said[1:]}, {when} ({STAFF_ROLES[role]})" + (f": “{words}”" if words else "")
+        out.append({"field": key, "value": rec.get("value"), "said": said, "role": role, "role_words": STAFF_ROLES[role],
+                    "on": on.isoformat() if on else None, "words": words or None,
+                    "current": _same_value(_at(site, key), rec.get("value")), "line": line})
+    return out
+
+
+def sentence(line: str) -> str:
+    """A line ended as a sentence: a full stop, unless it already ends in one or in a closing quote. Pure."""
+    s = (line or "").rstrip()
+    return s if s.endswith((".", "”", "?", "!")) else s + "."
+
+
+def cite_staff(results: list[dict], site: dict) -> None:
+    """Each finding that reads a field City staff answered says so, with the date: the source of the value it read
+    (the answer itself is already the field's, so the check read it). A rule the answer makes not applicable is cited
+    too (staff said the lot is outside a transit-oriented area: that is why the minimum does not apply); a rule written
+    for another district or date is not. In place."""
+    said = [s for s in staff_said(site) if s["current"]]
+    for s in said:
+        for r in results:
+            if r.get("check") in STAFF_READS[s["field"]] and not r.get("elsewhere"):
+                r.setdefault("staff_said", []).append(s["line"])
+                r["finding"] = sentence(r.get("finding") or "") + f" Read with what {sentence(s['line'])}"
 
 
 def program_name(r: dict) -> str:

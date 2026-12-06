@@ -18,6 +18,15 @@ const short = v => (Math.round(v * 10) / 10).toFixed(1);          // a yard meas
 const SKIP = /^(footway|cycleway|path|steps|pedestrian|track|bridleway)$/;
 const REACH = 25;                                                 // how far past the lot the section looks, at most
 
+/* Each floor's level and the top of the storeys, [z0 … zn]: the mass's level_z_m where it has one for every storey (a
+   taller ground floor and each storey's own height counted, 5 Dec 2026), the last storey at its own height; else
+   storeys × floor to floor. */
+export function storeyZs(p) {
+  const f = p.floor_to_floor_m || 3, n = p.storeys || 0, lz = p.level_z_m, sh = p.storey_heights_m;
+  if (n && Array.isArray(lz) && lz.length === n) return [...lz.map(Number), Number(lz[n - 1]) + (Array.isArray(sh) && sh.length === n ? Number(sh[n - 1]) : f)];
+  return Array.from({ length: n + 1 }, (_, k) => k * f);
+}
+
 export function figSection(m, fsIn = null, ctx = null) {
   const masses = Object.fromEntries(m.masses.map(x => [x.name, x]));
   const p = masses.proposed, o = masses.outright;
@@ -76,8 +85,9 @@ export function figSection(m, fsIn = null, ctx = null) {
 
   // the labels at the right, each at its height, pushed apart where two would overprint
   const tags = [];
-  if (p && pS) tags.push({ z: p.height_m, ax: pS[1], fill: FIG.proposedStroke, weight: 600, text: `proposed ${p.storeys} storeys, ${m1(p.height_m)} m` });
-  else if (p) tags.push({ z: 0, ax: L1, fill: FIG.proposedStroke, weight: 600, text: "proposed: no plate fits on the lot as fronted" });
+  // the limits card draws the envelope filled, before anyone proposed anything (5 Dec 2026, wish list piece 3)
+  if (p && pS) tags.push({ z: p.height_m, ax: pS[1], fill: FIG.proposedStroke, weight: 600, text: `${m.filled ? "filled" : "proposed"} ${p.storeys} storeys, ${m1(p.height_m)} m` });
+  else if (p) tags.push({ z: 0, ax: L1, fill: FIG.proposedStroke, weight: 600, text: m.envelope && m.envelope.clear_of_kept_m ? "proposed: no plate fits clear of the building kept" : "proposed: no plate fits on the lot as fronted" });
   if (b) tags.push({ z: (b[0] + b[1]) / 2, ax: s1, fill: FIG.benchText, text: `staff benchmark ${m1(b[0])}–${m1(b[1])} m` });
   const atLimit = o && lim && Math.abs(lim - o.height_m) < 0.05;
   if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: atLimit ? `limit ${m1(lim)} m, the outright mass at it (${o.storeys} storeys)` : `limit ${m1(lim)} m` });
@@ -123,7 +133,7 @@ export function figSection(m, fsIn = null, ctx = null) {
   if (env) for (const e of env) s += line(X(e), Yz(0), X(e), Yz(zTop + fs * 0.6), `stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
   // the proposed mass, cut: its floors, then the outright mass over it as a heavy dashed outline, as in plan
   if (p && pS) {
-    const H = p.height_m, f = p.floor_to_floor_m || 3;
+    const H = p.height_m, zs = storeyZs(p);
     // a stepped mass (massing's `tiers`) is cut tier by tier, each at its own depth; else the one box
     const parts = (p.tiers && p.tiers.length > 1 ? p.tiers : [{ footprint: p.footprint, base_z: 0, height_m: H }]).map(t => {
       const c = crossingsAtX(t.footprint, xc);
@@ -132,7 +142,7 @@ export function figSection(m, fsIn = null, ctx = null) {
     if (!parts.length) parts.push({ a: pS[0], z: pS[1], z0: 0, z1: H });
     for (const t of parts) {
       s += `<rect x="${f2(X(t.a))}" y="${f2(Yz(t.z1))}" width="${f2(t.z - t.a)}" height="${f2(t.z1 - t.z0)}" fill="${FIG.proposedFill}" fill-opacity="0.45" stroke="${FIG.proposedStroke}" stroke-width="1.4" ${NS}/>`;
-      for (let k = 1; k <= p.storeys && k * f < H - 0.05; k++) if (k * f > t.z0 + 0.05 && k * f < t.z1 - 0.05) s += line(X(t.a), Yz(k * f), X(t.z), Yz(k * f), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
+      for (const zk of zs.slice(1)) if (zk < H - 0.05 && zk > t.z0 + 0.05 && zk < t.z1 - 0.05) s += line(X(t.a), Yz(zk), X(t.z), Yz(zk), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
     }
   }
   if (o && oS) s += `<rect x="${f2(X(oS[0]))}" y="${f2(Yz(o.height_m))}" width="${f2(oS[1] - oS[0])}" height="${f2(o.height_m)}" fill="${FIG.outrightFill}" fill-opacity="${pS ? 0.3 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3" ${NS}/>`;
@@ -181,11 +191,12 @@ export function figSection(m, fsIn = null, ctx = null) {
   // the levels on the proposed mass's street face, every one ticked, labelled as often as they can be read; the
   // height chain on its rear face: the storeys, then what the stated height adds over them
   if (p && pS) {
-    const [a, z] = pS, H = p.height_m, f = p.floor_to_floor_m || 3, n = p.storeys;
+    const [a, z] = pS, H = p.height_m, f = p.floor_to_floor_m || 3, n = p.storeys, zs = storeyZs(p);
+    const own = Array.isArray(p.storey_heights_m) && p.storey_heights_m.length === n;
     const every = Math.max(1, Math.ceil(fs * 1.15 / f));
     const levels = [];
-    for (let k = 0; k <= n && k * f <= H + 0.01; k++) levels.push({ z: k * f, label: k % every === 0 });
-    const extra = H - n * f;
+    for (let k = 0; k <= n && zs[k] <= H + 0.01; k++) levels.push({ z: zs[k], label: k % every === 0 });
+    const extra = H - zs[n];
     if (extra > 0.05) levels.push({ z: H, label: true });
     else levels[levels.length - 1].label = true;
     // a labelled level too near the one above it gives way, the roof never
@@ -199,10 +210,10 @@ export function figSection(m, fsIn = null, ctx = null) {
       if (l.label) s += `<text x="${f2(X(a) - fs * 0.55)}" y="${f2(Yz(l.z) + fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="end" fill="${FIG.lot}" ${halo(fs)}>${lvl(l.z)}</text>`;
     }
     s += `<g stroke="${FIG.lot}" stroke-width="0.8">${lv}</g>`;
-    const hx = X(z) + fs * 0.6, body = n * f;
+    const hx = X(z) + fs * 0.6, body = zs[n];
     const cuts = extra > 0.05 ? [0, body, H] : [0, H];
     s += `<g stroke="${FIG.lot}" stroke-width="0.8" ${NS}>${line(hx, Yz(0), hx, Yz(H), "")}${cuts.map(c => line(hx - tk, Yz(c) + tk, hx + tk, Yz(c) - tk, "")).join("")}</g>`;
-    const words = `${n} × ${lvl(f)} m`;
+    const words = own ? `${n} storeys, own heights` : `${n} × ${lvl(f)} m`;
     if (words.length * fs * 0.85 * 0.55 < body - fs * 0.4) {
       const tx = hx + fs * 0.95, tyy = Yz(body / 2);
       s += `<text x="${f2(tx)}" y="${f2(tyy)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${FIG.lot}" ${halo(fs)} transform="rotate(-90 ${f2(tx)} ${f2(tyy)})">${h(words)}</text>`;

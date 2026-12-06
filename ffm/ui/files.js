@@ -4,7 +4,7 @@
 import { $, h, setStatus, toast } from "./core/util.js";
 import { guide, PRELOAD_OPTION, PRELOAD_SITE, state } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
-import { OPTION_FIELDS, SITE_FIELDS } from "./fields.js";
+import { CONSTRUCTION_TYPES, OPTION_FIELDS, SITE_FIELDS } from "./fields.js";
 import {
   envelopeLive, refreshNeeds, refreshSummary, renderForm, setCollapsed, syncCards, unitsLive
 } from "./schedule.js";
@@ -76,13 +76,19 @@ export function blankSite() {
     has_water_and_sewer: null, owner_type: null, owner: null, land_tenure_plan: null, keep_existing_buildings: null, existing_trees_on_site: [], street_trees: { count: null }, notes: null, sources: [] };
 }
 
+/* A new option is read as the site is (5 Dec 2026, the role pass: a developer's or a homeowner's blank option was a
+   non-profit's social housing until 02 derived another): the site's reading_as where it has one (roles.js
+   applyReading), else social housing by a non-profit, as First Read began. */
 export function blankOption(siteId) {
-  return { id: siteId ? `${siteId}-option` : null, site: siteId || null, name: null, proponent: null, proponent_type: "non_profit_society", developer_partner: null,
-    tenure: "social_housing", rezoning_path: null, storeys: null, height_m: null, gfa_m2: null, residential_gfa_m2: null, non_residential_gfa_m2: null,
+  const ras = (state.site && state.site.reading_as) || {};
+  const owned = !!ras.tenure && ras.tenure !== "social_housing";
+  return { id: siteId ? `${siteId}-option` : null, site: siteId || null, name: null, proponent: null, proponent_type: owned ? (ras.proponent_type || "private") : "non_profit_society", developer_partner: null,
+    tenure: ras.tenure || "social_housing", ...(ras.public_funding === false ? { public_funding: false } : {}),
+    rezoning_path: null, storeys: null, height_m: null, gfa_m2: null, residential_gfa_m2: null, non_residential_gfa_m2: null,
     units: { studio: null, one_bed: null, two_bed: null, three_bed_plus: null }, rent_tiers_units: null, share_below_hils: null, max_rent_share_of_income: null,
     owner_type_at_completion: null, housing_agreement_years: null, accessible_units: null, below_market_unit_share: null, below_market_discount: null,
     site_control: null, parking_spaces: null, bicycle_spaces: null, replacement_trees_proposed: null,
-    target_programs: state.rules.filter(r => r.layer === "E" && /chf|bcbuilds/.test(r.id)).map(r => r.id),
+    target_programs: ras.public_funding === false ? [] : state.rules.filter(r => r.layer === "E" && /chf|bcbuilds/.test(r.id)).map(r => r.id),
     floor_to_floor_m: 3.0, setbacks_m: { front: 0, rear: 0, side: 0 }, notes: null, sources: [] };
 }
 
@@ -122,7 +128,13 @@ export function onSiteChange() {
   refreshNeeds($("#site-form"), SITE_FIELDS, state.site);
   markStale("the site");
   saveDraft();
+  // what the lot allows may move with the change: read again, and the architect's limits redrawn once the typing stops
+  // (5 Dec 2026, wish list piece 3)
+  guide.readStale = true;
+  clearTimeout(siteChangeTimer);
+  if (state.mode === "architect" && !state.run) siteChangeTimer = setTimeout(() => { if (state.mode === "architect" && !state.run) renderQuiet(); }, 700);
 }
+let siteChangeTimer = 0;
 
 /* Only the site's own options are offered (17 Nov 2026: the others were listed as "(other site)…", so choosing 375
    Glen Drive offered 998 E 19th Ave's). A site with no saved file yet (a lookup) has none: its option is new. */
@@ -159,6 +171,16 @@ export async function selectOption(id) {
 export function onOptionChange(key) {
   state.optionDirty = true;
   $("#option-dirty").hidden = false;
+  // the construction type sets the floor to floor (5 Dec 2026, the wish list's building model): the type's placeholder,
+  // which the Option schedule then shows and a person can change; the storeys it allows are the memo's to test
+  if (key === "construction_type" && state.option) {
+    const t = CONSTRUCTION_TYPES.find(([k]) => k === state.option.construction_type);
+    if (t && Number(state.option.floor_to_floor_m) !== t[3]) {
+      state.option.floor_to_floor_m = t[3];
+      renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange);
+      setStatus(`${t[1]}: the floor to floor is now ${t[3].toFixed(1)} m, the type's placeholder; ${t[2] ? `up to ${t[2]} storeys` : "no storey limit from the type"}. Run to see it in the memo.`, "info");
+    }
+  }
   refreshSummary("option");
   refreshNeeds($("#option-form"), OPTION_FIELDS, state.option);
   markStale("the option");

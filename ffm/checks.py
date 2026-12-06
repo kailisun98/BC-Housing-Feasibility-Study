@@ -20,6 +20,10 @@ Result = dict[str, Any]
 
 PASS, COND, FAIL, UNSURE, NA, INFO = "pass", "conditional", "fail", "uncertain", "not_applicable", "info"
 
+# BC Housing's four-bedroom net area (bch.design_guidelines.unit_areas, the 23 Nov 2026 version's four_bed_net_area_m2),
+# for a version that does not carry it
+FOUR_BED_NET_M2 = 112
+
 
 def _r(status: str, finding: str, values: dict | None = None, action: str = "") -> Result:
     return {"status": status, "finding": finding, "values": values or {}, "action": action}
@@ -122,9 +126,59 @@ def no_rezoning_stated(option: Option) -> bool:
 
 
 def fsr(site: Site, option: Option) -> float | None:
+    """The floor space ratio: the option's floor area, and the floor of a building kept on the lot (kept_floor), over the
+    site area."""
     if site.get("site_area_m2") and option.get("gfa_m2"):
-        return option["gfa_m2"] / site["site_area_m2"]
+        return (option["gfa_m2"] + kept_floor_m2(site)) / site["site_area_m2"]
     return None
+
+
+# A building kept on the lot (wish list piece 2, 5 Dec 2026, Kai: "a kept building leaves the plate and its floor counts
+# toward the FSR, with an open item for the City"). Its storeys, where the data records none, are its height over this:
+# a declared placeholder, as the page's standsToday reads it.
+KEPT_STOREY_M = 3.0
+
+
+def kept_floor(site: Site) -> dict | None:
+    """The floor of the buildings that stay on the lot (`site.keep_existing_buildings` true), or None where nothing is
+    kept. The person's own figure (`site.kept_floor_area_m2`: a survey's, or BC Assessment's) stands first; else each
+    footprint the lookup found on the lot (`osm.buildings_on_site_omitted`) times its storeys (recorded, else its height
+    over KEPT_STOREY_M). `floor_m2` is None where something stays and no figure can be read. `kept_as` is what the kept
+    building becomes ("common_house" for a cohousing group, else None). Pure.
+
+    {floor_m2, footprint_m2, storeys, basis ("entered" | "footprint" | None), words, kept_as}"""
+    if site.get("keep_existing_buildings") is not True:
+        return None
+    on = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("footprint_m2"), (int, float)) and b["footprint_m2"] > 0]
+    footprint = round(sum(b["footprint_m2"] for b in on), 1) if on else None
+    kept_as = site.get("kept_as") if site.get("kept_as") in ("common_house",) else None
+    base = {"footprint_m2": footprint, "kept_as": kept_as}
+    entered = site.get("kept_floor_area_m2")
+    if isinstance(entered, (int, float)) and not isinstance(entered, bool) and entered >= 0:
+        return {**base, "floor_m2": round(float(entered), 1), "storeys": None, "basis": "entered",
+                "words": f"{float(entered):,.0f} m² of floor, the figure entered"}
+    if not on:
+        return {**base, "floor_m2": None, "storeys": None, "basis": None,
+                "words": "no outline of it was found on the lot and no floor area is entered"}
+    total, storeys = 0.0, []
+    for b in on:
+        st = b.get("levels") if isinstance(b.get("levels"), (int, float)) and b["levels"] > 0 else (
+            max(1, round(b["height_m"] / KEPT_STOREY_M)) if isinstance(b.get("height_m"), (int, float)) and b["height_m"] > 0 else None)
+        if st is None:
+            return {**base, "floor_m2": None, "storeys": None, "basis": None,
+                    "words": f"a footprint of {footprint:,.0f} m² with no height on file, so its floor is not known"}
+        storeys.append(int(st))
+        total += b["footprint_m2"] * st
+    st_words = f"{storeys[0]} storey{'s' if storeys[0] != 1 else ''}" if len(set(storeys)) == 1 else "their storeys"
+    return {**base, "floor_m2": round(total, 1), "storeys": max(storeys), "basis": "footprint",
+            "words": f"about {total:,.0f} m² of floor: a footprint of {footprint:,.0f} m² × {st_words}, from the City's footprint and "
+                     f"height on file (a storey taken as {KEPT_STOREY_M:g} m, a placeholder)"}
+
+
+def kept_floor_m2(site: Site) -> float:
+    """The kept building's floor counted toward the FSR: 0 where nothing is kept or no figure is known. Pure."""
+    k = kept_floor(site)
+    return float(k["floor_m2"]) if k and k.get("floor_m2") else 0.0
 
 
 # ---------------------------------------------------------------- Layer A: zoning district
@@ -434,6 +488,12 @@ def district_outright_fsr(site, option, p) -> Result:
     gfa = option.get("gfa_m2")
     if lim["floor_area_cap"] is not None:
         gfa = option.get("residential_gfa_m2") or gfa     # the by-law caps residential floor area
+    # a building kept on the lot counts toward the floor area (wish list piece 2): the new floor and the kept floor
+    kept = kept_floor(site)
+    kept_m2 = kept_floor_m2(site)
+    new_gfa = gfa
+    if gfa and kept_m2:
+        gfa = gfa + kept_m2
     f = gfa / area if (area and gfa) else None
     if lim["short"]:
         return _r(UNSURE, f"No floor space ratio applies yet: {lim['short']}.", {"fsr": round(f, 3) if f else None},
@@ -444,6 +504,11 @@ def district_outright_fsr(site, option, p) -> Result:
     mx = lim["max"]
     vals = {"fsr": round(f, 3), "max_fsr_outright": mx, "gfa_m2": gfa, "site_area_m2": area}
     over = f"{gfa:,.0f} m² over {area:,.1f} m²" + (", the site area the by-law fixes for its FSR" if fixed else "")
+    if kept_m2:
+        vals.update({"new_gfa_m2": new_gfa, "kept_floor_m2": kept_m2})
+        over = f"{new_gfa:,.0f} m² new and {kept_m2:,.0f} m² kept, {gfa:,.0f} m² over {area:,.1f} m²" + (", the site area the by-law fixes for its FSR" if fixed else "")
+    elif kept and kept.get("floor_m2") is None:
+        vals["kept_floor_unknown"] = True
     if fixed:
         vals["fsr_site_area_fixed"] = True
     if mx != lim["base"] and lim["base"] is not None:
@@ -657,8 +722,9 @@ def family_unit_share(site, option, p) -> Result:
                       "a development permit is read against the district's own schedule or plan.")
     if total == 0:
         return _r(UNSURE, "Unit mix missing.", action="Enter the unit counts by bedroom type.")
-    two_plus = int(u.get("two_bed", 0) or 0) + int(u.get("three_bed_plus", 0) or 0)
-    three_plus = int(u.get("three_bed_plus", 0) or 0)
+    four = int(u.get("four_bed", 0) or 0)       # four-bedroom homes (5 Dec 2026) count as three or more
+    two_plus = int(u.get("two_bed", 0) or 0) + int(u.get("three_bed_plus", 0) or 0) + four
+    three_plus = int(u.get("three_bed_plus", 0) or 0) + four
     # Supportive, transitional and shelter housing with too few family homes: whether the family minimum applies to that
     # use is the City's to say, so it is an open question for a person, never "add family units" (23 Nov 2026).
     kind = housing_kind(option)
@@ -814,6 +880,10 @@ def unit_area_flags(site, option, p) -> Result:
     vals = {"min_net_area_m2": mins}
     # what BC Housing's own copy says (read 23 Nov 2026): a four-bedroom area, and that the 2019 edition is archived
     four = f", four-bedroom {p['four_bed_net_area_m2']}" if p.get("four_bed_net_area_m2") else ""
+    # four-bedroom homes as a unit type of their own (5 Dec 2026, the wish list's building model): the layout sizes them
+    # from this, and an option without any carries nothing new
+    if int(((option or {}).get("units") or {}).get("four_bed") or 0) > 0:
+        vals["four_bed_net_area_m2"] = p.get("four_bed_net_area_m2") or FOUR_BED_NET_M2
     archived, action = "", None
     if p.get("edition_status") == "archived":
         vals["edition_status"] = "archived"
@@ -826,14 +896,46 @@ def unit_area_flags(site, option, p) -> Result:
     return _r(INFO, f"BC Housing minimum net unit areas apply if BC Housing funds the project.{archived}", vals, action)
 
 
+def construction_of(option: dict, p: dict) -> dict | None:
+    """The construction type the option names (`option.construction_type`: wood_frame, mass_timber, concrete), with the
+    figures the rule's version gives it (5 Dec 2026, the wish list's building model): the storeys it allows, its floor to
+    floor and its core. None where the option names none, or names one the version does not hold (a run before
+    5 Dec 2026 reads a version without types)."""
+    key = str((option or {}).get("construction_type") or "").strip()
+    t = (p.get("construction_types") or {}).get(key)
+    return {"key": key, **t} if key and isinstance(t, dict) else None
+
+
 def code_basis_flags(site, option, p) -> Result:
     st = option.get("storeys") or 0
     part3 = st > p["part9_max_storeys"]
-    vals = {"storeys": st, "part": 3 if part3 else "9 (if building area under 600 m²)"}
+    vals: dict[str, Any] = {"storeys": st, "part": 3 if part3 else "9 (if building area under 600 m²)"}
     msg = (f"{st} storeys puts the building under Part 3 of the BC Building Code 2024 and the Vancouver Building By-law 2025; "
            if part3 else f"{st} storeys may qualify for Part 9 if the building area is under 600 m²; ")
-    msg += f"wood frame is standard to {6} storeys and encapsulated mass timber is permitted to {p['mass_timber_max_storeys_vbbl']} under the VBBL; seismic changes apply to permits from {p['seismic_vbbl_from']}."
-    return _r(INFO, msg, vals)
+    types = p.get("construction_types")
+    if not types:
+        msg += f"wood frame is standard to {6} storeys and encapsulated mass timber is permitted to {p['mass_timber_max_storeys_vbbl']} under the VBBL; seismic changes apply to permits from {p['seismic_vbbl_from']}."
+        return _r(INFO, msg, vals)
+    # the construction type (5 Dec 2026, Kai: it "sets storeys allowed, floor-to-floor and the core, with no cost
+    # change"): the storeys it allows are a condition on the option, its figures are placeholders, and it is not costed
+    seismic = f" Seismic changes apply to permits from {p['seismic_vbbl_from']}."
+    c = construction_of(option, p)
+    raw = str((option or {}).get("construction_type") or "").strip()
+    if c is None:
+        msg += (f"wood frame is standard to {types['wood_frame']['max_storeys']} storeys and encapsulated mass timber is permitted to {p['mass_timber_max_storeys_vbbl']} under the VBBL."
+                + (f" The option names a construction type ({raw}) the rules do not hold; it is read as none." if raw else
+                   " No construction type is chosen: the drawings take the option's own floor to floor and the usual core.") + seismic)
+        return _r(INFO, msg, vals)
+    cap, f2f = c.get("max_storeys"), c.get("floor_to_floor_m")
+    vals.update({"construction_type": c["key"], "construction_label": c.get("label"), "max_storeys": cap, "floor_to_floor_m": f2f,
+                 "core_bay_m": c.get("core_bay_m"), "core": c.get("core"), "costed": False})
+    lab = c["label"].lower()
+    core = f"{f2f:g} m floor to floor and {c.get('core')} ({c.get('core_bay_m'):g} m bay), placeholders an architect replaces. The type is not costed: the hard cost stays on the pro-forma's base rate."
+    if cap and st > cap:
+        others = [t["label"].lower() for k, t in types.items() if k != c["key"] and (t.get("max_storeys") is None or t["max_storeys"] >= st)]
+        return _r(COND, msg + f"built in {lab}, which allows at most {cap} ({c.get('basis')}), {st} storeys is too many. Its figures: " + core + seismic, vals,
+                  f"Architect: build it in {' or '.join(others) if others else 'another type'}, or plan at most {cap} storeys.")
+    return _r(INFO, msg + f"built in {lab}: {('up to ' + str(cap) + ' storeys') if cap else 'no storey limit from the type'}, " + core + seismic, vals)
 
 
 def shelter_beds(site, option, p) -> Result:

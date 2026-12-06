@@ -1,0 +1,434 @@
+"""The limits sheet (5 Dec 2026, wish list piece 3; the architect's walk-through: "the limits arrive after the
+program"). What the district allows this lot before any program, by tenure, each figure with the clause and the pages
+it was read from; and, for each tenure, the building that fills the envelope ("fill the envelope", the architect's
+first question asked the other way round: the largest building the outright limits allow).
+
+Every figure comes from the rules and the checks the run itself uses (checks.fsr_limit, checks.height_limit,
+checks.yard_minimums), so this sheet and the memo's table of limits cannot disagree. Every figure is outright: what the
+Director of Planning may allow above it is said beside it, never taken. Rough, a starting point, not a permission.
+
+    sheet(site, on, rules, lot)            {"district", "basis", "tenures", "rows", "fill", "note"}
+    fill_for(plate_m2, height, fsr, floor) the largest building under the limits for one tenure
+    fill_option(site, lot, sheet, tenure)  the option figures a fill gives
+    massing_for(site, option, run, limit)  FIG 01 and FIG 02 before any run: the filled envelope on the lot
+    read(site, on, rules, lot, run)        the sheet with a massing for each tenure's fill (suggest.read_site)
+
+Pure standard library; no clock (the date comes from the caller).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from datetime import date
+from typing import Any
+
+from .checks import RENTAL_TENURES, exterior_side_yard, fsr_limit, height_limit, kept_floor_m2, lot_as_fronted, yard_minimums
+from .rules_loader import Rule, district_of, in_force_district_of, tested_district
+
+# the three tenures a schedule reads differently, in the option's own words (fields.js TENURES)
+TENURES = (("social_housing", "Social housing"), ("secured_market_rental", "Secured market rental"),
+           ("other", "Owned, to live in or to sell"))
+
+# the floor to floor the fill takes: the suggester's placeholder (suggest.ASSUMPTIONS), declared on the sheet
+F2F_M = 3.3
+
+YARD_WORDS = {"front": "Front yard", "side": "Side yard", "rear": "Rear yard"}
+
+
+def _rule_on(rules: list[Rule], on: date, check: str, district: str | None):
+    """The district's own rule with this check in force on the date, as (rule, version), else None."""
+    if not district:
+        return None
+    for r in rules:
+        if r.check == check and r.applies_to(district) and "*" not in r.applies_to_districts:
+            v = r.version_on(on)
+            if v:
+                return r, v
+    return None
+
+
+def _clause(text: Any) -> str | None:
+    """The first clause a source's section names ("s.3.1.1.1(a)"), else None."""
+    m = re.search(r"s\.\s?\d+(?:\.\d+)*(?:\([a-z0-9]+\))?", str(text or ""))
+    return m.group(0).replace(" ", "") if m else None
+
+
+def _pages(read_from: Any) -> str | None:
+    """The pages a reading names ("pages 8 and 10"), else None."""
+    m = re.search(r"\bpages?\s[\d][\d,\s–-]*(?:and\s\d+)?", str(read_from or ""))
+    return m.group(0).strip().rstrip(",") if m else None
+
+
+def _cite(rule: Rule, ver) -> dict[str, Any]:
+    src = ver.source or {}
+    return {"rule_id": rule.id, "clause": _clause(src.get("section")), "section": src.get("section"), "document": src.get("title"),
+            "url": src.get("url"), "read_from": src.get("read_from"), "pages": _pages(src.get("read_from")),
+            "verified": bool(src.get("verified"))}
+
+
+def _clause_for(section: Any, word: str) -> str | None:
+    """The clause a section gives for one yard ("s.3.1.2.4 (rear yard 1.5 m)" → "s.3.1.2.4"), else None."""
+    m = re.search(r"(s\.\s?\d+(?:\.\d+)*(?:\([a-z0-9]+\))?)\s*\([^()]*?\b" + re.escape(word) + r" yard", str(section or ""), re.I)
+    return m.group(1).replace(" ", "") if m else None
+
+
+def _n(x: float, places: int = 2) -> str:
+    """A figure as a schedule writes it: 2.5 → "2.50", 23 → "23.0"."""
+    return f"{x:.{places}f}"
+
+
+def _m2(x: float) -> str:
+    return f"{x:,.0f} m²"
+
+
+def _floor_m2(x: float) -> str:
+    """A maximum floor area in whole m², never rounded up past the limit (2.5 × 235.5 = 588.75: 588 m²)."""
+    return f"{math.floor(x + 1e-6):,} m²"
+
+
+def street_floor(need_fsr: float, area: float) -> int:
+    """The non-dwelling floor a rental figure asks for, in whole m², rounded up so it meets the FSR (suggest.street_floor_m2)."""
+    return int(math.ceil(need_fsr * area - 1e-9))
+
+
+# What the FSR leaves over whole storeys of the plate: under SPARE_MAX of a plate it is left unbuilt (1 m² over five
+# storeys on the C-2A lot); under PART_FLOOR_MIN it is no storey of its own (17 m² over a 162 m² plate on RT-3 is a
+# stair head, not a floor), so the floor area is spread over one more storey of a smaller plate; from PART_FLOOR_MIN up
+# it is a part top floor.
+SPARE_MAX = 0.05
+PART_FLOOR_MIN = 0.25
+
+# a use's status in the words the page gives it (route-stage.js USE_WORD)
+STATUS_WORDS = {"pass": "outright", "conditional": "conditional approval", "uncertain": "a question for the City", "fail": "not listed"}
+
+
+def _short_clause(text: Any) -> str:
+    """A clause as a cell can carry it: "s.3.1.1.2" from "s.3.1.1.2, a multiple dwelling with at least 25%…"; the whole
+    clause is in the sheet's clauses in full."""
+    return _clause(text) or str(text or "the schedule")
+
+
+def _fsr_cells(site: dict, p: dict, kept_m2: float) -> tuple[dict, dict, str | None]:
+    """The FSR and the floor area for each tenure, as checks.fsr_limit reads them for an option with no figures:
+    ({tenure: cell}, {tenure: cell}, a note for the row). A rental figure that asks for non-dwelling floor at the street
+    (C-2 s.3.1.1.1: 0.35 FSR) is given with what it asks; the base figure without it is said beside it."""
+    area = float(p.get("fsr_site_area_m2") or site.get("site_area_m2") or 0)
+    fsr, floor = {}, {}
+    for t, _ in TENURES:
+        if p.get("rental_only") and t not in RENTAL_TENURES:
+            words = f"not permitted: every home must be secured as rental ({p.get('rental_only_clause') or 'the schedule'})"
+            fsr[t] = {"text": "none", "value": None, "note": words, "status": "fail"}
+            floor[t] = {"text": "none", "value": None, "note": None, "status": "fail"}
+            continue
+        lim = fsr_limit(site, {"tenure": t}, p)
+        if lim.get("short"):
+            fsr[t] = {"text": "not read", "value": None, "note": f"{lim['short']}.", "status": "uncertain"}
+            floor[t] = {"text": "not read", "value": None, "note": None, "status": "uncertain"}
+            continue
+        mx, short = lim.get("max"), lim.get("rental_short")
+        notes = []
+        if short:
+            # the higher figure, with the floor it asks for; the base without it
+            mx_t = short["max_fsr_rental"]
+            need = street_floor(short["needs_non_dwelling_fsr"], float(site.get("site_area_m2") or 0)) if site.get("site_area_m2") else None
+            notes.append(f"with {_m2(need) if need is not None else 'the floor'} of non-dwelling floor at the street (FSR {short['needs_non_dwelling_fsr']}); "
+                         f"{_n(mx)} without it")
+            non_dwelling = need
+        else:
+            mx_t, non_dwelling = mx, None
+            if lim.get("words") and mx != lim.get("base"):
+                notes.append(lim["words"].strip().lstrip("(").rstrip(")").strip())
+        if lim.get("discretionary"):
+            notes.append(f"up to {_n(lim['discretionary'])} at the Director of Planning's discretion ({_short_clause(lim['discretionary_clause'])}), never assumed")
+        if lim.get("increases"):
+            notes.append(f"the schedule's increases ({lim['increases']}) are not computed here")
+        if lim.get("floor_area_cap") is not None:
+            m2 = float(lim["floor_area_cap"])
+        else:
+            m2 = round(mx_t * area, 1) if (mx_t is not None and area) else None
+        fsr[t] = {"text": _n(mx_t) if mx_t is not None else "none", "value": mx_t, "note": "; ".join(notes) or None,
+                  "discretionary": lim.get("discretionary"), "non_dwelling_m2": non_dwelling}
+        if m2 is None:
+            floor[t] = {"text": "—", "value": None, "note": "no site area recorded"}
+        else:
+            new = max(0.0, m2 - kept_m2)
+            floor[t] = {"text": _floor_m2(new if kept_m2 else m2), "value": round(new if kept_m2 else m2, 2),
+                        "note": (f"{_floor_m2(m2)} less the {_m2(kept_m2)} the building kept on the lot uses, which counts toward the FSR (a reading for the City to confirm)" if kept_m2 else None)}
+    note = None
+    corner = p.get("max_fsr_rental_corner")
+    if isinstance(corner, dict) and corner.get("max_fsr"):
+        note = (f"{_n(corner['max_fsr'])} for rental on a corner site with {corner.get('min_frontage_m')} m of frontage and "
+                f"{corner.get('min_site_area_m2'):,} m² or more; this lot is {float(site.get('site_area_m2') or 0):,.1f} m²")
+    return fsr, floor, note
+
+
+def _height_cells(site: dict, p: dict) -> tuple[dict, str | None]:
+    """The height for each tenure, as checks.height_limit reads it (a transit-oriented area counted where the site says
+    it is in one), with the Director's variance beside it, and a note for the row."""
+    out = {}
+    for t, _ in TENURES:
+        lim = height_limit(site, {"tenure": t}, p)
+        mx, st = lim.get("max"), lim.get("storeys")
+        notes = []
+        if lim.get("words") and mx != lim.get("base"):
+            notes.append(lim["words"].strip().lstrip("(").rstrip(")").strip())
+        if lim.get("discretionary"):
+            notes.append(f"up to {_n(lim['discretionary'], 1)} m at the Director of Planning's discretion" + (" for 100% social housing" if lim.get("discretionary_social") else "")
+                         + f" ({_short_clause(lim['discretionary_clause'])}), never assumed")
+        out[t] = {"text": (f"{_n(mx, 1)} m" + (f", {st} storeys" if st else "")) if mx is not None else "none",
+                  "value": mx, "storeys": st, "note": "; ".join(notes) or None, "discretionary": lim.get("discretionary")}
+    note = None
+    toa = p.get("max_height_m_toa")
+    if toa and site.get("in_transit_oriented_area") is not True:
+        note = (f"{_n(toa, 1)} m in a transit-oriented area ({p.get('toa_height_clause') or 'the schedule'})"
+                + ("; whether this lot is in one is not answered" if site.get("in_transit_oriented_area") is None else ""))
+    return out, note
+
+
+def fill_for(plate_m2: float | None, height: dict, fsr_cell: dict, floor_cell: dict, f2f: float = F2F_M) -> dict[str, Any]:
+    """The largest building under the outright limits for one tenure: whole storeys of `f2f` under the height (the
+    schedule's storey count where it sets one), each the plate the yards leave, cut to the floor area the FSR allows
+    where that is less, with the top storey part-built. {"storeys", "height_m", "gfa_m2", "fsr", "plate_m2",
+    "governs": "fsr" | "height" | None, "top_floor_m2", "non_residential_gfa_m2", "words"}; storeys None with the
+    reason in "words" where the lot or the rules give no building."""
+    none = {"storeys": None, "height_m": None, "gfa_m2": None, "fsr": None, "plate_m2": plate_m2, "governs": None,
+            "top_floor_m2": None, "non_residential_gfa_m2": None}
+    h = height.get("value")
+    if not plate_m2 or plate_m2 <= 0:
+        return {**none, "words": "no plate inside the yards, so no building to fill"}
+    if h is None:
+        return {**none, "words": "no height limit in the rules for this district, so the envelope has no top"}
+    top = max(0, int(math.floor(float(h) / f2f + 1e-9)))
+    if height.get("storeys"):
+        top = min(top, int(height["storeys"]))
+    if top < 1:
+        return {**none, "words": f"no storey of {f2f:g} m fits under {h:g} m"}
+    box = plate_m2 * top
+    cap = floor_cell.get("value")
+    if cap is not None and cap <= 0:
+        return {**none, "governs": "fsr", "words": "the building kept on the lot already uses the floor area the FSR allows"}
+    if cap is not None and cap < box - 0.5:
+        governs = "fsr"
+        whole = int(math.floor(cap / plate_m2 + 1e-9))
+        rest = cap - whole * plate_m2
+        s_ = lambda n: f"{n} storey{'s' if n != 1 else ''}"
+        if whole >= 1 and rest < SPARE_MAX * plate_m2:
+            # whole storeys of the plate; what is over is too little to build
+            storeys, gfa = whole, math.floor(whole * plate_m2 + 1e-6)
+            top_floor = round(plate_m2, 1)
+            over = cap - gfa
+            how = f"{_m2(gfa)} over {s_(storeys)} of the {_m2(plate_m2)} plate" + (f"; {_m2(over)} of the FSR is left over" if over >= 1 else "")
+        elif rest < PART_FLOOR_MIN * plate_m2:
+            # one more storey, each a smaller plate, so the floor area is all used and no storey is a sliver
+            storeys, gfa = whole + 1, math.floor(cap + 1e-6)
+            top_floor = round(gfa / storeys, 1)
+            how = (f"{_m2(gfa)} over {s_(storeys)} of {_m2(gfa / storeys)}, a smaller plate than the {_m2(plate_m2)} the yards leave"
+                   + (f" ({s_(whole)} of the whole plate would leave {_m2(rest)} over)" if whole else ""))
+        else:
+            # whole storeys and a part top floor, a step-back for the architect to place
+            storeys, gfa = whole + 1, math.floor(cap + 1e-6)
+            top_floor = round(gfa - plate_m2 * whole, 1)
+            how = f"{_m2(gfa)} over {s_(storeys)} of the {_m2(plate_m2)} plate, the top one part-built ({_m2(top_floor)})"
+        words = f"FSR {fsr_cell.get('text')} governs: {how}; the height would take {top} storeys, {_m2(box)}"
+    else:
+        gfa = math.floor(box)
+        storeys, top_floor, governs = top, round(plate_m2, 1), "height"
+        words = (f"the height governs: {top} storeys of {f2f:g} m under {h:g} m on the {_m2(plate_m2)} plate, {_m2(gfa)}"
+                 + (f"; the FSR would allow {_m2(cap)}" if cap is not None else "; no FSR in the rules for this district"))
+    return {"storeys": storeys, "height_m": round(storeys * f2f, 1), "gfa_m2": gfa, "fsr": fsr_cell.get("value"), "plate_m2": round(plate_m2, 1),
+            "governs": governs, "top_floor_m2": top_floor, "non_residential_gfa_m2": fsr_cell.get("non_dwelling_m2"), "floor_to_floor_m": f2f, "words": words}
+
+
+def _placeholder_words(plate: dict) -> str:
+    """Which of the plate's yards are the tool's placeholders, not the schedule's (suggest.lot_reading)."""
+    ph = plate.get("placeholder_yards") or (["front", "rear", "side"] if plate.get("yards_from") == "placeholder" else [])
+    if not ph:
+        return ""
+    if len(ph) == 3:
+        return "; the yards are placeholders: the rules hold none for this district"
+    return f"; the {' and '.join(ph)} yard{'s' if len(ph) > 1 else ''} a placeholder: the schedule sets none here"
+
+
+def sheet(site: dict, on: date, rules: list[Rule], lot: dict | None = None) -> dict[str, Any]:
+    """The limits sheet: one row per figure the district's schedule sets on this lot, each with a cell for every tenure
+    (or one for all where the figure does not change with the tenure) and the clause it was read from; and the fill
+    for each tenure. `lot` is suggest.lot_reading's (the plate the yards leave, the uses)."""
+    lot = lot or {}
+    district = district_of(site) or None
+    tested = tested_district(site)
+    kept_m2 = kept_floor_m2(site)
+    rows: list[dict] = []
+    fsr_r = _rule_on(rules, on, "district_outright_fsr", district)
+    h_r = _rule_on(rules, on, "district_outright_height", district)
+    sb_r = _rule_on(rules, on, "district_setbacks", district)
+    use_r = _rule_on(rules, on, "district_outright_use", district)
+    tenures = [{"key": k, "word": w} for k, w in TENURES]
+
+    # the uses: what the schedule says of an apartment building, ground-oriented homes, a shelter and a clinic
+    uses = lot.get("uses")
+    if use_r and uses:
+        kinds = uses.get("kinds") or []
+        apt = next((k for k in kinds if k["kind"] == "An apartment building"), kinds[0] if kinds else None)
+        if apt:
+            rows.append({"figure": "Use", "kind": "listed", "same": {"text": apt["status"], "value": None, "note": apt["finding"], "status": apt["status"]},
+                         "by_tenure": None, "cite": _cite(*use_r),
+                         "note": "; ".join(f"{k['kind'][:1].lower() + k['kind'][1:]}: {STATUS_WORDS.get(k['status'], k['status'])}"
+                                           for k in kinds if k is not apt) or None})
+
+    fsr_cells = floor_cells = None
+    if fsr_r:
+        rule, ver = fsr_r
+        fsr_cells, floor_cells, fnote = _fsr_cells(site, ver.params, kept_m2)
+        cite = _cite(rule, ver)
+        rows.append({"figure": "Floor space ratio", "kind": "maximum", "same": None, "by_tenure": fsr_cells, "cite": cite, "note": fnote})
+        rows.append({"figure": "Floor area", "kind": "maximum", "same": None, "by_tenure": floor_cells, "cite": cite,
+                     "note": f"the FSR × the site area, {float(ver.params.get('fsr_site_area_m2') or site.get('site_area_m2') or 0):,.1f} m²"
+                             + (", the area the by-law fixes" if ver.params.get("fsr_site_area_m2") else "")})
+        p = ver.params
+        cap = p.get("max_dwelling_units")
+        if cap:
+            rental = p.get("max_dwelling_units_rental")
+            homes = {t: {"text": str(int(rental if (t in RENTAL_TENURES and rental) else cap)), "value": int(rental if (t in RENTAL_TENURES and rental) else cap), "note": None} for t, _ in TENURES}
+            rows.append({"figure": "Homes", "kind": "maximum", "same": None, "by_tenure": homes,
+                         "cite": {**cite, "clause": _clause(p.get("dwelling_units_clause")) or cite["clause"]}, "note": p.get("dwelling_units_clause")})
+        need = p.get("rental_min_non_dwelling_fsr")
+        if need:
+            area = float(site.get("site_area_m2") or 0)
+            m2 = math.ceil(need * area - 1e-9) if area else None
+            nd = {t: ({"text": _m2(m2) if m2 is not None else f"FSR {need}", "value": m2, "note": f"FSR {need}, for the rental figure"} if t in RENTAL_TENURES
+                      else {"text": "none asked", "value": 0, "note": None}) for t, _ in TENURES}
+            rows.append({"figure": "Non-dwelling floor at the street", "kind": "minimum", "same": None, "by_tenure": nd,
+                         "cite": {**cite, "clause": _clause(p.get("rental_fsr_clause")) or cite["clause"]}, "note": p.get("rental_fsr_clause")})
+
+    h_cells = None
+    if h_r:
+        rule, ver = h_r
+        h_cells, hnote = _height_cells(site, ver.params)
+        rows.append({"figure": "Building height", "kind": "maximum", "same": None, "by_tenure": h_cells, "cite": _cite(rule, ver), "note": hnote})
+
+    if sb_r:
+        rule, ver = sb_r
+        p = ver.params
+        cite = _cite(rule, ver)
+        mins, lane = yard_minimums(site, p)
+        for k in ("front", "side", "rear"):
+            v = mins.get(k)
+            note = None
+            if k == "rear" and lane:
+                note = (f"{lane['rear_yard_m']:g} m less {lane['to_centre_line_m']:g} m to the lane's centre line ({lane['clause']})"
+                        + ("" if lane["given"] else ", a standard lane assumed"))
+            if k == "side" and v is None and p.get("side_yard_note"):
+                note = p["side_yard_note"]
+            if v is None and not note:
+                continue
+            own = _clause_for(cite["section"], k) or (_clause(note) if k == "side" and v is None else None)
+            rows.append({"figure": YARD_WORDS[k], "kind": "minimum", "same": {"text": f"{v:g} m" if v is not None else "see the note", "value": v, "note": note},
+                         "by_tenure": None, "cite": {**cite, "clause": own or cite["clause"]}, "note": None})
+        ext = exterior_side_yard(site, {}, p)
+        if ext:
+            rows.append({"figure": "Exterior side yard (corner)", "kind": "minimum", "same": {"text": f"{ext['min_m']:g} m", "value": ext["min_m"],
+                         "note": f"worked from the site's {ext['width_m']:g} m width" + ("" if ext["known"] else "; which side is the flanking street is not set")},
+                         "by_tenure": None, "cite": {**cite, "clause": _clause(ext.get("clause")) or cite["clause"]}, "note": None})
+        mf = p.get("max_site_frontage_m")
+        if isinstance(mf, (int, float)):
+            W, _ = lot_as_fronted(site)
+            rows.append({"figure": "Site frontage", "kind": "maximum", "same": {"text": f"{mf:g} m", "value": mf,
+                         "note": (f"this site is {W:.1f} m" + (", over it: a variance to ask for" if W > mf + 0.05 else "")) if W else None},
+                         "by_tenure": None, "cite": {**cite, "clause": _clause(p.get("max_site_frontage_clause")) or cite["clause"]}, "note": None})
+
+    # the plate the yards leave (suggest.lot_reading), the same for every tenure; with no schedule there is no sheet
+    plate = lot.get("plate") or {}
+    plate_m2 = plate.get("area_m2")
+    if plate_m2 and rows:
+        rows.append({"figure": "Plate the yards leave", "kind": "derived", "by_tenure": None, "cite": None, "note": None,
+                     "same": {"text": f"{plate['width_m']:g} × {plate['depth_m']:g} m, {_m2(plate_m2)}", "value": plate_m2,
+                              "note": "the largest rectangle inside the yards" + (f", {plate['clear_of_kept_m']:g} m clear of the building kept" if plate.get("clear_of_kept_m") else "")
+                                      + _placeholder_words(plate)}})
+
+    fill = {}
+    if h_cells is not None or floor_cells is not None:
+        for t, _ in TENURES:
+            fill[t] = fill_for(plate_m2, (h_cells or {}).get(t) or {}, (fsr_cells or {}).get(t) or {}, (floor_cells or {}).get(t) or {})
+            if (fsr_cells or {}).get(t, {}).get("status") == "fail":
+                fill[t] = {**fill[t], "storeys": None, "gfa_m2": None, "height_m": None, "words": "this tenure is not permitted in the district"}
+    order = ["Use", "Floor space ratio", "Floor area", "Non-dwelling floor at the street", "Building height", "Homes", "Site frontage",
+             "Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Plate the yards leave"]
+    rows.sort(key=lambda r: order.index(r["figure"]) if r["figure"] in order else len(order))
+    # a figure the tenure does not change is one cell, so a schedule that reads every tenure alike is one column
+    for r in rows:
+        cells = list((r.get("by_tenure") or {}).values())
+        if cells and all({k: c.get(k) for k in ("text", "note")} == {k: cells[0].get(k) for k in ("text", "note")} for c in cells):
+            r["same"], r["by_tenure"] = cells[0], None
+    note = None
+    if not any((fsr_r, h_r, sb_r, use_r)):
+        note = f"The rules hold no {district or 'district'} schedule, so its limits are not read here: ask the City, or test a district the rules hold."
+    elif tested:
+        note = f"{district} is tested here, not in force: the lot is zoned {in_force_district_of(site) or 'not found'}, and these limits apply only if Council rezones it."
+    return {"district": district, "basis": "tested" if tested else "in force", "as_of": on.isoformat(), "tenures": tenures, "rows": rows,
+            "fill": fill, "floor_to_floor_m": F2F_M, "kept_floor_m2": kept_m2 or None, "note": note}
+
+
+def fill_option(site: dict, lot: dict, sheet_: dict, tenure: str) -> dict | None:
+    """An option holding the fill for a tenure: the storeys, height and floor area, the yards the plate was read with,
+    the non-dwelling floor a rental figure asks for. None where the fill gives no building. What the person's option
+    holds otherwise (the homes, the money) is theirs; the page writes only these figures into it."""
+    f = (sheet_.get("fill") or {}).get(tenure) or {}
+    if not f.get("storeys"):
+        return None
+    sb = ((lot or {}).get("plate") or {}).get("setbacks_m") or None
+    opt = {"id": f"{site.get('id') or 'site'}-filled", "name": "The envelope filled", "tenure": tenure,
+           "storeys": f["storeys"], "height_m": f["height_m"], "gfa_m2": f["gfa_m2"], "floor_to_floor_m": f["floor_to_floor_m"]}
+    if sb:
+        opt["setbacks_m"] = dict(sb)
+    if f.get("non_residential_gfa_m2"):
+        opt["non_residential_gfa_m2"] = f["non_residential_gfa_m2"]
+    return opt
+
+
+def massing_for(site: dict, option: dict, run: dict, limit_m: float | None) -> dict | None:
+    """FIG 01 and FIG 02 before any run (wish list piece 3): the massing of the filled envelope on the lot, with the
+    outright height limit beside it and no outright mass (the fill is the most the outright limits allow, so a second,
+    spread-thin mass under it would only confuse). `run` is a ledger's "run" ({as_of, stamp}). None where the lot has no
+    frontage and depth to build on."""
+    from . import massing
+    try:
+        m = massing.build(site, option, {"results": [], "run": run})
+    except (ValueError, ZeroDivisionError, KeyError, TypeError):
+        return None
+    m["masses"] = [x for x in m["masses"] if x["name"] == "proposed"]
+    for x in m["masses"]:
+        x["label"] = f"Filled: {x['storeys']} storeys, {x['gfa_m2']:,.0f} m²"
+    m["outright_height_limit_m"] = limit_m
+    m["filled"] = {"tenures": [option.get("tenure")]}      # read() adds the tenures that fill alike
+    # the engine's own warnings about the option's figures are about a building nobody chose: only the lot's are kept
+    m["warnings"] = [w for w in m.get("warnings") or [] if not re.match(r"(Option height|The option gives|Proposed plate)", w)]
+    return m
+
+
+def cell(row: dict | None, tenure: str) -> dict:
+    """A row's cell for a tenure: its own where the figure changes with the tenure, else the row's one cell."""
+    if not row:
+        return {}
+    return ((row.get("by_tenure") or {}).get(tenure)) or row.get("same") or {}
+
+
+def read(site: dict, on: date, rules: list[Rule], lot: dict | None, run: dict) -> dict[str, Any]:
+    """The sheet, each tenure's fill as option figures, and the massing of each distinct fill (tenures that fill alike
+    share one), for the page to draw before any run."""
+    s = sheet(site, on, rules, lot)
+    h_row = next((r for r in s["rows"] if r["figure"] == "Building height"), None)
+    drawn: dict[str, dict] = {}
+    s["options"], s["massing"] = {}, {}
+    for t, _ in TENURES:
+        opt = fill_option(site, lot or {}, s, t)
+        s["options"][t] = opt
+        if not opt:
+            continue
+        key = f"{opt['storeys']}|{opt['height_m']}|{opt['gfa_m2']}"
+        if key not in drawn:
+            drawn[key] = massing_for(site, opt, run, cell(h_row, t).get("value"))
+        elif drawn[key]:
+            drawn[key]["filled"]["tenures"].append(t)
+        s["massing"][t] = drawn[key]
+    return s

@@ -49,6 +49,34 @@ def plate_dims(plate_m2: float, env_w: float, env_d: float, storeys: int) -> tup
     w = min(env_w, plate_m2 / d) if d else env_w
     return w, d
 PLATE_GRID_M = 0.5         # the grid the plate box is found on inside a polygon envelope
+# the distance a new plate keeps from a building kept on the lot, all round (5 Dec 2026, wish list piece 2): a
+# placeholder until the City says the separation; engine.KEPT_GAP_WORDS says so in the open item
+KEPT_GAP_M = 3.0
+
+
+def kept_on_lot(site: dict, oriented: dict | None = None) -> list[dict]:
+    """The buildings kept on the lot (site.keep_existing_buildings and the lookup's osm.buildings_on_site_omitted), each
+    outline in the lot's frame, turned with the front face as the lot is (`oriented`, boundary.oriented_ring's; found
+    here when not given); [] when nothing is kept. Pure; massing.build and suggest._plate both read it."""
+    if site.get("keep_existing_buildings") is not True:
+        return []
+    stays = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3]
+    if not stays:
+        return []
+    if oriented is None:
+        oriented = boundary.oriented_ring(site)
+    turn = (lambda p: boundary.apply_orientation(oriented["orientation"], p)) if oriented else (lambda p: p)
+    return [{"ring": [[round(turn(p)[0], 2), round(turn(p)[1], 2)] for p in b["polygon"]], "footprint_m2": b.get("footprint_m2"),
+             "height_m": b.get("height_m"), "levels": b.get("levels")} for b in stays]
+
+
+def kept_clear(kept: list[dict]) -> list[dict]:
+    """The rectangles a new plate stays out of: each kept outline's bounding box grown by KEPT_GAP_M all round."""
+    out = []
+    for b in kept:
+        x0, y0, x1, y1 = boundary.bbox(b["ring"])
+        out.append({"x": x0 - KEPT_GAP_M, "y": y0 - KEPT_GAP_M, "w": x1 - x0 + 2 * KEPT_GAP_M, "d": y1 - y0 + 2 * KEPT_GAP_M})
+    return out
 
 
 def _rect(x0: float, y0: float, w: float, d: float) -> list[list[float]]:
@@ -195,6 +223,14 @@ def place(spec: dict, plate_m2: float, w: float, d: float, box: dict, default_an
     return _rect(x0, y0, w, d), w, d, placement
 
 
+def construction_values(results: list[dict]) -> dict[str, Any]:
+    """What `bc.code_basis` read of the option's construction type (its values: construction_type, floor_to_floor_m,
+    core_bay_m, max_storeys), or {} where the option names none or the run's version holds no types."""
+    r = next((x for x in results or [] if x.get("rule_id") == "bc.code_basis"), None)
+    v = (r or {}).get("values") or {}
+    return v if v.get("construction_type") else {}
+
+
 def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     results = ledger["results"]
     from .rules_loader import tested_district
@@ -203,7 +239,10 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     D = float(site.get("depth_m") or 0)
     area = float(site.get("site_area_m2") or (W * D))
     sb = option.get("setbacks_m") or {"front": 0, "rear": 0, "side": 0}
-    f2f = float(option.get("floor_to_floor_m") or 3.0)
+    # the floor to floor: the option's own, else its construction type's (5 Dec 2026, the wish list's building model;
+    # bc.code_basis's values carry the type the option names), else 3 m
+    ctype = construction_values(results)
+    f2f = float(option.get("floor_to_floor_m") or ctype.get("floor_to_floor_m") or 3.0)
     warnings: list[str] = []
     if not W or not D:
         raise ValueError("Site needs frontage_m and depth_m for the massing.")
@@ -226,14 +265,17 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         warnings.extend(roles["problems"])
     yards = boundary.side_yards(sb, roles)
     # a building that stays on the lot (site.keep_existing_buildings; 30 Nov 2026, an owner keeping the house): its
-    # outline as the lookup found it, in the lot's frame, so the plan shows it under whatever is proposed. It is drawn,
-    # not subtracted: the floor area and the plate still read the whole lot, and the open item says so.
-    if site.get("keep_existing_buildings") is True:
-        stays = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3]
-        if stays:
-            turn = (lambda p: boundary.apply_orientation(oriented["orientation"], p)) if oriented else (lambda p: p)
-            lot["existing"] = [{"ring": [[round(turn(p)[0], 2), round(turn(p)[1], 2)] for p in b["polygon"]], "footprint_m2": b.get("footprint_m2"),
-                                "height_m": b.get("height_m"), "levels": b.get("levels")} for b in stays]
+    # outline as the lookup found it, in the lot's frame, so the plan shows it under whatever is proposed. Since 5 Dec
+    # 2026 (wish list piece 2) the plate box stands clear of it by KEPT_GAP_M all round, and its floor counts toward the
+    # FSR (checks.kept_floor); the open item asks the City to confirm both.
+    kept = kept_on_lot(site, oriented)
+    clear = kept_clear(kept)
+    from .checks import kept_floor_m2
+    kept_m2 = kept_floor_m2(site)       # counted in each mass's FSR, as the FSR check counts it
+    if kept:
+        lot["existing"] = kept
+        if site.get("kept_as") == "common_house":
+            lot["existing_as"] = "common_house"
     ring = boundary.lot_ring(site)
     if ring and oriented:
         ring = {k: oriented[k] for k in ("ring", "source", "frame", "note")}
@@ -257,13 +299,15 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         # the plate box: square to the frontage, or to the lot's longest edge where that holds at least a tenth more
         # (boundary.turned_rect); where the architect placed the mass (option.massing) the box stays square to the front
         if env_poly:
-            box = boundary.turned_rect(env_poly, PLATE_GRID_M) if option.get("massing") is None else boundary.largest_rect(env_poly, PLATE_GRID_M)
-        if not box:
+            # clear of a kept building, the box stays square to the frontage
+            box = (boundary.largest_rect(env_poly, PLATE_GRID_M, exclude=clear) if clear else
+                   boundary.turned_rect(env_poly, PLATE_GRID_M) if option.get("massing") is None else boundary.largest_rect(env_poly, PLATE_GRID_M))
+        if not box and not clear:      # clear of a kept building, the rectangle below says what it finds
             warnings.append("The setbacks leave no envelope inside the lot polygon that a rectangular plate fits; the equivalent rectangle is used for the envelope.")
     turn = float((box or {}).get("angle_deg") or 0.0)
     # a second rectangle beside the plate box, where the envelope has room for one and the box stands square to the
     # frontage (boundary.wing_rect): the proposed plate takes it when its floor area does not fit the box alone
-    wing_box = boundary.wing_rect(env_poly, box, PLATE_GRID_M) if (ring and box and not turn and option.get("massing") is None and env_poly) else None
+    wing_box = boundary.wing_rect(env_poly, box, PLATE_GRID_M) if (ring and box and not turn and option.get("massing") is None and env_poly and not clear) else None
 
     def lot_rect(x: float, y: float, w: float, d: float) -> list[list[float]]:
         """A rectangle of the plate box's frame as the lot frame keeps it: as it is where the box is square to the
@@ -306,6 +350,24 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         env = {"polygon": _rect(yards["left"], yards["front"], env_w, env_d), "width_m": round(env_w, 2), "depth_m": round(env_d, 2), "area_m2": round(env_area, 1), "setbacks_m": sb}
         box = {"x": float(yards["left"]), "y": float(yards["front"]), "w": env_w, "d": env_d, "area_m2": round(env_area, 1)}
         plate_cap = env_area
+        # clear of a kept building: the largest rectangle of the envelope that keeps its distance (wish list piece 2)
+        if clear and env_w > 0 and env_d > 0:
+            free = boundary.largest_rect(env["polygon"], PLATE_GRID_M, exclude=clear)
+            if free:
+                box = free
+                env["box"] = dict(free)
+                env_w, env_d, plate_cap = free["w"], free["d"], free["area_m2"]
+                if ring:
+                    warnings.append(f"The building kept on the lot, with {KEPT_GAP_M:g} m round it, leaves no rectangular plate inside the lot polygon less the setbacks; "
+                                    "the plate is found in the equivalent rectangle instead.")
+            else:
+                warnings.append(f"The building kept on the lot, with {KEPT_GAP_M:g} m round it, leaves no room inside the setbacks for a new plate: "
+                                "no new building is drawn. Check the kept outline (the City's footprints on file can take in more than the house), "
+                                "and ask the City the separation it wants, before reading the plans.")
+                box = {"x": float(yards["left"]), "y": float(yards["front"]), "w": 0.0, "d": 0.0, "area_m2": 0.0}
+                env_w, env_d, plate_cap = 0.0, 0.0, 0.0
+    if clear:
+        env["clear_of_kept_m"] = KEPT_GAP_M
     if roles:
         env["yards_m"] = yards      # the yard on each side of the lot as fronted, for the drawings' dimensions
         env["sides"] = roles["sides"]
@@ -338,9 +400,12 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     plate = gfa / storeys if gfa else plate_cap
     wing = None
     if plate > plate_cap:
-        where = f"the plate box of {plate_cap:,.0f} m² (the largest rectangle inside the {env_area:,.0f} m² envelope)" if ring and env.get("box") else f"the setback envelope of {env_area:,.0f} m²"
+        where = (f"the plate box of {plate_cap:,.0f} m² (the largest rectangle inside the {env_area:,.0f} m² envelope that keeps {KEPT_GAP_M:g} m from the kept building)" if clear else
+                 f"the plate box of {plate_cap:,.0f} m² (the largest rectangle inside the {env_area:,.0f} m² envelope)" if ring and env.get("box") else f"the setback envelope of {env_area:,.0f} m²")
         wing = _wing(wing_box, box, plate - plate_cap) if wing_box else None
-        if wing:
+        if clear and not plate_cap:
+            pass        # said above: the kept building leaves no room for a plate
+        elif wing:
             got = plate_cap + wing["w"] * wing["d"]
             warnings.append(f"Proposed plate of {plate:,.0f} m² exceeds {where}, so the plate takes a wing of {wing['w']:.1f} × {wing['d']:.1f} m on the box's {wing['joins']} side, inside the same setbacks: "
                             f"{got:,.0f} m² a floor in two parts" + ("." if got + 1 >= plate else f"; {plate - got:,.0f} m² a floor still does not fit and must go into more storeys or smaller setbacks."))
@@ -360,14 +425,18 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     placement = None
     if option.get("massing") is not None:
         p_ring, p_w, depth, placement = place(option["massing"], plate, p_w, depth, box, "front-right" if at_right else "front-left", warnings)
-    from .layout import ground_extra      # a ground floor taller than the floors above (option.ground_floor_height_m)
+    from .layout import _floor_z, ground_extra, own_storey_heights, storey_heights   # a taller ground floor; a storey's own height
     g_extra = ground_extra(option, f2f)
-    h = storeys * f2f + g_extra
+    heights = storey_heights(option, storeys, f2f)
+    own_heights = own_storey_heights(option, storeys)
+    h = round(sum(heights), 2) if storeys else storeys * f2f + g_extra
     parapet = option.get("height_m")
     # a height within 5 cm of storeys × floor to floor is that height, rounded (17 Nov 2026: 61.6 m against 19 × 3.24
     # = 61.56 m warned of "the extra 0.0 m")
     if parapet and parapet > h + 0.05:
-        warnings.append((f"Option height {parapet} m exceeds {storeys} storeys with a {f2f + g_extra:g} m ground floor = {h:.1f} m; the extra {parapet - h:.1f} m is parapet or roof structure, and the mass uses the stated height."
+        warnings.append((f"Option height {parapet} m exceeds the {storeys} storeys at their own heights ({' + '.join(f'{x:g}' for x in heights)} = {h:.1f} m); the extra {parapet - h:.1f} m is parapet or roof structure, and the mass uses the stated height."
+                         if own_heights else
+                         f"Option height {parapet} m exceeds {storeys} storeys with a {f2f + g_extra:g} m ground floor = {h:.1f} m; the extra {parapet - h:.1f} m is parapet or roof structure, and the mass uses the stated height."
                          if g_extra else
                          f"Option height {parapet} m exceeds {storeys} x {f2f} m = {h:.1f} m; the extra {parapet - h:.1f} m is parapet, roof structure or taller ground floor, and the mass uses the stated height."))
         h = float(parapet)
@@ -376,20 +445,28 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     elif parapet and h > parapet + 0.05 and storeys_given:
         # the storeys need more height than the option states (24 Nov 2026: 12 × 3.3 m drawn 39.6 m against the 37.0 m the
         # rules tested, silently, and the taller mass went to Revit)
-        warnings.append(f"The mass is drawn {h:.1f} m tall ({storeys} storeys at {f2f:g} m" + (f" over a {f2f + g_extra:g} m ground floor" if g_extra else "")
+        warnings.append(f"The mass is drawn {h:.1f} m tall ({storeys} storeys " + (f"at their own heights, {' + '.join(f'{x:g}' for x in heights)} m" if own_heights else f"at {f2f:g} m" + (f" over a {f2f + g_extra:g} m ground floor" if g_extra else ""))
                         + f"), {h - float(parapet):.1f} m above the option's height of {parapet} m, which is the height the rules tested. "
                           "Lower the floor to floor, the storeys, or raise the stated height so the two agree.")
     masses.append({
-        "name": "proposed", "label": (f"Proposed: {storeys} storeys, FSR {gfa / area:.2f}" if gfa else f"Proposed: {storeys} storeys") if storeys_given else "Proposed: storeys not given, drawn at one storey as a placeholder",
+        "name": "proposed", "label": (f"Proposed: {storeys} storeys, FSR {(gfa + kept_m2) / area:.2f}" if gfa else f"Proposed: {storeys} storeys") if storeys_given else "Proposed: storeys not given, drawn at one storey as a placeholder",
         "footprint": p_ring, "plate_width_m": round(p_w, 2), "plate_depth_m": round(depth, 2), "at_street_corner": "right" if at_right else "left",
         "base_z": 0.0, "height_m": round(h, 2), "storeys": storeys, "floor_to_floor_m": f2f,
-        # the level of each floor, a taller ground floor counted, so Revit's plates stand where layout.json's levels are
-        "level_z_m": [0.0] + [round(f2f + g_extra + (k - 1) * f2f, 2) for k in range(1, int(storeys or 1))],
-        "plate_area_m2": round(plate, 1), "gfa_m2": round(plate * storeys, 1), "fsr": round(plate * storeys / area, 3),
+        # the level of each floor, a taller ground floor and each storey's own height counted, so Revit's plates stand
+        # where layout.json's levels are
+        "level_z_m": [_floor_z(option, k, f2f) for k in range(int(storeys or 1))],
+        "plate_area_m2": round(plate, 1), "gfa_m2": round(plate * storeys, 1), "fsr": round((plate * storeys + kept_m2) / area, 3),
         "derived_from": ["option.gfa_m2", "option.storeys", "option.setbacks_m", "option.floor_to_floor_m"]
+                        + (["option.storey_heights_m"] if own_heights else [])
+                        + ([f"option.construction_type ({ctype.get('construction_label') or ctype['construction_type']})"] if ctype.get("construction_type") else [])
                         + (["option.massing.width_m", "option.massing.depth_m"] if given else [])
                         + (["option.massing"] if placement else []) + (["site.front_face"] if oriented else []),
     })
+    if own_heights:
+        masses[-1]["storey_heights_m"] = heights
+    if ctype.get("construction_type"):
+        # the type the option is built in, and the core bay it lays out (placeholders of bc.code_basis)
+        masses[-1].update({"construction_type": ctype["construction_type"], "core_bay_m": ctype.get("core_bay_m")})
     if placement:
         masses[-1]["placement"] = placement
     # the plate in two parts: the box and its wing. The footprint is their outline, the plate's width and depth the
@@ -402,7 +479,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         total = plate + part["w"] * part["d"]
         masses[-1].update({"parts": [main, part], "footprint": boundary.rects_outline([main, part]), "plate_origin": [round(bx0, 2), round(by0, 2)],
                            "plate_width_m": round(bx1 - bx0, 2), "plate_depth_m": round(by1 - by0, 2),
-                           "plate_area_m2": round(total, 1), "gfa_m2": round(total * storeys, 1), "fsr": round(total * storeys / area, 3)})
+                           "plate_area_m2": round(total, 1), "gfa_m2": round(total * storeys, 1), "fsr": round((total * storeys + kept_m2) / area, 3)})
         masses[-1]["derived_from"].append("the setback envelope (a wing beside the plate box)")
     # A tower (`option.building_type` "tower", 24 Nov 2026): a podium of `podium_storeys` on the plate the floor area
     # gives, and a tower plate of `tower_plate_m2` (a placeholder, 650 m²) over it, centred on the podium; without a
@@ -432,12 +509,12 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         px, py = float(p_ring[0][0]), float(p_ring[0][1])
         tx, ty = px + (p_w - tw_) / 2, py + (depth - td_) / 2
         total = plate * P + t_area * (storeys - P)
-        pod_top = round(P * f2f + (g_extra if P else 0.0), 2)
+        pod_top = _floor_z(option, P, f2f)
         masses[-1].update({"footprint": p_ring, "plate_width_m": round(p_w, 2), "plate_depth_m": round(depth, 2), "plate_area_m2": round(plate, 1),
                            "tower": {"x": round(tx, 2), "y": round(ty, 2), "w": round(tw_, 2), "d": round(td_, 2), "area_m2": round(t_area, 1)},
-                           "podium_storeys": P, "gfa_m2": round(total, 1), "fsr": round(total / area, 3) if area else None,
+                           "podium_storeys": P, "gfa_m2": round(total, 1), "fsr": round((total + kept_m2) / area, 3) if area else None,
                            # "a tower of 18 storeys on a 3-storey podium" read as 21 (25 Nov 2026): the storeys in all, then the parts
-                           "label": f"Proposed: {storeys} storeys" + (f", a {P}-storey podium and a {storeys - P}-storey tower" if P else ", a tower") + (f", FSR {total / area:.2f}" if area else "")})
+                           "label": f"Proposed: {storeys} storeys" + (f", a {P}-storey podium and a {storeys - P}-storey tower" if P else ", a tower") + (f", FSR {(total + kept_m2) / area:.2f}" if area else "")})
         masses[-1]["derived_from"].append("option.building_type (tower), option.podium_storeys, option.tower_plate_m2")
         if P:
             t_ring = lot_rect(tx, ty, tw_, td_)
@@ -481,7 +558,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                 warnings.append(f"The step-back from level {lv + 1} leaves no floor ({max(tw, 0):.1f} × {max(td, 0):.1f} m): the mass stops under it.")
                 break
             ring = _rect(bx + ins[2], by + ins[0], tw, td)
-            tiers.append({"_ins": ins, "from_level": lv, "storeys": 1, "base_z": round(lv * f2f, 2), "width_m": round(tw, 2), "depth_m": round(td, 2),
+            tiers.append({"_ins": ins, "from_level": lv, "storeys": 1, "base_z": _floor_z(option, lv, f2f), "width_m": round(tw, 2), "depth_m": round(td, 2),
                           "inset_m": {"front": ins[0], "rear": ins[1], "left": ins[2], "right": ins[3]},
                           "footprint": _turn(ring, angle, centre) if angle else ring})
         for i, t in enumerate(tiers):
@@ -500,15 +577,19 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         fixed = next((r["values"]["site_area_m2"] for r in results if r.get("check") == "district_outright_fsr"
                       and r["status"] != "not_applicable" and (r.get("values") or {}).get("fsr_site_area_fixed")), None)
         o_gfa = max_fsr * (fixed or area)
+        # a building kept on the lot uses part of the outright floor area (checks.kept_floor): the new building gets the rest
+        o_gfa = max(0.0, o_gfa - kept_m2)
         o_plate = min(o_gfa / o_storeys, plate_cap)
         o_ring, o_w, o_d = footprint(o_plate, o_storeys)
         masses.append({
             "name": "outright", "label": (f"{_tested}, tested, not in force: FSR {max_fsr}, {max_h} m" if _tested else f"Outright: FSR {max_fsr}, {max_h} m"),
             "footprint": o_ring, "plate_width_m": round(o_w, 2), "plate_depth_m": round(o_d, 2), "at_street_corner": "right" if at_right else "left",
             "base_z": 0.0, "height_m": round(min(o_storeys * f2f, max_h), 2), "storeys": o_storeys, "floor_to_floor_m": f2f,
-            "plate_area_m2": round(o_plate, 1), "gfa_m2": round(o_plate * o_storeys, 1), "fsr": round(o_plate * o_storeys / area, 3),
-            "derived_from": used + ["option.setbacks_m", "option.floor_to_floor_m"] + (["site.front_face"] if oriented else []),
+            "plate_area_m2": round(o_plate, 1), "gfa_m2": round(o_plate * o_storeys, 1), "fsr": round((o_plate * o_storeys + kept_m2) / area, 3),
+            "derived_from": used + ["option.setbacks_m", "option.floor_to_floor_m"] + (["site.front_face"] if oriented else []) + (["site.kept_floor (the kept building's floor)"] if kept_m2 else []),
         })
+        if kept_m2:
+            masses[-1]["kept_floor_m2"] = round(kept_m2, 1)
         if turn:
             masses[-1].update({"angle_deg": turn, "plate_origin": [round(o_ring[0][0], 2), round(o_ring[0][1], 2)], "footprint": _turn(o_ring, turn)})
 

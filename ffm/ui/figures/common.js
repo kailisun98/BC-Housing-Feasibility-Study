@@ -122,8 +122,8 @@ export function turnFrame(w, h, a) {
 export const projectTurn = bearing => { const q = Math.round(turnOf(bearing) / 90) * 90; return q <= -180 ? q + 360 : q; };
 
 /* The tones of the program's blocks, as the sheets and the block editor draw them. */
-export const BLOCK_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", design_space: "#d9e6d2", commercial: "#f3c9b5" };
-export const BLOCK_WORD = { three_bed_plus: "three-bedroom", two_bed: "two-bedroom", one_bed: "one-bedroom", studio: "studio", non_residential: "non-residential", commercial: "commercial", amenity: "amenity", design_space: "lobby, design space", services: "services", core: "core", corridor: "corridor", other: "other" };
+export const BLOCK_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", four_bed: "#4f87c2", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", design_space: "#d9e6d2", commercial: "#f3c9b5" };
+export const BLOCK_WORD = { four_bed: "four-bedroom", three_bed_plus: "three-bedroom", two_bed: "two-bedroom", one_bed: "one-bedroom", studio: "studio", non_residential: "non-residential", commercial: "commercial", amenity: "amenity", design_space: "lobby, design space", services: "services", core: "core", corridor: "corridor", other: "other" };
 
 /* A first reading of the shadows, not a shadow study: each part of the mass ({ring, top}: an outline in the lot
    frame and the height of its top) on flat ground at the equinox at 10 am, noon and 2 pm daylight time (the hours

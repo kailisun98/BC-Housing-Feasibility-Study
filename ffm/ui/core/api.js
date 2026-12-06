@@ -244,19 +244,31 @@ async function staticNeighbours(site) {
   const reach = JSON.parse(engine.neighboursReach(JSON.stringify(site || {})));
   if (!reach) return { neighbours: [], reach_m: null };
   const [lat, lon, r] = reach;
-  const within = async (ds, rr, pages) => {
-    const out = [];
-    for (let page = 0; page < pages; page++) {
-      const res = await fetch(`${COV(ds)}?${new URLSearchParams({ where: `within_distance(geom, geom'POINT(${lon} ${lat})', ${Math.round(rr)}m)`, limit: "100", offset: String(page * 100) })}`);
-      if (!res.ok) { if (page === 0) throw new Error(`the City's parcel data answered ${res.status}`); break; }
-      const j = await res.json();
-      out.push(...(j.results || []));
-      if ((j.results || []).length < 100 || out.length >= (j.total_count || 0)) break;
-    }
-    return out;
-  };
-  const [parcels, zoning] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 40, 1).catch(() => null)]);
+  const [parcels, zoning] = await Promise.all([cityWithin("property-parcel-polygons", lat, lon, r, 3), cityWithin("zoning-districts-and-labels", lat, lon, r + 40, 1).catch(() => null)]);
   return { neighbours: JSON.parse(engine.neighbours(JSON.stringify(site), JSON.stringify(parcels), zoning ? JSON.stringify(zoning) : "")), reach_m: r };
+}
+
+/* A dataset's records within a radius of a point, a hundred a page; a refused first page is an error. */
+async function cityWithin(ds, lat, lon, rr, pages) {
+  const out = [];
+  for (let page = 0; page < pages; page++) {
+    const res = await fetch(`${COV(ds)}?${new URLSearchParams({ where: `within_distance(geom, geom'POINT(${lon} ${lat})', ${Math.round(rr)}m)`, limit: "100", offset: String(page * 100) })}`);
+    if (!res.ok) { if (page === 0) throw new Error(`the City's parcel data answered ${res.status}`); break; }
+    const j = await res.json();
+    out.push(...(j.results || []));
+    if ((j.results || []).length < 100 || out.length >= (j.total_count || 0)) break;
+  }
+  return out;
+}
+
+/* The parcels round a point on stop 01's map (5 Dec 2026, as server.do_lots): the browser asks the City for the
+   parcels and districts there, and the engine shapes them into lots to press. */
+async function staticLots(lat, lon, radius) {
+  if (!(lat > 48.9 && lat < 49.6 && lon > -123.6 && lon < -122.4)) throw new Error("That point is not in Metro Vancouver; the City's parcels are read only there.");
+  const r = Math.max(30, Math.min(Number(radius) || 150, 200));
+  await loadEngine();
+  const [parcels, zoning] = await Promise.all([cityWithin("property-parcel-polygons", lat, lon, r, 4), cityWithin("zoning-districts-and-labels", lat, lon, r + 40, 1).catch(() => null)]);
+  return { lots: JSON.parse(engine.lotsNear(lat, lon, JSON.stringify(parcels), zoning ? JSON.stringify(zoning) : "")), center: { lat, lon }, radius_m: r };
 }
 
 /* The City's SkyTrain stations, once a visit (as ffm.area.stations_fetch): each lot's transit-oriented tier is read
@@ -340,6 +352,7 @@ async function staticApi(path, opts) {
     }
     if (p === "/api/issues") return [];   // issues live beside the runs on the local server
     if (p === "/api/lookup") return staticLookup(q.get("q") || "", q.get("site_id"));
+    if (p === "/api/lots") return staticLots(Number(q.get("lat")), Number(q.get("lon")), q.get("radius"));
     if (p === "/api/area") return staticAreaFetch(q.get("q") || "", q.get("radius"), q.get("lat") ? Number(q.get("lat")) : null, q.get("lon") ? Number(q.get("lon")) : null);
     if (p === "/api/geocode") return staticGeocode(q.get("q") || "");
     if (p === "/api/area/zoning") return staticZoning(Number(q.get("lat")), Number(q.get("lon")), q.get("radius"));

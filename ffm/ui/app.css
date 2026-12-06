@@ -2125,6 +2125,21 @@ html:not(.settled) .panes { transition: none; }
 .stage-map.near-busy path.stage-near-lot { cursor: progress; }
 .stage-map .leaflet-tooltip.stage-near-n { padding: 0 3px; border: 0; background: rgba(255, 255, 255, .82); box-shadow: none; font: 600 11px/1.4 var(--sans); color: var(--c-drawink); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .stage-map path.stage-near-lot { transition: none; } }
+/* stop 01's map, right under the address field (5 Dec 2026, Kai's proposal A, then "on one screen with the map"): the
+   City's lots drawn thin, the one under the pointer and the chosen one in the parcel's signal blue, the chosen one
+   named under the map */
+.pick-label { display: block; margin: 16px 0 6px; }
+.stage-map.stage-pick { height: clamp(280px, 46vh, 420px); }
+.pick-under { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pick-under .pick-hint { margin: 0; }
+.pick-under .lots-near { margin-top: 0; }
+.pick-sheet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--c-envelope-line); border-radius: 4px; background: color-mix(in srgb, var(--c-envelope) 8%, var(--panel)); }
+.pick-sheet .pick-name { margin: 0; font-size: 14px; }
+.near-lot[aria-pressed="true"] { border-color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 14%, var(--panel)); }
+.stage-map path.stage-pick-lot { stroke: var(--c-drawink); stroke-width: 0.7; fill: var(--c-envelope); fill-opacity: 0.04; cursor: pointer; transition: fill-opacity .12s ease, stroke .12s ease; }
+.stage-map path.stage-pick-lot:hover, .stage-map path.stage-pick-lot.on { stroke: var(--c-envelope-line); stroke-width: 1.4; fill-opacity: 0.2; }
+.stage-map path.stage-pick-lot.chosen { stroke: var(--c-envelope-line); stroke-width: 2.4; fill-opacity: 0.32; }
+@media (prefers-reduced-motion: reduce) { .stage-map path.stage-pick-lot { transition: none; } }
 
 /* ---- a reader in plain words (a homeowner): the funders and the ledger wait a click away, not on the first screen */
 :root[data-plain="1"] .pill { white-space: normal; }

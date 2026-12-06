@@ -34,6 +34,7 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
     GET  /api/lookup?q=<address>            a proposed site file from Nominatim and the City's open data (network)
     GET  /api/lookup?site_id=<id>           the same for the City's parcel of that id (a neighbour pressed on the map)
     POST /api/neighbours                    body {site}: the parcels sharing a lot line with it (ffm.assembly.neighbours)
+    GET  /api/lots?lat=&lon=&radius=        the parcels round a point, to press on stop 01's map (ffm.assembly.lots_near)
     POST /api/read-site                     body {site, as_of?}: the site alone against layers A to C, nothing written
     POST /api/suggest                       body {site, programs, as_of?, candidate?, mix_shares?, fixed?}: a rule-derived
                                             option carried on from the manager's fixed figures, every
@@ -717,6 +718,36 @@ def do_neighbours(body: Any) -> dict:
     return {"neighbours": assembly.neighbours(body["site"], parcels, zoning), "reach_m": r}
 
 
+LOTS_RADIUS_MAX_M = 200.0
+
+
+def do_lots(lat: Any, lon: Any, radius: Any) -> dict:
+    """The parcels round a point on stop 01's map (5 Dec 2026, Kai's proposal A), each with its district, to press and
+    read by its parcel id: {lots: [...], center, radius_m} (ffm.assembly.lots_near; network). Only the parcels and the
+    districts are asked for, not the buildings and trees the planner reads, so a block comes in a second or two."""
+    try:
+        lat, lon = float(lat), float(lon)
+        r = max(30.0, min(float(radius or 150), LOTS_RADIUS_MAX_M))
+    except (TypeError, ValueError):
+        raise ApiError(400, "lat, lon and radius must be numbers.")
+    if not (48.9 < lat < 49.6 and -123.6 < lon < -122.4):
+        raise ApiError(400, "That point is not in Metro Vancouver; the City's parcels are read only there.")
+    from .. import assembly, lookup
+    from concurrent.futures import ThreadPoolExecutor
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fp = pool.submit(lookup.records_within, lookup.PARCEL_DATASET, lat, lon, r, 4)
+            fz = pool.submit(lookup.records_within, lookup.ZONING_DATASET, lat, lon, r + 40, 1)
+            parcels = fp.result()
+            try:
+                zoning = fz.result()
+            except (OSError, ValueError):
+                zoning = None    # the lots come back without their districts
+    except (OSError, ValueError) as e:
+        raise ApiError(502, f"The City's parcel data could not be reached: {e}")
+    return {"lots": assembly.lots_near(lat, lon, parcels, zoning), "center": {"lat": lat, "lon": lon}, "radius_m": r}
+
+
 def do_package(body: Any) -> dict:
     """The package for a run on screen (ffm.package): {ledger, massing?, layout?, proforma?, made?}. Nothing written."""
     if not isinstance(body, dict) or not isinstance(body.get("ledger"), dict):
@@ -989,6 +1020,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(diff_runs(first("from"), first("to")))
                 if path == "/api/lookup":
                     return self._json(do_lookup(first("q"), first("site_id")))
+                if path == "/api/lots":
+                    return self._json(do_lots(first("lat"), first("lon"), first("radius")))
                 if path == "/api/area":
                     return self._json(do_area_fetch(first("q"), first("radius"), first("lat"), first("lon")))
                 if path == "/api/geocode":

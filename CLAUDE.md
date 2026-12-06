@@ -2244,6 +2244,49 @@ the plans checked).
   `level_z_m`, so its plates should follow); the static web build was not walked; the 4-bed field's placeholder reads
   "not sure" where blank means none; the courtyard plate and a shared core stay "later" on the wish list.
 
+## Stop 01 on the map: a second way in (5 Dec 2026)
+
+Kai asked "do you think a mapped based interface to start would be better?"; my answer was to keep the address first
+and add a map beside it. Kai asked for wireframes, saw three proposals (A: a map tab beside the address; B: the map as
+the whole start; C: A with the role choosing which opens first) and chose **A alone**. Built as a switch ("An address |
+On the map"), then changed the same evening (Kai: "make it so that the address search is on one screen with the map. It
+can be right above"): **no switch; the address field, then "Or press the lot on the map" and the map right under it,
+on one card for every role.** Walked in the browser as a developer on the demo case's block (998 E 19th Ave): 66 lots in
+view at zoom 18, a press, "Read this lot", the same "Is this the parcel?" card, back, the keyboard path, 375 px; then,
+on the one-screen card, 998 E 19th Ave typed and looked up, "Look up another" back to the map on its block, and a lot
+beside it chosen from the list and read (no private house is named here).
+- **The engine** (`ffm/assembly.py`): `lots_near(lat, lon, parcels, zoning=None, max_lots=LOTS_NEAR_MAX 400)` shapes
+  the parcel records round a point as `neighbours` does ({site_id, address, civic_number, polygon_lonlat, area_m2,
+  district, cd1, centre, distance_m}), nearest first; a record with no site_id (it could not be read by one), no
+  outline or a second record of the same parcel is left out. `_outer_lonlat(rec)` is now shared with `neighbours`.
+  Pure.
+- **Both twins**: `GET /api/lots?lat=&lon=&radius=` (server.py `do_lots`: the radius held to 30–200 m, a point outside
+  Metro Vancouver refused before any request, the parcels (four pages) and the zoning asked together; only those two
+  datasets, not the planner's buildings and trees, so a block comes in a second or two); the static page's `staticLots`
+  with `ffm_lots_near` in the Pyodide shim. `staticNeighbours` now shares `cityWithin` with it.
+- **The page.** `cardSite`'s blank card: the address field and Look up, then `.pick-label` "Or press the lot on the
+  map" and `pickHtml()`, then the saved site, the demo case and the file. The map is `ffm/ui/site-map.js`: a Leaflet
+  map of the city (the last view kept in `P.view` and `localStorage` "ffm.stage.pick"; a `?run=` link loads no tiles
+  until its memo fails, as `mountStageMap`), the wheel zooming only once the map is pressed; from zoom 17
+  the lots in view are drawn thin (`.stage-pick-lot`), named on hover, with civic numbers from zoom 18 (hidden from
+  screen readers). A press chooses a lot: blue on the map and a sheet under it ("998 E 19th Ave · RM-1 · 2,812 m²",
+  "Read this lot"). The ten lots nearest the middle are buttons too (`data-pick-lot`; hovering or focusing one lights it;
+  Enter moves to "Read this lot", and the keyboard stays there when the lots reload after a pan). "Read this lot" is
+  `guide.js guidePickLot`: `/api/lookup?site_id=` into `guide.lookup`, so the "Is this the parcel?" card follows
+  unchanged except its words: "chosen on the map, from the City's parcel data", "Choose another lot", "choose another
+  lot on the map". The map is kept across drawings of the card (`placePick`, as `#stage-map` is). Nothing after 01
+  changes. The two halves agree: a lot read from the map fills the field with its address (the field's button keeps
+  "Look up" while a lot is read, `guide.picking`); an address looked up moves the map to its block at zoom 18 and lets
+  a chosen lot go (`pickFollow`), so "Look up another" comes back to the lots round it. Back from the parcel card, the
+  keyboard lands where the lot was found: "Read this lot" for a map pick, the field for an address.
+- `tests/test_map_start.py` (13 tests: the lots nearest first, named and measured, the ones left out, the cap,
+  neighbours unchanged, the server's refusals, the routes, the shim run in CPython, the field right above the map with
+  no switch, an address moving the map, the press read by parcel id, the map kept, the web build publishing
+  site-map.js). 787 tests; the one failure is still the untracked 636 Keefer option.
+- Not done: the static web build's fetch path was not walked (as piece 5); no transit rings or zoning washes on this map
+  (the planner has them); a lot on a district line is named by the district at its centre; one-finger drags on a phone
+  pan the map, as the stage's parcel map does; the planner's own map start is unchanged.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

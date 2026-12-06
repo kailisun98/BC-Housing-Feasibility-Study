@@ -13,6 +13,7 @@ import { continueWords, defaultPrograms, focusStage, renderGuide, renderStage } 
 import { setStep } from "./modes.js";
 import { applyReading } from "./roles.js";
 import { applyCohousing } from "./cohousing.js";
+import { pickFollow } from "./site-map.js";
 
 // ---- the stops' work: the lookup, the site, the reading, the suggestion, the option
 
@@ -21,12 +22,13 @@ export async function guideLookup() {
   // a problem with the lookup is said under the field too (route-stage.js reads guide.lookupError), where a phone
   // reader is looking, not only in the status line at the top (20 Nov 2026)
   if (q.length < 4) { guide.lookupError = "Type an address first: a number and a street, such as 609 Heatley Ave."; toast(guide.lookupError, true); renderGuide(); const a = $("#guide-address"); if (a) a.focus(); return; }
-  guide.lookupError = null;
+  guide.lookupError = null; guide.pickError = null;
   guide.busy.lookup = true; renderGuide();
   setStatus(`Looking up ${q}: the point, the district, the parcel, and the streets, buildings and trees around it…`, "busy");
   try {
     guide.lookup = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
     const s = guide.lookup.site;
+    pickFollow((s.lookup || {}).center);       // the map under the field goes to the address's block
     setStatus(`Found ${s.address}: ${s.zoning_district || "district not found"}, ${s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "no parcel"}. Check the parcel on the map, then use it.`, "ok");
   } catch (e) {
     guide.lookup = null;
@@ -35,6 +37,30 @@ export async function guideLookup() {
   } finally {
     guide.busy.lookup = false; renderGuide();
     const b = $("#guide-use-site") || $("#guide-address"); if (b) b.focus({ preventScroll: true });
+  }
+}
+
+/* A lot pressed on stop 01's map (5 Dec 2026, Kai's proposal A; site-map.js): read by the City's parcel id, as a lot
+   beside a site is, into the same "Is this the parcel?" card an address gives. Nothing is typed; the address field,
+   if the person turns back to it, holds the lot's civic address. */
+export async function guidePickLot(lot) {
+  if (!lot || !lot.site_id || guide.busy.lookup) return;
+  const name = String(lot.address || "the lot").replace(/,\s*Vancouver.*$/i, "");
+  guide.pickError = null; guide.lookupError = null;
+  guide.busy.lookup = true; guide.picking = true; renderGuide();
+  setStatus(`Reading ${name}: its district, its parcel, and the streets, buildings and trees around it…`, "busy");
+  try {
+    guide.lookup = await api(`/api/lookup?site_id=${encodeURIComponent(lot.site_id)}`);
+    const s = guide.lookup.site;
+    guide.address = String(s.address || "").replace(/,\s*Vancouver.*$/i, "");
+    setStatus(`Found ${s.address}: ${s.zoning_district || "district not found"}, ${s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "no parcel"}. Check the parcel on the map, then use it.`, "ok");
+  } catch (e) {
+    guide.lookup = null;
+    guide.pickError = `${name} could not be read: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")} Press it again, or look it up by its address.`;
+    toast(guide.pickError, true);
+  } finally {
+    guide.busy.lookup = false; guide.picking = false; renderGuide();
+    const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
   }
 }
 

@@ -6,6 +6,8 @@ are read across the lot lines between them (29 Nov 2026, the generalist plan's W
     assemble_sites(sites)         one site file from several looked-up ones: the merged parcel, its area, an equivalent
                                   rectangle, the context re-placed on the merged lot, and `assembly`, the record of the
                                   lots it was made from
+    neighbours(site, parcels)     the parcels that share a lot line with a site, to press on its map and add
+    lots_near(lat, lon, parcels)  the parcels round a point, to press on the map at stop 01 and read as the site
 
 Open-data lot lines do not always meet exactly, so corners within `tol_m` of each other are taken as one point and a
 corner that lies on a neighbour's lot line splits that line there. Two lots adjoin where they then share at least
@@ -242,10 +244,7 @@ def neighbours(site: dict, parcels: list[dict], zoning: list[dict] | None = None
         sid = str(rec.get("site_id") or "")
         if sid and (sid in own or sid in seen):
             continue
-        geom = ((rec.get("geom") or {}).get("geometry") or {})
-        coords = geom.get("coordinates") or []
-        outer = (coords[0][0] if coords and coords[0] else []) if geom.get("type") == "MultiPolygon" else (coords[0] if coords else [])
-        pts_ll = _open(outer)
+        pts_ll = _outer_lonlat(rec)
         if len(pts_ll) < 3:
             continue
         pts = [P(lon, lat) for lon, lat in pts_ll]
@@ -284,6 +283,51 @@ def neighbours_reach(site: dict) -> tuple[float, float, float] | None:
     P = project(lat0, lon0)
     far = max(math.hypot(*P(lon, lat)) for lon, lat in ring)
     return lat0, lon0, round(min(far + NEIGHBOURS_REACH_M, 250.0), 1)
+
+
+LOTS_NEAR_MAX = 400     # the most lots a map view is drawn with (four of the City's pages)
+
+
+def lots_near(lat: float, lon: float, parcels: list[dict], zoning: list[dict] | None = None, max_lots: int = LOTS_NEAR_MAX) -> list[dict[str, Any]]:
+    """The City's parcels round a point as lots a person can press on a map (5 Dec 2026, Kai's proposal A: "On the
+    map" at stop 01, a second way in beside the address). `parcels` are the parcel dataset's records round the point;
+    `zoning`, if given, names each lot's district at its centre.
+
+    Each is {site_id, address, civic_number, polygon_lonlat, area_m2, district, cd1, centre, distance_m}, the nearest
+    the point first, in the shape `neighbours` gives, so a pressed lot is read by its parcel id (lookup site_id) as a
+    lot beside a site is. A record with no site_id cannot be read that way and is left out, as is a second record of
+    the same parcel. Pure; no network."""
+    from .area import _district_at
+    from .lookup import civic_address
+    P = project(float(lat), float(lon))
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for rec in parcels or []:
+        sid = str(rec.get("site_id") or "").strip()
+        if not sid or sid in seen:
+            continue
+        pts_ll = _outer_lonlat(rec)
+        if len(pts_ll) < 3:
+            continue
+        seen.add(sid)
+        pts = [P(x, y) for x, y in pts_ll]
+        clon, clat = sum(p[0] for p in pts_ll) / len(pts_ll), sum(p[1] for p in pts_ll) / len(pts_ll)
+        cx, cy = P(clon, clat)
+        district, cd1 = _district_at((clon, clat), zoning) if zoning else (None, None)
+        out.append({"site_id": sid, "address": civic_address(rec.get("civic_number"), rec.get("streetname")) or None,
+                    "civic_number": rec.get("civic_number"), "polygon_lonlat": [list(p) for p in pts_ll] + [list(pts_ll[0])],
+                    "area_m2": round(abs(signed_area(pts)), 1), "district": district, "cd1": cd1,
+                    "centre": {"lat": round(clat, 7), "lon": round(clon, 7)}, "distance_m": round(math.hypot(cx, cy), 1)})
+    out.sort(key=lambda n: (n["distance_m"], n["site_id"]))
+    return out[:max_lots]
+
+
+def _outer_lonlat(rec: dict) -> list[Point]:
+    """A parcel record's outer ring, open, as [lon, lat] points: the first polygon's of a MultiPolygon."""
+    geom = ((rec.get("geom") or {}).get("geometry") or {})
+    coords = geom.get("coordinates") or []
+    outer = (coords[0][0] if coords and coords[0] else []) if geom.get("type") == "MultiPolygon" else (coords[0] if coords else [])
+    return _open(outer)
 
 
 def _same(values: list) -> Any:

@@ -135,6 +135,9 @@ def ffm_neighbours_reach(site_json):
 def ffm_neighbours(site_json, parcels_json, zoning_json=""):
     return json.dumps(assembly.neighbours(json.loads(site_json), json.loads(parcels_json), json.loads(zoning_json) if zoning_json else None))
 
+def ffm_lots_near(lat, lon, parcels_json, zoning_json=""):
+    return json.dumps(assembly.lots_near(float(lat), float(lon), json.loads(parcels_json), json.loads(zoning_json) if zoning_json else None))
+
 def ffm_cohousing(site_json, option_json, as_of):
     from ffm import cohousing
     site, option = json.loads(site_json), json.loads(option_json)
@@ -194,6 +197,7 @@ export function loadEngine() {
                layout: pyodide.globals.get("ffm_layout"),
                assemble: pyodide.globals.get("ffm_assemble"), pack: pyodide.globals.get("ffm_package"),
                neighbours: pyodide.globals.get("ffm_neighbours"), neighboursReach: pyodide.globals.get("ffm_neighbours_reach"),
+               lotsNear: pyodide.globals.get("ffm_lots_near"),
                cohousing: pyodide.globals.get("ffm_cohousing"), areaRead: pyodide.globals.get("ffm_area_read") };
     setEngineChip(`Engine ready in your browser · Python ${pyodide.runPython("import sys; '%d.%d' % sys.version_info[:2]")}`, "ready");
     return engine;

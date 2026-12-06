@@ -35,6 +35,7 @@ import {
 import { schedulesShown, showInputs } from "./modes.js";
 import { applyCohousing, cohousingBlock, placeShared, wireCohousing } from "./cohousing.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
+import { pickHtml, placePick, wirePick } from "./site-map.js";
 
 /* A parcel's shape in a manager's words, without the classifier's figures. */
 const shapeWords = shape => shape.class === "rectangle" ? "a rectangle"
@@ -422,6 +423,7 @@ export function renderStage() {
   if (!memo) return;
   if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; }      // the architect's stage is its first stop
   const keep = $("#stage-map", memo);
+  const keepPick = $("#stage-pick", memo);
   const keepCd1 = $("#stage-cd1-slot", memo);
   const focusKey = focusKeyOf(document.activeElement, memo);
   placeRunTools(false);
@@ -449,6 +451,7 @@ export function renderStage() {
     const m = $("#stage-map", memo);
     if (m) m.classList.toggle("near-busy", !!guide.busy.adjoin);
   }
+  placePick(memo, keepPick);       // stop 01's map way, kept across drawings of the card as the parcel's map is
   // the CD-1 form is kept across a re-render of the card (a chosen PDF would be lost with it), drawn when it is new
   const cd1 = $("#stage-cd1-slot", memo);
   if (cd1 && keepCd1 && keepCd1.innerHTML && keepCd1.dataset.sig === cd1.dataset.sig) cd1.replaceWith(keepCd1);
@@ -529,7 +532,8 @@ function cardSite() {
   const lk = guide.lookup;
   if (lk && lk.site) {
     const info = lk.site.lookup || {};
-    const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-lookup-again">Look up another</button>`;
+    const picked = String(info.geocoded_as || "").includes("chosen on the map");
+    const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-lookup-again">${picked ? "Choose another lot" : "Look up another"}</button>`;
     // a "nearest" parcel that is plainly another lot is not offered (25 Nov 2026): look up the nearest number instead
     const main = info.refused
       ? (info.nearest_on_street ? `<button type="button" class="btn btn-primary" id="guide-lookup-nearest" data-address="${h(info.nearest_on_street)}">Look up ${h(String(info.nearest_on_street).split(",")[0])}</button>` : "")
@@ -541,14 +545,20 @@ function cardSite() {
   // a failed lookup is said under the field as well as in the status line, which a phone has scrolled away (20 Nov
   // 2026); the field takes no autofill, since the browser's offer is the reader's own home address
   const err = !busy && guide.lookupError;
+  // the address and the map on one card (5 Dec 2026, Kai: "make it so that the address search is on one screen with
+  // the map. It can be right above"): the field first, the map under it to press a lot on; either gives the same
+  // "Is this the parcel?" card. A lot being read from the map keeps the field's own words.
+  const typed = busy && !guide.picking;
   const body = `
     <label class="addr-label" for="guide-address">The site's address</label>
     <div class="addr-row">
       <input type="text" id="guide-address" value="${h(guide.address)}" placeholder="e.g. 609 Heatley Ave" autocomplete="off" spellcheck="false"${err ? ' aria-invalid="true" aria-describedby="guide-address-err"' : ""}>
-      <button class="btn btn-primary" type="button" id="guide-lookup"${busy ? " disabled" : ""}>${busy ? "Looking up…" : "Look up"}</button>
+      <button class="btn btn-primary" type="button" id="guide-lookup"${busy ? " disabled" : ""}>${typed ? "Looking up…" : "Look up"}</button>
     </div>
     ${err ? `<p class="field-err" id="guide-address-err" role="alert">${h(err)}</p>` : ""}
-    <p class="help">${busy ? "The City's address list, then the district and the parcel; the streets, buildings and trees around it take a few seconds more." : "The City's address list gives the point; its open data the zoning district and the parcel."}</p>
+    <p class="help">${typed ? "The City's address list, then the district and the parcel; the streets, buildings and trees around it take a few seconds more." : "The City's address list gives the point; its open data the zoning district and the parcel."}</p>
+    <p class="addr-label pick-label" id="stage-pick-label">Or press the lot on the map</p>
+    ${pickHtml()}
     <div class="addr-alt">
       ${saved ? `<label class="addr-saved"><span class="cont">or a saved site</span><select id="guide-saved-site"><option value="">choose…</option>${saved}</select></label>` : ""}
       <span class="cont">or</span> <button type="button" class="linkish" id="stage-demo">the demo case</button> <span class="cont">(998 E 19th Ave as approved by Council, 25 Jul 2024)</span>
@@ -564,7 +574,7 @@ function previewFacts(found) {
   return `<div class="stage-site">
       <div class="stage-map" id="stage-map" data-sig="${h(mapSig(found))}" role="img" aria-label="The parcel the lookup found, on a map"><p class="help">Map loading…</p></div>
       <dl class="found-site">
-        <div><dt>Found</dt><dd><b>${h(found.address)}</b><span class="cont"> · from the ${info.geocoded_as && String(info.geocoded_as).includes("property address") ? "City's address list" : "address as geocoded"}</span></dd></div>
+        <div><dt>Found</dt><dd><b>${h(found.address)}</b><span class="cont"> · ${String(info.geocoded_as || "").includes("chosen on the map") ? "chosen on the map, from the City's parcel data" : `from the ${info.geocoded_as && String(info.geocoded_as).includes("property address") ? "City's address list" : "address as geocoded"}`}</span></dd></div>
         <div><dt>District</dt><dd>${found.zoning_district ? `<b>${h(districtOf(found))}</b>${districtWords(found)}` : "<i>not found</i>"}</dd></div>
         <div><dt>Lot</dt><dd>${found.site_area_m2 ? `<b>${h(fmtNum(found.site_area_m2))} m²</b> · ${h(found.frontage_m)} × ${h(found.depth_m)} m` : "<i>no parcel polygon at the point</i>"}${p.shape && p.shape.class !== "rectangle" ? ` <span class="cont">· ${h(shapeWords(p.shape))}</span>` : ""}</dd></div>
         ${info.refused ? `<div><dt>Not taken</dt><dd class="warn-text">You typed ${h(info.civic_typed)}; the City's list has no such number on this street, and this parcel is not the site: ${h(info.refused)}.${info.nearest_on_street ? ` The City's nearest number on that street is ${h(info.nearest_on_street)}.` : " Try the address as the City lists the lot."}</dd></div>`
@@ -573,7 +583,7 @@ function previewFacts(found) {
         ${info.outside_vancouver ? `<div><dt>Check</dt><dd class="warn-text">${h(found.municipality)} is outside the City of Vancouver: the rules here cannot read its zoning.</dd></div>` : ""}
       </dl>
     </div>
-    <p class="help">If the outline is wrong, look up another address.</p>`;
+    <p class="help">If the outline is wrong, ${String(info.geocoded_as || "").includes("chosen on the map") ? "choose another lot on the map" : "look up another address"}.</p>`;
 }
 
 /* A CD-1 lot whose by-law the rules do not hold: a place on the site card where the person can give a key and the
@@ -1626,7 +1636,10 @@ function wireStage(el) {
     addr.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); guideLookup(); } });
   }
   on("#guide-lookup", guideLookup);
-  on("#guide-lookup-again", () => { guide.lookup = null; renderGuide(); const a = $("#guide-address"); if (a) { a.focus(); a.select(); } });
+  wirePick($("#stage-pick-under", el));
+  // back to the blank card, on the way the parcel was found: the map's chosen lot, or the address field
+  const wayIn = onMap => { const p = onMap && ($("#stage-pick-read") || $("#stage-pick")); if (p) { p.focus({ preventScroll: true }); return; } const a = $("#guide-address"); if (a) { a.focus(); a.select(); } };
+  on("#guide-lookup-again", () => { const onMap = String((((guide.lookup || {}).site || {}).lookup || {}).geocoded_as || "").includes("chosen on the map"); guide.lookup = null; renderGuide(); wayIn(onMap); });
   const nearBtn = $("#guide-lookup-nearest", el);
   if (nearBtn) nearBtn.addEventListener("click", () => { guide.address = nearBtn.dataset.address.split(",")[0]; guide.lookup = null; guideLookup(); });
   on("#guide-use-site", guideUseSite);
@@ -1643,7 +1656,7 @@ function wireStage(el) {
   wireNear($("#stage-near", el));
   const tested = $("#guide-tested", el);
   if (tested) tested.addEventListener("change", () => guideTestDistrict(tested.value));
-  on("#guide-change-site", () => { guide.changing = true; guide.lookup = null; renderGuide(); const a = $("#guide-address"); if (a) a.focus(); });
+  on("#guide-change-site", () => { guide.changing = true; guide.lookup = null; renderGuide(); wayIn(false); });
   on("#guide-keep-site", () => { guide.saveOpen = !guide.saveOpen; renderGuide(); const i = $("#stage-save-id"); if (i) i.focus(); });
   on("#stage-save-cancel", () => { guide.saveOpen = false; renderGuide(); });
   on("#stage-save-go", async () => { const ok = await saveNow("site", { id: ($("#stage-save-id") || {}).value }); if (ok) { guide.saveOpen = false; renderGuide(); } });

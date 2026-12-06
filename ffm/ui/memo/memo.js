@@ -311,12 +311,14 @@ function wireJumps(memoEl) {
 }
 
 /* The enquiry sheet for the City, from answer 3's "By who must be hired" (5 Dec 2026, the wish list's piece 6). Wired
-   once on #memo; it prints the memo on screen now. */
+   once on #memo; it prints the memo on screen now. The wired flag must not share the button's attribute: it was
+   `data-enquiry` on #memo itself, so every click in the memo (a tab, a fold, a link) found it and opened the print
+   dialog (5 Dec 2026). */
 function wireEnquiry(memoEl) {
-  if (memoEl.dataset.enquiry) return;
-  memoEl.dataset.enquiry = "1";
+  if (memoEl.dataset.enquiryWired) return;
+  memoEl.dataset.enquiryWired = "1";
   memoEl.addEventListener("click", e => {
-    if (!e.target.closest("[data-enquiry]") || !state.run) return;
+    if (!e.target.closest("button[data-enquiry]") || !state.run) return;
     printEnquiry(state.run, refOf);
   });
 }

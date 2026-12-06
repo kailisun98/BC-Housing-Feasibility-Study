@@ -2193,6 +2193,13 @@ answer, 375 px).
   enquiry sheet is the City's paper); a record travels with the site (Save site as… keeps it, an unsaved site's lives
   in the browser's draft); the sheet was checked on screen, not printed through the dialog; the static web build was
   not walked; the architect's Site schedule has no control for it (the record is made at the manager's 01).
+- **Fixed the same evening (Kai: "when i click any tab … a print screen occurs").** `wireEnquiry` (memo/memo.js) marked
+  #memo as wired with `data-enquiry`, the enquiry button's own attribute, and its handler asked
+  `closest("[data-enquiry]")`: every click in the memo found #memo and printed the sheet. The flag is now
+  `data-enquiry-wired` and the handler asks for `button[data-enquiry]`. `tests/test_ui_wiring_flags.py` finds every
+  "wired once" flag in ffm/ui (a name a file tests before returning and sets to "1") and fails if any is also a
+  `[data-…]` selector; BCHFT has no enquiry sheet and no such clash. Checked in the browser with `window.print`
+  counted: five tabs, the keyboard and plain text print nothing; the enquiry button prints once.
 
 ## The wish list, piece 7: the building model (5 Dec 2026)
 

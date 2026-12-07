@@ -50,6 +50,10 @@ export const ROLES = {
     line: "The site plan and section, the zoning limits in one table, and blocks you can move floor by floor. Compare options, then take it into Revit or CAD.",
     steps: ["Start a site, or open a package issued to you", "Site plan, section and the district guidelines", "Load the program", "Place the blocks", "Compare options", "Export, or issue back"],
     depth: { site: "full", zoning: "full", envelope: "full", program: "full", massing: "full", checks: "full", money: "off", area: "summary", handoff: "export" },
+    // the site questions 01 does not ask an architect (5 Dec 2026, Kai: "For the architect flow. remove the question of
+    // community vision areas, ownership of land questions. and area plan questions"): the client's and the City's to
+    // settle. The fields stay in the Site schedule; left blank, the memo carries them as open items, as Not sure does
+    skips: ["in_former_community_vision_area", "owner_type", "area_plan"],
   },
   homeowner: {
     label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
@@ -118,6 +122,9 @@ try { const q = new URLSearchParams(location.search).get("role"); if (q && ROLES
 
 export const currentRole = () => (state.role && ROLES[state.role] ? state.role : null);
 export const roleProfile = () => ROLES[currentRole()] || null;
+
+/* Whether this role is spared a question the route would ask (a role's `skips`). */
+export const roleSkips = key => { const r = roleProfile(); return !!(r && r.skips && r.skips.includes(key)); };
 
 export function initialRole() {
   try {

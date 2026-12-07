@@ -7,6 +7,12 @@
    middle of the map are buttons too, for a keyboard and a screen reader. An address looked up moves the map to its
    block (pickFollow), so "Look up another" comes back to the lots round it.
 
+   Several lots (5 Dec 2026, Kai: "Allow for the selection tool to select multiple sites in step one, this can save
+   some time"): a press adds a lot to the ones chosen and a second press lets it go, so a site of two or more lots is
+   chosen in one go instead of one lot, then "Add an adjoining lot" for each of the rest. "Read these lots" merges them
+   as the adjoining lot's field does (guidePickLots, ffm/assembly.py assemble_sites); lots that share no lot line are
+   refused in the engine's words under the map, and the lots chosen are kept to change.
+
    The engine shapes the lots (ffm/assembly.py lots_near, through /api/lots); this only fetches and draws. The map is
    kept across re-renders of the card (placePick), as the stage's parcel map is. */
 
@@ -14,7 +20,7 @@ import { $, $$, fmtNum, h } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { api } from "./core/api.js";
 import { loadLeaflet } from "./route-stage.js";
-import { guidePickLot } from "./guide.js";
+import { guidePickLot, guidePickLots } from "./guide.js";
 
 const VIEW_KEY = "ffm.stage.pick";
 const CITY = { lat: 49.2490, lon: -123.1160, zoom: 12.5 };     // the City of Vancouver, Burrard Inlet to the Fraser
@@ -22,9 +28,12 @@ const LOTS_ZOOM = 17;            // a block: the lots are drawn from here in
 const LABELS_ZOOM = 18;          // and their civic numbers written on them from here
 const RADIUS_MAX_M = 200;        // as server.LOTS_RADIUS_MAX_M
 const LIST_MAX = 10;
+const PICK_MAX = 12;             // as assembly.MAX_LOTS
 
-/* What the map holds: the lots read for the view, the one chosen, and what the line under the map says. */
-const P = { lots: [], chosen: null, hint: "", busy: false, error: "", seq: 0, timer: 0, view: null };
+/* What the map holds: the lots read for the view, the ones chosen (in the order pressed: the first gives the street),
+   and what the line under the map says. */
+const P = { lots: [], picked: [], hint: "", busy: false, error: "", seq: 0, timer: 0, view: null };
+const isPicked = l => P.picked.some(x => x.site_id === l.site_id);
 
 const shortAddress = a => String(a || "").replace(/,\s*Vancouver.*$/i, "").trim();
 const lotName = l => shortAddress(l && l.address) || "A lot with no civic number";
@@ -32,23 +41,29 @@ const lotWords = l => `${l.district ? h(l.district) : "district not found"} · $
 
 /* The map way's body: the map, then what is under it (drawn again by itself as the lots arrive). */
 export function pickHtml() {
-  return `<div class="stage-map stage-pick" id="stage-pick" role="region" aria-label="A map of Vancouver to find the site on: zoom in to a block, then press a lot. The lots nearest the middle of the map are also buttons under it."><p class="help">Map loading…</p></div>
+  return `<div class="stage-map stage-pick" id="stage-pick" role="region" aria-label="A map of Vancouver to find the site on: zoom in to a block, then press a lot, or each of the lots that make up the site. The lots nearest the middle of the map are also buttons under it."><p class="help">Map loading…</p></div>
     <div class="pick-under" id="stage-pick-under">${underHtml()}</div>`;
 }
 
 function underHtml() {
   const busy = !!guide.busy.lookup;
-  const c = P.chosen;
+  const c = P.picked, n = c.length;
   const err = guide.pickError || P.error;
   const hint = P.busy ? "Reading the City's parcels in view…" : P.hint || "Drag the map to the block, and zoom in to see its lots.";
-  const sheet = c ? `<div class="pick-sheet" id="stage-pick-lot">
-        <p class="pick-name"><b>${h(lotName(c))}</b> <span class="cont">· ${lotWords(c)}</span></p>
+  const area = c.reduce((t, l) => t + (Number(l.area_m2) || 0), 0);
+  // one lot as before; several named each with a button to let it go, for a keyboard that cannot reach it on the map
+  const sheet = n === 1 ? `<div class="pick-sheet" id="stage-pick-lot">
+        <p class="pick-name"><b>${h(lotName(c[0]))}</b> <span class="cont">· ${lotWords(c[0])}</span></p>
         <button type="button" class="btn btn-primary" id="stage-pick-read"${busy ? " disabled" : ""}>${busy ? "Reading the lot…" : "Read this lot"}</button>
+      </div>` : n > 1 ? `<div class="pick-sheet pick-many" id="stage-pick-lot">
+        <p class="pick-name"><b>${n} lots</b> <span class="cont">· ${h(fmtNum(Math.round(area)))} m² together, read as one site where they share lot lines</span></p>
+        <span class="pick-chips" role="group" aria-label="The lots chosen">${c.map((l, i) => `<button type="button" class="pick-chip" data-unpick="${i}" aria-label="Let go of ${h(lotName(l))}"${busy ? " disabled" : ""}>${h(lotName(l))}<span aria-hidden="true"> ×</span></button>`).join("")}</span>
+        <button type="button" class="btn btn-primary" id="stage-pick-read"${busy ? " disabled" : ""}>${busy ? `Reading the ${n} lots…` : `Read these ${n} lots as one site`}</button>
       </div>` : "";
   const near = P.lots.slice(0, LIST_MAX);
   const list = near.length ? `<div class="lots-near">
-        <span class="lots-near-h" id="stage-pick-h">Or choose one here, nearest the middle of the map first:</span>
-        <span class="lots-near-list" role="group" aria-labelledby="stage-pick-h">${near.map((l, i) => `<button type="button" class="btn btn-quiet btn-small near-lot" data-pick-lot="${i}" aria-pressed="${!!c && c.site_id === l.site_id}">${h(lotName(l))}<span class="cont"> · ${lotWords(l)}</span></button>`).join("")}</span>
+        <span class="lots-near-h" id="stage-pick-h">Or choose here, nearest the middle of the map first; press again to let one go:</span>
+        <span class="lots-near-list" role="group" aria-labelledby="stage-pick-h">${near.map((l, i) => `<button type="button" class="btn btn-quiet btn-small near-lot" data-pick-lot="${i}" aria-pressed="${isPicked(l)}">${h(lotName(l))}<span class="cont"> · ${lotWords(l)}</span></button>`).join("")}</span>
       </div>` : "";
   return `<p class="help pick-hint" role="status">${h(hint)}</p>
     ${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}
@@ -72,13 +87,19 @@ function savedView() {
   return CITY;
 }
 
-/* An address looked up above the map: the map is left at its block, and a lot chosen before is let go, so the card
+/* An address looked up above the map: the map is left at its block, and the lots chosen before are let go, so the card
    that comes back after "Look up another" shows the lots round the address. */
 export function pickFollow(center) {
   if (!center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lon))) return;
-  P.chosen = null;
+  P.picked = [];
   P.lots = [];
   keepView({ lat: Number(center.lat), lon: Number(center.lon), zoom: LABELS_ZOOM });
+}
+
+/* The site is set (guideUseSite): the lots chosen for it are let go, so "Change the site" opens on a map with none. */
+export function pickClear() {
+  P.picked = [];
+  P.error = "";
 }
 
 /* Where the map was left: for this visit in P.view, and for the next in the browser (where it keeps anything). */
@@ -130,7 +151,7 @@ async function loadLots() {
     P.lots = res.lots || [];
     P.error = "";
     P.hint = P.lots.length
-      ? `${P.lots.length} lots in view${reach > RADIUS_MAX_M ? ` (within ${RADIUS_MAX_M} m of the middle: drag the map to read further out)` : ""}. Press one to choose it.`
+      ? `${P.lots.length} lots in view${reach > RADIUS_MAX_M ? ` (within ${RADIUS_MAX_M} m of the middle: drag the map to read further out)` : ""}. Press one to choose it, and the lots beside it if the site is more than one.`
       : "The City's data has no parcels here: drag the map to a block.";
   } catch (e) {
     if (seq !== P.seq) return;
@@ -142,18 +163,19 @@ async function loadLots() {
   }
 }
 
-/* The lots on the map, the chosen one in the signal blue (the stylesheet's .stage-pick-lot). */
+/* The lots on the map, the chosen ones in the signal blue (the stylesheet's .stage-pick-lot); a chosen lot the view has
+   moved off is still drawn. */
 function paint(box) {
   const map = box && box._map, L = window.L;
   if (!map || !L) return;
   box._layer.clearLayers();
   box._polys = new Map();
-  const lots = P.chosen && !P.lots.some(l => l.site_id === P.chosen.site_id) ? [...P.lots, P.chosen] : P.lots;
+  const lots = [...P.lots, ...P.picked.filter(x => !P.lots.some(l => l.site_id === x.site_id))];
   const labels = map.getZoom() >= LABELS_ZOOM;
   for (const l of lots) {
-    const on = !!P.chosen && P.chosen.site_id === l.site_id;
+    const on = isPicked(l);
     const poly = L.polygon(l.polygon_lonlat.map(p => [p[1], p[0]]), { className: `stage-pick-lot${on ? " chosen" : ""}`, bubblingMouseEvents: false });
-    poly.bindTooltip(`<b>${h(lotName(l))}</b> · ${lotWords(l)}<br>${on ? "Chosen: read it under the map" : "Press to choose it"}`, { sticky: true });
+    poly.bindTooltip(`<b>${h(lotName(l))}</b> · ${lotWords(l)}<br>${on ? "Chosen: press again to let it go" : P.picked.length ? "Press to add it to the site" : "Press to choose it"}`, { sticky: true });
     poly.on("click", () => choose(l));
     poly.addTo(box._layer);
     box._polys.set(l.site_id, poly);
@@ -173,36 +195,43 @@ function refresh() {
   const el = $("#stage-pick-under");
   if (!el) return;
   const a = document.activeElement;
-  const key = a && el.contains(a) ? (a.id ? `#${a.id}` : a.dataset.pickLot !== undefined ? `[data-pick-lot="${a.dataset.pickLot}"]` : null) : null;
+  const key = a && el.contains(a) ? (a.id ? `#${a.id}` : a.dataset.pickLot !== undefined ? `[data-pick-lot="${a.dataset.pickLot}"]` : a.dataset.unpick !== undefined ? `[data-unpick="${a.dataset.unpick}"]` : null) : null;
   el.innerHTML = underHtml();
   wirePick(el);
-  if (key) { const again = $(key, el) || $("#stage-pick-read", el); if (again) again.focus({ preventScroll: true }); }
+  if (key) { const again = $(key, el) || $("[data-unpick]", el) || $("#stage-pick-read", el) || $("[data-pick-lot]", el); if (again) again.focus({ preventScroll: true }); }
 }
 
-function choose(l, fromList = false) {
+/* A press: the lot joins the ones chosen, or, chosen already, is let go. A pressed list button keeps the keyboard on
+   itself, so the next lot is one Tab away and the sheet's button a few more. */
+function choose(l) {
   if (!l || guide.busy.lookup) return;
-  P.chosen = l;
-  guide.pickError = null;
+  guide.pickError = null; P.error = "";
+  if (isPicked(l)) P.picked = P.picked.filter(x => x.site_id !== l.site_id);
+  else if (P.picked.length >= PICK_MAX) P.error = `At most ${PICK_MAX} lots are read as one site. Let one go first.`;
+  else P.picked = [...P.picked, l];
   paint($("#stage-pick"));
   refresh();
-  const b = $("#stage-pick-read");
-  if (b && fromList) b.focus({ preventScroll: true });
 }
 
-/* The chosen lot read as the site: its district, its parcel and what stands round it, by its parcel id. */
+/* The chosen lots read as the site: one by its parcel id, as before; several merged where they share lot lines. */
 function readChosen() {
-  if (P.chosen) guidePickLot(P.chosen);
+  if (P.picked.length === 1) guidePickLot(P.picked[0]);
+  else if (P.picked.length > 1) guidePickLots(P.picked);
 }
 
 export function wirePick(root) {
   if (!root) return;
   const read = $("#stage-pick-read", root);
   if (read) read.addEventListener("click", readChosen);
+  $$("[data-unpick]", root).forEach(b => {
+    const l = P.picked[Number(b.dataset.unpick)];
+    if (l) b.addEventListener("click", () => choose(l));
+  });
   const lit = (l, on) => { const m = $("#stage-pick"), poly = m && m._polys && m._polys.get(l.site_id), el = poly && poly.getElement(); if (el) el.classList.toggle("on", on); };
   $$("[data-pick-lot]", root).forEach(b => {
     const l = P.lots[Number(b.dataset.pickLot)];
     if (!l) return;
-    b.addEventListener("click", () => choose(l, true));
+    b.addEventListener("click", () => choose(l));
     b.addEventListener("mouseenter", () => lit(l, true));
     b.addEventListener("mouseleave", () => lit(l, false));
     b.addEventListener("focus", () => lit(l, true));

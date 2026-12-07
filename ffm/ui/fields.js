@@ -4,6 +4,12 @@
 
 export const TRI = "tri";
 
+/* The Option schedule's funder rows, in one group the schedule shows folded (5 Dec 2026, Kai: "remove funders' terms for
+   unit mixes ... by standard show regular unit mix. and have the others hidden by default"): the rent tiers, the
+   below-market and HILs terms, the programs, site control and the land's tenure. The bedroom mix stays open in Homes.
+   Nothing is taken out of the file or the rules: a row folded is still read, and a blank still comes back uncertain. */
+export const TERMS_GROUP = "The funders' terms";
+
 /* Every input the tool asks for, once (16 Nov 2026; before, six lists described overlapping fields). Each entry says
    which file it belongs to (`on`), where the architect's schedule shows it (`group`, and `rowOf` for figures read
    together), who reads it (`need`: "run" the engine cannot build the memo without it, "rule" a rule reads it and a
@@ -249,7 +255,7 @@ const FIELDS = [
       when: (site, val) => !!val && val("approval_route") === "development_permit",
       why: "An issued permit settles the yards, the trees and what stays on the lot: they leave the open items, and the front sheet says it is decided." },
     info: "The date the City issued the development permit. The memo's front sheet lists it as already decided, and the items a permit settles (the yards, the trees, the buildings that stay, heritage) leave the open items." },
-  { on: "option", key: "land_agreement_signed_on", group: "Funding", label: "Land agreement signed on", type: "text", need: "rule",
+  { on: "option", key: "land_agreement_signed_on", group: TERMS_GROUP, label: "Land agreement signed on", type: "text", need: "rule",
     help: "A date. Blank: not yet signed.",
     ask: { stop: 2, q: "Is the land agreement signed? The date, if so", who: "you", placeholder: "2026-03-31", funders: true,
       when: (site, val) => !!val && !!val("land_tenure"),
@@ -321,50 +327,51 @@ const FIELDS = [
     ask: { stop: 2, q: "Tenure", who: "you", when: () => !READ_ROLES.includes(document.documentElement.dataset.role || ""),
       why: "Social housing pays no development cost levies and rezones under the social housing policy; secured market rental answers to the below-market rental policy." },
     info: "Social housing, as the DCL By-law defines it, is exempt from development cost levies and community amenity contributions and rezones under the social housing policy. Secured market rental answers to the below-market rental policy instead (20% of floor area at 20% below the CMHC average)." },
-  { on: "option", key: "share_below_hils", group: "Tenure", rowOf: "t1", label: "Share below HILs", type: "number", share: true, need: "rule",
+  { on: "option", key: "share_below_hils", group: TERMS_GROUP, rowOf: "t1", label: "Share below HILs", type: "number", share: true, need: "rule",
     reads: ["social_housing_definition"], help: "0.30 = 30%", figure: { g: "terms", n: 13, kind: "number" },
     info: "Housing Income Limits are BC Housing's yearly income ceilings by unit size. The City's social housing definition needs at least 30% of the units for households below the HILs, at rents of at most 30% of income. 0.30 means 30%." },
-  { on: "option", key: "max_rent_share_of_income", group: "Tenure", rowOf: "t1", label: "Max rent / income", type: "number", share: true, need: "rule",
+  { on: "option", key: "max_rent_share_of_income", group: TERMS_GROUP, rowOf: "t1", label: "Max rent / income", type: "number", share: true, need: "rule",
     reads: ["social_housing_definition"], help: "0.30 = 30%",
     info: "The rent ceiling for the HILs units: at most 30% of household income under the City's definition." },
-  { on: "option", key: "housing_agreement_years", group: "Tenure", rowOf: "t1", label: "Agreement (years)", type: "number", int: true, need: "rule",
+  { on: "option", key: "housing_agreement_years", group: TERMS_GROUP, rowOf: "t1", label: "Agreement (years)", type: "number", int: true, need: "rule",
     reads: ["social_housing_definition"], figure: { g: "terms", n: 14, kind: "int" },
     info: "The City secures social housing by a housing agreement for the longer of 60 years and the life of the building; BC Builds' leases run 60 to 99 years." },
-  { on: "option", key: "owner_type_at_completion", group: "Tenure", label: "Owner at completion", type: "select", need: "rule", reads: ["social_housing_definition"],
+  { on: "option", key: "owner_type_at_completion", group: TERMS_GROUP, label: "Owner at completion", type: "select", need: "rule", reads: ["social_housing_definition"],
     options: [["", "Not sure"], ["non_profit_society", "Non-profit society"], ["housing_cooperative", "Housing co-operative"],
       ["city", "City"], ["province", "Province"], ["canada", "Canada"], ["private", "Private"]],
     info: "The social housing definition needs the building owned by a non-profit society, a housing co-operative, the City, the Province or Canada. A private owner fails it." },
-  { on: "option", key: "public_funding", group: "Funding", label: "Public funding sought", type: TRI, need: "",
+  { on: "option", key: "public_funding", group: TERMS_GROUP, label: "Public funding sought", type: TRI, need: "",
     reads: ["chf_fit", "bc_builds_fit"],
     // asked of a developer (5 Dec 2026, the role pass): a market project by default, the funders' questions on a yes
     ask: { stop: 2, q: "Will you seek public funding?", who: "you", when: () => (document.documentElement.dataset.role || "") === "developer",
       why: "Yes, or not sure, tests the funders' criteria (BC Builds, the Community Housing Fund) and asks their questions. No reads the option as a market project: no program's grant is counted." },
     info: "No: a market developer, a homeowner or a group paying its own way. The funders' criteria are then not read as this option's open items and answer 2 says no funding is sought; the programs stay listed in the ledger. Yes or not sure: the target programs below are tested as before." },
-  { on: "option", key: "target_programs", group: "Funding", label: "Target programs", type: "programs", need: "rule", reads: ["chf_fit", "bc_builds_fit"],
+  { on: "option", key: "target_programs", group: TERMS_GROUP, label: "Target programs", type: "programs", need: "rule", reads: ["chf_fit", "bc_builds_fit"],
     info: "The funders whose fit decides the memo's second answer. Programs left unticked are still run and listed in the ledger as information." },
-  { on: "option", key: "rent_tiers_units.market", group: "Funding", rowOf: "tiers", label: "Market units", type: "number", int: true, need: "rule",
+  { on: "option", key: "rent_tiers_units.market", group: TERMS_GROUP, rowOf: "tiers", label: "Market units", type: "number", int: true, need: "rule",
     reads: ["chf_fit"], figure: { g: "homes", n: 9, kind: "int" },
     info: "The Community Housing Fund's mix: 30% of units at market-ish rents for low to moderate incomes (2026 limits $90,560 under two bedrooms, $146,270 two bedrooms and up), 50% rent-geared-to-income, 20% deep subsidy, each within 2 points. Blank tiers leave the fund's check uncertain." },
-  { on: "option", key: "rent_tiers_units.rgi", group: "Funding", rowOf: "tiers", label: "RGI units", type: "number", int: true, need: "rule",
+  { on: "option", key: "rent_tiers_units.rgi", group: TERMS_GROUP, rowOf: "tiers", label: "RGI units", type: "number", int: true, need: "rule",
     reads: ["chf_fit"], figure: { g: "homes", n: 10, kind: "int" },
     info: "Rent-geared-to-income units: 50% of the total under the Community Housing Fund's 30/50/20 mix." },
-  { on: "option", key: "rent_tiers_units.deep_subsidy", group: "Funding", rowOf: "tiers", label: "Deep-subsidy units", type: "number", int: true, need: "rule",
+  { on: "option", key: "rent_tiers_units.deep_subsidy", group: TERMS_GROUP, rowOf: "tiers", label: "Deep-subsidy units", type: "number", int: true, need: "rule",
     reads: ["chf_fit"], figure: { g: "homes", n: 11, kind: "int" },
     info: "Deep-subsidy (shelter-rate) units: 20% of the total under the Community Housing Fund's 30/50/20 mix." },
-  { on: "option", key: "accessible_units", group: "Funding", rowOf: "f2", label: "Accessible units", type: "number", int: true, need: "rule",
+  // the accessible homes are the architect's to lay out, so they stay open with the mix (5 Dec 2026)
+  { on: "option", key: "accessible_units", group: "Homes", label: "Accessible units", type: "number", int: true, need: "rule",
     reads: ["chf_fit"], figure: { g: "homes", n: 12, kind: "int" },
     info: "The Community Housing Fund needs at least 5% of units accessible (adaptable units are counted separately by the design guidelines)." },
-  { on: "option", key: "below_market_unit_share", group: "Funding", rowOf: "f2", label: "Below-market share", type: "number", share: true, need: "rule",
+  { on: "option", key: "below_market_unit_share", group: TERMS_GROUP, rowOf: "f2", label: "Below-market share", type: "number", share: true, need: "rule",
     reads: ["bc_builds_fit", "below_market_rental_policy"], help: "of units, 0–1", figure: { g: "terms", n: 15, kind: "number" },
     info: "BC Builds: at least 20% of the units at least 20% below market rent; 1.0 means every unit. The City's below-market rental policy for secured market rental counts floor area instead." },
-  { on: "option", key: "below_market_discount", group: "Funding", rowOf: "f2", label: "Discount to market", type: "number", share: true, need: "rule",
+  { on: "option", key: "below_market_discount", group: TERMS_GROUP, rowOf: "f2", label: "Discount to market", type: "number", share: true, need: "rule",
     reads: ["bc_builds_fit", "below_market_rental_policy"], help: "0.20 = 20%", figure: { g: "terms", n: 16, kind: "number" },
     info: "The discount of those units to market: at least 20% for BC Builds (0.20)." },
-  { on: "option", key: "site_control", group: "Funding", label: "Site control", type: "select", need: "rule", reads: ["chf_fit"], options: SITE_CONTROL,
+  { on: "option", key: "site_control", group: TERMS_GROUP, label: "Site control", type: "select", need: "rule", reads: ["chf_fit"], options: SITE_CONTROL,
     ask: { stop: 2, q: "Site control", who: "you", funders: true,
       why: "The Community Housing Fund's readiness bar: a finalized deal, a purchase agreement, a letter of intent or a council resolution; none yet fails it." },
     info: "Readiness for a funding call. The Community Housing Fund accepts a finalized deal, a purchase agreement, a letter of intent or a council resolution; 'none yet' fails the readiness bar. Construction must also be able to start within 18 months of an award." },
-  { on: "option", key: "land_tenure_plan", group: "Funding", label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
+  { on: "option", key: "land_tenure_plan", group: TERMS_GROUP, label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
     help: "Leave blank to use the site's; write “to confirm” if unsettled.",
     info: "Who will hold the land. The Community Housing Fund needs a lease of at least 60 years at nominal value, or ownership. Write 'to confirm' while it is unsettled: the check then returns uncertain instead of guessing. The option's own tenure plan overrides the site's." },
   { on: "option", key: "replacement_trees_proposed", group: "Trees", label: "Replacement trees proposed", type: "number", int: true, need: "rule",
@@ -406,7 +413,7 @@ const FIELDS = [
     ask: { stop: 2, q: "Who will operate the homes?", who: "you", placeholder: "the society itself, or the partner's name", funders: true,
       why: "A funder asks who runs the building before anything else. Blank is an open item where the housing is supportive, transitional or a shelter, or where the land owner is not the proponent." },
     info: "The operator's name, printed in the memo's title block. Where it differs from the proponent, the memo asks for the agreement between them." },
-  { on: "option", key: "land_tenure", group: "Funding", label: "How the homes' land is held", type: "select", need: "rule", reads: ["chf_fit"],
+  { on: "option", key: "land_tenure", group: TERMS_GROUP, label: "How the homes' land is held", type: "select", need: "rule", reads: ["chf_fit"],
     // one "Not sure" (24 Nov 2026: "Not sure" and "Still to settle" sat side by side and meant the same; the engine
     // still reads a saved "to_confirm" as unsure)
     options: [["", "Not sure"], ["owned", "Owned by the proponent"], ["lease_60_plus", "A lease of 60 years or more at a nominal rent"], ["lease_shorter", "A shorter lease"], ["air_space_parcel", "An air-space parcel or strata lot"]],
@@ -479,6 +486,12 @@ function layoutOf(on) {
       if (!r) g.fields.push(r = { row: true, id: f.rowOf, fields: [] });
       r.fields.push(f);
     } else g.fields.push(f);
+  }
+  // the funders' terms after the tenure they qualify (their first row, the land agreement, is defined earlier)
+  const ti = groups.findIndex(g => g.group === TERMS_GROUP);
+  if (ti >= 0) {
+    const [terms] = groups.splice(ti, 1), at = groups.findIndex(g => g.group === "Tenure");
+    groups.splice(at >= 0 ? at + 1 : groups.length, 0, terms);
   }
   return groups;
 }

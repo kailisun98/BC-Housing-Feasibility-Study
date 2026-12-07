@@ -13,7 +13,7 @@ import { continueWords, defaultPrograms, focusStage, renderGuide, renderStage } 
 import { setStep } from "./modes.js";
 import { applyReading } from "./roles.js";
 import { applyCohousing } from "./cohousing.js";
-import { pickFollow } from "./site-map.js";
+import { pickClear, pickFollow } from "./site-map.js";
 
 // ---- the stops' work: the lookup, the site, the reading, the suggestion, the option
 
@@ -64,6 +64,49 @@ export async function guidePickLot(lot) {
   }
 }
 
+/* Several lots pressed on stop 01's map (5 Dec 2026, Kai: "Allow for the selection tool to select multiple sites in
+   step one, this can save some time"). Their outlines, as the map drew them, are merged first, so lots that share no
+   lot line are refused in the engine's words before any is read; then each is read by its parcel id, four at a time,
+   and the engine merges them as "Add an adjoining lot" does (ffm/assembly.py assemble_sites), the first lot pressed
+   giving the street and the context. The card that follows is the same "Is this the parcel?", for the whole site. A
+   refusal is said under the map and the lots chosen are kept, to let one go. */
+export async function guidePickLots(lots) {
+  const list = (lots || []).filter(l => l && l.site_id && Array.isArray(l.polygon_lonlat));
+  if (list.length < 2) return guidePickLot(list[0]);
+  if (guide.busy.lookup) return;
+  guide.pickError = null; guide.lookupError = null;
+  guide.busy.lookup = true; guide.picking = true; renderGuide();
+  setStatus(`Reading ${list.length} lots: whether they share lot lines, then each one's district, parcel and surroundings…`, "busy");
+  try {
+    await postJSON("/api/assemble", { sites: list.map(l => ({ address: l.address || null, zoning_district: l.district || null,
+      parcel: { polygon_lonlat: l.polygon_lonlat, site_id: l.site_id } })) });
+    const found = await inTurns(list, 4, l => api(`/api/lookup?site_id=${encodeURIComponent(l.site_id)}`));
+    const s = (await postJSON("/api/assemble", { sites: found.map(f => f.site) })).site;
+    // read as chosen on the map (the card's words and "Choose another lot" go by it), centred on the whole outline
+    const first = found[0].site.lookup || {};
+    s.lookup = { ...first, center: (s.osm && s.osm.center) || first.center };
+    guide.lookup = { ...found[0], site: s };
+    guide.address = String(found[0].site.address || "").replace(/,\s*Vancouver.*$/i, "");
+    setStatus(`Found ${list.length} lots as one site: ${fmtNum(s.site_area_m2)} m²${s.zoning_district ? `, ${s.zoning_district}` : ", in different districts"}. Check the outline on the map, then use it.`, "ok");
+  } catch (e) {
+    guide.lookup = null;
+    guide.pickError = `Not read as one site: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")} Let go of a lot that does not touch the others, or read them one at a time.`;
+    toast(guide.pickError, true);
+  } finally {
+    guide.busy.lookup = false; guide.picking = false; renderGuide();
+    const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+  }
+}
+
+/* fn over the items, at most n at a time, the answers in the items' order. */
+async function inTurns(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
 /* The found site becomes a new, unsaved site; the card then asks what the open data could not tell. */
 export async function guideUseSite() {
   if (!guide.lookup) return;
@@ -77,6 +120,7 @@ export async function guideUseSite() {
     return;
   }
   guide.confirmSite = false;
+  pickClear();
   state.siteId = null;
   state.site = Object.assign(blankSite(), guide.lookup.site);
   applyReading(state.site);      // a homeowner's or a cohousing group's lot is read for an owner, not a non-profit

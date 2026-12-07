@@ -1537,6 +1537,15 @@ button.fig4-v:hover::after { background: var(--ink); }
 .sch-group { padding: 10px 0 4px; }
 .sch-group + .sch-group { border-top: 1px solid var(--line); margin-top: 4px; }
 .sch-head { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; }
+/* the funders' terms, folded by default (5 Dec 2026): the head is the toggle, its count in plain case beside it */
+.sch-terms > summary.sch-head { cursor: pointer; list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 2px 0; }
+.sch-terms > summary::-webkit-details-marker { display: none; }
+.sch-terms > summary::before { content: ""; align-self: center; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 2px; }
+.sch-terms[open] > summary::before { transform: rotate(45deg); }
+.sch-terms[open] > summary { margin-bottom: 4px; }
+.sch-terms > summary:hover { color: var(--ink); }
+.sch-terms-n { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .sch-terms > summary::before { transition: none; } }
 /* the Ref column is a fixed width, so the Value column's edge does not jog from row to row with the chip's (17 Nov 2026) */
 .sch-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 64px; grid-template-areas: "item val ref"; gap: 4px 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
 .sch-row.wide { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "item ref" "val val"; }
@@ -2136,6 +2145,13 @@ html:not(.settled) .panes { transition: none; }
 .pick-sheet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--c-envelope-line); border-radius: 4px; background: color-mix(in srgb, var(--c-envelope) 8%, var(--panel)); }
 .pick-sheet .pick-name { margin: 0; font-size: 14px; }
 .near-lot[aria-pressed="true"] { border-color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 14%, var(--panel)); }
+/* several lots chosen (5 Dec 2026): the count and area, each lot a chip that lets it go, the button on its own line */
+.pick-many { flex-direction: column; align-items: flex-start; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip { font: 500 12.5px/1.2 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--c-envelope-line); border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.pick-chip:hover { background: color-mix(in srgb, var(--c-envelope) 14%, var(--panel)); }
+.pick-chip:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 2px; }
+.pick-chip:disabled { opacity: .6; cursor: default; }
 .stage-map path.stage-pick-lot { stroke: var(--c-drawink); stroke-width: 0.7; fill: var(--c-envelope); fill-opacity: 0.04; cursor: pointer; transition: fill-opacity .12s ease, stroke .12s ease; }
 .stage-map path.stage-pick-lot:hover, .stage-map path.stage-pick-lot.on { stroke: var(--c-envelope-line); stroke-width: 1.4; fill-opacity: 0.2; }
 .stage-map path.stage-pick-lot.chosen { stroke: var(--c-envelope-line); stroke-width: 2.4; fill-opacity: 0.32; }

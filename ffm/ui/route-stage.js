@@ -34,7 +34,7 @@ import {
 } from "./guide.js";
 import { schedulesShown, showInputs } from "./modes.js";
 import { applyCohousing, cohousingBlock, placeShared, wireCohousing } from "./cohousing.js";
-import { moneyViewFor, roleProfile } from "./roles.js";
+import { moneyViewFor, roleProfile, roleSkips } from "./roles.js";
 import { pickHtml, placePick, wirePick } from "./site-map.js";
 
 /* A parcel's shape in a manager's words, without the classifier's figures. */
@@ -533,7 +533,7 @@ function cardSite() {
   if (lk && lk.site) {
     const info = lk.site.lookup || {};
     const picked = String(info.geocoded_as || "").includes("chosen on the map");
-    const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-lookup-again">${picked ? "Choose another lot" : "Look up another"}</button>`;
+    const quiet = `<button type="button" class="btn btn-quiet btn-small" id="guide-lookup-again">${picked ? (lk.site.assembly ? "Change the lots" : "Choose another lot") : "Look up another"}</button>`;
     // a "nearest" parcel that is plainly another lot is not offered (25 Nov 2026): look up the nearest number instead
     const main = info.refused
       ? (info.nearest_on_street ? `<button type="button" class="btn btn-primary" id="guide-lookup-nearest" data-address="${h(info.nearest_on_street)}">Look up ${h(String(info.nearest_on_street).split(",")[0])}</button>` : "")
@@ -557,7 +557,7 @@ function cardSite() {
     </div>
     ${err ? `<p class="field-err" id="guide-address-err" role="alert">${h(err)}</p>` : ""}
     <p class="help">${typed ? "The City's address list, then the district and the parcel; the streets, buildings and trees around it take a few seconds more." : "The City's address list gives the point; its open data the zoning district and the parcel."}</p>
-    <p class="addr-label pick-label" id="stage-pick-label">Or press the lot on the map</p>
+    <p class="addr-label pick-label" id="stage-pick-label">Or press the lot on the map, or every lot if the site is several</p>
     ${pickHtml()}
     <div class="addr-alt">
       ${saved ? `<label class="addr-saved"><span class="cont">or a saved site</span><select id="guide-saved-site"><option value="">choose…</option>${saved}</select></label>` : ""}
@@ -571,11 +571,16 @@ function cardSite() {
 function previewFacts(found) {
   const info = found.lookup || {};
   const p = found.parcel || {};
+  // several lots chosen on the map at once (5 Dec 2026): how many, the lot line they share, and districts that differ
+  const A = found.assembly && Array.isArray(found.assembly.lots) ? found.assembly : null;
+  const shared = A ? (A.shared || []).reduce((t, x) => t + (Number(x.length_m) || 0), 0) : 0;
+  const mixed = A && !found.zoning_district ? [...new Set((A.districts || []).map(d => d || "none found"))] : null;
   return `<div class="stage-site">
-      <div class="stage-map" id="stage-map" data-sig="${h(mapSig(found))}" role="img" aria-label="The parcel the lookup found, on a map"><p class="help">Map loading…</p></div>
+      <div class="stage-map" id="stage-map" data-sig="${h(mapSig(found))}" role="img" aria-label="${A ? `The ${A.lots.length} lots chosen, merged as one site, on a map` : "The parcel the lookup found, on a map"}"><p class="help">Map loading…</p></div>
       <dl class="found-site">
         <div><dt>Found</dt><dd><b>${h(found.address)}</b><span class="cont"> · ${String(info.geocoded_as || "").includes("chosen on the map") ? "chosen on the map, from the City's parcel data" : `from the ${info.geocoded_as && String(info.geocoded_as).includes("property address") ? "City's address list" : "address as geocoded"}`}</span></dd></div>
-        <div><dt>District</dt><dd>${found.zoning_district ? `<b>${h(districtOf(found))}</b>${districtWords(found)}` : "<i>not found</i>"}</dd></div>
+        ${A ? `<div><dt>Lots</dt><dd><b>${A.lots.length}</b> · merged along ${h(fmtNum(Math.round(shared * 10) / 10))} m of shared lot line <span class="cont">· separate parcels until they are consolidated</span></dd></div>` : ""}
+        <div><dt>District</dt><dd>${found.zoning_district ? `<b>${h(districtOf(found))}</b>${districtWords(found)}` : mixed ? `<b>${h(mixed.join(", "))}</b> <span class="cont">· the lots are in different districts: choose the one to test once the site is used</span>` : "<i>not found</i>"}</dd></div>
         <div><dt>Lot</dt><dd>${found.site_area_m2 ? `<b>${h(fmtNum(found.site_area_m2))} m²</b> · ${h(found.frontage_m)} × ${h(found.depth_m)} m` : "<i>no parcel polygon at the point</i>"}${p.shape && p.shape.class !== "rectangle" ? ` <span class="cont">· ${h(shapeWords(p.shape))}</span>` : ""}</dd></div>
         ${info.refused ? `<div><dt>Not taken</dt><dd class="warn-text">You typed ${h(info.civic_typed)}; the City's list has no such number on this street, and this parcel is not the site: ${h(info.refused)}.${info.nearest_on_street ? ` The City's nearest number on that street is ${h(info.nearest_on_street)}.` : " Try the address as the City lists the lot."}</dd></div>`
           : info.civic_mismatch ? `<div><dt>Check</dt><dd class="warn-text">You typed ${h(info.civic_typed)}; the City's list has no such number on this street. This is the parcel found nearest the address: use it only if it is the site.${info.nearest_on_street ? ` The City's nearest number on that street is ${h(info.nearest_on_street)}: look that up instead if it is the lot.` : ""}</dd></div>` : ""}
@@ -583,7 +588,7 @@ function previewFacts(found) {
         ${info.outside_vancouver ? `<div><dt>Check</dt><dd class="warn-text">${h(found.municipality)} is outside the City of Vancouver: the rules here cannot read its zoning.</dd></div>` : ""}
       </dl>
     </div>
-    <p class="help">If the outline is wrong, ${String(info.geocoded_as || "").includes("chosen on the map") ? "choose another lot on the map" : "look up another address"}.</p>`;
+    <p class="help">If the outline is wrong, ${String(info.geocoded_as || "").includes("chosen on the map") ? (A ? "change the lots on the map" : "choose another lot on the map") : "look up another address"}.</p>`;
 }
 
 /* A CD-1 lot whose by-law the rules do not hold: a place on the site card where the person can give a key and the
@@ -709,9 +714,11 @@ export function fundingSought() {
 }
 
 /* A question is asked here when its own `when` holds and, for a funder's question, public funding may be sought: a
-   homeowner is not asked about site control or an operator, nor a market developer until they say they seek funding. */
+   homeowner is not asked about site control or an operator, nor a market developer until they say they seek funding.
+   A role can be spared a question outright (roles.js `skips`: the architect is not asked who owns the land). */
 function askedHere(k) {
   const a = ANSWERS[k];
+  if (roleSkips(k)) return false;
   if (a.when && !a.when(state.site || {}, answerValue)) return false;
   return !(a.funders && fundingSought() === false);
 }

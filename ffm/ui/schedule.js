@@ -5,10 +5,11 @@ import { $, $$, fmtNum, getPath, h, setPath, todayISO } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { schedulesShown } from "./modes.js";
-import { appliesHere, districtOf, OPTION_FIELDS, optWord, SITE_FIELDS, TRI } from "./fields.js";
+import { appliesHere, districtOf, OPTION_FIELDS, optWord, SITE_FIELDS, TERMS_GROUP, TRI } from "./fields.js";
 import { syncRunButton } from "./runs.js";
 import { memoRefs } from "./memo/memo.js";
 import { renderClaude } from "./claude.js";
+import { roleSkips } from "./roles.js";
 
 /* A rule's reference as the memo cites it (A1, C2): the memo's own when a run is on screen, else the same count the
    engine makes over the rules that apply to this site's district or CD-1 (memoRefs, 20 Nov 2026: a rule written for
@@ -47,6 +48,17 @@ function refsFor(f) {
    says what else it is for (drawings, file, title, note, money); a click opens the reason under the row. A blank that
    a rule reads says "not sure" in its field and comes back uncertain. The architect's left column holds two of them,
    the Site's and the Option's; the manager's flow asks only what the open data could not tell. */
+/* The funders' terms are folded (5 Dec 2026, Kai: "have the others hidden by default"); opened, they stay open while the
+   schedule is drawn again. */
+const termsOpen = { site: false, option: false };
+
+/* The fold's own line: how many of its rows hold a value, and that folded is not left out. */
+function termsLine(group, obj) {
+  const fs = group.fields.flatMap(x => (x.row ? x.fields : [x])).filter(f => f.key);
+  const has = f => { const v = getPath(obj, f.key); return Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== ""; };
+  return `· ${fs.filter(has).length} of ${fs.length} filled; the rules still read them`;
+}
+
 export function renderForm(formEl, schema, obj, onChange) {
   const on = schema === SITE_FIELDS ? "site" : "option";
   formEl.innerHTML = "";
@@ -55,11 +67,18 @@ export function renderForm(formEl, schema, obj, onChange) {
   legend.className = "need-legend";
   formEl.appendChild(legend);
   for (const group of schema) {
-    const sec = document.createElement("section");
+    const terms = group.group === TERMS_GROUP;
+    const sec = document.createElement(terms ? "details" : "section");
     const hid = `sch-${on}-${group.group.replace(/\W+/g, "-").toLowerCase()}`;
-    sec.className = "sch-group";
-    sec.setAttribute("aria-labelledby", hid);
-    sec.innerHTML = `<h3 class="sch-head" id="${hid}">${h(group.group)}</h3>`;
+    sec.className = terms ? "sch-group sch-terms" : "sch-group";
+    if (terms) {
+      sec.open = termsOpen[on];
+      sec.addEventListener("toggle", () => { termsOpen[on] = sec.open; });
+      sec.innerHTML = `<summary class="sch-head" id="${hid}">${h(group.group)} <span class="sch-terms-n">${termsLine(group, obj)}</span></summary>`;
+    } else {
+      sec.setAttribute("aria-labelledby", hid);
+      sec.innerHTML = `<h3 class="sch-head" id="${hid}">${h(group.group)}</h3>`;
+    }
     for (const f of group.fields.flatMap(x => (x.row ? x.fields : [x]))) {
       for (const el of scheduleRow(f, obj, onChange, on)) sec.appendChild(el);
       if (on === "site" && f.key === "zoning_district") { const slot = document.createElement("div"); slot.id = "claude-schedule-slot"; slot.className = "sch-slot"; sec.appendChild(slot); }
@@ -94,6 +113,8 @@ export function refreshNeeds(formEl, schema, obj) {
     }
   };
   for (const g of schema) walk(g.fields);
+  const tg = schema.find(g => g.group === TERMS_GROUP), tn = $(".sch-terms-n", formEl);
+  if (tg && tn) tn.textContent = termsLine(tg, obj);
   const [r0, r1] = counts.run, [u0, u1] = counts.rule;
   // the Ref column's key, once over the schedule (20 Nov 2026: "A25 A26", "C6" and "drawings" stood unexplained)
   legend.innerHTML = `<span><i class="need need-run" aria-hidden="true"></i>Needed to run <b>${r0} of ${r1}</b></span><span>Read by a rule <b>${u0} of ${u1}</b>${u0 < u1 ? ` <span class="cont">· a blank comes back uncertain</span>` : ""}</span><span class="ref-key"><b>Ref</b> the rules that read the input, by their number in the memo, or what else it is for: drawings, title, note, file, money, open item. The memo numbers every rule that applies to this site, layer by layer, so a number missing here belongs to a rule that reads another input. Click one for why.</span>`;
@@ -396,7 +417,8 @@ export function envelopeLive(option) {
    the operator's and the architect's own answers are not the manager's to leave not sure). */
 function countUnsure(obj, schema, noFunding = false, asked = false) {
   let n = 0;
-  const counts = f => f.type === TRI && getPath(obj, f.key) == null && (!asked || !!f.ask) && !(noFunding && f.ask && f.ask.funders);
+  // a question the role is not asked (roles.js `skips`) is not counted among the route's
+  const counts = f => f.type === TRI && getPath(obj, f.key) == null && (!asked || (!!f.ask && !roleSkips(f.key))) && !(noFunding && f.ask && f.ask.funders);
   const walk = fields => { for (const f of fields) { if (f.row) walk(f.fields); else if (counts(f)) n++; } };
   for (const g of schema) walk(g.fields);
   return n;

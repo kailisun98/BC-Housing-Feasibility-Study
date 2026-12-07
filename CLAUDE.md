@@ -2271,7 +2271,8 @@ beside it chosen from the list and read (no private house is named here).
   the lots in view are drawn thin (`.stage-pick-lot`), named on hover, with civic numbers from zoom 18 (hidden from
   screen readers). A press chooses a lot: blue on the map and a sheet under it ("998 E 19th Ave · RM-1 · 2,812 m²",
   "Read this lot"). The ten lots nearest the middle are buttons too (`data-pick-lot`; hovering or focusing one lights it;
-  Enter moves to "Read this lot", and the keyboard stays there when the lots reload after a pan). "Read this lot" is
+  Enter chooses it and, since several lots can be chosen (below), the keyboard stays on that button for the next; it
+  keeps its place when the lots reload after a pan). "Read this lot" is
   `guide.js guidePickLot`: `/api/lookup?site_id=` into `guide.lookup`, so the "Is this the parcel?" card follows
   unchanged except its words: "chosen on the map, from the City's parcel data", "Choose another lot", "choose another
   lot on the map". The map is kept across drawings of the card (`placePick`, as `#stage-map` is). Nothing after 01
@@ -2286,6 +2287,61 @@ beside it chosen from the list and read (no private house is named here).
 - Not done: the static web build's fetch path was not walked (as piece 5); no transit rings or zoning washes on this map
   (the planner has them); a lot on a district line is named by the district at its centre; one-finger drags on a phone
   pan the map, as the stage's parcel map does; the planner's own map start is unchanged.
+
+## The architect is not asked three site questions (5 Dec 2026)
+
+Kai: "For the architect flow. remove the question of community vision areas, ownership of land questions. and area
+plan questions". The architect's role (roles.js) has `skips: ["in_former_community_vision_area", "owner_type",
+"area_plan"]`, and `roleSkips(key)` spares a role a question: `askedHere` (route-stage.js) leaves it out of 01's table,
+and the run card's count of the route's unsure answers (schedule.js `countUnsure`, `asked`) leaves it uncounted. The
+architect's 01 now asks six questions, not nine. The fields stay in the Site schedule (Policy areas, Owner); left
+blank, a run reads them as Not sure does (the Community Vision rule uncertain, "not confirmed"; the city-wide
+family-unit rule; the owner a note). The enquiry sheet still lists the Community Vision and area plan questions for
+City staff where they are open. No other role changes (a developer seeking no funding was already not asked the two
+funders' questions). Walked in the browser as an architect and as a developer on 998 E 19th Ave.
+`tests/test_architect_questions.py` (6 tests).
+
+## The funders' terms folded, and several lots chosen at 01 (5 Dec 2026)
+
+Kai, after the three questions: "also u can remove funders' terms for unit mixes. Allow for the selection tool to
+select multiple sites in step one, this can save some time". Asked which way for the first (take the rows out, or keep
+them out of sight), Kai answered: "by standard show regular unit mix. and have the others hidden by default".
+- **The funders' terms, folded.** `fields.js TERMS_GROUP` ("The funders' terms") is one Option-schedule group: the
+  whole old Funding group (public funding, target programs, the rent tiers market / RGI / deep subsidy, the
+  below-market share and discount, site control, the land tenure plan and how the land is held, the land agreement's
+  date) and Tenure's four social-housing terms (share below HILs, max rent / income, agreement years, owner at
+  completion): 15 rows. `layoutOf` places the group after Tenure; `schedule.js renderForm` draws it as a
+  `<details class="sch-group sch-terms">`, closed by default, its summary the head with "· 6 of 15 filled; the rules
+  still read them" (kept current by `refreshNeeds`); opened, it stays open while the schedule is drawn again
+  (`termsOpen`). Homes keeps the bedroom mix, its live total and **accessible units** (moved from Funding: the
+  architect lays them out); Tenure keeps the tenure. Nothing leaves the file or the rules: a folded blank still counts
+  in "Read by a rule" and still comes back uncertain. Every role's Option schedule has the fold, not only the
+  architect's; no figure changes. Stop 02's "All figures" fold is unchanged (it already holds a "The funders' terms"
+  group, and the architect never sees 02).
+- **Several lots at once on 01's map.** `site-map.js`: `P.picked` (in the order pressed; the first gives the street
+  and the context) replaces `P.chosen`. A press, on the map or a list button, adds a lot, and a second press lets it go
+  (`aria-pressed` on the list). One lot: the sheet and "Read this lot" as before. Two or more: "N lots · the area
+  together", each lot a chip that lets it go ("Let go of …", for a keyboard that cannot reach it on the map), and "Read
+  these N lots as one site". At most `PICK_MAX` 12 (assembly.MAX_LOTS). `guide.js guidePickLots`: the outlines the map
+  already holds are sent to `/api/assemble` first, so lots that share no lot line are refused in the engine's words
+  under the map in about a second, before any lookup ("Not read as one site: … does not adjoin the others … Let go of
+  a lot that does not touch the others"), the lots kept; then each lot is read by `/api/lookup?site_id=`, four at a
+  time, and merged by `/api/assemble`, the merged site taking the first lot's `lookup` (so "chosen on the map")
+  centred on the whole outline. The "Is this the parcel?" card adds a Lots row (how many, the shared lot line,
+  separate parcels until consolidated), names districts that differ, and its quiet button reads "Change the lots",
+  which returns to the map with the lots still chosen. "Use this site" lets them go (`pickClear`), so "Change the site"
+  opens on a map with none. The site card after is the assembled site's, as "Add an adjoining lot" leaves it.
+- Walked in the browser as an architect on the demo case's block: the fold closed after Tenure and opening; two lots
+  across the lane refused at once and kept; one let go by its chip, the lot beside the demo lot added, the two read
+  in about 3 s (3,374 m², merged along 37.2 m), "Change the lots" and back, "Use this site" ("An assembly of 2 lots"),
+  "Change the site" with nothing chosen; one lot still read alone; 375 px with no overflow.
+- `tests/test_terms_and_many_lots.py` (11 tests: the 15 folded keys and no Funding group left, the mix and tenure
+  open, the fold after Tenure and closed, the needs line still counting it; outlines merged and refused through
+  `do_assemble`, the cap equal to the engine's, the press toggling, one lot read as before, the pre-check before the
+  lookups, the card's Lots row and `pickClear`). `test_map_start.py` now reads `guidePickLot(P.picked[0])`. 804 tests;
+  the one failure is still the untracked 636 Keefer option.
+- Not done: the static web build's path for several lots was not walked; lots are read four at a time, so twelve take
+  three rounds of lookups; lots on a district line are named by the district at their centre, as before.
 
 ## Rules from the assignment brief (binding)
 

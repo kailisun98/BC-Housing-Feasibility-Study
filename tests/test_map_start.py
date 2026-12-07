@@ -140,7 +140,7 @@ class ThePage(unittest.TestCase):
     def test_a_pressed_lot_is_read_by_its_parcel_id(self):
         pick = self.read("site-map.js")
         self.assertIn("/api/lots?lat=", pick)
-        self.assertIn("guidePickLot(P.chosen)", pick)
+        self.assertIn("guidePickLot(P.picked[0])", pick)                   # one lot; several: test_terms_and_many_lots
         self.assertIn('poly.on("click", () => choose(l));', pick)
         self.assertIn("data-pick-lot", pick)                                # the same lots as buttons, for the keyboard
         guide = self.read("guide.js")

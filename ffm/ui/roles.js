@@ -62,14 +62,16 @@ export const ROLES = {
     // settle. The fields stay in the Site schedule; left blank, the memo carries them as open items, as Not sure does
     skips: ["in_former_community_vision_area", "owner_type", "area_plan"],
   },
+  // the architect's layout in plain words (8 Dec 2026, Kai: "Make the homeowner flow match the UX UI of the redesigned
+  // flows we made"): the map and the stepped sheet, a fourth step for a rough building cost (architect.js; core/state.js
+  // `archHome`, `archMoney`), the architect's parts with the plain-words summary first and the homes board in place of
+  // the block editor (memo.js). No public funding is sought, so no funder is asked, answered or printed
   homeowner: {
-    label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
-    ask: "What your own lot can hold, in plain words.", flow: ["Your address", "What fits", "Who to ask"],
+    label: "Homeowner", who: "a homeowner", mode: "architect", built: true, plain: true, hands_to: "architect", no_funders: true,
+    ask: "What your own lot can hold, in plain words.", flow: ["Your lot", "What fits", "Cost", "Who to ask"],
     reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "cost",
-    line: "What your own lot can hold, in plain words, and who to ask about the rest.",
-    steps: ["Enter your address", "See your lot today and say what you want to do", "See what the lot takes and set the homes", "Run the rules", "Download, and ask an architect"],
-    route: { 1: "Your address, and what you want to do", 2: "What your lot could hold", 3: "Check it, then read the rules",
-      then: "Then the summary: what the rules say, a rough building cost, and who to ask about the rest." },
+    line: "What your own lot can hold, in plain words, a rough building cost, and who to ask about the rest.",
+    steps: ["Enter your address, or press your lot on the map", "See what your zoning allows, and say what you want to do", "Set the storeys and the homes, or pick a form", "Add a builder's rate, if you have one", "Run the rules", "Download the summary, and ask an architect"],
     depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "plain", area: "plain", handoff: "download" },
     note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows and gives a rough building cost, not a quote; a laneway house, or converting the house you have, isn't covered yet, and the memo tells you who to ask.",
   },

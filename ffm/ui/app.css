@@ -1669,6 +1669,8 @@ button.fig4-v:hover::after { background: var(--ink); }
 .memo-pane:not(.has-memo) #step-export { display: none; }
 /* Revit is the architect's: the manager's row is the PDF, issuing, Print and the other formats */
 [data-mode="manager"] #revit-btn, [data-mode="manager"] #export-panel { display: none !important; }
+/* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
+:root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
 .memo-pane.staging .memo-tools { display: none; }
 .no-memo h1 { margin-bottom: 8px; }
 .no-memo .quiet { max-width: 62ch; }

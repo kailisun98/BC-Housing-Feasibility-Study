@@ -272,7 +272,8 @@ class TheSecondStepInKaisWords(unittest.TestCase):
         self.a = read("architect.js")
 
     def test_the_words(self):
-        self.assertIn('<label for="arch-tested">Zoning proposed</label>', self.a)
+        # the homeowner's in plain words since 8 Dec 2026 (test_homeowner_flow.py); the architect's as Kai wrote it
+        self.assertIn('<label for="arch-tested">${archHome() ? "Zoning" : "Zoning proposed"}</label>', self.a)
         self.assertNotIn("Zoning the run reads", self.a)
         self.assertIn("Setbacks (m)", self.a)
         self.assertIn("Confirm with the City for a relaxation", self.a)

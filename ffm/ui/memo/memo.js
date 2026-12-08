@@ -3,7 +3,7 @@
 
 import { areaScheduleHtml, operatorDesk, wireAreaSchedule, wireOperatorDesk } from "./operator.js";
 import { $, $$, cap, fmtNum, h, leadCont, pill, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
-import { archCoop, archMoney, guide, state, STATIC } from "../core/state.js";
+import { archBoard, archCoop, archHome, archMoney, guide, state, STATIC } from "../core/state.js";
 import { limitsHtml, wireLimits } from "../limits.js";
 import { guideReadSite } from "../guide.js";
 import { optWord } from "../fields.js";
@@ -228,16 +228,21 @@ export function renderMemo(run) {
   // applied, the inputs and the sources stand with the ledger, so nothing the other layouts show is left out
   // the developer reads the same parts with the money as one of its own, second (8 Dec 2026; core/state.js archMoney):
   // answer 4 open, as the manager's layout reads it, and no answer on the funders anywhere
+  // a homeowner's money is the building's rough cost (8 Dec 2026, core/state.js archHome), and its part says so
+  const home = archFirst && archHome();
   const moneyPart = archFirst && archMoney()
-    ? `<section class="memo-panel" id="panel-money" data-tab="money">${answerMoney(run) || `<section class="card answer money" data-verdict="uncertain"><h2><span class="badge">4</span> Does the money work?</h2><p class="verdict"><em>Not computed.</em></p><p class="finding">This run carries no money: run the rules again.</p></section>`}</section>` : "";
+    ? `<section class="memo-panel" id="panel-money" data-tab="money"${home ? ` data-label="Cost"` : ""}>${answerMoney(run) || `<section class="card answer money" data-verdict="uncertain"><h2><span class="badge">4</span> Does the money work?</h2><p class="verdict"><em>Not computed.</em></p><p class="finding">This run carries no money: run the rules again.</p></section>`}</section>` : "";
   // the cohousing group's own part, second (8 Dec 2026; core/state.js archCoop): which of the programs that fund a co-op's
   // homes fits (coop-sheet.js), and what each household carries (answer 4, the cost per household, open). Its Drawings
   // part draws the homes as blocks to move about (homes-board.js) in place of the architect's block editor
   const coop = archFirst && archCoop();
   const coopPart = coop
     ? `<section class="memo-panel" id="panel-coop" data-tab="coop">${coopFundingHtml(run) || `<section class="card"><p class="quiet">This memo was not read for a housing co-operative: run the rules again from the sheet.</p></section>`}${answerMoney(run)}</section>` : "";
+  // the homes board in place of the block editor for the everyday people (core/state.js archBoard)
+  const board = archFirst && archBoard();
   if (archFirst) parts.push(`<div class="memo-panels ar-panels">
     <section class="memo-panel" id="panel-summary" data-tab="summary">
+      ${home ? plainFrontHtml(run) : ""}
       ${archSummaryHtml(run, L)}
       ${cohousingCardHtml(run)}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
@@ -246,7 +251,7 @@ export function renderMemo(run) {
     ${coopPart}
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
     <section class="memo-panel" id="panel-siteplan" data-tab="siteplan"><aside class="figures ar-siteplan"></aside></section>
-    <section class="memo-panel${coop ? " coop-draw" : ""}" id="panel-drawings" data-tab="drawings" data-label="${coop ? "Homes and drawings" : "Drawings"}">${drawViewHtml(run, { homes: coop })}${coop ? homesBoardHtml(run) : ""}${figures}</section>
+    <section class="memo-panel${board ? " coop-draw" : ""}" id="panel-drawings" data-tab="drawings" data-label="${board ? "Homes and drawings" : "Drawings"}">${drawViewHtml(run, { homes: board })}${board ? homesBoardHtml(run) : ""}${figures}</section>
     <section class="memo-panel" id="panel-areas" data-tab="areas">${archUnitsHtml(run)}${areas ? `<div class="memo-areas">${areas}</div>` : archUnitsHtml(run) ? "" : `<div class="card"><p class="quiet">No area schedule in this run: the plans could not be laid out.</p></div>`}</section>
     <section class="memo-panel" id="panel-ledger" data-tab="ledger">
       ${rest[0]}
@@ -293,7 +298,7 @@ export function renderMemo(run) {
   wireSideBySide(run);
   wireFigures(run);
   if (archFirst) { wireDrawView(refitFigures); wireArchSummary(run); }
-  if (archFirst && archCoop()) wireHomesBoard(run);
+  if (archFirst && archBoard()) wireHomesBoard(run);
   wireLedger();
   applyModeToMemo();
   wireMoneyFold();
@@ -312,6 +317,7 @@ export function renderMemo(run) {
    its link (app.css), and a jump opens any fold the part sits in. */
 // in the Reader's order, the paper's: the clauses before the drawings (app.css `order`)
 const MEMO_INDEX = [
+  ["plain", ".memo-panel #plain-front", "In plain words"],
   ["ask", ".memo-ask", "The ask"],
   ["build", "#ar-build", "The build under the zoning"],
   ["answers", ".memo-panel .answers:not(.ar-answers)", "The four answers"],
@@ -337,7 +343,9 @@ function indexMemo(memoEl) {
     const el = $(sel, memoEl);
     if (!el) continue;
     if (!el.id) el.id = `memo-${k}`;
-    links.push(`<li><a href="#${el.id}" class="jump" data-k="${k}">${h(word)}</a></li>`);
+    // a homeowner's money is the building's rough cost (core/state.js archHome)
+    const w = k === "money" && archHome() ? "A rough cost" : word;
+    links.push(`<li><a href="#${el.id}" class="jump" data-k="${k}">${h(w)}</a></li>`);
   }
   nav.innerHTML = `<span class="mi-key" aria-hidden="true">In this memo</span><ol>${links.join("")}</ol>`;
 }

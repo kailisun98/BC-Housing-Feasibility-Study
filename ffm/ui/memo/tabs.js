@@ -37,7 +37,9 @@ const LABEL = Object.fromEntries(TABS.map(t => [t.id, t.label]));
 /* The parts a role's flow opens with; a role not listed reads every part. "Every part" on the strip shows the rest
    for the visit (`allParts`). The developer reads the architect's parts and the money, all of them (8 Dec 2026). */
 const ROLE_TABS = {
-  homeowner: ["answers", "drawings"],
+  // the homeowner reads the architect's parts since 8 Dec 2026 (core/state.js archHome): the summary in plain words, the
+  // rough cost, the site plan and the homes; the area schedule and the ledger are one click away
+  homeowner: ["summary", "money", "comparison", "siteplan", "drawings"],
   // the cohousing group reads the architect's parts since 8 Dec 2026: the area schedule and the ledger are one click away
   cohousing: ["summary", "coop", "comparison", "siteplan", "drawings"],
 };

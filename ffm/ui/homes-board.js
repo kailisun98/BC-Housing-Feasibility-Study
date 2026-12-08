@@ -11,7 +11,9 @@
    What it finds is said in plain words: a block over another, a block past the building's edge, the homes not on a
    floor. "Use these plans" writes them into the option (option.layout.zones, as the block editor does; ffm/layout.py
    place_zones reads them back) and runs the rules again, so the memo, the 3D drawing and each household's cost follow.
-   "Start again" goes back to the memo's own plans. No rule is read here: the run does that. */
+   "Start again" goes back to the memo's own plans. No rule is read here: the run does that.
+
+   The homeowner's plans too, since the homeowner works on the architect's sheet (8 Dec 2026; core/state.js archBoard). */
 
 import { $, $$, fmtNum, h, setStatus } from "./core/util.js";
 import { state } from "./core/state.js";

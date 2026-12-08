@@ -26,8 +26,15 @@ export const state = {
 /* The architect's layout with the money in it (8 Dec 2026, Kai: "match the developer view UX UI with the architect's
    view but with the financials included. Remove the 'Does it fit the funders' areas as this does not apply"): the
    developer works on the architect's sheet and reads the architect's parts (roles.js gives the role mode "architect"),
-   with a fourth step for the money (architect.js) and a Money part in the memo; no funder is asked or answered. */
-export const archMoney = () => state.mode === "architect" && state.role === "developer";
+   with a fourth step for the money (architect.js) and a Money part in the memo; no funder is asked or answered.
+   The homeowner too (8 Dec 2026, archHome below): their money is the building's rough cost, and no funder is sought. */
+export const archMoney = () => state.mode === "architect" && (state.role === "developer" || state.role === "homeowner");
+
+/* The homeowner on the architect's sheet (8 Dec 2026, Kai: "Make the homeowner flow match the UX UI of the redesigned
+   flows we made"): the map and the stepped sheet in plain words, a fourth step for a rough building cost (archMoney's,
+   read as roles.js money "cost"), and the architect's parts with the plain-words summary leading the first and the
+   homes board in place of the block editor (memo.js), as for the cohousing group: blocks an everyday person can move. */
+export const archHome = () => state.mode === "architect" && state.role === "homeowner";
 
 /* The cohousing planner on the same sheet (8 Dec 2026, Kai: "match the cohousing view UX UI with the architect's view.
    Change the funding fit search in this instance to focus on cooperatives like https://www.bch-mc.ca/"): a fourth step
@@ -35,9 +42,13 @@ export const archMoney = () => state.mode === "architect" && state.role === "dev
    in place of the architect's block editor (homes-board.js). Only the programs that fund a co-op are read (ffm/coop.py). */
 export const archCoop = () => state.mode === "architect" && state.role === "cohousing";
 
-/* A client working in the architect's layout (a developer, a cohousing group): the memo is theirs, and is handed to the
-   architect. */
+/* A client working in the architect's layout (a developer, a homeowner, a cohousing group): the memo is theirs, and is
+   handed to the architect. */
 export const archClient = () => archMoney() || archCoop();
+
+/* The everyday people of the architect's layout (a cohousing group, a homeowner): the plans are the homes board
+   (homes-board.js), not the architect's block editor, which an open item's "Edit blocks" leaves to the architect. */
+export const archBoard = () => archCoop() || archHome();
 
 export const PRELOAD_SITE = "998-e-19th-ave";
 

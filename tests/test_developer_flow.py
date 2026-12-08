@@ -73,7 +73,8 @@ class TheRole(unittest.TestCase):
         self.assertNotIn("skips:", dev)          # the developer is asked the site questions the architect is spared
 
     def test_the_layout_with_the_money_is_the_developer_in_the_architects_layout(self):
-        self.assertIn('export const archMoney = () => state.mode === "architect" && state.role === "developer";', read("core/state.js"))
+        # and the homeowner's, whose money is the rough building cost (8 Dec 2026, test_homeowner_flow.py)
+        self.assertIn('export const archMoney = () => state.mode === "architect" && (state.role === "developer" || state.role === "homeowner");', read("core/state.js"))
 
 
 class TheSheet(unittest.TestCase):
@@ -103,11 +104,11 @@ class TheSheet(unittest.TestCase):
     def test_a_memo_brings_its_money_back_and_a_change_is_counted(self):
         adopt = self.a.split("function adopt(o)")[1].split("\n}\n")[0]
         self.assertIn("for (const k of MONEY_ALL) { const v = getPath(o, k);", adopt)
-        self.assertIn('if ((was.money || "") !== (now.money || "")) out.push("the money");', self.a)
-        self.assertIn('${archMoney() ? groupHtml("money", "The money", moneySum(), moneyBody()) : ""}', self.a)
+        self.assertIn('if ((was.money || "") !== (now.money || "")) out.push(archHome() ? "the cost" : "the money");', self.a)
+        self.assertIn('${archMoney() ? groupHtml("money", archHome() ? "A rough cost" : "The money", moneySum(), moneyBody()) : ""}', self.a)
 
     def test_a_figure_after_a_run_marks_the_memo_out_of_date(self):
-        self.assertIn('markStale("the money");', self.a)
+        self.assertIn('markStale(archHome() ? "the cost" : "the money");', self.a)
 
 
 class TheRead(unittest.TestCase):

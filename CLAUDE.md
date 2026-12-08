@@ -2836,6 +2836,42 @@ fit the funders' areas as this does not apply." What a later session must know:
   launch.json`): four steps, the sale view, a run with a margin, the Money tab, a stale band on a money edit, no console
   errors; the run folder was deleted. Not checked: the rental view's run, the paper PDF, a phone width.
 
+## The homeowner on the architect's sheet, in plain words (8 Dec 2026)
+
+Kai: "Make the homeowner flow match the UX UI of the redesigned flows we made" (the developer's and the cohousing
+group's, above). What a later session must know:
+- **The role** (`roles.js` `ROLES.homeowner`): `mode: "architect"`, still `plain`, `no_funders`, `money: "cost"`,
+  `hands_to: "architect"`, handoff "download"; no `route` (the manager's route lines are not read on the sheet).
+  core/state.js: `archHome()` is the homeowner in the architect's layout; `archMoney()` now holds for the developer
+  **and** the homeowner (the sheet with the money: no funders asked, answered, compared or printed, the ledger's layer E
+  folded and F open, the Money part); `archBoard()` = `archCoop() || archHome()`, the everyday people whose plans are
+  the homes board. `archClient()` includes the homeowner through `archMoney()`, so Issue goes to the architect.
+- **The sheet** (architect.js): the same four steps as the developer's, in plain words where `archHome()`: "Where is
+  your lot?" / "Is this your lot?" / "Your lot", "What your zoning allows" (Zoning, Owned or rented, Setbacks from your
+  lot lines), "Your building and its homes" (an R1-1 lot gets the forms and the CMHC catalogue as the architect does),
+  "A rough cost". 04 is the money's step with the view "cost": `MONEY_KEYS.cost` is the rate alone
+  (`finance.hard_cost_per_m2_cad`; the land is not asked, as Kai's 5 Dec "building cost only"), `MONEY_LEAD.cost`,
+  `MONEY_NOTE.cost` (a builder's rate). Status lines are `HOME_SAYS`. The intent question ("What do you want to do with
+  the house?") is asked at 02 under Left to confirm, by `askTable(1)` as before. The rail's groups say the same words;
+  a change of rate says "the cost" in the stale band and the change list.
+- **The read**: the architect's parts; Summary opens with `plainFrontHtml` (memo/plain.js: the sentences, who to ask,
+  Download the summary, Get the file for an architect) over the architect's build table and answers; a Cost part
+  (`#panel-money`, `data-label="Cost"`, answer 4 "What would it cost to build?" open); Site plan; Homes and drawings
+  (the homes board, no Edit blocks pill; an open item's "Edit blocks" is not linked where `archBoard()`).
+  `ROLE_TABS.homeowner` is summary, money, comparison, siteplan, drawings; the area schedule and ledger are behind
+  Every part. The memo index gains "In plain words" and calls the money "A rough cost". No Revit button
+  (`:root[data-mode="architect"][data-role="homeowner"] #revit-btn` in app.css); the board PDF stays hidden by
+  `data-plain`.
+- route-stage.js's plain-words cards (`plainRole`) stay for a homeowner who opens the manager's layout by a link
+  (`?mode=manager`); nothing else reaches them now.
+- `tests/test_homeowner_flow.py`. Checked in the browser (port 8825, `ffm-homeowner` in `02 A2\.claude\launch.json`) on
+  an R1-1 lot from an empty start: the four steps, a run with the catalogue rate, a typed rate after the run (stale
+  band, Run A again, the cost and the plain sentence follow it), the homes board, no funder on any part, 375 px with
+  no sideways overflow, no console errors; the developer's, architect's and cohousing sheets unchanged. The run folder
+  was deleted. Not checked: the downloaded summary, the paper PDF, an R1-1 courtyard on the homes board (it shows the
+  front building only, as for the cohousing group). who-house.html and the home page's homeowner figure were not
+  changed.
+
 ## The architect's PDF is a pre-application package for the City (8 Dec 2026)
 
 Kai: "For the architect view, the PDF generated should be laid out with the information showing like a

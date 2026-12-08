@@ -2,7 +2,7 @@
    the money works. */
 
 import { cap, fmtNum, h, leadCont, marked, pill, VERDICT_OUTRIGHT, verdictStatus, withoutRepeat } from "../core/util.js";
-import { archClient, archMoney, state } from "../core/state.js";
+import { archBoard, archClient, archMoney, state } from "../core/state.js";
 import { refOf, refTagOf } from "./memo.js";
 import { withPlans } from "./clauses.js";
 import { ruleTitle } from "../route-stage.js";
@@ -240,10 +240,11 @@ export function answerUnsure(L, run, head = null) {
   // reads the same names for the drawing above the table
   const who = whoOf;
   // the architect's "Edit blocks" in an open item opens the editor on the floor it names (8 Dec 2026: the item is where
-  // the architect learns of the problem; figures/cards.js `openBlocks` takes the click)
+  // the architect learns of the problem; figures/cards.js `openBlocks` takes the click). A homeowner or a cohousing
+  // group moves homes on the homes board instead (core/state.js archBoard): the item stays the architect's, unlinked
   const todo = u => {
     const t = h(todoOf(u) || "—");
-    return u.edit && state.mode === "architect" ? t.replace("Edit blocks", `<a href="#sheet-editor" class="edit-blocks-link" data-level="${h(u.edit.level)}">Edit blocks</a>`) : t;
+    return u.edit && state.mode === "architect" && !archBoard() ? t.replace("Edit blocks", `<a href="#sheet-editor" class="edit-blocks-link" data-level="${h(u.edit.level)}">Edit blocks</a>`) : t;
   };
   // who resolves what, drawn: a lane per person, the site's facts, then the design, then the funders (20 Nov 2026)
   const lanes = n ? lanesHtml(items, refOf) : "";

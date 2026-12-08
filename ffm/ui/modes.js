@@ -2,7 +2,7 @@
    step a reader is working in. The memo's tabs are memo/tabs.js. */
 
 import { $, $$, setStatus } from "./core/util.js";
-import { editor, guide, state } from "./core/state.js";
+import { archMoney, editor, guide, state } from "./core/state.js";
 import { syncCards } from "./schedule.js";
 import { renderClaude } from "./claude.js";
 import { renderMemo, renderQuiet } from "./memo/memo.js";
@@ -126,7 +126,7 @@ export function syncRailView() {
 
 /* The page's title says who it is laid out for: the role's own words where the role is in its layout, else the
    layout's (a developer reading a memo sent to them is laid out for a reader). */
-function titleWho(mode) {
+export function titleWho(mode) {
   const r = state.role && ROLES[state.role];
   return r && r.mode === mode ? r.who : MODES[mode].who;
 }
@@ -179,8 +179,11 @@ export function setMode(mode, remember = true, announce = true) {
    Layer F, the pro-forma's assumptions, opens for the architect only with the money (17 Nov 2026). */
 export function applyModeToMemo() {
   const arch = state.mode === "architect";
+  // the developer in this layout (8 Dec 2026, archMoney): the money's layer open, the funders' folded, as no public
+  // funding is sought and no funder's criteria apply
+  const dev = archMoney();
   $$(".ledger details.layer").forEach(d => {
-    const open = arch && (d.dataset.layer !== "F" || architectMoneyOpen());
+    const open = arch && (dev ? d.dataset.layer !== "E" : d.dataset.layer !== "F" || architectMoneyOpen());
     if (d.open !== open) d.open = open;
   });
 }

@@ -1276,6 +1276,123 @@ def program_match(site, option, p) -> Result:
     return _r(INFO, " ".join(bits), vals)
 
 
+# site control a proposal can stand on, and control on its way (fields.js SITE_CONTROL)
+_CONTROL_IN_HAND = ("finalized", "purchase_agreement")
+_CONTROL_ON_ITS_WAY = ("letter_of_intent", "council_resolution")
+
+
+def bch_coop_fit(site, option, p) -> Result:
+    """Build Canada Homes read for a housing co-operative (8 Dec 2026, Kai: "focus on cooperatives like
+    https://www.bch-mc.ca/"): the option against what BCH publishes that it looks for. These are priorities, not
+    eligibility criteria with thresholds, and the finding says so. Read with the co-op's own answers (option.coop:
+    non_market, modern_methods, partners; coop.answers_of) and the option's site control and approval route.
+
+    fail        the homes are not non-market (option.coop.non_market false): BCH's first priority is affordable and
+                non-market housing, and it counts housing as affordable at no more than 30% of before-tax income
+    conditional a priority the option says it does not meet yet: a rezoning still to come or site control not in hand
+                (not shovel-ready), no modern method of construction, no partner
+    uncertain   an answer not given
+    pass        every priority read lines up
+    Read only for an option read for a co-operative's funding (coop.coop_focus) or put by a housing co-operative;
+    otherwise not applicable and outside the references (`elsewhere: "focus"`)."""
+    from .coop import answers_of, coop_focus
+    who = str(option.get("proponent_type") or "")
+    if not coop_focus(option) and who != "housing_cooperative":
+        return {**_r(NA, "Read only for a housing co-operative's option: the option is not read for a co-operative's funding.", {"focus": None}), "elsewhere": "focus"}
+    ans = answers_of(option)
+    look = p.get("looks_for") or {}
+    aligned: list[str] = []
+    conds: list[str] = []
+    unknown: list[str] = []
+    fails: list[str] = []
+    notes: list[str] = []
+    # who: BCH names co-operative housing providers among its partners
+    if who == "housing_cooperative":
+        aligned.append("a housing co-operative, which BCH names among its partners")
+    elif who == "non_profit_society":
+        aligned.append("a non-profit society, which BCH names among its partners")
+    elif who:
+        notes.append(f"the proponent is {optword_proponent(who)}; BCH partners with private developers too, for affordable housing")
+    else:
+        unknown.append("who will own the homes (a housing co-operative?)")
+    # non-market and affordable over the long term
+    share = p.get("affordable_share_of_income_max") or 0.3
+    affordable = f"no more than {round(share * 100)}% of a household's before-tax income"
+    if ans["non_market"] is True:
+        aligned.append(f"non-market homes, the members' housing charges held at {affordable}")
+    elif ans["non_market"] is False:
+        fails.append(f"the homes are not non-market: BCH's first priority is {look.get('non_market', 'affordable and non-market housing')}, "
+                     f"and it counts housing as affordable at {affordable}")
+    else:
+        unknown.append("whether the homes are non-market, the housing charges held at or under 30% of members' before-tax income")
+    # shovel-ready: the zoning in place and the land in hand
+    rezoning = proposes_rezoning(option) and not rezoning_approved_on(option)
+    sc = str(option.get("site_control") or "")
+    if rezoning:
+        conds.append(f"a rezoning comes first ({option.get('rezoning_path')}), and BCH looks for {look.get('shovel_ready', 'shovel-ready delivery')}")
+    if sc in _CONTROL_IN_HAND:
+        aligned.append("the land is in hand (" + sc.replace("_", " ") + ")")
+    elif sc in _CONTROL_ON_ITS_WAY:
+        conds.append(f"the land is on its way, not in hand ({sc.replace('_', ' ')})")
+    elif sc == "none":
+        conds.append("no control of the land yet, so the project is not shovel-ready")
+    else:
+        unknown.append("site control (the land in hand, on its way, or none yet)")
+    # modern methods of construction: a CMHC catalogue design is a standardized design
+    r11 = option.get("r11") if isinstance(option.get("r11"), dict) else {}
+    if ans["modern_methods"] is True:
+        aligned.append("built by a modern method (factory-built, modular or a standardized design)")
+    elif r11.get("scheme") == "cmhc":
+        aligned.append("a design from CMHC's Housing Design Catalogue, a standardized design")
+    elif ans["modern_methods"] is False:
+        conds.append(f"no modern method of construction, and BCH looks for {look.get('modern_methods', 'modern methods of construction')}")
+    else:
+        unknown.append("whether it is factory-built, modular or a standardized design")
+    # partnerships
+    named = [s for s in ((option.get("finance") or {}).get("sources") or []) if isinstance(s, dict) and str(s.get("name") or "").strip()]
+    if ans["partners"] is True or named:
+        aligned.append("partners at the table" + (f" ({', '.join(str(s['name']).strip() for s in named[:3])})" if named else ""))
+    elif ans["partners"] is False:
+        conds.append(f"no partner beside the co-op, and BCH looks for {look.get('partnerships', 'partnerships')}")
+    else:
+        unknown.append("whether partners join the co-op (a municipality, a lender, a non-profit, an Indigenous organization)")
+    n = _units_total(option)
+    if n:
+        notes.append(f"{n} home{'s' if n != 1 else ''}: BCH looks for scale, and says {p.get('small_projects', 'smaller projects may be brought together as part of larger portfolios')}")
+    notes.append(f"BCH provides {p.get('funds', 'capital funding and development support, not operating funding')}: the members' housing charges, or another partner, carry the running costs")
+    intake = program_intake(p.get("intake"))
+    vals: dict[str, Any] = {"aligned": aligned, "conds": conds, "unknown": unknown, "fails": fails, "notes": notes, "answers": ans,
+                            "site_control": sc or None, "rezoning": rezoning, "looks_for": look, "focus": "cooperative",
+                            "how_a_project_enters": p.get("how_a_project_enters"), "funds": p.get("funds")}
+    if intake:
+        vals["intake"] = intake
+    head = "Build Canada Homes: "
+    said = lambda xs: "; ".join(xs)
+    tail = "".join(f" {sentence_cap(x)}." for x in notes) + (f" {sentence_cap(p['intake'].split(': ', 1)[-1])}." if p.get("intake") else "") \
+        + " These are the priorities BCH publishes, not its assessment, terms or amounts."
+    if fails:
+        return _r(FAIL, head + "does not line up with what BCH says it looks for: " + said(fails) + "." + (f" Also: {said(conds)}." if conds else "") + tail, vals,
+                  action="The group: decide whether the homes are non-market (housing charges at or under 30% of members' before-tax income); BCH funds affordable and non-market housing.")
+    if unknown:
+        return _r(UNSURE, head + "whether it lines up with what BCH says it looks for cannot be said without " + said(unknown) + "."
+                  + (f" So far: {said(aligned)}." if aligned else "") + (f" To work on: {said(conds)}." if conds else "") + tail, vals,
+                  action="The group: answer " + "; ".join(u.split(" (")[0] for u in unknown) + ". Then connect early with BCH's Partnerships team, through the BCH Portal.")
+    if conds:
+        return _r(COND, head + "lines up with what BCH says it looks for, with " + str(len(conds)) + " to work on: " + said(conds) + "."
+                  + (f" In line: {said(aligned)}." if aligned else "") + tail, vals,
+                  action="The group: work on " + "; ".join(c.split(",")[0] for c in conds) + ", then connect early with BCH's Partnerships team, through the BCH Portal.")
+    return _r(PASS, head + "lines up with each priority BCH publishes that this screen reads: " + said(aligned) + "." + tail, vals)
+
+
+def optword_proponent(who: str) -> str:
+    return {"private": "a private owner", "municipal_housing_provider": "a municipal housing provider", "first_nation": "a First Nation",
+            "other": "another kind of owner"}.get(who, who.replace("_", " "))
+
+
+def sentence_cap(s: str) -> str:
+    return s[:1].upper() + s[1:] if s else s
+
+
 def _or(words: list[str]) -> str:
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " or " + words[-1]
 
@@ -1927,5 +2044,6 @@ CHECKS: dict[str, Callable[[Site, Option, Params], Result]] = {
     "bc_builds_fit": bc_builds_fit,
     "info_only": info_only,
     "program_match": program_match,
+    "bch_coop_fit": bch_coop_fit,
     "shelter_beds": shelter_beds,
 }

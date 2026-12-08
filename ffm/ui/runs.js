@@ -172,6 +172,8 @@ export async function runRules(opts = null) {
     if (role && role.no_funders && state.option.public_funding == null) state.option.public_funding = false;
     // a cohousing planner's run is read as cohousing: the group's table rides with the memo (ffm/cohousing.py)
     if (role && role.cohousing && state.option.cohousing == null) state.option.cohousing = true;
+    // and its funding is a housing co-operative's (8 Dec 2026, ffm/coop.py): only the programs that fund a co-op are read
+    if (role && role.coop && state.option.funding_focus == null) state.option.funding_focus = "cooperative";
     // how answer 4 reads the money for this person (5 Dec 2026, the role pass; proforma.MONEY_VIEWS): set again on every
     // run from the role and the option's tenure, so a tenure changed since is read; a role with no view leaves it
     if (role && role.money) {

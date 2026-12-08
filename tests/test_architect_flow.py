@@ -198,8 +198,14 @@ class OneFlowOnTheDrawing(unittest.TestCase):
         write = self.a.split("function writeOption(")[1].split("\n}\n")[0]
         self.assertIn("target_programs: []", write.replace("o.target_programs = []", "target_programs: []"))
         self.assertIn("public_funding", write)
-        for word in ("land_cost_cad", "equity_cad", "operating_subsidy", "sourcesEditor"):
+        # no funder is asked of anyone on the sheet; the money is the developer's fourth step only (8 Dec 2026,
+        # test_developer_flow.py): the architect's sheet has three steps and writes no money
+        for word in ("operating_subsidy", "sourcesEditor", "target_programs.push", "guide-program"):
             self.assertNotIn(word, self.a)
+        # and the cohousing group's co-op funding its fourth (8 Dec 2026, test_coop_focus.py)
+        self.assertIn("const stepList = () => (archMoney() || archCoop() ? [1, 2, 3, 4] : [1, 2, 3]);", self.a)
+        self.assertIn("if (archMoney()) {\n    for (const k of MONEY_ALL) setPath(o, k, A.money[k] ?? null);", write)
+        self.assertEqual(self.a.count('"finance.land_cost_cad": ['), 1)      # one place names the money's fields
 
     def test_the_run_goes_through_the_sheet(self):
         runs = read("runs.js")

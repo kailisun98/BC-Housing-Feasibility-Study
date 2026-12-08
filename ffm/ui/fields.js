@@ -348,6 +348,18 @@ const FIELDS = [
     info: "No: a market developer, a homeowner or a group paying its own way. The funders' criteria are then not read as this option's open items and answer 2 says no funding is sought; the programs stay listed in the ledger. Yes or not sure: the target programs below are tested as before." },
   { on: "option", key: "target_programs", group: TERMS_GROUP, label: "Target programs", type: "programs", need: "rule", reads: ["chf_fit", "bc_builds_fit"],
     info: "The funders whose fit decides the memo's second answer. Programs left unticked are still run and listed in the ledger as information." },
+  // read for a housing co-operative's funding (8 Dec 2026, Kai: "focus on cooperatives like https://www.bch-mc.ca/";
+  // ffm/coop.py): only the programs that fund a co-op's homes, Build Canada Homes first. The cohousing planner's sheet
+  // asks these at its fourth step (coop-sheet.js)
+  { on: "option", key: "funding_focus", group: TERMS_GROUP, label: "Funding read for", type: "select", need: "", reads: ["bch_coop_fit"],
+    options: [["", "Every program"], ["cooperative", "A housing co-operative"]],
+    info: "A housing co-operative: only the programs that fund a co-op's homes are read (Build Canada Homes, BC Builds, the Community Housing Fund, the City's Community Housing Incentive Program), with Build Canada Homes the target unless others are ticked. Every other program is not applicable to the option, and none of them is an open item." },
+  { on: "option", key: "coop.non_market", group: TERMS_GROUP, label: "Non-market homes", type: TRI, need: "rule", reads: ["bch_coop_fit"],
+    info: "Whether the co-op's homes are non-market: the members' housing charges held at no more than 30% of a household's before-tax income, for the long term. Build Canada Homes' first priority; no reads as not lining up with it." },
+  { on: "option", key: "coop.modern_methods", group: TERMS_GROUP, label: "Modern methods", type: TRI, need: "rule", reads: ["bch_coop_fit"],
+    info: "Whether the building is factory-built, modular or a standardized design (a design from CMHC's catalogue counts). Build Canada Homes says it looks for modern methods of construction." },
+  { on: "option", key: "coop.partners", group: TERMS_GROUP, label: "Partners beside the co-op", type: TRI, need: "rule", reads: ["bch_coop_fit"],
+    info: "Whether partners join the co-op: a municipality, a lender, a non-profit, an Indigenous organization. Build Canada Homes says it looks for partnerships; a named source of money counts." },
   { on: "option", key: "rent_tiers_units.market", group: TERMS_GROUP, rowOf: "tiers", label: "Market units", type: "number", int: true, need: "rule",
     reads: ["chf_fit"], figure: { g: "homes", n: 9, kind: "int" },
     info: "The Community Housing Fund's mix: 30% of units at market-ish rents for low to moderate incomes (2026 limits $90,560 under two bedrooms, $146,270 two bedrooms and up), 50% rent-geared-to-income, 20% deep subsidy, each within 2 points. Blank tiers leave the fund's check uncertain." },

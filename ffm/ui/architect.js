@@ -16,10 +16,16 @@
    change can be run again or saved as a new option; the Site and Option schedules stay one press away (Every input).
 
    Nothing here works a figure out: the plate, the height, the floor area and what governs come from /api/read-design
-   (ffm/limits.py `design`), the homes from /api/suggest (ffm/suggest.py), the limits from /api/read-site. */
+   (ffm/limits.py `design`), the homes from /api/suggest (ffm/suggest.py), the limits from /api/read-site.
+
+   The developer works on this same sheet (8 Dec 2026, Kai: "match the developer view UX UI with the architect's view but
+   with the financials included"; core/state.js `archMoney`), with a fourth step:
+     04 the money     the land, the building's cost, and a sale price or the rents, as the tenure reads the money
+                      (roles.js moneyViewFor); every figure may be left blank, and the memo says what it counts instead
+   and the same group in the Inputs column after the read. No funder is asked: the developer seeks no public funding. */
 
 import { $, $$, fmtNum, getPath, h, reducedMotion, setPath, setStatus, toast, todayISO } from "./core/util.js";
-import { guide, state } from "./core/state.js";
+import { archCoop, archMoney, guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, OPTION_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm } from "./schedule.js";
@@ -35,6 +41,9 @@ import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { showInputs } from "./modes.js";
 import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
+import { moneyViewFor, roleProfile } from "./roles.js";
+// the cohousing planner's households at 03 and co-op funding at 04 (8 Dec 2026; core/state.js archCoop)
+import { coopAdopt, coopBody, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopWrite, wireCoop } from "./coop-sheet.js";
 
 const CHECK = `<svg class="route-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9"/></svg>`;
 const MIX_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus"];
@@ -50,7 +59,8 @@ const A = {
   d: { storeys: null, f2f: null, sb: {}, gfa: null, ctype: null, btype: null }, less: false,
   D: null, dFor: null, dKey: "", dBusy: false, dSeq: 0, dErr: "",
   preset: "starting", shares: null, factor: null, S: null, sKey: "", sBusy: false, sSeq: 0, sErr: "",
-  under: null, letter: 0, ran: null, forRun: null, touched: false, open: { building: true, homes: true },
+  under: null, letter: 0, ran: null, forRun: null, touched: false, open: { building: true, homes: true, money: true },
+  money: {},          // the developer's money figures, by the option's own paths; blank is absent
 };
 
 const shortName = site => String((site && (site.address || site.id)) || "").split(",")[0].trim() || "A site";
@@ -68,6 +78,8 @@ function resetDesign() {
   A.less = false; A.D = null; A.dFor = null; A.dKey = ""; A.dErr = ""; A.dSeq++; A.dBusy = false;
   A.preset = "starting"; A.shares = null; A.factor = null; A.S = null; A.sKey = ""; A.sErr = ""; A.sSeq++; A.sBusy = false;
   A.letter = 0; A.ran = null; A.touched = false;
+  A.money = {};       // a land price is the site's: another site starts blank
+  coopReset();        // and the co-op's answers are the site's too
 }
 
 // ---- what the engine is asked
@@ -154,7 +166,7 @@ function ensure() {
   if (!guide.reading || guide.busy.read) return;
   if (needDesign()) { readDesign(); return; }
   if (A.dBusy || !A.D || !A.D.storeys) return;
-  const wanted = state.run ? A.touched : A.step === 3;
+  const wanted = state.run ? A.touched : A.step >= 3;      // the homes are wanted from the building's step on (04 is the money)
   if (wanted && needHomes()) readHomes();
 }
 
@@ -425,17 +437,80 @@ function buildingSum() {
   return [`${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, m(D.height_m), `${fmtNum(D.gfa_m2)} m²`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
 }
 
+/* 04, the developer's money (archMoney): the figures the money is read with, by the tenure chosen at 02. Homes sold read
+   a sale price; a market rental its rents and running costs; social housing, with no public funding, the land, the cost
+   and the equity, with no grant counted. Labels as the Option schedule's (fields.js); each says what a blank means. */
+const MONEY_FIELDS = {
+  "finance.land_cost_cad": ["Land ($)", "The price agreed, or the assessed value. Blank leaves the money unsure.", "land"],
+  "finance.hard_cost_per_m2_cad": ["Building cost ($ a m²)", "A cost consultant's rate. Blank: the tool's wood-frame base, a placeholder.", "to build", "a m²"],
+  "finance.sale_price_per_m2_cad": ["Sale price ($ a m² of the homes)", "What homes like these sell for nearby, a m² of their own floor. Blank: no sale is assumed.", "selling at", "a m²"],
+  "finance.equity_cad": ["Equity ($)", "Cash you bring. Blank: none.", "equity"],
+  "operations.rent_market_monthly_cad": ["Market rent ($ a home a month)", "Blank: the CMHC survey's average.", "rent", "a month"],
+  "operations.operating_cost_per_unit_year_cad": ["Operating cost ($ a home a year)", "Blank: the placeholder in the assumptions.", "running", "a year"],
+  "operations.vacancy_rate": ["Vacancy and bad debt (%)", "Blank: the CMHC market rate, 3.7%.", "vacancy"],
+};
+const MONEY_ALL = Object.keys(MONEY_FIELDS);
+const MONEY_KEYS = {
+  sale: ["finance.land_cost_cad", "finance.hard_cost_per_m2_cad", "finance.sale_price_per_m2_cad"],
+  rental: ["finance.land_cost_cad", "finance.hard_cost_per_m2_cad", "finance.equity_cad", "operations.rent_market_monthly_cad", "operations.operating_cost_per_unit_year_cad", "operations.vacancy_rate"],
+  social: ["finance.land_cost_cad", "finance.hard_cost_per_m2_cad", "finance.equity_cad"],
+};
+const MONEY_LEAD = {
+  sale: "The homes are sold: the memo sets their sales against what it costs to build them, the land included.",
+  rental: "A market rental: every home at the market rent, the debt the rent can carry, and the gap equity must close.",
+  social: "Social housing, read with no public funding: what it costs, what the rents carry, and no grant counted.",
+};
+const moneyView = () => moneyViewFor(roleProfile(), { tenure: (A.D && A.D.tenure) || tenureNow(), public_funding: false }) || "social";
+
+function moneyBody() {
+  const view = moneyView();
+  const field = k => {
+    const [label, note] = MONEY_FIELDS[k], id = `arch-m-${k.split(".")[1]}`;
+    return `<label class="arch-field" for="${id}"><span class="arch-label">${h(label)}</span>
+      <input type="number" id="${id}" data-money="${h(k)}" min="0" step="any" inputmode="decimal" value="${h(A.money[k] ?? "")}" placeholder="blank" aria-describedby="${id}-n">
+      <span class="arch-note" id="${id}-n">${h(note)}</span></label>`;
+  };
+  return `<p class="help">${h(MONEY_LEAD[view])}</p>${MONEY_KEYS[view].map(field).join("")}
+    <p class="help">Only you know these. A blank is a fine answer: the memo says what it counts in its place.</p>`;
+}
+
+function moneySum() {
+  if (!siteNow()) return "Land, cost, and a sale price or the rents";
+  const view = moneyView();
+  const said = MONEY_KEYS[view].filter(k => A.money[k] != null);
+  if (!said.length) return view === "sale" ? "Land, cost and a sale price: all blank" : "Land, cost and rents: all blank";
+  const words = said.map(k => { const [, , word, per] = MONEY_FIELDS[k], v = A.money[k]; return k.endsWith("vacancy_rate") ? `${word} ${fmtNum(v)}%` : `${word} $${fmtNum(v)}${per ? ` ${per}` : ""}`; }).join(" · ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 // ---- the sheet
 
-const STEP_TITLE = () => [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and setbacks", "The building and its homes"];
+const STEP_TITLE = () => [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and setbacks",
+  archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? "Co-op funding and cost" : "The money"];
+const stepList = () => (archMoney() || archCoop() ? [1, 2, 3, 4] : [1, 2, 3]);
+
+/* The cohousing planner (archCoop): the option the sheet would write, for the households at 03 (coop-sheet.js); after a
+   run, the memo's own until a figure changes. Nothing is written. */
+const previewOption = () => (state.run && !A.touched && state.option ? state.option : coopPreview(A.S && A.S.option, A.D && A.D.option));
+
+/* An answer at 04: after a run it goes into the option at once and the memo is out of date; the sheet is drawn again
+   once the keyboard has moved on. */
+function coopChanged(what) {
+  if (state.run && state.option) {
+    coopWrite(state.option); state.optionDirty = true;
+    const form = $("#option-form"); if (form) renderForm(form, OPTION_FIELDS, state.option, onOptionChange);
+    markStale(what);
+  }
+  setTimeout(redraw, 0);
+}
 
 function stepHtml(n, fresh) {
   const site = siteNow();
   const open = A.step === n;
   const done = n === 1 ? !!site && !guide.changing && !guide.lookup : n < A.seen && !!site;
   const enabled = n === 1 || !!site;
-  const sum = [siteSum, lotSum, buildingSum][n - 1]();
-  const body = !open ? "" : n === 1 ? siteBody() : n === 2 ? lotBody() : `${buildingBody()}${homesBody()}`;
+  const sum = [siteSum, lotSum, buildingSum, archCoop() ? coopSum : moneySum][n - 1]();
+  const body = !open ? "" : n === 1 ? siteBody() : n === 2 ? lotBody() : n === 3 ? `${buildingBody()}${archCoop() ? (A.D && A.D.storeys ? coopHouseholdsHtml(previewOption(), redraw) : "") : homesBody()}` : archCoop() ? coopBody() : moneyBody();
   return `<li class="arch-step${open ? " open" : ""}${done ? " done" : ""}">
       <h2><button type="button" class="arch-step-h" id="arch-step-${n}" data-step="${n}" aria-expanded="${open}"${open ? ` aria-controls="arch-body-${n}"` : ""}${enabled ? "" : " disabled"}>
         <span class="arch-n">${done && !open ? `${CHECK}<span class="sr-only">done:</span>` : open ? `${n}<span class="sr-only">, the step you are on:</span>` : n}</span>
@@ -461,8 +536,10 @@ function footHtml() {
     return "";
   }
   if (A.step === 2) return `${back(1)}<button type="button" class="btn btn-primary" data-go="3">Continue to the building</button>`;
+  if (A.step === 3 && archMoney()) return `${back(2)}<button type="button" class="btn btn-primary" data-go="4">Continue to the money</button>`;
+  if (A.step === 3 && archCoop()) return `${back(2)}<button type="button" class="btn btn-primary" data-go="4">Continue to funding and cost</button>`;
   const ok = !!(A.D && A.D.storeys) && !A.dBusy && !state.running;
-  return `${back(2)}<button type="button" class="btn btn-primary" id="arch-run"${ok ? "" : " disabled"}>${state.running ? "Running…" : "Run the rules"}</button>`;
+  return `${back(A.step - 1)}<button type="button" class="btn btn-primary" id="arch-run"${ok ? "" : " disabled"}>${state.running ? "Running…" : "Run the rules"}</button>`;
 }
 
 function sheetHtml(first, fresh) {
@@ -471,8 +548,8 @@ function sheetHtml(first, fresh) {
   return `<aside class="pl-sheet arch-sheet${first ? " fresh" : ""}" id="arch-sheet" aria-labelledby="arch-h">
       <header class="pl-sheet-head"><h1 id="arch-h">${h(site && !guide.changing ? shortName(site) : "A first read of a site")}</h1><button type="button" class="btn btn-quiet btn-small" id="arch-hide">Hide</button></header>
       <div class="pl-sheet-body">
-        <ol class="arch-steps">${[1, 2, 3].map(n => stepHtml(n, fresh)).join("")}</ol>
-        <p class="pl-fine arch-then">Then the memo: what is allowed, the drawings, the clauses and the full ledger. The money and the funders are not asked here. <button type="button" class="linkish" data-every>Every input, as the Site and Option schedules</button></p>
+        <ol class="arch-steps">${stepList().map(n => stepHtml(n, fresh)).join("")}</ol>
+        <p class="pl-fine arch-then">${archCoop() ? "Then the memo: what is allowed, which co-op funding fits, what each household carries, and the homes to move about." : archMoney() ? "Then the memo: what is allowed, the money, the drawings, the clauses and the full ledger." :"Then the memo: what is allowed, the drawings, the clauses and the full ledger. The money and the funders are not asked here."} <button type="button" class="linkish" data-every>Every input, as the Site and Option schedules</button></p>
       </div>
       ${foot ? `<footer class="arch-foot">${foot}</footer>` : ""}
     </aside>`;
@@ -585,7 +662,10 @@ function goStep(n, say = true) {
   const head = $(`#arch-step-${n}`);
   if (head) head.focus({ preventScroll: true });
   if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and setbacks: the zoning proposed, the tenure, and the setbacks that zoning asks. What the site told is shown; not sure is a fine answer to the rest."
-    : "The building: storeys and floor to floor. The height, the floor area and the homes follow from the limits; then run the rules.", "info");
+    : n === 4 && archCoop() ? "Co-op funding and cost: the programs that fund a co-op's homes, what Build Canada Homes looks for, the land and the cost. Not sure is a fine answer; then run the rules."
+    : n === 4 ? "The money: the land, the building's cost, and a sale price or the rents. Blank is a fine answer; then run the rules."
+    : archCoop() ? "The building: storeys and floor to floor; then the households and the spaces they share. Then the co-op funding."
+    : `The building: storeys and floor to floor. The height, the floor area and the homes follow from the limits; then ${archMoney() ? "the money" : "run the rules"}.`, "info");
 }
 
 /* A typed figure: what was asked changes, and the engine reads the building again. */
@@ -664,6 +744,22 @@ function wireGroups(el) {
   const bt = $("#arch-btype", el);
   if (bt) bt.addEventListener("change", () => setAsked(() => { A.d.btype = bt.value || null; }));
   on("#arch-btype-reset", () => setAsked(() => { A.d.btype = null; }));
+  // 04, the developer's money: nothing for the engine to read again, so a figure goes into the option at once after a
+  // run (the memo is then out of date), and into the option the sheet writes before one
+  $$("[data-money]", el).forEach(i => i.addEventListener("change", () => {
+    const k = i.dataset.money, v = num(i.value);
+    if (v == null || v < 0) delete A.money[k]; else A.money[k] = v;
+    if (state.run && state.option) {
+      setPath(state.option, k, A.money[k] ?? null); state.optionDirty = true;
+      const form = $("#option-form"); if (form) renderForm(form, OPTION_FIELDS, state.option, onOptionChange);
+      markStale("the money");
+    }
+    // drawn again once the keyboard has moved on (a Tab out of the field fires this first), so the field it moved to
+    // is found again by its id and keeps the focus
+    setTimeout(redraw, 0);
+  }));
+  // 03 and 04, the cohousing planner's households and co-op funding (coop-sheet.js)
+  if (archCoop()) wireCoop(el, { changed: coopChanged, renderAgain: redraw });
   $$("[data-every]", el).forEach(b => b.addEventListener("click", () => everyInput(true)));
   $$("[data-open-run]", el).forEach(b => b.addEventListener("click", () => openRun(b.dataset.openRun).catch(e => toast(e.message, true))));
 }
@@ -710,13 +806,15 @@ export function renderArchitect() {
     guide.limitsTenure = null;
   }
   if (!site) A.step = 1;
+  // a developer's fourth step does not stand in the architect's three (a change of role with the money open)
+  A.step = Math.min(A.step, stepList().length);
   // a parcel just found is checked at the first step, on the map (once: using it moves on while the lookup still stands)
   if (guide.lookup && guide.lookup !== A.lookupFor) { A.step = 1; A.view = "map"; }
   A.lookupFor = guide.lookup || null;
   if (!$("#arch", memo)) {
     placeRunTools(false);
     memo.className = "memo planner-host arch-host";
-    memo.innerHTML = `<section class="planner arch" id="arch" aria-label="The architect's drawing: the site, then the building the limits allow">
+    memo.innerHTML = `<section class="planner arch" id="arch" aria-label="The drawing: the site, then the building the limits allow">
         <div class="stage-map stage-pick pl-map arch-map" id="stage-pick" role="region" aria-label="A map of Vancouver to find the site on: zoom in to a block, then press a lot, or each of the lots that make up the site. The lots nearest the middle of the map are also buttons in the first step."></div>
         <div class="pl-axo-box arch-paper" id="arch-paper"></div>
         <div class="pl-chrome arch-chrome" id="arch-chrome"></div>
@@ -761,6 +859,15 @@ function writeOption(fresh) {
   if (!r11 && A.d.btype) o.building_type = A.d.btype;
   else if (!r11 && A.autoType && A.autoType.key === A.dKey) o.building_type = A.autoType.value;
   if (D.tenure && D.tenure !== "social_housing") { o.proponent_type = o.proponent_type && o.proponent_type !== "non_profit_society" ? o.proponent_type : "private"; o.public_funding = false; }
+  // the developer's money (04), over the option's own figures, a blank taking one away; and no public funding sought,
+  // whatever the tenure, so no funder's criteria are read (roles.js `no_funders`)
+  if (archMoney()) {
+    for (const k of MONEY_ALL) setPath(o, k, A.money[k] ?? null);
+    o.public_funding = false;
+  }
+  // the cohousing planner's: the group's shared spaces and mix, and the option read for a housing co-operative's funding
+  // (ffm/coop.py), whatever the tenure chosen at 02
+  if (archCoop()) coopWrite(o);
   state.option = o; state.optionId = null; state.optionDirty = true;
   guide.suggestionUsed = true;
   const form = $("#option-form");
@@ -786,7 +893,8 @@ function snap() {
   const D = A.D || {};
   const units = isR11(D) && D.option ? D.option.units : A.touched && A.S ? (A.S.option || {}).units : (state.option || {}).units;
   return { r11: isR11(D) && D.option ? JSON.stringify(D.option.r11 || {}) : "", tenure: D.tenure, storeys: D.storeys, f2f: D.floor_to_floor_m, gfa: D.gfa_m2, homes: homesOf(units), yards: (D.yards || []).map(y => fmtNum(y.value)).join(" / "),
-    mix: A.preset === "mine" ? JSON.stringify(A.shares) : A.preset, size: A.factor, type: A.d.btype, district: (state.site || {}).tested_district || "" };
+    mix: A.preset === "mine" ? JSON.stringify(A.shares) : A.preset, size: A.factor, type: A.d.btype, district: (state.site || {}).tested_district || "",
+    money: JSON.stringify(MONEY_ALL.filter(k => A.money[k] != null).map(k => [k, A.money[k]])), coop: archCoop() ? coopSnap() : "" };
 }
 
 function changes() {
@@ -804,6 +912,8 @@ function changes() {
   if (was.homes !== now.homes) out.push(`homes ${was.homes} → ${now.homes}`);
   if (was.type !== now.type) out.push("the building type");
   if ((was.r11 || "") !== (now.r11 || "") && was.homes === now.homes) out.push("the R1-1 form or its homes");
+  if ((was.money || "") !== (now.money || "")) out.push("the money");
+  if ((was.coop || "") !== (now.coop || "")) out.push("the co-op funding or the cost");
   return out;
 }
 
@@ -819,6 +929,10 @@ function adopt(o) {
     A.d.storeys = null; A.d.f2f = null; A.d.sb = {}; A.d.gfa = null; A.d.btype = null;
   }
   A.less = false;
+  // the money the memo was run with (04)
+  A.money = {};
+  for (const k of MONEY_ALL) { const v = getPath(o, k); if (v != null && v !== "" && Number.isFinite(Number(v))) A.money[k] = Number(v); }
+  coopAdopt(o);      // the co-op's programs and answers (04)
   if (o.tenure) guide.limitsTenure = o.tenure;
   const mark = /^([A-Z]) · /.exec(String(o.name || ""));
   A.letter = mark ? Math.max(0, LETTERS.indexOf(mark[1])) : 0;
@@ -830,7 +944,7 @@ function everyInput(on) {
   guide.everyInput = !!on;
   if (state.run) { syncArchitectRail(); showInputs(true, false); }
   else { if (on) showInputs(true, false); renderQuiet(); syncRunButton(); }
-  setStatus(on ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Guided brings the steps back." : "The guided inputs: the site, the zoning and setbacks, the building and its homes.", "info");
+  setStatus(on ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Guided brings the steps back." : `The guided inputs: the site, the zoning and setbacks, the building and its homes${archMoney() ? ", the money" : ""}.`, "info");
 }
 
 /* Another site: the memo is put away and the sheet opens on its first step. */
@@ -870,7 +984,10 @@ function railHtml() {
       ${groupHtml("parcel", "The site", siteSum(), `${parcelFacts(site, false)}<p><button type="button" class="btn btn-quiet btn-small" id="arch-another">Another site</button></p>`)}
       ${groupHtml("lot", "Zoning and setbacks", lotSum(), lotBody())}
       ${groupHtml("building", "The building", buildingSum(), buildingBody())}
-      ${isR11(A.D) ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
+      ${archCoop() && !isR11(A.D) ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
+      ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
+      ${archMoney() ? groupHtml("money", "The money", moneySum(), moneyBody()) : ""}
+      ${archCoop() ? groupHtml("coop", "Co-op funding and cost", coopSum(), coopBody()) : ""}
       <div class="arch-rail-foot" aria-live="polite">${foot}</div>
     </section>`;
 }

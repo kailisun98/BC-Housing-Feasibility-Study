@@ -172,11 +172,16 @@ const DRAW = [["layout", "Plans"], ["axon", "Axonometric"], ["section", "Section
    laid out by a UX designer's brief the same day): an Ink pill on every view, where it had been a small grey pill in
    FIG 03's head behind the amber stamp, with a second way in ("Massing and plans") under another name and an editor
    that opened by itself. The pill turns quiet and reads "Close the editor" while the editor is open (editors/blocks.js). */
-export function drawViewHtml(run) {
+export function drawViewHtml(run, { homes = false } = {}) {
   if (!(run.layout && run.sheets)) return "";
+  // a cohousing group (8 Dec 2026, Kai: "simple blocks sized by unit that can be played with by everyday people, not
+  // specialized like architects"): the plans are the homes board (homes-board.js), the three drawings a group reads, and
+  // no block editor
+  if (homes) return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW_HOMES.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${(drawView === "more" ? "layout" : drawView) === k}">${w}</button>`).join("")}</div></div>`;
   return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${drawView === k}">${w}</button>`).join("")}</div>
       <button type="button" class="btn btn-primary" id="edit-blocks" aria-expanded="false" aria-controls="sheet-editor" title="Move, size, add or remove the blocks of the plans, floor by floor; the engine checks every move">Edit blocks</button></div>`;
 }
+const DRAW_HOMES = [["layout", "The homes"], ["axon", "In 3D"], ["section", "Section"]];
 
 function showDraw(panel, k, refit) {
   drawView = k;
@@ -202,7 +207,7 @@ function leaveEditor() {
 export function wireDrawView(refit) {
   const panel = $("#panel-drawings");
   if (!panel || !$(".ar-draw", panel)) return;
-  if (!DRAW.some(([k]) => k === drawView)) drawView = "layout";
+  if (!$$(".ar-draw [data-draw]", panel).some(b => b.dataset.draw === drawView)) drawView = "layout";
   showDraw(panel, drawView, refit);
   $$(".ar-draw [data-draw]", panel).forEach(b => b.addEventListener("click", () => {
     if (b.dataset.draw !== drawView && b.dataset.draw !== "layout" && !leaveEditor()) return;

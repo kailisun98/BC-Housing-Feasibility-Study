@@ -2,7 +2,7 @@
    counts under them, the card summaries, and the two tabs. */
 
 import { $, $$, fmtNum, getPath, h, setPath, todayISO } from "./core/util.js";
-import { guide, state } from "./core/state.js";
+import { archClient, guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { schedulesShown } from "./modes.js";
 import { appliesHere, districtOf, OPTION_FIELDS, optWord, SITE_FIELDS, TERMS_GROUP, TRI } from "./fields.js";
@@ -122,8 +122,8 @@ export function refreshNeeds(formEl, schema, obj) {
 
 /* Who answers a question, as the schedule's reader is addressed: the asks are written to the manager ("you, or the
    architect"), so the architect's schedule names the manager instead (24 Nov 2026: it told the architect "you, or the
-   architect"). */
-const whoFor = who => (state.mode === "architect" ? String(who).replace(/\byou\b/g, "the manager") : String(who));
+   architect"). A developer in that layout is the one they are written to (8 Dec 2026, archMoney). */
+const whoFor = who => (state.mode === "architect" && !archClient() ? String(who).replace(/\byou\b/g, "the manager") : String(who));
 
 /* One row of a schedule, and the reason under it (folded). */
 function scheduleRow(f, obj, onChange, on) {

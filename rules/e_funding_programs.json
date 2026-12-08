@@ -716,6 +716,72 @@
             "read_on": "2026-11-23",
             "effective_from_basis": "the day CMHC's fund closed and began directing organizations to it"
           }
+        },
+        {
+          "effective_from": "2026-12-08",
+          "params": {
+            "for_housing_types": [
+              "independent",
+              "supportive",
+              "transitional",
+              "shelter"
+            ],
+            "what": "a federal Crown corporation that brings financing, land and partnerships to affordable and non-market housing; it counts housing as affordable at no more than 30% of a household's before-tax income, and partners with non-profit and co-operative housing providers, Indigenous organizations, private developers and builders, governments and investors",
+            "funds": "capital funding and development support, not operating funding: a proponent secures its operating funding from provincial, territorial, municipal or other partners",
+            "how_a_project_enters": "by a proposal through the BCH Portal; BCH asks partners to connect early to discuss alignment, readiness and the pathway to submit",
+            "intake": "ongoing: proposals are submitted through the BCH Portal and accepted on an ongoing basis"
+          },
+          "source": {
+            "title": "Build Canada Homes, Frequently Asked Questions",
+            "url": "https://www.bch-mc.ca/faq",
+            "section": "Who does BCH partner with?; Does BCH provide operating funding?; How do I submit a proposal?",
+            "verified": true,
+            "verify": "the Investment Policy Framework (a PDF) was not read; read it before treating BCH as a source of a set amount",
+            "read_on": "2026-12-08",
+            "effective_from_basis": "the day the FAQ was read"
+          }
+        }
+      ]
+    },
+    {
+      "id": "canada.bch.coop_fit",
+      "title": "Build Canada Homes: what it looks for, read for a housing co-operative",
+      "jurisdiction": "Government of Canada",
+      "applies_to_districts": [
+        "*"
+      ],
+      "check": "bch_coop_fit",
+      "versions": [
+        {
+          "effective_from": "2026-12-08",
+          "params": {
+            "partners_include_cooperatives": true,
+            "partners": "non-profit and co-operative housing providers; Indigenous organizations and governments; private developers and builders; provinces, territories and municipalities; financial institutions and investors",
+            "affordable_share_of_income_max": 0.3,
+            "affordable": "no more than 30% of a household's before-tax income spent on housing costs, read place by place from local incomes",
+            "non_market": "homes not operated for profit and designed to stay affordable over the long term, typically owned and managed by non-profits, co-operatives, Indigenous housing providers or public housing agencies, with rents linked to income rather than market rates",
+            "looks_for": {
+              "non_market": "affordable and non-market housing, with long-term affordability and community impact",
+              "shovel_ready": "shovel-ready delivery: readiness to move from planning to construction",
+              "modern_methods": "modern methods of construction: factory-built housing, modular construction and standardized designs",
+              "partnerships": "partnerships across governments, Indigenous organizations, housing providers, industry and investors",
+              "scale": "scale: meaningful increases in housing supply, through single projects and portfolios",
+              "financial_sustainability": "financial sustainability: delivery models that are viable and make the most of public investment"
+            },
+            "small_projects": "smaller projects may be brought together as part of larger portfolios",
+            "funds": "capital funding and development support, not operating funding",
+            "intake": "ongoing: proposals are submitted through the BCH Portal and accepted on an ongoing basis",
+            "how_a_project_enters": "by a proposal through the BCH Portal, after connecting early with its Partnerships team about alignment, readiness and the pathway to submit"
+          },
+          "source": {
+            "title": "Build Canada Homes, Investment Policy Framework (page) and Frequently Asked Questions",
+            "url": "https://www.bch-mc.ca/investment-framework",
+            "section": "What BCH looks for; the FAQ (https://www.bch-mc.ca/faq): Who does BCH partner with?, Does BCH provide operating funding?, How do I submit a proposal?, Can smaller or rural projects apply?, What is affordable or non market housing?; Affordability, defined (https://www.bch-mc.ca/)",
+            "verified": true,
+            "verify": "these are the priorities BCH publishes, not assessment criteria or amounts: the Investment Policy Framework PDF was not read; read it before a proposal",
+            "read_on": "2026-12-08",
+            "effective_from_basis": "the day the pages were read"
+          }
         }
       ]
     }

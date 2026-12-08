@@ -23,6 +23,22 @@ export const state = {
   sentRevisions: new Map(), // run_id -> the revision its sender gave it ("R1", "R1a"), kept over noteRevisions
 };
 
+/* The architect's layout with the money in it (8 Dec 2026, Kai: "match the developer view UX UI with the architect's
+   view but with the financials included. Remove the 'Does it fit the funders' areas as this does not apply"): the
+   developer works on the architect's sheet and reads the architect's parts (roles.js gives the role mode "architect"),
+   with a fourth step for the money (architect.js) and a Money part in the memo; no funder is asked or answered. */
+export const archMoney = () => state.mode === "architect" && state.role === "developer";
+
+/* The cohousing planner on the same sheet (8 Dec 2026, Kai: "match the cohousing view UX UI with the architect's view.
+   Change the funding fit search in this instance to focus on cooperatives like https://www.bch-mc.ca/"): a fourth step
+   for the co-op's funding and the cost per household (coop-sheet.js), a Co-op funding part in the memo, and a homes board
+   in place of the architect's block editor (homes-board.js). Only the programs that fund a co-op are read (ffm/coop.py). */
+export const archCoop = () => state.mode === "architect" && state.role === "cohousing";
+
+/* A client working in the architect's layout (a developer, a cohousing group): the memo is theirs, and is handed to the
+   architect. */
+export const archClient = () => archMoney() || archCoop();
+
 export const PRELOAD_SITE = "998-e-19th-ave";
 
 export const PRELOAD_OPTION = "998-e-19th-ave-as-approved";

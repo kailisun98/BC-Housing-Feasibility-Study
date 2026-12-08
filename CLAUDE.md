@@ -2786,6 +2786,31 @@ visual rules ("The Setup as a Stepper" and the others after "The Architect's Fiv
   night those three set `--c-paper`, `--c-drawink`, `--c-drawmuted` and `--c-rule` to the page's tokens (app.css, after
   `.ar-draw`): panel, Muted 6.4:1, pressed Ink 13.5:1, edge 3.08:1. A figure's own switches stay on paper.
 
+## The developer on the architect's sheet, with the money (8 Dec 2026)
+
+Kai: "match the developer view UX UI with the architect's view but with the financials included. Remove the 'Does it
+fit the funders' areas as this does not apply." What a later session must know:
+- **The role** (`roles.js` `ROLES.developer`): `mode: "architect"`, `no_funders`, `money: "tenure"`, `hands_to:
+  "architect"`, no `route`. `archMoney()` (core/state.js) is true for the developer in the architect's layout, and is
+  the one test the page uses for "the architect's sheet with the money".
+- **The sheet** (architect.js): a fourth step, 04 The money (`stepList`, `MONEY_FIELDS`, `MONEY_KEYS`, `moneyBody`,
+  `moneySum`), whose fields follow the tenure through `moneyViewFor`: sale (land, building cost, sale price a m²),
+  rental (land, building cost, equity, market rent, operating cost, vacancy), social (land, building cost, equity).
+  `writeOption` writes them and `public_funding: false`; `adopt` reads them back from a memo's option; `snap` /
+  `changes` count "the money"; the rail has a "The money" group. A figure changed after a run goes into the option at
+  once and marks the memo stale ("The money changed after …"); the sheet is redrawn on a timeout so a Tab keeps its
+  focus.
+- **The read**: a Money tab after Summary (`#panel-money`, answer 4 open, not folded); the developer has every tab
+  (out of `ROLE_TABS`); answer 4's next step never points at an answer 2; the ledger folds layer E and opens F
+  (`applyModeToMemo`). No funders anywhere the developer reads: Side by side's "Funders' criteria" row, the paper's
+  "Does it fit the funders?", "Which program" and the funders' verdict and citations, and the plans' open items
+  ("the funders read the option's figure"). The engine's memo.md is not role-aware and still says it.
+- **Issue** sends to the architect as the manager (`issueTo`, `sentAs` in issue.js); `schedule.js` says "the manager"
+  only for the architect's own role. `titleWho` (modes.js) names the role in the opening status.
+- `tests/test_developer_flow.py`. Checked in the browser on 609 Heatley Ave (port 8813, `ffm-developer` in `02 A2\.claude\
+  launch.json`): four steps, the sale view, a run with a margin, the Money tab, a stale band on a money edit, no console
+  errors; the run folder was deleted. Not checked: the rental view's run, the paper PDF, a phone width.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

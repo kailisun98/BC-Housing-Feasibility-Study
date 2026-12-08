@@ -27,8 +27,9 @@ def tab_ids():
 class TheTabs(unittest.TestCase):
     def test_the_tabs_in_order(self):
         # 8 Dec 2026: summary, siteplan and areas are the architect's own parts (memo/architect-read.js); the other
-        # layouts' order is as it was
-        self.assertEqual(tab_ids(), ["operating", "summary", "answers", "comparison", "siteplan", "drawings", "areas", "clauses", "ledger", "inputs"])
+        # layouts' order is as it was; money is the developer's part in the architect's layout, second (8 Dec 2026), and
+        # coop the cohousing group's, in the same place (8 Dec 2026)
+        self.assertEqual(tab_ids(), ["operating", "summary", "money", "coop", "answers", "comparison", "siteplan", "drawings", "areas", "clauses", "ledger", "inputs"])
 
     def test_every_panel_the_memo_draws_is_a_tab(self):
         memo = read("memo/memo.js")

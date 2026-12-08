@@ -39,15 +39,17 @@ export const ROLES = {
   // `reading`: who a site is read for until the person says otherwise at 01 (applyReading); `money`: how answer 4 reads
   // the money (moneyViewFor, proforma.MONEY_VIEWS); `route`: the route's lines, in the role's own words (5 Dec 2026, the
   // role pass, Kai: "each role's own questions, words and money; no non-profit default")
+  // the architect's layout with the money (8 Dec 2026, Kai: "match the developer view UX UI with the architect's view but
+  // with the financials included. Remove the 'Does it fit the funders' areas as this does not apply"): the map and the
+  // stepped sheet, a fourth step for the money (architect.js), the architect's parts with a Money part (memo.js). No
+  // public funding is sought (`no_funders`), so no funder is asked, answered or printed (core/state.js `archMoney`)
   developer: {
-    label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
-    ask: "What one lot, or several side by side, can hold, with a first budget.", flow: ["Lots", "Zoning", "Homes", "Budget"],
+    label: "Developer", who: "a developer", mode: "architect", built: true, hands_to: "architect", no_funders: true,
+    ask: "What one lot, or several side by side, can hold, with a first budget.", flow: ["Lots", "Zoning", "Homes", "Money"],
     reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "tenure",
     line: "See what one lot, or a few side by side, can hold as zoned or rezoned, with your own mix of homes and a first budget. Then hand it to your architect.",
-    steps: ["Enter the address, or several to assemble", "Keep the zoning, or test a district", "See what the site takes", "Set the homes and sizes", "Run the rules", "Issue to the architect"],
-    route: { 1: "An address, or several lots to assemble", 2: "The homes, their sizes, rented or owned", 3: "Land, cost, and rents or a sale price",
-      then: "Then the memo: what is allowed, what is unsure, the money, and a package for your architect." },
-    depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
+    steps: ["Enter the address, or several lots to assemble", "Keep the zoning, or propose another", "Set the storeys, the homes and their sizes", "Enter the land, the cost, and a sale price or the rents", "Run the rules", "Send it to your architect"],
+    depth: { site: "full", zoning: "full", envelope: "full", program: "full", massing: "full", checks: "full", money: "full", area: "summary", handoff: "issue" },
   },
   architect: {
     label: "Architect", who: "an architect", mode: "architect", built: true, hands_to: "manager",
@@ -79,16 +81,20 @@ export const ROLES = {
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
     note: "The map reads the lots within 200 m of its centre at a time. It shows what the written rules allow, not a forecast; the people counts use a rough figure per home, and the buildings are simple blocks. Scenarios you keep stay in this browser and can be written out as one comparison; a link opens one in another browser, read again under that day's rules, and the view prints on one page. Transit-oriented tiers are read from the SkyTrain stations only; bus exchanges are not.",
   },
+  // the architect's layout, read for a housing co-operative (8 Dec 2026, Kai: "match the cohousing view UX UI with the
+  // architect's view. Change the funding fit search in this instance to focus on cooperatives like
+  // https://www.bch-mc.ca/ Remove everything that does not apply. Change the plans by program to make it simpler"): the
+  // map and the stepped sheet with a fourth step for the co-op's funding and cost (coop-sheet.js, core/state.js
+  // `archCoop`), the architect's parts with a Co-op funding part (memo.js), and the plans as homes to move about
+  // (homes-board.js) in place of the architect's block editor. Only the programs that fund a co-op are read (ffm/coop.py)
   cohousing: {
-    label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
-    ask: "Your households, the spaces you'll share, and what each would carry.", flow: ["Lots", "Households", "Shared spaces", "Cost each"],
-    reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "household",
-    line: "One lot or several, keeping a house or building new: your households, the spaces you'll share, and what each household would carry.",
-    steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
-    route: { 1: "The lots, and whether a house stays", 2: "Households, shared spaces and the mix", 3: "A land price if you have one",
-      then: "Then the memo: what is allowed, what each household would carry, and who to ask." },
+    label: "Cohousing planner", who: "a cohousing planner", mode: "architect", built: true, hands_to: "architect", cohousing: true, coop: true,
+    ask: "Your households, the spaces you'll share, and the co-op funding that fits.", flow: ["Lots", "Households", "Co-op funding", "Homes"],
+    reading: { tenure: "other", proponent_type: "housing_cooperative", public_funding: true }, money: "household",
+    line: "One lot or several: your households, the spaces you'll share, which co-op funding fits (Build Canada Homes first), what each household would carry, and the homes to move about floor by floor.",
+    steps: ["Pick the lots", "Keep the zoning, or propose another", "Households and shared spaces", "Co-op funding and cost", "Run the rules", "Move the homes about, then issue to the architect"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "summary", money: "summary", area: "off", handoff: "issue" },
-    note: "Shared spaces start at rough sizes, and each household's cost is the building alone at a catalogue price, not a quote. How your group holds the land isn't covered yet; the memo tells you who to ask.",
+    note: "Read as a housing co-operative: only the programs that fund a co-op's homes are read, Build Canada Homes against the priorities it publishes, not its assessment or its amounts. Shared spaces start at rough sizes, and each household's cost is the building alone at a catalogue price, not a quote.",
   },
   // the operator who will run the building (1 Dec 2026, Kai: a role of its own once the bar's layout switch went; until
   // then an operator reached the desk only by switching the page to Operator). A memo sent "for the operator" opens here

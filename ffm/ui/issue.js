@@ -5,7 +5,7 @@
    goes. */
 
 import { $, h, setStatus, toast, todayISO } from "./core/util.js";
-import { guide, state, STATIC } from "./core/state.js";
+import { archClient, guide, state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { afterIssue, isDraft, nextRev, openRun, rev } from "./runs.js";
 import { renderGuide } from "./route-stage.js";
@@ -22,6 +22,12 @@ const ISSUE_NAME_KEY = "ffm.issue.name";
    (16 Nov 2026; before, the architect could only issue to the board). The board is not offered (24 Nov 2026): it has
    no layout on this machine to see it in, and reads the PDF. */
 const ISSUE_TO = { manager: "architect", architect: "manager", reader: null, operator: "manager" };
+
+/* A developer works in the architect's layout (8 Dec 2026, core/state.js archMoney) and hands the memo to the architect,
+   as before; what they send is recorded as the development manager's, as it was from the manager's layout. */
+// so does a cohousing group (archClient)
+const issueTo = () => (archClient() ? "architect" : ISSUE_TO[state.mode]);
+const sentAs = () => (archClient() ? "manager" : state.mode);
 
 const ISSUE_WORD = { architect: "the architect", manager: "the development manager", reader: "the board, planner and funder", operator: "the operator" };
 
@@ -97,7 +103,7 @@ function sendFormHtml() {
   if (!state.run) return "";
   const reply = replying();
   const back = reply ? state.sent.made : null;
-  const def = reply ? (back.by_role || "manager") : (ISSUE_TO[state.mode] || "architect");
+  const def = reply ? (back.by_role || "manager") : (issueTo() || "architect");
   const label = sendLabel();
   const draft = !reply && !STATIC && isDraft(state.run.run_id);
   const keepLine = reply ? `${h(label)} answers ${h(state.sent.label)}, which stays as ${h(back.by || "it was")} sent it. ` : draft ? `Sending makes it ${h(label)} on this machine. ` : "";
@@ -145,7 +151,7 @@ const BTN_WORD = { architect: "the architect", manager: "the manager", operator:
 function issueState() {
   if (!state.run) return null;
   const reply = replying();
-  const to = ISSUE_TO[state.mode];
+  const to = issueTo();
   if (!to && !reply) return null;
   const r = rev(state.run.run_id);
   if (state.running) return { ok: false, why: "Running the rules…" };
@@ -153,7 +159,7 @@ function issueState() {
   if (reply) return { ok: true, reply: true, note: `Makes ${replyRevision()}, an answer to ${state.sent.label}.` };
   if (STATIC) return { ok: true, note: `A link and a file of ${r}.` };
   if (isDraft(state.run.run_id)) return { ok: true, draft: true, note: `Sending makes it ${nextRev()}.` };
-  const mine = (state.run.issues || []).filter(i => i.by === state.mode).sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at))).slice(-1)[0];
+  const mine = (state.run.issues || []).filter(i => i.by === sentAs()).sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at))).slice(-1)[0];
   if (mine) return { ok: true, note: `Last sent to ${mine.to_name ? `${mine.to_name} (${ISSUE_WORD[mine.to] || mine.to})` : ISSUE_WORD[mine.to] || mine.to}, ${dateWords(mine.issued_at, true)}.` };
   return { ok: true, note: `${r}, not yet sent from this layout.` };
 }
@@ -259,7 +265,7 @@ async function sendNow(form) {
   if (!run) return false;
   const fd = new FormData(form);
   const reply = replying();
-  const to = String(fd.get("to") || ISSUE_TO[state.mode] || "architect");
+  const to = String(fd.get("to") || issueTo() || "architect");
   const name = String(fd.get("name") || "").trim();
   const toName = String(fd.get("to_name") || "").trim();
   const note = String(fd.get("note") || "").trim();
@@ -269,7 +275,7 @@ async function sendNow(form) {
   if (!reply && !STATIC && !run.sent) {
     const [site, folder] = run.run_id.split("/");
     try {
-      const it = await postJSON(`/api/runs/${encodeURIComponent(site)}/${encodeURIComponent(folder)}/issue`, { by: state.mode, to, note, name, to_name: toName });
+      const it = await postJSON(`/api/runs/${encodeURIComponent(site)}/${encodeURIComponent(folder)}/issue`, { by: sentAs(), to, note, name, to_name: toName });
       run.issued = it;
       run.issues = [...(run.issues || []), it];
       const memoEl = $("#memo"); if (memoEl) memoEl.dataset.issuedManager = run.issues.some(i => i.to === "manager") ? "1" : "";
@@ -286,7 +292,7 @@ async function sendNow(form) {
   }
   const label = reply ? replyRevision() : rev(run.run_id);
   const address = (state.site && state.site.address) || (((run.ledger || {}).inputs || {}).site || {}).address || run.run_id.split("/")[0];
-  const made = { by: name || null, by_role: state.mode, to_role: to, to_name: toName || null, note: note || null, on: todayISO(), at: localNow(),
+  const made = { by: name || null, by_role: sentAs(), to_role: to, to_name: toName || null, note: note || null, on: todayISO(), at: localNow(),
     revision: label, answers: reply ? state.sent.label : null, address };
   let link = null;
   try { link = await makeLink(run, made); } catch (e) { link = null; }
@@ -354,7 +360,7 @@ export async function pollIssues() {
 function showMine() {
   const seen = seenIssues(), me = myName();
   const forMe = i => (i.to_name ? sameName(i.to_name, me) : i.to === state.mode);
-  const fromMe = i => (me ? sameName(i.name, me) : i.by === state.mode);
+  const fromMe = i => (me ? sameName(i.name, me) : i.by === sentAs());
   const mine = (state.issues || []).filter(i => forMe(i) && !fromMe(i) && !seen.has(i.id));
   showIssueChip(mine[0] || null, mine.length);
 }

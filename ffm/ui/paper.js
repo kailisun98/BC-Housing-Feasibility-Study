@@ -2,7 +2,7 @@
    Print. Every rule is referred to as A1…E4. */
 
 import { cap, fmtNum, h, setStatus, STATUS_WORD, todayISO, verdictStatus } from "./core/util.js";
-import { state, STATIC } from "./core/state.js";
+import { archMoney, state, STATIC } from "./core/state.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
 import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
@@ -127,6 +127,9 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   // the exits as the plans found them, the same on paper as on screen (withPlans)
   const L = run.ledger, res = withPlans(L.results, run), ans = L.summary.answers;
   const site = L.inputs.site || {}, opt = L.inputs.option || {};
+  // a developer seeks no public funding (8 Dec 2026, core/state.js archMoney): no funder's row, program or criteria is
+  // printed, as none is on screen
+  const funders = !archMoney();
   const st = L.run.stamp, d = run.diff, B = d && run.compareLedger ? run.compareLedger : null;
   const kind = d ? compareKind(d) : null;
   const revA = rev(run.run_id), revB = state.compareRun ? rev(state.compareRun) : "an earlier memo";
@@ -227,7 +230,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         <tr><th scope="row">Is it allowed outright?</th><td>${outMark}</td><td>${decidedBy(ans.allowed.outright, true)}</td></tr>
         ${routes ? `<tr><th scope="row">By the Director's discretion?</th><td>${rmark(routes.discretion.verdict)}</td><td>${routes.discretion.rules.length ? `<ul class="refs">${routes.discretion.rules.map(id => `<li>${refTag(id)} ${h(titleOf[id] || id)} <span class="muted">(a discretionary approval, never assumed)</span></li>`).join("")}</ul>` : `<span class="muted">${h(cap(routes.discretion.why || ""))}.</span>`}</td></tr>` : ""}
         <tr><th scope="row">Is it allowed by rezoning?</th><td>${vmark(ans.allowed.by_rezoning.verdict)}</td><td>${decidedBy(ans.allowed.by_rezoning)}${ans.allowed.by_rezoning.verdict === "yes" ? `<p class="note">The rezoning policy supports it; a rezoning is Council's decision, and Council has not yet made it.</p>` : ""}${ans.allowed.rezoning_path ? `<p class="note">Path: ${h(ans.allowed.rezoning_path)}.</p>` : ""}</td></tr>
-        <tr><th scope="row">Does it fit the funders?</th><td>${fundMark}</td><td>${intake ? `<p class="note intake">${h(intake)}</p>` : ""}${decidedBy(ans.funded)}${pfOk ? `<p class="note">The criteria are not the money: ${h(moneyPhrase(run.proforma))} (below).</p>` : ""}</td></tr>
+        ${funders ? `<tr><th scope="row">Does it fit the funders?</th><td>${fundMark}</td><td>${intake ? `<p class="note intake">${h(intake)}</p>` : ""}${decidedBy(ans.funded)}${pfOk ? `<p class="note">The criteria are not the money: ${h(moneyPhrase(run.proforma))} (below).</p>` : ""}</td></tr>` : ""}
         ${board ? "" : `<tr><th scope="row">What is still unsure?</th><td>${unsure.length ? `<span class="st st-${unsure.some(u => u.status === "fail") ? "fail" : "uncertain"}">${unsure.length} open item${unsure.length === 1 ? "" : "s"}</span>` : `<span class="st st-pass">Nothing open</span>`}</td><td>${unsure.length ? `Each with the person who resolves it, in section 2: ${h(unsure.map(itemName).join("; "))}.` : `<span class="muted">Every rule that applies is settled.</span>`}</td></tr>`}
         ${pfOk && priced ? `<tr><th scope="row">${h(moneyQuestion(run.proforma))} <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>${h(viewAmount(fs0.money))} ${h((run.proforma.verdict.why || []).slice(0, 1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${moneyNext(run.proforma) ? `<p class="note">${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>`
         : run.proforma && run.proforma.available ? `<tr><th scope="row">Does the money work? <span class="muted">(feasibility grade)</span></th><td><span class="st st-${MONEY_STATUS[run.proforma.verdict.word] || "uncertain"}">${h(moneyWord(run.proforma.verdict))}</span></td><td>Capital cost ${h(dollars(run.proforma.capital.total))}; funding ${h(dollars(run.proforma.funding.total))}; gap ${h(dollars(run.proforma.gap.value))}${run.proforma.gap.share_of_capital != null ? ` (${h(Math.round(run.proforma.gap.share_of_capital * 100))}% of the cost, against this tool's 15% screening line)` : ""}. ${h((run.proforma.verdict.why || []).slice(run.proforma.gap.share_of_capital != null ? 1 : 0, run.proforma.gap.share_of_capital != null ? 1 : 2).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))} Drawn below; every line and its source in ${board ? "the full memo" : `section ${s.money}`}.${board ? (boardNext(run.proforma) ? `<p class="note">${h(boardNext(run.proforma))}</p>` : "") : moneyNext(run.proforma) ? `<p class="note">${run.proforma.view ? "Next" : "For the development manager"}: ${h(moneyNext(run.proforma))}</p>` : ""}</td></tr>` : ""}
@@ -258,7 +261,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
         <tbody>
           <tr><th scope="row">Allowed outright</th><td>${vmark(sides.left.L.summary.answers.allowed.outright.verdict)}</td><td>${vmark(sides.right.L.summary.answers.allowed.outright.verdict)}</td></tr>
           <tr><th scope="row">Allowed by rezoning</th><td>${vmark(sides.left.L.summary.answers.allowed.by_rezoning.verdict)}</td><td>${vmark(sides.right.L.summary.answers.allowed.by_rezoning.verdict)}</td></tr>
-          <tr><th scope="row">Funders' criteria</th><td>${fundCell(sides.left.L)}</td><td>${fundCell(sides.right.L)}</td></tr>
+          ${funders ? `<tr><th scope="row">Funders' criteria</th><td>${fundCell(sides.left.L)}</td><td>${fundCell(sides.right.L)}</td></tr>` : ""}
           ${sides.left.pf || sides.right.pf ? `<tr><th scope="row">The money</th><td>${moneyCell(sides.left.pf)}</td><td>${moneyCell(sides.right.pf)}</td></tr>` : ""}
           <tr><th scope="row">Open items</th><td>${(sides.left.L.summary.answers.unsure || []).length}</td><td>${(sides.right.L.summary.answers.unsure || []).length}</td></tr>
         </tbody></table>
@@ -586,9 +589,9 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <tr><th scope="row">The decision wanted</th><td>${fs.decision ? `<b>${h(fs.decision)}</b>` : '<span class="muted">This memo states no decision.</span>'}</td></tr>
       <tr><th scope="row">Who is housed</th><td>${h(fs.housed)}</td></tr>
       <tr><th scope="row">Who operates</th><td>${h(fs.operator)}</td></tr>
-      <tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>
+      ${funders ? `<tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>` : ""}
       <tr><th scope="row">The amount</th><td>${h(amountWords(fs.money))}</td></tr>
-      <tr><th scope="row">The answers</th><td>${fs.verdicts.map(v => `${h(v.label)}: ${askMark(v)}`).join(" · ")}</td></tr>
+      <tr><th scope="row">The answers</th><td>${fs.verdicts.filter(v => funders || v.label !== "The funders' criteria").map(v => `${h(v.label)}: ${askMark(v)}`).join(" · ")}</td></tr>
       ${fs.open_items.length ? `<tr><th scope="row">The top ${fs.open_items.length} of ${fs.open_total} open items</th><td>${fs.open_items.map((u, i) => `${i + 1}. ${h(u.title)} ${mark(u.status)}`).join("<br>")}</td></tr>` : ""}
     </tbody></table></section>`;
   const words = s.words ? `<section class="sec words"><h2><span class="no">${s.words}</span> Words in this memo</h2><dl>${terms.map(([t, w]) => `<div><dt>${h(t)}</dt><dd>${h(w)}</dd></div>`).join("")}</dl></section>` : "";
@@ -606,7 +609,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     const cited = new Set();
     // the rules these pages name: the three each answer shows (as decidedBy), the discretion's, the five open items'
     const citeFrom = o => ["fail", "conditional", "uncertain"].flatMap(k => (o && o[k]) || []).slice(0, 3).forEach(id => cited.add(id));
-    citeFrom(ans.allowed.outright); citeFrom(ans.allowed.by_rezoning); citeFrom(ans.funded);
+    citeFrom(ans.allowed.outright); citeFrom(ans.allowed.by_rezoning); if (funders) citeFrom(ans.funded);
     if (routes) (routes.discretion.rules || []).forEach(id => cited.add(id));
     top5.forEach(u => { if (u.rule_id) cited.add(u.rule_id); });
     const boardSources = sources.filter(x => x.cites.some(id => cited.has(id)));
@@ -631,7 +634,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
       <table class="kv ask"><tbody>
         <tr><th scope="row">Who is housed</th><td>${h(fs.housed)}</td></tr>
         <tr><th scope="row">Who operates</th><td>${h(fs.operator)}</td></tr>
-        <tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>
+        ${funders ? `<tr><th scope="row">Which program</th><td>${h(fs.programs)}</td></tr>` : ""}
         <tr><th scope="row">The amount</th><td>${h(amountWords(fs.money))}</td></tr>
       </tbody></table></section>
     <section class="sec"><h2><span class="no">1</span> The answers</h2>${answers}${unvLine.replace("marked UNVERIFIED in the ledger", "marked in the full memo")}${stackP1 ? `<div class="p1-figs">${stackP1}</div>` : ""}</section>
@@ -649,7 +652,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     ${titleBlock}
     <p class="howto"><b class="disclaimer">A feasibility screen, not legal, planning or funding advice; an independent student tool, not affiliated with, reviewed by or a position of BC Housing, the Province, CMHC or the City of Vancouver.</b> Rules are named by layer and place (A1, C4…) throughout.${s.words ? ` Section ${s.words} explains the words;` : ""} ${short ? "this is the short memo: the full memo adds the clauses, the drawings, every rule with its numbers, the inputs and how to reproduce it." : `section ${s.ledger} gives each rule's finding, numbers and source; section ${s.verify} says how to reproduce the memo.`}</p>
     ${askPaper}
-    <section class="sec"><h2><span class="no">1</span> The four answers</h2>${answers}${unvLine}${p1figs}</section>
+    <section class="sec"><h2><span class="no">1</span> ${funders ? "The four answers" : "The answers"}</h2>${answers}${unvLine}${p1figs}</section>
     <section class="sec"><h2><span class="no">2</span> Open items and who resolves them</h2>${open}</section>
     ${compare}
     ${pfOk ? `<section class="sec"><h2><span class="no">${s.money}</span> The money, line by line</h2>${moneyLines}</section>` : ""}

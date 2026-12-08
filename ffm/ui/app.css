@@ -2929,3 +2929,61 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 62%, transparent); border-color: var(--c-envelope-line); }
 .pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }
 .pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); }
+
+/* The cohousing planner on the architect's sheet (8 Dec 2026; coop-sheet.js, homes-board.js). 04: the programs that fund
+   a co-op's homes, the questions only the group can answer; the memo's Co-op funding part; and the homes board in the
+   Drawings part, in place of the architect's block editor. */
+.coop-picks { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.coop-picks legend { margin-bottom: 6px; }
+.coop-pick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.coop-pick input { margin-top: 3px; width: 16px; height: 16px; }
+.coop-pick b { display: block; font-weight: 600; }
+.coop-pick:has(input:checked) { border-color: color-mix(in srgb, var(--ink) 55%, var(--line)); }
+.coop-q { display: grid; gap: 6px; margin: 0 0 14px; }
+.coh-dl { margin-top: 6px; }
+.coop-funding .coop-progs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.coop-prog { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.coop-prog.targeted { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.coop-prog h3 { margin: 0 0 4px; font-size: 15px; }
+.coop-prog .coop-word { margin: 0 0 8px; }
+.coop-list { margin: 6px 0; }
+.coop-list ul { margin: 2px 0 0; padding-left: 18px; }
+.coop-list li { margin: 2px 0; max-width: 78ch; }
+.coop-next { margin: 8px 0 4px; }
+#panel-coop .answer.money { margin-top: 16px; }
+/* the homes board shows on "The homes"; the engine's own sheets on the other two drawings */
+#panel-drawings .homes-board { display: none; }
+#panel-drawings[data-draw="layout"] .homes-board { display: block; }
+#panel-drawings.coop-draw[data-draw="layout"] .figures { display: none; }
+.homes-board h2 { margin: 0 0 4px; }
+.hb-lead { margin: 0 0 12px; color: var(--muted); max-width: 72ch; }
+.hb-floors { flex-wrap: wrap; margin-bottom: 10px; }
+.hb-floors .segbtn { position: relative; }
+.hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }
+.hb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; }
+.hb-tools .hb-sel { margin: 0 8px 0 0; }
+.hb-canvas { background: var(--c-paper, #fff); border: 1px solid var(--line); border-radius: 8px; padding: 8px; touch-action: none; }
+.hb-svg { display: block; width: 100%; height: auto; max-height: 68vh; user-select: none; -webkit-user-select: none; }
+.hb-svg text { fill: var(--c-drawink, #1f2933); font-family: var(--sans); pointer-events: none; }
+.hb-svg .hb-m2 { fill: var(--c-drawmuted, #5f6672); }
+.hb-plate { fill: none; stroke: var(--c-drawink, #1f2933); stroke-width: 2px; }
+.hb-street { stroke: var(--c-drawmuted, #5f6672); stroke-width: 1px; stroke-dasharray: 6 4; }
+.hb-street-t { fill: var(--c-drawmuted, #5f6672) !important; letter-spacing: .04em; }
+.hb-b rect { stroke: color-mix(in srgb, var(--c-drawink, #1f2933) 55%, transparent); stroke-width: 1px; }
+.hb-b:not(.fixed) { cursor: grab; }
+.hb-b:not(.fixed):active { cursor: grabbing; }
+.hb-b.fixed rect { stroke-dasharray: 3 2; }
+.hb-b:not(.fixed):hover rect { stroke: var(--c-drawink, #1f2933); stroke-width: 1.5px; }
+.hb-b.sel rect { stroke: var(--b-signal-deep, #2a6fb8); stroke-width: 3px; }
+.hb-b.prob rect { stroke: var(--s-fail-text, #b3261e); stroke-width: 2.5px; stroke-dasharray: 5 3; }
+.hb-b:focus { outline: none; }
+.hb-b:focus-visible rect { stroke: var(--b-signal-deep, #2a6fb8); stroke-width: 3px; stroke-dasharray: none; }
+.hb-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--muted); }
+.hb-key i, .hb-place i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid var(--line); vertical-align: -2px; }
+.hb-tray { margin-top: 14px; }
+.hb-tray h3 { margin: 0 0 6px; font-size: 14px; }
+.hb-tray ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.hb-say { margin: 12px 0 0; }
+.hb-actions { margin-top: 12px; }
+@media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn { min-height: 44px; } }
+@media print { .homes-board { display: none !important; } }

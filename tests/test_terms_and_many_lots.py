@@ -24,7 +24,9 @@ UI = ROOT / "ffm" / "ui"
 FOLDED = {"land_agreement_signed_on", "share_below_hils", "max_rent_share_of_income", "housing_agreement_years",
           "owner_type_at_completion", "public_funding", "target_programs", "rent_tiers_units.market", "rent_tiers_units.rgi",
           "rent_tiers_units.deep_subsidy", "below_market_unit_share", "below_market_discount", "site_control",
-          "land_tenure_plan", "land_tenure"}
+          "land_tenure_plan", "land_tenure",
+          # 8 Dec 2026: the co-op funding fit's asks fold with the funder rows
+          "funding_focus", "coop.non_market", "coop.modern_methods", "coop.partners"}
 MIX = ["units.studio", "units.one_bed", "units.two_bed", "units.three_bed_plus", "units.four_bed", "accessible_units"]
 
 

@@ -23,6 +23,7 @@ from typing import Any
 
 from . import __version__
 from .checks import CHECKS, COND, FAIL, INFO, NA, PASS, UNSURE, edges_words, lot_edge_roles
+from .coop import COOP_PROGRAMS, TARGET_DEFAULT, coop_focus, in_focus as coop_in_focus, not_for_a_coop
 from .rules_loader import RULES_DIR, Rule, cd1_number, district_of, in_force_district_of, load_rules, stamp, tested_district
 
 LAYER_ORDER = ["A", "B", "C", "D", "E", "F"]
@@ -66,6 +67,11 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
                             "finding": (f"Written for {rule.written_for()}; this run reads {district}, tested in place of the zoning in force ({in_force_district_of(site) or 'not found'})."
                                         if (tested_district(site) and rule.layer == "A") else f"Written for {rule.written_for()}; this site is zoned {district or 'unknown'}."),
                             "values": {"district": district}, "action": "", "elsewhere": "district"})
+            continue
+        # an option read for a housing co-operative's funding (8 Dec 2026, ffm/coop.py): the funding programs that do not
+        # fund a co-op's homes are not applicable to it and take no reference, so answer 2 reads only the co-op programs
+        if rule.layer == "E" and coop_focus(option) and not coop_in_focus(rule.id):
+            results.append({**base, **not_for_a_coop(rule.title)})
             continue
         fn = CHECKS.get(rule.check)
         if fn is None:
@@ -405,7 +411,8 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     allowed["routes"] = routes(allowed, outright_rules)
 
     # Question 2: does it fit the funders? Layer E rules the option targets.
-    targets = set(option.get("target_programs") or [])
+    # a co-op's option that names no program is read against Build Canada Homes (ffm/coop.py TARGET_DEFAULT)
+    targets = set(option.get("target_programs") or (TARGET_DEFAULT if coop_focus(option) else []))
     e = [r for r in results if r["layer"] == "E" and (not targets or r["rule_id"] in targets)]
     funded = _verdict(e)
     funded.update(funders_words(funded, e))
@@ -484,11 +491,28 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     extra_open += operator_items(option, kind, staffed)
     # what the answer covers, said with it: which programs' criteria were tested, and which are only listed
     tested_names = [program_name(r) for r in e if r.get("check") != "program_match" and r["status"] != INFO]
-    funded["scope"] = "No public funding is sought, so this screen reads no program's criteria against the option; the programs stay listed in the ledger." if not_sought else (
-                      (f"This screen tests the criteria of {_and(tested_names)}." if tested_names else "This screen tests no program's criteria for this option.")
-                       + (f" Also written for this housing, listed and not tested: {_and(sure)}." if sure else "")
-                       + (f" Would be, depending on an answer not given: {_and(maybe)}." if maybe else "")
-                       + " A program not in the rules may fit as well.")
+    # a co-operative's funding (8 Dec 2026, ffm/coop.py): the answer names the co-op programs and nothing else; the ones
+    # the option does not target are listed with whether each takes co-ops, as doors to knock on
+    coop = coop_focus(option) and not not_sought
+    if coop:
+        taken = {x["rule_id"] for x in e}
+        ours = [r for r in results if r["layer"] == "E" and coop_in_focus(r["rule_id"]) and r["status"] != NA]
+        others = [program_name(r) for r in ours if r["rule_id"] not in taken]
+        funded["focus"] = "cooperative"
+        funded["coop_programs"] = [{"rule_id": r["rule_id"], "program": program_name(r), "status": r["status"], "targeted": r["rule_id"] in taken,
+                                    "why": COOP_PROGRAMS[r["rule_id"]], "finding": r.get("finding") or "", "intake": (r.get("values") or {}).get("intake"),
+                                    "source": r.get("source") or {}} for r in sorted(ours, key=lambda r: r["rule_id"] not in taken)]
+        funded["scope"] = ("Read for a housing co-operative: only the programs that fund a co-op's homes. "
+                           + (f"This screen reads {_and(tested_names)}{' against what it publishes' if len(tested_names) == 1 else ', each against what it publishes'}." if tested_names else "No co-op program is targeted.")
+                           + (f" Also open to co-ops, not targeted: {_and(others)}." if others else "")
+                           + " A program not in the rules may fit as well.")
+    elif not_sought:
+        funded["scope"] = "No public funding is sought, so this screen reads no program's criteria against the option; the programs stay listed in the ledger."
+    else:
+        funded["scope"] = ((f"This screen tests the criteria of {_and(tested_names)}." if tested_names else "This screen tests no program's criteria for this option.")
+                           + (f" Also written for this housing, listed and not tested: {_and(sure)}." if sure else "")
+                           + (f" Would be, depending on an answer not given: {_and(maybe)}." if maybe else "")
+                           + " A program not in the rules may fit as well.")
 
     # Question 3: what is still unsure, and who resolves it?
     # An outright limit the option exceeds is answered by the rezoning path (answer 1 says the rezoning is required), so
@@ -553,6 +577,7 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "coverage.existing_buildings": "the land owner, then the architect",
     "coverage.kept_building": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
     "coverage.cohousing_tenure": "a lawyer who works with cohousing groups or housing co-operatives, and the lender the group means to use",
+    "bch_coop_fit": "Build Canada Homes' Partnerships team, through the BCH Portal",
     "coverage.laneway": "the City of Vancouver's Development and Building Services Centre, an enquiry officer",
     "coverage.conversion": "an architect or a building code consultant; then the City of Vancouver's building review staff",
     "coverage.assembly": "a BC land surveyor for the consolidation, and the City of Vancouver's Development and Building Services Centre for how the lots are read until then",
@@ -594,7 +619,7 @@ HIRES = {         # by coverage item or check: the trade a person hires to settl
 ARCHITECT = "an architect"
 _ARCHITECT_ACTS = re.compile(r"^Architect\b", re.I)
 _CITY_WORDS = ("City of Vancouver", "municipality's planning", "City staff")
-_FUNDER_WORDS = ("BC Housing", "BC Builds", "CMHC")
+_FUNDER_WORDS = ("BC Housing", "BC Builds", "CMHC", "Build Canada Homes")
 HIRE_GROUP_WORDS = {"city": "No one to hire: City staff answer it", "funder": "No one to hire: the funder answers it",
                     "own": "No one to hire: yours to settle"}
 
@@ -865,7 +890,8 @@ def diff(previous: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
             changes.append({"rule_id": rid, "change": "changed", "from": a["status"], "to": b["status"],
                             "from_version": a.get("version_effective_from"), "to_version": b.get("version_effective_from"),
                             "finding": b["finding"]})
-        elif a["finding"] != b["finding"]:
+        elif a["finding"] != b["finding"] and not (a.get("elsewhere") == b.get("elsewhere") == "date"):
+            # a rule in force on neither date says so with the date in its sentence: that moving is not a change
             changes.append({"rule_id": rid, "change": "finding_changed", "from": a["status"], "to": b["status"], "finding": b["finding"]})
     ps, cs = previous.get("run", {}).get("stamp", {}), current.get("run", {}).get("stamp", {})
     return {

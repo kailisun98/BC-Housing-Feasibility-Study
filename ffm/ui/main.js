@@ -21,7 +21,7 @@ import { enterOption, renderGuide, renderStage, stageShown } from "./route-stage
 import { renderClaude } from "./claude.js";
 import { closeIssuePanel, issueButtonLabel, openIssuePanel, startIssuePolling, wireMe } from "./issue.js";
 import {
-  firstOpenStep, initialMode, initTheme, MODES, RAIL_KEY, setMode, setRailView, setStep, showInputs, watchSteps
+  firstOpenStep, initialMode, initTheme, RAIL_KEY, setMode, setRailView, setStep, showInputs, titleWho, watchSteps
 } from "./modes.js";
 import { loadPaper } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
@@ -184,8 +184,8 @@ async function init() {
       ? `${state.mode === "operator" ? "The operating figures open with a memo" : "The memo reads here as on paper"}: open the one you were sent, from its link or its file, or one of this site's memos below.`
       : state.mode === "manager"
         ? (wantsDemo && state.site ? `The demo case is loaded: ${state.site.address}, the option as approved by Council. Continue to the run, or start from another candidate.` : "Start with the site: look up an address, or choose a saved site.")
-        : state.site ? `Laid out for ${MODES[state.mode].who}. The Site and Option schedules are on the left; set the date the rules are read on, then run the rules.`
-          : `Laid out for ${MODES[state.mode].who}. Start with the site: look up its address, choose a saved site, or open a package someone issued to you.`, "info");
+        : state.site ? `Laid out for ${titleWho(state.mode)}. The Site and Option schedules are on the left; set the date the rules are read on, then run the rules.`
+          : `Laid out for ${titleWho(state.mode)}. Start with the site: look up its address, choose a saved site, or open a package someone issued to you.`, "info");
   } catch (e) {
     toast(`Could not load the inputs: ${e.message}`, true);
   }

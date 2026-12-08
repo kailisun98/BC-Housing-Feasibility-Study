@@ -180,7 +180,9 @@ class PageTwins(unittest.TestCase):
         self.assertIn('money: "cost"', roles)         # homeowner
         self.assertIn('money: "household"', roles)    # cohousing
         self.assertIn("export function moneyViewFor(r, o)", roles)
-        self.assertEqual(roles.count('reading: { tenure: "other", proponent_type: "private", public_funding: false }'), 3)
+        self.assertEqual(roles.count('reading: { tenure: "other", proponent_type: "private", public_funding: false }'), 2)
+        # 8 Dec 2026: cohousing reads as a housing co-operative after public funding (the co-op funding fit)
+        self.assertIn('reading: { tenure: "other", proponent_type: "housing_cooperative", public_funding: true }', roles)
         self.assertIn("state.option.money_view = view", self.read("runs.js"))
         self.assertIn("finance.sale_price_per_m2_cad", self.read("fields.js"))
 

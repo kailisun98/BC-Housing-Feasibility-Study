@@ -7,7 +7,7 @@
    headers are right-aligned in fixed columns; one overlaid section replaces the two separate ones. */
 
 import { $, cap, fmtNum, h, marked, pill, verdictStatus } from "../core/util.js";
-import { state } from "../core/state.js";
+import { archMoney, state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
 import { fundedWord, intakeNote, layoutOpenItems, MONEY_STATUS, moneyPhrase, moneyWord } from "./answers.js";
@@ -208,8 +208,9 @@ export function renderSideBySide(run) {
     ["Allowed outright", verdictCell(outrightOf(ans(left.L).allowed)), verdictCell(outrightOf(ans(right.L).allowed))],
     ...(ans(left.L).allowed.routes || ans(right.L).allowed.routes ? [["By the Director's discretion", verdictCell(((ans(left.L).allowed.routes || {}).discretion || {}).verdict || "—"), verdictCell(((ans(right.L).allowed.routes || {}).discretion || {}).verdict || "—")]] : []),
     ["By rezoning", verdictCell(ans(left.L).allowed.by_rezoning.verdict), verdictCell(ans(right.L).allowed.by_rezoning.verdict)],
-    // the funders' criteria and the money beside each other, so passing the screen never reads as funded
-    ["Funders' criteria", fundCell(left.L), fundCell(right.L)],
+    // the funders' criteria and the money beside each other, so passing the screen never reads as funded; a developer
+    // seeks no public funding, so no funder's row (8 Dec 2026, archMoney)
+    ...(archMoney() ? [] : [["Funders' criteria", fundCell(left.L), fundCell(right.L)]]),
     ...(left.pf || right.pf ? [["The money", moneyCell(left.pf), moneyCell(right.pf)]] : []),
     ["Open items", openCell(left), openCell(right)],
   ];
@@ -301,7 +302,7 @@ export function renderSideBySide(run) {
       <tbody>${head.map(([k, a, b]) => `<tr><th scope="row">${h(k)}</th><td>${a}</td><td>${b}</td></tr>`).join("")}</tbody></table>
     ${moneyTable}
     ${stacks}
-    ${moneyTable ? `<p class="cont side-note">The money rows are each run's pro-forma (answer 4 has every line, its rule and its source); the plate fit is each run's plans by program. "Passes the screen" means the funders' published criteria are met, not that the money is found.</p>` : ""}
+    ${moneyTable ? `<p class="cont side-note">The money rows are each run's pro-forma (answer 4 has every line, its rule and its source); the plate fit is each run's plans by program.${archMoney() ? "" : ` "Passes the screen" means the funders' published criteria are met, not that the money is found.`}</p>` : ""}
     ${openList}
     <h3 class="side-sub">${differ.length ? `${differ.length} of ${rows.length} rules read differently` : `All ${rows.length} rules read the same in both`}</h3>
     ${differ.length ? table(differ) : ""}

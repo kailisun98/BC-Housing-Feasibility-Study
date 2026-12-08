@@ -2,7 +2,7 @@
    the money works. */
 
 import { cap, fmtNum, h, leadCont, marked, pill, VERDICT_OUTRIGHT, verdictStatus, withoutRepeat } from "../core/util.js";
-import { state } from "../core/state.js";
+import { archClient, archMoney, state } from "../core/state.js";
 import { refOf, refTagOf } from "./memo.js";
 import { withPlans } from "./clauses.js";
 import { ruleTitle } from "../route-stage.js";
@@ -185,7 +185,7 @@ export function layoutOpenItems(run) {
   if (short.length && lay.units_total) {
     const words = short.map(s => `${s.units ? s.units + " " : ""}${String(s.label || "").toLowerCase()}`).join(", ");
     out.push({ title: "Homes that do not fit the plate", status: "conditional",
-      action: `Architect: ${lay.units_placed} of ${lay.units_total} homes fit the plate on ${(lay.floors || []).length} floors; did not fit: ${words}. More storeys, a larger plate or a smaller program. The funders' checks count all ${lay.units_total}; the money counts the ${lay.units_placed} placed.` });
+      action: `Architect: ${lay.units_placed} of ${lay.units_total} homes fit the plate on ${(lay.floors || []).length} floors; did not fit: ${words}. More storeys, a larger plate or a smaller program. ${archMoney() ? "The rules" : "The funders' checks"} count all ${lay.units_total}; the money counts the ${lay.units_placed} placed.` });
   }
   // the floor area the rules test against the floor area the plans draw (25 Nov 2026; twin of memo.layout_open_items)
   const tot = lay.totals || {}, tested = Number(tot.gfa_tested_m2), drawn = ((lay.area_schedule || {}).totals || {}).gross_m2;
@@ -194,7 +194,7 @@ export function layoutOpenItems(run) {
     if (tot.plates_m2 != null && tested - tot.plates_m2 > 1) why.push(`the plates ${tot.clear_of_kept_m ? "the yards and the building kept leave" : "the yards leave"} hold ${fmtNum(Math.round(tot.plates_m2))} m²`);
     if (tot.void_m2) why.push(`${fmtNum(Math.round(tot.void_m2))} m² of the plates is open: a yard, a courtyard or a cut-out`);
     out.push({ title: "Floor area drawn under the floor area tested", status: "conditional",
-      action: `Architect: the rules test ${fmtNum(Math.round(tested))} m² of floor area; the first plans draw ${fmtNum(Math.round(drawn))} m²${why.length ? ` (${why.join("; ")})` : ""}. Draw the plan to the floor area tested, or lower the floor area the option states: the FSR test, the hard cost and the funders read the option's figure.` });
+      action: `Architect: the rules test ${fmtNum(Math.round(tested))} m² of floor area; the first plans draw ${fmtNum(Math.round(drawn))} m²${why.length ? ` (${why.join("; ")})` : ""}. Draw the plan to the floor area tested, or lower the floor area the option states: the FSR test, the hard cost${archMoney() ? "" : " and the funders"} read the option's figure.` });
   }
   const broken = lay.geometry || [];
   if (broken.length) {
@@ -305,6 +305,9 @@ export function moneyNext(pf) {
   if (pf.view === "cost" || pf.view === "household") return "";
   if (pf.view === "sale") return (pf.sale || {}).price_per_m2 == null && homes ? SALE_PRICE : "";
   if (pf.view === "rental" && !v.operating_shortfall) return ["unlikely", "unsure"].includes(v.word) && gap != null && gap > 0 ? RENTAL_GAP : "";
+  // social housing read by a developer, with no public funding (8 Dec 2026, archMoney): there is no answer 2 to point
+  // to, so the gap is said as a rental's is
+  if (!pf.view && archMoney() && !v.operating_shortfall) return ["unlikely", "unsure"].includes(v.word) && gap != null && gap > 0 ? RENTAL_GAP : "";
   // rents that do not cover the running costs: the operating funder comes before the capital (proforma.OPERATING_FUNDER)
   // written for whoever reads the memo, on screen or on paper (24 Nov 2026: "run again" spoke to a board as an operator)
   const page = (pf.operating || {}).page || {};
@@ -494,7 +497,7 @@ export function answerMoney(run) {
   }
   // the stack drawn beside the four figures, then the three things a board reader asked about, in plain words
   const stack = stackFigure([stackOf(pf)], { H: 220, lh: 15 }, moneyCaption(pf));
-  const body = `${next ? `<p class="finding money-next"><span class="cont">${pf.view ? "Next" : "For the development manager"}:</span> ${leadCont(next)}</p>` : ""}
+  const body = `${next ? `<p class="finding money-next"><span class="cont">${pf.view || archMoney() ? "Next" : "For the development manager"}:</span> ${leadCont(next)}</p>` : ""}
     <div class="money-draw">${stack}
     <dl class="pf-four">
       <div><dt>Capital cost</dt><dd><b>${h(money(c.total))}</b><span class="cont">hard ${h(money(c.hard))} (escalated ×${h(c.escalation)}), soft ${h(money(c.soft))}, contingency ${h(money(c.contingency))}, land ${h(money(c.land))}</span></dd></div>
@@ -511,8 +514,9 @@ export function answerMoney(run) {
       <table class="plain"><thead><tr><th>Line</th><th>Figure</th><th>From</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="cont">A feasibility screen, not a lender's model. Hard costs from a Class D catalogue estimate escalated by the Statistics Canada index; rents from the CMHC survey; debt at the posted five-year rate under CMHC's coverage ratio. Placeholders are marked.</p>
     </details>`;
-  // the architect's card: the verdict, then the pro-forma behind one line that carries its three figures
-  const fold = state.mode === "architect"
+  // the architect's card: the verdict, then the pro-forma behind one line that carries its three figures; the developer
+  // in the same layout reads it open, the money being theirs (8 Dec 2026, core/state.js archMoney)
+  const fold = state.mode === "architect" && !archClient()
     ? `<details class="money-more"${architectMoneyOpen() ? " open" : ""}>
         <summary><span class="mm-closed"><span class="mm-act">Show the pro-forma</span> <span class="cont">· capital ${h(millions(c.total))}, funding ${h(millions(f.total))}, gap ${h(millions(g.value))} · the development manager's figures</span></span><span class="mm-open"><span class="mm-act">Fold the pro-forma</span></span></summary>
         <div class="money-body">${body}</div>

@@ -2533,6 +2533,12 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     `editor.building`, `editor.byBuilding`, the Building switch (`data-ed-building`, `switchBuilding`), `forBuilding`
     (what `ask` sends), `applyBuildings`; on a form of several buildings + Level, the plate handles, the step-backs and
     Options to compare are hidden (`.ed-multi`), since the plates are the form's. `tests/test_r11_plans.py`.
+  - **Every building on the sheets** (same day, Kai: "show both buildings in the memo's plan sheets"). The layout
+    record carries `others` (the other buildings' own layouts, each with `building` {key, name, of, index}), and
+    `layout.sheets` draws the plans, the stacking and the axonometric for every building, one under another under its
+    name, in the form's order (`_svg_stack`: each building's own SVG nested whole). A form building's `adjacencies`
+    are empty (they are an apartment building's rules). Still one building: the elevations, the code site plan's
+    footprint, the page's floor picker, the area schedule.
   - Not ported: Lotwise's room plans, the CMHC catalogue fits, its site plan (car share, outdoor space), the access
     drawing, its own 3D and PDF. The memo's plan sheets, area schedule and exits read one building (the first, or the
     one the editor has in hand); the form is read on the lot's equivalent rectangle; the tenure comes from step 2

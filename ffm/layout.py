@@ -1231,14 +1231,23 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
             # the form's own plan, not one a person drew
             Li["edited"], Li["from_form"] = False, True
             Li["derived_from"] = ["option.massing.buildings[].cells (the R1-1 form's own flats)"]
+            if isinstance((Li.get("plate") or {}).get("ground_oriented"), dict):
+                Li["plate"]["ground_oriented"]["homes"] = "homes as the by-law form lays them out"
+        if (sub.get("layout") or {}).get("form"):
+            # the adjacency rules are an apartment building's (a corridor, a core, an amenity room): not read on a multiplex
+            Li["adjacencies"] = []
         each.append(Li)
     listed = [{"key": str(b["key"]), "name": b["name"], "storeys": b["storeys"], "width_m": b["width_m"], "depth_m": b["depth_m"],
                "units_total": L.get("units_total"), "units_placed": L.get("units_placed"), "problems": len(L.get("geometry") or []),
                "edited": bool(L.get("edited"))} for b, L in zip(blds, each)]
     at = next((i for i, b in enumerate(blds) if str(b["key"]) == want), None)
-    L = each[at if at is not None else 0]
-    L["building"] = {"key": listed[at or 0]["key"], "name": listed[at or 0]["name"], "of": len(blds)}
+    mine = at if at is not None else 0
+    L = each[mine]
+    L["building"] = {"key": listed[mine]["key"], "name": listed[mine]["name"], "of": len(blds), "index": mine}
     L["buildings"] = listed
+    # the other buildings' own layouts, for the sheets that draw every building (`sheets`), each with its name and place
+    if len(blds) > 1:
+        L["others"] = [{**o, "building": {"key": x["key"], "name": x["name"], "of": len(blds), "index": i}} for i, (o, x) in enumerate(zip(each, listed)) if i != mine]
     if at is None:
         L["units_total"] = sum(int(x.get("units_total") or 0) for x in each)
         L["units_placed"] = sum(int(x.get("units_placed") or 0) for x in each)
@@ -3937,8 +3946,39 @@ def sheets(L: dict, site: dict, massing: dict, ledger: dict) -> dict[str, str]:
     # the plans are drawn in the plate's own frame: a mass turned anticlockwise by angle_deg turns its x axis with it
     angle = float(next((m.get("angle_deg") or 0 for m in massing.get("masses") or [] if m.get("name") == "proposed"), 0) or 0)
     plate_bearing = None if bearing is None else (bearing - angle) % 360
-    return {"stacking": svg_stacking(L), "plans": svg_plans(L, plate_bearing, street), "elevations": svg_elevations(L, massing), "axon": svg_axon(L),
-            "site-plan": svg_site_plan(L, site, massing, ledger, bearing, street)}
+    out = {"stacking": svg_stacking(L), "plans": svg_plans(L, plate_bearing, street), "elevations": svg_elevations(L, massing), "axon": svg_axon(L),
+           "site-plan": svg_site_plan(L, site, massing, ledger, bearing, street)}
+    # a form of several buildings (8 Dec 2026, Kai: "show both buildings in the memo's plan sheets"): the plans, the
+    # stacking and the axonometric draw every building, one under another, each under its name
+    others = [o for o in (L.get("others") or []) if isinstance(o, dict) and o.get("plate")]
+    if others:
+        every = sorted([L] + others, key=lambda x: int((x.get("building") or {}).get("index") or 0))
+        names = [str((x.get("building") or {}).get("name") or f"Building {i + 1}") for i, x in enumerate(every)]
+        out["plans"] = _svg_stack([svg_plans(o, plate_bearing, street) for o in every], names, "Plans by program, every building")
+        out["stacking"] = _svg_stack([svg_stacking(o) for o in every], names, "Stacking, every building")
+        out["axon"] = _svg_stack([svg_axon(o) for o in every], names, "Axonometric, every building")
+    return out
+
+
+def _svg_stack(svgs: list[str], names: list[str], title: str) -> str:
+    """Several sheets as one: each drawing whole, one under another, under its building's name. Pure."""
+    import re
+    sized = []
+    for s in svgs:
+        m = re.match(r'<svg\b[^>]*?\bwidth="([\d.]+)"[^>]*?\bheight="([\d.]+)"', s)
+        sized.append((s, float(m.group(1)) if m else 640.0, float(m.group(2)) if m else 400.0))
+    head, gap = 30, 18
+    width = max(w for _, w, _ in sized)
+    height = sum(h + head for _, _, h in sized) + gap * (len(sized) - 1)
+    parts = _svg_open(width, height, title)
+    y = 0.0
+    for (s, w, h), name in zip(sized, names):
+        parts.append(f'<text x="48" y="{y + 20:.0f}" font-size="14" font-weight="600">{_esc(name)}</text>')
+        parts.append(f'<line x1="48" y1="{y + 27:.0f}" x2="{width - 48:.0f}" y2="{y + 27:.0f}" stroke="{TONES["ink"]}" stroke-width="0.6"/>')
+        parts.append(re.sub(r"^<svg\b", f'<svg x="0" y="{y + head:.0f}"', s, count=1))
+        y += h + head + gap
+    parts.append("</svg>")
+    return "\n".join(parts)
 
 
 def write(L: dict, site: dict, massing: dict, ledger: dict, out_dir: Path) -> dict[str, Path]:

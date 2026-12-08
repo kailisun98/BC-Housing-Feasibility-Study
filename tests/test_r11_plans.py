@@ -79,6 +79,26 @@ class EveryBuildingHasPlans(unittest.TestCase):
         self.assertEqual(front["units_placed"], front["units_total"])
         self.assertEqual(whole["units_placed"], whole["units_total"] - (L["units_total"] - L["units_placed"]))
 
+    def test_the_sheets_draw_every_building_under_its_name(self):
+        import xml.dom.minidom
+        opt, ledger, m = scheme({"scheme": "courtyard"})
+        L = plans(opt, ledger, m)
+        self.assertEqual([o["building"]["key"] for o in L["others"]], ["rear"])
+        S = layout.sheets(L, SITE, m, ledger)
+        for k in ("plans", "stacking", "axon"):
+            xml.dom.minidom.parseString(S[k])
+            self.assertIn("Front building", S[k], k)
+            self.assertIn("Rear building", S[k], k)
+            self.assertEqual(S[k].count("<svg"), 3, k)
+        # with the editor on the rear building the sheet still draws both, the front building first
+        R = layout.sheets(plans(opt, ledger, m, building="rear"), SITE, m, ledger)["plans"]
+        self.assertLess(R.index("Front building"), R.index("Rear building"))
+        # the adjacency rules are an apartment building's: none is read on a multiplex
+        self.assertEqual(L["adjacencies"], [])
+        # a single-building form is one drawing
+        one, led1, m1 = scheme({"scheme": "single"})
+        self.assertEqual(layout.sheets(plans(one, led1, m1), SITE, m1, led1)["plans"].count("<svg"), 1)
+
     def test_an_option_with_one_plain_building_is_laid_out_as_before(self):
         opt, ledger, m = scheme({"scheme": "single"})
         plain = {k: v for k, v in opt.items() if k not in ("massing", "r11")}

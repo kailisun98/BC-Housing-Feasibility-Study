@@ -495,7 +495,7 @@ function stageHtml() {
       </div>
       ${blank ? `<p class="quiet">${state.mode === "architect"
         ? "No site is chosen yet. Look up the lot by its address, check its parcel, then add any lots that adjoin it; or open a package someone issued to you. Its schedules open on the left once it is set."
-        : "Three stops, one card at a time: the site, the option, the run. Each card asks one thing and shows what it found."}</p>` : ""}
+        : "Three steps: the site, the option, then the run."}</p>` : ""}
       ${draft ? `<div class="form-actions resume"><button type="button" class="btn btn-small" id="stage-resume">Resume where you were</button><button type="button" class="btn btn-quiet btn-small" id="stage-discard">Start fresh</button><span class="help">${h((draft.site && (draft.site.address || draft.site.id)) || ((state.sites || []).find(s => s.id === draft.siteId) || {}).address || draft.siteId ||(draft.guide && draft.guide.lookup && draft.guide.lookup.site && draft.guide.lookup.site.address) || "a site")}, left in this tab ${h(localWhen(draft.saved_at))}.</span></div>` : ""}
     </header>`;
   const card = n === 1 ? cardSite() : n === 2 ? cardOption() : cardRun();
@@ -516,7 +516,7 @@ function ghostHtml() {
         <div class="memo-meta"><div><b>Option</b><span></span></div><div><b>${r && r.reading ? "For" : "Proponent"}</b><span></span></div><div><b>Rules as of</b><span></span></div><div><b>Revision</b><span></span></div></div>
         <ol class="ghost-answers">${qs.map((q, i) => `<li><b>0${i + 1}</b> ${h(q)}</li>`).join("")}</ol>
       </div>
-      <figcaption>After the run, the memo takes this pane: ${qs.length === 3 ? "three" : "four"} answers, the open items with who resolves each, the drawings, and a PDF to keep or share.</figcaption>
+      <figcaption>After the run, the memo opens here: ${qs.length === 3 ? "three" : "four"} answers and the drawings.</figcaption>
     </figure>`;
 }
 
@@ -560,13 +560,13 @@ function cardSite() {
       <button class="btn btn-primary" type="button" id="guide-lookup"${busy ? " disabled" : ""}>${typed ? "Looking up…" : "Look up"}</button>
     </div>
     ${err ? `<p class="field-err" id="guide-address-err" role="alert">${h(err)}</p>` : ""}
-    <p class="help">${typed ? "The City's address list, then the district and the parcel; the streets, buildings and trees around it take a few seconds more." : "The City's address list gives the point; its open data the zoning district and the parcel."}</p>
-    <p class="addr-label pick-label" id="stage-pick-label">Or press the lot on the map, or every lot if the site is several</p>
+    <p class="help">${typed ? "Reading the address, then its district and parcel. The surroundings take a few seconds more." : "A Vancouver address. The City's open data gives its district and parcel."}</p>
+    <p class="addr-label pick-label" id="stage-pick-label">Or press the lot on the map; press several for one site</p>
     ${pickHtml()}
     <div class="addr-alt">
       ${saved ? `<label class="addr-saved"><span class="cont">or a saved site</span><select id="guide-saved-site"><option value="">choose…</option>${saved}</select></label>` : ""}
-      <span class="cont">or</span> <button type="button" class="linkish" id="stage-demo">the demo case</button> <span class="cont">(998 E 19th Ave as approved by Council, 25 Jul 2024)</span>
-      <span class="cont">or</span> <button type="button" class="linkish" data-open-package>open a file someone sent you</button> <span class="cont">(a memo, or a package)</span>
+      <span class="cont">or</span> <button type="button" class="linkish" id="stage-demo" title="998 E 19th Ave, as approved by Council on 25 Jul 2024">the demo case</button>
+      <span class="cont">or</span> <button type="button" class="linkish" data-open-package title="A memo, or a package">a file someone sent you</button>
     </div>`;
   return stageCard(1, "Where is the site?", body, "");
 }

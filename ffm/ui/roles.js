@@ -238,7 +238,7 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   if (fresh) clearPreloadedSite().then(() => offerLots(lots, r.who)).catch(() => { /* the stage says what it could not load */ });
   else offerLots(lots, r.who);
   if (announce && works && !state.site && !lots.length) {
-    setStatus(`Laid out for ${r.who}. No site is chosen yet: look up its address, choose a saved site, or open a file someone sent you.`, "info");
+    setStatus(`Laid out for ${r.who}. Start with the site: an address, or a lot on the map.`, "info");
   } else if (announce) {
     setStatus(r.built
       ? `Laid out for ${r.who}: ${r.line}`

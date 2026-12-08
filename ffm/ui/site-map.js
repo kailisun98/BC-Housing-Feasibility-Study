@@ -49,7 +49,7 @@ function underHtml() {
   const busy = !!guide.busy.lookup;
   const c = P.picked, n = c.length;
   const err = guide.pickError || P.error;
-  const hint = P.busy ? "Reading the City's parcels in view…" : P.hint || "Drag the map to the block, and zoom in to see its lots.";
+  const hint = P.busy ? "Reading the City's parcels in view…" : P.hint || "Drag to the block and zoom in to see its lots.";
   const area = c.reduce((t, l) => t + (Number(l.area_m2) || 0), 0);
   // one lot as before; several named each with a button to let it go, for a keyboard that cannot reach it on the map
   const sheet = n === 1 ? `<div class="pick-sheet" id="stage-pick-lot">
@@ -62,7 +62,7 @@ function underHtml() {
       </div>` : "";
   const near = P.lots.slice(0, LIST_MAX);
   const list = near.length ? `<div class="lots-near">
-        <span class="lots-near-h" id="stage-pick-h">Or choose here, nearest the middle of the map first; press again to let one go:</span>
+        <span class="lots-near-h" id="stage-pick-h">Or pick from the nearest lots:</span>
         <span class="lots-near-list" role="group" aria-labelledby="stage-pick-h">${near.map((l, i) => `<button type="button" class="btn btn-quiet btn-small near-lot" data-pick-lot="${i}" aria-pressed="${isPicked(l)}">${h(lotName(l))}<span class="cont"> · ${lotWords(l)}</span></button>`).join("")}</span>
       </div>` : "";
   return `<p class="help pick-hint" role="status">${h(hint)}</p>
@@ -160,7 +160,7 @@ async function loadLots() {
     P.lots = res.lots || [];
     P.error = "";
     P.hint = P.lots.length
-      ? `${P.lots.length} lots in view${reach > RADIUS_MAX_M ? ` (within ${RADIUS_MAX_M} m of the middle: drag the map to read further out)` : ""}. Press one to choose it, and the lots beside it if the site is more than one.`
+      ? `${P.lots.length} lots in view${reach > RADIUS_MAX_M ? ` (within ${RADIUS_MAX_M} m: drag to read further)` : ""}. Press one, or several for one site.`
       : "The City's data has no parcels here: drag the map to a block.";
   } catch (e) {
     if (seq !== P.seq) return;

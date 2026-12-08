@@ -1736,6 +1736,11 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   says the answer can be changed from the top bar. The panel follows the pointer after a 70 ms wait and only until a
   role is pressed or focused (`held`), so a hand crossing the list to the button does not change the answer; pressing
   a role twice takes it; the keyboard starts on the question, not on Skip.
+  *The first screen after it says less* (8 Dec, Kai: "Yes, that too"): on "Start with the site" (the manager's
+  stage, `route-stage.js` `stageHtml` and `cardSite`, and the map's lines in `site-map.js`, which the architect's flow
+  shares) each explaining sentence is one short line, and what stood in brackets beside the demo case and the sent file
+  is now each link's title. Nothing offered was removed. The architect's own first step (`architect.js`) is the
+  architect session's and was left alone. `tests/test_first_screen_words.py`.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

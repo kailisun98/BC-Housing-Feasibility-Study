@@ -2769,6 +2769,12 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ar-table th.num, .ar-table td.num { padding-left: 14px; padding-right: 14px; white-space: normal; }
 .ar-table .ar-on { background: color-mix(in srgb, var(--blue) 6%, transparent); }
 .ar-table .ar-before { color: var(--muted); }
+/* This build: the column the table is about, set off from the zoning's by a rule, its figures the larger (8 Dec 2026) */
+.ar-table .ar-this { border-left: 2px solid var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ar-table thead th.ar-this { color: var(--ink); }
+.ar-table td.ar-this { font-size: 15px; }
+.ar-table td.ar-this b { font-weight: 600; }
+.ar-table td.ar-on { color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
 .ar-table tr.ar-most th, .ar-table tr.ar-most td { border-bottom-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
 .ar-none { color: var(--muted); font-weight: 400; }
 .ar-table .pill { white-space: nowrap; }

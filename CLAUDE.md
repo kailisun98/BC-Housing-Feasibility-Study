@@ -2910,6 +2910,26 @@ outside the repository: it is that office's document). What a later session must
   assembly draft (20): each prints exactly its sheet count, nothing clipped. Not checked: the in-page print dialog
   without a server, a multi-building R1-1 form's plans, a run with no massing.
 
+## An R1-1 form's use, This build, and a PDF after a deploy (8 Dec 2026)
+
+Kai, testing two lots on E Pender St as a cohousing planner: "it is listed as an apartment building for this build which
+is inaccurate. Multiple Dwelling. Also add hierarchy by distinguishing 'This Build'. Bug is I can not export a pdf."
+- **Use.** `checks.uses_for` reads an option with an R1-1 form (`option.r11`) as "a multiplex of N homes", tried under
+  Multiple Dwelling then Multiplex (never Apartment). `package.guidelines`' Use row shows the use the schedule reads
+  the build under, named as its limit column names it ("Multiple Dwelling"; the check's pick, outright first), and the
+  building in words as `building` (the cell's title). The finding says "a multiplex of 6 homes here is not allowed".
+- **This build** (`memo/architect-read.js`, `.ar-this` in app.css): the column has a two-line head like the zoning's (the
+  option's short name under it: "A · Courtyard", a long name to its first clause), an ink rule at its left, a faint
+  wash and 15px semibold figures; the zoning's figures a shade lighter.
+- **PDF on the web build.** The page said "The requested module './figures/common.js' does not provide an export named
+  'paperFit'": `paperFit` moved into common.js in a54b5f6, and a tab opened before that deploy fetched the new
+  `paper.js` (Pages serves a file's current contents whatever its `?v=`) against the old common.js it held. The live
+  site was consistent. `core/lazy.js` now fetches the three lazy parts once the web build is idle (`prefetchLazy`,
+  called from main.js on `STATIC`), so a later deploy cannot mix versions in an open tab, and a part that still fails
+  says so in words (`stale`, `STALE_WORDS`) instead of the browser's. Not done: content-named module files (a hash
+  in the file name, not the query) would make a mix impossible even for a tab whose app.html came from the cache.
+- `tests/test_build_use_and_stale_parts.py`.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

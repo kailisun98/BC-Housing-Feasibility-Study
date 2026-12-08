@@ -80,13 +80,19 @@ function buildHtml(run, L) {
   const cols = tested
     ? `<th scope="col" class="num">Current zoning<span class="ar-d">${h(g.in_force || site.zoning_district || "not found")}</span></th><th scope="col" class="num ar-on">Zoning proposed<span class="ar-d">${h(district)}</span></th>`
     : `<th scope="col" class="num ar-on">The zoning<span class="ar-d">${h(district)}</span></th>`;
+  // the build is what the table is about: its column is set off from the zoning's, its header names the option, its
+  // figures are the larger (8 Dec 2026, Kai: "add hierarchy by distinguishing 'This Build'")
+  // the option's short name under the head ("A · Courtyard"; a long name to its first clause, "What-if")
+  const nm = String(opt.name || "").trim(), two = nm.split(" · ").slice(0, 2).join(" · ");
+  const thisName = two.length <= 32 ? two : nm.split(/[:(·]/)[0].trim().slice(0, 32);
   const body = rows.map(r => {
     const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
-    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num"><b>${figure(r.proposed, r.unit)}</b></td><td>${pill(r.status)}</td></tr>`;
+    const mine = r.figure === "Use" && r.building && r.building !== r.proposed ? ` title="${h(cap(r.building))}"` : "";
+    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num ar-this"${mine}><b>${figure(r.proposed, r.unit)}</b></td><td>${pill(r.status)}</td></tr>`;
   }).join("");
-  const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td></td></tr>` : "";
+  const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num ar-this"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td></td></tr>` : "";
   const table = rows.length
-    ? `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-build-h"><table class="gl-table ar-table"><thead><tr><th scope="col">Figure</th>${cols}<th scope="col" class="num">This build</th><th scope="col">Status</th></tr></thead><tbody>${most}${body}</tbody></table></div>`
+    ? `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-build-h"><table class="gl-table ar-table"><thead><tr><th scope="col">Figure</th>${cols}<th scope="col" class="num ar-this">This build<span class="ar-d">${h(thisName || "as drawn")}</span></th><th scope="col">Status</th></tr></thead><tbody>${most}${body}</tbody></table></div>`
     : `<p class="quiet">${h(g.note || "The rules hold no schedule for this zoning, so the build cannot be set against its limits.")}</p>`;
   const lead = tested
     ? `A rezoning from ${h(g.in_force || site.zoning_district || "the current zoning")} to ${h(district)}, proposed here and not in force: meeting ${h(district)}'s limits is a condition of the rezoning, not a permission.`

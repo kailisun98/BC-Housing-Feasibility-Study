@@ -1797,6 +1797,11 @@ def uses_for(option: Option) -> tuple[str, tuple[str, ...]]:
         return "a shelter", SHELTER_USES
     bt = str(o.get("building_type") or "").strip().lower()
     nonres = non_residential_m2(o) > 0
+    if isinstance(o.get("r11"), dict):
+        # an R1-1 form (ffm/r11.py: a multiplex, a courtyard pair, side by side) is a multiplex, which R1-1's use table
+        # lists as Multiple Dwelling; never an apartment building (8 Dec 2026, Kai on 884 E Pender St)
+        n = _units_total(o)
+        return f"a multiplex of {n} homes" if n else "a multiplex", ("Multiple Dwelling", "Multiplex") + (("Mixed-Use Residential Building",) if nonres else ())
     if bt == "ground_oriented":
         n = _units_total(o)
         few = (("Triplex",) if 0 < n <= 3 else ()) + (("Duplex",) if 0 < n <= 2 else ())
@@ -1844,7 +1849,7 @@ def district_outright_use(site, option, p) -> Result:
     if v["approval"] == "outright":
         return _r(PASS, f"{v['as']} is {APPROVAL_WORDS['outright']} here (p. {v['page']}).", vals)
     vals["conditional_use"] = True
-    are = "are" if what.endswith("homes") else "is"
+    are = "are" if what.endswith("homes") and not what.startswith(("a ", "an ")) else "is"   # "a multiplex of 6 homes" is one building
     return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}): {what} here {are} not allowed outright; {'they are' if are == 'are' else 'it is'} approved at the Director's discretion.",
               vals, action="Architect: make the case for the conditional use with the development permit application.")
 

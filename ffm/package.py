@@ -73,8 +73,14 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
                 rows.append(row)
         elif check == "district_outright_use":
             listed = v.get("uses_listed") or {}
+            # the build's own figure is the use the schedule reads it under ("Multiple Dwelling"), named as the limit column
+            # names it (the clause's full wording is in the finding); the building in words only where the table lists none
+            # it could be (8 Dec 2026, Kai: an R1-1 form read "an apartment building" here). The same pick as the check's:
+            # an outright use first, else the first listed
+            tried = [u for u in v.get("uses_tried") or [] if u in listed]
+            use = next((u for u in tried if listed[u] == "outright"), tried[0] if tried else None)
             rows.append({**base, "figure": "Use", "limit": "; ".join(f"{k}: {w}" for k, w in listed.items()) or None, "limit_kind": "listed",
-                         "proposed": v.get("building"), "unit": ""})
+                         "proposed": use or v.get("building"), "building": v.get("building"), "unit": ""})
         else:
             rows.append({**base, "figure": r.get("title"), "limit": None, "limit_kind": None, "proposed": None, "unit": ""})
     # a district whose yards the rules do not hold: said as a row, where the eye looks for them, not only as an open

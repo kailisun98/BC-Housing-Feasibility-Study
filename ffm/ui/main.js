@@ -23,7 +23,7 @@ import { closeIssuePanel, issueButtonLabel, openIssuePanel, startIssuePolling, w
 import {
   firstOpenStep, initialMode, initTheme, RAIL_KEY, setMode, setRailView, setStep, showInputs, titleWho, watchSteps
 } from "./modes.js";
-import { loadPaper } from "./core/lazy.js";
+import { loadPaper, prefetchLazy } from "./core/lazy.js";
 import { announceUnbuilt, initRoles } from "./roles.js";
 import { wireHandoff } from "./handoff.js";
 import { plannerGoTo, plannerOpenLink } from "./planner.js";
@@ -200,6 +200,8 @@ async function init() {
   wireMe();
   startIssuePolling();
   if (STATIC) loadEngine().catch(() => { /* the chip says why; past runs still open */ });
+  // the web build holds the PDF and the editors from the deploy it opened with (core/lazy.js, 8 Dec 2026)
+  if (STATIC) prefetchLazy();
   await followLink();
   announceUnbuilt();
   // Back and Forward open the run and the comparison each entry names (runs.js pushes one per run or comparison)

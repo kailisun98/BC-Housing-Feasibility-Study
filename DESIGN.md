@@ -307,7 +307,8 @@ sits on a near-black ground, sets its display type in IBM Plex Sans 300 at 40 to
 research document's diagrams (the gate, inputs to outputs, the tool logic, who reads which layer when,
 the three flows) in HTML nodes and arrows. Since 1 Dec 2026 no page of the site numbers its sections or sets
 a tracked key above a heading; the inner pages (how, who, case, brand) carried numbered eyebrows until then (see
-Site devices). The memo always shows on white paper, so it is the brightest thing on any screen. The tool
+Site devices). In the tool and on the PDF the memo shows on white paper, so it is the brightest thing on the screen;
+on the site, since 8 Dec 2026, its sheets sit on the raised night surface with the captures (Kai: "darken them"). The tool
 keeps the drafting language below, but its top bar is now the same ink band as the site's, with the
 brand's mark, and its one loud button, Run the rules, is the signal blue. The brand (mark, wordmark,
 lockups, tokens in `brand.css`) is documented on `brand.html`; the flows that shaped both surfaces are
@@ -317,7 +318,7 @@ in `docs/user-flows.md`. The "not a landing page" rule below now applies to the 
 opens on a drawing of a lot First Read has already read, 375 Glen Drive, generated from the tool's own data, with
 the tool's first step, an address field, set on it. The drawing moves: the block swings a few degrees and the
 building steps between three readings from committed runs. Under it come the six situations as a list, what the tool
-said about the same lot (a capture and the four answers on one white sheet), the pipeline drawn as five nodes, and
+said about the same lot (a capture and the four answers on one sheet), the pipeline drawn as five nodes, and
 real captures of the tool. Since 7 Dec 2026 every answer on the page is about the lot in the drawing. Whatever the page shows of the tool is the tool's
 own output, dated, not an illustration of it. (The home page's direction contract named 998 E 19th Ave and a drawing
 that built once; the build moved the hero to 375 Glen Drive and made it live, and 998 E 19th Ave is now the Who
@@ -596,8 +597,8 @@ memo's title block is a row of key-over-value cells separated by 1px lines under
 Nearly flat. Panels are a 1px line and a one-pixel shadow (`0 1px 2px rgba(20, 30, 40, .06)`) on
 the page grey; the Export panel adds a 2px ink rule along its top. Buttons gain a small shadow on
 hover and lose it on press. The walkthrough card floats over a dimmed page with a deep shadow
-because it is genuinely above everything. On the site's night, white paper that sits above the page
-(the capture frames, the paper cards) takes a deeper shadow for the same reason.
+because it is genuinely above everything. On the site's night, the raised sheets that sit above the page
+(the capture frames, the paper cards; white paper until 8 Dec 2026) take a deeper shadow for the same reason.
 
 ### Shadow Vocabulary
 - **Panel** (`0 1px 2px rgba(20, 30, 40, .06)`): every card at rest; `.3` alpha black at night.
@@ -1156,8 +1157,9 @@ R1, R2 and R3 cut through at one scale against the benchmark band and the outrig
 what differs, their verdict pills in a fixed column); **connectors** (`[data-links]` with `data-to` on the
 nodes, drawn by site.js and redrawn on resize; CSS arrows on a narrow screen); the how hero's six layer slabs
 drawn in full, each tinted with its result. A section heading has more space above it than below (`--sec-y` above,
-28 to 40px to its content, since 8 Dec 2026), running prose holds to about 52ch, and pills on white paper always take the light
-status set. brand.html says it is for designers.
+28 to 40px to its content, since 8 Dec 2026), running prose holds to about 52ch, and pills on a memo sheet take the night
+status set, as everywhere on the site (the light set while the sheets were white, until 8 Dec 2026). brand.html says it is
+for designers.
 
 Added 1 Dec 2026, after the site critique: how.html has `#roles` ("One ledger, laid out for six kinds of person",
 four items), the calls only a person makes as four items inside `#logic`, and the who-reads-which-layer-when grid
@@ -1228,9 +1230,10 @@ opens on the drawing and the question, then shows what the tool answered.
   arrow that turns Signal and steps 3px on hover or focus, over a 12% deep-signal wash. Under 600px the role sits over
   the title. A quiet text link under the list goes to who.html.
 - **The one-sheet answers** (`.read-pair`, `.answers.one`): a capture of answer 1 beside the four answers
-  on one white sheet (the `.paper` card). The four are rows under hairlines (`--paper-line`), no wash, no inner
-  card, each verdict a round 18px mark with its glyph then the verdict's words in the memo's own sizes: pass
-  green ✓, conditional warn !, uncertain a white mark with an amber ring ?, fail red ✗, other grey –. It follows
+  on one sheet (the `.paper` card, white until 8 Dec 2026, now the raised night surface). The four are rows under
+  hairlines (`--paper-line`), no wash, no inner card, each verdict a round 18px mark with its glyph, in the page's
+  near-black, then the verdict's words in the memo's own sizes: pass green ✓, conditional warn !, uncertain an
+  amber-washed mark with an amber ring ?, fail red ✗, other grey –. It follows
   the Marked Word Rule: the status's mark without the pill's wash. A glossary of four terms follows in a
   definition list. The rows land one at a time (Motion).
 - **The pipeline diagram** (`.pipe`, `.pipe-steps`): the flow as five diagram nodes (you, the lot, the rules,
@@ -1238,7 +1241,8 @@ opens on the drawing and the question, then shows what the tool answered.
   round mono keys. Under 1100px two columns with no arrows, under 640px one column with a short vertical arrow.
   The nodes are the how page's nodes (`.node`), in HTML, without the kind label: the small labels over the node
   titles read as kickers and were removed on 1 Dec 2026. The steps and the layers arrive in order (Motion).
-- **The capture frame** (`.shot-frame`): a capture of the tool, or one of its sheets, on white paper with a 1px
+- **The capture frame** (`.shot-frame`): a capture of the tool, or one of its sheets, on the raised night surface
+  (`--bg-2`, since 8 Dec 2026; white paper before) with a 1px
   `--line-2` hairline, a 14px corner and the 24px night shadow (see Elevation & Depth); the caption under it
   is 13.5px, its first words in bold Ink. `.shot.fit` lets a crop narrower than its column keep its own
   size (the house situation page). The plans are one floor of the engine's `plans.svg` (375 Glen Drive's typical
@@ -1260,7 +1264,26 @@ opens on the drawing and the question, then shows what the tool answered.
   desktop, so its own text stays readable; a whole 1440px screen at a third of its size is out. Under 600px the two
   wide captures are served as narrower crops through `<picture>` (`shot-375-open-phone.png`,
   `shot-375-plan-phone.png`, at 2x), so the tool's text stays legible on a phone. Each capture carries a
-  full alt text, and the `<img>`'s width and height.
+  full alt text, and the `<img>`'s width and height. **Night versions (8 Dec 2026, Kai: "the white screencaps are too
+  bright... change it so it matches the dark theme"):** every capture on the site (the ten `shot-*.png`) is its day
+  capture with the colours mapped to the night: OKLab lightness flipped so white paper becomes the raised surface
+  `#161b22` (`--bg-2`) and the day ink `#1f2933` the page's ink `#e8ecf1` (`--fg`), with a slight sag through the
+  middle tones; hue and chroma are kept, so the plate stays blue, the setback red, "Ask someone" amber. Nothing else
+  changes: the framing, the words and the figures are the day capture's, and each PNG's provenance text says so. Every
+  text colour holds its day contrast or better (the three-bedroom bars' labels 4.9 : 1). The tool itself still draws
+  its drawings on white paper, by day and at night; only the site's copies are dark. A new capture is taken by day,
+  as before, then mapped the same way (the formula is in CLAUDE.md, "The captures at night").
+  **The sheets went dark with them (8 Dec 2026, Kai: "darken them"):** the site's HTML memo sheets (home's one-sheet
+  answers, case.html's page one and its memo row, the households table, brand.html's title-block sample, and the R1
+  sheet drawn in the how hero) sit on `--bg-2` with a `--line-2` hairline and the night shadow. `.paper` re-points the
+  `--paper-*` names to the page's inks inside the sheet, so the rules under it read unchanged; the answer cards and the
+  "Who resolves it" band take the night status washes (`--st-*-wash`), their keys and verdict words the status text,
+  and their prose the page's ink tinted 30% toward the status (`color-mix` in OKLab, 10 : 1 on the amber wash; the full
+  status text made whole paragraphs amber). Pills are the brand's night pills. Print turns them white again (the print
+  block resets the night tokens). Still white, on purpose: brand.html's paper tiles (the mark and lockups shown on
+  paper) and the site's primary pill (`.btn-paper`). brand.html says so too (Kai, the same day): its lede puts the
+  white memo in the tool and on the PDF and the site's on a sheet raised above the night, the Paper swatch is "the memo
+  in the tool and on the PDF", and the Night swatch names the raised surface, #161B22.
 - **No eyebrow, kicker or section number** sits above any heading on the home page. A section is a heading and
   a short sub-paragraph (`.sec-head`, the sub at 16px). The "By the numbers" section was removed.
 
@@ -1308,8 +1331,9 @@ situation; it refuses five equal role cards with their flows open.
     district's schedule (A) and the Province's small-scale minimum (B); the church lot reads all six;
   - **What you get back** (`.get`), under the flow: a two-column grid, the figure on the left (1.15fr) and the lines
     on the right (0.85fr), the h2 across both; a single 70ch column when there is no figure; stacked below 900px. The
-    figure is a capture in its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on white paper with a 12px
-    corner, `--paper-line` rows and a bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
+    figure is a capture in its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on the raised night surface
+    (`--bg-2` with a `--line-2` hairline; white paper until 8 Dec 2026) with a 12px corner, `--paper-line` rows and a
+    bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
     Signal wash, their shared side dashed; refused: dashed Night Fg 3) with the lane between them as a tracked strip;
   - the words of What you get back are one block (`.get-text`) in the right column, so they stack however tall the
     figure is; under them, one "not yet" line `.sit-not` (14px, Night Fg 2, 66ch) where the flow has something it does

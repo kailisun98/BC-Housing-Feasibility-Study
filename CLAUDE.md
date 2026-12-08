@@ -2749,6 +2749,31 @@ page", "Sections", the home page's paragraph); what a later session must know:
   quarters of the width; the close's right third is empty beside the form. The detector's "cramped padding" on every
   `.sec` is false (it does not resolve the padding's variable).
 
+## The captures at night (8 Dec 2026)
+
+Kai: "The white screencaps are too bright... change it so it matches the dark theme". First Read's site only; the tool
+was not touched (another session had uncommitted work in it, so nothing was recaptured from it).
+- **All ten `ffm/ui/shot-*.png`** (home's five and two phone crops, `shot-memo(-phone)`, `shot-homeowner`) are their day
+  captures recoloured, framing, words and figures unchanged. Per pixel, in OKLab: with S the surface `#161b22`
+  (`--bg-2`), I the day ink `#1f2933` and N the night ink `#e8ecf1` (`--fg`), L' = A + B·L − 0.2·max(L − L_I, 0)·(1 − L),
+  where A + B = L_S and A + B·L_I = L_N; with w = clamp((L − L_I) / (1 − L_I), 0, 1), a' = a + a_S·w + (a_N − a_I)·(1 − w)
+  and the same for b; clipped to sRGB. White comes out exactly `#161b22`, the ink exactly `#e8ecf1`; every text colour
+  keeps its day contrast or better. Each PNG's `impeccable:prompt` text gains a sentence saying so.
+- **Never map a night capture again**: the map is not its own inverse, so run it on the day file (`git show` the
+  capture as of `cb0911f`, or a new day capture). A new capture is taken by day, as before, then mapped.
+- `.shot-frame`'s background is `var(--bg-2)` (was `#fff`).
+- **The HTML sheets went dark too** (Kai, asked: "Yes, darken them"): `.paper` (home's `#found` answers, case.html's page
+  one and memo row, brand.html's title-block sample), `.sit-table` and the how hero's R1 sheet (`.hw-sheet`) sit on
+  `--bg-2` with a `--line-2` hairline. Inside them `--paper-ink/-muted/-line/-group` are re-pointed to `--fg`, `--fg-2`,
+  `--line`, `--bg-3`, so a rule written for the white sheet reads the same; washes and pills are the night `--st-*` set
+  (the `--lt-*` light set and the `.paper .pill*` overrides are gone from those sheets). Answer-card prose and the
+  "Who resolves it" band take `color-mix(in oklab, <status text> 30%, var(--paper-ink))`. Print is white again (site.css
+  and brand.css print blocks). Left white on purpose: brand.html's `.paper-tile` / `.icon-tile` specimens and
+  `.btn-paper`. `.who-sheet` rules follow `.hw-sheet` but no page uses them now.
+- **Phone views from a script:** a DevTools-protocol session (`Emulation.setDeviceMetricsOverride` with `mobile: true`)
+  lays a page out at 375 px, which `--window-size` cannot; scroll each figure into view before
+  `Page.captureScreenshot`, or a tall `<picture>` comes back blank.
+
 ## The architect's panel, tabs, ledger, site plan and drawings (8 Dec 2026)
 
 Kai (`/impeccable colorize`, and a list of bugs): the setup "feels a little jumbled", shade the tab you are in, make

@@ -2741,6 +2741,11 @@ visual rules ("The Setup as a Stepper" and the others after "The Architect's Fiv
   badge was 2.5:1. At night `.pl-sheet` is now the panel at 92% (`--sheet-a`; the day keeps 62%, reduced transparency
   keeps it opaque), its `--line` is #3c4551, and the open step's badge is the night signal with dark ink (`--step-on`,
   `--step-on-ink`): labels 5.1:1, badge 5.7:1, numeral 7.9:1. The planner's sheet takes the same night strength.
+  The tabs held at night (selected Ink 600 at 12.4:1 on a 1.2:1 blue tint, the day's is 1.14:1; the rest Muted 7.1:1).
+  The drawing switch did not: `.seg` reads the drawing's paper tokens, so on the dark page it stood as a white box beside
+  the Ink pill, as did Guided | Every input (`.arch-rail-view`) and the route's Stops | Every input (`.rail-view`). At
+  night those three set `--c-paper`, `--c-drawink`, `--c-drawmuted` and `--c-rule` to the page's tokens (app.css, after
+  `.ar-draw`): panel, Muted 6.4:1, pressed Ink 13.5:1, edge 3.08:1. A figure's own switches stay on paper.
 
 ## Rules from the assignment brief (binding)
 

@@ -126,6 +126,9 @@ class SetupPanel(unittest.TestCase):
                       ':root[data-theme="dark"] { --step-on: var(--b-signal-night); --step-on-ink: var(--on-signal); }'):
             self.assertIn(night, css)
         self.assertIn(".arch-step.open .arch-n { background: var(--step-on, #2a6fb8)", css)
+        # the switches on the page (not on a drawing's paper) take the page's tokens at night: they stood as white
+        # paper boxes on the dark page
+        self.assertIn(':root[data-theme="dark"] :is(.ar-draw, .arch-rail-view, .rail-view) { --c-paper: var(--panel);', css)
         # the reduced-transparency rule still comes after, so it still makes the sheet opaque
         self.assertLess(css.index('{ --sheet-a: 92%; }'), css.index("@media (prefers-reduced-transparency: reduce) { .pl-sheet"))
 

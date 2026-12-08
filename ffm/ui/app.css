@@ -2769,6 +2769,13 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ar-siteplan .figure[data-fig="plan"] .fig-body svg { max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 190px); }
 .ar-draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .ar-draw { flex-wrap: wrap; }
+/* The switches that stand on the page, not on a drawing's paper (the drawing switch; what the left column shows, the
+   architect's Guided | Every input and the route's Stops | Every input), take the page's tokens at night through the
+   paper tokens a .seg reads (8 Dec 2026, checked at night: each stood as a white paper box on the dark page, beside the
+   night's Ink pill). Pressed is Ink with dark words, as Edit blocks is; the edge holds 3:1 on the page. The day is
+   unchanged: there the page's tokens and the paper's are the same white. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.ar-draw, .arch-rail-view, .rail-view) { --c-paper: var(--panel); --c-drawink: var(--ink); --c-drawmuted: var(--muted); --c-rule: color-mix(in srgb, var(--muted) 45%, var(--line)); } }
+:root[data-theme="dark"] :is(.ar-draw, .arch-rail-view, .rail-view) { --c-paper: var(--panel); --c-drawink: var(--ink); --c-drawmuted: var(--muted); --c-rule: color-mix(in srgb, var(--muted) 45%, var(--line)); }
 /* Edit blocks at the bar's right end, on every drawing (8 Dec 2026): the one way into the block editor */
 .ar-draw-bar #edit-blocks { margin-left: auto; min-width: 9.5em; }
 #panel-drawings[data-draw="layout"] .figures > :not([data-sheet="plans"]),

@@ -661,7 +661,10 @@ lot along its foot and its right side (the yards, then the lot overall), with sl
 Plans, Axonometric, Section, Stacking and elevations; at the bar's right end, on every drawing, Edit blocks is the
 primary (Ink) pill and the only way into the block editor. Open, it reads "Close the editor"; with changes not applied,
 "Close without applying" in the Quiet style. An open item that tells the architect to edit blocks links straight to
-the floor it names. The editor no longer opens by itself.
+the floor it names. The editor no longer opens by itself. A switch that stands on the page rather than on a drawing's
+paper (this one; what the left column shows, Guided | Every input and Stops | Every input) takes the page's colours at
+night: the panel, Muted words, the pressed segment Ink with dark words as the pill is, its edge 3:1 on the page. A
+switch inside a figure stays on the white paper with it.
 
 ## Motion
 

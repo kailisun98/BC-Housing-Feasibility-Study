@@ -16,6 +16,7 @@ import { $, $$, fmtNum, h, pill } from "../core/util.js";
 import { editor, state } from "../core/state.js";
 import { postJSON } from "../core/api.js";
 import { answerAllowed, answerUnsure, unverifiedLine } from "./answers.js";
+import { r11BuildingsHtml, r11ChecksHtml, r11MixWords } from "../r11.js";
 
 const KIND = { maximum: "at most", minimum: "at least" };
 const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
@@ -95,6 +96,7 @@ function buildHtml(run, L) {
       <p class="ar-lead">${lead}</p>
       ${table}
       ${g.note && rows.length ? `<p class="quiet">${h(g.note)}</p>` : ""}
+      ${opt.r11 ? `<h3 class="ar-sub" id="ar-r11-h">The R1-1 form, as the schedule's multiplex rules read it</h3><div id="ar-r11" aria-live="polite"><p class="quiet">Reading the form…</p></div>` : ""}
     </section>`;
 }
 
@@ -107,8 +109,25 @@ export function archSummaryHtml(run, L) {
     </div>`;
 }
 
+/* An R1-1 form (option.r11, r11.js): the buildings, the homes in them and the schedule's checks, read again from the
+   memo's own site and option by the engine (ffm/r11.py through /api/read-design); nothing is worked out here. */
+function wireR11Read(run) {
+  const L = run.ledger, o = L.inputs.option || {};
+  const box = $("#ar-r11");
+  if (!box || !o.r11) return;
+  postJSON("/api/read-design", { site: L.inputs.site, design: { tenure: o.tenure, r11: o.r11 }, as_of: L.run.as_of }).then(res => {
+    const D = res && res.design, R = D && D.r11;
+    if (state.run !== run || !$("#ar-r11")) return;
+    if (!R || !R.option || !(R.option.blocks || []).length) { box.innerHTML = `<p class="quiet">The form could not be read again from this memo's site.</p>`; return; }
+    const n = Number(R.option.units) || 0;
+    box.innerHTML = `<p class="ar-lead"><b>${h(String((R.form || {}).name || "").split(":")[0])}</b>: ${n} ${n === 1 ? "home" : "homes"}${r11MixWords(R.option.mix) ? ` (${h(r11MixWords(R.option.mix))})` : ""}. The form, the homes in it and these checks follow the R1-1 schedule's multiplex rules (s.3.1), read on the lot's equivalent rectangle.</p>
+      <dl class="arch-derived r11-derived">${r11BuildingsHtml(R)}</dl>${r11ChecksHtml(R)}`;
+  }).catch(() => { box.innerHTML = `<p class="quiet">The form could not be read again.</p>`; });
+}
+
 /* The zoning before and after, filled in once the two readings are back. */
 export function wireArchSummary(run) {
+  wireR11Read(run);
   const p = readZoning(run);
   if (!p) return;
   const t = (run.ledger.inputs.option || {}).tenure || "social_housing";

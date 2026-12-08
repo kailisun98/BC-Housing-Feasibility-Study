@@ -84,7 +84,8 @@ export function figPlan(m, ctx, fsIn = null) {
       s += `<text x="${X(sh.tip[0]).toFixed(2)}" y="${Y(sh.tip[1]).toFixed(2)}" font-size="${(fs * 0.8).toFixed(2)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)}>${sh.label}</text>`;
     }
   }
-  if (masses.proposed) s += polyEl(P(masses.proposed.footprint), `fill="${FIG.proposedFill}" stroke="${FIG.proposedStroke}" stroke-width="1.2" fill-opacity="0.5"`);
+  // more than one building (massing's `buildings`, an R1-1 courtyard or side-by-side form): each its own outline
+  if (masses.proposed) for (const b of (masses.proposed.buildings && masses.proposed.buildings.length ? masses.proposed.buildings : [masses.proposed])) s += polyEl(P(b.footprint), `fill="${FIG.proposedFill}" stroke="${FIG.proposedStroke}" stroke-width="1.2" fill-opacity="0.5"`);
   // the program on the ground floor, in its tones, where it is asked for: the layout's blocks, turned with the mass
   const Lp = VIEW3D.program && masses.proposed && state.run && state.run.layout;
   if (Lp && Lp.floors && Lp.floors[0] && Math.abs(Lp.plate.width_m - masses.proposed.plate_width_m) < 0.05) {

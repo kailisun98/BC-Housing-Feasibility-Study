@@ -34,6 +34,7 @@ import { fitLabels, outrightLimit, siteContext } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { showInputs } from "./modes.js";
+import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
 
 const CHECK = `<svg class="route-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9"/></svg>`;
 const MIX_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus"];
@@ -63,7 +64,7 @@ const homesOf = units => Object.values(units || {}).reduce((t, v) => t + (Number
 const m = x => `${fmtNum(x)} m`;
 
 function resetDesign() {
-  A.d = { storeys: null, f2f: null, sb: {}, gfa: null, ctype: null, btype: null };
+  A.d = { storeys: null, f2f: null, sb: {}, gfa: null, ctype: null, btype: null, r11: {} };
   A.less = false; A.D = null; A.dFor = null; A.dKey = ""; A.dErr = ""; A.dSeq++; A.dBusy = false;
   A.preset = "starting"; A.shares = null; A.factor = null; A.S = null; A.sKey = ""; A.sErr = ""; A.sSeq++; A.sBusy = false;
   A.letter = 0; A.ran = null; A.touched = false;
@@ -77,6 +78,8 @@ function asked() {
   if (A.d.f2f) d.floor_to_floor_m = A.d.f2f;
   if (Object.keys(A.d.sb).length) d.setbacks_m = A.d.sb;
   if (A.d.gfa) d.gfa_m2 = A.d.gfa;
+  // an R1-1 lot's form and homes (r11.js); the engine reads them only where the zoning read is R1-1
+  if (A.d.r11 && Object.keys(A.d.r11).length) d.r11 = A.d.r11;
   return d;
 }
 
@@ -115,7 +118,7 @@ function homesAsk() {
   return body;
 }
 
-const needHomes = () => !!(A.D && A.D.storeys) && A.sKey !== JSON.stringify([A.dKey, homesAsk()]);
+const needHomes = () => !!(A.D && A.D.storeys) && !isR11(A.D) && A.sKey !== JSON.stringify([A.dKey, homesAsk()]);
 
 async function readHomes() {
   const site = state.site;
@@ -340,6 +343,7 @@ function lotSum() {
 function buildingBody() {
   const D = A.D;
   if (!D) return `<p class="help" role="status">${A.dErr ? h(A.dErr) : "Reading what the limits allow on this lot…"}</p>`;
+  if (isR11(D)) return r11Body(D, A.d.r11 || {}, A.dBusy, A.dErr);
   const chips = CONSTRUCTION_TYPES.map(([k, word, most, f2f]) => `<button type="button" class="arch-chip" id="arch-ctype-${h(k)}" data-ctype="${h(k)}" aria-pressed="${A.d.ctype === k}" title="${h(word)}: ${f2f.toFixed(1)} m floor to floor, a placeholder${most ? `; read to ${most} storeys` : ""}">${h(word)} <span>${f2f.toFixed(1)}</span></button>`).join("");
   const asks = `<div class="arch-pair">
       <label class="arch-field" for="arch-storeys"><span class="arch-label">Storeys</span>
@@ -376,7 +380,7 @@ function buildingBody() {
 /* 03, the homes: a mix by share, how generous the homes are over the minimums, and what that places. */
 function homesBody() {
   const D = A.D, S = A.S;
-  if (!D || !D.storeys) return "";
+  if (!D || !D.storeys || isR11(D)) return "";
   const mix = (S && S.mix) || {};
   const presets = mix.presets || {};
   const shares = A.shares || (presets[A.preset] || {}).shares || mix.shares || null;
@@ -413,6 +417,7 @@ function homesBody() {
 function buildingSum() {
   const D = A.D;
   if (!siteNow()) return "Storeys, floor to floor, the homes";
+  if (isR11(D)) return A.dBusy && !D.storeys ? "Reading the limits…" : r11Sum(D);
   if (!D || !D.storeys) return A.dBusy ? "Reading the limits…" : "Storeys, floor to floor, the homes";
   const n = A.S ? homesOf((A.S.option || {}).units) : 0;
   return [`${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, m(D.height_m), `${fmtNum(D.gfa_m2)} m²`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
@@ -624,6 +629,7 @@ function wireGroups(el) {
     qs.addEventListener("change", later);
   }
   // 03
+  wireR11(el, A.d.r11 || {}, fn => setAsked(() => { A.d.r11 = A.d.r11 || {}; fn(A.d.r11); }));
   const st = $("#arch-storeys", el);
   if (st) st.addEventListener("change", () => setAsked(() => { const v = num(st.value); A.d.storeys = v != null && v >= 1 ? Math.round(v) : null; }));
   const ff = $("#arch-f2f", el);
@@ -727,6 +733,7 @@ export function renderArchitect() {
 
 function optionName() {
   const D = A.D, S = A.S;
+  if (isR11(D)) return `${LETTERS[A.letter % LETTERS.length]} · ${r11Sum(D)}`;
   const n = S ? homesOf((S.option || {}).units) : homesOf((state.option || {}).units);
   return [LETTERS[A.letter % LETTERS.length], `${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
 }
@@ -737,16 +744,20 @@ function writeOption(fresh) {
   const site = state.site, D = A.D, S = A.S;
   if (!site || !D || !D.option) return false;
   const keep = !fresh && state.option ? state.option : null;
-  const o = Object.assign(keep || blankOption(site.id), S && S.option ? clone(S.option) : {}, clone(D.option));
-  if (keep && !S) o.units = keep.units;
+  const r11 = isR11(D);
+  const o = Object.assign(keep || blankOption(site.id), S && S.option && !r11 ? clone(S.option) : {}, clone(D.option));
+  if (keep && !S && !r11) o.units = keep.units;
+  // a building that is not an R1-1 form carries none of one: the form and its buildings leave the option
+  if (!r11) { delete o.r11; if (o.massing) { delete o.massing.form; delete o.massing.buildings; if (!Object.keys(o.massing).length) delete o.massing; } }
+  else { delete o.unit_area_allowance; delete o.building_type; }
   if (S && !A.factor) delete o.unit_area_allowance;   // the size factor taken back: the plans return to the tool's own
   o.id = `${site.id || "site"}-option-${LETTERS[A.letter % LETTERS.length].toLowerCase()}`;
   o.site = site.id || o.site || null;
   o.name = optionName();
   o.target_programs = [];
   if (A.d.ctype) o.construction_type = A.d.ctype;
-  if (A.d.btype) o.building_type = A.d.btype;
-  else if (A.autoType && A.autoType.key === A.dKey) o.building_type = A.autoType.value;
+  if (!r11 && A.d.btype) o.building_type = A.d.btype;
+  else if (!r11 && A.autoType && A.autoType.key === A.dKey) o.building_type = A.autoType.value;
   if (D.tenure && D.tenure !== "social_housing") { o.proponent_type = o.proponent_type && o.proponent_type !== "non_profit_society" ? o.proponent_type : "private"; o.public_funding = false; }
   state.option = o; state.optionId = null; state.optionDirty = true;
   guide.suggestionUsed = true;
@@ -760,7 +771,7 @@ function writeOption(fresh) {
 /* Run the rules from the sheet (and Ctrl+Enter while it is up, runs.js): the homes are waited for, the option written. */
 export async function architectRun() {
   if (state.running || !state.site || !A.D || !A.D.storeys) { if (!A.D || !A.D.storeys) setStatus("Nothing to run yet: the site is still being read, or the limits give no building. Every input, as schedules, takes your own figures.", "info"); return; }
-  if (needHomes() || A.sBusy) { A.step = 3; await readHomes(); }
+  if (!isR11(A.D) && (needHomes() || A.sBusy)) { A.step = 3; await readHomes(); }
   if (!writeOption(true)) return;
   A.touched = false;
   await runRules({ sheet: true });
@@ -771,8 +782,8 @@ export async function architectRun() {
 /* What the left column's figures stand at, to say what has changed since the memo on screen. */
 function snap() {
   const D = A.D || {};
-  const units = A.touched && A.S ? (A.S.option || {}).units : (state.option || {}).units;
-  return { tenure: D.tenure, storeys: D.storeys, f2f: D.floor_to_floor_m, gfa: D.gfa_m2, homes: homesOf(units), yards: (D.yards || []).map(y => fmtNum(y.value)).join(" / "),
+  const units = isR11(D) && D.option ? D.option.units : A.touched && A.S ? (A.S.option || {}).units : (state.option || {}).units;
+  return { r11: isR11(D) && D.option ? JSON.stringify(D.option.r11 || {}) : "", tenure: D.tenure, storeys: D.storeys, f2f: D.floor_to_floor_m, gfa: D.gfa_m2, homes: homesOf(units), yards: (D.yards || []).map(y => fmtNum(y.value)).join(" / "),
     mix: A.preset === "mine" ? JSON.stringify(A.shares) : A.preset, size: A.factor, type: A.d.btype, district: (state.site || {}).tested_district || "" };
 }
 
@@ -790,6 +801,7 @@ function changes() {
   if (was.mix !== now.mix || was.size !== now.size) out.push("the mix or the sizes");
   if (was.homes !== now.homes) out.push(`homes ${was.homes} → ${now.homes}`);
   if (was.type !== now.type) out.push("the building type");
+  if ((was.r11 || "") !== (now.r11 || "") && was.homes === now.homes) out.push("the R1-1 form or its homes");
   return out;
 }
 
@@ -798,7 +810,12 @@ function adopt(o) {
   o = o || {};
   const sb = {};
   for (const [k, v] of Object.entries(o.setbacks_m || {})) if (Number(v) > 0) sb[k] = Number(v);
-  A.d = { storeys: Number(o.storeys) || null, f2f: Number(o.floor_to_floor_m) || null, sb, gfa: Number(o.gfa_m2) || null, ctype: o.construction_type || null, btype: o.building_type || null };
+  A.d = { storeys: Number(o.storeys) || null, f2f: Number(o.floor_to_floor_m) || null, sb, gfa: Number(o.gfa_m2) || null, ctype: o.construction_type || null, btype: o.building_type || null, r11: {} };
+  // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
+  if (o.r11 && typeof o.r11 === "object") {
+    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
+    A.d.storeys = null; A.d.f2f = null; A.d.sb = {}; A.d.gfa = null; A.d.btype = null;
+  }
   A.less = false;
   if (o.tenure) guide.limitsTenure = o.tenure;
   const mark = /^([A-Z]) · /.exec(String(o.name || ""));

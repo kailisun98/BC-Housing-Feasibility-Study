@@ -103,7 +103,8 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
         for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null);
       }
       items.push({ d: depth, s });
-    } else if (p.tiers && p.tiers.length > 1) p.tiers.forEach((t, k) => items.push({ d: depth - k * 1e-4, s: box(t.footprint, t.base_z, t.base_z + t.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: t.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) }));
+    } else if (p.buildings && p.buildings.length > 1) p.buildings.forEach(b => items.push({ d: b.footprint.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / b.footprint.length, s: box(b.footprint, 0, b.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: b.storeys, f2f: b.height_m / b.storeys, zs: Array.from({ length: b.storeys }, (_, k) => k * b.height_m / b.storeys) }) }));
+    else if (p.tiers && p.tiers.length > 1) p.tiers.forEach((t, k) => items.push({ d: depth - k * 1e-4, s: box(t.footprint, t.base_z, t.base_z + t.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: t.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) }));
     else items.push({ d: depth, s: box(p.footprint, p.base_z || 0, (p.base_z || 0) + p.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: p.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) });
   }
   // the outright mass sits inside the proposed one: paint it right before the proposed box

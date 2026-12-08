@@ -1311,7 +1311,9 @@ def read_design(site: dict, on: date, design: dict | None, rules: list[Rule] | N
     rules = rules if rules is not None else load_rules(rules_dir)
     lot = lot_reading(site, on, rules, fit_plans=False)
     run = {"as_of": on.isoformat(), "stamp": stamp(rules, on, rules_dir)}
-    return {"as_of": on.isoformat(), "design": limits.design(site, lot, limits.sheet(site, on, rules, lot), run, design)}
+    sheet_ = limits.sheet(site, on, rules, lot)
+    # an R1-1 lot is read as Lotwise reads one (ffm/r11.py): the by-law forms and the homes in them
+    return {"as_of": on.isoformat(), "design": limits.r11_design(site, lot, sheet_, run, design) or limits.design(site, lot, sheet_, run, design)}
 
 
 def ssmuh_homes(site: dict, rules: list[Rule], on: date) -> dict[str, Any]:

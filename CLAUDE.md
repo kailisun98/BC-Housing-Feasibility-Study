@@ -2502,10 +2502,27 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
   floor-by-floor schedule), 05 Ledger (the ledger, with the limits clause by clause, Clauses applied, and the inputs,
   sources and fingerprint in folds). tabs.js: `summary`, `siteplan`, `areas`; `ALIAS` lets a tab asked for by another
   layout's name open its nearest part; a panel's `data-label` words its tab.
-- Not done: **R1-1 as Lotwise does it** (Kai's item 7: by-law forms and the CMHC catalogue, single / courtyard / side by
-  side, access and stair choices, room plans). Lotwise is about 5,900 lines of JavaScript that work the rules out in
-  the page, and First Read's massing is one rectangle a building; it is a port into the engine, put to Kai as its own
-  piece of work. Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
+- **R1-1 as Lotwise does it** (Kai's item 7, ported 8 Dec 2026; Lotwise is Kai's tool, kailisun98/r1-1-massing).
+  - `ffm/r11.py` is the port of Lotwise's `core.js`, `massing.js` and `units.js` into the engine: `evaluate` (the lot's
+    unit band and envelope), `form_scheme` (single / courtyard / side by side), `configure` (tenure cap 6 or 8 rental,
+    family minimums s.2.2.8, ground use, access by exterior stair or core, layouts, the FSR 1.0 trim, the mix by floor
+    area or by hand), `stats` (the checks table), `read(frontage, depth, area, opts)`. `tests/test_r11.py` holds
+    Lotwise's selftest figures. Capacity is by floor area only.
+  - `limits.r11_design` (called first by `suggest.read_design`) answers for a design read under R1-1 (in force or
+    tested): asked `d.r11` {scheme, units, ground, access, courtyard_m, rear_depth_m, mix}; the option then carries
+    `option.r11` and `option.massing.form` / `massing.buildings` [{key, name, dx, dy, w, d, storeys, height_m, at}].
+    `massing.build` draws every building (`masses.proposed.buildings`; a rear building is anchored to the box's rear),
+    the first is the plate; plan, section, 3D and shadows draw them all. A courtyard form's rear yard is 0.9 m:
+    `min_rear_yard_courtyard_m` in `cov.r1_1.setbacks`' 2026-12-08 version, read by `checks.yard_minimums(site, p,
+    option)` (earlier dates and committed runs unchanged).
+  - Page: `ffm/ui/r11.js` (`r11Body`, `wireR11`, `r11ChecksHtml`, `r11BuildingsHtml`) is step 3 of the architect's
+    flow on an R1-1 design (`A.d.r11` in architect.js; the homes step is skipped); the memo's Summary has "The R1-1
+    form, as the schedule's multiplex rules read it" (`wireR11Read` in memo/architect-read.js, a fresh
+    `/api/read-design`). `tests/test_r11_in_first_read.py`.
+  - Not ported: Lotwise's room plans, the CMHC catalogue fits, its site plan (car share, outdoor space), the access
+    drawing, its own 3D and PDF. The first plans (the generic layout solver) lay out the first building only; the form
+    is read on the lot's equivalent rectangle; the tenure comes from step 2 (rental unless "other").
+- Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 ## Rules from the assignment brief (binding)
 

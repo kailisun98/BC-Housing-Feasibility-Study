@@ -520,6 +520,89 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
             "height_words": f"{height:g} m = {storeys} × {f2f:g} m", "words": words, "option": opt, "massing": m}
 
 
+R11_DISTRICT = "R1-1"
+R11_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix")
+R11_HOMES = (("b0", "studio"), ("b1", "one_bed"), ("b2", "two_bed"), ("b3", "three_bed_plus"))
+
+
+def r11_tenure(tenure: Any) -> str:
+    """First Read's tenure as the R1-1 schedule counts it (s.3.1.1.3): social housing and secured market rental are
+    100% residential rental tenure, as the rule file's own note says; anything else is "any other tenure"."""
+    return "other" if tenure == "other" else "rental"
+
+
+def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None) -> dict[str, Any] | None:
+    """The architect's building where the zoning read is R1-1 (8 Dec 2026, Kai: "implement the same options and
+    functionality" as Lotwise, his R1-1 tool; ffm/r11.py is its port). `d["r11"]` holds what was asked: {scheme,
+    courtyard_m, rear_depth_m, units, ground, access, mix}, each optional. The by-law form, the buildings, the homes
+    in them and every check come from r11.read on the lot as fronted; this turns that into the figures, the option and
+    the massing `design` gives, so the page and the run read an R1-1 multiplex as they read any building. None where
+    the district read is not R1-1."""
+    if (sheet_ or {}).get("district") != R11_DISTRICT:
+        return None
+    from . import r11
+    from .checks import lane_behind_of, lot_as_fronted
+    d = d if isinstance(d, dict) else {}
+    ask = d.get("r11") if isinstance(d.get("r11"), dict) else {}
+    base = design(site, lot, sheet_, run, {"tenure": d.get("tenure")})
+    tenure = base["tenure"]
+    W, D = lot_as_fronted(site)
+    area = _number(site.get("site_area_m2"))
+    opts = {k: ask[k] for k in R11_ASKS if ask.get(k) not in (None, "")}
+    opts["tenure"] = r11_tenure(tenure)
+    R = r11.read(W, D, area, opts)
+    notes = []
+    if lane_behind_of(site) is not True:
+        notes.append("A multiplex needs vehicle access from the rear, a lane (s.2.2.7(b)); " + ("the site records none behind the lot." if lane_behind_of(site) is False else "whether a lane runs behind this lot is not recorded."))
+    out = {**base, "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None, "fsr": None, "governs": None, "over": [],
+           "height_words": None, "option": None, "massing": None, "r11": R, "r11_notes": notes}
+    ev, form, O = R.get("ev") or {}, R.get("form") or {}, R.get("option") or {}
+    blocks = O.get("blocks") or []
+    if ev.get("status") != "ok" or form.get("status") != "ok" or not blocks:
+        words = (R.get("reason") or form.get("reason") or O.get("reason") or "the lot is below what the schedule asks for a multiplex")
+        return {**out, "reason": "r11", "words": words}
+    front_y, side_y = float(ev["env"]["y"]), float(ev["env"]["x"])
+    court = form.get("scheme") == "courtyard"
+    rear_y = float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"]) if court else float(r11.RULES["rear_yard_m"]["value"])
+    first = blocks[0]
+    storeys = max(int(b["storeys"]) for b in blocks)
+    height = max(float(b["height_m"]) for b in blocks)
+    gfa = math.floor(sum(float(b["gfa_m2"]) for b in blocks) + 1e-6)
+    f2f = round(float(first["height_m"]) / int(first["storeys"]), 2)
+    mix = O.get("mix") or {}
+    units = {word: int(mix.get(k) or 0) for k, word in R11_HOMES}
+    buildings = [{"key": b["key"], "name": b["name"], "dx": round(float(b["x"]) - side_y, 3), "dy": round(float(b["y"]) - front_y, 3),
+                  "w": round(float(b["w"]), 3), "d": round(float(b["d"]), 3), "storeys": int(b["storeys"]), "height_m": float(b["height_m"]),
+                  **({"at": "rear"} if b["key"] == "rear" else {})} for b in blocks]
+    kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
+    kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])
+    if court:
+        kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))
+    if mix.get("custom"):
+        kept["mix"] = {k: int(mix.get(k) or 0) for k in ("b3", "b2", "b0")}
+    opt = {"id": f"{site.get('id') or 'site'}-design", "name": O.get("name") or "The building asked", "tenure": tenure, "storeys": storeys,
+           "height_m": height, "gfa_m2": gfa, "floor_to_floor_m": f2f, "units": units,
+           "setbacks_m": {"front": front_y, "side": side_y, "rear": rear_y},
+           "massing": {"form": form.get("scheme"), "buildings": buildings}, "r11": kept}
+    # a shop or a child day care on the ground floor is floor area that is not dwelling: one cell of the first building
+    cell_kind = next((u.get("kind") for u in first.get("unit_list") or [] if u.get("kind")), None)
+    if cell_kind in ("shop", "daycare"):
+        core = first.get("core") or {}
+        usable = float(first["footprint_m2"]) * (1 - float(core.get("width_m") or 0) / float(first["width_m"]))
+        opt["non_residential_gfa_m2"] = round(usable / max(1, len(first["floors"][0]["units"])), 1)
+    m = massing_for(site, opt, run, (base.get("limit") or {}).get("height_m"))
+    n = len(buildings)
+    if m:
+        for x in m["masses"]:
+            x["label"] = f"{n} buildings, {gfa:,.0f} m²" if n > 1 else f"{x['storeys']} storeys, {gfa:,.0f} m²"
+    a = float(site.get("site_area_m2") or 0)
+    words = "; ".join(f"{b['name']}: {b['design']['layout']}" for b in blocks)
+    return {**out, "storeys": storeys, "height_m": height, "gfa_m2": gfa, "gfa_most_m2": gfa, "gfa_yours": False, "floor_to_floor_m": f2f,
+            "fsr": round(gfa / a, 2) if a else None, "governs": "r11", "height_words": f"{height:g} m, {storeys} storeys",
+            "words": words, "option": opt, "massing": m,
+            "plate": {"width_m": round(float(first["w"]), 2), "depth_m": round(float(first["d"]), 2), "area_m2": round(float(first["footprint_m2"]), 1)}}
+
+
 def cell(row: dict | None, tenure: str) -> dict:
     """A row's cell for a tenure: its own where the figure changes with the tenure, else the row's one cell."""
     if not row:

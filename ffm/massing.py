@@ -148,6 +148,24 @@ def _turn(ring: list[list[float]], angle_deg: float, centre: tuple[float, float]
     return [[round(cx + (x - cx) * c - (y - cy) * s, 2), round(cy + (x - cx) * s + (y - cy) * c, 2)] for x, y in ring]
 
 
+def _given_buildings(spec) -> list[dict]:
+    """The buildings the option states (`massing.buildings`: [{key, name, dx, dy, w, d, storeys, height_m}], `dx` and
+    `dy` from the front-left corner of what the setbacks leave; `at` "rear" stands a building against the rear of it
+    instead, as a courtyard's rear building stands off the lane): more than one building on the lot, each with its own
+    height (an R1-1 courtyard or side-by-side form, limits.r11_design). Bad entries dropped."""
+    out: list[dict] = []
+    for b in (spec.get("buildings") if isinstance(spec, dict) else None) or []:
+        try:
+            r = {"key": str(b.get("key") or len(out) + 1), "name": str(b.get("name") or f"Building {len(out) + 1}"),
+                 "dx": float(b.get("dx") or 0), "dy": float(b.get("dy") or 0), "w": float(b["w"]), "d": float(b["d"]),
+                 "storeys": int(b["storeys"]), "height_m": float(b["height_m"]), "at": "rear" if b.get("at") == "rear" else "front"}
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+        if r["w"] > 0 and r["d"] > 0 and r["storeys"] >= 1 and r["height_m"] > 0 and r["dx"] >= -1e-6 and r["dy"] >= -1e-6:
+            out.append(r)
+    return out
+
+
 def _given_plate(spec) -> tuple[float, float] | None:
     """The plate dimensions the option states (`massing.width_m`, `massing.depth_m`), or None without both."""
     if not isinstance(spec, dict):
@@ -568,6 +586,34 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         if len(tiers) > 1:
             masses[-1]["tiers"] = tiers
             masses[-1]["derived_from"].append("option.massing.steps")
+
+    # more than one building (`option.massing.buildings`, an R1-1 courtyard or side-by-side form): each stands where it
+    # was given, from the front-left corner of what the setbacks leave, with its own storeys and height. The mass's own
+    # outline and plate are the first building's (the plans lay that one out); the floor area is all of them.
+    given_blds = _given_buildings(option.get("massing"))
+    if given_blds and box and not angle and not steps:
+        env_ring = [(float(x), float(y)) for x, y in env["polygon"]]
+        blds, past = [], []
+        for b in given_blds:
+            ring_b = lot_rect(box["x"] + b["dx"], (box["y"] + box["d"] - b["d"]) if b["at"] == "rear" else box["y"] + b["dy"], b["w"], b["d"])
+            # past the envelope by more than the plate grid's half metre, not by the rounding of an equivalent rectangle
+            if any(not boundary.point_in((x + (PLATE_GRID_M if x < ring_b[1][0] - b["w"] / 2 else -PLATE_GRID_M), y + (PLATE_GRID_M if y < ring_b[2][1] - b["d"] / 2 else -PLATE_GRID_M)), env_ring) for x, y in ring_b):
+                past.append(b["name"])
+            blds.append({"key": b["key"], "name": b["name"], "footprint": [[round(x, 2), round(y, 2)] for x, y in ring_b], "width_m": round(b["w"], 2), "depth_m": round(b["d"], 2),
+                         "base_z": 0.0, "storeys": b["storeys"], "height_m": round(b["height_m"], 2), "plate_area_m2": round(b["w"] * b["d"], 1), "gfa_m2": round(b["w"] * b["d"] * b["storeys"], 1)})
+        total = sum(b["w"] * b["d"] * b["storeys"] for b in given_blds)
+        one = blds[0]
+        masses[-1].update({"footprint": one["footprint"], "plate_width_m": one["width_m"], "plate_depth_m": one["depth_m"], "plate_area_m2": one["plate_area_m2"],
+                           "storeys": one["storeys"], "height_m": one["height_m"], "floor_to_floor_m": round(one["height_m"] / one["storeys"], 2),
+                           "level_z_m": [round(k * one["height_m"] / one["storeys"], 2) for k in range(one["storeys"])],
+                           "gfa_m2": round(total, 1), "fsr": round((total + kept_m2) / area, 3) if area else None, "buildings": blds,
+                           "label": (f"Proposed: {len(blds)} buildings" if len(blds) > 1 else f"Proposed: {one['storeys']} storeys") + (f", FSR {(total + kept_m2) / area:.2f}" if area else "")})
+        masses[-1].pop("placement", None)
+        masses[-1]["derived_from"].append("option.massing.buildings")
+        if past:
+            warnings.append(f"{' and '.join(past)} {'runs' if len(past) == 1 else 'run'} past what the setbacks leave on the lot as it is drawn: the form was read on the lot's equivalent rectangle, {W:g} × {D:g} m. Check it against the lot's own outline.")
+        if len(blds) > 1:
+            warnings.append(f"{len(blds)} buildings on the lot ({', '.join(b['name'].lower() for b in blds)}): more than one principal building needs the Director of Planning's approval. The first plans lay out the {one['name'].lower()} only.")
 
     # Outright mass: what the schedule allows with no rezoning.
     max_fsr, max_h, used = _outright_params(results)

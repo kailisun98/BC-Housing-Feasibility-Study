@@ -2716,3 +2716,26 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ar-fold[open] > summary { border-bottom: 1px solid var(--line); }
 .ar-fold > :not(summary) { margin: 12px; }
 .ar-fold .card { box-shadow: none; }
+
+/* An R1-1 lot at the architect's third step and in the read (r11.js): the checks, the figures against their limits,
+   the floors of each building. Nothing new in the kit: the step's own fields, chips and derived list carry it. */
+.r11-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; }
+.r11-checks li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.r11-checks .cont, .r11-table .cont { color: var(--muted); white-space: nowrap; }
+.r11-scroll { margin-top: 10px; overflow-x: auto; }
+.r11-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.r11-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.r11-table th, .r11-table td { padding: 6px 10px 6px 0; text-align: left; vertical-align: baseline; border-bottom: 1px solid var(--line); }
+.r11-table thead th { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.r11-table tbody th { font-weight: 500; }
+.r11-floors { list-style: none; margin: 4px 0 2px; padding: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.r11-floors .cont { display: inline-block; min-width: 56px; }
+.r11-derived > div { grid-template-columns: 92px minmax(0, 1fr); }
+.r11-notes { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.r11-notes summary { cursor: pointer; color: var(--ink); min-height: 28px; }
+.r11-notes ul { margin: 6px 0 0; padding-left: 18px; max-width: 70ch; }
+.r11-notes li + li { margin-top: 5px; }
+.ar-sub { margin: 22px 0 6px; font-size: 14px; font-weight: 600; }
+#ar-r11 .r11-derived { max-width: 760px; }
+@media (pointer: coarse) { .r11-notes summary { min-height: 44px; display: flex; align-items: center; } }
+@media (max-width: 520px) { .r11-checks li { grid-template-columns: 1fr; gap: 2px; } }

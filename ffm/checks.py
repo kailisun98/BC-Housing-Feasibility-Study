@@ -1336,7 +1336,14 @@ def lane_behind_of(site: Site) -> bool | None:
     return (site.get("context") or {}).get("lane_behind")
 
 
-def yard_minimums(site: Site, p: Params) -> tuple[dict[str, float | None], dict | None]:
+def courtyard_form(option: Option | None) -> bool:
+    """Whether the option's buildings stand in a courtyard configuration (`option.massing.form` "courtyard": a front
+    building and a rear building, as the R1-1 schedule's s.3.1.2 counts them)."""
+    ms = (option or {}).get("massing")
+    return isinstance(ms, dict) and ms.get("form") == "courtyard"
+
+
+def yard_minimums(site: Site, p: Params, option: Option | None = None) -> tuple[dict[str, float | None], dict | None]:
     """A schedule's minimum yards for this site: the rear reduced by the distance to the lane's ultimate centre line
     where the schedule says so (`rear_yard_lane_reduction`, the clause) and the site has a lane behind
     (`lane_behind_of`: the architect's lot edges, else `site.context.lane_behind`; with `lane_to_centre_line_m` or
@@ -1349,6 +1356,9 @@ def yard_minimums(site: Site, p: Params) -> tuple[dict[str, float | None], dict 
         W, _ = lot_as_fronted(site)
         if W and W <= float(narrow["max_width_m"]) + 1e-9:
             mins["side"] = round(float(narrow["share"]) * W, 2)
+    # buildings in a courtyard configuration take the schedule's own rear yard for them (R1-1 s.3.1.2.8(a): 0.9 m)
+    if p.get("min_rear_yard_courtyard_m") is not None and courtyard_form(option):
+        mins["rear"] = float(p["min_rear_yard_courtyard_m"])
     ctx = site.get("context") or {}
     if not (p.get("rear_yard_lane_reduction") and mins["rear"] is not None and lane_behind_of(site) is True):
         return mins, None
@@ -1697,7 +1707,7 @@ def district_setbacks(site, option, p) -> Result:
     the yards leave no envelope on the lot as fronted (values `no_envelope`; the outright answer reads "not yet
     confirmed" then, and the finding gives the other front, the lane and the variance with their numbers). The rear
     minimum is reduced for a lane behind where the schedule says so (`yard_minimums`)."""
-    mins, lane = yard_minimums(site, p)
+    mins, lane = yard_minimums(site, p, option)
     sb = option.get("setbacks_m") or {}
     roles = lot_edge_roles(site)       # the streets and the lane the architect set along the lot (site.lot_edges)
     vals = {f"min_{k}_yard_m": v for k, v in mins.items()} | {f"setback_{k}_m": sb.get(k) for k in mins}

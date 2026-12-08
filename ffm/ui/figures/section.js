@@ -135,14 +135,16 @@ export function figSection(m, fsIn = null, ctx = null) {
   if (p && pS) {
     const H = p.height_m, zs = storeyZs(p);
     // a stepped mass (massing's `tiers`) is cut tier by tier, each at its own depth; else the one box
-    const parts = (p.tiers && p.tiers.length > 1 ? p.tiers : [{ footprint: p.footprint, base_z: 0, height_m: H }]).map(t => {
+    // more than one building (massing's `buildings`): each is cut where the line meets it, at its own height and floors
+    const many = p.buildings && p.buildings.length > 1;
+    const parts = (many ? p.buildings : p.tiers && p.tiers.length > 1 ? p.tiers : [{ footprint: p.footprint, base_z: 0, height_m: H }]).map(t => {
       const c = crossingsAtX(t.footprint, xc);
-      return c.length >= 2 ? { a: c[0], z: c[c.length - 1], z0: t.base_z, z1: t.base_z + t.height_m } : null;
+      return c.length >= 2 ? { a: c[0], z: c[c.length - 1], z0: t.base_z, z1: t.base_z + t.height_m, own: many ? Array.from({ length: t.storeys }, (_, k) => k * t.height_m / t.storeys) : null } : null;
     }).filter(Boolean);
     if (!parts.length) parts.push({ a: pS[0], z: pS[1], z0: 0, z1: H });
     for (const t of parts) {
       s += `<rect x="${f2(X(t.a))}" y="${f2(Yz(t.z1))}" width="${f2(t.z - t.a)}" height="${f2(t.z1 - t.z0)}" fill="${FIG.proposedFill}" fill-opacity="0.45" stroke="${FIG.proposedStroke}" stroke-width="1.4" ${NS}/>`;
-      for (const zk of zs.slice(1)) if (zk < H - 0.05 && zk > t.z0 + 0.05 && zk < t.z1 - 0.05) s += line(X(t.a), Yz(zk), X(t.z), Yz(zk), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
+      for (const zk of (t.own || zs).slice(1)) if (zk < H - 0.05 && zk > t.z0 + 0.05 && zk < t.z1 - 0.05) s += line(X(t.a), Yz(zk), X(t.z), Yz(zk), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
     }
   }
   if (o && oS) s += `<rect x="${f2(X(oS[0]))}" y="${f2(Yz(o.height_m))}" width="${f2(oS[1] - oS[0])}" height="${f2(o.height_m)}" fill="${FIG.outrightFill}" fill-opacity="${pS ? 0.3 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3" ${NS}/>`;

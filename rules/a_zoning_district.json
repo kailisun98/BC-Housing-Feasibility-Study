@@ -813,6 +813,24 @@
             "verified": true,
             "read_from": "inbox/zoning-by-law-district-schedule-r1-1.pdf (saved by hand from the by-law site), page 9"
           }
+        },
+        {
+          "effective_from": "2026-12-08",
+          "params": {
+            "min_front_yard_m": 4.9,
+            "min_side_yard_m": 1.2,
+            "min_rear_yard_m": 10.7,
+            "min_rear_yard_courtyard_m": 0.9,
+            "rear_yard_note": "10.7 m; 0.9 m for buildings in a courtyard configuration (s.3.1.2.8(a)), read where the option states that form.",
+            "building_note": "a building at most 19.8 m deep and 17.4 m wide (s.3.1.2.9 and 3.1.2.10), not tested here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R1-1 District Schedule (consolidation dated June 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r1-1.pdf",
+            "section": "s.3.1.2.6 (front yard 4.9 m), s.3.1.2.7 (side yard 1.2 m), s.3.1.2.8(b) (rear yard 10.7 m; 0.9 m in a courtyard configuration); these are the regulations for multiple dwelling of no more than 8 units (s.3.1). The effective date is the consolidation's; the clauses may be older.",
+            "verified": true,
+            "read_from": "inbox/zoning-by-law-district-schedule-r1-1.pdf (saved by hand from the by-law site), page 9"
+          }
         }
       ]
     },

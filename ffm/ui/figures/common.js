@@ -148,7 +148,7 @@ export function sunShadows(parts, bearing, lat) {
 }
 
 /* The parts of a proposed mass that cast a shadow: its tiers where it steps, else the one box. */
-export const massParts = p => (p.tiers && p.tiers.length > 1 ? p.tiers.map(t => ({ ring: t.footprint, top: t.base_z + t.height_m })) : [{ ring: p.footprint, top: (p.base_z || 0) + p.height_m }]);
+export const massParts = p => (p.buildings && p.buildings.length > 1 ? p.buildings.map(b => ({ ring: b.footprint, top: b.height_m })) : p.tiers && p.tiers.length > 1 ? p.tiers.map(t => ({ ring: t.footprint, top: t.base_z + t.height_m })) : [{ ring: p.footprint, top: (p.base_z || 0) + p.height_m }]);
 
 export function upright(s, a) {
   if (!a) return s;

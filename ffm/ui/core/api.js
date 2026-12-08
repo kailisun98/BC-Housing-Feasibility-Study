@@ -362,6 +362,7 @@ async function staticApi(path, opts) {
   if (p === "/api/read") return staticRun(body, false);
   if (p === "/api/suggest") { await loadEngine(); return JSON.parse(engine.suggest(JSON.stringify(body.site), JSON.stringify(body.programs || []), body.as_of || todayISO(), body.candidate || "funder-ready", body.mix_shares ? JSON.stringify(body.mix_shares) : "", body.fixed ? JSON.stringify(body.fixed) : "")); }
   if (p === "/api/layout") { await loadEngine(); return JSON.parse(engine.layout(JSON.stringify(body.site), JSON.stringify(body.option), body.as_of || todayISO())); }
+  if (p === "/api/read-design") { await loadEngine(); return JSON.parse(engine.readDesign(JSON.stringify(body.site), body.as_of || todayISO(), body.design ? JSON.stringify(body.design) : "")); }
   if (p === "/api/read-site") { await loadEngine(); return JSON.parse(engine.readSite(JSON.stringify(body.site), body.as_of || todayISO())); }
   if (p === "/api/assemble") {
     await loadEngine();

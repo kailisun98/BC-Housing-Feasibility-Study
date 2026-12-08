@@ -142,7 +142,7 @@ export async function guideUseSite() {
   focusStage();
   setStep(1);
   setStatus("The site is set, unsaved. Answer what the open data could not tell, or leave it not sure, then continue"
-    + (state.mode === "architect" ? " to its schedules." : " to the option.")
+    + (state.mode === "architect" ? " to the building." : " to the option.")
     + (next ? ` The next lot you chose on the map, ${next}, is in the adjoining lot's field: add it if it is part of the site.` : ""), "ok");
 }
 

@@ -36,6 +36,7 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
     POST /api/neighbours                    body {site}: the parcels sharing a lot line with it (ffm.assembly.neighbours)
     GET  /api/lots?lat=&lon=&radius=        the parcels round a point, to press on stop 01's map (ffm.assembly.lots_near)
     POST /api/read-site                     body {site, as_of?}: the site alone against layers A to C, nothing written
+    POST /api/read-design                   body {site, design?, as_of?}: the architect's storeys, floor to floor and yards under the lot's limits, nothing written
     POST /api/suggest                       body {site, programs, as_of?, candidate?, mix_shares?, fixed?}: a rule-derived
                                             option carried on from the manager's fixed figures, every
                                             figure with its rule (ffm/suggest.py)
@@ -774,6 +775,15 @@ def do_read_site(body: Any) -> dict:
     return suggest.read_site(site, on)
 
 
+def do_read_design(body: Any) -> dict:
+    """The architect's own storeys, floor to floor and yards under the lot's limits (limits.design); nothing is written."""
+    site, on = _site_and_date(body)
+    design = body.get("design")
+    if design is not None and not isinstance(design, dict):
+        raise ApiError(400, "Send {site, design?, as_of?}; design is a set of storeys, floor_to_floor_m, setbacks_m, tenure, gfa_m2.")
+    return suggest.read_design(site, on, design)
+
+
 def do_layout(body: Any) -> dict:
     """The block editor's check: the site and the option (with `layout.zones` where a person has placed blocks)
     are read under the rules, the massing built, the placement measured and the rules read back; nothing is
@@ -1046,6 +1056,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(do_read(body))
             if path == "/api/read-site":
                 return self._json(do_read_site(body))
+            if path == "/api/read-design":
+                return self._json(do_read_design(body))
             if path == "/api/suggest":
                 return self._json(do_suggest(body))
             if path == "/api/layout":

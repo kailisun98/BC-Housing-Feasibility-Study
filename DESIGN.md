@@ -583,6 +583,15 @@ because it is genuinely above everything. On the site's night, white paper that 
 **The One Pixel Rule.** A panel's shadow is one pixel; it says "sheet on a desk", not "floating".
 Only something that is actually above the page casts more.
 
+**The Sheet Over a Live Drawing.** One exception to no glass and no deep shadow in the tool (7 Dec 2026): where the
+page itself is a drawing that changes as the person answers (the planner's map, `.planner`; the architect's map, plan
+and section on the way to a read, `.arch-*`), the questions sit in one frosted sheet over it (`.pl-sheet`: the panel at
+part strength, a backdrop blur, a 1px line and the deeper shadow), because the sheet really is above the drawing and
+the drawing must stay readable behind it. One sheet a page, docked left (a bottom sheet under 760px), with Hide to see
+the whole drawing. Nothing else in the tool is frosted; once a memo is on screen the same answers stand in an ordinary
+flat panel in the left column. Under reduced motion the sheet and its steps appear without rising, and the map moves
+to the lot without flying.
+
 ## Motion
 
 One authored moment and a handful of acknowledgements; everything eases out on `cubic-bezier(.16, 1, .3, 1)`.

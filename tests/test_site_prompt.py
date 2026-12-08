@@ -12,9 +12,11 @@ read = lambda name: (UI / name).read_text(encoding="utf-8")
 class TheArchitectIsAskedForASite(unittest.TestCase):
     def test_the_stage_shows_its_first_stop_to_an_architect_with_no_site(self):
         stage = read("route-stage.js")
-        self.assertIn('export const sitePick = () => state.mode === "architect" && !state.run && (!progress().site || !!guide.pickingSite);', stage)
+        # 7 Dec 2026: the architect's stage stays until the rules have run, site chosen or not (one guided flow on the
+        # drawing, architect.js); before, it gave way to the schedules once a site was in use
+        self.assertIn('export const sitePick = () => state.mode === "architect" && !state.run && !guide.everyInput;', stage)
         self.assertIn("|| sitePick();", stage)
-        self.assertIn('if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; }', stage)
+        self.assertIn('if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; renderArchitect(); return; }', stage)
         self.assertIn("Use this site: open its schedules", stage)
         # the manager's words stand as they were
         self.assertIn("Continue to the option", stage)

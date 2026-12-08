@@ -36,6 +36,7 @@ import { schedulesShown, showInputs } from "./modes.js";
 import { applyCohousing, cohousingBlock, placeShared, wireCohousing } from "./cohousing.js";
 import { moneyViewFor, roleProfile, roleSkips } from "./roles.js";
 import { pickHtml, placePick, wirePick } from "./site-map.js";
+import { renderArchitect } from "./architect.js";
 
 /* A parcel's shape in a manager's words, without the classifier's figures. */
 const shapeWords = shape => shape.class === "rectangle" ? "a rectangle"
@@ -229,7 +230,10 @@ export const stageShown = () => (state.mode === "manager" && (!state.run || guid
    site/sites if none have been chosen so far"; before, the demo case stood in). The stage shows its first stop only:
    the address, the parcel to check, what the open data could not tell, and the lots that adjoin. It stays until they
    continue (`guide.pickingSite`), then the schedules and the quiet memo take over as before. */
-export const sitePick = () => state.mode === "architect" && !state.run && (!progress().site || !!guide.pickingSite);
+/* Since 7 Dec 2026 the architect's whole way to a read is one guided flow on the drawing (architect.js; Kai: "too many
+   steps right now with two step 1s", "build the questions into the main flow"): the stage is theirs until the rules
+   have run, whether or not a site is chosen. `guide.everyInput` is the way out to the Site and Option schedules. */
+export const sitePick = () => state.mode === "architect" && !state.run && !guide.everyInput;
 
 export function ruleTitle(id) {
   const r = state.rules.find(x => x.id === id);
@@ -421,7 +425,7 @@ export function renderStage() {
   if (!stageShown()) return;
   const memo = $("#memo");
   if (!memo) return;
-  if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; }      // the architect's stage is its first stop
+  if (state.mode === "architect") { guide.pickingSite = true; guide.step = 1; renderArchitect(); return; }      // the architect's stage is the drawing and its sheet (architect.js)
   const keep = $("#stage-map", memo);
   const keepPick = $("#stage-pick", memo);
   const keepCd1 = $("#stage-cd1-slot", memo);
@@ -783,7 +787,7 @@ function siteOffer(k) {
   return `<p class="help type-offer">From ${h(s.source || "the City's data")}: <b>${h(word)}</b>, as ${h(s.why)}. <button type="button" class="btn btn-small" data-use-answer="${h(k)}" data-value="${h(raw)}">Use it</button></p>`;
 }
 
-function askTable(stop) {
+export function askTable(stop) {
   const keys = Object.keys(ANSWERS).filter(k => ANSWERS[k].stop === stop && askedHere(k));
   if (!keys.length) return "";
   const whyOf = a => {
@@ -1623,14 +1627,7 @@ function cardRun() {
 function wireStage(el) {
   const on = (sel, fn) => { const b = $(sel, el); if (b) b.addEventListener("click", fn); };
   if (guide.step === 2) wireBriefEditor(el, stageOptionNow(), renderStage);
-  $$("[data-use-type]", el).forEach(b => b.addEventListener("click", () => { takeAnswer("building_type", b.dataset.useType); renderGuide(); }));
-  // a suggested site answer taken: the answer, and what came with it (a lane's distance to its centre line)
-  $$("[data-use-answer]", el).forEach(b => b.addEventListener("click", () => {
-    const k = b.dataset.useAnswer, s = ((state.site || {}).suggested || {})[k] || {};
-    for (const [p, v] of Object.entries(s.also || {})) setPath(state.site, p, v);
-    takeAnswer(k, b.dataset.value);
-    renderGuide();
-  }));
+  wireAsk(el);
   on("#stage-back", backToMemo);
   on("#stage-resume", () => resumeDraft(stageDraft || readDraft()).catch(e => toast(e.message, true)));
   on("#stage-discard", () => { discardDraft(); renderStage(); });
@@ -1670,6 +1667,23 @@ function wireStage(el) {
   const sid = $("#stage-save-id", el);
   if (sid) sid.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#stage-save-go").click(); } if (e.key === "Escape") { guide.saveOpen = false; renderGuide(); } });
   on("#guide-next-1", () => goStop(2));
+  // 02
+  on("#guide-back-1", () => goStop(1));
+  wireStageRest(el, on);
+}
+
+/* The questions of a schedule (askTable), wired wherever it is drawn: the stage's card, and the architect's sheet and
+   Inputs column (architect.js, 7 Dec 2026). Every answer is taken by takeAnswer and the guide drawn again. */
+export function wireAsk(el) {
+  const on = (sel, fn) => { const b = $(sel, el); if (b) b.addEventListener("click", fn); };
+  $$("[data-use-type]", el).forEach(b => b.addEventListener("click", () => { takeAnswer("building_type", b.dataset.useType); renderGuide(); }));
+  // a suggested site answer taken: the answer, and what came with it (a lane's distance to its centre line)
+  $$("[data-use-answer]", el).forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.useAnswer, s = ((state.site || {}).suggested || {})[k] || {};
+    for (const [p, v] of Object.entries(s.also || {})) setPath(state.site, p, v);
+    takeAnswer(k, b.dataset.value);
+    renderGuide();
+  }));
   // the questions: a radio group answers on a click and moves with the arrow keys; a select or a text box on change
   $$("[data-answer]", el).forEach(c => {
     if (c.tagName === "BUTTON") {
@@ -1706,8 +1720,9 @@ function wireStage(el) {
   });
   const sw = $("#staff-words", el);
   if (sw) sw.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#staff-record").click(); } if (e.key === "Escape") $("#staff-cancel").click(); });
-  // 02
-  on("#guide-back-1", () => goStop(1));
+}
+
+function wireStageRest(el, on) {
   $$(".guide-program", el).forEach(c => c.addEventListener("change", () => {
     guide.programs = $$(".guide-program:checked", el).map(x => x.value);
     if (state.option && (state.optionId || guide.suggestionUsed)) { state.option.target_programs = guide.programs.slice(); onOptionChange("target_programs"); renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange); }
@@ -1947,7 +1962,7 @@ function confirmSwitch(kind, id, words) {
   return false;
 }
 
-async function useSavedSite(id) {
+export async function useSavedSite(id) {
   if (!id) return;
   if ((state.siteDirty || state.optionDirty) && state.site && (state.siteDirty || !onlyCarriedEdits())
     && !confirmSwitch("site", id, "Switching the site drops the changes to the site and the option on screen that are not saved.")) return;

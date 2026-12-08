@@ -43,6 +43,7 @@ export function briefName(name, site = null) {
 }
 import { refitFigures, renderFigures, wireFigures } from "../figures/cards.js";
 import { foot, renderStage, stageShown } from "../route-stage.js";
+import { syncArchitectRail } from "../architect.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
@@ -56,10 +57,12 @@ whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
 
 export function renderQuiet() {
   if (state.run) return;  // a run is on screen: leave it
+  if (state.mode !== "architect") syncArchitectRail();   // leaving the architect's layout puts its column and the compare picker back
   if (state.mode === "manager") { renderStage(); return; }   // the manager's pane answers each stop as it is taken
   if (stageShown()) { renderStage(); return; }               // an architect with no site chosen is asked for one (route-stage.js `sitePick`)
   // the reader and the operator work on a memo someone made: with none open, the page offers the ones there are
   if (state.mode === "reader" || state.mode === "operator") { renderNoMemo(); return; }
+  syncArchitectRail();   // the architect who chose Every input has the way back to the guided steps over the schedules
   const site = state.site || {}, opt = state.option || {};
   const n = state.rules.length;
   // the architect with a site in use: the limits first, before any program (5 Dec 2026, wish list piece 3); read from
@@ -153,9 +156,14 @@ export function renderMemo(run) {
   // ran six lines in a 160 px cell); the engine's version leaves the reading path for the fingerprint card
   const fullName = String(opt.name || opt.id || "");
   const shortOpt = briefName(fullName, site);
+  // the architect's title is the site in a few words, its whole address in a cell of its own (7 Dec 2026, Kai: "site
+  // address at the top should be a few words, not a long one. u can put the full long address in a separate area")
+  const whole = String(site.address || site.id || "");
+  const few = state.mode === "architect" ? whole.split(",")[0].trim() || whole : whole;
   parts.push(`<div class="card memo-head">
-    <h1>${h(site.address || site.id)}</h1>
+    <h1>${h(few)}</h1>
     <div class="memo-meta">
+      ${few !== whole ? `<div class="addr-cell"><b>Address</b><span>${h(whole)}</span></div>` : ""}
       <div class="opt-cell${fullName.length > 90 ? " long" : ""}"><b>Option</b><span>${h(shortOpt)}${shortOpt !== fullName ? `<span class="opt-full">${h(fullName)}</span>` : ""}</span></div>
       <div><b>Proponent</b><span>${opt.proponent ? h(opt.proponent) : "<i>not named</i>"}${opt.proponent_type ? ` <span class="cont">· ${h(optWord("option", "proponent_type", opt.proponent_type))}</span>` : ""}</span></div>
       <div><b>Rules as of</b><span>${h(dateWords(L.run.as_of))}<span class="cont next-asof" id="memo-next-asof">${nextAsOfWords(run)}</span></span></div>
@@ -255,6 +263,7 @@ export function renderMemo(run) {
   setPrintFooter(run);
   syncStaleBand();
   syncIssueButton();
+  syncArchitectRail();   // the architect's answers, on the left as Inputs, stand at this memo's option (architect.js)
 }
 
 /* The memo's sheet index, in its title block, as a drawing set lists its sheets (24 Nov 2026: 11,000 to 19,000 px of

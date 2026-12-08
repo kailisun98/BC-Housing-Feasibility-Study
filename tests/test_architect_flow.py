@@ -1,0 +1,201 @@
+"""The architect's one guided flow, from an address to a read (7 Dec 2026). Kai: "there are too many steps right now
+with two step 1s", "build the questions into the main flow", "just ask for stories and floor to floor heights, you can
+derive the total building height", "floor area, use the max allowed", "hide all of the money/operations/funders stops
+for the architect flow", and at the read: the answers on the left as inputs, a short site name, no comparison until
+there is a second option.
+
+The engine works every figure out (limits.design, suggest.read_design, suggest.suggest with a size factor); the page
+only asks and shows. The first class reads the engine; the rest pin the page's hooks by their source, as the other UI
+tests do."""
+
+import json
+import unittest
+from datetime import date
+from pathlib import Path
+
+from ffm import limits, suggest
+from ffm.ui import server
+
+ROOT = Path(__file__).resolve().parent.parent
+UI = ROOT / "ffm" / "ui"
+read = lambda name: (UI / name).read_text(encoding="utf-8")
+ON = date(2026, 12, 7)
+
+
+def site():
+    return json.loads((ROOT / "sites" / "998-e-19th-ave.json").read_text(encoding="utf-8"))
+
+
+def design(d=None):
+    return suggest.read_design(site(), ON, d)["design"]
+
+
+class TheBuildingFollowsFromStoreysAndFloorToFloor(unittest.TestCase):
+    def test_the_height_is_storeys_times_floor_to_floor(self):
+        D = design({"storeys": 3, "floor_to_floor_m": 3.0})
+        self.assertEqual(D["storeys"], 3)
+        self.assertEqual(D["floor_to_floor_m"], 3.0)
+        self.assertAlmostEqual(D["height_m"], 9.0)
+        self.assertEqual(D["over"], [])
+
+    def test_the_floor_area_is_the_most_allowed_unless_less_is_asked(self):
+        D = design({"storeys": 3})
+        self.assertFalse(D["gfa_yours"])
+        self.assertEqual(D["gfa_m2"], D["gfa_most_m2"])
+        self.assertLessEqual(D["gfa_m2"], D["limit"]["floor_area_m2"])
+        self.assertTrue(D["governs"])
+        less = design({"storeys": 3, "gfa_m2": 500})
+        self.assertTrue(less["gfa_yours"])
+        self.assertEqual(less["gfa_m2"], 500)
+        self.assertEqual(less["gfa_most_m2"], D["gfa_most_m2"])
+        self.assertLess(less["fsr"], D["fsr"])
+
+    def test_storeys_over_the_outright_height_are_said_not_refused(self):
+        D = design({"storeys": 9, "floor_to_floor_m": 3.3})
+        self.assertAlmostEqual(D["height_m"], 29.7)
+        self.assertTrue(any("over the outright height" in w for w in D["over"]))
+
+    def test_a_floor_to_floor_that_is_no_storey_of_homes_is_not_used(self):
+        lo, hi = limits.F2F_RANGE_M
+        D = design({"storeys": 3, "floor_to_floor_m": hi + 3})
+        self.assertTrue(lo <= D["floor_to_floor_m"] <= hi)
+
+    def test_a_yard_asked_at_the_site_step_moves_the_plate(self):
+        base = design({"storeys": 3})
+        D = design({"storeys": 3, "setbacks_m": {"front": 8}})
+        self.assertEqual(D["setbacks_m"]["front"], 8.0)
+        front = next(y for y in D["yards"] if y["key"] == "front")
+        self.assertTrue(front["yours"])
+        self.assertLess(D["plate"]["depth_m"], base["plate"]["depth_m"])
+        # the other yards stay the engine's own
+        self.assertFalse(any(y["yours"] for y in D["yards"] if y["key"] != "front"))
+
+    def test_nothing_asked_still_gives_a_building_to_draw(self):
+        D = design(None)
+        for key in ("tenure", "storeys", "height_m", "gfa_m2", "plate", "yards", "limit", "massing", "option", "words"):
+            self.assertIn(key, D)
+        self.assertEqual(D["option"]["storeys"], D["storeys"])
+
+    def test_the_endpoint_is_the_engine(self):
+        got = server.do_read_design({"site": site(), "as_of": "2026-12-07", "design": {"storeys": 3, "floor_to_floor_m": 3.0}})
+        self.assertEqual(got["design"]["height_m"], design({"storeys": 3, "floor_to_floor_m": 3.0})["height_m"])
+        with self.assertRaises(server.ApiError):
+            server.do_read_design({"site": site(), "design": "three storeys"})
+        self.assertIn('if path == "/api/read-design":', (UI / "server.py").read_text(encoding="utf-8"))
+
+
+class TheHomesFollowFromTheMixAndTheSizes(unittest.TestCase):
+    def test_the_size_factor_is_kept_in_its_range(self):
+        self.assertIsNone(suggest.design_allowance_of({}))
+        self.assertEqual(suggest.design_allowance_of({"design_allowance": 1.2}), 1.2)
+        lo, hi = suggest.DESIGN_ALLOWANCE_RANGE
+        with self.assertRaises(ValueError):
+            suggest.design_allowance_of({"design_allowance": hi + 1})
+
+    def test_the_suggestion_sizes_the_homes_by_the_factor_and_needs_no_program(self):
+        small = suggest.suggest(site(), [], ON, "outright", fixed={"storeys": 3, "gfa_m2": 2000, "design_allowance": 1.0})
+        large = suggest.suggest(site(), [], ON, "outright", fixed={"storeys": 3, "gfa_m2": 2000, "design_allowance": 1.3})
+        self.assertEqual(small["mix"]["allowance"], 1.0)
+        self.assertEqual(large["mix"]["allowance"], 1.3)
+        # the minimum areas stay the rule's own; the factor is the person's, and travels to the option
+        self.assertEqual(small["mix"]["unit_areas_m2"], large["mix"]["unit_areas_m2"])
+        # under the key the plans read, so the homes are drawn at the size they were counted at
+        self.assertEqual(large["option"]["unit_area_allowance"], 1.3)
+        self.assertNotIn("unit_area_allowance", suggest.suggest(site(), [], ON, "outright", fixed={"storeys": 3})["option"])
+        self.assertGreater(sum(small["option"]["units"].values()), 0)
+        self.assertLessEqual(sum(large["option"]["units"].values()), sum(small["option"]["units"].values()))
+        self.assertEqual(small["option"]["target_programs"], [])
+        self.assertIn("value", small["building_type_suggested"])
+
+
+class OneFlowOnTheDrawing(unittest.TestCase):
+    def setUp(self):
+        self.a = read("architect.js")
+
+    def test_the_stage_is_the_architects_until_the_rules_have_run(self):
+        stage = read("route-stage.js")
+        self.assertIn('export const sitePick = () => state.mode === "architect" && !state.run && !guide.everyInput;', stage)
+        self.assertIn('import { renderArchitect } from "./architect.js";', stage)
+        self.assertIn("export function renderArchitect()", self.a)
+
+    def test_three_steps_and_no_second_step_one(self):
+        # the lookup turns into the parcel check in place: one step, two headings
+        self.assertIn("Where is the site?", self.a)
+        self.assertIn("Is this the parcel?", self.a)
+        self.assertIn("Zoning and yards", self.a)
+        self.assertIn("The building and its homes", self.a)
+        self.assertNotIn('"04"', self.a)
+
+    def test_the_building_asks_storeys_and_floor_to_floor_only(self):
+        for hook in ('id="arch-storeys"', 'id="arch-f2f"', 'id="arch-less"', 'id="arch-gfa"', "data-yard", "data-tenure", 'id="arch-tested"'):
+            self.assertIn(hook, self.a)
+        # the height is the engine's, never typed
+        self.assertNotIn('id="arch-height"', self.a)
+        self.assertIn('"/api/read-design"', read("core/engine.js") + read("core/api.js") + self.a)
+
+    def test_no_rule_is_worked_out_in_the_page(self):
+        # what governs, the most floor area and the height come back from the engine
+        self.assertIn("D.gfa_most_m2", self.a)
+        self.assertIn("D.height_m", self.a)
+        self.assertNotIn("storeys * f2f", self.a.replace(" ", "").replace("*", " * "))
+
+    def test_the_money_and_the_funders_are_not_asked(self):
+        write = self.a.split("function writeOption(")[1].split("\n}\n")[0]
+        self.assertIn("target_programs: []", write.replace("o.target_programs = []", "target_programs: []"))
+        self.assertIn("public_funding", write)
+        for word in ("land_cost_cad", "equity_cad", "operating_subsidy", "sourcesEditor"):
+            self.assertNotIn(word, self.a)
+
+    def test_the_run_goes_through_the_sheet(self):
+        runs = read("runs.js")
+        self.assertIn("if (sitePick() && !(opts && opts.sheet === true)) return architectRun();", runs)
+        self.assertIn("runRules({ sheet: true })", self.a)
+
+    def test_the_module_is_reached_and_its_endpoint_published(self):
+        self.assertIn("ffm_read_design", read("core/engine.js"))
+        self.assertIn("read-design", read("core/api.js"))
+
+
+class TheRead(unittest.TestCase):
+    def test_the_answers_stand_on_the_left_and_save_a_new_option(self):
+        a = read("architect.js")
+        self.assertIn("export function syncArchitectRail()", a)
+        self.assertIn('id="arch-save-new"', a)
+        self.assertIn("Every input", a)
+        memo = read("memo/memo.js")
+        self.assertIn("syncArchitectRail();   // the architect's answers, on the left as Inputs", memo)
+        css = read("app.css")
+        self.assertIn('html[data-mode="architect"][data-arch-rail="guided"] :is(#rail-tabs, #step-site, #step-option)', css)
+        self.assertIn('html:not([data-mode="architect"]) #arch-rail { display: none; }', css)
+
+    def test_the_title_is_the_short_address_and_the_whole_one_has_its_cell(self):
+        memo = read("memo/memo.js")
+        self.assertIn('class="addr-cell"', memo)
+        self.assertIn(".memo-meta > .addr-cell", read("app.css"))
+
+    def test_no_comparison_until_a_second_option(self):
+        a = read("architect.js")
+        sync = a.split("function syncCompare()")[1].split("\n}\n")[0]
+        self.assertIn('tool.hidden = state.mode === "architect" && names.size < 2 && !state.compareRun;', sync)
+
+    def test_one_home_is_not_homes(self):
+        self.assertIn('n === 1 ? "home" : "homes"', read("architect.js"))
+
+
+class MotionAndTouch(unittest.TestCase):
+    def test_the_sheet_keeps_still_under_reduced_motion_and_fits_a_thumb(self):
+        css = read("app.css")
+        arch = css[css.index(".arch-"):]
+        self.assertIn("prefers-reduced-motion: reduce", arch)
+        self.assertIn("pointer: coarse", arch)
+        self.assertIn("max-width: 760px", arch)
+
+    def test_the_role_prompt_is_left_alone(self):
+        # roles.js and the .role-* rules belong to the opening prompt; this flow adds none
+        css = read("app.css")
+        arch = css[css.index("/* The architect"):] if "/* The architect" in css else ""
+        self.assertNotIn(".role-", arch)
+
+
+if __name__ == "__main__":
+    unittest.main()

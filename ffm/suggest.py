@@ -88,7 +88,22 @@ def check_mix(mix: Any) -> dict[str, float] | None:
 FIXED_KEYS = ("storeys", "height_m", "gfa_m2")
 
 
-DESCRIBES = ("housing_type", "building_type", "podium_storeys", "tower_plate_m2", "beds", "construction_type")
+DESCRIBES = ("housing_type", "building_type", "podium_storeys", "tower_plate_m2", "beds", "construction_type", "design_allowance")
+
+# the home sizes a person may ask for, as a factor over the BC Housing minimum net areas (7 Dec 2026, the architect's
+# flow: "define unit mixes and sizes"): from the minimums themselves to half as large again
+DESIGN_ALLOWANCE_RANGE = (1.0, 1.5)
+
+
+def design_allowance_of(fixed: Any) -> float | None:
+    """The size factor a person set (`fixed.design_allowance`), or None: not given. Raises ValueError outside the range."""
+    v = fixed.get("design_allowance") if isinstance(fixed, dict) else None
+    if v is None or v == "":
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or not DESIGN_ALLOWANCE_RANGE[0] <= v <= DESIGN_ALLOWANCE_RANGE[1]:
+        raise ValueError(f"The home size factor must be a number from {DESIGN_ALLOWANCE_RANGE[0]:g} to {DESIGN_ALLOWANCE_RANGE[1]:g} "
+                         f"times the BC Housing minimum areas (got {v!r}).")
+    return round(float(v), 2)
 
 
 # When the suggester proposes ground-oriented homes or a tower (declared placeholders, 25 Nov 2026): at most this many
@@ -760,6 +775,11 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                                         "a planned widening moves it, so enter the site's own figure (context.lane_to_centre_line_m) where the City gives one"})
     eff, _ = ASSUMPTIONS["net_efficiency"]
     allowance, _ = ASSUMPTIONS["design_allowance"]
+    own_allowance = design_allowance_of(fixed_given)      # a person's own home sizes, over the placeholder
+    if own_allowance is not None:
+        allowance = own_allowance
+        assumptions = [({**a, "value": allowance, "note": f"yours: units drawn {int(round((allowance - 1) * 100))}% above the BC Housing minimum net areas"}
+                        if a["key"] == "design_allowance" else a) for a in assumptions]
     shares = mine if mine is not None else dict(ASSUMPTIONS["mix_shares"][0])
     shares_words = f"your shares ({_pct(shares)})" if mine is not None else f"the starting shares ({_pct(shares)}, a placeholder)"
     # the kind of housing the manager said at 02 (24 Nov 2026: a supportive building was derived as a family mix with 12
@@ -1216,6 +1236,10 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     for k in ("housing_type", "building_type", "podium_storeys", "tower_plate_m2", "beds"):
         if (fixed_given or {}).get(k) not in (None, ""):
             option[k] = fixed_given[k]
+    # a person's own home sizes travel too, under the key the plans read (layout.blocks `unit_area_allowance`), so the
+    # homes are drawn at the size they were counted at (7 Dec 2026, the architect's flow)
+    if own_allowance is not None:
+        option["unit_area_allowance"] = own_allowance
     # supportive and transitional homes are not the Community Housing Fund's tiers (25 Nov 2026: a supportive building
     # was offered 41 / 69 / 28): every home at the shelter component, or rent geared to income, as the pro-forma prices them
     homes_n = sum(int(v or 0) for v in (option.get("units") or {}).values())
@@ -1277,6 +1301,17 @@ def read_site(site: dict, on: date, rules: list[Rule] | None = None, rules_dir: 
     from . import limits
     return {"as_of": on.isoformat(), "stamp": L["run"]["stamp"], "results": keep, "site": site, "lot": lot,
             "limits": limits.read(site, on, rules, lot, {"as_of": on.isoformat(), "stamp": L["run"]["stamp"]})}
+
+
+def read_design(site: dict, on: date, design: dict | None, rules: list[Rule] | None = None, rules_dir: Path = RULES_DIR) -> dict[str, Any]:
+    """The architect's own storeys, floor to floor and yards read under the lot's limits (limits.design): the height,
+    the most floor area the tenure allows at those storeys, what governs, and the massing to draw. The same plate and
+    the same sheet read_site gives; nothing is written and no verdict is given."""
+    from . import limits
+    rules = rules if rules is not None else load_rules(rules_dir)
+    lot = lot_reading(site, on, rules, fit_plans=False)
+    run = {"as_of": on.isoformat(), "stamp": stamp(rules, on, rules_dir)}
+    return {"as_of": on.isoformat(), "design": limits.design(site, lot, limits.sheet(site, on, rules, lot), run, design)}
 
 
 def ssmuh_homes(site: dict, rules: list[Rule], on: date) -> dict[str, Any]:

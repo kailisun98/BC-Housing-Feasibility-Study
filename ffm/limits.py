@@ -406,6 +406,112 @@ def massing_for(site: dict, option: dict, run: dict, limit_m: float | None) -> d
     return m
 
 
+F2F_RANGE_M = (2.4, 6.0)      # a floor to floor outside this is not a storey of homes; the fill's own stands in
+
+
+def _number(v: Any) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
+
+
+def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None) -> dict[str, Any]:
+    """The architect's own building under the limits (7 Dec 2026, the architect's flow: "just ask for stories and floor
+    to floor heights, you can derive the total building height"; "floor area, use the max allowed"). `d` holds what was
+    asked: {"tenure", "storeys", "floor_to_floor_m", "setbacks_m": {front, rear, side, exterior_side}, "gfa_m2"}, each
+    optional. Derived here and nowhere else: the plate the yards leave (the schedule's, or the architect's own, each
+    marked against its minimum); the height, storeys × floor to floor; the floor area, the most the tenure's limits
+    allow on that plate at those storeys (the storeys × the plate, cut to the floor area the FSR allows); what governs;
+    and where a figure goes past an outright limit, said and never refused: the verdicts come with the run. With no
+    storeys asked, the largest building the limits allow (fill_for) at the floor to floor. `gfa_m2` under the most
+    allowed is the architect's own, smaller, floor area. Returns the figures, the option that holds them and its
+    massing for FIG 01 and FIG 02."""
+    d = d if isinstance(d, dict) else {}
+    lot = lot or {}
+    tenure = d.get("tenure") if d.get("tenure") in dict(TENURES) else "social_housing"
+    rows = {r["figure"]: r for r in sheet_.get("rows") or []}
+    h_cell, fsr_cell, floor_cell = (cell(rows.get(k), tenure) for k in ("Building height", "Floor space ratio", "Floor area"))
+    f2f = _number(d.get("floor_to_floor_m"))
+    f2f = round(f2f, 2) if f2f is not None and F2F_RANGE_M[0] <= f2f <= F2F_RANGE_M[1] else F2F_M
+
+    # the yards: the ones the plate was read with, each replaced by the architect's own where one is given
+    plate = lot.get("plate") or {}
+    base = {k: float(v) for k, v in (plate.get("setbacks_m") or {}).items() if _number(v) is not None}
+    given = d.get("setbacks_m") if isinstance(d.get("setbacks_m"), dict) else {}
+    own = {k: _number(given.get(k)) for k in ("front", "rear", "side", "exterior_side")}
+    own = {k: v for k, v in own.items() if v is not None and v >= 0 and abs(v - base.get(k, -1.0)) > 1e-9}
+    sb = {**base, **own}
+    pw, pd, pm2 = plate.get("width_m"), plate.get("depth_m"), plate.get("area_m2")
+    if own:
+        from .suggest import _plate
+        p = _plate(site, sb)
+        pw, pd, pm2 = (p["w"], p["d"], p["area"]) if p else (None, None, None)
+    placeholders = plate.get("placeholder_yards") or (["front", "rear", "side"] if plate.get("yards_from") == "placeholder" else [])
+    yard_rows = (("front", "Front yard"), ("side", "Side yard"), ("exterior_side", "Exterior side yard (corner)"), ("rear", "Rear yard"))
+    yards = []
+    for k, fig in yard_rows:
+        if k not in sb:
+            continue
+        r = rows.get(fig) or {}
+        mn = (r.get("same") or {}).get("value")
+        yards.append({"key": k, "word": fig, "value": sb[k], "minimum": mn, "yours": k in own,
+                      "short": mn is not None and sb[k] < mn - 1e-9, "placeholder": k in placeholders and k not in own,
+                      "clause": (r.get("cite") or {}).get("clause"), "note": (r.get("same") or {}).get("note")})
+
+    most = fill_for(pm2, h_cell, fsr_cell, floor_cell, f2f)
+    out = {"tenure": tenure, "floor_to_floor_m": f2f, "yards": yards, "setbacks_m": sb,
+           "plate": {"width_m": pw, "depth_m": pd, "area_m2": pm2}, "most": most,
+           "limit": {"height_m": h_cell.get("value"), "storeys": h_cell.get("storeys"), "fsr": fsr_cell.get("value"),
+                     "fsr_text": fsr_cell.get("text"), "floor_area_m2": floor_cell.get("value")},
+           "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None, "fsr": None, "governs": None, "over": [],
+           "height_words": None, "words": most.get("words"), "option": None, "massing": None}
+    if fsr_cell.get("status") == "fail":
+        return {**out, "words": "this tenure is not permitted in the district"}
+    asked = _number(d.get("storeys"))
+    storeys = int(asked) if asked is not None and asked >= 1 and int(asked) == asked else most.get("storeys")
+    cap = floor_cell.get("value")
+    if not storeys or not pm2 or (cap is not None and cap <= 0):
+        return out
+    s_ = f"{storeys} storey{'s' if storeys != 1 else ''}"
+    box = pm2 * storeys
+    if asked is None or int(asked) != storeys:
+        # the largest building the limits allow: the fill's own figures and words
+        gfa, governs, words = most["gfa_m2"], most["governs"], most["words"]
+    elif cap is not None and cap < box - 0.5:
+        gfa, governs = math.floor(cap + 1e-6), "fsr"
+        words = (f"FSR {fsr_cell.get('text')} governs: {_m2(gfa)} over {s_}, {_m2(gfa / storeys)} a storey on a plate of {_m2(pm2)}; "
+                 f"{s_} of the whole plate would be {_m2(box)}")
+    else:
+        gfa, governs = math.floor(box), "storeys"
+        words = (f"the storeys govern: {s_} of the {_m2(pm2)} plate, {_m2(gfa)}"
+                 + (f"; the FSR would allow {_m2(cap)}" if cap is not None else "; no FSR in the rules for this district"))
+    height = round(storeys * f2f, 1)
+    over = []
+    hv, hs = h_cell.get("value"), h_cell.get("storeys")
+    if hv is not None and height > float(hv) + 1e-9:
+        over.append(f"{height:g} m is over the outright height of {float(hv):g} m")
+    if hs and storeys > int(hs):
+        over.append(f"{s_} is over the {int(hs)} the schedule allows")
+    gfa_most = gfa
+    less = _number(d.get("gfa_m2"))
+    yours = less is not None and 0 < less < gfa_most
+    if yours:
+        gfa = math.floor(less)
+        words = f"{_m2(gfa)}, yours, under the {_m2(gfa_most)} the limits allow ({words})"
+    area = float(site.get("site_area_m2") or 0)
+    opt = {"id": f"{site.get('id') or 'site'}-design", "name": "The building asked", "tenure": tenure, "storeys": storeys,
+           "height_m": height, "gfa_m2": gfa, "floor_to_floor_m": f2f}
+    if sb:
+        opt["setbacks_m"] = dict(sb)
+    if fsr_cell.get("non_dwelling_m2"):
+        opt["non_residential_gfa_m2"] = fsr_cell["non_dwelling_m2"]
+    m = massing_for(site, opt, run, hv)
+    if m:
+        for x in m["masses"]:
+            x["label"] = f"{x['storeys']} storeys, {x['gfa_m2']:,.0f} m²"
+    return {**out, "storeys": storeys, "height_m": height, "gfa_m2": gfa, "gfa_most_m2": gfa_most, "gfa_yours": yours,
+            "fsr": round(gfa / area, 2) if area else None, "governs": governs, "over": over,
+            "height_words": f"{height:g} m = {storeys} × {f2f:g} m", "words": words, "option": opt, "massing": m}
+
+
 def cell(row: dict | None, tenure: str) -> dict:
     """A row's cell for a tenure: its own where the figure changes with the tenure, else the row's one cell."""
     if not row:

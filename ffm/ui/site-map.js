@@ -71,12 +71,16 @@ function underHtml() {
 }
 
 /* Called by renderStage after the card is drawn: the map kept from the last drawing, or a new one. */
-export function placePick(root, keep) {
+export function placePick(root, keep, opts = {}) {
   const slot = $("#stage-pick", root);
   if (!slot) return;
   if (keep && keep._map) { slot.replaceWith(keep); setTimeout(() => keep._map.invalidateSize(), 0); return; }
-  mountPick(slot);
+  mountPick(slot, opts);
 }
+
+/* What is under the map drawn again from outside: the architect's sheet keeps that element across its own drawings
+   (architect.js, 7 Dec 2026), so a lookup starting or ending is said on it through here. */
+export function pickRefresh() { refresh(); }
 
 function savedView() {
   if (P.view) return P.view;
@@ -108,7 +112,9 @@ function keepView(v) {
   try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch (e) { /* the view lasts this visit */ }
 }
 
-async function mountPick(box) {
+/* `opts.page`: the map is the page itself (the architect's drawing, as the planner's): the wheel zooms at once, since
+   nothing scrolls past it, and the zoom buttons sit bottom right, clear of the sheet. */
+async function mountPick(box, opts = {}) {
   // a link that names a memo opens it over the stage: Leaflet and its tiles wait until the stage is what stays on
   // screen, as the parcel's map does (mountStageMap)
   if (new URLSearchParams(location.search).has("run") && !state.run && !state.runLinkFailed) return;
@@ -116,17 +122,20 @@ async function mountPick(box) {
   if (!box.isConnected || box._map) return;      // the card was drawn again while Leaflet loaded; the new one mounts
   box.innerHTML = "";
   const L = window.L;
-  const map = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: false, minZoom: 11, maxZoom: 19, zoomSnap: 0.5 });
+  const map = L.map(box, { zoomControl: true, attributionControl: true, scrollWheelZoom: !!opts.page, minZoom: 11, maxZoom: 19, zoomSnap: 0.5 });
   box._map = map;
+  if (opts.page) map.zoomControl.setPosition("bottomright");
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
   box._layer = L.featureGroup().addTo(map);
   const v = savedView();
   map.setView([v.lat, v.lon], v.zoom);
   // the wheel zooms once the map is pressed or tabbed to, so the page still scrolls past it
-  map.on("focus", () => map.scrollWheelZoom.enable());
-  map.on("blur", () => map.scrollWheelZoom.disable());
+  if (!opts.page) {
+    map.on("focus", () => map.scrollWheelZoom.enable());
+    map.on("blur", () => map.scrollWheelZoom.disable());
+  }
   map.on("moveend", () => { clearTimeout(P.timer); P.timer = setTimeout(loadLots, 350); });
-  setTimeout(() => { map.invalidateSize(); loadLots(); }, 50);
+  setTimeout(() => { map.invalidateSize(); loadLots(); if (opts.ready) opts.ready(map); }, 50);
 }
 
 /* The lots round the middle of the view, once it has stopped moving; a later move wins over an earlier answer. */

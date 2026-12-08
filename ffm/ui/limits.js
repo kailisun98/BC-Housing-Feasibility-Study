@@ -41,6 +41,14 @@ function clauseHtml(cite) {
   return `${link}${cite.pages ? ` <span class="gl-kind">${h(cite.pages.replace(/^pages?/, "p."))}</span>` : ""}${cite.verified ? "" : ` <span class="gl-unverified">unverified</span>`}`;
 }
 
+/* The sheet's rows for one tenure, as Figure | Limit | Clause: the architect's sheet and Inputs column (architect.js,
+   7 Dec 2026), where the tenure is chosen beside it and three columns of tenures would not fit. */
+export function limitsRowsHtml(L, t) {
+  if (!L || !(L.rows || []).length) return `<p class="help">${h((L && L.note) || "The rules hold no schedule for this district.")}</p>`;
+  const body = L.rows.map(r => `<tr><th scope="row">${h(r.figure)}</th><td>${cellHtml(cellOf(r, t), r)}</td><td class="gl-clause">${clauseHtml(r.cite)}</td></tr>`).join("");
+  return `<div class="table-scroll"><table class="gl-table lim-table arch-lim"><thead><tr><th scope="col">Figure</th><th scope="col">Limit</th><th scope="col">Clause</th></tr></thead><tbody>${body}</tbody></table></div>${L.note ? `<p class="help">${h(L.note)}</p>` : ""}`;
+}
+
 /* The fill for the tenure in words, with the button that writes it into the option (or says it is there). */
 function fillHtml(L, t) {
   const f = (L.fill || {})[t];

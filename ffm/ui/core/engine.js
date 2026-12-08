@@ -95,6 +95,10 @@ def ffm_suggest(site_json, programs_json, as_of, candidate, mix_json=None, fixed
 def ffm_read_site(site_json, as_of):
     return json.dumps(suggest.read_site(json.loads(site_json), date.fromisoformat(as_of)))
 
+def ffm_read_design(site_json, as_of, design_json=None):
+    design = json.loads(design_json) if design_json else None
+    return json.dumps(suggest.read_design(json.loads(site_json), date.fromisoformat(as_of), design))
+
 def ffm_lookup_assemble(address, lat, lon, display, zoning_json, parcels_json, elements_json, radius_m, query):
     elements = json.loads(elements_json) if elements_json else None
     return json.dumps(lookup.assemble(address, lat, lon, display, json.loads(zoning_json), json.loads(parcels_json), elements, radius_m, query))
@@ -189,7 +193,7 @@ export function loadEngine() {
     }
     pyodide.runPython(ENGINE_SHIM);
     engine = { pyodide, run: pyodide.globals.get("ffm_run"), diff: pyodide.globals.get("ffm_diff"),
-               suggest: pyodide.globals.get("ffm_suggest"), readSite: pyodide.globals.get("ffm_read_site"), lookupAssemble: pyodide.globals.get("ffm_lookup_assemble"),
+               suggest: pyodide.globals.get("ffm_suggest"), readSite: pyodide.globals.get("ffm_read_site"), readDesign: pyodide.globals.get("ffm_read_design"), lookupAssemble: pyodide.globals.get("ffm_lookup_assemble"),
                parcelCenter: pyodide.globals.get("ffm_parcel_center"), cityElements: pyodide.globals.get("ffm_city_elements"),
                parseAddress: pyodide.globals.get("ffm_parse_address"), civicAddress: pyodide.globals.get("ffm_civic_address"),
                lookupAssembleFrom: pyodide.globals.get("ffm_lookup_assemble_from"), nearestWhere: pyodide.globals.get("ffm_nearest_where"),

@@ -2431,6 +2431,47 @@ were not touched. What a later session must know:
   its number in Night Fg 2; `.words dd` and the descriptions wrap pretty; `.rid` 12 px; small text links 44 px under a
   coarse pointer. DESIGN.md (night-fg-3 #808B9A, the form, the situation list, the captures, the build timings) and the
   home surface brief (THESIS, STORY, FIRST VIEWPORT) were brought up to date.
+
+## The architect's one flow, from an address to a read (7 Dec 2026)
+
+Kai: "too many steps right now with two step 1s", "the site/options tab on the left feels redundant, build the questions
+into the main flow", "just ask for stories and floor to floor heights", "floor area, use the max allowed", "hide all of
+the money/operations/funders stops for the architect flow", and at the read: the answers on the left, a short site name,
+no comparison until there is more to compare. Kai's choices (asked): the drawing is the page; the homes by mix shares and
+home sizes; the inputs edited in place after the read; the comparison only once a second option exists; the planner's
+visual language. Supersedes "the architect's limits first" (5 Dec) for the way in: the limits are now step 2's picks.
+- **Engine** (every figure is worked out there, none in the page). `limits.design(site, lot, sheet, run, d)` and
+  `suggest.read_design(site, on, design)`: from {tenure, storeys, floor_to_floor_m, setbacks_m, gfa_m2} the height, the
+  most floor area the tenure allows at those storeys, what governs, the yards (each with its minimum and `yours`), the
+  plate, `over` (said, never refused), an `option` and a `massing` to draw. `F2F_RANGE_M` (2.4 to 6.0). `POST
+  /api/read-design`; `ffm_read_design` in the Pyodide shim and core/api.js's static twin. `suggest(..., fixed=
+  {design_allowance})` (`DESIGN_ALLOWANCE_RANGE` 1.0 to 1.5, `design_allowance_of`) sizes the homes by a person's factor
+  and writes it to the option as `unit_area_allowance`, the key `layout.blocks` already read, so the plans draw the homes
+  at the size they were counted at.
+- **The flow** (`ffm/ui/architect.js`: `renderArchitect`, `architectRun`, `syncArchitectRail`; module state `A`).
+  `sitePick()` (route-stage.js) is now true for an architect until the rules have run, unless `guide.everyInput`;
+  `renderStage` hands the pane to `renderArchitect`. The page is the drawing (`.arch-*` in app.css on the planner's
+  `.pl-*` kit): the map, then the plan (step 2) and the section (step 3), a Map | Plan | Section switch, and one frosted
+  sheet docked left with three steps, done ones folded to a line: 01 the site (the address, a saved site or a pressed lot;
+  the lookup turns into "Is this the parcel?" in place and the map flies to the outlined lot), 02 Zoning and yards (the
+  zoning the run reads, the tenure picks with the floor area each allows, the yards, `askTable(1)`'s questions), 03 The
+  building and its homes (storeys, floor to floor with construction chips, the derived height and floor area, "Use
+  less", the mix, home sizes, "Laid out as"). The building type is the engine's suggestion, applied once per design
+  (`A.autoType`) with a select to change it. "Run the rules" writes the option (`writeOption`: no programs, private and
+  `public_funding: false` for a tenure other than social housing) and runs (`runRules({ sheet: true })`; runs.js sends
+  the top bar's Run to `architectRun` while the sheet is up).
+- **At the read.** The left column is `#arch-rail` (`syncArchitectRail`, called at the end of `renderMemo` and from
+  `renderQuiet`; `html[data-arch-rail]` = sheet | guided | every hides `#rail-tabs`, `#step-site`, `#step-option` unless
+  Every input): the same groups, folded; an edit marks the memo stale, lists what changed, and "Save as option B and run"
+  makes the next lettered option ("B · 3 storeys · 4 homes"). Guided | Every input is the way to the schedules and back.
+  The memo's h1 is the address before its first comma, with an Address cell first in the title block when they differ
+  (architect only). `#tool-compare` is hidden for the architect until the site's runs hold two option names
+  (`syncCompare`). Other roles are as before; roles.js and the `.role-*` rules were not touched.
+- **Checked in the browser** at 1440 and 375 px from an empty start to a read (609 Heatley Ave, 636 Keefer St), the
+  edit and the second option, the developer and planner pages. Reduced motion is in the CSS and `showSite` (no fly);
+  it was not emulated in the browser. `tests/test_architect_flow.py`; `test_site_prompt.py` pins the new `sitePick`.
+- Not done: the money, operations and funders are hidden only by never being asked (answers 2 and 4 still print in the
+  memo, "Not sought" where the tenure is not social housing); the static (Pages) build's flow was not walked by hand.
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

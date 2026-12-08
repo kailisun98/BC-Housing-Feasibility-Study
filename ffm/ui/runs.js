@@ -13,7 +13,8 @@ import {
 import { briefName, dateWords, renderMemo } from "./memo/memo.js";
 import { attachCause, compareSummary, setCompareNote } from "./memo/changes.js";
 import { closeExportPanel } from "./revit.js";
-import { backToMemo, progress, renderGuide, renderRoute, renderStage, stageShown } from "./route-stage.js";
+import { backToMemo, progress, renderGuide, renderRoute, renderStage, sitePick, stageShown } from "./route-stage.js";
+import { architectRun } from "./architect.js";
 import { myName, syncIssueButton } from "./issue.js";
 import { MODES, setMode, setStep, showInputs } from "./modes.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
@@ -43,7 +44,9 @@ export function syncRunButton() {
     b.title = ok ? `Run the rules again as of ${dateWords(asOf)}${state.runStale ? `: ${state.runStale} changed` : changed ? `: ${changed} rule${changed === 1 ? "" : "s"} this memo read ${changed === 1 ? "has" : "have"} another version by then` : moved ? `: no rule this memo read has changed since ${dateWords(state.run.as_of)}` : ""} (Ctrl+Enter)` : "Nothing has changed since this run";
     return;
   }
-  b.hidden = false;
+  // the architect's sheet has its own Run the rules, at the foot of its last step (architect.js, 7 Dec 2026): the bar's
+  // comes with the memo, as the manager's does
+  b.hidden = sitePick();
   b.classList.remove("btn-again");
   b.textContent = state.running ? "Running…" : "Run the rules";
   const ok = !!(p.site && state.option);
@@ -143,9 +146,12 @@ export const nextRev = () => `R${(state.revisionCount || 0) + 1}`;
 const revNo = id => { const m = /^R(\d+)$/.exec(rev(id)); return m ? Number(m[1]) : 1e9; };
 export const byRev = runs => runs.slice().sort((a, b) => revNo(a.run_id) - revNo(b.run_id) || String(a.folder).localeCompare(String(b.folder)));
 
-export async function runRules() {
+export async function runRules(opts = null) {
   const btn = $("#run-btn");
   if (state.running) return;   // a second click while a run is in flight made a second revision of the same inputs
+  // while the architect's sheet is up, a run asked for any other way (Ctrl+Enter) is the sheet's own: the building
+  // asked is written into the option first (architect.js)
+  if (sitePick() && !(opts && opts.sheet === true)) return architectRun();
   const refused = runRefused();
   if (refused) { if (state.mode !== "reader") setStatus(refused, "info"); return; }
   const p = progress();

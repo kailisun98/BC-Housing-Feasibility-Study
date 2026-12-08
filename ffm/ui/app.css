@@ -2504,3 +2504,158 @@ html:not(.settled) .panes { transition: none; }
 .enq-foot { margin-top: 12pt; padding-top: 5pt; border-top: .75pt solid #c9c9c5; font-size: 7.5pt; color: #5f6672; break-inside: avoid; }
 
 .pl-assembly { margin: 10px 0 0; padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--ink); background: color-mix(in srgb, var(--c-envelope) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c-envelope-line) 35%, transparent); border-radius: 4px; }
+
+/* ---- the architect's drawing and its sheet (architect.js, 7 Dec 2026): the planner's page for one site. The drawing is
+   the page (the map of lots, or the plan or section of the building asked, on paper); the planner's sheet, mirrored to
+   the left edge, holds the three steps, and after the read the same groups are the left column's Inputs. Everything a
+   .pl-* rule already says (the bar, the caption, the sheet's frost, the greyed last reading) is used as it is. */
+.arch { --arch-sheet-w: min(432px, calc(100vw - 24px)); --arch-clear: calc(var(--arch-sheet-w) + 24px); caret-color: var(--blue); accent-color: var(--blue); }
+.arch .arch-map.stage-map { position: absolute; inset: 0; height: auto; margin: 0; border: 0; border-radius: 0; }
+.arch-map path.arch-site-lot { stroke: var(--c-envelope-line); stroke-width: 2.6; fill: var(--c-envelope); fill-opacity: .22; animation: arch-lot-in .5s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-lot-in { from { fill-opacity: 0; stroke-opacity: 0; } }
+.arch[data-step="2"] .arch-map path.stage-pick-lot, .arch[data-step="3"] .arch-map path.stage-pick-lot { pointer-events: none; stroke-opacity: .45; }
+/* the paper comes over the map, and goes, as one fade: the map stays under it */
+.planner.arch .arch-paper { display: block; overflow: auto; padding: 72px 28px 56px calc(var(--arch-clear) + 16px); opacity: 0; visibility: hidden; transition: opacity .28s cubic-bezier(.16, 1, .3, 1), visibility 0s .28s; }
+.planner.arch[data-mode="axo"] .arch-paper { opacity: 1; visibility: visible; transition-delay: 0s; }
+.planner.arch[data-mode="axo"] .arch-map { visibility: visible; }
+.planner.arch:not(.sheet-open) .arch-paper { padding-left: 28px; }
+.arch-fig { min-height: 100%; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; background: transparent; transition: opacity .12s ease-out; }
+.arch-fig.busy { opacity: .45; }
+.arch-fig svg { display: block; width: 100%; max-height: calc(100vh - var(--bars-h) - 150px); }
+.arch-fig .note { margin: 0; font-size: 12px; color: var(--c-drawnote); }
+.arch-paper-note { margin: 30vh 0 0; text-align: center; font-size: 13px; color: var(--c-drawmuted); }
+.arch .arch-chrome { left: var(--arch-clear); }
+.arch:not(.sheet-open) .arch-chrome { left: 12px; }
+.arch .arch-bar { display: flex; flex-wrap: wrap; }
+.arch .arch-bar .segbtn:disabled { color: color-mix(in srgb, var(--c-drawmuted) 55%, var(--c-paper)); cursor: default; }
+.arch .arch-caption { left: var(--arch-clear); max-width: calc(100vw - var(--arch-clear) - 76px); }
+.arch:not(.sheet-open) .arch-caption { left: 12px; max-width: min(760px, calc(100vw - 88px)); }
+.pl-key i.k-limit { width: 14px; height: 0; border: 0; border-top: 2px dashed var(--c-env); }
+
+.arch .arch-sheet { left: 12px; right: auto; width: var(--arch-sheet-w); }
+.arch .arch-sheet.fresh { animation-name: arch-sheet-in; }
+@keyframes arch-sheet-in { from { transform: translateX(-18px); opacity: 0; } }
+.arch-sheet .pl-sheet-head h1 { margin: 0; font: 600 15px/1.3 var(--sans); overflow-wrap: anywhere; }
+.arch-sheet .pl-sheet-body { padding: 0 0 12px; }
+.arch-sheet ::selection, .arch-rail ::selection { background: color-mix(in srgb, var(--c-envelope) 30%, transparent); }
+.arch-steps { list-style: none; margin: 0; padding: 0; }
+.arch-step { border-bottom: 1px solid var(--line); }
+.arch-step h2 { margin: 0; font: inherit; }
+.arch-step-h { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .12s ease-out; }
+.arch-step-h:disabled { cursor: default; color: var(--muted); }
+.arch-step-h:hover:not(:disabled):not([aria-expanded="true"]) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.arch-step-h:focus-visible, .arch-group > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.arch-step-h[aria-expanded="true"] { cursor: default; }
+.arch-n { grid-row: 1 / span 2; font: 500 12px/20px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.arch-n .route-check { margin-top: 2px; }
+.arch-step.open .arch-n { color: var(--ink); }
+.arch-t { font-size: 14px; font-weight: 600; line-height: 20px; }
+.arch-s { grid-column: 2; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.arch-step.open .arch-s, .arch-step-h:disabled .arch-t { font-weight: 500; }
+.arch-step.open .arch-s { display: none; }
+.arch-step-body, .arch-group-body { display: grid; gap: 12px; padding: 2px 14px 14px; min-width: 0; }
+.arch-step-body > *, .arch-group-body > * { min-width: 0; margin-top: 0; margin-bottom: 0; }
+.arch-step-body.fresh { animation: arch-open .28s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-open { from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 45% 0); } to { clip-path: inset(0 0 0 0); } }
+.arch-found { display: grid; gap: 10px; }
+.arch-found.fresh { animation: arch-rise .32s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-rise { from { opacity: 0; transform: translateY(8px); } }
+.arch-facts.found-site { margin: 0; font-size: 13px; }
+.arch-step-body .help, .arch-group-body .help { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.arch-step-body .addr-label { margin: 0; }
+.arch-step-body .addr-row input { font-size: 14px; }
+.arch-step-body .addr-alt { flex-direction: column; align-items: flex-start; }
+.arch-step-body .addr-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.arch-step-body .pick-under { margin-top: 0; }
+.arch-step-body .field-err { margin: 0; }
+.arch-then { margin: 12px 14px 0; }
+
+.arch-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.arch-label, .arch-field > label, .arch-field > legend { padding: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.arch-sheet select, .arch-sheet input[type="number"], .arch-rail select, .arch-rail input[type="number"] { width: 100%; min-width: 0; min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.arch-sheet select:focus-visible, .arch-sheet input:focus-visible, .arch-rail select:focus-visible, .arch-rail input:focus-visible, .arch-pick:focus-visible, .arch-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.arch-sheet input[aria-invalid="true"], .arch-rail input[aria-invalid="true"] { border-color: var(--s-uncertain); }
+.arch-choice { display: grid; gap: 6px; }
+.arch-pick { display: grid; gap: 1px; padding: 8px 10px; text-align: left; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; transition: border-color .12s ease-out, box-shadow .12s ease-out; }
+.arch-pick b { font-size: 13px; font-weight: 600; }
+.arch-pick span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.arch-pick:hover { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.arch-pick[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.arch-yard-grid, .arch-mix { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.arch-yard { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--ink); }
+.arch-note { font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.arch-note.warn-text { color: var(--s-uncertain-text); }
+.arch-yards, .arch-derived, .arch-live { transition: opacity .12s ease-out; }
+.arch-yards.busy, .arch-derived.busy, .arch-live.busy { opacity: .45; }
+.arch-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.arch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.arch-chip { min-height: 28px; padding: 4px 11px; font: 500 12px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; transition: background-color .12s ease-out, color .12s ease-out, border-color .12s ease-out; }
+.arch-chip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.arch-chip:hover:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.arch-chip[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.arch-chip[aria-pressed="true"] span { color: inherit; }
+.arch-derived { margin: 0; border-top: 1px solid var(--line); }
+.arch-derived > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.arch-derived dt { padding-top: 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.arch-derived dd { margin: 0; font-variant-numeric: tabular-nums; }
+.arch-derived .cont { color: var(--muted); }
+.arch-why { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.arch-less { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 12.5px; }
+.arch-less input[type="number"] { width: 110px; }
+.arch-homes { font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.arch-step-body .pl-sub, .arch-group-body .pl-sub { margin: 6px 0 0; }
+.arch-step-body .pl-warn { margin: 0; }
+.arch-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.arch-foot > :only-child, .arch-foot > .btn-primary { margin-left: auto; }
+/* the questions, one under another: the sheet is a column, not a table's width */
+.arch-qs .ask-table, .arch-qs .ask-table tbody, .arch-qs .ask-table tr, .arch-qs .ask-table th, .arch-qs .ask-table td { display: block; width: auto; }
+.arch-qs .ask-table thead { display: none; }
+.arch-qs .ask-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.arch-qs .ask-table tbody th, .arch-qs .ask-table td { border: 0; padding: 2px 0; }
+.arch-qs .ask-table .ask-who { width: auto; font-size: 11.5px; }
+.arch-qs .ask-lead { margin: 4px 0 0; font-size: 12px; }
+.arch-limits { margin-top: 0; }
+.arch-limits .lim-table { font-size: 12px; }
+
+/* after the read: the same groups in the left column, the schedules put away until Every input asks for them */
+html:not([data-mode="architect"]) #arch-rail { display: none; }
+html[data-mode="architect"][data-arch-rail="guided"] :is(#rail-tabs, #step-site, #step-option),
+html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, #step-option) { display: none; }
+.arch-rail { display: grid; gap: 10px; margin-bottom: 10px; caret-color: var(--blue); accent-color: var(--blue); }
+.arch-rail-view { justify-self: start; }
+.arch-inputs { background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); }
+.arch-inputs > h2 { margin: 0; padding: 10px 14px; font: 600 15px/1.3 var(--sans); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.arch-inputs > .pl-warn { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.arch-group { border-bottom: 1px solid var(--line); }
+.arch-group > summary { display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 0 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.arch-group > summary::-webkit-details-marker { display: none; }
+.arch-group > summary::after { content: ""; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .16s cubic-bezier(.16, 1, .3, 1); }
+.arch-group[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.arch-group > summary .arch-s { grid-column: 1; }
+.arch-group[open] > summary .arch-s { display: none; }
+.arch-rail-foot { position: sticky; bottom: 0; display: grid; gap: 10px; padding: 12px 14px; background: var(--panel); border-radius: 0 0 var(--r-panel, 6px) var(--r-panel, 6px); }
+.arch-changed { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.arch-changed b { color: var(--ink); font-weight: 600; }
+.arch-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.memo-meta > .addr-cell { flex-basis: 220px; }
+
+@media (max-width: 760px) {
+  .arch .arch-sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 62vh; }
+  .arch .arch-sheet.fresh { animation-name: pl-sheet-up; }
+  .arch .arch-chrome, .arch:not(.sheet-open) .arch-chrome { left: 8px; right: 8px; }
+  .arch.sheet-open .arch-caption { display: none; }
+  .arch:not(.sheet-open) .arch-caption { left: 8px; right: 72px; max-width: none; }
+  .planner.arch .arch-paper, .planner.arch:not(.sheet-open) .arch-paper { padding: 64px 8px 16px; }
+  .planner.arch.sheet-open .arch-paper { padding-bottom: 64vh; }
+  .arch-fig { justify-content: flex-start; }
+  .arch-fig svg { max-height: none; }
+}
+@media (pointer: coarse) {
+  .arch-sheet select, .arch-sheet input[type="number"], .arch-rail select, .arch-rail input[type="number"], .arch-chip { min-height: 44px; }
+  .arch-step-h, .arch-group > summary { padding-top: 13px; padding-bottom: 13px; }
+  .arch-sheet .linkish, .arch-rail .linkish { display: inline-block; padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arch .arch-sheet.fresh, .arch-step-body.fresh, .arch-found.fresh, .arch-map path.arch-site-lot { animation: none; }
+  .planner.arch .arch-paper, .arch-group > summary::after, .arch-fig, .arch-yards, .arch-derived, .arch-live { transition: none; }
+}

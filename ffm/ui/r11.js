@@ -3,19 +3,40 @@
    as Lotwise, Kai's R1-1 tool, offers them (8 Dec 2026: "implement the same options and functionality").
 
    Nothing here works a figure out. The engine's ffm/r11.py is Lotwise's rules ported; /api/read-design answers with
-   `design.r11` {ev, form, option, stats, choices, rules} for whatever was asked, and this draws the choices it offers
-   and the result it gives. What is asked is kept by architect.js (`A.d.r11`) and sent back as `design.r11`. */
+   `design.r11` {ev, form, option, stats, choices, rules, catalogue} for whatever was asked, and this draws the choices
+   it offers and the result it gives. What is asked is kept by architect.js (`A.d.r11`) and sent back as `design.r11`.
+
+   The CMHC catalogue (ffm/cmhc_catalogue.py, Lotwise's cmhc.js): `design.r11.catalogue` lists CMHC's British Columbia
+   designs as tested on the lot, fitting ones first; asked {scheme: "cmhc", catalogue: key}, the design read is that
+   catalogue design, drawn through the same buildings, plans and checks as a by-law form. */
 
 import { h, fmtNum, marked } from "./core/util.js";
 
 const TYPE_WORD = { b3: "three-bedroom", b2: "two-bedroom", b1: "one-bedroom", b0: "studio" };
+const CAT = "cmhc";
 const one = s => String(s || "").split(":")[0];
 const m2 = x => `${fmtNum(Math.round(Number(x) || 0))} m²`;
 const sq = s => String(s ?? "").replace(/m2/g, "m²").replace(/(\d) x (\d)/g, "$1 × $2");
 const cl = c => String(c || "").split(" (")[0].replace(/, site.*$/, "");
+const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const dims = b => `${fmtNum(Number(b.width_m).toFixed(1))} × ${fmtNum(Number(b.depth_m).toFixed(1))} m`;
+const isCat = R => ((R || {}).option || {}).source === CAT;
 
 export const isR11 = D => !!(D && D.r11);
+
+/* The catalogue's source and the pages of the designs drawn, with CMHC's own caveat. */
+function catalogueCredit(R) {
+  const O = (R || {}).option || {}, src = ((R || {}).catalogue || {}).source || {};
+  const links = (O.links || []).map(l => `<a href="${h(l.url)}" target="_blank" rel="noopener">${h(l.name)}</a>`).join(", ");
+  return `${h(src.name || "CMHC Housing Design Catalogue")}${src.accessed ? `, read ${h(src.accessed)}` : ""}${links ? `: ${links}` : ""}. The designs are illustrative and not for permit; CMHC's own drawings govern.`;
+}
+
+/* The sentence after the form's name in the memo's read: whose design it is, and whose rules check it. */
+export function r11Lead(R) {
+  return isCat(R)
+    ? "The design and its homes are CMHC's, from its Housing Design Catalogue; the checks are the R1-1 schedule's multiplex rules (s.3.1), read on the lot's equivalent rectangle."
+    : "The form, the homes in it and these checks follow the R1-1 schedule's multiplex rules (s.3.1), read on the lot's equivalent rectangle.";
+}
 
 /* The homes by type, in words: "2 two-bedroom, 4 one-bedroom". */
 export function r11MixWords(mix) {
@@ -49,13 +70,32 @@ export function r11ChecksHtml(R, all = true) {
 /* The buildings as configured: each one's size, storeys and what is laid into it, floor by floor. */
 export function r11BuildingsHtml(R) {
   const O = (R || {}).option || {};
-  return (O.blocks || []).map(b => {
+  const blocks = (O.blocks || []).map(b => {
     const floors = (b.floors || []).map(f => `<li><span class="cont">${h(f.name)}</span> ${h(f.units.join(" · "))}${f.core ? " · stair core" : ""}</li>`).join("");
-    const homes = (b.unit_list || []).map(u => u.kind ? `${u.key} ${String(u.name).toLowerCase()}` : `${u.key} ${u.beds ? `${u.beds}-bed` : "studio"} ${m2(u.area_est_m2)}`).join(", ");
-    return `<div><dt>${h(b.name)}</dt><dd><b>${h(dims(b))}</b> <span class="cont">${h(b.storeys)} storeys, ${h(fmtNum(b.height_m))} m${b.trimmed_from_m ? ` · depth cut from ${h(fmtNum(Number(b.trimmed_from_m).toFixed(1)))} m to keep FSR 1.00` : ""}</span>
+    const homes = (b.unit_list || []).map(u => u.kind ? `${u.key} ${String(u.name).toLowerCase()}` : `${u.key} ${u.beds ? `${u.beds}-bed` : "studio"}${u.den ? " + den" : ""} ${m2(u.area_est_m2)}`).join(", ");
+    return `<div><dt>${h(b.name)}</dt><dd><b>${h(dims(b))}</b> <span class="cont">${h(b.storeys)} ${Number(b.storeys) === 1 ? "storey" : "storeys"}, ${h(fmtNum(b.height_m))} m${b.trimmed_from_m ? ` · depth cut from ${h(fmtNum(Number(b.trimmed_from_m).toFixed(1)))} m to keep FSR 1.00` : ""}</span>
         <span class="arch-why">${h(String((b.design || {}).layout || "").replace(/ x /g, " × "))}</span>
-        <ul class="r11-floors">${floors}</ul><span class="arch-why">${h(homes)}</span></dd></div>`;
+        <ul class="r11-floors">${floors}</ul><span class="arch-why">${h(homes)}${isCat(R) ? " (each a share of the footprint)" : ""}</span></dd></div>`;
   }).join("");
+  return blocks + (isCat(R) ? `<div><dt>Source</dt><dd><span class="arch-why">${catalogueCredit(R)}</span></dd></div>` : "");
+}
+
+/* The catalogue tested on the lot: the designs that fit, each with a pill that draws it, then the ones that do not,
+   each with the rules it fails. */
+function catalogueList(R) {
+  const cat = R.catalogue || {}, all = cat.options || [];
+  const fit = all.filter(o => o.ok), not = all.filter(o => !o.ok);
+  const meta = o => [`${o.units} ${o.units === 1 ? "home" : "homes"}`, r11MixWords(o.homes), sq(o.size), `FSR ${Number(o.fsr).toFixed(2)}`].filter(Boolean).join(" · ");
+  const rows = fit.map(o => {
+    const on = o.key === cat.picked, word = on ? "Drawn" : "Draw it";
+    return `<li><span class="r11-cat-what"><b>${h(o.name)}</b> <span class="cont">${h(o.how || "")}</span><span class="r11-cat-meta">${h(meta(o))}</span></span>
+      <button type="button" class="arch-chip" data-r11-cat="${h(o.key)}" aria-pressed="${on}" aria-label="${h(`${word}: ${o.name}`)}">${word}</button></li>`;
+  }).join("");
+  const why = not.map(o => `<li><b>${h(o.name)}</b> <span class="cont">${h(meta(o))}</span>
+      <ul class="r11-checks">${(o.failing || []).map(c => `<li>${marked("fail", "Not met")} <span><b>${h(cap(c.name))}:</b> ${h(sq(c.detail))}${c.clause ? ` <span class="cont" title="${h(c.clause)}">s.${h(cl(c.clause))}</span>` : ""}</span></li>`).join("")}</ul></li>`).join("");
+  return `<p class="arch-note">${h(cat.words || "")}${fit.length ? " Each is CMHC's design as drawn, placed in the permitted envelope; draw one to read it as the building." : ""}</p>
+    ${rows ? `<ul class="r11-cat" aria-label="Catalogue designs that fit this lot">${rows}</ul>` : ""}
+    ${why ? `<details class="r11-notes r11-cat-not"${fit.length ? "" : " open"}><summary>${not.length} that do not fit, and why</summary><ul>${why}</ul></details>` : ""}`;
 }
 
 /* The third step's body on an R1-1 lot. `ask` is what the architect has chosen so far ({} = the tool's own start). */
@@ -68,11 +108,16 @@ export function r11Body(D, ask, busy, err) {
       <p class="help">A duplex or a single detached house falls under section 3.2 of the schedule, which this step does not lay out. <button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button></p>`;
   }
   const scheme = F.scheme || ask.scheme || "single";
-  const chips = C.schemes.map(s => `<button type="button" class="arch-chip" id="r11-scheme-${h(s.key)}" data-r11-scheme="${h(s.key)}" aria-pressed="${scheme === s.key}" title="${h(s.desc || "")}">${h(one(s.name))}</button>`).join("");
-  const now = C.schemes.find(s => s.key === scheme) || {};
+  // the by-law forms, then CMHC's catalogue designs tested on the lot (Lotwise's "CMHC catalogue" source)
+  const cat = R.catalogue ? { key: CAT, name: "CMHC catalogue", n: R.catalogue.fit,
+    desc: "CMHC's British Columbia designs as drawn, tested on this lot: alone, the rowhouse in a longer row, the catalogue's courtyard pair, a design with an accessory unit behind it, and two side by side." } : null;
+  const chips = C.schemes.map(s => `<button type="button" class="arch-chip" id="r11-scheme-${h(s.key)}" data-r11-scheme="${h(s.key)}" aria-pressed="${scheme === s.key}" title="${h(s.desc || "")}">${h(one(s.name))}</button>`).join("")
+    + (cat ? `<button type="button" class="arch-chip" id="r11-scheme-${CAT}" data-r11-scheme="${CAT}" aria-pressed="${scheme === CAT}" title="${h(cat.desc)}">${h(cat.name)} <span>${h(cat.n)} fit</span></button>` : "");
+  const now = scheme === CAT && cat ? cat : C.schemes.find(s => s.key === scheme) || {};
   const form = `<div class="arch-field"><span class="arch-label" id="r11-form-l">Form</span>
       <div class="arch-chips" role="group" aria-labelledby="r11-form-l">${chips}</div>
       <span class="arch-note">${h(now.desc || "")}</span></div>`;
+  if (scheme === CAT && cat) return `${form}${catalogueList(R)}${D.storeys ? drawnHtml(D, R, busy, err, lane) : `${lane}${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}`}`;
   const court = scheme === "courtyard" ? `<div class="arch-pair">
       ${select("r11-courtyard", "Courtyard (m)", (C.courtyards_m || []).map(v => [v, `${fmtNum(v)} m`]), (F.params || {}).courtyard_m ?? ask.courtyard_m)}
       ${select("r11-rear", "Rear building depth (m)", (C.rear_depths_m || []).map(v => [v, `${fmtNum(v)} m`]), (F.params || {}).rear_depth_m ?? ask.rear_depth_m)}
@@ -99,22 +144,28 @@ export function r11Body(D, ask, busy, err) {
     ? `<div class="arch-mix">${step("b3", "Three-bed", lim.max3)}${step("b2", "Two-bed", lim.max2)}${step("b0", "Studio", lim.max0)}</div>
        <p class="arch-note">The rest are one-bedrooms. <button type="button" class="linkish" id="r11-mix-auto">Back to the mix by floor area</button></p>`
     : `<p class="arch-note">By floor area${mins[3] ? `: a three-bedroom from ${h(mins[3])} m², a two-bedroom from ${h(mins[2])}, a one-bedroom from ${h(mins[1])}` : ""}. <button type="button" class="linkish" id="r11-mix-hand" data-b3="${h(mix.b3 || 0)}" data-b2="${h(mix.b2 || 0)}" data-b0="${h(mix.b0 || 0)}">Set the mix by hand</button></p>`;
+  return `${form}${court}${picks}${drawnHtml(D, R, busy, err, lane, mixCtl)}`;
+}
+
+/* The building as read: its homes, the buildings with what is laid into each, the floor area and the lot, the
+   checks, the notes. A by-law form's mix control sits under the homes; a catalogue design's homes are CMHC's. */
+function drawnHtml(D, R, busy, err, lane, mixCtl = "") {
+  const O = R.option || {}, F = R.form || {}, ev = R.ev || {}, mix = O.mix || {};
   const n = Number(O.units) || 0;
   const notes = (O.notes || []).concat(F.notes || []);
-  return `${form}${court}${picks}
-    <h3 class="pl-sub" id="r11-homes-h">The homes and the buildings</h3>
+  return `<h3 class="pl-sub" id="r11-homes-h">The homes and the buildings</h3>
     <div class="arch-live${busy ? " busy" : ""}" aria-live="polite">
       <p class="arch-homes"><b>${n} ${n === 1 ? "home" : "homes"}</b>${r11MixWords(mix) ? `: ${h(r11MixWords(mix))}` : ""}.</p>
     </div>
     ${mixCtl}
     <dl class="arch-derived r11-derived${busy ? " busy" : ""}">
       ${r11BuildingsHtml(R)}
-      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(Number(D.fsr).toFixed(2))} · every storey full</span>` : ""}</dd></div>
+      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(Number(D.fsr).toFixed(2))} · ${isCat(R) ? "the catalogue's gross building area" : "every storey full"}</span>` : ""}</dd></div>
       <div><dt>Lot</dt><dd>${h(fmtNum(Number(ev.frontage).toFixed(1)))} × ${h(fmtNum(Number(ev.site_depth).toFixed(1)))} m, ${h(m2(ev.area))} <span class="cont">· ${h(String((ev.band || {}).clause || "").split(" ")[0] ? `the ${(ev.band || {}).max_units}-home site band, s.${String((ev.band || {}).clause).split(" ")[0]}` : "")}</span></dd></div>
     </dl>
     ${r11ChecksHtml(R, false)}
     ${lane}
-    ${notes.length ? `<details class="r11-notes"><summary>${notes.length} note${notes.length === 1 ? "" : "s"} on this form</summary><ul>${notes.map(t => `<li>${h(String(t).replace(/m2/g, "m²"))}</li>`).join("")}</ul></details>` : ""}
+    ${notes.length ? `<details class="r11-notes"><summary>${notes.length} note${notes.length === 1 ? "" : "s"} on this ${isCat(R) ? "design" : "form"}</summary><ul>${notes.map(t => `<li>${h(String(t).replace(/m2/g, "m²"))}</li>`).join("")}</ul></details>` : ""}
     ${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}`;
 }
 
@@ -125,6 +176,8 @@ export function wireR11(el, ask, set) {
   // a change of form, tenure's cap, ground use or access changes which counts fit: the count and the mix start over
   const fresh = a => { delete a.units; delete a.mix; };
   $$("[data-r11-scheme]").forEach(b => b.addEventListener("click", () => set(a => { a.scheme = b.dataset.r11Scheme; fresh(a); })));
+  // a catalogue design that fits: drawn as the building (the engine falls back to the first that fits)
+  $$("[data-r11-cat]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.scheme = CAT; a.catalogue = b.dataset.r11Cat; }); }));
   const pick = (id, key, num, restart) => { const s = $(id); if (s) s.addEventListener("change", () => set(a => { a[key] = num ? numOr(s.value) : s.value; if (restart) fresh(a); })); };
   pick("#r11-courtyard", "courtyard_m", true, true);
   pick("#r11-rear", "rear_depth_m", true, true);

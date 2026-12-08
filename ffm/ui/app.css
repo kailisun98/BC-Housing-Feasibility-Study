@@ -2751,6 +2751,16 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 #ar-r11 .r11-derived { max-width: 760px; }
 @media (pointer: coarse) { .r11-notes summary { min-height: 44px; display: flex; align-items: center; } }
 @media (max-width: 520px) { .r11-checks li { grid-template-columns: 1fr; gap: 2px; } }
+/* CMHC's catalogue on an R1-1 lot (r11.js catalogueList): a row per design that fits with its pill at the end, divided
+   by a rule, not boxed; the designs that do not fit fold under the list with the rules they fail. */
+.r11-cat { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.r11-cat > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; }
+.r11-cat .cont, .r11-cat-meta { color: var(--muted); }
+.r11-cat-meta { display: block; font-variant-numeric: tabular-nums; }
+.r11-cat-not > ul { padding-left: 0; list-style: none; }
+.r11-cat-not > ul > li { color: var(--ink); }
+.r11-cat-not .r11-checks { margin: 4px 0 0; }
+@media (max-width: 520px) { .r11-cat > li { grid-template-columns: 1fr; } .r11-cat > li .arch-chip { justify-self: start; } }
 
 /* the block editor on a form of several buildings: the plates, the storeys and the step-backs are the form's */
 .ed-multi .ed-levels, .ed-multi .ed-step, .ed-multi .ed-plate-handle, .ed-multi [data-group="options"] { display: none; }

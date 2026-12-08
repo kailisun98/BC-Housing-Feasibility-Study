@@ -522,6 +522,7 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
 
 R11_DISTRICT = "R1-1"
 R11_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix")
+R11_CATALOGUE = "cmhc"      # d.r11.scheme for a CMHC catalogue design (d.r11.catalogue names it)
 R11_HOMES = (("b0", "studio"), ("b1", "one_bed"), ("b2", "two_bed"), ("b3", "three_bed_plus"))
 
 
@@ -546,7 +547,8 @@ def r11_cells(b: dict) -> list[list[dict]]:
             row.append({"block": "core", "stairs": "single", "a0": round(float(core["a0"]), 4), "a1": round(float(core["a1"]), 4), "b0": 0.0, "b1": 1.0})
         n = len(ks)
         if n:
-            cols = n if fl.get("split") != "grid" else max(1, min(n, int(fl.get("cols") or 1)))
+            # across the width, one behind another (a CMHC catalogue floor split "deep"), or a grid of `cols`
+            cols = 1 if fl.get("split") == "deep" else n if fl.get("split") != "grid" else max(1, min(n, int(fl.get("cols") or 1)))
             rows = -(-n // cols)
             if core and cols == 2 and float(core["a0"]) > 0.01:
                 edges = [(0.0, float(core["a0"])), (float(core["a1"]), 1.0)]
@@ -578,11 +580,12 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     functionality" as Lotwise, his R1-1 tool; ffm/r11.py is its port). `d["r11"]` holds what was asked: {scheme,
     courtyard_m, rear_depth_m, units, ground, access, mix}, each optional. The by-law form, the buildings, the homes
     in them and every check come from r11.read on the lot as fronted; this turns that into the figures, the option and
-    the massing `design` gives, so the page and the run read an R1-1 multiplex as they read any building. None where
-    the district read is not R1-1."""
+    the massing `design` gives, so the page and the run read an R1-1 multiplex as they read any building. `r11.catalogue`
+    is CMHC's catalogue tested on the lot (cmhc_catalogue.read); asked {scheme: "cmhc", catalogue: key}, the design is
+    that catalogue design, drawn through the same buildings. None where the district read is not R1-1."""
     if (sheet_ or {}).get("district") != R11_DISTRICT:
         return None
-    from . import r11
+    from . import cmhc_catalogue, r11
     from .checks import lane_behind_of, lot_as_fronted
     d = d if isinstance(d, dict) else {}
     ask = d.get("r11") if isinstance(d.get("r11"), dict) else {}
@@ -590,9 +593,20 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     tenure = base["tenure"]
     W, D = lot_as_fronted(site)
     area = _number(site.get("site_area_m2"))
-    opts = {k: ask[k] for k in R11_ASKS if ask.get(k) not in (None, "")}
+    # scheme "cmhc": a design from CMHC's catalogue (cmhc_catalogue, Lotwise's cmhc.js) in place of a by-law form;
+    # `catalogue` names it, else the first that fits. The by-law forms are still read, for the choices offered.
+    cat_asked = ask.get("scheme") == R11_CATALOGUE
+    opts = {k: ask[k] for k in R11_ASKS if ask.get(k) not in (None, "") and not (cat_asked and k == "scheme")}
     opts["tenure"] = r11_tenure(tenure)
     R = r11.read(W, D, area, opts)
+    if (R.get("ev") or {}).get("status") == "ok":
+        cat = cmhc_catalogue.read(R["ev"], ask.get("catalogue") if isinstance(ask.get("catalogue"), str) else None, opts["tenure"], pick=cat_asked)
+        R["catalogue"] = cat["catalogue"]
+        if cat_asked:
+            R["form"] = cat["form"] or {"scheme": R11_CATALOGUE, "name": "CMHC catalogue", "status": "not_feasible", "reason": cat["catalogue"]["words"],
+                                        "buildings": [], "gaps": [], "notes": [], "params": {}}
+            R["option"] = cat["option"]
+            R["stats"] = r11.stats(R["ev"], R["form"], cat["option"]) if cat["option"] else None
     notes = []
     if lane_behind_of(site) is not True:
         notes.append("A multiplex needs vehicle access from the rear, a lane (s.2.2.7(b)); " + ("the site records none behind the lot." if lane_behind_of(site) is False else "whether a lane runs behind this lot is not recorded."))
@@ -604,30 +618,47 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         words = (R.get("reason") or form.get("reason") or O.get("reason") or "the lot is below what the schedule asks for a multiplex")
         return {**out, "reason": "r11", "words": words}
     front_y, side_y = float(ev["env"]["y"]), float(ev["env"]["x"])
-    court = form.get("scheme") == "courtyard"
+    catalogue = O.get("source") == "cmhc"
+    # a catalogue design stands in the by-law form it is shaped like (its courtyard pair takes the courtyard's rear yard)
+    form_kind = form.get("dims_like") if catalogue else form.get("scheme")
+    court = form_kind == "courtyard"
     rear_y = float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"]) if court else float(r11.RULES["rear_yard_m"]["value"])
     first = blocks[0]
-    storeys = max(int(b["storeys"]) for b in blocks)
+
+    def floors_of(b: dict) -> int:
+        # the floors drawn: a catalogue design of 2.5 storeys has its third floor in the roof
+        return len(b.get("floors") or []) or int(b["storeys"])
+    storeys = max(floors_of(b) for b in blocks)
     height = max(float(b["height_m"]) for b in blocks)
-    gfa = math.floor(sum(float(b["gfa_m2"]) for b in blocks) + 1e-6)
-    f2f = round(float(first["height_m"]) / int(first["storeys"]), 2)
+    # the catalogue's own gross building area for a catalogue design, else every storey of every building full
+    gfa = math.floor((float(O["gfa_m2"]) if catalogue and O.get("gfa_m2") else sum(float(b["gfa_m2"]) for b in blocks)) + 1e-6)
+    # the floor-to-floor of the tallest building (the first, in a by-law form; two catalogue designs side by side differ)
+    tall = max(blocks, key=lambda b: float(b["height_m"]))
+    f2f = round(float(tall["height_m"]) / floors_of(tall), 2)
     mix = O.get("mix") or {}
     units = {word: int(mix.get(k) or 0) for k, word in R11_HOMES}
     buildings = [{"key": b["key"], "name": b["name"], "dx": round(float(b["x"]) - side_y, 3), "dy": round(float(b["y"]) - front_y, 3),
-                  "w": round(float(b["w"]), 3), "d": round(float(b["d"]), 3), "storeys": int(b["storeys"]), "height_m": float(b["height_m"]),
-                  "units": {word: sum(1 for u in b.get("unit_list") or [] if not u.get("kind") and int(u.get("beds") or 0) == n) for n, word in enumerate(w for _, w in R11_HOMES)},
+                  "w": round(float(b["w"]), 3), "d": round(float(b["d"]), 3), "storeys": floors_of(b), "height_m": float(b["height_m"]),
+                  "units": {word: sum(1 for u in b.get("unit_list") or [] if not u.get("kind") and min(3, int(u.get("beds") or 0)) == n) for n, word in enumerate(w for _, w in R11_HOMES)},
                   "cells": r11_cells(b), "unit_min_m2": {word: r11.TYPE_MIN_M2[n] for n, word in enumerate(w for _, w in R11_HOMES)},
                   **({"at": "rear"} if b["key"] == "rear" else {})} for b in blocks]
-    kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
-    kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])
-    if court:
-        kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))
-    if mix.get("custom"):
-        kept["mix"] = {k: int(mix.get(k) or 0) for k in ("b3", "b2", "b0")}
+    if catalogue:
+        kept = {"scheme": R11_CATALOGUE, "catalogue": O.get("key"), "tenure": opts["tenure"]}
+    else:
+        kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
+        kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])
+        if court:
+            kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))
+        if mix.get("custom"):
+            kept["mix"] = {k: int(mix.get(k) or 0) for k in ("b3", "b2", "b0")}
+    ms: dict = {"form": form_kind, "buildings": buildings}
+    if catalogue:
+        # the floor area of all the buildings is the catalogue's, not their boxes' (drawn to the roof peak, every floor full)
+        ms.update(catalogue=O.get("key"), gfa_m2=gfa)
     opt = {"id": f"{site.get('id') or 'site'}-design", "name": O.get("name") or "The building asked", "tenure": tenure, "storeys": storeys,
            "height_m": height, "gfa_m2": gfa, "floor_to_floor_m": f2f, "units": units,
            "setbacks_m": {"front": front_y, "side": side_y, "rear": rear_y},
-           "massing": {"form": form.get("scheme"), "buildings": buildings}, "r11": kept}
+           "massing": ms, "r11": kept}
     # a shop or a child day care on the ground floor is floor area that is not dwelling: one cell of the first building
     cell_kind = next((u.get("kind") for u in first.get("unit_list") or [] if u.get("kind")), None)
     if cell_kind in ("shop", "daycare"):

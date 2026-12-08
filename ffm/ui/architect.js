@@ -813,7 +813,7 @@ function adopt(o) {
   A.d = { storeys: Number(o.storeys) || null, f2f: Number(o.floor_to_floor_m) || null, sb, gfa: Number(o.gfa_m2) || null, ctype: o.construction_type || null, btype: o.building_type || null, r11: {} };
   // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
   if (o.r11 && typeof o.r11 === "object") {
-    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
+    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
     A.d.storeys = null; A.d.f2f = null; A.d.sb = {}; A.d.gfa = null; A.d.btype = null;
   }
   A.less = false;

@@ -824,19 +824,21 @@ def stats(ev: dict, form: dict | None, option: dict | None) -> dict:
         clause=_first(R["front_yard_m"]["clause"]) + ", " + _first(R["side_yard_m"]["clause"]) + ", " + _first(R["rear_yard_m"]["clause"]))
     shown = o["blocks"] if o else blds
     fp = sum(b["footprint_m2"] for b in shown)
-    gfa = sum(b.get("gfa_m2") or 0 for b in o["blocks"]) if o else sum(b["footprint_m2"] * b["storeys"] for b in blds)
+    # a CMHC catalogue design (cmhc_catalogue.laid_out) states its own gross building area, as Lotwise's summary reads it
+    cat = bool(o and o.get("source") == "cmhc" and o.get("gfa_m2"))
+    gfa = o["gfa_m2"] if cat else sum(b.get("gfa_m2") or 0 for b in o["blocks"]) if o else sum(b["footprint_m2"] * b["storeys"] for b in blds)
     row("Option", _cap1(o["name"] if o else (form["name"] if form else "Permitted envelope")))
     hm, rh = R["max_height_m"], FR["rear_building_height_m"]
     for b in shown:
         lim_h, lim_s, cl = (rh["value"], rh["storeys"], rh["clause"]) if b["key"] == "rear" else (hm["value"], hm["storeys"], hm["clause"])
-        row(b["name"], _fmt(b["width_m"], 2) + " x " + _fmt(b["depth_m"], 2) + " m, " + _fmt(b["footprint_m2"], 1) + " m2, " + _num(b["height_m"]) + " m / " + _num(b["storeys"]) + " storeys",
+        row(b["name"], _fmt(b["width_m"], 2) + " x " + _fmt(b["depth_m"], 2) + " m, " + _fmt(b["footprint_m2"], 1) + " m2, " + _num(b["height_m"]) + " m / " + _num(b["storeys"]) + (" storey" if b["storeys"] == 1 else " storeys"),
             limit=_num(lim_h) + " m / " + _num(lim_s) + " storeys", ok=b["height_m"] <= lim_h + 1e-9 and b["storeys"] <= lim_s, clause=_first(cl))
     for g in (form.get("gaps") or []) if form and form.get("status") == "ok" else []:
         mn = g.get("min_m")
         row(_cap1(g["name"].lower()), _fmt(g["value_m"], 2) + " m" + (" (min " + _num(mn) + " m)" if mn else ""),
             limit=(_num(mn) + " m" if mn else None), ok=(g["value_m"] >= mn - 1e-6 if mn else None), clause=g["clause"])
     row("Site coverage", _fmt(fp, 1) + " m2 = " + str(_round(100 * fp / ev["area"])) + "% of the site")
-    row("Gross floor area", str(_round(gfa)) + " m2 (every storey full)")
+    row("Gross floor area", str(_round(gfa)) + " m2 (" + ("the catalogue's gross building area" if cat else "every storey full") + ")")
     fsr, cap = gfa / ev["area"], FR["fsr_max"]["value"]
     row("FSR", _fmt(fsr, 2) + " (cap " + _fmt(cap, 2) + (", within" if fsr <= cap + 1e-3 else ", OVER the cap") + "); the by-law's exclusions are not modelled",
         limit=_fmt(cap, 2), ok=fsr <= cap + 1e-3, clause=FR["fsr_max"]["clause"])

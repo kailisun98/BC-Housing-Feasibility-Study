@@ -2564,7 +2564,36 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     building with the floor, and draws the picked one from that building's own layout; a plate behind the front one
     says "toward the street", not "street side". It reads `editor.result` as before, so it holds with the editor on
     either building. `tests/test_r11_plans.py`.
-  - Not ported: Lotwise's room plans, the CMHC catalogue fits, its site plan (car share, outdoor space), the access
+  - **The CMHC catalogue** (same day, Kai: "also port over the CMHC catalogue work from the R1-1 tool"). `ffm/cmhc_catalogue.py`
+    is Lotwise's `web/cmhc.js` without its drawing: `DESIGNS` (CMHC's seven British Columbia designs: two accessory
+    dwelling units, Duplex, Fourplex 01 and 02, Rowhouse, Courtyard Sixplex, with homes, storeys, footprint, width, depth,
+    roof-peak and mid-slope heights, gross building area, the unit list and each floor's split across / deep / grid),
+    cited in `SOURCE` (the catalogue's BC listing, read 28 Sep 2026 by Lotwise and copied from it, not re-read) and
+    `DERIVED` (what is Lotwise's, not CMHC's: the rowhouse's repeat unit as half the pair, the floor splits, homes' areas as
+    shares of the footprint, blocks to the roof peak). `fits(ev)` tests each principal design alone (the rowhouse also
+    at every longer row the envelope takes), the sixplex, each principal that sits in the envelope with an accessory unit
+    as the rear building of a courtyard (a turned ADU where only that fits), and side-by-side pairs (listed only when they
+    fit), against the envelope width and depth, storeys and roof-peak height (8.5 m / 2 for a rear building), the
+    courtyard depth string, the site's unit band and FSR 1.0 on the catalogue's gross building area; fitting first, most
+    homes, then most floor area. Lotwise checks no 2.2.8 family minimum and no 17.4 m width cap here, and neither does
+    the port. `form` places an option as Lotwise does (centred between the side yards; front on the front yard line, rear
+    0.9 m off the lane; a pair 2.4 m apart, centred); `laid_out` makes it an option `r11.stats` and `limits.r11_design`
+    read (`source` "cmhc", `gfa_m2` the catalogue's). The rule figures are r11.py's.
+    - `limits.r11_design` attaches `r11.catalogue` {source, derived, site, fit, count, picked, words, options [{key, name,
+      how, ok, units, homes, size, fsr, links, reason, failing}]} to every R1-1 read. Asked `d.r11` {scheme: "cmhc",
+      catalogue: key}, the design is that design (else the first that fits): `option.r11` {scheme, catalogue, tenure},
+      `option.massing.form` the by-law form it is shaped like (so a sixplex or a design + ADU takes the courtyard's 0.9 m
+      rear yard in `checks.yard_minimums`), `massing.buildings` with each building's floors drawn (a 2.5-storey design has
+      3, the third in the roof) and `massing.gfa_m2` the catalogue's area, which `massing.build` takes as the total over
+      its boxes. `limits.r11_cells` reads a floor split "deep" as homes one behind another. The f2f is the tallest
+      building's.
+    - Page: step 3's Form chips gain "CMHC catalogue · N fit" (`r11Body`, `catalogueList`, `drawnHtml` in r11.js): the
+      designs that fit as rows with a "Draw it" / "Drawn" pill (`data-r11-cat`), the rest folded with the rules each fails,
+      then the drawn design's buildings, CMHC's pages linked, its checks. The memo's R1-1 read words a catalogue design as
+      CMHC's (`r11Lead`). Lotwise's catalogue list, unit table and drawn massing are what is shown; its stack diagram,
+      unit colours and room plans are not. `tests/test_cmhc_catalogue.py`: Lotwise's selftest figures on its 15.24 x 38.10
+      lot, and three lots worked by hand from cmhc.js (10.06 x 36.6, 15.24 x 33.53, 20.12 x 38.10).
+  - Not ported: Lotwise's room plans, its site plan (car share, outdoor space), the access
     drawing, its own 3D and PDF. The exits listed under the plans read one building (the first, or the one the editor
     has in hand), and the code site plan's height rows are read against the district's one outright height (a rear
     building's own 8.5 m is the form's, not a rule in the ledger); the form is read on the lot's equivalent rectangle; the tenure comes from step 2

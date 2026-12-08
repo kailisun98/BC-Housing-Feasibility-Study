@@ -602,6 +602,10 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             blds.append({"key": b["key"], "name": b["name"], "footprint": [[round(x, 2), round(y, 2)] for x, y in ring_b], "width_m": round(b["w"], 2), "depth_m": round(b["d"], 2),
                          "base_z": 0.0, "storeys": b["storeys"], "height_m": round(b["height_m"], 2), "plate_area_m2": round(b["w"] * b["d"], 1), "gfa_m2": round(b["w"] * b["d"] * b["storeys"], 1)})
         total = sum(b["w"] * b["d"] * b["storeys"] for b in given_blds)
+        # a CMHC catalogue design states its gross building area (`massing.gfa_m2`); its boxes run to the roof peak
+        stated = (option.get("massing") or {}).get("gfa_m2")
+        if isinstance(stated, (int, float)) and not isinstance(stated, bool) and stated > 0:
+            total = float(stated)
         one = blds[0]
         masses[-1].update({"footprint": one["footprint"], "plate_width_m": one["width_m"], "plate_depth_m": one["depth_m"], "plate_area_m2": one["plate_area_m2"],
                            "storeys": one["storeys"], "height_m": one["height_m"], "floor_to_floor_m": round(one["height_m"] / one["storeys"], 2),

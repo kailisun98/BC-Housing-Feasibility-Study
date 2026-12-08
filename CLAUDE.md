@@ -2343,6 +2343,34 @@ them out of sight), Kai answered: "by standard show regular unit mix. and have t
 - Not done: the static web build's path for several lots was not walked; lots are read four at a time, so twelve take
   three rounds of lookups; lots on a district line are named by the district at their centre, as before.
 
+## The site's spacing and its words, one pass (7 Dec 2026)
+
+Kai: "review the current website and fix all the weird spacing and gaps" (/impeccable, the layout playbook), then
+"/humanizer act as a copywriter and rewrite the text to fit better". First Read's site only (`ffm/ui/site.css` and
+the site's pages); the tool and BCHFT were not touched.
+
+- Spacing, each fix commented in `site.css` with the date. A phone's bar puts the four links on one row, each an even
+  part of the pill (at 375 px "Cases" wrapped alone). The home hero's three readings and the pause share one row
+  under 480 px. The answer sheet's mark hangs in the margin and its words run as one line of text (as a flex row the
+  plain and italic words split into two columns). The home page's 04: the site plan with the homeowner's capture
+  under it (caption beside it where there is room), the plans sheet the full height beside the two, so both columns
+  end level (the site plan stood over a hole about 630 px tall; the sheet now shows nearly its whole page). A
+  situation page: the crumb no longer clears the bar on a phone, where the bar is static (90 px stood empty);
+  "Play again" rises 12/320 of the drawing's width into its bottom margin (it stood about 60 px under the house); a
+  `.fit` capture in "What you get back" sets its column's width (`fit-content(60%)`), so no hole opens before the
+  words; the pager's links stand on one foot line. who.html's closing link lost its extra left margin.
+- Checked at 1440 and 375: the 04 columns 956 px each; on all six situation pages "Play again" overlaps no part of
+  its drawing and the pager's links share one bottom; nav and hero controls one row each at 375 with no overflow.
+  The layout detector still flags only cramped-padding on sections with 72 to 128 px of padding and the body's
+  overflow guard, both false.
+- Words: a light pass, since the copy was mostly plain already. Fragments in the drawing captions made into
+  sentences (home, who), the "nothing hidden" slogan heading now "What you leave with.", "there to be argued with,
+  not built from" now "for the architect to question and redraw", a repeated CD-1 (819) sentence cut from
+  who-supportive-housing's flow caption, and a few long sentences split (how, who-block, who-two-lots,
+  who-church-lot). No figure, date or name changed. The doors' words on home were left alone: they come from
+  `roles.js` and the tool says them too; the pinned phrases (`test_walkthrough_fixes`, `test_planner_toa`) stand.
+- 804 tests; the one failure is still the untracked 636 Keefer option.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

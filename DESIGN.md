@@ -943,7 +943,7 @@ the development manager's figures", reading "Fold the pro-forma" once open; ledg
 the choice is kept.
 
 The drawings in the answers (20 Nov 2026, after a six-reviewer critique; the Drawn Answer Rule):
-- **Answer 1, the envelope** (`figures/envelope.js`): two masses on one ground at one scale, about 172px
+- **Answer 1, the envelope** (`ffm/ui/figures/envelope.js`): two masses on one ground at one scale, about 172px
   tall, the outright **limit** a dash-dot line apart from the outright **mass** (dashed), the benchmark a
   band; under each, its words: "Allowed today, no vote needed" and "Needs rezoning: a Council decision after
   a public hearing" (or "Within what is allowed today", "not yet confirmed", "not assessed", drawing only
@@ -952,9 +952,9 @@ The drawings in the answers (20 Nov 2026, after a six-reviewer critique; the Dra
 - **Answer 2** says "Meets the criteria of …" and, where a targeted program's intake is closed, says so on
   its own line ("the Community Housing Fund's 2025 call was cancelled in February 2026, so no intake is open
   now"), then "The criteria are not the money" with answer 4's verdict.
-- **Answer 3, the lanes** (`memo/lanes.js`): a lane per person who acts, three stages (site facts, design,
+- **Answer 3, the lanes** (`ffm/ui/memo/lanes.js`): a lane per person who acts, three stages (site facts, design,
   funders), each item a node with its ref and a few words, over the open-items table; the paper prints it.
-- **Answer 4, the capital stack** (`memo/stack.js`): HTML on white paper, two columns at one scale (what it
+- **Answer 4, the capital stack** (`ffm/ui/memo/stack.js`): HTML on white paper, two columns at one scale (what it
   costs: hard, soft, contingency, land; what pays for it: grants, equity, debt) with the gap hatched "Not
   yet found" and an amber line at 15% of the cost, "this tool's screening line, not a funder's rule"; small
   parts get leaders, and under 500px of its own width the labels become a list. The sentences explain land
@@ -1025,11 +1025,11 @@ sent you".
 
 ### The brand
 - **Mark:** a timeline of five stages with the diamond on the second, where the first reliable answer
-  now arrives (the research document's own device). Drawn in currentColor; `brand/mark.svg` carries a
+  now arrives (the research document's own device). Drawn in currentColor; `ffm/ui/brand/mark.svg` carries a
   `<symbol id="mark">` so a page uses it as `<svg class="fr-mark"><use href="brand/mark.svg#mark"/></svg>`.
-  Never under 16px. `brand/mark-tile.svg` is the icon: the mark in white on an ink tile, the diamond in signal.
+  Never under 16px. `ffm/ui/brand/mark-tile.svg` is the icon: the mark in white on an ink tile, the diamond in signal.
 - **Wordmark and lockups:** "First Read" in Plex Sans 600 at the mark's height, tracked −0.4; horizontal
-  (`brand/lockup.svg`) and stacked with the subtitle (`brand/lockup-stacked.svg`). Clear space is the mark's width.
+  (`ffm/ui/brand/lockup.svg`) and stacked with the subtitle (`ffm/ui/brand/lockup-stacked.svg`). Clear space is the mark's width.
 - **Palette, by name** (`brand.css`): Ink #14181D, Slate #2C3E50 (the tool's text), Paper, Page #F5F6F8,
   Night #0E1116, Signal #3C8CDC (#6FB1F2 at night; the proposed mass, links, focus, the one loud button),
   Amber #C77D14 (pending). The six statuses as `--st-*`, the drawing tones as `--c-*`.

@@ -2545,6 +2545,43 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     (rental unless "other"). A plan drawn for a building is not cleared when the form is changed at step 3.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
+
+## The site's layout: one page head, one section rhythm (8 Dec 2026)
+
+Kai (`/impeccable`, with four captures at 2400 px): "All the heros are currently different sizes. Make it consistent
+and apply best UI design practices for text spacing and layouts." DESIGN.md has the rules ("One page head on every
+page", "Sections", the home page's paragraph); what a later session must know:
+- **Ten tokens** in site.css's `:root` set the site's scale: `--h1`, `--h2`, `--h3`, `--lede`, `--hero-top`,
+  `--hero-bot`, `--hero-h` (736px), `--hero-gap`, `--sec-y`, `--sec-near`. Size a heading, a hero or a section's
+  padding with them, never with a new clamp.
+- **The page head.** All eleven pages open on a 736px frame with the h1 at the same place and size (measured at 1000
+  to 1920px: h1 top 136px from 1280px, 60px from 1364px). Three shells: `.hh` (home, who), `.hero.page` / `.two` (how,
+  case, brand), `.sit-hero` with `.crumb` in the band above it (the six situations). The home hero needs 734px, so
+  736 is the floor: a hero whose words outgrow the frame loses words to below it, as case.html's inputs note went
+  under its drawing (`.hero-cap`). brand.html's hero gained the mark as its drawing (`.hero-mark`, the page's own
+  `#mark-i` symbol). Below 980px the inner heroes stack at their own height.
+- **Sections.** `.sec-head` is stacked (heading, then the sub under it); `.sec-foot` holds a section's closing links;
+  `.sec` pads by `--sec-y`. The two-column head and the `.sec-head .eyebrow` rules are gone.
+- **Home, `#found`:** the glossary (`.words`) and the links (`.sec-foot`) are inside `.read-pair`, a grid whose left
+  column ends on the answers sheet's foot.
+- **Home, `#keep`:** four figures in two rows, `.keep` > `.keep-row.keep-drawn` (site plan, typical floor) and
+  `.keep-row.keep-read` (stacking sheet, the homeowner's column). Each row's `fr` values are its two captures'
+  widths at one height (575 and 598; 688 and 452), which is what makes the frames equal: a capture that is re-cropped
+  changes its `width`/`height` in home.html and its row's `fr` in site.css together. `keep-wide`, and `fit` on the
+  homeowner's figure, are gone from home.html (`.shot.fit` is still the house situation page's).
+- **`ffm/ui/shot-375-stack.png`** (in `SITE_FILES`, server.py; added at Kai's yes): a 2x crop of
+  `outputs/375-glen-drive/as-proposed/stacking.svg`, the bars and the key only (x 28, y 48, 688 by 602 units), made by a
+  scratch script with headless Edge. Make it again if that run's stacking changes.
+- **The pipeline's steps** keep their own heights (`.pipe-steps { align-items: start }`), on home and on the six
+  situation pages.
+- **Checking a layout here:** headless Edge will not lay a page out narrower than about 500px, so a "375" capture from
+  it is clipped: use the browser pane's mobile preset for phone views. Measured in an off-screen iframe, lazy images
+  and fonts need about a second before the numbers are true.
+- Left as they are: between 1001 and 1239px the stacking sheet and the homeowner's column each take a row (they
+  cannot pair at full size there); how.html's statuses table and "What it does not know yet" box stop at about three
+  quarters of the width; the close's right third is empty beside the form. The detector's "cramped padding" on every
+  `.sec` is false (it does not resolve the padding's variable).
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

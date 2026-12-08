@@ -13,6 +13,14 @@
   --paper: #ffffff; --paper-ink: #14181d; --paper-muted: #5f6672; --paper-line: #e1e5ea; --paper-group: #eef1f5;
   --gutter: 24px; --max: 1280px;
   --nav-h: 72px;
+  /* one page head and one rhythm on every page (8 Dec 2026, Kai: "all the heros are currently different sizes"; at 1440
+     the eleven pages had four headline sizes, three headline positions and six hero heights). The headline, the heading
+     of a section and the heading of a part of one are three steps of about 1.37; the headline starts --hero-top under the
+     bar and the head is --hero-h tall wherever it has two columns; a section has --sec-y above and below, and one that
+     carries on from the head it follows, --sec-near above */
+  --h1: clamp(36px, 4.4vw, 60px); --h2: clamp(28px, 3.3vw, 44px); --h3: clamp(24px, 2.4vw, 32px); --lede: clamp(16px, 1.3vw, 18px);
+  --hero-top: clamp(28px, 5vw, 64px); --hero-bot: clamp(32px, 4vw, 56px); --hero-h: 736px; --hero-gap: 20px;
+  --sec-y: clamp(56px, 7vw, 96px); --sec-near: clamp(28px, 3.4vw, 44px);
 }
 
 * { box-sizing: border-box; }
@@ -144,7 +152,7 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .hero { grid-template-columns: 1fr; min-height: 0; padding-top: calc(var(--nav-h) + 72px); padding-bottom: 80px; }
   .hero-foot { display: none; }
 }
-@media (max-width: 900px) { .hero, .hero.page { padding-top: 40px; } }
+@media (max-width: 900px) { .hero, .hero.page { padding-top: var(--hero-top); } }
 
 /* the isometric massing: the proposed mass in signal blue, the outright envelope dashed inside it */
 .iso-street { fill: rgba(255, 255, 255, .03); }
@@ -170,15 +178,17 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .iso-label .l2, .iso-street-name, .iso-lot-name { display: none; }
 }
 
-/* an inner page's hero: one column, shorter */
-.hero.page { min-height: 0; grid-template-columns: 1fr; padding-top: calc(var(--nav-h) + 72px); padding-bottom: 56px; }
-.hero.page .hero-text { max-width: 820px; }
-.hero.page h1 { font-size: clamp(38px, 5.6vw, 72px); }
-/* an inner page with a drawing beside its text (how, who, the case): the home page's two columns, one under the
-   other on a narrow window */
-.hero.page.two { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-.hero.page.two .hero-text { max-width: 680px; }
-@media (max-width: 980px) { .hero.page.two { grid-template-columns: 1fr; gap: 48px; } }
+/* an inner page's hero: the page head every page shares (:root has the measures). The words start at the top of the
+   left column, so the headline stands at one place from page to page; the drawing sits in the middle of the right one */
+.hero.page { min-height: var(--hero-h); grid-template-columns: 1fr; align-items: start; padding-top: calc(var(--nav-h) + var(--hero-top)); padding-bottom: var(--hero-bot); }
+.hero.page .hero-text { max-width: 600px; gap: var(--hero-gap); }
+.hero.page h1 { font-size: var(--h1); }
+.hero.page .lede { font-size: var(--lede); max-width: 52ch; }
+/* an inner page with a drawing beside its text (how, the case, the brand): two equal columns, one under the other on a
+   narrow window, where the head is as tall as what it holds */
+.hero.page.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); }
+.hero.page.two .hero-art { align-self: center; }
+@media (max-width: 980px) { .hero.page, .hero.page.two { grid-template-columns: 1fr; gap: 40px; min-height: 0; } }
 
 /* how it works: the option over the six exploded layers, the memo beside them. Each slab is tinted by what its layer
    found on the approved case (R1), with that result beside it as a chip: the colour never without its word. The slabs
@@ -309,9 +319,11 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 }
 /* where the nav scrolls with the page there is no fixed bar to clear: this comes after the rule above so it wins
    (17 Nov 2026: the earlier override lost to it and left a 144 px band under the nav on the inner pages) */
-@media (max-width: 900px) { .hero.page { padding-top: 40px; } }
+@media (max-width: 900px) { .hero.page { padding-top: var(--hero-top); } }
 
 /* ------------------------------------------------------------------ brand page devices */
+/* the brand page's head: the mark in the page's text colour, at the size the other heads' drawings stand */
+.hero-mark svg { position: relative; display: block; width: min(100%, 460px); height: auto; margin-inline: auto; fill: currentColor; color: var(--fg); }
 .mark-show { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
 /* the lockups need room for the stacked one's subtitle: two to a row (20 Nov 2026: four across clipped it) */
 .mark-show.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -367,23 +379,17 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .dl { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ------------------------------------------------------------------ sections */
-.sec { padding-block: clamp(72px, 10vw, 128px); border-top: 1px solid var(--line); }
+.sec { padding-block: var(--sec-y); border-top: 1px solid var(--line); }
 /* a heading belongs to what it introduces: more room above it than below (20 Nov 2026: 28 px above, 51 to 134 below, so
-   each read as the foot of the block before it). The heading and the line beside it share a bottom edge, and what they
-   introduce follows that edge closer than the key stands above the heading */
-/* The key stays with its heading too: the line beside them spans both rows, and a taller line opens the room above the
-   key rather than between the key and the heading */
-.sec-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto; column-gap: 64px; row-gap: 0; margin-bottom: clamp(26px, 2.6vw, 34px); }
-.sec-head .eyebrow { grid-column: 1; grid-row: 1; align-self: end; margin-bottom: 38px; }
-.sec-head h2 { grid-column: 1; grid-row: 2; align-self: end; font-size: clamp(30px, 4.2vw, 54px); line-height: 1.05; text-wrap: balance; max-width: 18ch; }
-.sec-head .sub { grid-column: 2; grid-row: 1 / span 2; align-self: end; font-size: 16px; line-height: 1.55; color: var(--fg-2); max-width: 46ch; }
-.sec-foot { margin-top: clamp(28px, 4vw, 44px); display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
-@media (max-width: 900px) {
-  .sec-head { grid-template-columns: 1fr; grid-template-rows: none; margin-bottom: 26px; }
-  .sec-head .eyebrow, .sec-head h2, .sec-head .sub { grid-column: 1; grid-row: auto; }
-  .sec-head .eyebrow { margin-bottom: 24px; }
-  .sec-head .sub { margin-top: 14px; }
-}
+   each read as the foot of the block before it). The heading, then its line under it, on one left edge and one measure
+   (8 Dec 2026, Kai: the line had stood in a column at the right, level with the heading's foot, so a long line started
+   above its own heading and the room beside a short one stood empty); what they introduce follows closer than the
+   section's edge stands above the heading */
+.sec-head { margin-bottom: clamp(28px, 3vw, 40px); }
+.sec-head h2 { font-size: var(--h2); line-height: 1.1; text-wrap: balance; max-width: 26ch; }
+.sec-head .sub { margin-top: 16px; font-size: 16px; line-height: 1.6; color: var(--fg-2); max-width: 68ch; }
+.sec-foot { margin-top: clamp(28px, 3vw, 40px); display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+@media (max-width: 900px) { .sec-head .sub { margin-top: 12px; } }
 
 /* a quieter segment: a raised slab across the window */
 .sec.slab { background: var(--bg-2); }
@@ -696,8 +702,8 @@ svg.links path.head { stroke: var(--fg-2); }
 /* an item's reference after its title (how's layers: "Zoning district A · 143 rules") stays on one line */
 .item h3 .n { white-space: nowrap; }
 /* how.html's page in six lines (7 Dec 2026, the critique): an index of its sections, a line of what each says */
-.sec.how-short { padding-block: 8px clamp(48px, 6vw, 80px); }
-.short-h { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
+.sec.how-short { padding-block: var(--sec-near) var(--sec-y); }
+.short-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
 .how-index { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(20px, 3vw, 40px); }
 .how-index li { border-top: 1px solid var(--line); min-width: 0; }
 .how-index a { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 8px; padding: 14px 8px 18px 0; min-height: 44px; color: var(--fg); border-radius: 8px; transition: background-color var(--t-fast); }
@@ -844,8 +850,9 @@ svg.links path.head { stroke: var(--fg-2); }
    A lot First Read has already read, drawn large from the tool's own data (ffm/home_art.py: the site file's
    OpenStreetMap context and the approved run's massing), with the tool's first step set on it, a working address
    field. The words sit over the block's quiet edge; the page's ground fades over the drawing behind them. */
-/* about seven tenths of the window, so the doors' first row shows at the fold (30 Nov 2026, the finish review) */
-.hh { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: clamp(580px, 72svh, 780px); padding-top: var(--nav-h); overflow: hidden; }
+/* the page head's own height (:root), so the situations' first row shows at the fold of a laptop and the home page's
+   head is the size of every other page's (8 Dec 2026; it had been 72svh, between 580 and 780 px) */
+.hh { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: var(--hero-h); padding-top: var(--nav-h); overflow: hidden; }
 .hh > * { min-width: 0; }
 .hh-art { position: absolute; inset: var(--nav-h) 0 0 0; z-index: -1; }
 .hh-art .ha { width: 100%; height: 100%; display: block; }
@@ -853,10 +860,10 @@ svg.links path.head { stroke: var(--fg-2); }
 .hh-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, var(--bg) 0, color-mix(in srgb, var(--bg) 88%, transparent) 26%, color-mix(in srgb, var(--bg) 30%, transparent) 46%, transparent 60%),
               linear-gradient(0deg, var(--bg) 0, transparent 24%); }
-.hh-inner { align-self: center; padding-block: clamp(28px, 4vh, 56px) 20px; }
-.hh-copy { display: flex; flex-direction: column; gap: 20px; max-width: 600px; }
-.hh h1 { font-size: clamp(42px, 5.8vw, 80px); line-height: 1.0; letter-spacing: -.035em; font-weight: 300; }
-.hh .lede { font-size: clamp(16px, 1.3vw, 18px); line-height: 1.55; color: var(--fg-2); max-width: 46ch; }
+.hh-inner { align-self: start; padding-block: var(--hero-top) 20px; }
+.hh-copy { display: flex; flex-direction: column; gap: var(--hero-gap); max-width: 600px; }
+.hh h1 { font-size: var(--h1); line-height: 1.04; letter-spacing: -.03em; font-weight: 300; }
+.hh .lede { font-size: var(--lede); line-height: 1.55; color: var(--fg-2); max-width: 52ch; }
 /* the caption and the credit stack at the left, under the words, so the drawing's lower right stays the drawing's
    (30 Nov 2026: on the shorter hero the credit sat under the "allowed today" label) */
 .hh-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 20px; }
@@ -935,10 +942,13 @@ svg.links path.head { stroke: var(--fg-2); }
 }
 @media (prefers-reduced-motion: reduce) { .ha-pause, .ha-tick { display: none; } .ha-label { transition: none; } }
 
+/* where the bar scrolls with the page it takes its own room, so the head does not clear it again (8 Dec 2026: between
+   761 and 900 px a 72 px band stood over the headline here and on Who it's for, and on no other page) */
+@media (max-width: 900px) { .hh { padding-top: 0; } .hh-art { inset: 0; } }
 /* a phone: the words and the field first, then the drawing below them, cropped to the lot */
 @media (max-width: 760px) {
   .hh { min-height: 0; padding-top: 0; grid-template-rows: none; }
-  .hh-inner { order: 1; padding-block: 28px 20px; }
+  .hh-inner { order: 1; padding-block: var(--hero-top) 20px; }
   /* the drawing cropped to the lot, so the building is the picture, not a block in a dim field (1 Dec 2026, the
      finish review: at 390 px the tower stood about 80 px tall). The SVG is drawn 2.6 times the width and placed so the
      lot sits in the middle; --crop-x and --crop-y are where the lot falls in each page's drawing (home_art.py `at`). */
@@ -956,8 +966,8 @@ svg.links path.head { stroke: var(--fg-2); }
 /* a situation like yours: the six of who.html, one line each straight under the hero (7 Dec 2026, the critique: six
    cards repeated the hero's role choice and ran about 1,400 px on a phone). The whole row is the link; the role is
    its label, the arrow its direction. Under 600 px the role sits over the title */
-.sec.who { padding-block: clamp(28px, 3.4vw, 44px) clamp(64px, 8vw, 104px); }
-.who-h { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
+.sec.who { padding-block: var(--sec-near) var(--sec-y); }
+.who-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
 .sits-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(20px, 3vw, 40px); border-bottom: 1px solid var(--line); }
 .sits-list li { border-top: 1px solid var(--line); min-width: 0; }
 .sits-list a { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 60px; padding: 10px 8px; color: var(--fg); border-radius: 10px; transition: background-color var(--t-fast); }
@@ -989,8 +999,22 @@ svg.links path.head { stroke: var(--fg-2); }
 .nav-cta.is-quiet { background: rgba(255, 255, 255, .06); border-color: var(--line-2); color: var(--fg); }
 .nav-cta.is-quiet:hover { background: rgba(255, 255, 255, .12); }
 /* one lot, read: answer 1 as the tool shows it, beside its four answers in words */
-.read-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
-@media (max-width: 1000px) { .read-pair { grid-template-columns: 1fr; } }
+.read-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: clamp(20px, 3vw, 40px); align-items: start; }
+/* the capture, the words on it and the way on run down the left; the sheet of answers stands beside all three, and the
+   buttons end on the sheet's own foot (8 Dec 2026: the words and the buttons had followed both columns, and the room
+   under the capture stood empty) */
+.read-pair > .shot { grid-column: 1; grid-row: 1; }
+.read-pair > .paper { grid-column: 2; grid-row: 1 / span 3; }
+.read-pair > .words { grid-column: 1; grid-row: 2; }
+/* four terms, two to a row: three across left the fourth alone on a row of its own */
+.read-pair > .words dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 520px) { .read-pair > .words dl { grid-template-columns: 1fr; } }
+.read-pair > .sec-foot { grid-column: 1; grid-row: 3; align-self: end; }
+@media (max-width: 1000px) {
+  .read-pair { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 24px; }
+  .read-pair > .shot, .read-pair > .paper, .read-pair > .words, .read-pair > .sec-foot { grid-column: 1; grid-row: auto; }
+  .read-pair > .words, .read-pair > .sec-foot { margin-top: 0; }
+}
 /* the four answers as one sheet, a row each under a hairline, each verdict its status's mark and its own words (the
    Marked Word Rule; 30 Nov 2026, the review: four washed cards nested in a card) */
 .read-pair .paper { padding-block: 4px; }
@@ -1023,23 +1047,35 @@ svg.links path.head { stroke: var(--fg-2); }
 .shot.fit .shot-frame img { width: var(--w, auto); max-width: 100%; }
 .shot figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; }
 .shot figcaption b { color: var(--fg); font-weight: 600; }
-/* 04 what you leave with: the architect's site plan and the homeowner's column side by side, near the same height, and
-   one floor of the engine's plans under the site plan, as wide as it, with its caption under the homeowner's (7 Dec 2026,
-   the critique: the whole plans sheet had been cut into a tall box at 0.71x, its labels at 6.7 px). The floor is a 4x
-   capture shown at about 1.8x on desktop, so the sheet's 9.5-unit labels read at 17 px; on a phone it takes the width */
-.keep { display: grid; grid-template-columns: 1fr; gap: clamp(24px, 3vw, 40px) clamp(20px, 3vw, 36px); align-items: start; }
-.keep .keep-floor .shot-frame { width: min(726px, 100%); }
-.keep .keep-floor img { width: 100%; }
+/* 04 what you leave with: four figures in two rows, the site plan beside one floor of the plans, then the stacking
+   beside the homeowner's column. A row's two columns are in the proportion of its two figures' shapes (width over
+   height: 575/442 and 402/297; 688/602 and 452/602), so the two stand exactly the same height and no figure is left
+   with room under it (8 Dec 2026, Kai: with three, the floor stood alone in a row with its caption as a margin note).
+   Every one shows at four fifths of its size or more: the plan at 1.06x, the floor at 1.57x of its 9.5-unit labels, the
+   stacking and the column at 1.09x, so the stacking's 10-unit level heights read at 11 px */
+.keep, .keep-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 3vw, 40px) clamp(20px, 3vw, 40px); align-items: start; }
+/* one under another, a figure stops at the size its capture holds */
+.keep .shot-frame { max-width: 760px; }
+.keep .keep-plain .shot-frame { max-width: 452px; }
 @media (min-width: 1001px) {
-  .keep { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .keep .keep-wide { grid-column: 1; grid-row: 1; }
-  .keep .keep-plain { grid-column: 2; grid-row: 1; }
-  /* the floor's row repeats the page's two columns, so its drawing is the site plan's width and its caption stands in
-     the homeowner's column, level with the drawing's head */
-  .keep .keep-floor { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: clamp(20px, 3vw, 36px); align-items: start; }
-  .keep .keep-floor .shot-frame { width: 100%; }
-  /* a margin note level with the drawing's title: the left column is the drawings, the right the words */
-  .keep .keep-floor figcaption { margin: 6px 0 0; }
+  .keep-drawn { grid-template-columns: minmax(0, 575fr) minmax(0, 598fr); }
+  .keep-drawn .shot-frame { max-width: none; }
+}
+/* the stacking is 688 units wide with labels of 10 and 11, so the second row pairs only where it shows at its own size */
+@media (min-width: 1240px) {
+  .keep-read { grid-template-columns: minmax(0, 688fr) minmax(0, 452fr); }
+  .keep-read .shot-frame, .keep .keep-read .keep-plain .shot-frame { max-width: none; }
+}
+/* between the two, each of the second row's figures has its words beside it, not a strip of room */
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .keep-read .shot { display: grid; grid-template-columns: minmax(0, 760px) minmax(180px, 1fr); column-gap: 28px; align-items: start; }
+  .keep-read .keep-plain { grid-template-columns: minmax(0, 452px) minmax(180px, 1fr); }
+  .keep-read .shot figcaption { margin-top: 4px; }
+}
+/* a phone: the stacking keeps a size its labels read at and scrolls sideways inside its frame */
+@media (max-width: 720px) {
+  .keep-stack .shot-frame { overflow-x: auto; }
+  .keep-stack .shot-frame img { width: 760px; max-width: none; }
 }
 /* 03 how it works: five steps on a line, the rules' six layers inside the third */
 .pipe { margin: 0; }
@@ -1063,8 +1099,10 @@ svg.links path.head { stroke: var(--fg-2); }
 
 /* ------------------------------------------------------------------ the close and the footer */
 .close { text-align: left; }
-.close h2 { font-size: clamp(34px, 5.4vw, 72px); line-height: 1.02; max-width: 16ch; text-wrap: balance; }
-.close .sub { margin: 20px 0 32px; color: var(--fg-2); max-width: 56ch; font-size: 16px; }
+/* the close's heading is a section's heading, a step under the page's headline (8 Dec 2026: at 72 px it was the
+   largest type on the page) */
+.close h2 { font-size: var(--h2); line-height: 1.1; max-width: 26ch; text-wrap: balance; }
+.close .sub { margin: 16px 0 28px; color: var(--fg-2); max-width: 68ch; font-size: 16px; line-height: 1.6; }
 .close .addr { max-width: 820px; }
 .close .actions { margin-top: 24px; }
 .foot { border-top: 1px solid var(--line); padding: 36px 0 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 40px; font-size: 12.5px; color: var(--fg-3); line-height: 1.6; }
@@ -1174,10 +1212,8 @@ svg.links path.head { stroke: var(--fg-2); }
    small drawing in the hero's line work (ffm/who_art.py), smallest to largest; the address form as the close. Each case
    and row is one link (its heading's, stretched). A row's drawing and its page's hero share a view-transition name, so
    opening a situation carries the drawing across. */
-.hh-who { min-height: clamp(440px, 56svh, 560px); }
-.hh-who .hh-copy { max-width: 560px; }
-.hh-who h1 { font-size: clamp(40px, 5vw, 68px); }
-.sec.sit { padding-block: clamp(28px, 3.4vw, 44px) clamp(56px, 7vw, 96px); }
+/* its head is the page head, the home page's size (8 Dec 2026: it had its own height, 440 to 560 px, and headline) */
+.sec.sit { padding-block: var(--sec-near) var(--sec-y); }
 .sit-role { font: 500 13px/1.4 var(--sans); color: var(--fg-2); }
 .sit-go { display: inline-flex; align-items: center; gap: 6px; font: 500 14px/1.3 var(--sans); color: var(--signal); }
 .sit-go .arrow { width: 14px; height: 14px; }
@@ -1217,8 +1253,8 @@ svg.links path.head { stroke: var(--fg-2); }
 .sit-row:hover .sit-go .arrow, .sit-case:hover .sit-go .arrow { transform: translateX(3px); }
 .sit-after { margin-top: clamp(24px, 3vw, 36px); font-size: 15px; line-height: 1.55; color: var(--fg-2); max-width: 70ch; }
 .sit-after .text-link { display: inline-flex; min-height: 0; color: var(--fg); }
-.sit-close h2 { font-size: clamp(28px, 3.2vw, 44px); line-height: 1.1; font-weight: 300; letter-spacing: -.02em; }
-.sit-close .sub { margin: 12px 0 24px; max-width: 56ch; }
+.sit-close h2 { font-size: var(--h2); line-height: 1.1; font-weight: 300; letter-spacing: -.02em; }
+.sit-close .sub { margin: 16px 0 28px; max-width: 68ch; }
 .sit-close .addr { max-width: 820px; }
 
 /* the small drawings: the hero's classes, strokes kept at their weight at any size, plus what only they draw */
@@ -1234,24 +1270,27 @@ svg.links path.head { stroke: var(--fg-2); }
 
 /* a situation's own page: a breadcrumb, then the situation and its drawing, what you give and get back, the steps, the
    way in again and the other situations */
-.crumb { padding-top: calc(var(--nav-h) + clamp(20px, 3vw, 32px)); }
+/* the crumb stands in the band between the bar and the headline, so the headline starts where every page's does */
+.crumb { display: flex; align-items: center; height: calc(var(--nav-h) + var(--hero-top)); padding-top: var(--nav-h); }
 /* a phone's bar scrolls with the page and takes its own room, so the crumb does not clear it again (7 Dec 2026: about
    90 px stood empty over "Who it's for") */
-@media (max-width: 900px) { .crumb { padding-top: 12px; } }
+@media (max-width: 900px) { .crumb { height: auto; padding-top: 4px; } }
 .crumb a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 500 14px/1 var(--sans); color: var(--fg-2); text-decoration: none; }
 .crumb a:hover { color: var(--fg); }
 .crumb .arrow.back { width: 14px; height: 14px; }
-.sit-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding-block: 8px clamp(40px, 5vw, 72px); }
-.sh-words { display: flex; flex-direction: column; gap: 18px; }
-.sit-hero h1 { font-size: clamp(34px, 4.2vw, 58px); line-height: 1.04; font-weight: 300; letter-spacing: -.03em; max-width: 18ch; }
-.sit-hero .lede { font-size: clamp(16px, 1.3vw, 18px); line-height: 1.55; color: var(--fg-2); max-width: 48ch; }
+/* the page head again: with the crumb's band over it, the bar's height and --hero-top are already spent */
+.sit-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: start; min-height: calc(var(--hero-h) - var(--nav-h) - var(--hero-top)); padding-block: 0 var(--hero-bot); }
+.sh-words { display: flex; flex-direction: column; gap: var(--hero-gap); max-width: 600px; }
+.sit-hero h1 { font-size: var(--h1); line-height: 1.04; font-weight: 300; letter-spacing: -.03em; }
+.sit-hero .lede { font-size: var(--lede); line-height: 1.55; color: var(--fg-2); max-width: 52ch; }
 .sh-facts { font-size: 14px; line-height: 1.55; color: var(--fg); max-width: 52ch; }
 .sit-hero .actions, .sit-try .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
-.sh-art { max-width: 620px; justify-self: end; width: 100%; }
+.sh-art { max-width: 620px; justify-self: end; align-self: center; width: 100%; }
 .sh-art svg { display: block; width: 100%; height: auto; }
-.sec.sit-gives { padding-block: clamp(48px, 6vw, 88px); border-top: 1px solid var(--line); }
+@media (max-width: 980px) { .sit-hero { min-height: 0; } }
+.sec.sit-gives { padding-block: var(--sec-y); border-top: 1px solid var(--line); }
 .gives { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
-.gives h2, .sit-try h2 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: 16px; }
+.gives h2, .sit-try h2 { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: 16px; }
 .give ul, .get-lines, .get-answers, .sit-memos { list-style: none; margin: 0; padding: 0; }
 .give li, .get-lines li, .get-answers li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5; color: var(--fg-2); }
 .give li:first-child, .get-lines li:first-child, .get-answers li:first-child { border-top: 0; }
@@ -1262,8 +1301,10 @@ svg.links path.head { stroke: var(--fg-2); }
 /* a situation's flow (1 Dec 2026, Kai: "flow diagrams … showing inputs, rules and outputs as it applies"): the home
    page's pipeline, its rules node wider, each layer saying what it reads for this situation; a layer the situation does
    not read or does not seek is dimmed, its letter an empty ring, and says why. What you get back follows under it. */
-.flow-h { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: clamp(20px, 2.4vw, 28px); }
-.pipe-sit .pipe-steps { align-items: start; }
+.flow-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: clamp(20px, 2.4vw, 28px); }
+/* each step is as tall as what it holds (8 Dec 2026: on the home page four of the five stood stretched to the rules'
+   height, mostly empty) */
+.pipe-steps { align-items: start; }
 .pipe-sit .pipe-layers { gap: 8px; }
 .pipe-sit .pipe-layers li { align-items: flex-start; }
 .pipe-sit .pipe-layers .lk { margin-top: 1px; }
@@ -1274,7 +1315,7 @@ svg.links path.head { stroke: var(--fg-2); }
    about 2.9:1) */
 .pipe-layers li.off .lk { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-2); color: var(--fg-2); }
 .pipe-sit .pipe-layers li.off .ln b { color: var(--fg-2); font-weight: 500; }
-.pipe-sit .diagram-cap { margin: 16px auto 0; text-align: center; max-width: 72ch; }
+.pipe .diagram-cap { margin-top: 20px; max-width: 72ch; }
 @media (min-width: 1101px) {
   .pipe-sit .pipe-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr); }
 }
@@ -1365,7 +1406,7 @@ svg.links path.head { stroke: var(--fg-2); }
 .sit-h3 { margin: 32px 0 6px; font-size: 18px; font-weight: 500; }
 .sit-memos li { padding: 4px 0; }
 .sit-memos .text-link { color: var(--fg); }
-.sec.sit-try { padding-block: clamp(56px, 7vw, 96px); }
+.sec.sit-try { padding-block: var(--sec-y); }
 /* the three links stand on one foot line, so "All situations" sits level with the two titles, not between their lines */
 .sit-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 32px; margin-top: clamp(40px, 5vw, 64px); padding-top: 20px; border-top: 1px solid var(--line); }
 .sit-pager a { display: inline-flex; flex-direction: column; gap: 4px; min-height: 44px; justify-content: center; font-size: 15px; color: var(--fg); text-decoration: none; }

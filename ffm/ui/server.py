@@ -120,9 +120,10 @@ SITE_FILES = ("app.css", "brand.css", "site.css", "site.js", "home-hero.js",
               # church-lot and house situations only
               "shot-memo.png", "shot-homeowner.png", "shot-memo-phone.png",
               # 375 Glen Drive's captures, from the committed as-proposed run (FIG 01 on 1 Dec 2026; the home page's
-              # open items, plain words and typical floor on 7 Dec 2026, headless Edge at 2x)
+              # open items, plain words and typical floor on 7 Dec 2026, headless Edge at 2x; the stacking sheet on
+              # 8 Dec 2026, a 2x crop of the run's own stacking.svg, bars and key)
               "shot-375-plan.png", "shot-375-plan-phone.png", "shot-375-open.png", "shot-375-open-phone.png",
-              "shot-375-homeowner.png", "shot-375-floor.png")
+              "shot-375-homeowner.png", "shot-375-floor.png", "shot-375-stack.png")
 RUN_FILES = {
     "memo.html": "text/html; charset=utf-8", "memo.md": "text/markdown; charset=utf-8",
     "ledger.json": "application/json; charset=utf-8", "massing.json": "application/json; charset=utf-8",

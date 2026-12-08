@@ -76,16 +76,16 @@ colors:
 typography:
   display:
     fontFamily: "IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "clamp(40px, 5.4vw, 74px)"
+    fontSize: "clamp(36px, 4.4vw, 60px)"
     fontWeight: 300
-    lineHeight: 1.02
+    lineHeight: 1.04
     letterSpacing: "-0.03em"
   home-headline:
     fontFamily: "IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "clamp(42px, 5.8vw, 80px)"
+    fontSize: "clamp(36px, 4.4vw, 60px)"
     fontWeight: 300
-    lineHeight: 1
-    letterSpacing: "-0.035em"
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
   home-lede:
     fontFamily: "IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif"
     fontSize: "clamp(16px, 1.3vw, 18px)"
@@ -93,9 +93,9 @@ typography:
     lineHeight: 1.55
   site-heading:
     fontFamily: "IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "clamp(30px, 4.2vw, 54px)"
+    fontSize: "clamp(28px, 3.3vw, 44px)"
     fontWeight: 300
-    lineHeight: 1.05
+    lineHeight: 1.1
     letterSpacing: "-0.02em"
   item-title:
     fontFamily: "IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif"
@@ -461,17 +461,17 @@ is a verdict sentence at 24px weight 400, light and large, with its operative wo
 - **Table** (11.5px): the ledger's rows; 12px in the answer cards' tables.
 - **Mono** (400, 11px): rule ids, numbers used, hashes, paths, the shell lines; the engine chip at
   11px 500 uppercase. Nothing on either page is set below 11px.
-- **Site reading** (400): the home page's hero lede 16 to 18px at 1.55 on a 46ch measure; a section's
-  sub-paragraph 16px, 46ch; captions 13.5px at 1.5, 60 to 62ch; the form note 12.5px and the drawing's
-  credit 12px, both Muted. Its answers sheet takes the memo's own sizes. The inner pages keep the site
+- **Site reading** (400): every page's hero lede is `--lede`, 16 to 18px at 1.55 on a 52ch measure; a section's
+  sub-paragraph 16px at 1.6, 68ch; captions 13.5px at 1.5, 60 to 62ch; the form note 12.5px and the drawing's
+  credit 12px, both Muted. The home page's answers sheet takes the memo's own sizes. The inner pages keep the site
   body (15px).
-- **Site headlines** (300): the home headline clamp(42px, 5.8vw, 80px) at 1.0, tracked -0.035em; a section
-  heading clamp(30px, 4.2vw, 54px); the situation list's one-line heading (and how.html's "The page in six lines")
-  clamp(24px, 2.4vw, 32px) at 1.15. The
-  hero's two leader labels are 18px 500 and 16px 400 in the drawing's own units. The Who hero clamp(40px, 5vw,
-  68px); a situation page's h1 clamp(34px, 4.2vw, 58px) at 1.04, tracked -0.03em; the case's title clamp(26px,
-  2.6vw, 36px) at 1.12; a situation page's section headings clamp(24px, 2.4vw, 32px) at 1.15. A Who row's title
-  is 400, clamp(19px, 1.6vw, 22px) at 1.25.
+- **Site headlines** (300), three sizes since 8 Dec 2026, set once in site.css's `:root`: every page's h1 is `--h1`,
+  clamp(36px, 4.4vw, 60px) at 1.04, tracked -0.03em (home, how, who, case, brand and the six situations: before, each
+  had its own, from 58 to 80px); a section heading is `--h2`, clamp(28px, 3.3vw, 44px) at 1.1, at most 26ch, balanced;
+  a one-line heading that continues the section above (the situation list, how.html's "The page in six lines", a
+  situation page's section headings) is `--h3`, clamp(24px, 2.4vw, 32px) at 1.15. The
+  hero's two leader labels are 18px 500 and 16px 400 in the drawing's own units. The case's title on the Who page is
+  clamp(26px, 2.6vw, 36px) at 1.12. A Who row's title is 400, clamp(19px, 1.6vw, 22px) at 1.25.
 - **Revision** (600, 12.5px sans): the memo's revision on its site, R1, R2…, in a 1px Ink box in the top bar and
   in bold in the title block.
 - **Drawing labels** (IBM Plex Sans, 11.5px on screen): the figures are drawn in metres and scale
@@ -536,23 +536,51 @@ under "Not sure is a fine answer". A blank page adds the memo's title block in d
 only ("not run yet"). A route row brought back after a run lays its card over the memo, with Back to R1
 in the head.
 
+**One page head on every page (8 Dec 2026, Kai: "All the heros are currently different sizes. Make it consistent").**
+All eleven pages of the site open on the same frame, set by six tokens in site.css's `:root`. The frame is
+`--hero-h`, 736px from the top of the page (the bar included), whatever the window's height, so the hairline under it
+falls at the same place on every page. The h1 starts `--hero-top` under the bar (clamp(28px, 5vw, 64px): 136px from
+the top at 1280px and wider) at `--h1`, in a text column at most 600px wide with `--hero-gap` (20px) between its
+parts and a lede at `--lede` on 52ch; the frame closes with `--hero-bot` (clamp(32px, 4vw, 56px)). The words are
+always top-aligned, so the headline does not move between pages; a drawing beside them is centred in the frame's
+height. Three shells share it: `.hh` (home and who, the drawing behind the words), `.hero.page` (how, case, brand;
+`.two` for a drawing in a second equal column) and `.sit-hero` (the six situations, whose breadcrumb sits in the band
+between the bar and the h1, so their h1 lands where every other page's does). A page whose words do not fit the
+frame moves words out of it, never the frame: the case page's note on where its inputs come from sits under its
+drawing (`.hero-cap`) for that reason. Below 980px the inner pages stack and take their own height; the h1 keeps its
+size and its place under the bar.
+
+**Sections (8 Dec 2026).** A section is a 1px Line rule, `--sec-y` (clamp(56px, 7vw, 96px)) of padding above and
+below, and a head stacked on the left edge: the `--h2` heading, its sub-paragraph 16px under it, then 28 to 40px to
+the content (`.sec-head`; until then the sub sat in a second column beside the heading, and drifted to the right at
+wide windows). A section that continues the one above it (the situation list under the home hero, "The page in six
+lines" on how) takes `--sec-near` (clamp(28px, 3.4vw, 44px)) above and an `--h3` heading. A section's closing links
+are `.sec-foot`, 28 to 40px under the content. Diagram captions sit on the section's left edge, at most 72ch.
+
 **The home page (30 Nov 2026, the redesign).** One column, `min(1280px, 100% - 48px)` (24px gutters), under
-a fixed 72px bar. The first viewport is the hero: the drawing fills the ground behind it, the hero at least
-580px and about seven tenths of the window tall (to 780px); the headline, lede and address form sit at the
+a fixed 72px bar. The first viewport is the page head above: the drawing fills the ground behind it; the headline,
+lede and address form sit at the
 left in a column no wider than 600px, and the caption, the reading buttons and the drawing's credit stack under
 them, so the drawing's lower right stays the drawing's. The page's ground fades over the drawing behind the words
 and under the caption. Under 760px the words and the form come first and the drawing follows in a 4:3 window, drawn
 at 260% of the width and placed so the lot is the picture, its leader labels and street names dropped (Home page
 devices). Directly under the hero is the situation list (two columns of three rows, one below 900px), under a
 one-line heading, with 28 to 44px above it so its first rows show at the fold. Then three sections, found, how and
-keep, and the close, which repeats the hero's form. Each section has a
-1px Line rule on top and clamp(72px, 10vw, 128px) of padding above and below; found and keep sit on Night 2
-(`.sec.slab`), the rest on the night. Found's two columns are 1.35fr and 1fr; keep's are 1.4fr and 1fr, the site plan
-beside the homeowner's column, with one floor of the plans under the site plan and its caption under the homeowner's (7
-Dec 2026); each one column below 1000px. The pipeline is five across, two below 1100px, one below 640px.
+keep, and the close, which repeats the hero's form. Each section follows Sections above; found and keep sit on
+Night 2 (`.sec.slab`), the rest on the night. Found is one grid (`.read-pair`) of 1.35fr and 1fr: the capture, the
+glossary (two columns of two terms) and the section's links down the left, the answers sheet down the right, the
+links held to the sheet's foot so both columns end on one line; one column below 1000px. Keep is four figures in two
+rows (`.keep`, `.keep-row`): the site plan beside one floor of the plans, then the stacking sheet beside the
+homeowner's column. Each row's columns are its two figures' own proportions (575fr and 598fr; 688fr and 452fr), so
+the two frames in a row are exactly as tall as each other and every caption sits under its own figure; the first row
+pairs from 1001px and the second from 1240px, where both figures still show at full size. Between those widths the
+second row's figures each take a row with the caption beside; below 1001px all four stack, and under 720px the
+stacking sheet keeps 760px of width and scrolls sideways in its frame (a focusable region) so its labels stay
+readable. The pipeline is five across, two below 1100px, one below 640px; its steps keep their own heights
+(`align-items: start`), since four short steps stretched to the rules' height read as empty boxes.
 
-**The Who page (1 Dec 2026, the sheet index).** The same `.hh` hero, shorter (clamp(440px, 56svh, 560px)), its
-words at most 560px wide. The case at full width, its words and its drawing at 1fr and 1.1fr, one column under 760px
+**The Who page (1 Dec 2026, the sheet index).** The same page head as every page (until 8 Dec 2026 a shorter one,
+clamp(440px, 56svh, 560px)). The case at full width, its words and its drawing at 1fr and 1.1fr, one column under 760px
 with the drawing second. The five rows on one left edge: a 168px drawing, then the words; 84px under 760px. A
 situation page's hero is two equal columns, the drawing at the right and at most 620px wide; What you give it and
 What you get back sit at 0.8fr and 1.2fr; How it goes is three across, two below 900px. Under 760px each is one
@@ -1066,8 +1094,8 @@ where the diagrams are drawn in nodes and arrows. The home page is the exception
 recorded under Home page devices: its hero is a generated drawing, and the tool itself is shown in real
 captures (Kai chose "Real captures of the tool" on 30 Nov 2026; before that this record, and CLAUDE.md, said
 no screenshot of the tool was used anywhere). The Who page shares the generated drawings (Who page devices). A
-section on every page is a light display headline at most 18ch wide with a sub-paragraph at 16px beside it
-(`.sec-head`). Until 1 Dec 2026 the inner pages set a mono number and a tracked key above it; none does now, and
+section on every page is a light display headline at most 26ch wide with a sub-paragraph at 16px under it
+(`.sec-head`; beside it until 8 Dec 2026, see Sections under Layout). Until 1 Dec 2026 the inner pages set a mono number and a tracked key above it; none does now, and
 none may (the Key Rule).
 
 The other devices of those pages: **items** (`.items`, `.item`): a light title, then a sentence or two in grey, under
@@ -1089,8 +1117,8 @@ columns, numbered nodes, hand-offs drawn as lines; one numbered list on a phone)
 R1, R2 and R3 cut through at one scale against the benchmark band and the outright line, a line each on
 what differs, their verdict pills in a fixed column); **connectors** (`[data-links]` with `data-to` on the
 nodes, drawn by site.js and redrawn on resize; CSS arrows on a narrow screen); the how hero's six layer slabs
-drawn in full, each tinted with its result. A section heading has more space above it than below (38 / 34px,
-24 / 14px on a phone), running prose holds to about 52ch, and pills on white paper always take the light
+drawn in full, each tinted with its result. A section heading has more space above it than below (`--sec-y` above,
+28 to 40px to its content, since 8 Dec 2026), running prose holds to about 52ch, and pills on white paper always take the light
 status set. brand.html says it is for designers.
 
 Added 1 Dec 2026, after the site critique: how.html has `#roles` ("One ledger, laid out for six kinds of person",
@@ -1175,15 +1203,20 @@ opens on the drawing and the question, then shows what the tool answered.
 - **The capture frame** (`.shot-frame`): a capture of the tool, or one of its sheets, on white paper with a 1px
   `--line-2` hairline, a 14px corner and the 24px night shadow (see Elevation & Depth); the caption under it
   is 13.5px, its first words in bold Ink. `.shot.fit` lets a crop narrower than its column keep its own
-  size. The plans are one floor of the engine's `plans.svg` (375 Glen Drive's typical floor, levels 9 to 13),
-  rendered at 4x and shown on desktop at the site plan's width (about 1.8x, its 9.5-unit labels at 17px), its caption
-  in the homeowner's column beside it; on a phone it takes the column's width (7 Dec 2026, the critique: the whole sheet
-  had been cropped into a 4 : 3 box at 0.71x, its labels near 7px).
+  size (the house situation page). The plans are one floor of the engine's `plans.svg` (375 Glen Drive's typical
+  floor, levels 9 to 13), rendered at 4x and shown beside the site plan at the same height (about 1.6x at 1440px, its
+  9.5-unit labels near 15px; 1.2x at 1001px), its caption under it; on a phone it takes the column's width (7 Dec 2026, the critique:
+  the whole sheet had been cropped into a 4 : 3 box at 0.71x, its labels near 7px; 8 Dec 2026: it had stood alone
+  under the site plan with its caption as a margin note and a void beside it). The stacking sheet is the bars and the
+  key of the engine's `stacking.svg` for the same run (the sheet's title line cropped off, 688 by 602 units at 2x),
+  shown beside the homeowner's column at 1.0x to 1.1x, never smaller than the engine drew it: its level names (11
+  units) at 11px or over, its bar labels (10 units) at 10 to 11px. On a phone it is 760px wide in its scrolling frame.
 - **Captures: where the "HTML, never pictures" rule stops, and the legibility rule.** The home page's
   captures are cropped headless captures (Edge, 1440px) of 375 Glen Drive's committed as-proposed run (R2, rules
   as of 17 Nov 2026), since 7 Dec 2026 the lot in the hero: answer 3 as the tool shows it (`shot-375-open.png`),
-  FIG 01 (`shot-375-plan.png`), the homeowner's plain-words column (`shot-375-homeowner.png`) and the typical floor
-  (`shot-375-floor.png`), each caption naming the run and its rules date. (998 E 19th Ave's captures,
+  FIG 01 (`shot-375-plan.png`), the homeowner's plain-words column (`shot-375-homeowner.png`), the typical floor
+  (`shot-375-floor.png`) and, since 8 Dec 2026 at Kai's yes, the stacking sheet (`shot-375-stack.png`), the captions
+  naming the run and its rules date. (998 E 19th Ave's captures,
   `shot-memo*.png` and `shot-homeowner.png`, stay on the church-lot and house situation pages.) They show the tool as it is, dated; they are never mocked up. The rule holds everywhere else:
   the inner pages' diagrams are HTML. **Legibility:** a capture is shown at about 0.8x of its pixels or more on
   desktop, so its own text stays readable; a whole 1440px screen at a third of its size is out. Under 600px the two
@@ -1198,8 +1231,9 @@ Built from `who.html`, six situation pages (`who-church-lot.html`, `who-house.ht
 `who-two-lots.html`, `who-supportive-housing.html`, `who-block.html`), the block "Who it's for, as a sheet index" in
 `site.css`, `ffm/home_art.py` (WHO) and `ffm/who_art.py`. The page is a drawing set's sheet index for the visitor's own
 situation; it refuses five equal role cards with their flows open.
-- **A shorter hero** (`.hh.hh-who`): the still of 998 E 19th Ave (Home page devices), the h1 "Find the situation
-  closest to yours.", a lede, the caption and the credit; the same phone crop.
+- **The page head** (`.hh.hh-who`, the frame every page shares since 8 Dec 2026; shorter before): the still of
+  998 E 19th Ave (Home page devices), the h1 "Find the situation closest to yours.", a lede, the caption and the
+  credit; the same phone crop.
 - **The case first** (`.sit-case`): the BC Housing case at full width, on a card like a door (14px corner, a
   `--line-2` border, a faint white fill): the title, one line, a facts line in tabular figures, the role and the
   cue, and beside the words the case page's street elevation, the same drawing wherever the case appears.
@@ -1216,20 +1250,22 @@ situation; it refuses five equal role cards with their flows open.
   a Signal line, and `.ha-out-pick` a limit dashed in Signal. They carry no text; each is named by its `aria-label`.
 - **The close** (`.sit-close`): "Not quite your situation?" and the address form, at most 820px wide.
 - **A situation page**, one template:
-  - a breadcrumb (`.crumb`): "Who it's for" with a back arrow, 14px 500 in Night Fg 2, 44px tall, to the row it
-    came from;
+  - a breadcrumb (`.crumb`): "Who it's for" with a back arrow, 14px 500 in Night Fg 2, to the row it came from. It
+    is centred in the band between the bar and the h1 (`--hero-top` tall), so it adds no height and the h1 sits where
+    every page's does; under 900px it is a 44px row of its own;
   - `.sit-hero`: the h1, a lede, the primary pill (`.btn-paper`) into the tool in that role (the church lot's opens
     its memo R1 in that role), the role line ("You'd open it as a homeowner."), and the drawing at the right;
   - **A situation's flow** (`.sit-gives`, under a Line rule): the h2 "What goes in, what it reads, what comes out"
     (`.flow-h`) over `figure.pipe.pipe-sit`, the home page's pipeline (Home page devices) read for this situation, in
     five nodes: you (`.node.person`, named with the role: "You, a homeowner"), the lot, read, the rules (`.node.check`),
     the answers (`.node.signal`, in the situation's words: "In plain words") and yours to keep. From 1101px the rules
-    node takes a wider column (1, 1, 1.75, 1, 1); the nodes stretch to the row's height. Inside it each of the six
+    node takes a wider column (1, 1, 1.75, 1, 1); each node keeps its own height (8 Dec 2026). Inside it each of the six
     layers A to F says what it reads here (`.ln`, 12.5px Night Fg 2: the layer's name in bold Night Fg, then the
     reading). A layer the situation does not read, or does not seek, is `li.off`: its letter an empty ring in Night
     Fg 3 (a 1px inset ring, no fill), its name in Night Fg 2 at 500, and the reason at full Night Fg 2 ("not sought:
     no public funding, so nothing to test", "not read for a block"). The row is never faded as a whole: the reason is
-    what the reader came for. A centred caption, at most 72ch, says what the dimmed layers mean for this situation.
+    what the reader came for. A caption on the section's left edge, at most 72ch, says what the dimmed layers mean for
+    this situation.
     Each reading is checked against the committed ledgers, `roles.js` and `ffm/area.py`: a block reads only the
     district's schedule (A) and the Province's small-scale minimum (B); the church lot reads all six;
   - **What you get back** (`.get`), under the flow: a two-column grid, the figure on the left (1.15fr) and the lines

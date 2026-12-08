@@ -2734,7 +2734,13 @@ visual rules ("The Setup as a Stepper" and the others after "The Architect's Fiv
   itself on the first Drawings), `.ar-draw-note`, and the old Edit blocks button in the plans' figure tools.
 - Checked in the browser at 1440 and 375px on a run of 3567 W 27th Ave (an R1-1 courtyard; the run was deleted
   before the commit), FIG 06 on 998 and Expo by the tests; the pane was hidden, so screenshots came from headless
-  Edge. Not done: the stepper and the ledger were not checked at night.
+  Edge.
+- **At night** (checked the same day at 1024 and 375px, on 998 E 19th Ave): the ledger held (Muted text 5.5:1 on the
+  layer band, 6.3:1 on a failing row). The architect's frosted sheet did not: at 62% the dark panel over the drawing's
+  light paper read mid-grey, so its Muted labels stood near 2:1, the step line vanished and the open step's deep signal
+  badge was 2.5:1. At night `.pl-sheet` is now the panel at 92% (`--sheet-a`; the day keeps 62%, reduced transparency
+  keeps it opaque), its `--line` is #3c4551, and the open step's badge is the night signal with dark ink (`--step-on`,
+  `--step-on-ink`): labels 5.1:1, badge 5.7:1, numeral 7.9:1. The planner's sheet takes the same night strength.
 
 ## Rules from the assignment brief (binding)
 

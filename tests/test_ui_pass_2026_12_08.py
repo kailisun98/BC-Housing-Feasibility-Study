@@ -116,6 +116,19 @@ class SetupPanel(unittest.TestCase):
     def test_an_r11_form_has_no_homes_group_after_the_run(self):
         self.assertIn('isR11(A.D) ? "" : groupHtml("homes"', read("architect.js"))
 
+    def test_at_night_the_sheet_is_nearly_opaque_and_the_open_step_takes_the_night_signal(self):
+        # checked at night (8 Dec 2026): at 62% over the drawing's light paper the dark sheet read mid-grey, its Muted
+        # labels at about 2:1, the step line invisible and the deep signal badge at 2.5:1
+        css = read("app.css")
+        self.assertIn("color-mix(in srgb, var(--panel) var(--sheet-a, 62%), transparent)", css)
+        for night in (':root:not([data-theme="light"]) { --sheet-a: 92%; }', ':root[data-theme="dark"] { --sheet-a: 92%; }',
+                      ':root[data-theme="dark"] .pl-sheet { --line: #3c4551; }',
+                      ':root[data-theme="dark"] { --step-on: var(--b-signal-night); --step-on-ink: var(--on-signal); }'):
+            self.assertIn(night, css)
+        self.assertIn(".arch-step.open .arch-n { background: var(--step-on, #2a6fb8)", css)
+        # the reduced-transparency rule still comes after, so it still makes the sheet opaque
+        self.assertLess(css.index('{ --sheet-a: 92%; }'), css.index("@media (prefers-reduced-transparency: reduce) { .pl-sheet"))
+
 
 class TheTabs(unittest.TestCase):
     def test_the_tab_you_are_in_is_shaded_and_its_label_reserves_its_bold_width(self):

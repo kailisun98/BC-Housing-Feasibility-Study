@@ -619,7 +619,10 @@ the drawing must stay readable behind it. One sheet a page, docked left (a botto
 the whole drawing. Nothing else in the tool is frosted; once a memo is on screen the same answers stand in an ordinary
 flat panel in the left column. Under reduced motion the sheet and its steps appear without rising, and the map moves
 to the lot without flying. The plan under the sheet runs to the page's edges like the map before it (8 Dec 2026): the
-lot stays framed beside the sheet and its real surroundings show through, never a floating figure on white.
+lot stays framed beside the sheet and its real surroundings show through, never a floating figure on white. At night
+the sheet is the panel at 92%, not 62%: the drawing's paper and the map stay light at night, and at 62% the dark sheet
+over them read mid-grey with its Muted words near 2:1; its hairlines take a line one step lighter (#3c4551), or they
+vanish into it (8 Dec 2026, checked at night).
 
 **The Architect's Five Parts.** The architect's memo keeps the title block and reads below it as Summary, Site plan,
 Drawings, Area schedule, Ledger (8 Dec 2026). Summary opens on one table, the build against the zoning, with the
@@ -630,7 +633,8 @@ Long reference (the limits clause by clause, the clauses, the inputs and sources
 
 **The Setup as a Stepper (8 Dec 2026, Kai: "Everything feels a little jumbled").** The architect's left panel reads as
 steps on one line: a 20px badge a step, Ink with a check once done, the deep signal (#2A6FB8, white numeral) on the
-step you are on, a 1.5px grey ring ahead; a 1.5px line joins them down the sheet, Ink where the steps are done. The open
+step you are on (at night the night signal #6FB1F2 with a dark numeral, as the night's other signal surfaces), a 1.5px
+grey ring ahead; a 1.5px line joins them down the sheet, Ink where the steps are done. The open
 step takes no wash: the badge says where you are. Inside a step, three levels and no more: a section's key (the Key
 Rule, 11px 600 tracked, Muted, with a hairline above), a field's label (12px 500, sentence case, Muted), the value (Ink).
 Until then every label was set in the key's capitals, so a section, a field and a fact read at one level.

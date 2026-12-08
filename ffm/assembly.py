@@ -482,7 +482,8 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
         notes.append(f"The parcels overlap by about {res['overlap_m2']:,.1f} m² in the City's data; the area is the outline's, to confirm on a survey.")
     site: dict[str, Any] = {
         "id": _slug(" ".join(names))[:80] or "assembly",
-        "address": " and ".join(names) + ", Vancouver, BC",
+        # lots that share an address are named once, with their count ("525 Campbell Ave (2 lots)", never the name twice)
+        "address": " and ".join(f"{n} ({names.count(n)} lots)" if names.count(n) > 1 else n for n in dict.fromkeys(names)) + ", Vancouver, BC",
         "municipality": _same([s.get("municipality") for s in sites]) or first.get("municipality"),
         "zoning_district": sites[0].get("zoning_district") if same_district else None,
         "site_area_m2": res["area_m2"], "frontage_m": metrics["frontage_m"], "depth_m": metrics["depth_m"],
@@ -517,4 +518,21 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
         site["osm"] = block
     else:
         site["notes"] += " The streets and buildings around the lots are not drawn: find the first lot with its context to place them."
+    # a corner assembly's yards are read from its shorter street side, as a single corner lot's are (lookup.assemble;
+    # 7 Dec 2026: two 7.7 m lots at 525 Campbell Ave merged to 37.3 m along Campbell by 15.3 m, the front was left on
+    # Campbell, and a 10.7 m rear yard on 15.3 m of depth left no plate). A front the context cannot place is not written.
+    from .lookup import corner_yard_front
+    yard_front = corner_yard_front(street, metrics)
+    if yard_front:
+        site["front_face"] = {"street": yard_front}
+        site["front_street"] = yard_front
+        from .boundary import oriented_ring
+        try:
+            oriented_ring(site)
+            site["notes"] += (f" A corner assembly: the yards are read from {yard_front}, its shorter street side, although the lots are addressed on "
+                              f"{street.get('name') or 'the other street'}. Confirm the front with the City.")
+        except ValueError:
+            site.pop("front_face", None)
+            site.pop("front_street", None)
+            site["notes"] += f" A corner assembly: {yard_front} may be the front the yards are read from, but the streets on file do not show it adjoining the lots. Say which street is the front."
     return site

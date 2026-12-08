@@ -2470,6 +2470,14 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
 - **Checked in the browser** at 1440 and 375 px from an empty start to a read (609 Heatley Ave, 636 Keefer St), the
   edit and the second option, the developer and planner pages. Reduced motion is in the CSS and `showSite` (no fly);
   it was not emulated in the browser. `tests/test_architect_flow.py`; `test_site_prompt.py` pins the new `sitePick`.
+- **No step ends with nowhere to go (8 Dec 2026).** A corner assembly of two lots ended at step 3 with no building:
+  `assembly.assemble_sites` dropped the corner front, so the rear yard took the merged lot's whole depth. It now applies
+  `lookup.corner_yard_front` to the merged outline (checked with `oriented_ring`, said in the notes) and names lots that
+  share an address once ("… (2 lots)"). `limits.design` returns `reason` where it gives no building: `no_plate` (the
+  page warns at the yards, shows the map in place of blank paper, and offers "Back to zoning and yards"), `no_limit` (a
+  CD-1 the rules do not hold: step 3 asks the storeys), `not_permitted` (another tenure). Walked through the engine on
+  nine addresses and two assemblies, and in the browser on four cases to a memo. The fixture
+  `tests/fixtures/525-campbell-ave-lots.json` holds the two lookups the test merges.
 - Not done: the money, operations and funders are hidden only by never being asked (answers 2 and 4 still print in the
   memo, "Not sought" where the tenure is not social housing); the static (Pages) build's flow was not walked by hand.
 ## Rules from the assignment brief (binding)

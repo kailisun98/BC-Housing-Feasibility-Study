@@ -463,13 +463,21 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
                      "fsr_text": fsr_cell.get("text"), "floor_area_m2": floor_cell.get("value")},
            "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None, "fsr": None, "governs": None, "over": [],
            "height_words": None, "words": most.get("words"), "option": None, "massing": None}
+    # with no building to give, `reason` says which of three it is, so the page can send the architect to the control
+    # that mends it (8 Dec 2026: two lots at 525 Campbell Ave ended on "no building here" with nowhere to go):
+    # "not_permitted" (another tenure), "no_plate" (the yards, or the front they are read from), "no_limit" (the rules
+    # hold no height or density for the district, a CD-1 not on file: the storeys are the architect's to give)
     if fsr_cell.get("status") == "fail":
-        return {**out, "words": "this tenure is not permitted in the district"}
+        return {**out, "reason": "not_permitted", "words": "this tenure is not permitted in the district"}
     asked = _number(d.get("storeys"))
     storeys = int(asked) if asked is not None and asked >= 1 and int(asked) == asked else most.get("storeys")
     cap = floor_cell.get("value")
-    if not storeys or not pm2 or (cap is not None and cap <= 0):
-        return out
+    if not pm2:
+        return {**out, "reason": "no_plate", "words": "the yards leave no plate on the lot as it is fronted"}
+    if cap is not None and cap <= 0:
+        return {**out, "reason": "not_permitted"}
+    if not storeys:
+        return {**out, "reason": "no_limit"}
     s_ = f"{storeys} storey{'s' if storeys != 1 else ''}"
     box = pm2 * storeys
     if asked is None or int(asked) != storeys:

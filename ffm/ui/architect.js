@@ -20,7 +20,7 @@
 import { $, $$, fmtNum, h, reducedMotion, setStatus, toast, todayISO } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
-import { ANSWERS, CONSTRUCTION_TYPES, OPTION_FIELDS } from "./fields.js";
+import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, OPTION_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm } from "./schedule.js";
 import { blankOption, loadDemo, markStale, onOptionChange } from "./files.js";
 import { byRev, openRun, runName, runRules, syncRunButton } from "./runs.js";
@@ -242,14 +242,20 @@ function lotBody() {
     ? `<div class="arch-field"><span class="arch-label" id="arch-tenure-h">Read for</span>
         <div class="arch-choice" role="group" aria-labelledby="arch-tenure-h">${L.tenures.map(x => {
           const f = (L.fill || {})[x.key];
-          return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(x.word)}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${h(f.storeys)} storeys` : "no building in the limits"}</span></button>`;
+          const st = n => `${h(n)} ${n === 1 ? "storey" : "storeys"}`;
+          // the tenure in hand reads the building as asked (the architect's own yards or storeys may give one where
+          // the schedule's alone give none); the others, the most the limits allow them
+          const mine = x.key === t && D && D.storeys && D.tenure === x.key && !(f && f.storeys) ? `${h(fmtNum(D.gfa_m2))} m² · ${st(D.storeys)}, on what you set` : "";
+          return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(x.word)}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
         }).join("")}</div></div>` : "";
   const yards = D && (D.yards || []).length
     ? `<fieldset class="arch-field arch-yards${A.dBusy ? " busy" : ""}"><legend class="arch-label">Yards (m)</legend>
         <div class="arch-yard-grid">${D.yards.map(y => `<label class="arch-yard" for="arch-yard-${h(y.key)}"><span>${h(y.word.replace(/ yard.*$/i, "").replace(/^Exterior side$/i, "Street side"))}</span>
           <input type="number" id="arch-yard-${h(y.key)}" data-yard="${h(y.key)}" min="0" step="0.1" inputmode="decimal" value="${h(y.value)}"${y.short ? ' aria-invalid="true"' : ""} aria-describedby="arch-yard-n-${h(y.key)}">
           <span class="arch-note${y.short ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${y.short ? `under ${h(m(y.minimum))}, the minimum` : y.placeholder ? "a placeholder: no yard in the rules" : y.yours ? h(CITE(y) || "yours") : h(y.clause || "the schedule's")}</span></label>`).join("")}</div>
-        <p class="help">The schedule's minimums to start; a larger yard is yours to set. The plate they leave is ${D.plate && D.plate.area_m2 ? `<b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>` : "<b class=\"warn-text\">nothing: the yards leave no plate</b>"}.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>
+        ${D.plate && D.plate.area_m2
+          ? `<p class="help">The schedule's minimums to start; a larger yard is yours to set. The plate they leave is <b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`
+          : `<p class="pl-warn" role="status">These yards leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${cornerStreets(site).length > 1 ? "Choose the other street as the front below, or set" : "Set"} the yards you are testing: a yard under the schedule's minimum is marked, and the run says what it needs.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`}
       </fieldset>` : (A.dBusy ? `<p class="help" role="status">Reading the yards and the plate they leave…</p>` : "");
   const qs = askTable(1);
   const district = L.district || zoned || "the district";
@@ -272,17 +278,27 @@ function lotSum() {
 function buildingBody() {
   const D = A.D;
   if (!D) return `<p class="help" role="status">${A.dErr ? h(A.dErr) : "Reading what the limits allow on this lot…"}</p>`;
-  if (!D.storeys) return `<p class="help warn-text">The limits give no building here: ${h(D.words || "the rules hold no height or floor area for this district")}. <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button>.</p>`;
-  const lim = D.limit || {};
   const chips = CONSTRUCTION_TYPES.map(([k, word, most, f2f]) => `<button type="button" class="arch-chip" id="arch-ctype-${h(k)}" data-ctype="${h(k)}" aria-pressed="${A.d.ctype === k}" title="${h(word)}: ${f2f.toFixed(1)} m floor to floor, a placeholder${most ? `; read to ${most} storeys` : ""}">${h(word)} <span>${f2f.toFixed(1)}</span></button>`).join("");
-  const less = A.less || D.gfa_yours;
-  return `<div class="arch-pair">
+  const asks = `<div class="arch-pair">
       <label class="arch-field" for="arch-storeys"><span class="arch-label">Storeys</span>
-        <input type="number" id="arch-storeys" min="1" max="80" step="1" inputmode="numeric" value="${h(D.storeys)}"></label>
+        <input type="number" id="arch-storeys" min="1" max="80" step="1" inputmode="numeric" value="${h(D.storeys || "")}"></label>
       <label class="arch-field" for="arch-f2f"><span class="arch-label">Floor to floor (m)</span>
         <input type="number" id="arch-f2f" min="2.4" max="6" step="0.1" inputmode="decimal" value="${h(D.floor_to_floor_m)}"></label>
     </div>
-    <div class="arch-chips" role="group" aria-label="Floor to floor by construction">${chips}</div>
+    <div class="arch-chips" role="group" aria-label="Floor to floor by construction">${chips}</div>`;
+  if (!D.storeys) {
+    // no building from the limits: each reason has the control that mends it (the engine says which, limits.design)
+    const district = (limitsNow() || {}).district || (state.site || {}).zoning_district || "this district";
+    const toYards = `<button type="button" class="btn btn-small" data-go="2">Back to zoning and yards</button>`;
+    if (D.reason === "no_limit") return `<p class="pl-warn">The rules hold no height or density for ${h(district)}, so nothing here caps the building. Enter the storeys you are testing: the floor area is those storeys on the ${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m ` : ""}plate the yards leave, and the run says what the rules cannot read.</p>
+      ${asks}<p class="help">Or test a district the rules hold, at zoning and yards. ${toYards}</p>`;
+    if (D.reason === "no_plate") return `<p class="pl-warn">The yards leave no plate on this lot as it is fronted, so there is no building to size yet. Choose the other street as the front, or set the yards you are testing.</p><p>${toYards}</p>`;
+    if (D.reason === "not_permitted") return `<p class="pl-warn">${h(district)} does not permit this tenure, so the limits give it no building. Read the lot for another tenure, or test another district.</p><p>${toYards}</p>`;
+    return `<p class="pl-warn">The limits give no building here: ${h(D.words || "the rules hold no height or floor area for this district")}.</p><p>${toYards} <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button></p>`;
+  }
+  const lim = D.limit || {};
+  const less = A.less || D.gfa_yours;
+  return `${asks}
     <dl class="arch-derived${A.dBusy ? " busy" : ""}" aria-live="polite">
       <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · outright limit ${h(m(lim.height_m))}` : ""}</span></dd></div>
       <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : ""}
@@ -337,7 +353,7 @@ function buildingSum() {
   if (!siteNow()) return "Storeys, floor to floor, the homes";
   if (!D || !D.storeys) return A.dBusy ? "Reading the limits…" : "Storeys, floor to floor, the homes";
   const n = A.S ? homesOf((A.S.option || {}).units) : 0;
-  return [`${D.storeys} storeys`, m(D.height_m), `${fmtNum(D.gfa_m2)} m²`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
+  return [`${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, m(D.height_m), `${fmtNum(D.gfa_m2)} m²`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
 }
 
 // ---- the sheet
@@ -466,6 +482,9 @@ function paint() {
   // the plan comes forward by itself the first time the building is read, once the step is past the map; after that
   // the drawing is whichever the architect chose
   if (A.autoView && A.step > 1 && A.view === "map" && A.D && A.D.massing) { A.view = A.step === 2 ? "plan" : "section"; A.autoView = false; }
+  // with no building to draw (the yards leave no plate, or the rules hold no limit) the page goes back to the map, and
+  // the plan comes forward again by itself once there is one: never a blank sheet of paper
+  if (A.view !== "map" && A.D && !A.D.massing && !A.dBusy) { A.view = "map"; A.autoView = true; }
   root.dataset.step = String(A.step);
   root.dataset.view = A.view;
   root.dataset.mode = A.view === "map" ? "plan" : "axo";      // the planner's own switch between its map and its paper
@@ -586,7 +605,7 @@ function wire(root) {
   }
   on("#guide-lookup", guideLookup);
   on("#guide-use-site", guideUseSite);
-  on("#arch-again", () => { guide.lookup = null; paint(); const a = $("#stage-pick-read") || $("#guide-address"); if (a) a.focus(); });
+  on("#arch-again", () => { guide.lookup = null; setStatus("The site: an address, or a lot pressed on the map.", "info"); paint(); const a = $("#stage-pick-read") || $("#guide-address"); if (a) a.focus(); });
   on("#arch-change", () => { guide.changing = true; guide.lookup = null; paint(); const a = $("#guide-address"); if (a) { a.focus(); a.select(); } });
   on("#arch-keep", () => { guide.changing = false; guide.lookup = null; paint(); });
   on("#arch-demo", () => loadDemo().catch(e => toast(e.message, true)));

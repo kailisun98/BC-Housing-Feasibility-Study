@@ -108,6 +108,60 @@ class TheHomesFollowFromTheMixAndTheSizes(unittest.TestCase):
         self.assertIn("value", small["building_type_suggested"])
 
 
+class NoStepEndsWithNowhereToGo(unittest.TestCase):
+    """8 Dec 2026, Kai: "it should work but there are bugs". Two lots pressed at 525 Campbell Ave merged to 37.3 m along
+    Campbell by 15.3 m deep, the front stayed on Campbell, the rear yard took the whole depth, and step 3 said "the
+    limits give no building here" with only the schedules to go to."""
+
+    def lots(self):
+        return json.loads((ROOT / "tests" / "fixtures" / "525-campbell-ave-lots.json").read_text(encoding="utf-8"))["lots"]
+
+    def test_a_corner_assembly_reads_its_yards_from_the_shorter_street_side(self):
+        from ffm import assembly
+        both = assembly.assemble_sites(self.lots())
+        self.assertEqual(both["front_face"], {"street": "E Pender St"})
+        self.assertEqual(both["front_street"], "E Pender St")
+        # lots that share an address are named once
+        self.assertEqual(both["address"], "525 Campbell Ave (2 lots), Vancouver, BC")
+        for tested in (None, "R1-1", "RM-4"):
+            site = dict(both, tested_district=tested) if tested else both
+            D = suggest.read_design(site, ON, {"tenure": "secured_market_rental"})["design"]
+            self.assertTrue(D["storeys"], tested)
+            self.assertGreater(D["plate"]["area_m2"], 0, tested)
+            self.assertNotIn("reason", D)
+
+    def test_yards_that_leave_no_plate_say_so_and_the_architects_own_yard_mends_it(self):
+        from ffm import assembly
+        both = assembly.assemble_sites(self.lots())
+        on_campbell = dict(both, front_face={"street": "Campbell Ave"}, front_street="Campbell Ave")
+        D = suggest.read_design(on_campbell, ON, None)["design"]
+        self.assertIsNone(D["storeys"])
+        self.assertEqual(D["reason"], "no_plate")
+        self.assertTrue(D["yards"])                    # the yards are still there to change
+        mended = suggest.read_design(on_campbell, ON, {"setbacks_m": {"rear": 1.0}})["design"]
+        self.assertTrue(mended["storeys"])
+        self.assertTrue(next(y for y in mended["yards"] if y["key"] == "rear")["short"])
+
+    def test_a_district_the_rules_do_not_hold_takes_the_architects_storeys(self):
+        cd1 = dict(site(), zoning_district="CD-1 (9999)", cd1_bylaw_number=9999)
+        D = suggest.read_design(cd1, ON, None)["design"]
+        self.assertIsNone(D["storeys"])
+        self.assertEqual(D["reason"], "no_limit")
+        six = suggest.read_design(cd1, ON, {"storeys": 6})["design"]
+        self.assertEqual(six["storeys"], 6)
+        self.assertEqual(six["governs"], "storeys")
+        self.assertTrue(six["option"] and six["massing"])
+
+    def test_the_page_sends_each_reason_to_the_control_that_mends_it(self):
+        a = read("architect.js")
+        for reason in ('D.reason === "no_limit"', 'D.reason === "no_plate"', 'D.reason === "not_permitted"'):
+            self.assertIn(reason, a)
+        self.assertIn("Back to zoning and yards", a)
+        self.assertIn("These yards leave no plate on the lot", a)
+        # with nothing to draw the page is the map, never a blank sheet
+        self.assertIn('if (A.view !== "map" && A.D && !A.D.massing && !A.dBusy) { A.view = "map"; A.autoView = true; }', a)
+
+
 class OneFlowOnTheDrawing(unittest.TestCase):
     def setUp(self):
         self.a = read("architect.js")

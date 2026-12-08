@@ -2540,11 +2540,20 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     are empty (they are an apartment building's rules). The elevations too (`building_massing` gives each its own
     height). The whole option's layout (no building in hand) carries `area_schedule` = `merged_schedule` (each
     building's floors named "Front building · Ground floor", one total; `buildings` lists them), `totals.gfa_tested_m2`
-    of all of them, and a `program` whose homes are every building's. Still one building: the code site plan's
-    footprint and the page's floor picker.
+    of all of them, and a `program` whose homes are every building's.
+  - **The site plan and the floor picker** (same day, Kai: "show both buildings in the site plan and floor picker
+    too"). `svg_site_plan` draws every building of `masses.proposed.buildings`, each named in its outline with its size
+    and storeys where they fit, reads the coverage on all the footprints ("39% (234 m², 2 buildings)") and gives each
+    building its own Height row against the schedule's figure (within it a pass, over it the ledger's word, never a
+    pass). The page's floor picker (`figures/cards.js`: `everyBuilding`, `pickedLayout`, `planBuilding`) lists every
+    building's floors ("Front · Ground, L2, L3, Rear · Ground, L2", in the form's order from `L.others`), keeps the
+    building with the floor, and draws the picked one from that building's own layout; a plate behind the front one
+    says "toward the street", not "street side". It reads `editor.result` as before, so it holds with the editor on
+    either building. `tests/test_r11_plans.py`.
   - Not ported: Lotwise's room plans, the CMHC catalogue fits, its site plan (car share, outdoor space), the access
-    drawing, its own 3D and PDF. The memo's plan sheets, area schedule and exits read one building (the first, or the
-    one the editor has in hand); the form is read on the lot's equivalent rectangle; the tenure comes from step 2
+    drawing, its own 3D and PDF. The exits listed under the plans read one building (the first, or the one the editor
+    has in hand), and the code site plan's height rows are read against the district's one outright height (a rear
+    building's own 8.5 m is the form's, not a rule in the ledger); the form is read on the lot's equivalent rectangle; the tenure comes from step 2
     (rental unless "other"). A plan drawn for a building is not cleared when the form is changed at step 3.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.

@@ -5,6 +5,7 @@ own flats (limits.r11_cells), and the editor asks for the building it draws (`op
 from __future__ import annotations
 
 import copy
+import re
 import unittest
 from datetime import date
 
@@ -120,6 +121,34 @@ class EveryBuildingHasPlans(unittest.TestCase):
         # one building in hand keeps its own schedule
         rear = plans(opt, ledger, m, building="rear")["area_schedule"]
         self.assertEqual(len(rear["floors"]), blds[1]["storeys"])
+
+    def test_the_code_site_plan_draws_every_buildings_footprint(self):
+        import xml.dom.minidom
+        opt, ledger, m = scheme({"scheme": "courtyard"})
+        blds = next(x for x in m["masses"] if x["name"] == "proposed")["buildings"]
+        P = layout.sheets(plans(opt, ledger, m), SITE, m, ledger)["site-plan"]
+        xml.dom.minidom.parseString(P)
+        self.assertEqual(P.count('fill-opacity="0.55"'), 2)          # a footprint a building
+        self.assertIn(">Front building", P)
+        self.assertIn(">Rear building", P)
+        words = " ".join(re.findall(r">([^<]+)</text>", P))      # the caption wraps: read the sheet's words in order
+        self.assertIn("blue: the footprints of the two buildings, each named.", words)
+        # a height row a building, and the coverage read on both footprints
+        self.assertIn("Height, front building", P)
+        self.assertIn("Height, rear building", P)
+        foot = sum(b["plate_area_m2"] for b in blds)
+        self.assertIn(f"{foot / m['lot']['area_m2'] * 100:.0f}% ({foot:,.0f} m², 2 buildings)", P)
+        # the same sheet with the editor on the rear building
+        R = layout.sheets(plans(opt, ledger, m, building="rear"), SITE, m, ledger)["site-plan"]
+        self.assertEqual(R.count('fill-opacity="0.55"'), 2)
+        # one building: one footprint and one height row, as before
+        one, led1, m1 = scheme({"scheme": "single"})
+        S1 = layout.sheets(plans(one, led1, m1), SITE, m1, led1)["site-plan"]
+        self.assertEqual(S1.count('fill-opacity="0.55"'), 1)
+        self.assertNotIn("Height, ", S1)
+        words1 = " ".join(re.findall(r">([^<]+)</text>", S1))
+        self.assertIn("blue: the footprint", words1)
+        self.assertNotIn("footprints", words1)
 
     def test_an_option_with_one_plain_building_is_laid_out_as_before(self):
         opt, ledger, m = scheme({"scheme": "single"})

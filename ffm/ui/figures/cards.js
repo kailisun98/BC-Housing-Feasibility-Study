@@ -372,8 +372,11 @@ function renderSheets(run, n0) {
   editor.resume = editor.open && state.mode === "architect" ? { level: editor.level } : null;
   editor.open = false;
   editor.result = null;  // and the floor picker reads this run's layout until the editor has checked a placement
-  if (planFloor != null && !L.floors[planFloor]) planFloor = null;
+  if (planBuilding != null && !everyBuilding(L).some(o => buildingKey(o) === planBuilding)) planBuilding = null;
+  if (planFloor != null && !pickedLayout(L).floors[planFloor]) planFloor = null;
   const fig = k => `FIG ${String(k).padStart(2, "0")}`;
+  const proposed = ((run.massing || {}).masses || []).find(m => m.name === "proposed") || {};
+  const nBuildings = (proposed.buildings || []).length;
   const rules = (L.adjacencies || []).filter(c => c.status !== "info");
   const prog = (L.program || []).map(b => `${b.count > 1 ? `${b.count} ` : ""}${b.label.toLowerCase()} ${fmtNum(Math.round(b.area_m2))} m²`).join(", ");
   const short = (L.shortfall || []).length ? ` Did not fit: ${L.shortfall.map(s => `${s.units ? `${s.units} ` : ""}${s.label.toLowerCase()} (${fmtNum(Math.round(s.area_m2))} m²)`).join("; ")}; more storeys, a larger plate or a smaller program.` : "";
@@ -391,7 +394,7 @@ function renderSheets(run, n0) {
     <div class="sheet-body" data-view="plans">
       <div class="seg plans-floors" role="group" aria-label="Which floor plan to show">${planFloorButtons(L)}</div>
       <div class="plans-overview"${planFloor == null ? "" : " hidden"}>${S.plans || ""}</div>
-      <div class="plans-floor"${planFloor == null ? " hidden" : ""}>${planFloor == null ? "" : floorPlanHtml(L, planFloor)}</div>
+      <div class="plans-floor"${planFloor == null ? " hidden" : ""}>${planFloor == null ? "" : floorPlanHtml(pickedLayout(L), planFloor, everyBuilding(L))}</div>
     </div>
     <div class="sheet-body" data-view="axon" hidden>${S.axon || ""}</div>
     <div class="sheet-editor" id="sheet-editor" hidden></div>
@@ -404,7 +407,7 @@ function renderSheets(run, n0) {
   out.push(`<figure class="card figure sheet" data-sheet="elevations"><div class="eyebrow">${fig(n0 + 2)} · Preliminary elevations</div><div class="sheet-body">${S.elevations || ""}</div>
     <figcaption>Storeys × floor to floor; one window per unit on its side as the rhythm, the ground floor glazed where the non-residential space is; the outright height dashed grey${run.massing && run.massing.policy_benchmark && run.massing.policy_benchmark.height_m ? ", the staff benchmark amber" : ""}. A placeholder for the elevation study, not a design.</figcaption></figure>`);
   out.push(`<figure class="card figure sheet" data-sheet="site"><div class="eyebrow">${fig(n0 + 3)} · Code site plan</div><div class="sheet-body">${S["site-plan"] || ""}</div>
-    <figcaption>The lot, the yards dimensioned, the setback envelope dashed red, the footprint blue, tree protection barriers where the survey gives positions; the table reads FSR, height, coverage and yards against the schedule where the stack has one.</figcaption></figure>`);
+    <figcaption>The lot, the yards dimensioned, the setback envelope dashed red, ${nBuildings > 1 ? "every building's footprint blue under its name" : "the footprint blue"}, tree protection barriers where the survey gives positions; the table reads FSR, height, coverage and yards against the schedule where the stack has one.</figcaption></figure>`);
   return out;
 }
 
@@ -413,6 +416,7 @@ function renderSheets(run, n0) {
    to the same conventions: metres, the street at the bottom, the blocks in their tones, the exits read beside the
    title. The block editor's checks redraw it (`refreshPlanFloor`). */
 let planFloor = null;   // null: the sheet's overview; else the level shown
+let planBuilding = null;   // the building whose floor is shown (its key), where the form has more than one
 
 const PLAN_TONE = { studio: "#dbe9f8", one_bed: "#b9d4f0", two_bed: "#8fb8e3", three_bed_plus: "#6b9fd4", four_bed: "#4f87c2", corridor: "#f4f4f2", core: "#c9c9c5", services: "#e2e2df", amenity: "#f6e7c1", non_residential: "#f0cf9a", other: "#e6dfd0", spare: "#ffffff", design_space: "#d9e6d2", commercial: "#f3c9b5", void: "#ffffff" };
 const PLAN_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus: "3b", four_bed: "4b", corridor: "corridor", core: "core", services: "services", amenity: "amenity", non_residential: "non-res", spare: "", design_space: "design space", commercial: "commercial", void: "open" };
@@ -420,14 +424,40 @@ const PLAN_UNITS = [["four_bed", "four-bedroom"], ["three_bed_plus", "three-bedr
 const planLayout = run => editor.result || run.layout;
 const floorShort = lv => lv === 0 ? "Ground" : `L${lv + 1}`;
 
-function planFloorButtons(L) {
-  return `<button type="button" class="segbtn" data-plan-floor="" aria-pressed="${planFloor == null}" title="The sheet: the ground, a typical and the top floor">Overview</button>`
-    + L.floors.map(fl => `<button type="button" class="segbtn" data-plan-floor="${fl.level}" aria-pressed="${planFloor === fl.level}" title="${h(fl.name)}">${h(floorShort(fl.level))}</button>`).join("");
+/* Every building's layout, front first (8 Dec 2026: an R1-1 courtyard or side-by-side form has a layout a building;
+   the one in hand carries the others). One building: the layout alone. */
+const everyBuilding = L => {
+  const others = (L.others || []).filter(o => o && o.plate && o.floors);
+  if (!others.length) return [L];
+  return [L, ...others].sort((a, b) => ((a.building || {}).index || 0) - ((b.building || {}).index || 0));
+};
+const buildingKey = L => (L.building && L.building.key != null) ? String(L.building.key) : "";
+const buildingShort = name => String(name || "").replace(/ building$/i, "").replace(/\s*\(.*\)$/, "");
+function pickedLayout(L) {
+  const all = everyBuilding(L);
+  return (planBuilding != null && all.find(o => buildingKey(o) === planBuilding)) || all[0];
 }
 
-function floorPlanHtml(L, lv) {
+function planFloorButtons(L) {
+  const all = everyBuilding(L), many = all.length > 1, shown = pickedLayout(L);
+  return `<button type="button" class="segbtn" data-plan-floor="" aria-pressed="${planFloor == null}" title="The sheet: the ground, a typical and the top floor${many ? " of every building" : ""}">Overview</button>`
+    + all.map(B => {
+      const name = many ? String((B.building || {}).name || "") : "", key = buildingKey(B);
+      return B.floors.map((fl, i) => {
+        const on = planFloor === fl.level && (!many || B === shown);
+        const words = many && i === 0 ? `${buildingShort(name)} · ${floorShort(fl.level)}` : floorShort(fl.level);
+        return `<button type="button" class="segbtn" data-plan-floor="${fl.level}" data-plan-building="${h(key)}" aria-pressed="${on}" title="${h(many ? `${name}, ${fl.name}` : fl.name)}"${many ? ` aria-label="${h(`${name}, ${fl.name}`)}"` : ""}>${h(words)}</button>`;
+      }).join("");
+    }).join("");
+}
+
+function floorPlanHtml(L, lv, all = [L]) {
   const fl = L.floors[lv], p = L.plate;
   if (!fl) return "";
+  // with more than one building, the plate nearest the street is on it; another faces it across the courtyard
+  const many = all.length > 1, name = many ? String((L.building || {}).name || "") : "";
+  const frontY = Math.min(...all.map(o => Number((o.plate || {}).y) || 0));
+  const streetWords = !many || (Number(p.y) || 0) - frontY < 0.5 ? "street side" : "toward the street";
   const W = 760, M = 34, scale = (W - 2 * M) / (p.width_m || 1), H = p.depth_m * scale + 2 * M;
   const f = v => v.toFixed(1);
   const zones = fl.zones.map(z => {
@@ -448,14 +478,14 @@ function floorPlanHtml(L, lv) {
   // project north: the plate square to the page, turned by the quarter turn nearest true north; the arrow is true north
   const plateBearing = bearing == null ? null : bearing - (p.angle_deg || 0);
   const turn = plateBearing == null ? 0 : projectTurn(plateBearing), frame = turnFrame(W, H, turn);
-  return `<div class="plans-floor-head"><b>${h(fl.name)}</b><span class="cont">${counts ? ` · ${h(counts)}` : " · no units"}${fl.spare_m2 ? ` · ${h(fmtNum(Math.round(fl.spare_m2)))} m² spare` : ""}</span></div>
+  return `<div class="plans-floor-head"><b>${many ? `${h(name)} · ` : ""}${h(fl.name)}</b><span class="cont">${counts ? ` · ${h(counts)}` : " · no units"}${Math.round(fl.spare_m2 || 0) >= 1 ? ` · ${h(fmtNum(Math.round(fl.spare_m2)))} m² spare` : ""}</span></div>
     ${eg ? `<div class="help">${pill(eg.status)} Exits: ${h(egressLine(eg))}${eg.notes && eg.notes.length ? ` <span class="cont">· ${h(eg.notes[0])}</span>` : ""}</div>` : ""}
-    <svg viewBox="0 0 ${f(frame.W)} ${f(frame.H)}" width="${f(frame.W)}" height="${f(frame.H)}" role="img" aria-label="Plan of ${h(fl.name)}, project north up" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif">
+    <svg viewBox="0 0 ${f(frame.W)} ${f(frame.H)}" width="${f(frame.W)}" height="${f(frame.H)}" role="img" aria-label="Plan of ${many ? `${h(name)}, ` : ""}${h(fl.name)}, project north up" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif">
       ${frame.open}${upright(`
       <rect x="${M}" y="${M}" width="${f(p.width_m * scale)}" height="${f(p.depth_m * scale)}" fill="#ffffff" stroke="#1f2933" stroke-width="1.2"/>
       ${zones}
       <rect x="${M}" y="${M}" width="${f(p.width_m * scale)}" height="${f(p.depth_m * scale)}" fill="none" stroke="#1f2933" stroke-width="1.2"/>
-      <text x="${f(M + p.width_m * scale / 2)}" y="${f(H - 10)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(p.width_m)} m · street side</text>
+      <text x="${f(M + p.width_m * scale / 2)}" y="${f(H - 10)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(p.width_m)} m · ${streetWords}</text>
       <text x="${M - 12}" y="${f(M + p.depth_m * scale / 2)}" transform="rotate(-90 ${M - 12} ${f(M + p.depth_m * scale / 2)})" font-size="11" text-anchor="middle" fill="#5f6672">${h(p.depth_m)} m</text>`, turn)}</g>
       ${plateBearing != null ? northArrow(frame.W - 26, 28, plateBearing - turn, 11) : ""}
     </svg>`;
@@ -466,13 +496,19 @@ export function refreshPlanFloor(run = state.run) {
   const fig = $('.figure.sheet[data-sheet="plans"]');
   if (!fig || !run || !run.layout) return;
   const L = planLayout(run);
-  if (planFloor != null && !L.floors[planFloor]) planFloor = null;
+  if (planBuilding != null && !everyBuilding(L).some(o => buildingKey(o) === planBuilding)) planBuilding = null;
+  const B = pickedLayout(L);
+  if (planFloor != null && !B.floors[planFloor]) planFloor = null;
   const bar = $(".plans-floors", fig), over = $(".plans-overview", fig), one = $(".plans-floor", fig);
   if (!bar || !over || !one) return;
   bar.innerHTML = planFloorButtons(L);
-  $$("[data-plan-floor]", bar).forEach(b => b.addEventListener("click", () => { planFloor = b.dataset.planFloor === "" ? null : Number(b.dataset.planFloor); refreshPlanFloor(run); }));
+  $$("[data-plan-floor]", bar).forEach(b => b.addEventListener("click", () => {
+    planFloor = b.dataset.planFloor === "" ? null : Number(b.dataset.planFloor);
+    if (planFloor != null) planBuilding = b.dataset.planBuilding || null;
+    refreshPlanFloor(run);
+  }));
   over.hidden = planFloor != null; one.hidden = planFloor == null;
-  one.innerHTML = planFloor == null ? "" : floorPlanHtml(L, planFloor);
+  one.innerHTML = planFloor == null ? "" : floorPlanHtml(B, planFloor, everyBuilding(L));
 }
 
 /* The exits on every floor, from the building code: under the plans, each floor a line with its status; the

@@ -3028,6 +3028,11 @@ def _fit(options: list[str], room: float, size: float) -> str | None:
     return next((t for t in options if t and _tw(t, size) + 4 <= room), None)
 
 
+def _count_word(n: int) -> str:
+    """A small count in words, as a sentence says it. Pure."""
+    return {2: "two", 3: "three", 4: "four", 5: "five"}.get(n, str(n))
+
+
 def _legend(x: float, y: float, keys: list[str], max_w: float = 10_000.0, short: bool = False) -> tuple[list[str], float]:
     """The key: a swatch and the block's name (with its short name where the drawing uses one), wrapped to `max_w` px.
     Returns the elements and the height it took. Pure."""
@@ -3741,7 +3746,9 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     table a plan checker reads: FSR, coverage, height and yards against the schedule where the stack has one. The
     table's columns are measured from what they hold, and the plan takes the sheet's width (20 Nov 2026: cells printed
     over the status column, a band of empty paper sat beside the plan, the side labels straddled the lot line, the
-    lot's caption ran off the sheet and a polygon lot's yards had no dimension)."""
+    lot's caption ran off the sheet and a polygon lot's yards had no dimension). A form of more than one building (an
+    R1-1 courtyard) draws every building's footprint under its name, reads the coverage on them all and gives each its
+    own height row (8 Dec 2026: the sheet drew the front building only)."""
     lot, env = massing["lot"], massing["envelope"]
     W, D = lot["frontage_m"], lot["depth_m"]
     sb = env["setbacks_m"]
@@ -3751,15 +3758,30 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     bb = lot.get("bbox") or [0, 0, W, D]      # a polygon lot is drawn as itself, in its own extent
     polygon_lot = bool(lot.get("bbox"))
     bw, bd = max(bb[2] - bb[0], 1.0), max(bb[3] - bb[1], 1.0)
-    foot = float(pm["plate_area_m2"]) if pm.get("parts") else pm["plate_width_m"] * pm["plate_depth_m"]      # a plate in two parts: its own area, not the rectangle round it
+    blds = [b for b in (pm.get("buildings") or []) if b.get("footprint")]
+    many = len(blds) > 1
+    if many:
+        foot = sum(float(b["plate_area_m2"]) for b in blds)
+    else:
+        foot = float(pm["plate_area_m2"]) if pm.get("parts") else pm["plate_width_m"] * pm["plate_depth_m"]      # a plate in two parts: its own area, not the rectangle round it
     rows = [("Site area", f'{lot["area_m2"]:,.1f} m²', "", "")]
     fsr = _find(results, check="district_outright_fsr")
     rows.append(("Floor space ratio", f'{pm["fsr"]:.2f} ({pm["gfa_m2"]:,.0f} m²)', f'{fsr["values"].get("max_fsr_outright")} outright' if fsr else "no schedule in the stack", fsr["status"] if fsr else "info"))
     hgt = _find(results, check="district_outright_height")
-    rows.append(("Height", f'{pm["height_m"]} m, {pm["storeys"]} storeys', f'{hgt["values"].get("max_height_m_outright")} m outright' if hgt else "no schedule in the stack", hgt["status"] if hgt else "info"))
+    if many:
+        # a row a building, each against the schedule's figure: within it is a pass, over it keeps the ledger's word
+        lim = hgt["values"].get("max_height_m_outright") if hgt else None
+        for b in blds:
+            nm = str(b["name"])
+            nm = nm[:1].lower() + nm[1:] if nm[1:2].islower() else nm
+            over = isinstance(lim, (int, float)) and float(b["height_m"]) > float(lim) + 1e-9
+            stt = (("conditional" if hgt["status"] == "pass" else hgt["status"]) if over else "pass" if isinstance(lim, (int, float)) else hgt["status"]) if hgt else "info"
+            rows.append((f"Height, {nm}", f'{b["height_m"]:g} m, {b["storeys"]} storeys', f"{lim} m outright" if hgt else "no schedule in the stack", stt))
+    else:
+        rows.append(("Height", f'{pm["height_m"]} m, {pm["storeys"]} storeys', f'{hgt["values"].get("max_height_m_outright")} m outright' if hgt else "no schedule in the stack", hgt["status"] if hgt else "info"))
     cov_rule = next((r for r in results if r["rule_id"].endswith(".site_coverage") and r["status"] != "not_applicable"), None)
     area = float(lot["area_m2"] or 0) or 1.0
-    rows.append(("Site coverage", f'{foot / area * 100:.0f}% ({foot:,.0f} m²)', f'{cov_rule["values"].get("max_site_coverage", 0) * 100:.0f}% maximum' if cov_rule else "no schedule in the stack", ("pass" if foot / area <= cov_rule["values"].get("max_site_coverage", 1) else "conditional") if cov_rule else "info"))
+    rows.append(("Site coverage", f'{foot / area * 100:.0f}% ({foot:,.0f} m²' + (f", {len(blds)} buildings" if many else "") + ")", f'{cov_rule["values"].get("max_site_coverage", 0) * 100:.0f}% maximum' if cov_rule else "no schedule in the stack", ("pass" if foot / area <= cov_rule["values"].get("max_site_coverage", 1) else "conditional") if cov_rule else "info"))
     yards = _find(results, check="district_setbacks")
     # the streets and the lane the architect set along the lot (site.lot_edges, massing's envelope.sides): every street
     # takes the front yard, the lane its own row; a rear or side no edge takes has no row
@@ -3820,7 +3842,7 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     drawn = sum(1 for t in placed_trees if trees_barriers.get(t.get("id")))
     lot_words = ((f'Lot polygon {lot.get("polygon_area_m2", lot["area_m2"]):,.0f} m² ({(lot.get("shape") or {}).get("class", "polygon").replace("_", " ")}); dashed red: the setback envelope, '
                   f'dotted: the plate box {env["width_m"]} × {env["depth_m"]} m' if polygon_lot else f'Lot {W} × {D} m; dashed red: the setback envelope {env["width_m"]} × {env["depth_m"]} m')
-                 + '; blue: the footprint' + (f'; {drawn} protection barrier{"s" if drawn != 1 else ""} (By-law 9958, Schedule A)' if drawn else ('; the retained trees have no surveyed position, so no barriers are drawn' if trees_barriers else "")) + '.')
+                 + (f'; blue: the footprints of the {_count_word(len(blds))} buildings, each named' if many else '; blue: the footprint') + (f'; {drawn} protection barrier{"s" if drawn != 1 else ""} (By-law 9958, Schedule A)' if drawn else ('; the retained trees have no surveyed position, so no barriers are drawn' if trees_barriers else "")) + '.')
     cap_lines = _wrap_words(lot_words, max(40, int(inner / (11 * EM_PER_CHAR))))
     street_y = oy + pd + (30 if street_dir == (0, 1) else 14)
     bar_y = street_y + 16
@@ -3846,16 +3868,38 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         box_ring = [[bx["x"], bx["y"]], [bx["x"] + bx["w"], bx["y"]], [bx["x"] + bx["w"], bx["y"] + bx["d"]], [bx["x"], bx["y"] + bx["d"]]]
         out.append(f'<polygon points="{pts(box_ring)}" fill="none" stroke="{TONES["envelope"]}" stroke-width="0.8" stroke-dasharray="2 2"/>')
     # the footprint as the massing has it: a rectangle, turned where the architect turned the mass
-    out.append(f'<polygon points="{pts(pm["footprint"])}" fill="{TONES["two_bed"]}" fill-opacity="0.55" stroke="{TONES["accessible"]}" stroke-width="1.2"/>')
-    fp_page = [T(x, y) for x, y in pm["footprint"]]
-    fx, fy = min(p[0] for p in fp_page), min(p[1] for p in fp_page)     # its top-left on the sheet
-    fp_words = (f'two parts, {pm["plate_area_m2"]:,.0f} m² a floor, {pm["storeys"]} storeys' if pm.get("parts") else
-                f'{pm["plate_width_m"]} × {pm["plate_depth_m"]} m, {pm["storeys"]} storeys' + (f', turned {pm["angle_deg"]:g}°' if pm.get("angle_deg") else ""))
-    fp_room = max(p[0] for p in fp_page) - fx
-    if _tw(fp_words, 10) + 8 > fp_room:
-        fp_words = _fit([fp_words, f'{pm["plate_width_m"]} × {pm["plate_depth_m"]} m', f'{pm["storeys"]} st.'], fp_room - 4, 10) or ""
-    if fp_words:
-        out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14:.1f}" font-size="10" fill="{TONES["ink"]}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke">{_esc(fp_words)}</text>')
+    label = f'fill="{TONES["ink"]}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke"'
+    if many:
+        # every building of the form, each named in its own outline: the name, then its size and storeys where they fit
+        for b in blds:
+            out.append(f'<polygon points="{pts(b["footprint"])}" fill="{TONES["two_bed"]}" fill-opacity="0.55" stroke="{TONES["accessible"]}" stroke-width="1.2"/>')
+            fp_page = [T(x, y) for x, y in b["footprint"]]
+            fx, fy = min(p[0] for p in fp_page), min(p[1] for p in fp_page)
+            room, tall = max(p[0] for p in fp_page) - fx - 10, max(p[1] for p in fp_page) - fy
+            dims, levels = f'{b["width_m"]:g} × {b["depth_m"]:g} m', f'{b["storeys"]} storeys'
+            short = str(b["name"]).replace(" building", "").split(" (")[0]
+            if tall >= 34:
+                # the name, then the size and storeys on one line, or on two where the outline is tall enough
+                lines = [_fit([str(b["name"]), short], room, 10)]
+                one = _fit([f"{dims}, {levels}"], room, 10)
+                lines += [one] if one else ([_fit([dims], room, 10), _fit([levels, f'{b["storeys"]} st.'], room, 10)] if tall >= 46 else [_fit([levels, f'{b["storeys"]} st.'], room, 10)])
+            else:
+                lines = [_fit([f"{b['name']}, {dims}, {levels}", f"{b['name']}, {levels}", str(b["name"]), short], room, 10)]
+            lines = lines[:1] + [ln for ln in lines[1:] if ln] if lines[0] else []
+            for i, ln in enumerate(lines):
+                bold = "" if i else ' font-weight="600"'
+                out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14 + 13 * i:.1f}" font-size="10"{bold} {label}>{_esc(ln)}</text>')
+    else:
+        out.append(f'<polygon points="{pts(pm["footprint"])}" fill="{TONES["two_bed"]}" fill-opacity="0.55" stroke="{TONES["accessible"]}" stroke-width="1.2"/>')
+        fp_page = [T(x, y) for x, y in pm["footprint"]]
+        fx, fy = min(p[0] for p in fp_page), min(p[1] for p in fp_page)     # its top-left on the sheet
+        fp_words = (f'two parts, {pm["plate_area_m2"]:,.0f} m² a floor, {pm["storeys"]} storeys' if pm.get("parts") else
+                    f'{pm["plate_width_m"]} × {pm["plate_depth_m"]} m, {pm["storeys"]} storeys' + (f', turned {pm["angle_deg"]:g}°' if pm.get("angle_deg") else ""))
+        fp_room = max(p[0] for p in fp_page) - fx
+        if _tw(fp_words, 10) + 8 > fp_room:
+            fp_words = _fit([fp_words, f'{pm["plate_width_m"]} × {pm["plate_depth_m"]} m', f'{pm["storeys"]} st.'], fp_room - 4, 10) or ""
+        if fp_words:
+            out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14:.1f}" font-size="10" {label}>{_esc(fp_words)}</text>')
     # the yards, dimensioned on the lot: across the envelope's middle, from the lot line to the envelope line
     if env_ring:
         ex = [x for x, _ in env_ring]

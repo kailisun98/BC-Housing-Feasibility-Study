@@ -2527,6 +2527,20 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
   CD-1 the rules do not hold: step 3 asks the storeys), `not_permitted` (another tenure). Walked through the engine on
   nine addresses and two assemblies, and in the browser on four cases to a memo. The fixture
   `tests/fixtures/525-campbell-ave-lots.json` holds the two lookups the test merges.
+- **The corner from any lot of an assembly, and the lane behind it (8 Dec 2026).** Kai pressed two interior lots on a
+  street and then the corner lot addressed on the cross street; the first lot saw no corner, so the merged lot read
+  37.2 m along the address street by 15.2 m deep and R1-1 refused a multiplex on its 30.4 m site depth (3.1.2.4(b)).
+  Kai's reading: the address street stays the main frontage, the cross street is the second street frontage, the lane
+  is past the far end. `assemble_sites` now takes the cross street from any lot (`_corner_street`: another lot's own
+  street or cross street that runs along an end of the merged lot in its context, `_road_side`), writes it as
+  `parcel.street.cross_street` and the frame's `snapped_m.cross_street`, and `corner_yard_front` then reads the yards
+  from it as for a single corner lot. The lane behind the lots as so fronted is read from the context's roads
+  (`_lane_behind`: an unnamed service way parallel to the front within `LANE_BEYOND_REAR_M` past the rear line) and
+  offered as `site.suggested["context.lane_behind"]` as the lookup offers it (True, or False where the City's lanes were
+  read); the architect's flow takes it ("Read from the site"). The first lot still gives the address street and the
+  context, so pressing the corner lot first makes its street the address frontage (the yards read the same). Checked in
+  the browser: the three lots as R1-1, Owned, give a single building of 6 homes (8 as rental) on 15.2 × 37.0 m.
+  `tests/test_assembly_corner.py` (invented streets, no real addresses).
 - **The second step in plainer words, and what the site tells (8 Dec 2026, a second pass the same day).** Step 02 is
   "Zoning and setbacks": "Zoning proposed" (the current zoning, or "X, a rezoning"), "Tenure", "Setbacks (m)" filled in
   from the zoning proposed. A setback the architect changes says "Confirm with the City for a relaxation" under it when

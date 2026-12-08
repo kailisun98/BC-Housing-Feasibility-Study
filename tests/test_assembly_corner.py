@@ -1,0 +1,142 @@
+"""A corner the first lot does not see, and the lane behind an assembly (8 Dec 2026).
+
+Kai pressed two lots addressed on one street and the corner lot addressed on the cross street, the corner lot last. The
+assembly took its street and context from the first lot, an interior lot with no cross street, so no corner was seen:
+the merged lot read 37.2 m along the address street by 15.2 m deep, and R1-1 refused a multiplex on its 30.4 m minimum
+site depth (s.3.1.2.4(b)). Kai: the address street stays the main frontage, the cross street is the second street
+frontage, and the lane runs past the far end. So the yards are read from the cross street, the shorter street side
+(the 20 Nov corner rule, lookup.corner_yard_front), and the lane behind the lots as so fronted is offered as the lookup
+offers it. The lots here are invented (made-up streets, round figures), laid out as that block was.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+import unittest
+from datetime import date
+
+from ffm import assembly, suggest
+from ffm.checks import lot_as_fronted
+
+ON = date(2026, 12, 8)
+LAT0, LON0 = 49.28, -123.085
+K_LAT, K_LON = 110540.0, 111320.0 * math.cos(math.radians(LAT0))     # as boundary._context_frame
+CITY = "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees"
+
+
+def _ll(x: float, y: float) -> list[float]:
+    """A point x m east and y m north of the block's origin, as [lon, lat]."""
+    return [LON0 + x / K_LON, LAT0 + y / K_LAT]
+
+
+def _ring(x0: float, x1: float, y0: float = 0.0, y1: float = 15.2) -> list[list[float]]:
+    return [_ll(x0, y0), _ll(x1, y0), _ll(x1, y1), _ll(x0, y1)]
+
+
+# the block: Alder St runs east-west 10 m south of the lots, Birch St north-south 10 m east of the corner lot, and an
+# unnamed lane north-south 2.5 m past the west end of the three lots (so behind them as fronted from Birch St)
+ROADS = [
+    {"id": 1, "name": "Alder St", "highway": "residential", "width_m": 11.0, "points": [[-60.0, -10.0], [47.2, -10.0], [110.0, -10.0]]},
+    {"id": 2, "name": "Birch St", "highway": "residential", "width_m": 11.0, "points": [[47.2, -70.0], [47.2, -10.0], [47.2, 90.0]]},
+    {"id": 3, "name": None, "highway": "service", "width_m": 5.0, "points": [[-2.5, -10.0], [-2.5, 90.0]]},
+]
+
+
+def _lot(address: str, x0: float, x1: float, street: dict, site_id: str) -> dict:
+    """A lot from x0 to x1 m east, 15.2 m north of Alder St's line, with its context as a lookup frames it: x along its
+    own street, the lot above it, the origin at its front-left corner."""
+    on_alder = street["name"] == "Alder St"
+    W, D = (round(x1 - x0, 2), 15.2) if on_alder else (15.2, round(x1 - x0, 2))
+    cx, cy = (x0 + x1) / 2, 7.6
+    if on_alder:      # x east, y north, the origin at (x0, 0)
+        to_lot, bearing, cross = (lambda X, Y: [X - x0, Y]), 90.0, None
+    else:             # fronted on Birch St to the east: x north, y west, the origin at (x1, 0)
+        to_lot, bearing, cross = (lambda X, Y: [Y, x1 - X]), 0.0, {"name": "Alder St", "side": "left"}
+    lon, lat = _ll(cx, cy)
+    return {"id": address.lower().replace(" ", "-"), "address": f"{address}, Vancouver, BC", "municipality": "City of Vancouver",
+            "zoning_district": "RT-3", "frontage_m": W, "depth_m": D, "context": {"street": {"name": street["name"]}},
+            "parcel": {"polygon_lonlat": _ring(x0, x1), "site_id": site_id, "street": street},
+            "osm": {"source": CITY, "center": {"lat": lat, "lon": lon},
+                    "frame": {"x_axis_bearing_deg": bearing, "front_street": street["name"], "snapped_m": {"x": 0.0, "y": 0.0, "cross_street": cross}},
+                    "roads": [{**r, "points": [to_lot(X, Y) for X, Y in r["points"]]} for r in ROADS], "buildings": [], "trees": []}}
+
+
+ALDER = {"name": "Alder St", "bearing_deg": 0.0}
+BIRCH = {"name": "Birch St", "bearing_deg": 90.0, "cross_street": {"name": "Alder St", "bearing_deg": 0.0}}
+
+
+def lots():
+    """Two interior lots on Alder St, then the corner lot addressed on Birch St (12.4 m along Alder each, 15.2 m deep)."""
+    return [_lot("10 Alder St", 0.0, 12.4, dict(ALDER), "1"),
+            _lot("20 Alder St", 12.4, 24.8, dict(ALDER), "2"),
+            _lot("90 Birch St", 24.8, 37.2, copy.deepcopy(BIRCH), "3")]
+
+
+class TheCornerFromAnyLot(unittest.TestCase):
+    def test_the_corner_lot_pressed_last_still_makes_a_corner_assembly(self):
+        s = assembly.assemble_sites(lots())
+        self.assertAlmostEqual(s["frontage_m"], 37.2, delta=0.2)      # the address frontage stays along Alder St
+        self.assertEqual(s["parcel"]["street"]["name"], "Alder St")
+        self.assertEqual(s["parcel"]["street"]["cross_street"]["name"], "Birch St")
+        self.assertEqual(s["front_face"], {"street": "Birch St"})     # the yards from the shorter street side
+        self.assertEqual(s["front_street"], "Birch St")
+        self.assertEqual(s["osm"]["frame"]["snapped_m"]["cross_street"], {"name": "Birch St", "side": "right"})
+        W, D = lot_as_fronted(s)
+        self.assertAlmostEqual(W, 15.2, delta=0.3)
+        self.assertAlmostEqual(D, 37.2, delta=0.3)
+        self.assertIn("read from Birch St", s["notes"])
+
+    def test_the_input_lots_are_not_changed(self):
+        given = lots()
+        before = copy.deepcopy(given)
+        assembly.assemble_sites(given)
+        self.assertEqual(given, before)
+
+    def test_the_lane_past_the_far_end_is_offered_as_behind_the_lots(self):
+        s = assembly.assemble_sites(lots())
+        lane = s["suggested"]["context.lane_behind"]
+        self.assertIs(lane["value"], True)
+        self.assertIn("as they are fronted from Birch St", lane["why"])
+        self.assertAlmostEqual(lane["also"]["context.lane_to_centre_line_m"], 2.5, delta=0.3)
+        self.assertNotIn("lane_behind", s.get("context") or {})        # offered, never applied
+
+    def test_the_corner_lot_pressed_first_reads_the_same(self):
+        L = lots()
+        s = assembly.assemble_sites([L[2], L[0], L[1]])
+        self.assertNotIn("front_face", s)                              # Birch St is already the short side
+        W, D = lot_as_fronted(s)
+        self.assertAlmostEqual(W, 15.2, delta=0.3)
+        self.assertAlmostEqual(D, 37.2, delta=0.3)
+        self.assertIs(s["suggested"]["context.lane_behind"]["value"], True)
+
+    def test_two_interior_lots_are_no_corner_and_have_no_lane_behind(self):
+        s = assembly.assemble_sites(lots()[:2])
+        self.assertNotIn("front_face", s)
+        self.assertNotIn("cross_street", s["parcel"]["street"])
+        lane = s["suggested"]["context.lane_behind"]
+        self.assertIs(lane["value"], False)                           # the lane runs along the side, not behind
+        self.assertIn("City's lanes show none", lane["why"])
+
+    def test_a_street_behind_the_lots_is_not_a_corner(self):
+        L = lots()
+        # the third lot named on a street that runs behind the block, not along an end of it
+        L[2]["parcel"]["street"] = {"name": "Cedar St", "bearing_deg": 0.0}
+        L[0]["osm"]["roads"].append({"id": 4, "name": "Cedar St", "highway": "residential", "width_m": 11.0,
+                                     "points": [[-60.0, 25.2], [110.0, 25.2]]})
+        s = assembly.assemble_sites(L)
+        self.assertNotIn("front_face", s)
+        self.assertNotIn("cross_street", s["parcel"]["street"])
+
+    def test_r1_1_offers_a_multiplex_once_the_offered_lane_is_taken(self):
+        s = assembly.assemble_sites(lots())
+        site = dict(s, tested_district="R1-1", context={**(s.get("context") or {}), "lane_behind": True})
+        D = suggest.read_design(site, ON, {"tenure": "secured_market_rental"})["design"]
+        self.assertNotIn("reason", D)
+        self.assertEqual(D["r11"]["form"]["status"], "ok")
+        self.assertFalse(D["r11_notes"])                               # no "a multiplex needs a lane" note
+        self.assertTrue(D["storeys"])
+
+
+if __name__ == "__main__":
+    unittest.main()

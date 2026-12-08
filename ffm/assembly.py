@@ -518,6 +518,17 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
         site["osm"] = block
     else:
         site["notes"] += " The streets and buildings around the lots are not drawn: find the first lot with its context to place them."
+    # the corner where the first lot has none: another lot of the assembly named on, or meeting, another street that
+    # runs along an end of the merged lot (8 Dec 2026: two interior lots and the corner lot addressed on the cross street,
+    # pressed last, merged to 37.2 m along the address street by 15.2 m with no corner seen, so R1-1 read a 15.2 m site
+    # depth; Kai: the address street stays the main frontage, the cross street is the second, the lane past the far end)
+    if not street.get("cross_street") and block:
+        cross = _corner_street(whole, street, block, metrics)
+        if cross:
+            street = {**street, "cross_street": {k: cross[k] for k in ("name", "bearing_deg") if cross.get(k) is not None}}
+            site["parcel"]["street"] = street
+            if not (block["frame"].get("snapped_m") or {}).get("cross_street"):
+                block["frame"].setdefault("snapped_m", {})["cross_street"] = {"name": cross["name"], "side": cross["side"]}
     # a corner assembly's yards are read from its shorter street side, as a single corner lot's are (lookup.assemble;
     # 7 Dec 2026: two 7.7 m lots at 525 Campbell Ave merged to 37.3 m along Campbell by 15.3 m, the front was left on
     # Campbell, and a 10.7 m rear yard on 15.3 m of depth left no plate). A front the context cannot place is not written.
@@ -535,4 +546,103 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
             site.pop("front_face", None)
             site.pop("front_street", None)
             site["notes"] += f" A corner assembly: {yard_front} may be the front the yards are read from, but the streets on file do not show it adjoining the lots. Say which street is the front."
+    # a lane behind the assembly as it is fronted, from the streets drawn round it: each lot's own lookup read the lane
+    # behind that lot alone, which is not the assembly's (the same 8 Dec case: the lane runs past the north end of the
+    # three lots, behind none of them as each is fronted). Offered as lookup.assemble offers it, never applied here.
+    if block:
+        lane = _lane_behind(site)
+        city_lanes = "lanes" in str(block.get("source") or "")
+        front_words = f" from {site['front_face']['street']}" if site.get("front_face") else ""
+        if lane:
+            site.setdefault("suggested", {})["context.lane_behind"] = {
+                "value": True, "source": "the streets around the lots" + (" (City of Vancouver Open Data: lanes)" if city_lanes else " (OpenStreetMap)"),
+                "why": f"a lane runs behind the lots as they are fronted{front_words}, its centre line about {lane['to_centre_line_m']} m past the rear lot line",
+                "also": {"context.lane_to_centre_line_m": lane["to_centre_line_m"]}}
+        elif city_lanes:
+            site.setdefault("suggested", {})["context.lane_behind"] = {
+                "value": False, "source": "the streets around the lots (City of Vancouver Open Data: lanes)",
+                "why": f"the City's lanes show none behind the lots as they are fronted{front_words}"}
     return site
+
+
+def _road_side(block: dict, name: str, W: float, D: float) -> str | None:
+    """Which end of the merged lot (x from 0 to W along the front street, y from 0 to D) a named road runs along in the
+    context block: "left" or "right" where a stretch of it within 30 degrees of the end's line passes beside the lot's
+    depth, its centre line within ADJOIN_M plus half its width of that end; else None (along the front, behind, or
+    not near)."""
+    from .boundary import ADJOIN_M
+    from .osm import norm_name
+    want, best = norm_name(name), None
+    for rd in block.get("roads") or []:
+        if not rd.get("name") or norm_name(rd["name"]) != want:
+            continue
+        reach = float(rd.get("width_m") or 10.0) / 2 + ADJOIN_M
+        pts = [(float(p[0]), float(p[1])) for p in rd.get("points") or []]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            if abs(by - ay) < 1e-6 or abs(bx - ax) > abs(by - ay) * math.tan(math.radians(30)):
+                continue     # not along an end of the lot
+            if max(ay, by) < 0 or min(ay, by) > D:
+                continue     # not beside the lot's depth
+            x = (ax + bx) / 2
+            for side, gap in (("left", -x), ("right", x - W)):
+                if 0 <= gap <= reach and (best is None or gap < best[0]):
+                    best = (gap, side)
+    return best[1] if best else None
+
+
+def _corner_street(lots: list[dict], street: dict, block: dict, metrics: dict) -> dict | None:
+    """Another street the assembled lot turns a corner on, where the first lot named none: a street another lot is
+    addressed on, or that lot's own cross street, that is not the first lot's street and runs along an end of the
+    merged lot in its context. {name, bearing_deg, side}, or None."""
+    from .osm import norm_name
+    own = norm_name(street.get("name") or "")
+    W, D = float(metrics.get("frontage_m") or 0), float(metrics.get("depth_m") or 0)
+    if not own or not W or not D:
+        return None
+    seen = set()
+    for s in lots[1:]:
+        st = (s.get("parcel") or {}).get("street") or {}
+        for c in [st, st.get("cross_street") or {}] + list(st.get("cross_streets") or []):
+            name = (c or {}).get("name")
+            if not name or norm_name(name) == own or norm_name(name) in seen:
+                continue
+            seen.add(norm_name(name))
+            side = _road_side(block, name, W, D)
+            if side:
+                return {"name": name, "bearing_deg": c.get("bearing_deg"), "side": side}
+    return None
+
+
+def _lane_behind(site: dict) -> dict | None:
+    """A lane behind the lot as it is fronted (turned to `front_face` where one is set), from the roads in its context
+    block: an unnamed service way (the City's lanes; OpenStreetMap's alleys) running within 25 degrees of the front,
+    past the rear lot line by at most lookup.LANE_BEYOND_REAR_M, along at least half the lot's width. {to_centre_line_m}
+    from the rear lot line, or None."""
+    from .boundary import apply_orientation, lot_ring, oriented_ring
+    from .lookup import LANE_BEYOND_REAR_M
+    try:
+        o = oriented_ring(site)
+    except ValueError:
+        return None
+    if o:
+        ring = [tuple(p) for p in o["ring"]]
+        move = lambda p: apply_orientation(o["orientation"], p)
+    else:
+        base = lot_ring(site)
+        ring = [tuple(p) for p in base["ring"]] if base else [(0.0, 0.0), (float(site["frontage_m"]), float(site["depth_m"]))]
+        move = lambda p: (float(p[0]), float(p[1]))
+    x0, x1 = min(p[0] for p in ring), max(p[0] for p in ring)
+    rear = max(p[1] for p in ring)
+    best = None
+    for rd in (site.get("osm") or {}).get("roads") or []:
+        if rd.get("highway") != "service" or rd.get("name"):
+            continue
+        pts = [move(p) for p in rd.get("points") or []]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            if abs(bx - ax) < 1e-6 or abs(by - ay) > abs(bx - ax) * math.tan(math.radians(25)):
+                continue     # not parallel to the front
+            along = min(max(ax, bx), x1) - max(min(ax, bx), x0)
+            beyond = (ay + by) / 2 - rear
+            if along >= (x1 - x0) / 2 and -3 <= beyond <= LANE_BEYOND_REAR_M and (best is None or beyond < best):
+                best = beyond
+    return {"to_centre_line_m": round(max(0.0, best), 1)} if best is not None else None

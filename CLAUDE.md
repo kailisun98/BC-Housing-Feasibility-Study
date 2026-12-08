@@ -2811,6 +2811,44 @@ fit the funders' areas as this does not apply." What a later session must know:
   launch.json`): four steps, the sale view, a run with a margin, the Money tab, a stale band on a money edit, no console
   errors; the run folder was deleted. Not checked: the rental view's run, the paper PDF, a phone width.
 
+## The architect's PDF is a pre-application package for the City (8 Dec 2026)
+
+Kai: "For the architect view, the PDF generated should be laid out with the information showing like a
+preapplication to the city", with a practice's Preliminary Project Inquiry to the City of Vancouver as the model (kept
+outside the repository: it is that office's document). What a later session must know:
+- **The module** `ffm/ui/preapp.js` (`preappDocument(run)`, `PREAPP_TITLE`), imported only by paper.js (lazy), never the
+  other way. In the architect's layout (`state.mode === "architect"`: the architect, the developer, the cohousing group
+  and the homeowner) Download PDF (`exportPdf()`, labelled "Pre-application PDF" by `setMode`) and Print
+  (`paperFor(run)`) give the package; `exportPdf("memo")` / `#pdf-memo-btn` (More formats, architect's layout only) is
+  the memo itself; the other layouts are unchanged. `paperFit` moved to figures/common.js for both papers.
+- **The sheets**: 11 × 17 landscape, one fixed `.pg` each (so the contents give page numbers; a long table is cut into
+  sheets by an estimate of its rows' lines, `chunk`). Cover (the axon in its context, the signal field), Project team |
+  Letter of intent, At a glance | Contents, then four sections each opened by a divider: 1 Introduction (site data and
+  build summary | permitted by zoning against proposed, from `run.guidelines`, and the three routes); 2 Site context
+  (FIG 01 at print size, the existing site with the trees beside the code site plan); 3 Preliminary proposal (massing
+  and rationale with the axon and Section A–A, homes and program | stacking, elevations, the figures past the schedule |
+  the numbered questions for City staff, each with what the package reads until it is answered and who is asked);
+  4 Appendices (floor plans, area schedule, the zoning and code clauses of layers A to D with a source column, sources |
+  about this package, with the disclaimer naming the City). No money: the pro-forma stays in the memo.
+- **Words follow the route** (`routeKind`, `PAST`): a figure past the schedule is a relaxation for the Director's
+  discretion; "beyond the schedule, for the rezoning to set" on a rezoning or a tested district; and under a rezoning
+  Council approved, "set by the rezoning" with a Rezoned mark (the guidelines table is then the zoning before it).
+  `questionsOf` keeps the City's open items for staff and leaves out the funders' and the operator's.
+- **Floor plans** are drawn here (`floorSvg`), to Kai's conventions: dimensions to the right and the foot on 0.3 pt
+  lines, the scale bar under the plan and the north arrow at its bottom right, project north up (`projectTurn`), the
+  street named on its side, block names fitted to their width (`fitWords`). Every plan in a package shares one standard
+  scale (`plansLayout`: the fewest sheets at a scale no more than two steps under one plan a sheet, then the largest;
+  998 E 19th Ave two a sheet at 1:300, Expo's tower two a sheet at 1:200, Glen Drive 1:250). Identical floors in a row
+  are drawn once ("Levels 3 to 5"). The engine's sheets (code site plan, stacking, elevations) print at their screen
+  size (`sheetAt`), never blown up. FIG 01 and the code site plan are the shared drawings, so they follow whatever
+  convention those modules draw.
+- Found on the way: `figures/fig3d.js` called `storeyZs` (section.js) without importing it, so every axon of a proposed
+  mass threw (the cover and the massing sheet came out blank); now imported.
+- `tests/test_preapp.py`. Checked by printing through headless Edge with `render_pdf`'s flags on 998 E 19th Ave as
+  approved (19 sheets), Expo's 12-storey what-if (20), 375 Glen Drive as proposed (21) and the 636/648 Keefer St
+  assembly draft (20): each prints exactly its sheet count, nothing clipped. Not checked: the in-page print dialog
+  without a server, a multi-building R1-1 form's plans, a run with no massing.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

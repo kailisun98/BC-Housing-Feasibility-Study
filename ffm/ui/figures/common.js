@@ -38,6 +38,25 @@ export function fitLabels(box, build) {
   return fs;
 }
 
+/* A drawing's labels at a printed size: the font size, in the drawing's metres, that prints `mm` tall when the
+   drawing is fitted into a box `boxW` by `boxH` millimetres. The label room in a figure grows with the label size,
+   so the width is read back from each pass's viewBox until it settles. Used by both paper documents (paper.js, the
+   memo; preapp.js, the architect's pre-application package), which are loaded lazily and cannot import each other. */
+export function paperFit(build, boxW, boxH, mm = 2.3) {
+  let fs = null, svg = "";
+  for (let pass = 0; pass < 4; pass++) {
+    svg = build(fs);
+    const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1];
+    if (!vb) break;
+    const [, , w, hgt] = vb.split(/\s+/).map(Number);
+    const scale = Math.min(boxW / w, boxH / hgt);   // mm per metre once fitted
+    const next = mm / scale;
+    if (fs && Math.abs(next - fs) / fs < 0.02) break;
+    fs = next;
+  }
+  return svg;
+}
+
 /* A scale bar in the drawing's corner: a round length near a third of the frame, in two halves, each half labelled
    (20 Nov 2026: "0 … 50 m" left the reader to halve it; now 0 / 25 / 50 m). */
 export function scaleBar(x, y, frameW, fs) {

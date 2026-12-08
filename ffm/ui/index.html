@@ -173,6 +173,7 @@
         <button id="revit-btn" class="btn btn-quiet" type="button" disabled aria-expanded="false" aria-controls="export-panel" title="The two PowerShell lines that build this memo's masses and sheet FFM-01 in Revit, and a check of the result">Build it in Revit…</button>
         <details class="more-formats"><summary class="btn btn-quiet">More formats</summary>
           <div class="action-bar">
+            <button id="pdf-memo-btn" class="btn btn-quiet" type="button" disabled title="The memo itself, on letter pages: every answer, rule, number and source, and how to reproduce it">Memo PDF</button>
             <button id="pdf-short-btn" class="btn btn-quiet" type="button" disabled>Short PDF</button>
             <a id="dl-html" class="btn btn-quiet" download aria-disabled="true">Memo as HTML</a>
             <a id="dl-md" class="btn btn-quiet" download aria-disabled="true">Memo as Markdown</a>
@@ -181,7 +182,7 @@
           </div>
           <!-- what each format is for, beside them (26 Nov 2026: the note lived in a footer that is hidden once the actions
                move into the title block) -->
-          <p class="export-note formats-note">Download PDF is the memo to send for review: every answer names the rules that decide it, every rule its numbers and source, and the last section says how to reproduce it; Print gives the same pages. The board PDF is two pages: the decision wanted, the four answers, the top open items and the sources they cite. The short PDF adds the money line by line. The HTML memo opens in any browser; the Markdown is the same text for a repository or a wiki.</p>
+          <p class="export-note formats-note">Download PDF is the memo to send for review: every answer names the rules that decide it, every rule its numbers and source, and the last section says how to reproduce it; Print gives the same pages. The board PDF is two pages: the decision wanted, the four answers, the top open items and the sources they cite. The short PDF adds the money line by line. The HTML memo opens in any browser; the Markdown is the same text for a repository or a wiki. <span class="for-architect">For the architect, Download PDF and Print give the pre-application package for the City on 11 × 17 sheets (the site, the proposal against the zoning, the relaxations, the questions for staff and the floor plans); Memo PDF is the memo itself.</span></p>
         </details>
       </div>
       <div id="board-panel" hidden></div>

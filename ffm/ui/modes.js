@@ -164,6 +164,12 @@ export function setMode(mode, remember = true, announce = true) {
   // it after Print (24 Nov 2026: a CSS order moved it on screen only)
   const bar = $("#export-actions"), revitBtn = $("#revit-btn");
   if (bar && revitBtn) { if (mode === "architect") bar.prepend(revitBtn); else { const pr = $("#print-btn", bar); if (pr) pr.after(revitBtn); } }
+  // the architect's PDF is the pre-application package for the City (preapp.js, 8 Dec 2026), and says so
+  const pdfBtn = $("#pdf-btn");
+  if (pdfBtn) {
+    pdfBtn.textContent = mode === "architect" ? "Pre-application PDF" : "Download PDF";
+    pdfBtn.title = mode === "architect" ? "The run laid out for the City as a preliminary project inquiry, on 11 × 17 sheets: the site, the proposal against the zoning, the relaxations, the questions for staff and the floor plans" : "";
+  }
   if (remember) { try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* storage off: the choice lasts this visit */ } }
   // a link that names the layout names the one on screen, so Back and a reload come back to it (20 Nov 2026: Back
   // restores each entry's layout, and an entry still saying ?mode=manager would have undone the switch)

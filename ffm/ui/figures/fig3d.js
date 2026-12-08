@@ -2,6 +2,7 @@
 
 import { h } from "../core/util.js";
 import { BLOCK_TONE, FIG, HALF, halo, massParts, NS, programLayouts, sunShadows, SVG_OPEN } from "./common.js";
+import { storeyZs } from "./section.js";   // the floor levels, as the section draws them (was used here unimported)
 import { state } from "../core/state.js";
 
 /* FIG 01 in three dimensions: an orbitable axonometric of the lot, the setback envelope and the two masses, drawn

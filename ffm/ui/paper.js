@@ -15,30 +15,14 @@ import { stackable, stackFigure, stackOf } from "./memo/stack.js";
 import { fewWords, lanesHtml } from "./memo/lanes.js";
 import { wordsFor } from "./memo/words.js";
 import { numberWords, valuesWords } from "./memo/ledger.js";
-import { siteContext } from "./figures/common.js";
+import { paperFit, siteContext } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { massLine, yardWords } from "./figures/cards.js";
 // the small drawing of outright against proposed that answer 1 carries on screen, on the first page (20 Nov 2026)
 import { envelopeFigure } from "./figures/envelope.js";
-
-/* A drawing's labels at a printed size: the font size, in the drawing's metres, that prints `mm` tall when the
-   drawing is fitted into a box `boxW` by `boxH` millimetres. The label room in a figure grows with the label size,
-   so the width is read back from each pass's viewBox until it settles. */
-function paperFit(build, boxW, boxH, mm = 2.3) {
-  let fs = null, svg = "";
-  for (let pass = 0; pass < 4; pass++) {
-    svg = build(fs);
-    const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1];
-    if (!vb) break;
-    const [, , w, hgt] = vb.split(/\s+/).map(Number);
-    const scale = Math.min(boxW / w, boxH / hgt);   // mm per metre once fitted
-    const next = mm / scale;
-    if (fs && Math.abs(next - fs) / fs < 0.02) break;
-    fs = next;
-  }
-  return svg;
-}
+// the architect's own paper: the pre-application package for the City, on 11 x 17 sheets (8 Dec 2026)
+import { preappDocument } from "./preapp.js";
 
 /* The memo laid out for paper, for whoever reviews it: a title block; the three answers with the rules that decide
    them; the open items and who resolves each; the comparison when there is one; every clause with its numbers; the
@@ -671,13 +655,15 @@ export function paperDocument(run, { short = false, board = false, decision = nu
    Where there is no server (the web version) or no such browser, the paper memo opens in the print dialog, where
    Save as PDF gives the same document. */
 /* `mode`: false the full memo, true the short one, "board" the two-page board memo (with `decision` where one was
-   typed at the download). */
+   typed at the download), "memo" the full memo whatever the layout. In the architect's layout (8 Dec 2026, Kai) false
+   is the pre-application package for the City (preapp.js), and the memo is "memo" (More formats, Memo PDF). */
 export async function exportPdf(mode = false, { decision = null } = {}) {
   const run = state.run;
   if (!run) return;
   const board = mode === "board", short = mode === true;
-  const html = paperDocument(run, { short, board, decision });
-  const name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_${board ? "board-memo" : `memo${short ? "-short" : ""}`}.pdf`;
+  const preapp = mode === false && state.mode === "architect";
+  const html = preapp ? preappDocument(run) : paperDocument(run, { short, board, decision });
+  const name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_${preapp ? "pre-application" : board ? "board-memo" : `memo${short ? "-short" : ""}`}.pdf`;
   if (!STATIC) {
     setStatus("Laying out the PDF…", "busy");
     try {
@@ -686,13 +672,19 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
         const url = URL.createObjectURL(await r.blob());
         const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        setStatus(board ? `Saved ${name}: the decision wanted, the four answers, the top open items and the sources they cite, for the board.`
+        setStatus(preapp ? `Saved ${name}: the pre-application package for the City on 11 × 17 sheets, the site, the proposal, the relaxations and the questions for staff. The memo itself is Memo PDF, under More formats.`
+          : board ? `Saved ${name}: the decision wanted, the four answers, the top open items and the sources they cite, for the board.`
           : short ? `Saved ${name}: ${rev(run.run_id)}'s ask, answers, open items, money and sources.` : `Saved ${name}: ${rev(run.run_id)}, its answers, open items, clauses, massing, full ledger, inputs and sources.`, "ok");
         return;
       }
     } catch (e) { /* no server answer: print instead */ }
   }
   printPaper(html, "In the print dialog, choose Save as PDF.");
+}
+
+/* What Print prints: the architect's pre-application package in the architect's layout, the memo everywhere else. */
+export function paperFor(run) {
+  return state.mode === "architect" ? preappDocument(run) : paperDocument(run);
 }
 
 /* The paper memo in the browser's print dialog, from a hidden frame, once its fonts have loaded. */

@@ -37,8 +37,11 @@ async function init() {
   checkForNewerBuild();
   $("#run-btn").addEventListener("click", runRules);
   // the paper memo is fetched the first time it is asked for (core/lazy.js)
-  $("#print-btn").addEventListener("click", () => { if (state.run) loadPaper().then(p => p.printPaper(p.paperDocument(state.run))).catch(err => toast(err.message, true)); });
+  // in the architect's layout Download PDF and Print give the pre-application package for the City (preapp.js), and
+  // Memo PDF the memo itself (8 Dec 2026)
+  $("#print-btn").addEventListener("click", () => { if (state.run) loadPaper().then(p => p.printPaper(p.paperFor(state.run))).catch(err => toast(err.message, true)); });
   $("#pdf-btn").addEventListener("click", () => loadPaper().then(p => p.exportPdf()).catch(err => toast(err.message, true)));
+  $("#pdf-memo-btn").addEventListener("click", () => loadPaper().then(p => p.exportPdf("memo")).catch(err => toast(err.message, true)));
   $("#pdf-short-btn").addEventListener("click", () => loadPaper().then(p => p.exportPdf(true)).catch(err => toast(err.message, true)));
   $("#pdf-board-btn").addEventListener("click", boardPdf);
   $("#save-site").addEventListener("click", () => saveAs("site"));

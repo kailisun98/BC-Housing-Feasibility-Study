@@ -336,7 +336,7 @@ export function renderFigures(run) {
   if (m) {
     const ctx = siteContext(run.ledger && run.ledger.inputs && run.ledger.inputs.site, m);
     const lotNote = lotAreaNote(m);
-    out.push(`<figure class="card figure">
+    out.push(`<figure class="card figure" data-fig="plan">
       <div id="fig-01">${figOne(m, ctx)}</div>
       <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright, dashed over it</span><span><i class="fig-env"></i>setback envelope</span><span><i class="fig-tree"></i>tree</span><span><i class="fig-building"></i>building</span><span><i class="fig-context"></i>road</span></div>
       <figcaption>${planCaption(m, ctx)}</figcaption>
@@ -346,7 +346,7 @@ export function renderFigures(run) {
     // the engine's notes the section bears on; the lot's area is said under the plan, and a height that adds nothing
     // over its storeys ("the extra 0.0 m") is no note
     const notes = (m.warnings || []).filter(w => !LOT_AREA_WARNING.test(w) && !/extra 0\.0 m/.test(w));
-    out.push(`<figure class="card figure">
+    out.push(`<figure class="card figure" data-fig="section">
       <div class="eyebrow">FIG 02 · Section A–A through the lot</div>
       <div class="fig-section" id="fig-02">${figSection(m, null, ctx)}</div>
       <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback envelope</span></div>
@@ -399,11 +399,11 @@ function renderSheets(run, n0) {
     <ul class="finding-list sheet-rules">${broken}${rules.map(c => `<li>${pill(c.status)}<span><span class="title">${h(c.block.replace(/_/g, " "))}:</span> <span class="cont">${h(c.rule)}. ${h(c.note ? c.note[0].toUpperCase() + c.note.slice(1) : "")}</span></span></li>`).join("")}</ul>
     ${egressHtml(L.egress)}
   </figure>`);
-  out.push(`<figure class="card figure sheet layout-sheet"><div class="fig-head"><div class="eyebrow">${fig(n0 + 1)} · Stacking</div>${stamp}</div><div class="sheet-body">${S.stacking || ""}</div>
+  out.push(`<figure class="card figure sheet layout-sheet" data-sheet="stacking"><div class="fig-head"><div class="eyebrow">${fig(n0 + 1)} · Stacking</div>${stamp}</div><div class="sheet-body">${S.stacking || ""}</div>
     <figcaption>One bar per floor, top first; each segment the share of the plate a block takes. Core and corridor are the same on every floor; what is left after the units is spare, dashed.</figcaption></figure>`);
-  out.push(`<figure class="card figure sheet"><div class="eyebrow">${fig(n0 + 2)} · Preliminary elevations</div><div class="sheet-body">${S.elevations || ""}</div>
+  out.push(`<figure class="card figure sheet" data-sheet="elevations"><div class="eyebrow">${fig(n0 + 2)} · Preliminary elevations</div><div class="sheet-body">${S.elevations || ""}</div>
     <figcaption>Storeys × floor to floor; one window per unit on its side as the rhythm, the ground floor glazed where the non-residential space is; the outright height dashed grey${run.massing && run.massing.policy_benchmark && run.massing.policy_benchmark.height_m ? ", the staff benchmark amber" : ""}. A placeholder for the elevation study, not a design.</figcaption></figure>`);
-  out.push(`<figure class="card figure sheet"><div class="eyebrow">${fig(n0 + 3)} · Code site plan</div><div class="sheet-body">${S["site-plan"] || ""}</div>
+  out.push(`<figure class="card figure sheet" data-sheet="site"><div class="eyebrow">${fig(n0 + 3)} · Code site plan</div><div class="sheet-body">${S["site-plan"] || ""}</div>
     <figcaption>The lot, the yards dimensioned, the setback envelope dashed red, the footprint blue, tree protection barriers where the survey gives positions; the table reads FSR, height, coverage and yards against the schedule where the stack has one.</figcaption></figure>`);
   return out;
 }
@@ -501,6 +501,7 @@ function wireSheets() {
     const fig = $('.figure.sheet[data-sheet="plans"]');
     if (!fig) { toast("Run the rules first: the plans are drawn from a run.", true); return; }
     selectTab("drawings", { scroll: false });   // the plans are in the Drawings tab (26 Nov 2026)
+    document.dispatchEvent(new CustomEvent("ffm:layout-tool"));   // the architect's Drawings shows one drawing at a time: the layout
     scrollUnderBars(fig);
     // then to the editor's own toolbar, once it is open (it moves the keyboard into itself, which scrolls)
     loadBlocks().then(b => { if (!editor.open) b.openEditor(); requestAnimationFrame(() => scrollUnderBars($("#sheet-editor"))); })

@@ -2474,12 +2474,39 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
   `assembly.assemble_sites` dropped the corner front, so the rear yard took the merged lot's whole depth. It now applies
   `lookup.corner_yard_front` to the merged outline (checked with `oriented_ring`, said in the notes) and names lots that
   share an address once ("… (2 lots)"). `limits.design` returns `reason` where it gives no building: `no_plate` (the
-  page warns at the yards, shows the map in place of blank paper, and offers "Back to zoning and yards"), `no_limit` (a
+  page warns at the yards, shows the map in place of blank paper, and offers "Back to zoning and setbacks"), `no_limit` (a
   CD-1 the rules do not hold: step 3 asks the storeys), `not_permitted` (another tenure). Walked through the engine on
   nine addresses and two assemblies, and in the browser on four cases to a memo. The fixture
   `tests/fixtures/525-campbell-ave-lots.json` holds the two lookups the test merges.
-- Not done: the money, operations and funders are hidden only by never being asked (answers 2 and 4 still print in the
-  memo, "Not sought" where the tenure is not social housing); the static (Pages) build's flow was not walked by hand.
+- **The second step in plainer words, and what the site tells (8 Dec 2026, a second pass the same day).** Step 02 is
+  "Zoning and setbacks": "Zoning proposed" (the current zoning, or "X, a rezoning"), "Tenure", "Setbacks (m)" filled in
+  from the zoning proposed. A setback the architect changes says "Confirm with the City for a relaxation" under it when
+  it is under the schedule's minimum (`yardNote`). The rented-or-owned question is no longer asked under the tenure
+  picks (`askTable(stop, skip)` in route-stage.js; `questionsHtml`). What the lookup's records tell is taken, not asked
+  (`INFERRED`, `inferFromSite`, `inferredHtml`: "Read from the site", each with its reason and Change, which asks it as a
+  question; an answer already given is never overwritten). For that the lookup now also suggests **No**: a lot past
+  800 m of every SkyTrain station is suggested outside a transit-oriented area (the reason names bus exchanges, which
+  the station data does not hold), and where the City's lanes were read and none is behind the lot, no lane. Other
+  roles are still only offered these. A corner lot keeps "Which street is the front?" as a question.
+- **The plan to the edges of the page.** At steps 2 and 3 the plan's context shows through to every edge and under the
+  sheet (`#arch-paper[data-bleed]`, app.css: the SVG's overflow is visible, so what the drawing holds past its frame is
+  seen); only where the context is the real one (`ctx.osm`).
+- **The architect's read in five parts** (`memo/architect-read.js`; `renderMemo` draws these panels where
+  `state.mode === "architect"`, every other layout is unchanged): 01 Summary (`archSummaryHtml`: "The build under X", the
+  engine's guidelines rows against this build, and for a rezoning the current zoning beside the zoning proposed, from
+  two `/api/read-site` readings, `wireArchSummary`; then "Is it allowed?" and "What should be resolved?", which is
+  `answerUnsure` with another heading; no funders, no money), 02 Site plan (FIG 01 and the code site plan, moved out of
+  the drawings by `placeSitePlan` before the figures are wired), 03 Drawings (one at a time: Layout, Axonometric,
+  Section, Stacking and elevations, `#panel-drawings[data-draw]`; the block editor opens by itself the first time a
+  memo's layout is shown, `openLayoutTool`), 04 Area schedule (`archUnitsHtml`: homes asked and placed by type, then the
+  floor-by-floor schedule), 05 Ledger (the ledger, with the limits clause by clause, Clauses applied, and the inputs,
+  sources and fingerprint in folds). tabs.js: `summary`, `siteplan`, `areas`; `ALIAS` lets a tab asked for by another
+  layout's name open its nearest part; a panel's `data-label` words its tab.
+- Not done: **R1-1 as Lotwise does it** (Kai's item 7: by-law forms and the CMHC catalogue, single / courtyard / side by
+  side, access and stair choices, room plans). Lotwise is about 5,900 lines of JavaScript that work the rules out in
+  the page, and First Read's massing is one rectangle a building; it is a port into the engine, put to Kai as its own
+  piece of work. Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
+  (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

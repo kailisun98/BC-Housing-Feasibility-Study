@@ -842,8 +842,13 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
                                                      "why": f"{t['station']} station is about {t['distance_m']} m from the lot's nearest edge"}
             suggested["toa_tier"] = {"value": int(t["tier"]), "source": src,
                                      "why": f"about {t['distance_m']} m from {t['station']} station, tier {t['tier']} ({band} of a SkyTrain station); the Province's map measures from the station as it draws it, so confirm"}
-        # past 800 m nothing is suggested: a bus exchange's tiers 4 and 5 are not in the station data (3475 E Hastings St
-        # is in tier 4 beside the Kootenay Loop, 2.3 km from Rupert station), so "no" would be a guess; the distance is kept
+        # past 800 m of every SkyTrain station the lot is read as outside a transit-oriented area (8 Dec 2026, Kai: "TOA
+        # should also be inferred from site and distance to nearest station"), and the reason says what the station
+        # data cannot see: a bus exchange's tiers 4 and 5 (3475 E Hastings St is in tier 4 beside the Kootenay Loop,
+        # 2.3 km from Rupert station). A suggestion like the others: a role that asks is offered it, never given it
+        elif t:
+            suggested["in_transit_oriented_area"] = {"value": False, "source": src,
+                                                     "why": f"{t['station']}, the nearest SkyTrain station, is about {t['distance_m']:,} m from the lot, past the 800 m the tiers reach; a bus exchange's tiers 4 and 5 are not in the station data, so confirm on the Province's map"}
         if t:
             site["lookup"]["nearest_station"] = {"station": t["station"], "distance_m": t["distance_m"], "source": src}
     if elements and metrics and street:
@@ -853,6 +858,10 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
             suggested["context.lane_behind"] = {"value": True, "source": "the streets around the lot" + (" (City of Vancouver Open Data: public streets)" if source == "city" else " (OpenStreetMap)"),
                                                 "why": f"a lane runs behind the lot, its centre line about {lane['to_centre_line_m']} m past the rear lot line",
                                                 "also": {"context.lane_to_centre_line_m": lane["to_centre_line_m"]}}
+        elif source == "city":
+            # the City's own lanes were read and none runs behind the lot as fronted
+            suggested["context.lane_behind"] = {"value": False, "source": "the streets around the lot (City of Vancouver Open Data: lanes)",
+                                                "why": "the City's lanes show none behind the lot as it is fronted"}
     if suggested:
         site["suggested"] = suggested
     # the area plan the rules hold, where the district itself says the lot is inside it: the Downtown-Eastside/Oppenheimer

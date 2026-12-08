@@ -590,7 +590,15 @@ part strength, a backdrop blur, a 1px line and the deeper shadow), because the s
 the drawing must stay readable behind it. One sheet a page, docked left (a bottom sheet under 760px), with Hide to see
 the whole drawing. Nothing else in the tool is frosted; once a memo is on screen the same answers stand in an ordinary
 flat panel in the left column. Under reduced motion the sheet and its steps appear without rising, and the map moves
-to the lot without flying.
+to the lot without flying. The plan under the sheet runs to the page's edges like the map before it (8 Dec 2026): the
+lot stays framed beside the sheet and its real surroundings show through, never a floating figure on white.
+
+**The Architect's Five Parts.** The architect's memo keeps the title block and reads below it as Summary, Site plan,
+Drawings, Area schedule, Ledger (8 Dec 2026). Summary opens on one table, the build against the zoning, with the
+column the run reads in a 6% signal wash and, for a rezoning, the current zoning beside it in muted ink; a row of the
+build's five figures heads it at 19px, never larger. Drawings shows one drawing at a time behind a segmented switch.
+Long reference (the limits clause by clause, the clauses, the inputs and sources) folds under the ledger in bordered
+`details` rows at 44px.
 
 ## Motion
 

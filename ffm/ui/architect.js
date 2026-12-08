@@ -9,7 +9,8 @@
    or the plan or the section of the building asked, on white paper. One sheet is docked over its left edge, the
    planner's sheet mirrored, and holds three steps, one open at a time, the done ones folded to a line:
      01 the site      an address or a lot pressed on the map; the same step then shows the parcel found, to check
-     02 zoning, yards the district the run reads, the tenure read for, the yards, what the open data could not tell
+     02 zoning, setbacks  the zoning proposed, the tenure, the setbacks that zoning asks (a change is a relaxation
+                          to confirm with the City), what the site itself told, and what is left to confirm
      03 the building  storeys and floor to floor; the height and the floor area follow; the homes by mix and size
    then Run the rules. After the read the same three groups are the left column's Inputs (`syncArchitectRail`), where a
    change can be run again or saved as a new option; the Site and Option schedules stay one press away (Every input).
@@ -17,7 +18,7 @@
    Nothing here works a figure out: the plate, the height, the floor area and what governs come from /api/read-design
    (ffm/limits.py `design`), the homes from /api/suggest (ffm/suggest.py), the limits from /api/read-site. */
 
-import { $, $$, fmtNum, h, reducedMotion, setStatus, toast, todayISO } from "./core/util.js";
+import { $, $$, fmtNum, getPath, h, reducedMotion, setPath, setStatus, toast, todayISO } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, OPTION_FIELDS } from "./fields.js";
@@ -166,9 +167,69 @@ function redraw() {
   else if (sitePick() && $("#arch")) paint();
 }
 
+// ---- what the site itself tells
+
+/* The answers the lookup's own records give (lookup.assemble's `site.suggested`: the transit-oriented tier from the
+   distance to the nearest SkyTrain station, a lane behind from the City's lanes) are taken for the architect, not asked
+   (8 Dec 2026, Kai: "TOA should also be inferred from site and distance to nearest station"; "lane behind, should be
+   inferred from site"). Each is shown with what it was read from and can be changed, which asks it as a question. An
+   answer already given is never overwritten. */
+const INFERRED = ["in_transit_oriented_area", "toa_tier", "context.lane_behind"];
+
+function inferFromSite(site) {
+  A.inferred = {}; A.asking = {};
+  const sug = (site && site.suggested) || {};
+  let took = false;
+  for (const k of INFERRED) {
+    const s = sug[k];
+    if (!s || s.value == null) continue;
+    const cur = getPath(site, k);
+    if (cur == null || cur === "") {
+      setPath(site, k, s.value);
+      for (const [p, v] of Object.entries(s.also || {})) setPath(site, p, v);
+      took = true;
+    }
+    if (String(getPath(site, k)) === String(s.value)) A.inferred[k] = s;
+  }
+  if (took) { state.siteDirty = true; if (guide.reading) guide.readStale = true; }
+}
+
+const stillInferred = k => !!(A.inferred && A.inferred[k]) && !(A.asking && A.asking[k]) && String(getPath(state.site || {}, k)) === String(A.inferred[k].value);
+
+function inferredHtml() {
+  const site = state.site || {};
+  const rows = [];
+  const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
+  const change = k => `<button type="button" class="linkish" data-ask="${h(k)}">Change</button>`;
+  if (stillInferred("in_transit_oriented_area")) {
+    const yes = site.in_transit_oriented_area === true, tier = stillInferred("toa_tier") ? site.toa_tier : null;
+    rows.push(`<div><dt>Transit-oriented area</dt><dd><b>${yes ? `Yes${tier ? `, tier ${h(tier)}` : ""}` : "No"}</b> <span class="cont">${h(cap(A.inferred.in_transit_oriented_area.why))}.</span> ${change("in_transit_oriented_area")}</dd></div>`);
+  }
+  if (stillInferred("context.lane_behind")) {
+    rows.push(`<div><dt>Lane behind</dt><dd><b>${getPath(site, "context.lane_behind") ? "Yes" : "No"}</b> <span class="cont">${h(cap(A.inferred["context.lane_behind"].why))}.</span> ${change("context.lane_behind")}</dd></div>`);
+  }
+  return rows.length ? `<div class="arch-told"><h3 class="pl-sub">Read from the site</h3><dl class="found-site arch-facts">${rows.join("")}</dl></div>` : "";
+}
+
+/* The questions left for a person at 02: not the tenure (the picks above answer it), not what the site told. */
+function questionsHtml(tenurePicks) {
+  const skip = INFERRED.filter(k => stillInferred(k) || (k === "toa_tier" && stillInferred("in_transit_oriented_area")));
+  if (tenurePicks) skip.push("reading_as.tenure");
+  return askTable(1, skip);
+}
+
 // ---- the three groups, drawn the same in the sheet's steps and in the Inputs column
 
-const CITE = y => [y.minimum != null ? `the schedule's minimum is ${m(y.minimum)}` : "", y.clause || ""].filter(Boolean).join(" · ");
+/* Under a setback: where it is from. One the architect changed is a relaxation to ask the City for (8 Dec 2026, Kai:
+   "If architects change it, show, 'Confirm with city for a relaxation'"); a larger one than the schedule asks needs none. */
+function yardNote(y) {
+  if (y.yours && y.minimum != null && Number(y.value) < Number(y.minimum)) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum${y.clause ? ` (${y.clause})` : ""}`;
+  if (y.yours && y.minimum != null && Number(y.value) > Number(y.minimum)) return `Yours, over the ${m(y.minimum)} minimum: no relaxation needed`;
+  if (y.yours) return "Yours: confirm with the City, the rules hold no setback here";
+  if (y.short) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum`;
+  if (y.placeholder) return "A placeholder: the rules hold no setback here";
+  return y.clause || "the schedule's";
+}
 
 function parcelFacts(site, found) {
   const info = site.lookup || {};
@@ -224,22 +285,22 @@ function siteSum() {
   return [s.tested_district ? `${s.tested_district}, tested` : s.zoning_district, s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "", s.frontage_m ? `${fmtNum(s.frontage_m)} × ${fmtNum(s.depth_m)} m` : ""].filter(Boolean).join(" · ");
 }
 
-/* 02: the district the run reads, the tenure read for (each with the floor area the limits give it), the yards, the
-   questions the open data could not answer, and the limits clause by clause for whoever wants them. */
+/* 02: the zoning proposed, the tenure (each with the floor area the limits give it), the setbacks that zoning asks,
+   what the site itself told, the questions left for a person, and the limits clause by clause for whoever wants them. */
 function lotBody() {
   const site = siteNow(), L = limitsNow(), D = A.D;
   if (!site) return "";
   const zoned = site.zoning_district || "";
   const districts = testableDistricts().filter(d => d.toUpperCase() !== zoned.toUpperCase());
-  const zoning = `<div class="arch-field"><label for="arch-tested">Zoning the run reads</label>
-      <select id="arch-tested"><option value="">${h(zoned ? `${zoned}, as zoned` : "The zoning in force")}</option>${districts.map(d => `<option value="${h(d)}"${site.tested_district === d ? " selected" : ""}>${h(d)}, tested as a rezoning</option>`).join("")}</select>
-      ${site.tested_district ? `<p class="help">Read as if Council had rezoned the lot to ${h(site.tested_district)}: a pass against it is a condition, never a permission.</p>` : ""}</div>`;
+  const zoning = `<div class="arch-field"><label for="arch-tested">Zoning proposed</label>
+      <select id="arch-tested"><option value="">${h(zoned ? `${zoned}, the current zoning` : "The current zoning")}</option>${districts.map(d => `<option value="${h(d)}"${site.tested_district === d ? " selected" : ""}>${h(d)}, a rezoning</option>`).join("")}</select>
+      ${site.tested_district ? `<p class="help">A rezoning from ${h(zoned || "the current zoning")} to ${h(site.tested_district)}: meeting ${h(site.tested_district)}'s limits is a condition of the rezoning, not a permission.</p>` : ""}</div>`;
   if (!L) {
-    return `${zoning}<p class="help${guide.busy.read ? "" : " warn-text"}" role="status">${guide.busy.read || guide.readFailedFor !== site ? "Reading the limits for this lot from the rules…" : "The limits could not be read for this lot. Answer a question below to read them again; the run still tests every rule."}</p><div class="arch-qs">${askTable(1)}</div>`;
+    return `${zoning}<p class="help${guide.busy.read ? "" : " warn-text"}" role="status">${guide.busy.read || guide.readFailedFor !== site ? "Reading the limits for this lot from the rules…" : "The limits could not be read for this lot. Answer a question below to read them again; the run still tests every rule."}</p>${inferredHtml()}<div class="arch-qs">${questionsHtml(false)}</div>`;
   }
   const t = tenureNow();
   const tenures = (L.tenures || []).length > 1
-    ? `<div class="arch-field"><span class="arch-label" id="arch-tenure-h">Read for</span>
+    ? `<div class="arch-field"><span class="arch-label" id="arch-tenure-h">Tenure</span>
         <div class="arch-choice" role="group" aria-labelledby="arch-tenure-h">${L.tenures.map(x => {
           const f = (L.fill || {})[x.key];
           const st = n => `${h(n)} ${n === 1 ? "storey" : "storeys"}`;
@@ -249,28 +310,29 @@ function lotBody() {
           return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(x.word)}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
         }).join("")}</div></div>` : "";
   const yards = D && (D.yards || []).length
-    ? `<fieldset class="arch-field arch-yards${A.dBusy ? " busy" : ""}"><legend class="arch-label">Yards (m)</legend>
+    ? `<fieldset class="arch-field arch-yards${A.dBusy ? " busy" : ""}"><legend class="arch-label">Setbacks (m)</legend>
         <div class="arch-yard-grid">${D.yards.map(y => `<label class="arch-yard" for="arch-yard-${h(y.key)}"><span>${h(y.word.replace(/ yard.*$/i, "").replace(/^Exterior side$/i, "Street side"))}</span>
           <input type="number" id="arch-yard-${h(y.key)}" data-yard="${h(y.key)}" min="0" step="0.1" inputmode="decimal" value="${h(y.value)}"${y.short ? ' aria-invalid="true"' : ""} aria-describedby="arch-yard-n-${h(y.key)}">
-          <span class="arch-note${y.short ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${y.short ? `under ${h(m(y.minimum))}, the minimum` : y.placeholder ? "a placeholder: no yard in the rules" : y.yours ? h(CITE(y) || "yours") : h(y.clause || "the schedule's")}</span></label>`).join("")}</div>
+          <span class="arch-note${y.short || (y.yours && !(Number(y.value) > Number(y.minimum))) ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${h(yardNote(y))}</span></label>`).join("")}</div>
         ${D.plate && D.plate.area_m2
-          ? `<p class="help">The schedule's minimums to start; a larger yard is yours to set. The plate they leave is <b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`
-          : `<p class="pl-warn" role="status">These yards leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${cornerStreets(site).length > 1 ? "Choose the other street as the front below, or set" : "Set"} the yards you are testing: a yard under the schedule's minimum is marked, and the run says what it needs.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`}
-      </fieldset>` : (A.dBusy ? `<p class="help" role="status">Reading the yards and the plate they leave…</p>` : "");
-  const qs = askTable(1);
+          ? `<p class="help">${D.yards.every(y => y.placeholder && !y.yours) ? "Placeholders: the rules hold no setbacks for this zoning." : `Filled in from ${h((L.district || zoned || "the zoning") + (site.tested_district ? ", the zoning proposed" : ""))}.`} The plate they leave is <b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`
+          : `<p class="pl-warn" role="status">These setbacks leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${cornerStreets(site).length > 1 ? "Choose the other street as the front below, or set" : "Set"} the setbacks you are testing: one under the schedule's minimum is a relaxation to confirm with the City.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`}
+      </fieldset>` : (A.dBusy ? `<p class="help" role="status">Reading the setbacks and the plate they leave…</p>` : "");
+  const qs = questionsHtml(!!tenures);
   const district = L.district || zoned || "the district";
   return `${zoning}${tenures}${yards}
     ${A.dErr ? `<p class="field-err" role="alert">${h(A.dErr)}</p>` : ""}
-    ${qs ? `<div class="arch-qs"><h3 class="pl-sub">What the open data could not tell</h3>${qs}</div>` : ""}
+    ${inferredHtml()}
+    ${qs ? `<div class="arch-qs"><h3 class="pl-sub">Left to confirm</h3>${qs}</div>` : ""}
     <details class="pl-notes arch-limits"${guide.limitsOpen ? " open" : ""}><summary>What ${h(district)} allows this lot, clause by clause</summary>${limitsRowsHtml(L, t)}</details>`;
 }
 
 function lotSum() {
   const L = limitsNow(), D = A.D;
-  if (!siteNow()) return "Zoning, the yards, what the data could not tell";
-  if (!L) return guide.busy.read ? "Reading the limits…" : "Zoning, the yards, what the data could not tell";
+  if (!siteNow()) return "Zoning proposed, tenure, setbacks";
+  if (!L) return guide.busy.read ? "Reading the limits…" : "Zoning proposed, tenure, setbacks";
   const word = ((L.tenures || []).find(x => x.key === tenureNow()) || {}).word || "";
-  const yards = D && (D.yards || []).length ? `yards ${D.yards.map(y => fmtNum(y.value)).join(" / ")} m` : "";
+  const yards = D && (D.yards || []).length ? `setbacks ${D.yards.map(y => fmtNum(y.value)).join(" / ")} m` : "";
   return [word, yards].filter(Boolean).join(" · ");
 }
 
@@ -289,11 +351,11 @@ function buildingBody() {
   if (!D.storeys) {
     // no building from the limits: each reason has the control that mends it (the engine says which, limits.design)
     const district = (limitsNow() || {}).district || (state.site || {}).zoning_district || "this district";
-    const toYards = `<button type="button" class="btn btn-small" data-go="2">Back to zoning and yards</button>`;
-    if (D.reason === "no_limit") return `<p class="pl-warn">The rules hold no height or density for ${h(district)}, so nothing here caps the building. Enter the storeys you are testing: the floor area is those storeys on the ${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m ` : ""}plate the yards leave, and the run says what the rules cannot read.</p>
-      ${asks}<p class="help">Or test a district the rules hold, at zoning and yards. ${toYards}</p>`;
-    if (D.reason === "no_plate") return `<p class="pl-warn">The yards leave no plate on this lot as it is fronted, so there is no building to size yet. Choose the other street as the front, or set the yards you are testing.</p><p>${toYards}</p>`;
-    if (D.reason === "not_permitted") return `<p class="pl-warn">${h(district)} does not permit this tenure, so the limits give it no building. Read the lot for another tenure, or test another district.</p><p>${toYards}</p>`;
+    const toYards = `<button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button>`;
+    if (D.reason === "no_limit") return `<p class="pl-warn">The rules hold no height or density for ${h(district)}, so nothing here caps the building. Enter the storeys you are testing: the floor area is those storeys on the ${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m ` : ""}plate the setbacks leave, and the run says what the rules cannot read.</p>
+      ${asks}<p class="help">Or propose a zoning the rules hold, at zoning and setbacks. ${toYards}</p>`;
+    if (D.reason === "no_plate") return `<p class="pl-warn">The setbacks leave no plate on this lot as it is fronted, so there is no building to size yet. Choose the other street as the front, or set the setbacks you are testing.</p><p>${toYards}</p>`;
+    if (D.reason === "not_permitted") return `<p class="pl-warn">${h(district)} does not permit this tenure, so the limits give it no building. Choose another tenure, or propose another zoning.</p><p>${toYards}</p>`;
     return `<p class="pl-warn">The limits give no building here: ${h(D.words || "the rules hold no height or floor area for this district")}.</p><p>${toYards} <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button></p>`;
   }
   const lim = D.limit || {};
@@ -305,7 +367,7 @@ function buildingBody() {
         <span class="arch-why">${h(D.words || "")}</span>
         ${less ? `<label class="arch-less" for="arch-gfa"><span>Your floor area (m²)</span><input type="number" id="arch-gfa" min="1" max="${h(D.gfa_most_m2)}" step="1" inputmode="numeric" value="${h(D.gfa_yours ? D.gfa_m2 : "")}" placeholder="${h(D.gfa_most_m2)}"> <button type="button" class="linkish" id="arch-most">Use the most allowed</button></label>`
           : `<button type="button" class="linkish" id="arch-less">Use less</button>`}</dd></div>
-      <div><dt>Plate</dt><dd>${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m <span class="cont">· what the yards leave</span>` : "none"}</dd></div>
+      <div><dt>Plate</dt><dd>${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m <span class="cont">· what the setbacks leave</span>` : "none"}</dd></div>
     </dl>
     ${(D.over || []).map(w => `<p class="pl-warn">${h(w.charAt(0).toUpperCase() + w.slice(1))}. Not refused here: the run says what that needs.</p>`).join("")}
     ${A.dErr ? `<p class="field-err" role="alert">${h(A.dErr)}</p>` : ""}`;
@@ -358,7 +420,7 @@ function buildingSum() {
 
 // ---- the sheet
 
-const STEP_TITLE = () => [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and yards", "The building and its homes"];
+const STEP_TITLE = () => [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and setbacks", "The building and its homes"];
 
 function stepHtml(n, fresh) {
   const site = siteNow();
@@ -428,11 +490,13 @@ function drawPaper() {
   const box = $("#arch-paper");
   if (!box || A.view === "map") return;
   const mass = A.D && A.D.massing;
-  if (!mass) { box.innerHTML = `<p class="arch-paper-note">The drawing follows once the site is read.</p>`; return; }
+  if (!mass) { box.dataset.bleed = ""; box.innerHTML = `<p class="arch-paper-note">The drawing follows once the site is read.</p>`; return; }
   const word = A.view === "plan" ? "Plan" : "Section A–A through the lot";
   box.innerHTML = `<figure class="figure arch-fig${A.dBusy ? " busy" : ""}"><div class="${A.view === "plan" ? "fig-body" : "fig-section"}" id="arch-fig" role="img" aria-label="${word}: the building asked, ${h(buildingSum())}"></div>
       ${(mass.warnings || []).map(w => `<p class="note">${h(String(w).replace(/(\d) x (\d)/g, "$1 × $2"))}</p>`).join("")}</figure>`;
   const ctx = siteContext(state.site, mass);
+  // the plan's surroundings run past its frame to the page's edges, where the context is the real one (app.css)
+  box.dataset.bleed = A.view === "plan" && ctx.osm ? "1" : "";
   fitLabels($("#arch-fig", box), fs => (A.view === "plan" ? figPlan(mass, ctx, fs) : figSection(mass, fs, ctx)));
 }
 
@@ -513,7 +577,7 @@ function goStep(n, say = true) {
   paint();
   const head = $(`#arch-step-${n}`);
   if (head) head.focus({ preventScroll: true });
-  if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and yards: the district the run reads, who the homes are for, the yards, and what the open data could not tell. Not sure is a fine answer."
+  if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and setbacks: the zoning proposed, the tenure, and the setbacks that zoning asks. What the site told is shown; not sure is a fine answer to the rest."
     : "The building: storeys and floor to floor. The height, the floor area and the homes follow from the limits; then run the rules.", "info");
 }
 
@@ -543,6 +607,12 @@ function wireGroups(el) {
     if (v == null || v < 0) delete A.d.sb[i.dataset.yard]; else A.d.sb[i.dataset.yard] = v;
   })));
   on("#arch-yards-reset", () => setAsked(() => { A.d.sb = {}; }));
+  $$("[data-ask]", el).forEach(b => b.addEventListener("click", () => {
+    A.asking = { ...(A.asking || {}), [b.dataset.ask]: true };
+    if (b.dataset.ask === "in_transit_oriented_area") A.asking.toa_tier = true;
+    redraw();
+    const q = $(`[data-answer="${b.dataset.ask}"]`); if (q) q.focus();
+  }));
   const lim = $(".arch-limits", el);
   if (lim) lim.addEventListener("toggle", () => { guide.limitsOpen = lim.open; });
   const qs = $(".arch-qs", el);
@@ -627,6 +697,7 @@ export function renderArchitect() {
     // another site (or none): the building asked of the last one does not follow
     resetDesign();
     A.siteRef = site;
+    inferFromSite(site);
     A.step = site ? 2 : 1; A.seen = A.step; A.view = "map"; A.autoView = true;
     guide.limitsTenure = null;
   }
@@ -710,9 +781,9 @@ function changes() {
   if (!was) return [];
   const L = limitsNow(), word = t => ((((L || {}).tenures || []).find(x => x.key === t) || {}).word || t || "").toLowerCase();
   const out = [];
-  if (was.district !== now.district) out.push(`zoning ${was.district || "as zoned"} → ${now.district || "as zoned"}`);
-  if (was.tenure !== now.tenure) out.push(`read for ${word(now.tenure)}`);
-  if (was.yards !== now.yards) out.push(`yards ${was.yards} → ${now.yards} m`);
+  if (was.district !== now.district) out.push(`zoning ${was.district || "current"} → ${now.district || "current"}`);
+  if (was.tenure !== now.tenure) out.push(`tenure: ${word(now.tenure)}`);
+  if (was.yards !== now.yards) out.push(`setbacks ${was.yards} → ${now.yards} m`);
   if (was.storeys !== now.storeys) out.push(`storeys ${was.storeys} → ${now.storeys}`);
   if (was.f2f !== now.f2f) out.push(`floor to floor ${fmtNum(was.f2f)} → ${fmtNum(now.f2f)} m`);
   if (was.gfa !== now.gfa) out.push(`floor area ${fmtNum(was.gfa)} → ${fmtNum(now.gfa)} m²`);
@@ -740,7 +811,7 @@ function everyInput(on) {
   guide.everyInput = !!on;
   if (state.run) { syncArchitectRail(); showInputs(true, false); }
   else { if (on) showInputs(true, false); renderQuiet(); syncRunButton(); }
-  setStatus(on ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Guided brings the steps back." : "The guided inputs: the site, the zoning and yards, the building and its homes.", "info");
+  setStatus(on ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Guided brings the steps back." : "The guided inputs: the site, the zoning and setbacks, the building and its homes.", "info");
 }
 
 /* Another site: the memo is put away and the sheet opens on its first step. */
@@ -778,7 +849,7 @@ function railHtml() {
       <h2 id="arch-inputs-h">${h(String(o.name || "The option"))}</h2>
       ${over}
       ${groupHtml("parcel", "The site", siteSum(), `${parcelFacts(site, false)}<p><button type="button" class="btn btn-quiet btn-small" id="arch-another">Another site</button></p>`)}
-      ${groupHtml("lot", "Zoning and yards", lotSum(), lotBody())}
+      ${groupHtml("lot", "Zoning and setbacks", lotSum(), lotBody())}
       ${groupHtml("building", "The building", buildingSum(), buildingBody())}
       ${groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       <div class="arch-rail-foot" aria-live="polite">${foot}</div>
@@ -831,7 +902,7 @@ export function syncArchitectRail() {
   if (run && A.forRun !== run.run_id) {
     // a memo just made or opened: the column stands at its option's figures, and what changes is counted from them
     A.forRun = run.run_id; A.touched = false; A.ran = null;
-    if (A.siteRef !== state.site) { resetDesign(); A.siteRef = state.site; }
+    if (A.siteRef !== state.site) { resetDesign(); A.siteRef = state.site; inferFromSite(state.site); }
     adopt(state.option);
   }
   if (!run) A.forRun = null;

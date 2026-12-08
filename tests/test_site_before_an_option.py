@@ -166,10 +166,16 @@ class TheLookup(unittest.TestCase):
         self.assertEqual(sug["toa_tier"]["value"], 2)
         self.assertIs(sug["in_transit_oriented_area"]["value"], True)
         self.assertIsNone(res["site"]["in_transit_oriented_area"])        # offered, never applied
-        # past 800 m nothing is suggested (a bus exchange's tiers are not in the station data); the distance is kept
+        # past 800 m the lot is read as outside (8 Dec 2026, Kai: "TOA should also be inferred from site and distance to
+        # nearest station"; before, nothing was suggested); the reason says what the station data cannot see, a bus
+        # exchange's tiers, and it is still offered, never applied; the distance is kept
         res = lookup.assemble("998 E 19th Ave", c["lat"], c["lon"], "998 E 19TH AV (City of Vancouver property address)", [{"zoning_district": "RM-1"}],
                               self.parcel(), extra={"stations": far})
-        self.assertNotIn("suggested", res["site"])
+        far_sug = res["site"]["suggested"]
+        self.assertIs(far_sug["in_transit_oriented_area"]["value"], False)
+        self.assertIn("bus exchange", far_sug["in_transit_oriented_area"]["why"])
+        self.assertNotIn("toa_tier", far_sug)
+        self.assertIsNone(res["site"]["in_transit_oriented_area"])
         self.assertEqual(res["site"]["lookup"]["nearest_station"]["station"], "Far")
 
     def test_the_bands_are_the_rules(self):

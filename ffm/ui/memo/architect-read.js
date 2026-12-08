@@ -1,0 +1,212 @@
+/* The architect's read, in five parts (8 Dec 2026). Kai: "Redesign the Results viewer. It should be cleaner. the current
+   header is nice and can be kept but for below 01. Summary, 2 Site plan 3. Drawings 4. Area Schedule 5. Ledger."
+     Summary        the build as applied to the zoning district (a rezoning shows the zoning before and after), then
+                    "Is it allowed?", then "What should be resolved?"
+     Site plan      the plan with its context, and the code site plan
+     Drawings       the layout tool (the plans and the block editor), with the axonometric and the section a press away
+     Area schedule  the homes by type and the areas floor by floor
+     Ledger         the limits clause by clause, the clauses applied, the full ledger, the inputs and the sources
+   memo.js draws these panels for the Architect only; every other layout reads the memo as before.
+
+   Nothing here is worked out: the build's figures are the run's massing and layout, the build against the schedule is
+   the engine's guidelines table (ffm/package.py), and the zoning before and after a rezoning are two readings of the
+   site from /api/read-site (ffm/limits.py), one without the tested district and one with it. */
+
+import { $, $$, fmtNum, h, pill } from "../core/util.js";
+import { editor, state } from "../core/state.js";
+import { postJSON } from "../core/api.js";
+import { answerAllowed, answerUnsure, unverifiedLine } from "./answers.js";
+
+const KIND = { maximum: "at most", minimum: "at least" };
+const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
+const proposedMass = run => ((run.massing || {}).masses || []).find(x => x.name === "proposed") || null;
+const homesOf = units => Object.values(units || {}).reduce((t, v) => t + (Number(v) || 0), 0);
+
+function figure(v, unit) {
+  if (v == null || v === "") return `<span class="ar-none">not set</span>`;
+  if (typeof v !== "number") return h(String(v));
+  return `${h(Number.isInteger(v) ? fmtNum(v) : String(Math.round(v * 100) / 100))}${unit ? ` ${h(unit)}` : ""}`;
+}
+
+/* The zoning before and after, read once for a memo: {before, after} are the limits sheets (limits.py `sheet_`). */
+const READ = new Map();
+
+function readZoning(run) {
+  const L = run.ledger, site = L.inputs.site;
+  if (!site.tested_district) return null;
+  if (READ.has(run.run_id)) return READ.get(run.run_id);
+  const as_of = L.run.as_of;
+  const before = { ...site }; delete before.tested_district;
+  const one = s => postJSON("/api/read-site", { site: s, as_of }).then(r => (r && r.limits) || null).catch(() => null);
+  const p = Promise.all([one(before), one(site)]).then(([b, a]) => ({ before: b, after: a }));
+  READ.set(run.run_id, p);
+  return p;
+}
+
+const cellOf = (row, t) => (row && ((row.by_tenure && row.by_tenure[t]) || row.same)) || null;
+const rowOf = (sheet, name) => ((sheet && sheet.rows) || []).find(r => String(r.figure || "").toLowerCase() === String(name || "").toLowerCase()) || null;
+
+function limitCell(sheet, name, t) {
+  if (!sheet) return `<span class="ar-none">not read</span>`;
+  const r = rowOf(sheet, name), c = cellOf(r, t);
+  if (!c || c.text == null) return `<span class="ar-none">not set</span>`;
+  return `${KIND[r.kind] && c.value != null ? `<span class="gl-kind">${KIND[r.kind]}</span> ` : ""}${h(c.text)}`;
+}
+
+function fillCell(sheet, t) {
+  const f = sheet && (sheet.fill || {})[t];
+  if (!sheet) return `<span class="ar-none">not read</span>`;
+  if (!f || !f.storeys) return `<span class="ar-none">no building in the limits</span>`;
+  return `${h(fmtNum(f.gfa_m2))} m² · ${h(f.storeys)} ${f.storeys === 1 ? "storey" : "storeys"}`;
+}
+
+/* 1. The build as applied to the zoning district. */
+function buildHtml(run, L) {
+  const g = run.guidelines || {}, site = L.inputs.site, opt = L.inputs.option;
+  const pm = proposedMass(run), lay = run.layout;
+  const tested = !!site.tested_district && g.basis === "tested";
+  const district = g.district || site.tested_district || site.zoning_district || "the zoning";
+  const homes = lay ? lay.units_total : homesOf(opt.units);
+  const facts = [
+    pm && pm.storeys ? [`${pm.storeys}`, pm.storeys === 1 ? "storey" : "storeys"] : null,
+    pm && pm.height_m ? [`${fmtNum(pm.height_m)} m`, "high"] : null,
+    pm && pm.gfa_m2 ? [`${fmtNum(Math.round(pm.gfa_m2))} m²`, "floor area"] : null,
+    pm && pm.fsr != null ? [Number(pm.fsr).toFixed(2), "FSR"] : null,
+    homes ? [`${homes}`, homes === 1 ? "home" : "homes"] : null,
+  ].filter(Boolean);
+  const rows = (g.rows || []).filter(r => r.figure);
+  const cols = tested
+    ? `<th scope="col" class="num">Current zoning<span class="ar-d">${h(g.in_force || site.zoning_district || "not found")}</span></th><th scope="col" class="num ar-on">Zoning proposed<span class="ar-d">${h(district)}</span></th>`
+    : `<th scope="col" class="num ar-on">The zoning<span class="ar-d">${h(district)}</span></th>`;
+  const body = rows.map(r => {
+    const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
+    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num"><b>${figure(r.proposed, r.unit)}</b></td><td>${pill(r.status)}</td></tr>`;
+  }).join("");
+  const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td></td></tr>` : "";
+  const table = rows.length
+    ? `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-build-h"><table class="gl-table ar-table"><thead><tr><th scope="col">Figure</th>${cols}<th scope="col" class="num">This build</th><th scope="col">Status</th></tr></thead><tbody>${most}${body}</tbody></table></div>`
+    : `<p class="quiet">${h(g.note || "The rules hold no schedule for this zoning, so the build cannot be set against its limits.")}</p>`;
+  const lead = tested
+    ? `A rezoning from ${h(g.in_force || site.zoning_district || "the current zoning")} to ${h(district)}, proposed here and not in force: meeting ${h(district)}'s limits is a condition of the rezoning, not a permission.`
+    : `Read against ${h(district)}, the zoning in force.`;
+  return `<section class="card ar-build" id="ar-build" aria-labelledby="ar-build-h">
+      <h2 id="ar-build-h"><span class="badge">1</span> The build under ${h(district)}</h2>
+      ${facts.length ? `<dl class="ar-facts">${facts.map(([v, w]) => `<div><dt>${h(w)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>` : ""}
+      <p class="ar-lead">${lead}</p>
+      ${table}
+      ${g.note && rows.length ? `<p class="quiet">${h(g.note)}</p>` : ""}
+    </section>`;
+}
+
+export function archSummaryHtml(run, L) {
+  return `${buildHtml(run, L)}
+    <div class="answers ar-answers">
+      ${answerAllowed(L, run, { n: 2 })}
+      ${answerUnsure(L, run, { n: 3, title: "What should be resolved?" })}
+      ${unverifiedLine(L)}
+    </div>`;
+}
+
+/* The zoning before and after, filled in once the two readings are back. */
+export function wireArchSummary(run) {
+  const p = readZoning(run);
+  if (!p) return;
+  const t = (run.ledger.inputs.option || {}).tenure || "social_housing";
+  p.then(z => {
+    const card = $("#ar-build");
+    if (!card || state.run !== run) return;
+    const tOf = sheet => ((sheet && sheet.tenures) || []).some(x => x.key === t) ? t : (((sheet && sheet.tenures) || [])[0] || {}).key || t;
+    $$("[data-before]", card).forEach(td => { td.innerHTML = limitCell(z.before, td.dataset.before, tOf(z.before)); });
+    const bf = $("[data-before-fill]", card), af = $("[data-after-fill]", card);
+    if (bf) bf.innerHTML = fillCell(z.before, tOf(z.before));
+    if (af) af.innerHTML = fillCell(z.after, tOf(z.after));
+  });
+}
+
+/* Area schedule, first card: the homes by type as the layout sizes them, asked and placed. */
+export function archUnitsHtml(run) {
+  const lay = run.layout;
+  if (!lay || !(lay.program || []).length) return "";
+  const placed = ((lay.area_schedule || {}).totals || {}).homes || {};
+  const units = lay.program.filter(b => b.net_m2_each != null);
+  const rest = lay.program.filter(b => b.net_m2_each == null);
+  const n = v => (v == null ? `<span class="ar-none">not set</span>` : h(fmtNum(Math.round(v * 10) / 10)));
+  const unitRows = units.map(b => `<tr><th scope="row">${h(b.label)}</th><td class="num">${h(b.count)}</td><td class="num">${h(placed[b.key] ?? 0)}</td><td class="num">${n(b.net_m2_each)}</td><td class="num">${n(b.gross_m2_each)}</td><td class="num">${n(b.area_m2)}</td></tr>`).join("");
+  const sum = units.reduce((t, b) => t + (Number(b.area_m2) || 0), 0);
+  const restRows = rest.map(b => `<tr><th scope="row">${h(b.label)}</th><td class="num">${b.count > 1 ? h(b.count) : ""}</td><td></td><td></td><td></td><td class="num">${n(b.area_m2)}</td></tr>`).join("");
+  return `<section class="card ar-units" id="ar-units" aria-labelledby="ar-units-h">
+      <h2 id="ar-units-h">Homes and program <span class="cont">· ${h(lay.units_placed)} of ${h(lay.units_total)} homes placed by the first plans</span></h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-units-h"><table class="plain area-table"><thead><tr><th scope="col">Type</th><th scope="col" class="num">Asked</th><th scope="col" class="num">Placed</th><th scope="col" class="num">Net m² each</th><th scope="col" class="num">Gross m² each</th><th scope="col" class="num">Area m²</th></tr></thead>
+        <tbody>${unitRows}${units.length ? `<tr class="total"><th scope="row">Homes</th><td class="num">${h(lay.units_total)}</td><td class="num">${h(lay.units_placed)}</td><td></td><td></td><td class="num">${n(sum)}</td></tr>` : ""}${restRows}</tbody></table></div>
+      <p class="cont">Each home at BC Housing's minimum net area and the allowance the option carries, gross with its partitions; the floors below say where they stand.</p>
+    </section>`;
+}
+
+// ---- Drawings: one drawing at a time
+
+let drawView = "layout";
+const DRAW = [["layout", "Layout"], ["axon", "Axonometric"], ["section", "Section"], ["more", "Stacking and elevations"]];
+
+export function drawViewHtml(run) {
+  if (!(run.layout && run.sheets)) return "";
+  return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${drawView === k}">${w}</button>`).join("")}</div>
+      <p class="cont ar-draw-note" id="ar-draw-note"></p></div>`;
+}
+
+const DRAW_NOTE = {
+  layout: "The layout tool: the plans by program, floor by floor. Edit blocks moves, sizes, adds and removes them, and the engine checks every move.",
+  axon: "The same floors stacked, in their program's tones.",
+  section: "Section A–A through the lot: the build against the height limit and the setback envelope.",
+  more: "One bar per floor, and the elevations the storeys give: placeholders for the study, not a design.",
+};
+
+function showDraw(panel, k, refit) {
+  drawView = k;
+  panel.dataset.draw = k;
+  $$("[data-draw]", panel).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.draw === k)));
+  const note = $("#ar-draw-note", panel); if (note) note.textContent = DRAW_NOTE[k] || "";
+  // the plans sheet holds both the plans and their axonometric: its own switch is pressed for the one asked
+  if (k === "layout" || k === "axon") {
+    const want = k === "axon" ? "axon" : "plans";
+    const b = $(`.figure.sheet[data-sheet="plans"] [data-sheet-view="${want}"]`, panel);
+    if (b && b.getAttribute("aria-pressed") !== "true" && !(want === "plans" && editor.open)) b.click();
+  }
+  if (k === "section" && refit) requestAnimationFrame(refit);
+  if (k === "layout") openLayoutTool();
+}
+
+/* The layout tool opens by itself the first time a memo's Drawings are shown on the layout (Kai: "for Drawings, show the
+   planning layout tool"): the sheet's own Edit blocks is pressed, so the editor loads as it always has. Closed by the
+   architect, it stays closed for that memo. */
+let toolOpened = true;
+export function openLayoutTool() {
+  const panel = $("#panel-drawings");
+  if (toolOpened || state.mode !== "architect" || !panel || panel.hidden || panel.dataset.draw !== "layout" || editor.open) return;
+  const b = $("#edit-blocks", panel);
+  if (!b) return;
+  toolOpened = true;
+  b.click();
+}
+
+export function wireDrawView(refit) {
+  const panel = $("#panel-drawings");
+  toolOpened = !!editor.resume;   // a new memo: the tool opens with its Drawings, unless the editor is coming back by itself
+  if (!panel || !$(".ar-draw", panel)) return;
+  if (!DRAW.some(([k]) => k === drawView)) drawView = "layout";
+  showDraw(panel, drawView, refit);
+  $$(".ar-draw [data-draw]", panel).forEach(b => b.addEventListener("click", () => showDraw(panel, b.dataset.draw, refit)));
+}
+
+/* Massing and plans, the block editor's way in, lands on the layout. */
+export function drawLayout() { const panel = $("#panel-drawings"); if (panel && $(".ar-draw", panel)) showDraw(panel, "layout", null); }
+
+/* The plan with its context and the code site plan leave the drawings for their own part. Called once the memo is in
+   the page and before the figures are wired, so every id and handler stands where it is found. */
+export function placeSitePlan(memoEl) {
+  const to = $("#panel-siteplan .figures", memoEl);
+  if (!to) return;
+  const plan = $('#panel-drawings .figure[data-fig="plan"]', memoEl), code = $('#panel-drawings .figure[data-sheet="site"]', memoEl);
+  if (plan) to.appendChild(plan);
+  if (code) to.appendChild(code);
+  if (!plan && !code) to.innerHTML = `<div class="card figure"><p class="note">No site plan in this run: the massing could not be drawn.</p></div>`;
+}

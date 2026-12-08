@@ -156,8 +156,9 @@ class NoStepEndsWithNowhereToGo(unittest.TestCase):
         a = read("architect.js")
         for reason in ('D.reason === "no_limit"', 'D.reason === "no_plate"', 'D.reason === "not_permitted"'):
             self.assertIn(reason, a)
-        self.assertIn("Back to zoning and yards", a)
-        self.assertIn("These yards leave no plate on the lot", a)
+        # 8 Dec 2026, Kai's wording pass: the step is "Zoning and setbacks", and yards are setbacks throughout
+        self.assertIn("Back to zoning and setbacks", a)
+        self.assertIn("These setbacks leave no plate on the lot", a)
         # with nothing to draw the page is the map, never a blank sheet
         self.assertIn('if (A.view !== "map" && A.D && !A.D.massing && !A.dBusy) { A.view = "map"; A.autoView = true; }', a)
 
@@ -176,7 +177,7 @@ class OneFlowOnTheDrawing(unittest.TestCase):
         # the lookup turns into the parcel check in place: one step, two headings
         self.assertIn("Where is the site?", self.a)
         self.assertIn("Is this the parcel?", self.a)
-        self.assertIn("Zoning and yards", self.a)
+        self.assertIn("Zoning and setbacks", self.a)   # "Zoning and yards" until 8 Dec 2026
         self.assertIn("The building and its homes", self.a)
         self.assertNotIn('"04"', self.a)
 
@@ -253,3 +254,69 @@ class MotionAndTouch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheSecondStepInKaisWords(unittest.TestCase):
+    """8 Dec 2026, Kai: "Zoning for the run read" should be just "zoning proposed"; setbacks "taken from the rezoning
+    proposed with numbers filled in. If architects change it, show, Confirm with city for a relaxation"; "TOA should also
+    be inferred from site and distance to nearest station"; the rented-or-owned question "is asked twice"; "lane behind,
+    should be inferred from site"."""
+
+    def setUp(self):
+        self.a = read("architect.js")
+
+    def test_the_words(self):
+        self.assertIn('<label for="arch-tested">Zoning proposed</label>', self.a)
+        self.assertNotIn("Zoning the run reads", self.a)
+        self.assertIn("Setbacks (m)", self.a)
+        self.assertIn("Confirm with the City for a relaxation", self.a)
+
+    def test_the_tenure_is_asked_once(self):
+        # the picks answer it, so the question leaves the table (route-stage.js askTable's skip)
+        self.assertIn('skip.push("reading_as.tenure")', self.a)
+        self.assertIn("export function askTable(stop, skip = [])", read("route-stage.js"))
+
+    def test_the_site_tells_the_transit_area_and_the_lane(self):
+        self.assertIn('const INFERRED = ["in_transit_oriented_area", "toa_tier", "context.lane_behind"];', self.a)
+        self.assertIn("Read from the site", self.a)
+        self.assertIn("data-ask", self.a)      # each can be changed, which asks it as a question
+        # the inference itself is the lookup's, never the page's
+        self.assertNotIn("800", self.a)
+
+    def test_the_plan_runs_to_the_edges_of_the_page(self):
+        self.assertIn("box.dataset.bleed", self.a)
+        self.assertIn('.arch-paper[data-bleed="1"] .arch-fig svg { overflow: visible; }', read("app.css"))
+
+
+class TheReadInFiveParts(unittest.TestCase):
+    """8 Dec 2026, Kai: "Redesign the Results viewer ... 01. Summary, 2 Site plan 3. Drawings 4. Area Schedule 5. Ledger"."""
+
+    def test_the_architects_panels(self):
+        memo = read("memo/memo.js")
+        arch = memo.split("if (archFirst) parts.push(")[1].split("else parts.push(")[0]
+        import re
+        ids = re.findall(r'id="panel-([a-z]+)"', arch)
+        self.assertEqual(ids, ["summary", "comparison", "siteplan", "drawings", "areas", "ledger"])
+        # nothing the other layouts show is dropped: the clauses, the inputs and the sources stand with the ledger
+        for part in ("renderClauses(", "guidelinesHtml(run)", "rest.slice(1)"):
+            self.assertIn(part, arch)
+
+    def test_the_summary_is_the_build_then_allowed_then_to_resolve(self):
+        r = read("memo/architect-read.js")
+        body = r.split("export function archSummaryHtml")[1].split("export function")[0]
+        self.assertLess(body.index("buildHtml("), body.index("answerAllowed("))
+        self.assertLess(body.index("answerAllowed("), body.index("answerUnsure("))
+        self.assertIn("What should be resolved?", body)
+        self.assertNotIn("answerMoney", r)
+        self.assertNotIn("answerFunders", r)
+        # a rezoning: the zoning before and after are two readings by the engine
+        self.assertIn('"/api/read-site"', r)
+        self.assertIn("Current zoning", r)
+        self.assertIn("Zoning proposed", r)
+
+    def test_one_drawing_at_a_time(self):
+        r = read("memo/architect-read.js")
+        for k in ("layout", "axon", "section"):
+            self.assertIn(f'["{k}"', r)
+        self.assertIn('data-fig="section"', read("figures/cards.js"))
+        self.assertIn('data-sheet="site"', read("figures/cards.js"))

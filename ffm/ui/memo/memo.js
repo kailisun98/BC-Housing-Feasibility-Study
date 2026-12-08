@@ -47,13 +47,16 @@ import { syncArchitectRail } from "../architect.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
+import { archSummaryHtml, archUnitsHtml, drawLayout, openLayoutTool, drawViewHtml, placeSitePlan, wireArchSummary, wireDrawView } from "./architect-read.js";
 import { guidelinesHtml } from "./guidelines.js";
 import { plainFrontHtml, wirePlainFront } from "./plain.js";
 import { cohousingCardHtml } from "../cohousing.js";
 import { printEnquiry } from "./enquiry.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
-whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
+whenShown("drawings", () => requestAnimationFrame(() => { refitFigures(); openLayoutTool(); }));
+whenShown("siteplan", () => requestAnimationFrame(() => refitFigures()));   // the architect's plan has its own part
+document.addEventListener("ffm:layout-tool", () => drawLayout());
 
 export function renderQuiet() {
   if (state.run) return;  // a run is on screen: leave it
@@ -217,7 +220,27 @@ export function renderMemo(run) {
   const desk = operatorDesk(run);
   const areas = areaScheduleHtml(run);
   parts.push(`<div class="memo-tabs" id="memo-tabs" role="tablist" aria-label="The memo's parts" hidden></div>`);
-  parts.push(`<div class="memo-panels">
+  // the architect reads five parts (8 Dec 2026, Kai; memo/architect-read.js): Summary, Site plan, Drawings, Area schedule,
+  // Ledger. The comparison keeps its own part while two runs are compared; the limits clause by clause, the clauses
+  // applied, the inputs and the sources stand with the ledger, so nothing the other layouts show is left out
+  if (archFirst) parts.push(`<div class="memo-panels ar-panels">
+    <section class="memo-panel" id="panel-summary" data-tab="summary">
+      ${archSummaryHtml(run, L)}
+      ${cohousingCardHtml(run)}
+      <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
+    </section>
+    ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
+    <section class="memo-panel" id="panel-siteplan" data-tab="siteplan"><aside class="figures ar-siteplan"></aside></section>
+    <section class="memo-panel" id="panel-drawings" data-tab="drawings" data-label="Drawings">${drawViewHtml(run)}${figures}</section>
+    <section class="memo-panel" id="panel-areas" data-tab="areas">${archUnitsHtml(run)}${areas ? `<div class="memo-areas">${areas}</div>` : archUnitsHtml(run) ? "" : `<div class="card"><p class="quiet">No area schedule in this run: the plans could not be laid out.</p></div>`}</section>
+    <section class="memo-panel" id="panel-ledger" data-tab="ledger">
+      ${rest[0]}
+      <details class="fold ar-fold"><summary>The zoning's limits, clause by clause, and the fire distances</summary>${guidelinesHtml(run)}</details>
+      <details class="fold ar-fold"><summary>Clauses applied</summary><div class="memo-clauses">${renderClauses(res, L, changed, run)}</div></details>
+      <details class="fold ar-fold"><summary>Inputs, sources and the rules' fingerprint</summary><div class="inputs-grid">${rest.slice(1).join("\n")}</div>${wordsHtml(run)}</details>
+    </section>
+  </div>`);
+  else parts.push(`<div class="memo-panels">
     ${desk ? `<section class="memo-panel" id="panel-operating" data-tab="operating">${desk}</section>` : ""}
     <section class="memo-panel" id="panel-answers" data-tab="answers">
       ${plain ? `<div class="answers-grid plain-grid">${plainFrontHtml(run)}<div class="answers">${answerAllowed(L, run)}${answerUnsure(L, run)}${plainMoney}${unverifiedLine(L)}${wordsHtml(run)}</div></div>`
@@ -244,6 +267,7 @@ export function renderMemo(run) {
   void memoEl.offsetWidth;  // restart the fade
   memoEl.classList.add("landed");
   placeRunTools(true);
+  if (archFirst) placeSitePlan(memoEl);
   indexMemo(memoEl);
   // a picker in hand that has just made or changed a comparison sits in the Comparison tab now: show it, so the
   // keyboard is not left in a hidden panel
@@ -253,6 +277,7 @@ export function renderMemo(run) {
   if (focused && document.activeElement !== focused) focused.focus({ preventScroll: !!focused.closest("#side-by-side") });
   wireSideBySide(run);
   wireFigures(run);
+  if (archFirst) { wireDrawView(refitFigures); wireArchSummary(run); }
   wireLedger();
   applyModeToMemo();
   wireMoneyFold();
@@ -272,15 +297,17 @@ export function renderMemo(run) {
 // in the Reader's order, the paper's: the clauses before the drawings (app.css `order`)
 const MEMO_INDEX = [
   ["ask", ".memo-ask", "The ask"],
-  ["answers", ".memo-panel .answers", "The four answers"],
+  ["build", "#ar-build", "The build under the zoning"],
+  ["answers", ".memo-panel .answers:not(.ar-answers)", "The four answers"],
+  ["ar-answers", ".memo-panel .ar-answers", "Allowed, and to resolve"],
   ["compare", ".memo-compare", "The comparison"],
   ["clauses", ".memo-clauses", "Clauses"],
   ["figures", ".memo-panel .figures", "Drawings"],
   ["areas", ".memo-areas", "Area schedule"],
   ["ledger", "#panel-ledger .ledger", "Ledger"],
-  ["inputs", "#panel-inputs .inputs-used", "Inputs"],
-  ["sources", "#panel-inputs .sources", "Sources"],
-  ["stamp", "#panel-inputs .stampbox", "Fingerprint"],
+  ["inputs", ".inputs-grid .inputs-used", "Inputs"],
+  ["sources", ".inputs-grid .sources", "Sources"],
+  ["stamp", ".inputs-grid .stampbox", "Fingerprint"],
 ];
 
 function indexMemo(memoEl) {

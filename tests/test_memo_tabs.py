@@ -26,7 +26,9 @@ def tab_ids():
 
 class TheTabs(unittest.TestCase):
     def test_the_tabs_in_order(self):
-        self.assertEqual(tab_ids(), ["operating", "answers", "comparison", "drawings", "clauses", "ledger", "inputs"])
+        # 8 Dec 2026: summary, siteplan and areas are the architect's own parts (memo/architect-read.js); the other
+        # layouts' order is as it was
+        self.assertEqual(tab_ids(), ["operating", "summary", "answers", "comparison", "siteplan", "drawings", "areas", "clauses", "ledger", "inputs"])
 
     def test_every_panel_the_memo_draws_is_a_tab(self):
         memo = read("memo/memo.js")
@@ -52,7 +54,8 @@ class TheTabs(unittest.TestCase):
 
     def test_the_default_tab_is_the_operators_figures_or_the_answers(self):
         js = read("memo/tabs.js")
-        self.assertIn('state.mode === "operator" ? "operating" : "answers"', js)
+        # 8 Dec 2026: the architect's memo opens on its Summary
+        self.assertIn('state.mode === "operator" ? "operating" : state.mode === "architect" ? "summary" : "answers"', js)
         self.assertIn('state.mode !== "reader"', js)   # the Reader keeps the long page
 
     def test_a_jump_selects_the_panel_it_points_into(self):

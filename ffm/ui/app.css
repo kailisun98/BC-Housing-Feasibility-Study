@@ -2523,6 +2523,12 @@ html:not(.settled) .panes { transition: none; }
 .arch-fig.busy { opacity: .45; }
 .arch-fig svg { display: block; width: 100%; max-height: calc(100vh - var(--bars-h) - 150px); }
 .arch-fig .note { margin: 0; font-size: 12px; color: var(--c-drawnote); }
+/* The plan runs to the edges of the page (8 Dec 2026, Kai: "for the site plan as we go through the workflow, crop to show
+   through the whole screen"): the lot stays framed beside the sheet, and the streets and buildings round it, which the
+   drawing already holds past its frame, show through to every edge and under the sheet, as the map did a step before. */
+.planner.arch .arch-paper[data-bleed="1"] { overflow: hidden; background: var(--c-bldg, #f4f4f2); }
+.arch-paper[data-bleed="1"] .arch-fig svg { overflow: visible; }
+.arch-paper[data-bleed="1"] .arch-fig .note { position: relative; align-self: flex-start; padding: 3px 8px; border-radius: 4px; background: color-mix(in srgb, var(--c-paper) 88%, transparent); }
 .arch-paper-note { margin: 30vh 0 0; text-align: center; font-size: 13px; color: var(--c-drawmuted); }
 .arch .arch-chrome { left: var(--arch-clear); }
 .arch:not(.sheet-open) .arch-chrome { left: 12px; }
@@ -2659,3 +2665,54 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
   .arch .arch-sheet.fresh, .arch-step-body.fresh, .arch-found.fresh, .arch-map path.arch-site-lot { animation: none; }
   .planner.arch .arch-paper, .arch-group > summary::after, .arch-fig, .arch-yards, .arch-derived, .arch-live { transition: none; }
 }
+
+/* ---- The architect's read in five parts (8 Dec 2026; memo/architect-read.js): Summary, Site plan, Drawings, Area
+   schedule, Ledger. The title block above is the memo's own. */
+.ar-panels .memo-panel { gap: 14px; }
+#panel-summary, #panel-areas { container: arsum / inline-size; }
+.ar-build h2, .ar-units h2 { flex-wrap: wrap; }
+.ar-facts { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ar-facts > div { display: flex; align-items: baseline; gap: 6px; padding: 8px 18px 8px 0; margin-right: 18px; border-right: 1px solid var(--line); }
+.ar-facts > div:last-child { border-right: 0; margin-right: 0; }
+.ar-facts dt { order: 2; font-size: 12px; color: var(--muted); }
+.ar-facts dd { margin: 0; font-size: 19px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ar-lead { margin: 0 0 10px; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ar-table thead th { vertical-align: bottom; }
+.ar-table .ar-d { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.ar-table th.num, .ar-table td.num { padding-left: 14px; padding-right: 14px; white-space: normal; }
+.ar-table .ar-on { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+.ar-table .ar-before { color: var(--muted); }
+.ar-table tr.ar-most th, .ar-table tr.ar-most td { border-bottom-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.ar-none { color: var(--muted); font-weight: 400; }
+.ar-table .pill { white-space: nowrap; }
+.ar-answers { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ar-siteplan { grid-template-columns: minmax(0, 1fr); }
+.ar-siteplan .figure[data-fig="plan"] .fig-body svg { max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 190px); }
+.ar-draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ar-draw { flex-wrap: wrap; }
+.ar-draw-note { margin: 0; flex: 1 1 280px; max-width: 78ch; font-size: 12.5px; }
+#panel-drawings[data-draw="layout"] .figures > :not([data-sheet="plans"]),
+#panel-drawings[data-draw="axon"] .figures > :not([data-sheet="plans"]),
+#panel-drawings[data-draw="section"] .figures > :not([data-fig="section"]),
+#panel-drawings[data-draw="more"] .figures > :not([data-sheet="stacking"]):not([data-sheet="elevations"]) { display: none; }
+/* the layout and its axonometric are chosen above: the sheet's own switch would say it twice */
+#panel-drawings[data-draw] .figure[data-sheet="plans"] .fig-tools > .seg { display: none; }
+#panel-drawings[data-draw] .figures { grid-template-columns: minmax(0, 1fr); }
+#panel-ledger .inputs-grid { margin-top: 2px; }
+@media (max-width: 640px) {
+  .ar-facts > div { flex: 1 1 40%; border-right: 0; margin-right: 0; padding-right: 10px; }
+  .ar-facts dd { font-size: 17px; }
+  .ar-table th.num, .ar-table td.num { padding-left: 8px; padding-right: 8px; }
+  .ar-draw .segbtn { min-height: 44px; }
+}
+
+/* What the site itself told, at the architect's second step (architect.js `inferredHtml`). */
+.arch-told { display: grid; gap: 4px; }
+.arch-told .arch-facts > div { align-items: baseline; }
+.arch-told .linkish { margin-left: 2px; white-space: nowrap; }
+.ar-fold { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); }
+.ar-fold > summary { display: flex; min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+.ar-fold > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: var(--r-panel); }
+.ar-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.ar-fold > :not(summary) { margin: 12px; }
+.ar-fold .card { box-shadow: none; }

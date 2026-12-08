@@ -29,7 +29,7 @@ export function outrightWords(o, outLines = []) {
    rest muted). The mark and the reference share the first cell, so a finding that wraps never runs under them. */
 const ruleItem = (r, text) => `<li><span class="fl-marks">${pill(r.status)}${refTagOf(r.rule_id).trim()}</span><span>${text}</span></li>`;
 
-export function answerAllowed(L, run = null) {
+export function answerAllowed(L, run = null, head = null) {
   const res = L.results, ans = L.summary.answers, site = L.inputs.site;
   const o = ans.allowed.outright, bz = ans.allowed.by_rezoning, path = ans.allowed.rezoning_path;
   // the district's FSR and height, and its yards where they leave no envelope (as engine.counts_outright)
@@ -89,7 +89,7 @@ export function answerAllowed(L, run = null) {
   // the figures worker's drawing of outright against proposed (figures/envelope.js, envelopeFigure(run)) goes here
   const drawing = run ? envelopeFigure(run) : "";
   return `<section class="card answer" data-verdict="${h(status)}">
-    <h2><span class="badge">1</span> Is it allowed?</h2>
+    <h2><span class="badge">${(head && head.n) || 1}</span> Is it allowed?</h2>
     <p class="verdict">${verdict}</p>
     ${routesHtml(ans.allowed)}
     ${drawing}
@@ -227,7 +227,8 @@ export function egressLine(f) {
   return parts.join(" · ");
 }
 
-export function answerUnsure(L, run) {
+// `head` {n, title}: the architect's summary numbers and words the card its own way (memo/architect-read.js)
+export function answerUnsure(L, run, head = null) {
   const lay = layoutOpenItems(run);
   const items = [...(L.summary.answers.unsure || []), ...lay];
   const n = items.length;
@@ -258,7 +259,7 @@ export function answerUnsure(L, run) {
   const saidHtml = said.length ? `<div class="staff-said"><h3 class="hire-h">What City staff said</h3><ul>${said.map(s => `<li>${h(sentence(s.line))}</li>`).join("")}</ul><p class="cont">Recorded at 01 by role, never by name; each replaced the answer it was recorded against, and this run read it.</p></div>` : "";
   // a count of open items is not a verdict: the card carries no status wash; each row wears its own
   return `<section class="card answer" data-verdict="${n ? "plain" : "pass"}">
-    <h2><span class="badge">3</span> What is still unsure, and who resolves it?</h2>
+    <h2><span class="badge">${(head && head.n) || 3}</span> ${h((head && head.title) || "What is still unsure, and who resolves it?")}</h2>
     <p class="verdict">${verdict}</p>
     ${table}
     ${alsoLine}

@@ -787,8 +787,9 @@ function siteOffer(k) {
   return `<p class="help type-offer">From ${h(s.source || "the City's data")}: <b>${h(word)}</b>, as ${h(s.why)}. <button type="button" class="btn btn-small" data-use-answer="${h(k)}" data-value="${h(raw)}">Use it</button></p>`;
 }
 
-export function askTable(stop) {
-  const keys = Object.keys(ANSWERS).filter(k => ANSWERS[k].stop === stop && askedHere(k));
+export function askTable(stop, skip = []) {
+  // `skip`: questions the caller answers elsewhere (the architect's sheet: the tenure picks, what the site itself told)
+  const keys = Object.keys(ANSWERS).filter(k => ANSWERS[k].stop === stop && askedHere(k) && !skip.includes(k));
   if (!keys.length) return "";
   const whyOf = a => {
     if (!a.why && !a.where) return "";

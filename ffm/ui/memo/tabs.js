@@ -16,9 +16,13 @@ import { state } from "../core/state.js";
    the operator's figures only in the Operator layout (renderMemo draws a panel only where there is one). */
 export const TABS = [
   { id: "operating", label: "Operating figures" },
+  // the architect's five (8 Dec 2026, memo/architect-read.js): Summary, Site plan, Drawings, Area schedule, Ledger
+  { id: "summary", label: "Summary" },
   { id: "answers", label: "Answers" },
   { id: "comparison", label: "Comparison" },
+  { id: "siteplan", label: "Site plan" },
   { id: "drawings", label: "Drawings and areas" },
+  { id: "areas", label: "Area schedule" },
   { id: "clauses", label: "Clauses" },
   { id: "ledger", label: "Ledger" },
   { id: "inputs", label: "Inputs and sources" },
@@ -40,7 +44,9 @@ const scrollOf = {};          // each tab's own scroll, for the session
 const onShow = {};            // what a panel needs the first time it is shown (the drawings refit their labels)
 
 export const tabbed = () => state.mode !== "reader";
-export const defaultTab = () => (state.mode === "operator" ? "operating" : "answers");
+export const defaultTab = () => (state.mode === "operator" ? "operating" : state.mode === "architect" ? "summary" : "answers");
+// a part asked for by the name another layout gives it (a tour's stop, a link made in the manager's layout)
+const ALIAS = { answers: "summary", summary: "answers", clauses: "ledger", inputs: "ledger", areas: "drawings", siteplan: "drawings" };
 export const currentTab = () => current;
 
 /* What runs when a tab is shown: `whenShown("drawings", refit)`. Called again on every showing. */
@@ -71,7 +77,7 @@ export function renderTabs(memoEl, want = null) {
   const present = wanted ? every.filter(t => wanted.includes(t.id) || t.id === current) : every;
   const more = wanted && present.length < every.length
     ? `<button type="button" class="memo-tab memo-tab-more" id="tab-more" title="Show the ${every.length - present.length} parts of the memo this layout folds away: ${h(every.filter(t => !present.includes(t)).map(t => t.label).join(", "))}">Every part (${every.length})</button>` : "";
-  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> ${h(t.label)}</button>`).join("") + more;
+  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> ${h((panels.find(p => p.dataset.tab === t.id) || {}).dataset.label || t.label)}</button>`).join("") + more;
   for (const p of panels) {
     p.setAttribute("role", "tabpanel");
     p.setAttribute("aria-labelledby", `tab-${p.dataset.tab}`);
@@ -107,7 +113,7 @@ export function renderTabs(memoEl, want = null) {
   // a new memo, or the same memo laid out again: the tabs' kept scrolls belonged to the page as it was
   for (const k of Object.keys(scrollOf)) delete scrollOf[k];
   const hashTab = location.hash.length > 1 ? tabOf(document.getElementById(decodeURIComponent(location.hash.slice(1)))) : null;
-  const pick = [want, hashTab, current, defaultTab()].find(id => id && ids.includes(id)) || present[0].id;
+  const pick = [want, hashTab, current, ALIAS[current], defaultTab()].find(id => id && ids.includes(id)) || present[0].id;
   selectTab(pick, { scroll: false });
 }
 let hashWired = false;
@@ -118,7 +124,8 @@ export function selectTab(id, { focus = false, scroll = true, sync = true } = {}
   const memoEl = $("#memo");
   const bar = memoEl && $("#memo-tabs", memoEl);
   if (!bar || bar.hidden) return false;
-  const panel = $(`#panel-${id}`, memoEl);
+  let panel = $(`#panel-${id}`, memoEl);
+  if (!panel && ALIAS[id]) { panel = $(`#panel-${ALIAS[id]}`, memoEl); if (panel) id = ALIAS[id]; }
   if (!panel) return false;
   const was = current;
   if (was && was !== id) scrollOf[was] = window.scrollY;

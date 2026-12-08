@@ -1180,6 +1180,12 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
     if i:
         for k in ("non_residential_gfa_m2", "accessible_units", "beds"):
             sub.pop(k, None)
+    return sub, building_massing(massing, b)
+
+
+def building_massing(massing: dict, b: dict) -> dict:
+    """The massing with its proposed mass as one building of the form: that building's outline, plate, storeys and
+    height. Pure."""
     f2f = round(b["height_m"] / b["storeys"], 2)
     masses = []
     for m in massing["masses"]:
@@ -1191,7 +1197,23 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
                     "storeys": b["storeys"], "height_m": b["height_m"], "floor_to_floor_m": f2f, "gfa_m2": b["gfa_m2"],
                     "level_z_m": [round(k * f2f, 2) for k in range(b["storeys"])]})
         masses.append(one)
-    return sub, {**massing, "masses": masses}
+    return {**massing, "masses": masses}
+
+
+def merged_schedule(named: list[tuple[str, dict]]) -> dict:
+    """The area schedules of several buildings as one: every building's floors under its name, and the totals of all
+    of them (the efficiency over all the floor). Pure."""
+    first = named[0][1]
+    keys = [g["key"] for g in first["groups"]]
+    rows = [{**r, "name": f"{name} · {r['name']}", "building": name} for name, s in named for r in s["floors"]]
+    tot = {k: round(sum(r["m2"][k] for r in rows), 1) for k in keys}
+    gross = round(sum(r["gross_m2"] for r in rows), 1)
+    homes = {k: sum(r["homes"].get(k, 0) for r in rows) for k in UNIT_KEYS}
+    eff = round(tot["homes"] / gross, 3) if gross else None
+    return {**first, "floors": rows, "buildings": [name for name, _ in named],
+            "totals": {"m2": tot, "partitions_m2": round(sum(r["partitions_m2"] for r in rows), 1), "gross_m2": gross,
+                       "homes": {k: v for k, v in homes.items() if v}, "homes_total": sum(homes.values()), "efficiency": eff, "net_to_gross": eff},
+            "flag": bool(eff is not None and eff < first["efficiency_floor"] and sum(homes.values()) and any(r["gross_m2"] for r in rows))}
 
 
 def form_zones(b: dict, cells: list) -> dict[str, list[dict]]:
@@ -1251,6 +1273,28 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
     if at is None:
         L["units_total"] = sum(int(x.get("units_total") or 0) for x in each)
         L["units_placed"] = sum(int(x.get("units_placed") or 0) for x in each)
+        if len(blds) > 1:
+            # the program of the whole option: the homes of every building by type (the other rows stay the first's)
+            prog = [dict(r) for r in L.get("program") or []]
+            for o in each[1:]:
+                for r in o.get("program") or []:
+                    if r.get("key") not in UNIT_KEYS:
+                        continue
+                    hit = next((p for p in prog if p.get("key") == r["key"]), None)
+                    if hit is None:
+                        at_ = next((i for i, p in enumerate(prog) if p.get("key") not in UNIT_KEYS), len(prog))
+                        prog.insert(at_, dict(r))
+                    else:
+                        hit["count"] = int(hit.get("count") or 0) + int(r.get("count") or 0)
+                        hit["area_m2"] = round(float(hit.get("area_m2") or 0) + float(r.get("area_m2") or 0), 1)
+                        hit["note"] = f"{hit['count']} × at least {hit.get('gross_m2_each'):g} m² of floor, the by-law form's own band for the home" if hit.get("source") == "option.massing.buildings" else hit.get("note")
+            L["program"] = prog
+        if len(blds) > 1 and all(x.get("area_schedule") for x in each):
+            # the area schedule of the whole option: every building's floors under its name, the totals of them all
+            L["area_schedule"] = merged_schedule([(x["name"], o["area_schedule"]) for x, o in zip(listed, each)])
+            tested = [(o.get("totals") or {}).get("gfa_tested_m2") for o in each]
+            if all(isinstance(t, (int, float)) for t in tested):
+                L["totals"] = {**(L.get("totals") or {}), "gfa_tested_m2": round(sum(tested), 1)}
         for other, b in zip(each[1:], blds[1:]):
             for s in other.get("shortfall") or []:
                 L.setdefault("shortfall", []).append({**s, "building": b["name"]} if isinstance(s, dict) else s)
@@ -3957,6 +4001,10 @@ def sheets(L: dict, site: dict, massing: dict, ledger: dict) -> dict[str, str]:
         out["plans"] = _svg_stack([svg_plans(o, plate_bearing, street) for o in every], names, "Plans by program, every building")
         out["stacking"] = _svg_stack([svg_stacking(o) for o in every], names, "Stacking, every building")
         out["axon"] = _svg_stack([svg_axon(o) for o in every], names, "Axonometric, every building")
+        pm = next((m for m in massing.get("masses") or [] if m.get("name") == "proposed"), None) or {}
+        by_key = {str(b.get("key")): b for b in pm.get("buildings") or []}
+        if all(str((o.get("building") or {}).get("key")) in by_key for o in every):
+            out["elevations"] = _svg_stack([svg_elevations(o, building_massing(massing, by_key[str(o["building"]["key"])])) for o in every], names, "Elevations, every building")
     return out
 
 

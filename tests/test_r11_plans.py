@@ -85,7 +85,7 @@ class EveryBuildingHasPlans(unittest.TestCase):
         L = plans(opt, ledger, m)
         self.assertEqual([o["building"]["key"] for o in L["others"]], ["rear"])
         S = layout.sheets(L, SITE, m, ledger)
-        for k in ("plans", "stacking", "axon"):
+        for k in ("plans", "stacking", "axon", "elevations"):
             xml.dom.minidom.parseString(S[k])
             self.assertIn("Front building", S[k], k)
             self.assertIn("Rear building", S[k], k)
@@ -98,6 +98,28 @@ class EveryBuildingHasPlans(unittest.TestCase):
         # a single-building form is one drawing
         one, led1, m1 = scheme({"scheme": "single"})
         self.assertEqual(layout.sheets(plans(one, led1, m1), SITE, m1, led1)["plans"].count("<svg"), 1)
+
+    def test_the_area_schedule_lists_every_buildings_floors(self):
+        opt, ledger, m = scheme({"scheme": "courtyard"})
+        L = plans(opt, ledger, m)
+        s = L["area_schedule"]
+        blds = next(x for x in m["masses"] if x["name"] == "proposed")["buildings"]
+        self.assertEqual(s["buildings"], ["Front building", "Rear building"])
+        self.assertEqual(len(s["floors"]), sum(b["storeys"] for b in blds))
+        self.assertTrue(s["floors"][0]["name"].startswith("Front building · "))
+        self.assertTrue(s["floors"][-1]["name"].startswith("Rear building · "))
+        self.assertEqual(s["totals"]["homes_total"], sum(opt["units"].values()))
+        self.assertAlmostEqual(s["totals"]["gross_m2"], sum(b["gfa_m2"] for b in blds), delta=1.0)
+        self.assertAlmostEqual(L["totals"]["gfa_tested_m2"], sum(b["gfa_m2"] for b in blds), delta=0.5)
+        # the program asks for every building's homes, as the counts placed are every building's
+        asked = {r["key"]: r["count"] for r in L["program"] if r["key"] in opt["units"]}
+        self.assertEqual(asked, {k: v for k, v in opt["units"].items() if v})
+        # the CSV and the memo's table read the same record
+        self.assertIn("Rear building", layout.area_schedule_csv(s))
+        self.assertTrue(any("Rear building" in line for line in layout.area_schedule_markdown(L)))
+        # one building in hand keeps its own schedule
+        rear = plans(opt, ledger, m, building="rear")["area_schedule"]
+        self.assertEqual(len(rear["floors"]), blds[1]["storeys"])
 
     def test_an_option_with_one_plain_building_is_laid_out_as_before(self):
         opt, ledger, m = scheme({"scheme": "single"})

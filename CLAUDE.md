@@ -2519,9 +2519,24 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     flow on an R1-1 design (`A.d.r11` in architect.js; the homes step is skipped); the memo's Summary has "The R1-1
     form, as the schedule's multiplex rules read it" (`wireR11Read` in memo/architect-read.js, a fresh
     `/api/read-design`). `tests/test_r11_in_first_read.py`.
+  - **Plans building by building** (same day, Kai: "I can not seem to edit the rear building in a courtyard plan").
+    Each entry of `option.massing.buildings` also carries `units` (its homes by type), `cells` (`limits.r11_cells`: the
+    form's own flats floor by floor, in shares of the building's width and depth, a home on several floors with `home`
+    and `levels`) and `unit_min_m2` (Lotwise's floor-area bands 28 / 38 / 65 / 105). `layout.solve` hands a form to
+    `_solve_buildings`: `building_option` makes each building an option and massing of its own (plate, storeys, homes;
+    `building_type` ground-oriented, so no corridor, core or amenity is asked; `layout.form` {no_amenity,
+    unit_gross_m2} read by `blocks()`), and its first placement is `form_zones` of its cells (`from_form`, not
+    `edited`). The record is the layout of the building `option.layout.building` names, else the first with every
+    building's homes counted; `building` {key, name, of} and `buildings` [{key, name, units_total, units_placed,
+    problems, edited}]. A plan drawn for the first building is `layout.zones` as ever, another's is
+    `layout.by_building[<key>]` {zones, cores}. The block editor (`editors/blocks.js`): `editor.buildings`,
+    `editor.building`, `editor.byBuilding`, the Building switch (`data-ed-building`, `switchBuilding`), `forBuilding`
+    (what `ask` sends), `applyBuildings`; on a form of several buildings + Level, the plate handles, the step-backs and
+    Options to compare are hidden (`.ed-multi`), since the plates are the form's. `tests/test_r11_plans.py`.
   - Not ported: Lotwise's room plans, the CMHC catalogue fits, its site plan (car share, outdoor space), the access
-    drawing, its own 3D and PDF. The first plans (the generic layout solver) lay out the first building only; the form
-    is read on the lot's equivalent rectangle; the tenure comes from step 2 (rental unless "other").
+    drawing, its own 3D and PDF. The memo's plan sheets, area schedule and exits read one building (the first, or the
+    one the editor has in hand); the form is read on the lot's equivalent rectangle; the tenure comes from step 2
+    (rental unless "other"). A plan drawn for a building is not cleared when the form is changed at step 3.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 ## Rules from the assignment brief (binding)

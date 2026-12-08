@@ -1,0 +1,92 @@
+"""Plans for every building of an R1-1 form (8 Dec 2026; Kai: "I can not seem to edit the rear building in a courtyard
+plan"). The plans and the block editor took one plate, the first building's; a form is now laid out building by
+building (layout._solve_buildings), each on its own plate with the homes the form gives it, starting from the form's
+own flats (limits.r11_cells), and the editor asks for the building it draws (`option.layout.building`)."""
+from __future__ import annotations
+
+import copy
+import unittest
+from datetime import date
+
+from ffm import layout, massing, suggest
+from ffm.engine import evaluate
+
+ON = date(2026, 12, 8)
+SITE = {"id": "r11-lot", "address": "1560 Test St", "zoning_district": "R1-1", "municipality": "Vancouver",
+        "frontage_m": 15.24, "depth_m": 38.10, "site_area_m2": 580.6, "context": {"lane_behind": True}}
+
+
+def scheme(ask):
+    opt = suggest.read_design(SITE, ON, {"tenure": "secured_market_rental", "r11": ask})["design"]["option"]
+    ledger = evaluate(SITE, opt, ON)
+    return opt, ledger, massing.build(SITE, opt, ledger)
+
+
+def plans(opt, ledger, m, building=None, **lay):
+    o = copy.deepcopy(opt)
+    o["layout"] = {**(o.get("layout") or {}), **lay, **({"building": building} if building else {})}
+    return layout.solve(SITE, o, ledger, m)
+
+
+class EveryBuildingHasPlans(unittest.TestCase):
+    def test_each_building_carries_its_homes_and_cells(self):
+        opt, _, _ = scheme({"scheme": "courtyard"})
+        blds = opt["massing"]["buildings"]
+        self.assertEqual([b["key"] for b in blds], ["front", "rear"])
+        self.assertEqual(sum(sum(b["units"].values()) for b in blds), sum(opt["units"].values()))
+        for b in blds:
+            self.assertEqual(len(b["cells"]), b["storeys"])
+            for row in b["cells"]:
+                for c in row:
+                    self.assertTrue(0 <= c["a0"] < c["a1"] <= 1 and 0 <= c["b0"] < c["b1"] <= 1)
+
+    def test_the_whole_option_counts_every_buildings_homes(self):
+        for ask in ({"scheme": "courtyard"}, {"scheme": "side_by_side"}, {"scheme": "single"}, {"scheme": "courtyard", "ground": "grocery"}):
+            opt, ledger, m = scheme(ask)
+            L = plans(opt, ledger, m)
+            total = sum(opt["units"].values())
+            self.assertEqual((L["units_placed"], L["units_total"]), (total, total), ask)
+            self.assertEqual(sum(b["units_total"] for b in L["buildings"]), total)
+            self.assertEqual(sum(b["problems"] for b in L["buildings"]), 0, ask)
+            self.assertFalse(L["edited"])
+            layout.sheets(L, SITE, m, ledger)
+
+    def test_the_rear_building_is_laid_out_on_its_own_plate(self):
+        opt, ledger, m = scheme({"scheme": "courtyard"})
+        rear = next(b for b in next(x for x in m["masses"] if x["name"] == "proposed")["buildings"] if b["key"] == "rear")
+        L = plans(opt, ledger, m, building="rear")
+        self.assertEqual(L["building"]["key"], "rear")
+        p = L["plate"]
+        self.assertEqual((p["width_m"], p["depth_m"], len(L["floors"])), (rear["width_m"], rear["depth_m"], rear["storeys"]))
+        self.assertAlmostEqual(p["y"], rear["footprint"][0][1], places=2)
+        self.assertEqual(L["units_total"], sum(opt["massing"]["buildings"][1]["units"].values()))
+        # a multiplex's homes have their own doors: no amenity room, corridor or shared core is asked of the building
+        self.assertNotIn("amenity", [b["key"] for b in L["program"]])
+        self.assertEqual(L.get("geometry") or [], [])
+
+    def test_a_plan_drawn_for_the_rear_building_is_kept_apart_from_the_fronts(self):
+        opt, ledger, m = scheme({"scheme": "courtyard"})
+        zones = layout.zones_of(plans(opt, ledger, m, building="rear"))
+        zones["0"] = []                      # the architect takes the ground-floor home off
+        L = plans(opt, ledger, m, building="rear", by_building={"rear": {"zones": zones}})
+        self.assertTrue(L["edited"])
+        self.assertLess(L["units_placed"], L["units_total"])
+        whole = plans(opt, ledger, m, by_building={"rear": {"zones": zones}})
+        self.assertEqual(whole["building"]["key"], "front")
+        front, rear = whole["buildings"]
+        self.assertFalse(front["edited"])
+        self.assertTrue(rear["edited"])
+        self.assertEqual(front["units_placed"], front["units_total"])
+        self.assertEqual(whole["units_placed"], whole["units_total"] - (L["units_total"] - L["units_placed"]))
+
+    def test_an_option_with_one_plain_building_is_laid_out_as_before(self):
+        opt, ledger, m = scheme({"scheme": "single"})
+        plain = {k: v for k, v in opt.items() if k not in ("massing", "r11")}
+        led = evaluate(SITE, plain, ON)
+        L = layout.solve(SITE, plain, led, massing.build(SITE, plain, led))
+        self.assertNotIn("buildings", L)
+        self.assertNotIn("building", L)
+
+
+if __name__ == "__main__":
+    unittest.main()

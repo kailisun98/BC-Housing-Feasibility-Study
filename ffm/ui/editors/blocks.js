@@ -1669,7 +1669,7 @@ async function switchBuilding(key) {
     if (seq !== editor.seq) return;
     editor.result = res.layout; editor.zones = zonesFromLayout(res.layout);
     const L = res.layout;
-    say(`${name}: the engine's own plan on its ${L.plate.width_m} × ${L.plate.depth_m} m plate, ${L.units_placed ?? 0} of ${L.units_total ?? 0} homes placed. Drag the homes left to place onto the plate, or move what stands there.`, (L.units_placed || 0) < (L.units_total || 0) ? "busy" : "info");
+    say(`${name}: ${L.from_form ? "the flats the R1-1 form gives it," : "the engine's own plan"} on its ${L.plate.width_m} × ${L.plate.depth_m} m plate, ${L.units_placed ?? 0} of ${L.units_total ?? 0} homes placed. Drag the homes left to place onto the plate, or move what stands there.`, (L.units_placed || 0) < (L.units_total || 0) ? "busy" : "info");
   } catch (e) {
     toast(`The engine could not lay out the ${name.toLowerCase()}: ${e.message}`, true);
   } finally {

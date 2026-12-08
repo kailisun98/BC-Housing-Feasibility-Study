@@ -616,7 +616,7 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     buildings = [{"key": b["key"], "name": b["name"], "dx": round(float(b["x"]) - side_y, 3), "dy": round(float(b["y"]) - front_y, 3),
                   "w": round(float(b["w"]), 3), "d": round(float(b["d"]), 3), "storeys": int(b["storeys"]), "height_m": float(b["height_m"]),
                   "units": {word: sum(1 for u in b.get("unit_list") or [] if not u.get("kind") and int(u.get("beds") or 0) == n) for n, word in enumerate(w for _, w in R11_HOMES)},
-                  "cells": r11_cells(b),
+                  "cells": r11_cells(b), "unit_min_m2": {word: r11.TYPE_MIN_M2[n] for n, word in enumerate(w for _, w in R11_HOMES)},
                   **({"at": "rear"} if b["key"] == "rear" else {})} for b in blocks]
     kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
     kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])

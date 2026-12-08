@@ -136,6 +136,8 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
         allowance = float(own)
     partition, _ = LAYOUT_ASSUMPTIONS["partition_allowance"]
     units = option.get("units") or {}
+    form_ = (option.get("layout") or {}).get("form") if isinstance((option.get("layout") or {}).get("form"), dict) else {}
+    form_areas = form_.get("unit_gross_m2") if isinstance(form_.get("unit_gross_m2"), dict) else {}
     out: list[dict] = []
     n_total = 0
     for k in UNIT_KEYS:
@@ -145,6 +147,13 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
         n_total += n
         net = round(float(mins[k]) * allowance, 1)
         gross = round(net * partition, 1)
+        own_gross = form_areas.get(k)
+        if isinstance(own_gross, (int, float)) and not isinstance(own_gross, bool) and own_gross > 0:
+            # a building of a by-law form (an R1-1 multiplex): the form's own floor-area band for the home, not BC Housing's
+            gross = round(float(own_gross), 1)
+            out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": round(gross / partition, 1), "gross_m2_each": gross, "min_gross_m2_each": gross, "min_width_m": UNIT_MIN_WIDTH_M[k], "area_m2": round(gross * n, 1),
+                        "source": "option.massing.buildings", "note": f"{n} × at least {gross:g} m² of floor, the by-law form's own band for the home"})
+            continue
         out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": net, "gross_m2_each": gross, "min_gross_m2_each": round(float(mins[k]) * partition, 1), "min_width_m": UNIT_MIN_WIDTH_M[k], "area_m2": round(gross * n, 1),
                     "source": (areas_rule or {}).get("rule_id") or "placeholder", "note": f"{n} × {net} m² net ({mins[k]} m² minimum + {int((allowance - 1) * 100)}%), {gross} m² gross with partitions"})
     nonres = float(option.get("non_residential_gfa_m2") or 0)
@@ -152,7 +161,7 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
         out.append({"key": "non_residential", "label": "Non-residential", "count": 1, "area_m2": round(nonres, 1), "source": "option.non_residential_gfa_m2", "note": "the option's non-residential floor area (childcare, a hall, shops)"})
     amen_per, _ = LAYOUT_ASSUMPTIONS["amenity_m2_per_unit"]
     brief = program_brief(option)
-    amenity = round(max(40.0, amen_per * n_total), 1) if n_total and not any(b["replaces_amenity"] for b in brief) else 0.0
+    amenity = round(max(40.0, amen_per * n_total), 1) if n_total and not any(b["replaces_amenity"] for b in brief) and not form_.get("no_amenity") else 0.0
     if amenity:
         out.append({"key": "amenity", "label": "Amenity", "count": 1, "area_m2": amenity, "source": "placeholder", "note": f"{amen_per} m² per unit, at least 40 m²"})
     serv_base, _ = LAYOUT_ASSUMPTIONS["services_base_m2"]
@@ -1126,7 +1135,8 @@ def solve(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, An
     (`masses.proposed.buildings`, an R1-1 courtyard or side-by-side form) is laid out building by building
     (`_solve_buildings`, 8 Dec 2026)."""
     pm0 = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
-    if len(pm0.get("buildings") or []) > 1:
+    spec0 = (option.get("massing") or {}).get("buildings") or []
+    if len(pm0.get("buildings") or []) > 1 or (pm0.get("buildings") and any(isinstance(x, dict) and x.get("cells") for x in spec0)):
         return _solve_buildings(site, option, ledger, massing, pm0["buildings"])
     return _solve_one(site, option, ledger, massing)
 
@@ -1143,7 +1153,7 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
     spec = next((x for x in ((option.get("massing") or {}).get("buildings") or []) if isinstance(x, dict) and str(x.get("key")) == str(b["key"])), {})
     lay = dict(option.get("layout") or {})
     mine = (lay.get("by_building") or {}).get(str(b["key"])) if i else None
-    for k in ("building", "by_building"):
+    for k in ("building", "by_building", "form"):
         lay.pop(k, None)
     if i:
         for k in BUILDING_LAYOUT_KEYS:
@@ -1163,6 +1173,8 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
     sub.pop("residential_gfa_m2", None)
     if cells:
         sub["building_type"] = "ground_oriented"
+        # a building of a by-law form: its homes are sized by the form's own floor-area bands, and no amenity room is asked
+        lay["form"] = {"no_amenity": True, **({"unit_gross_m2": spec["unit_min_m2"]} if isinstance(spec.get("unit_min_m2"), dict) else {})}
     if from_form:
         sub["_from_form"] = True
     if i:
@@ -1233,7 +1245,8 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
         for other, b in zip(each[1:], blds[1:]):
             for s in other.get("shortfall") or []:
                 L.setdefault("shortfall", []).append({**s, "building": b["name"]} if isinstance(s, dict) else s)
-        L.setdefault("warnings", []).append(f"These plans are the {blds[0]['name'].lower()}'s; " + "; ".join(
+        if len(blds) > 1:
+            L.setdefault("warnings", []).append(f"These plans are the {blds[0]['name'].lower()}'s; " + "; ".join(
             f"the {x['name'].lower()} places {x['units_placed']} of its {x['units_total']} homes" for x in listed[1:]) + ". The block editor draws each building.")
     return L
 

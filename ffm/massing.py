@@ -526,6 +526,38 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             plate = t_area
         px, py = float(p_ring[0][0]), float(p_ring[0][1])
         tx, ty = px + (p_w - tw_) / 2, py + (depth - td_) / 2
+        # Where the tower stands (8 Dec 2026, Kai: "Yes, place the tower"): inside the room the City's typical tower
+        # setbacks leave on the lot (checks.tower_guidelines, `tower_setbacks_m`: 24.4 m between residential towers shared
+        # between sites), where that room holds the plate; before, it was centred on the podium whatever stood beside
+        # it. Over a podium it stays on the podium. Where the room does not hold the plate the tower stays centred and
+        # the guideline's own finding says so. Not for a plate box turned on the lot, whose frame is not the lot's.
+        placed_by = None
+        tg = next((r for r in results if r.get("check") == "tower_guidelines" and (r.get("values") or {}).get("tower_setbacks_m")), None)
+        if tg and tg["values"].get("tower_fits") and not turn and not box.get("angle_deg"):
+            s_ = tg["values"]["tower_setbacks_m"]
+            bx, by = float(box["x"]), float(box["y"])
+            ax0, ay0 = max(bx, s_["left"]), max(by, s_["front"])
+            ax1, ay1 = min(bx + env_w, W - s_["right"]), min(by + env_d, D - s_["rear"])
+            aw, ad = ax1 - ax0, ay1 - ay0
+            if aw > 0 and ad > 0 and aw * ad + 0.5 >= t_area:
+                tw_ = min(aw, max(math.sqrt(t_area), t_area / ad))
+                td_ = min(ad, t_area / tw_)
+                tx, ty = ax0 + (aw - tw_) / 2, ay0 + (ad - td_) / 2
+                placed_by = s_
+                if not P:
+                    p_ring, p_w, depth = lot_rect(tx, ty, tw_, td_), tw_, td_
+        if P and not turn and not box.get("angle_deg") and (placed_by or ty < py - 0.01 or ty + td_ > py + depth + 0.01):
+            # the podium carries the tower: from the street back to at least the tower's rear face, as wide as its floor
+            # area asks and never narrower than the tower (the slab it was could be shallower than the tower, which then
+            # hung past it, front and back)
+            bx, by = float(box["x"]), float(box["y"])
+            if not placed_by:
+                tx, ty = bx + (env_w - tw_) / 2, by
+            depth = min(env_d, max(plate / env_w if env_w else 0.0, ty + td_ - by))
+            p_w = min(env_w, max(tw_, plate / depth if depth else tw_))
+            x_p = min(max(tx + tw_ / 2 - p_w / 2, bx), bx + env_w - p_w)
+            p_ring, plate = lot_rect(x_p, by, p_w, depth), p_w * depth
+            px, py = x_p, by
         total = plate * P + t_area * (storeys - P)
         pod_top = _floor_z(option, P, f2f)
         masses[-1].update({"footprint": p_ring, "plate_width_m": round(p_w, 2), "plate_depth_m": round(depth, 2), "plate_area_m2": round(plate, 1),
@@ -541,7 +573,13 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                                     "height_m": round(h - pod_top, 2)}]
         warnings.append(f"A tower: " + (f"a {P}-storey podium of {p_w:.1f} × {depth:.1f} m and " if P else "")
                         + f"{storeys - P} floors of {tw_:.1f} × {td_:.1f} m ({t_area:,.0f} m², the tower plate a placeholder of {T:,.0f} m²): {total:,.0f} m² in all"
-                        + (f", against the option's {gfa:,.0f} m²" if gfa and abs(total - gfa) > 0.02 * gfa else "") + ".")
+                        + (f", against the option's {gfa:,.0f} m²" if gfa and abs(total - gfa) > 0.02 * gfa else "") + "."
+                        + (f" The tower stands inside the City's typical tower setbacks: {placed_by['front']:g} m from the street, {placed_by['left']:g} m and {placed_by['right']:g} m from the sides, "
+                           f"{placed_by['rear']:g} m from the rear (the Design and Development Guidelines, weighed by the Director)." if placed_by else
+                           " The tower is centred: the room the City's typical tower setbacks leave does not hold its plate, as the tower guidelines' finding says." if tg else ""))
+        if placed_by:
+            masses[-1]["tower"]["placed_by"] = "cov.design_guidelines.towers"
+            masses[-1]["derived_from"].append("cov.design_guidelines.towers (typical tower setbacks)")
 
     # the mass turned on the lot (`option.massing.angle_deg`, counter-clockwise in the lot frame, about the plate's
     # centre): `footprint` is the turned outline, which the plan, the 3D view and the Revit masses draw; the plate

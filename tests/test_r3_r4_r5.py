@@ -148,5 +148,44 @@ class TheSuggestionRisesAsATower(unittest.TestCase):
         self.assertEqual(o["storeys"], 6)
 
 
+class TheTowerStandsByTheSetbacks(unittest.TestCase):
+    """8 Dec 2026, Kai: "Yes, place the tower". Before, the massing centred the tower whatever stood beside it, and over
+    a shallow podium it hung past the podium front and back."""
+
+    OPT = {**TOWER, "tenure": "social_housing", "storeys": 18, "height_m": 59.4, "gfa_m2": 11700, "floor_to_floor_m": 3.3, "podium_storeys": None}
+
+    def mass(self, site=None, option=None):
+        from ffm import massing
+        s, o = {**LOT, "context": {"lane_behind": True}, **(site or {})}, {**self.OPT, **(option or {})}
+        L = engine.evaluate(s, o, ON, RULES)
+        m = massing.build(s, o, L)
+        return m, m["masses"][0]
+
+    def test_on_a_corner_the_tower_keeps_12_2_m_from_the_neighbour_and_9_1_m_from_the_lane(self):
+        m, pm = self.mass({"corner_lot": True, "lot_edges": {"right": "street"}})
+        t = pm["tower"]
+        self.assertEqual(t["placed_by"], "cov.design_guidelines.towers")
+        self.assertGreaterEqual(t["x"], 12.2 - 0.01)                                # the interior side
+        self.assertLessEqual(t["x"] + t["w"], 48.0 - 3.7 + 0.01)                    # the flanking street
+        self.assertGreaterEqual(t["y"], 3.7 - 0.01)
+        self.assertLessEqual(t["y"] + t["d"], 37.5 - 9.1 + 0.01)                    # the rear, a lane behind
+        self.assertAlmostEqual(t["area_m2"], 650.0, delta=1)
+        self.assertTrue(any("inside the City's typical tower setbacks" in w for w in m["warnings"]))
+
+    def test_the_podium_carries_the_tower(self):
+        for site in ({"frontage_m": 60.0, "site_area_m2": 2250.0}, {}):               # placed by the setbacks, and not
+            _, pm = self.mass(site, {"podium_storeys": 4, "gfa_m2": 14600 if site else 11700})
+            t, (x0, y0) = pm["tower"], pm["footprint"][0]
+            self.assertGreaterEqual(t["x"], x0 - 0.02)
+            self.assertGreaterEqual(t["y"], y0 - 0.02)
+            self.assertLessEqual(t["x"] + t["w"], x0 + pm["plate_width_m"] + 0.02)
+            self.assertLessEqual(t["y"] + t["d"], y0 + pm["plate_depth_m"] + 0.02)
+
+    def test_where_the_room_does_not_hold_the_plate_the_tower_is_centred_and_says_so(self):
+        m, pm = self.mass()                                                          # mid-block: 23.6 x 24.7 m, 583 m2
+        self.assertNotIn("placed_by", pm["tower"])
+        self.assertTrue(any("The tower is centred" in w for w in m["warnings"]))
+
+
 if __name__ == "__main__":
     unittest.main()

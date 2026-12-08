@@ -1865,8 +1865,15 @@ def tower_guidelines(site, option, p) -> Result:
         corner = _is_corner(site)
         lane = lane_behind_of(site)
         rear = float(ts["rear_lane"] if lane is True else ts["rear_no_lane"])
-        room_w = max(0.0, W - float(ts["interior_side"]) - float(ts["front"] if corner else ts["interior_side"]))
+        # which side is on the flanking street: the lot's edges where they say, else a corner's right side, assumed
+        named = ((lot_edge_roles(site) or {}).get("sides") or {})
+        on_street = [s for s in ("left", "right") if named.get(s) == "street"] or (["right"] if corner else [])
+        side_sb = {s: float(ts["front"] if s in on_street else ts["interior_side"]) for s in ("left", "right")}
+        room_w = max(0.0, W - side_sb["left"] - side_sb["right"])
         room_d = max(0.0, D - float(ts["front"]) - rear)
+        # the setbacks as the massing places the tower by them (massing.build), in the lot's frame
+        vals["tower_setbacks_m"] = {"front": float(ts["front"]), "rear": rear, **side_sb}
+        vals["flanking_side_assumed"] = bool(corner and not any(named.get(s) == "street" for s in ("left", "right")))
         room = round(room_w * room_d, 0)
         fits = plate <= room + 0.5 and min(room_w, room_d) >= TOWER_ROOM_MIN_M
         vals.update(tower_room_w_m=round(room_w, 1), tower_room_d_m=round(room_d, 1), tower_room_m2=room, tower_fits=fits, rear_setback_assumed=lane is None,

@@ -1768,8 +1768,14 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   schedule allows a building past the wood-frame standard and more floor area than six storeys hold on the plate, it
   takes the fewest storeys that hold the floor area on a tower plate, up to the height (R5-1: 18 storeys; R4-1: 12),
   with no construction type chosen. A rule with no version in force on a date now still names its source
-  (`engine`). Not done: the massing still centres the tower and does not place it by the setbacks; the planner's
-  envelopes do not draw a tower; no form asks for the social housing share. `tests/test_r3_r4_r5.py`.
+  (`engine`). *The massing places the tower by those setbacks* (Kai: "Yes, place the tower"): `tower_guidelines`
+  records `tower_setbacks_m` (front, rear, left, right in the lot's frame; a corner's flanking side from the lot's
+  edges, else its right side, `flanking_side_assumed`), and `massing.build` stands the tower inside that room, cut to
+  the yards' envelope, where the room holds the plate (`tower.placed_by`); where it does not, the tower stays centred
+  and the warning says so. Over a podium, the podium now runs from the street back to at least the tower's rear face
+  and is never narrower than the tower (before, a shallow slab let the tower hang past it front and back). Not for a
+  plate box turned on the lot. Not done: the planner's envelopes do not draw a tower; no form asks for the social
+  housing share. `tests/test_r3_r4_r5.py`.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

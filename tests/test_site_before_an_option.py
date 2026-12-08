@@ -35,7 +35,7 @@ def rule(rid):
 class TheUseTables(unittest.TestCase):
     def test_every_schedule_read_from_a_pdf_has_its_use_table(self):
         uses = [r for r in RULES if r.check == "district_outright_use"]
-        self.assertEqual(len(uses), 32)
+        self.assertEqual(len(uses), 35)      # 8 Dec 2026: the R3, R4 and R5 schedules, one use table each
         covered = {d for r in uses for d in r.applies_to_districts}
         for r in RULES:
             v = r.version_on(ON)

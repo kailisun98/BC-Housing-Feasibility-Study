@@ -148,6 +148,79 @@
           }
         }
       ]
+    },
+    {
+      "id": "cov.design_guidelines.towers",
+      "title": "Tower standards of the City-wide Design and Development Guidelines",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "*"
+      ],
+      "check": "tower_guidelines",
+      "versions": [
+        {
+          "effective_from": "2026-10-27",
+          "params": {
+            "tower_over_m": 27.5,
+            "tall_tower_over_m": 90,
+            "separation_residential_m": 24.4,
+            "separation_m": {
+              "residential_hotel": 24.4,
+              "residential_employment": 18.3,
+              "hotel_hotel": 15.2,
+              "hotel_employment": 15.2,
+              "employment_employment": 15.2
+            },
+            "typical_tower_setbacks_m": {
+              "front": 3.7,
+              "interior_side": 12.2,
+              "rear_lane": 9.1,
+              "rear_no_lane": 12.2
+            },
+            "non_tower_neighbour_setback_m": [
+              6.1,
+              9.1
+            ],
+            "separation_reduction_m": [
+              0.6,
+              1.0
+            ],
+            "max_tower_dimension_m": 29.0,
+            "floorplate_m2": {
+              "baseline": [
+                511,
+                670
+              ],
+              "mass_timber": 746,
+              "non_market": 746,
+              "tall": 746,
+              "very_tall": [
+                930,
+                1115
+              ],
+              "employment_hotel": [
+                930,
+                1395
+              ]
+            },
+            "podium_max_m": {
+              "residential": 15.2,
+              "downtown": 18.3,
+              "non_market": 21.3,
+              "wide_site_frontage_m": 60.7
+            },
+            "note": "Standards of a Council guideline, weighed by the Director of Planning with the application; the R3, R4 and R5 schedules name these guidelines for consideration (s.1.1) and set no floorplate or separation themselves."
+          },
+          "source": {
+            "title": "City of Vancouver, City-wide Design and Development Guidelines (approved by Council on October 27, 2026)",
+            "url": "https://guidelines.vancouver.ca/guidelines-city-wide-design-development.pdf",
+            "section": "S1.5.1 and Table 1.5: minimum tower separation, 24.4 m between residential towers, shared equally between tower sites; the setbacks it typically results in (3.7 m front or exterior side, 12.2 m interior side, 9.1 m to a rear lane, 12.2 m without one); S1.5.4: 6.1 to 9.1 m from a non-tower site; G1.5.2: reductions of 0.6 to 1.0 m in exceptional cases. S2.2.7 and S2.2.8: a residential tower's podium at most 15.2 m outside Downtown, 18.3 m Downtown, 21.3 m for non-market housing by a non-profit or government or on a frontage over 60.7 m with enhanced open space. S2.3.1: tower dimensions at most 29.0 m in residential contexts. S2.3.3 and Table 2.3: approximate tower floorplate maximums. Definitions: tall tower, tower, tower floorplate, tower separation.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/guidelines-city-wide-design-development.pdf (saved by hand), PDF pages 26, 27, 40, 41, 44 and 100; the URL is where the City's library lists it and was not fetched"
+          }
+        }
+      ]
     }
   ]
 }

@@ -272,7 +272,9 @@ class RuleVersionSwitch(unittest.TestCase):
         d = diff(a, b)
         self.assertNotEqual(d["previous_stamp"], d["current_stamp"])
         self.assertFalse(d["rules_changed"])
-        self.assertEqual([c["rule_id"] for c in d["changes"]], ["cov.family_units"])
+        # 8 Dec 2026: the City-wide Design and Development Guidelines were approved on 27 Oct 2026 too, so the tower
+        # standards come into force on the same day as the family-unit change
+        self.assertEqual(sorted(c["rule_id"] for c in d["changes"]), ["cov.design_guidelines.towers", "cov.family_units"])
 
 
 class VersionStamp(unittest.TestCase):

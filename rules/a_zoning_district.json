@@ -6203,6 +6203,1904 @@
           }
         }
       ]
+    },
+    {
+      "id": "cov.r3_1.outright_fsr",
+      "title": "R3-1 floor space ratio for a low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-1"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "rental": true,
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a site of at least 920 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a site of at least 613 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a site of at least 460 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-1: all homes secured rental, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-1: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-1: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-1: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-1: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-1: 100% social housing, a site of at least 920 m² (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.0,
+                "label": "a low-rise apartment, R3-1: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.0,
+                "label": "a low-rise apartment, R3-1: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 1.75,
+                "label": "a low-rise apartment, R3-1: a site of at least 613 m² (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment, R3-1: a site of at least 460 m² (s.3.1.1.3 table)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "A higher floor space ratio where every home is secured rental (s.3.1.1.2); other tenures take s.3.1.1.3."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.5: the maximum floor space ratio by site area (460, 613, 920 and 1,470 m²), for a site no deeper than 33.5 m, a corner site with 40.2 m of frontage and all other sites; 3.00 with 20% below-market rental in a transit-oriented area or 100% social housing; s.3.2.1.1: 1.45 for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 9 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r3_2.outright_fsr",
+      "title": "R3-2 floor space ratio for a low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-2"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-2: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-2: a site of at least 920 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-2: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment, R3-2: a site of at least 613 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment, R3-2: a site of at least 460 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-2: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-2: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-2: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-2: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-2: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-2: 100% social housing, a site of at least 920 m² (s.3.1.1.4)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "Every home must be secured as residential rental tenure (s.3.1.1.4(a)).",
+            "rental_only": true,
+            "rental_only_clause": "s.3.1.1.4(a)"
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.5: the maximum floor space ratio by site area (460, 613, 920 and 1,470 m²), for a site no deeper than 33.5 m, a corner site with 40.2 m of frontage and all other sites; 3.00 with 20% below-market rental in a transit-oriented area or 100% social housing; s.3.2.1.1: 1.45 for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 9 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r3_3.outright_fsr",
+      "title": "R3-3 floor space ratio for a low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-3"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-3: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-3: a site of at least 920 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment, R3-3: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment, R3-3: a site of at least 613 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment, R3-3: a site of at least 460 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-3: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-3: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment, R3-3: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment, R3-3: 100% social housing, a site of at least 920 m² (s.3.1.1.5)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "Every home must be secured rental where the development demolishes or changes rental housing on the site, now or in the 3 years before the application (s.3.1.1.5(a)); not tested here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.5: the maximum floor space ratio by site area (460, 613, 920 and 1,470 m²), for a site no deeper than 33.5 m, a corner site with 40.2 m of frontage and all other sites; 3.00 with 20% below-market rental in a transit-oriented area or 100% social housing; s.3.2.1.1: 1.45 for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 9 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r3.outright_height",
+      "title": "R3 maximum height",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-1",
+        "R3-2",
+        "R3-3"
+      ],
+      "check": "district_outright_height",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "max_height_m": 11.5,
+            "height_table": [
+              {
+                "min_site_area_m2": 460,
+                "max_height_m": 23.0,
+                "label": "a low-rise apartment or mixed-use building (R3 s.3.1.2.2)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building with all homes secured rental with 20% below-market in a transit-oriented area (R3 s.3.1.2.7(a))"
+              },
+              {
+                "min_site_area_m2": 460,
+                "social_housing": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building of 100% social housing (R3 s.3.1.2.7(b))"
+              }
+            ]
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.3.1.2.2: 23.0 m for an apartment or a mixed-use residential building, 10.7 m for a townhouse; s.3.1.2.7: 27.5 m with 20% below-market rental in a transit-oriented area, or 100% social housing; s.3.2.2.1: 11.5 m for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 12 to 14"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r3.setbacks",
+      "title": "R3 minimum yards",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-1",
+        "R3-2",
+        "R3-3"
+      ],
+      "check": "district_setbacks",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "min_front_yard_m": 3.7,
+            "min_side_yard_m": 1.8,
+            "min_rear_yard_m": 3.1,
+            "exterior_side_yard": {
+              "share_of_width": 0,
+              "min_m": 3.7,
+              "max_m": 3.7,
+              "clause": "s.3.1.2.4(a)"
+            },
+            "side_yard_note": "1.8 m, and 3.7 m for an exterior side yard (s.3.1.2.4); the Director of Planning may vary the front and side yards (s.3.1.2.10).",
+            "separation_note": "Principal buildings on one site stand at least 7.3 m apart, townhouse buildings 3.1 m (s.3.1.2.6), not tested here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.3.1.2.1 (minimum site area 460 m²), s.3.1.2.3 (front yard 3.7 m), s.3.1.2.4 (side yard 1.8 m, exterior side yard 3.7 m), s.3.1.2.5 (rear yard 3.1 m), s.3.1.2.6 (separation between buildings), s.3.1.2.10 (the Director may vary the front and side yards). The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 12 and 13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r3.uses",
+      "title": "R3 uses: housing, shelters and clinics",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R3-1",
+        "R3-2",
+        "R3-3"
+      ],
+      "check": "district_outright_use",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "uses": {
+              "Apartment": {
+                "approval": "conditional",
+                "as": "Apartment containing more than 8 dwelling units",
+                "page": 3
+              },
+              "Mixed-Use Residential Building": {
+                "approval": "conditional",
+                "as": "Mixed-Use Residential Building",
+                "page": 3
+              },
+              "Townhouse": {
+                "approval": "conditional",
+                "as": "Townhouse containing more than 8 dwelling units",
+                "page": 3
+              },
+              "Duplex": {
+                "approval": "outright",
+                "as": "Duplex",
+                "page": 3
+              },
+              "Seniors Supportive or Independent Living Housing": {
+                "approval": "conditional",
+                "as": "Seniors Supportive or Independent Living Housing",
+                "page": 3
+              },
+              "Group Residence": {
+                "approval": "conditional",
+                "as": "Group Residence",
+                "page": 4
+              },
+              "Social Service Centre": {
+                "approval": "conditional",
+                "as": "Social Service Centre",
+                "page": 4
+              },
+              "Community Care or Assisted Living Facility - Class B": {
+                "approval": "conditional",
+                "as": "Community Care or Assisted Living Facility - Class B",
+                "page": 4
+              },
+              "Hospital": {
+                "approval": "conditional",
+                "as": "Hospital",
+                "page": 4
+              },
+              "Health Enhancement Centre": {
+                "approval": "conditional",
+                "as": "Health Enhancement Centre",
+                "page": 4
+              }
+            },
+            "uses_read": [
+              "Multiple Dwelling",
+              "Apartment",
+              "Mixed-Use Residential Building",
+              "Multiplex",
+              "Townhouse",
+              "Freehold Rowhouse",
+              "Rowhouse",
+              "Triplex",
+              "Duplex",
+              "Infill",
+              "Seniors Supportive or Independent Living Housing",
+              "Group Residence",
+              "Social Service Centre",
+              "Community Care or Assisted Living Facility - Class B",
+              "Health Care Office",
+              "Health Enhancement Centre",
+              "Hospital"
+            ],
+            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r3.pdf",
+            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r3.pdf (saved by hand from the by-law site), pages 3 and 4 (the use table)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r4_1.outright_fsr",
+      "title": "R4-1 floor space ratio for a mid-rise or low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R4-1"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "max_fsr": 4.0,
+                "label": "a mid-rise apartment, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.3)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "min_non_residential_m2": 139,
+                "max_fsr": 4.3,
+                "label": "a mid-rise mixed-use residential building with at least 139 m² that is not homes, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "max_fsr": 4.0,
+                "label": "a mid-rise apartment, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.3)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 4.3,
+                "label": "a mid-rise mixed-use residential building with at least 139 m² that is not homes, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a site of at least 920 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a site of at least 613 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a site of at least 460 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R4 s.2.2), R3-3: 100% social housing, a site of at least 920 m² (s.3.1.1.5)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "Where the development demolishes or changes rental housing on the site, every home must be secured rental, with 20% below-market or 100% social housing (s.3.1.1.2 to 3.1.1.4); not tested here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R4 District Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r4.pdf",
+            "section": "s.3.1.1.3: 4.00 for a mid-rise apartment; s.3.1.1.4: 4.30 for a mid-rise mixed-use residential building with at least 139 m² of non-dwelling floor area; s.3.1.2.1 and 3.1.2.2: a site of 1,532 m² with 45.7 m of frontage, or a corner site of 1,348 m² with 40.0 m; s.3.1.2.8: the Director may decrease the frontage to 30.2 m. A low-rise building is regulated by the R3-3 district (s.1.2 and 2.2); s.3.2.1.1: 1.45 for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r4.pdf (saved by hand from the by-law site), pages 9 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r4_1.outright_height",
+      "title": "R4-1 maximum height",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R4-1"
+      ],
+      "check": "district_outright_height",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "max_height_m": 11.5,
+            "height_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "max_height_m": 47.0,
+                "label": "a mid-rise apartment or mixed-use building on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "max_height_m": 47.0,
+                "label": "a mid-rise apartment or mixed-use building on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_height_m": 23.0,
+                "label": "a low-rise apartment or mixed-use building (R3 s.3.1.2.2)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building with all homes secured rental with 20% below-market in a transit-oriented area (R3 s.3.1.2.7(a))"
+              },
+              {
+                "min_site_area_m2": 460,
+                "social_housing": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building of 100% social housing (R3 s.3.1.2.7(b))"
+              }
+            ]
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R4 District Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r4.pdf",
+            "section": "s.3.1.2.3: 47.0 m for a mid-rise apartment or mixed-use residential building, on a site that meets s.3.1.2.1 and 3.1.2.2; a low-rise building takes the R3-3 district's 23.0 m, or 27.5 m (s.1.1); s.3.2.2.1: 11.5 m for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r4.pdf (saved by hand from the by-law site), pages 1, 10 and 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r4_1.setbacks",
+      "title": "R4-1 minimum yards and site frontage",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R4-1"
+      ],
+      "check": "district_setbacks",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "min_front_yard_m": 3.7,
+            "min_side_yard_m": 3.7,
+            "min_rear_yard_m": 6.1,
+            "max_site_frontage_m": 60.7,
+            "max_site_frontage_clause": "s.3.1.2.7",
+            "max_site_frontage_variance": "s.3.1.2.7, where the Director of Planning considers the schedule's intent and Council's policies and guidelines",
+            "yards_by_height": [
+              {
+                "max_height_m": 27.5,
+                "min_front_yard_m": 3.7,
+                "min_side_yard_m": 1.8,
+                "min_rear_yard_m": 3.1,
+                "no_max_frontage": true,
+                "label": "a low-rise building, regulated by the R3-3 district (R3 s.3.1.2.3 to 3.1.2.5)"
+              }
+            ],
+            "exterior_side_yard": {
+              "share_of_width": 0,
+              "min_m": 3.7,
+              "max_m": 3.7,
+              "clause": "R3 s.3.1.2.4(a)"
+            },
+            "side_yard_note": "3.7 m for a taller building; a low-rise one takes the R3 yards (side 1.8 m, exterior side 3.7 m). The Director of Planning may vary the yards (s.3.1.2.9).",
+            "tower_note": "The schedule sets no tower floorplate or separation: those are the Design and Development Guidelines' (cov.design_guidelines.towers)."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R4 District Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r4.pdf",
+            "section": "s.3.1.2.4 (front yard 3.7 m), s.3.1.2.5 (side yard 3.7 m), s.3.1.2.6 (rear yard 6.1 m), s.3.1.2.7 (maximum site frontage 60.7 m, which the Director may increase), s.3.1.2.9 (the Director may vary the yards). The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r4.pdf (saved by hand from the by-law site), pages 10 and 11"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r4_1.uses",
+      "title": "R4-1 uses: housing, shelters and clinics",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R4-1"
+      ],
+      "check": "district_outright_use",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "uses": {
+              "Apartment": {
+                "approval": "conditional",
+                "as": "Apartment containing more than 8 dwelling units",
+                "page": 3
+              },
+              "Mixed-Use Residential Building": {
+                "approval": "conditional",
+                "as": "Mixed-Use Residential Building",
+                "page": 3
+              },
+              "Townhouse": {
+                "approval": "conditional",
+                "as": "Townhouse containing more than 8 dwelling units",
+                "page": 3
+              },
+              "Duplex": {
+                "approval": "outright",
+                "as": "Duplex",
+                "page": 3
+              },
+              "Seniors Supportive or Independent Living Housing": {
+                "approval": "conditional",
+                "as": "Seniors Supportive or Independent Living Housing",
+                "page": 3
+              },
+              "Group Residence": {
+                "approval": "conditional",
+                "as": "Group Residence",
+                "page": 4
+              },
+              "Social Service Centre": {
+                "approval": "conditional",
+                "as": "Social Service Centre",
+                "page": 4
+              },
+              "Community Care or Assisted Living Facility - Class B": {
+                "approval": "conditional",
+                "as": "Community Care or Assisted Living Facility - Class B",
+                "page": 4
+              },
+              "Hospital": {
+                "approval": "conditional",
+                "as": "Hospital",
+                "page": 4
+              },
+              "Health Enhancement Centre": {
+                "approval": "conditional",
+                "as": "Health Enhancement Centre",
+                "page": 4
+              }
+            },
+            "uses_read": [
+              "Multiple Dwelling",
+              "Apartment",
+              "Mixed-Use Residential Building",
+              "Multiplex",
+              "Townhouse",
+              "Freehold Rowhouse",
+              "Rowhouse",
+              "Triplex",
+              "Duplex",
+              "Infill",
+              "Seniors Supportive or Independent Living Housing",
+              "Group Residence",
+              "Social Service Centre",
+              "Community Care or Assisted Living Facility - Class B",
+              "Health Care Office",
+              "Health Enhancement Centre",
+              "Hospital"
+            ],
+            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R4 District Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r4.pdf",
+            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r4.pdf (saved by hand from the by-law site), pages 3 and 4 (the use table)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5_1.outright_fsr",
+      "title": "R5-1 floor space ratio for a high-rise or low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-1"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.2(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.3(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.2(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.3(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.2(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.3(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.2(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.3(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "min_social_share": 0.2,
+                "max_fsr": 5.0,
+                "label": "a high-rise apartment, 20% of the residential floor area social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.2(b))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "min_social_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.3,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 20% of the residential floor area social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.3(b))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "min_social_share": 0.2,
+                "max_fsr": 5.0,
+                "label": "a high-rise apartment, 20% of the residential floor area social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.2(b))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "min_social_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.3,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 20% of the residential floor area social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.3(b))"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a site of at least 920 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a site of at least 613 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a site of at least 460 m² (s.3.1.1.2 table)"
+              },
+              {
+                "rental": true,
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: 100% social housing, a site of at least 920 m² (s.3.1.1.2)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.0,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 1.75,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: a site of at least 613 m² (s.3.1.1.3 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-1 district (R5 s.2.2.1), R3-1: a site of at least 460 m² (s.3.1.1.3 table)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "A high-rise building needs every home secured rental with 20% below-market or 100% social housing, or, in another tenure, 20% of the residential floor area as social housing (s.3.1.1.2, 3.1.1.3). A mixed-use building of another tenure may reach 6.60 with 20% social housing and a City child day care of at least 464 m² (s.3.1.1.3(b)(ii)), not computed here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.9: the maximum floor space ratio for a high-rise apartment and a high-rise mixed-use residential building (at least 139 m² of non-dwelling floor area), by sub-district and tenure; s.3.1.2.1 and 3.1.2.2: a site of 1,532 m² with 45.7 m of frontage, or a corner site of 1,348 m² with 40.0 m; s.3.1.2.8: the Director may decrease the frontage to 30.2 m in R5-2, R5-3 and R5-4. A low-rise building is regulated by the R3 district s.2.2.1 names; s.3.2.1.1: other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 10 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5_2.outright_fsr",
+      "title": "R5-2 floor space ratio for a high-rise or low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-2"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 5.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 5.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "max_fsr": 5.5,
+                "label": "a high-rise apartment, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "max_fsr": 5.5,
+                "label": "a high-rise apartment, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 5.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a site of at least 920 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a site of at least 613 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a site of at least 460 m² (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.4)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-2 district (R5 s.2.2.1), R3-2: 100% social housing, a site of at least 920 m² (s.3.1.1.4)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "A high-rise building's homes must all be secured rental, with 20% below-market or 100% social housing (s.3.1.1.4, 3.1.1.5).",
+            "rental_only": true,
+            "rental_only_clause": "s.3.1.1.4(a) for a high-rise building; R3 s.3.1.1.4(a) for a low-rise one"
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.9: the maximum floor space ratio for a high-rise apartment and a high-rise mixed-use residential building (at least 139 m² of non-dwelling floor area), by sub-district and tenure; s.3.1.2.1 and 3.1.2.2: a site of 1,532 m² with 45.7 m of frontage, or a corner site of 1,348 m² with 40.0 m; s.3.1.2.8: the Director may decrease the frontage to 30.2 m in R5-2, R5-3 and R5-4. A low-rise building is regulated by the R3 district s.2.2.1 names; s.3.2.1.1: other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 10 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5_3.outright_fsr",
+      "title": "R5-3 floor space ratio for a high-rise or low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-3"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.7(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.8(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.7(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.8(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.7(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.8(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.7(a))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.8(a))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "min_social_share": 0.2,
+                "max_fsr": 6.0,
+                "label": "a high-rise apartment, 20% of the residential floor area social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.7(b))"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "min_social_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.3,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 20% of the residential floor area social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.8(b))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "min_social_share": 0.2,
+                "max_fsr": 6.0,
+                "label": "a high-rise apartment, 20% of the residential floor area social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.7(b))"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "min_social_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.3,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 20% of the residential floor area social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.8(b))"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 920 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 613 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 460 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a site of at least 920 m² (s.3.1.1.5)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "As R5-1's conditions (s.3.1.1.7, 3.1.1.8); every home must be secured rental where the development demolishes or changes rental housing on the site (s.3.1.1.6), not tested here."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.9: the maximum floor space ratio for a high-rise apartment and a high-rise mixed-use residential building (at least 139 m² of non-dwelling floor area), by sub-district and tenure; s.3.1.2.1 and 3.1.2.2: a site of 1,532 m² with 45.7 m of frontage, or a corner site of 1,348 m² with 40.0 m; s.3.1.2.8: the Director may decrease the frontage to 30.2 m in R5-2, R5-3 and R5-4. A low-rise building is regulated by the R3 district s.2.2.1 names; s.3.2.1.1: other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 10 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5_4.outright_fsr",
+      "title": "R5-4 floor space ratio for a high-rise or low-rise apartment",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-4"
+      ],
+      "check": "district_outright_fsr",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "fsr_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, all homes secured rental with 20% below-market, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "max_fsr": 6.5,
+                "label": "a high-rise apartment, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "social_housing": true,
+                "min_non_residential_m2": 139,
+                "max_fsr": 6.8,
+                "label": "a high-rise mixed-use residential building with at least 139 m² that is not homes, 100% social housing, on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.1.9)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 920 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_site_depth_m": 33.5,
+                "max_fsr": 2.4,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 613 m² no deeper than 33.5 m (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 613,
+                "max_fsr": 2.2,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 613 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_fsr": 1.6,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a site of at least 460 m² (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5 table)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "max_site_depth_m": 33.5,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a site of at least 920 m² no deeper than 33.5 m (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: all homes secured rental with 20% below-market in a transit-oriented area, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 1470,
+                "corner": true,
+                "min_frontage_m": 40.2,
+                "social_housing": true,
+                "max_fsr": 3.0,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a corner site of at least 1,470 m² with 40.2 m of frontage (s.3.1.1.5)"
+              },
+              {
+                "min_site_area_m2": 920,
+                "social_housing": true,
+                "max_fsr": 2.7,
+                "label": "a low-rise apartment under the R3-3 district (R5 s.2.2.1), R3-3: 100% social housing, a site of at least 920 m² (s.3.1.1.5)"
+              }
+            ],
+            "fsr_table_short": "the site is smaller than the schedule's smallest apartment site (460 m², R3 s.3.1.2.1), or the option's tenure meets none of the schedule's conditions",
+            "tenure_note": "A high-rise building's homes must all be secured rental, with 20% below-market or 100% social housing (s.3.1.1.9)."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.1.2 to 3.1.1.9: the maximum floor space ratio for a high-rise apartment and a high-rise mixed-use residential building (at least 139 m² of non-dwelling floor area), by sub-district and tenure; s.3.1.2.1 and 3.1.2.2: a site of 1,532 m² with 45.7 m of frontage, or a corner site of 1,348 m² with 40.0 m; s.3.1.2.8: the Director may decrease the frontage to 30.2 m in R5-2, R5-3 and R5-4. A low-rise building is regulated by the R3 district s.2.2.1 names; s.3.2.1.1: other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 10 to 12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5.outright_height",
+      "title": "R5-1, R5-3, R5-4 maximum height",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-1",
+        "R5-3",
+        "R5-4"
+      ],
+      "check": "district_outright_height",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "max_height_m": 11.5,
+            "height_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "max_height_m": 84.0,
+                "label": "a high-rise apartment or mixed-use building on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "max_height_m": 84.0,
+                "label": "a high-rise apartment or mixed-use building on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_height_m": 23.0,
+                "label": "a low-rise apartment or mixed-use building (R3 s.3.1.2.2)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building with all homes secured rental with 20% below-market in a transit-oriented area (R3 s.3.1.2.7(a))"
+              },
+              {
+                "min_site_area_m2": 460,
+                "social_housing": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building of 100% social housing (R3 s.3.1.2.7(b))"
+              }
+            ]
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.2.3: 84.0 m for a high-rise apartment or mixed-use residential building, 69.0 m in R5-2, on a site that meets s.3.1.2.1 and 3.1.2.2; a low-rise building takes the R3 district's 23.0 m, or 27.5 m (s.1.1); s.3.2.2.1: 11.5 m for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 1, 12 and 15"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5_2.outright_height",
+      "title": "R5-2 maximum height",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-2"
+      ],
+      "check": "district_outright_height",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "max_height_m": 11.5,
+            "height_table": [
+              {
+                "min_site_area_m2": 1532,
+                "min_frontage_m": 45.7,
+                "max_height_m": 69.0,
+                "label": "a high-rise apartment or mixed-use building on a site of at least 1,532 m² with 45.7 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 1348,
+                "min_frontage_m": 40.0,
+                "corner": true,
+                "max_height_m": 69.0,
+                "label": "a high-rise apartment or mixed-use building on a corner site of at least 1,348 m² with 40.0 m of frontage (s.3.1.2.3)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "max_height_m": 23.0,
+                "label": "a low-rise apartment or mixed-use building (R3 s.3.1.2.2)"
+              },
+              {
+                "min_site_area_m2": 460,
+                "rental": true,
+                "min_below_market_share": 0.2,
+                "toa": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building with all homes secured rental with 20% below-market in a transit-oriented area (R3 s.3.1.2.7(a))"
+              },
+              {
+                "min_site_area_m2": 460,
+                "social_housing": true,
+                "max_height_m": 27.5,
+                "label": "a low-rise building of 100% social housing (R3 s.3.1.2.7(b))"
+              }
+            ]
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.2.3: 84.0 m for a high-rise apartment or mixed-use residential building, 69.0 m in R5-2, on a site that meets s.3.1.2.1 and 3.1.2.2; a low-rise building takes the R3 district's 23.0 m, or 27.5 m (s.1.1); s.3.2.2.1: 11.5 m for other uses. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 1, 12 and 15"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5.setbacks",
+      "title": "R5 minimum yards and site frontage",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-1",
+        "R5-2",
+        "R5-3",
+        "R5-4"
+      ],
+      "check": "district_setbacks",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "min_front_yard_m": 3.7,
+            "min_side_yard_m": 3.7,
+            "min_rear_yard_m": 6.1,
+            "max_site_frontage_m": 60.7,
+            "max_site_frontage_clause": "s.3.1.2.7",
+            "max_site_frontage_variance": "s.3.1.2.7, where the Director of Planning considers the schedule's intent and Council's policies and guidelines",
+            "yards_by_height": [
+              {
+                "max_height_m": 27.5,
+                "min_front_yard_m": 3.7,
+                "min_side_yard_m": 1.8,
+                "min_rear_yard_m": 3.1,
+                "no_max_frontage": true,
+                "label": "a low-rise building, regulated by the R3 district (R3 s.3.1.2.3 to 3.1.2.5)"
+              }
+            ],
+            "exterior_side_yard": {
+              "share_of_width": 0,
+              "min_m": 3.7,
+              "max_m": 3.7,
+              "clause": "R3 s.3.1.2.4(a)"
+            },
+            "side_yard_note": "3.7 m for a taller building; a low-rise one takes the R3 yards (side 1.8 m, exterior side 3.7 m). The Director of Planning may vary the yards (s.3.1.2.9).",
+            "tower_note": "The schedule sets no tower floorplate or separation: those are the Design and Development Guidelines' (cov.design_guidelines.towers)."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.3.1.2.4 (front yard 3.7 m), s.3.1.2.5 (side yard 3.7 m), s.3.1.2.6 (rear yard 6.1 m), s.3.1.2.7 (maximum site frontage 60.7 m, which the Director may increase), s.3.1.2.9 (the Director may vary the yards). The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), page 13"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cov.r5.uses",
+      "title": "R5 uses: housing, shelters and clinics",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R5-1",
+        "R5-2",
+        "R5-3",
+        "R5-4"
+      ],
+      "check": "district_outright_use",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "uses": {
+              "Apartment": {
+                "approval": "conditional",
+                "as": "Apartment containing more than 8 dwelling units",
+                "page": 4
+              },
+              "Mixed-Use Residential Building": {
+                "approval": "conditional",
+                "as": "Mixed-Use Residential Building",
+                "page": 4
+              },
+              "Townhouse": {
+                "approval": "conditional",
+                "as": "Townhouse containing more than 8 dwelling units",
+                "page": 4
+              },
+              "Duplex": {
+                "approval": "outright",
+                "as": "Duplex",
+                "page": 4
+              },
+              "Seniors Supportive or Independent Living Housing": {
+                "approval": "conditional",
+                "as": "Seniors Supportive or Independent Living Housing",
+                "page": 4
+              },
+              "Group Residence": {
+                "approval": "conditional",
+                "as": "Group Residence",
+                "page": 5
+              },
+              "Social Service Centre": {
+                "approval": "conditional",
+                "as": "Social Service Centre",
+                "page": 5
+              },
+              "Community Care or Assisted Living Facility - Class B": {
+                "approval": "conditional",
+                "as": "Community Care or Assisted Living Facility - Class B",
+                "page": 5
+              },
+              "Hospital": {
+                "approval": "conditional",
+                "as": "Hospital",
+                "page": 5
+              },
+              "Health Enhancement Centre": {
+                "approval": "conditional",
+                "as": "Health Enhancement Centre",
+                "page": 5
+              }
+            },
+            "uses_read": [
+              "Multiple Dwelling",
+              "Apartment",
+              "Mixed-Use Residential Building",
+              "Multiplex",
+              "Townhouse",
+              "Freehold Rowhouse",
+              "Rowhouse",
+              "Triplex",
+              "Duplex",
+              "Infill",
+              "Seniors Supportive or Independent Living Housing",
+              "Group Residence",
+              "Social Service Centre",
+              "Community Care or Assisted Living Facility - Class B",
+              "Health Care Office",
+              "Health Enhancement Centre",
+              "Hospital"
+            ],
+            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R5 Districts Schedule (consolidation dated October 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r5.pdf",
+            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. The effective date is the consolidation's; Council adopted the schedule in October 2025.",
+            "verified": true,
+            "read_on": "2026-12-08",
+            "read_from": "00 Research/zoning-by-law-district-schedule-r5.pdf (saved by hand from the by-law site), pages 4 and 5 (the use table)"
+          }
+        }
+      ]
     }
   ]
 }

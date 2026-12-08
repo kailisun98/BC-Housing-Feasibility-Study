@@ -48,7 +48,9 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
             "title": rule.title,
             "jurisdiction": rule.jurisdiction,
             "check": rule.check,
-            "source": version.source if version else {},
+            # a rule with no version in force yet still says what document it will read (8 Dec 2026: the tower guidelines,
+            # approved 27 Oct 2026, came back with no source on an earlier date)
+            "source": version.source if version else (rule.versions[0].source if getattr(rule, "versions", None) else {}),
             "version_effective_from": version.effective_from.isoformat() if version else None,
             "version_effective_to": version.effective_to.isoformat() if (version and version.effective_to) else None,
         }
@@ -563,6 +565,7 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "rezoning_policy_social_housing": "the City of Vancouver's rezoning centre, a rezoning planner (a pre-application enquiry)",
     "family_unit_share": "the City of Vancouver's rezoning centre, the rezoning planner on the file",
     "toa_status": "the City of Vancouver's planning staff, or the Province's transit-oriented areas map",
+    "tower_guidelines": "the City of Vancouver's urban design staff, at the pre-application enquiry",
     "tree_replacement": "a certified arborist, then the City staff who review trees with the development permit",
     "social_housing_definition": "the City of Vancouver's housing policy staff, who draft the Housing Agreement",
     "chf_fit": "BC Housing, a development manager in Development and Asset Strategies",

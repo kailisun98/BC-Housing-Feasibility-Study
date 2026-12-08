@@ -657,6 +657,23 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
             storeys = min(storeys, int(cap_storeys))
         fsr_area = float(p_fsr.get("fsr_site_area_m2") or area)    # a CD-1 by-law can fix the site area its FSR is computed on
         gfa = round(floor_cap, 0) if floor_cap is not None else round(max_fsr * fsr_area, 0)
+        # A schedule that lets a building rise past the wood-frame standard, with more floor area than those storeys
+        # hold on the plate, is a tower's (8 Dec 2026, the R4 and R5 schedules: FSR 6.50 was stacked on six storeys,
+        # more floor than the lot has ground). With no construction type chosen, the storeys are the fewest that hold
+        # the floor area on a tower plate (layout's `tower_plate_m2`, a placeholder), up to the height; where the height
+        # stops short of it, the note says the plate the floor area then needs. The building type reads "tower" by itself.
+        tower_words = ""
+        most = int(math.floor(max_h / f2f))
+        box = float((rough or {}).get("plate_m2") or 0)
+        if c is None and floor_cap is None and cap_st and storeys == cap_st and most >= TOWER_MIN_STOREYS and box and gfa > box * storeys + 1:
+            from .layout import TYPOLOGY_ASSUMPTIONS       # layout imports this module's ASSUMPTIONS, so it is imported here
+            t_plate = float(TYPOLOGY_ASSUMPTIONS["tower_plate_m2"][0])
+            storeys = max(TOWER_MIN_STOREYS, min(most, int(math.ceil(gfa / t_plate - 1e-9))))
+            tower_words = (f"; a tower, taller than {cap_words}: the fewest storeys that hold the floor area on a {t_plate:,.0f} m² tower plate (a placeholder), "
+                           "so concrete or mass timber, and the City's tower guidelines apply")
+            if storeys * t_plate + 1 < gfa:
+                # the height stops short of it: the floor area stays the schedule's, on a larger plate than the placeholder
+                tower_words += f"; at {storeys} storeys, the most the height allows, it needs a plate of about {gfa / storeys:,.0f} m²"
         plate_words = ""
         if floor_cap is not None and (rough or {}).get("gfa_m2") is not None and rough["gfa_m2"] < gfa:
             # a fixed floor area can exceed what the storeys stack on the plate (CD-1 (324) sub-area B: 23,600 m² for a
@@ -669,7 +686,7 @@ def _envelope(site: dict, candidate: str, rules: list[Rule], on: date, fields: d
             out["non_residential_gfa_m2"] = street_floor_m2(site, p_fsr)
             out["non_residential_rule"] = id_fsr
         fields["storeys"] = {"value": storeys, "rule_id": id_h, "basis": "rule", "note": f"the most storeys of {f2f} m under {h_word}" + (f", at most {cap_storeys} storeys" if cap_storeys else "")
-                             + (f", capped at {cap_words}" if cap_st and storeys == cap_st and max_h > cap_st * f2f else "")}
+                             + (f", capped at {cap_words}" if cap_st and storeys == cap_st and max_h > cap_st * f2f else "") + tower_words}
         fields["height_m"] = {"value": out["height_m"], "rule_id": id_h, "basis": "rule", "note": f"{storeys} storeys × {f2f} m, under {h_word}"}
         fields["gfa_m2"] = {"value": gfa, "rule_id": id_fsr, "basis": "rule",
                             "note": fsr_word + plate_words if floor_cap is not None else f"{fsr_word} × the site area {fsr_area:,.0f} m²" + (" the by-law fixes for its FSR" if p_fsr.get("fsr_site_area_m2") else "")}

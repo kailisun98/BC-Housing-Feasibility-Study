@@ -268,6 +268,22 @@ def _row_fits(site: Site, option: Option, row: dict) -> bool:
         return False
     if row.get("rental") and option.get("tenure") not in RENTAL_TENURES:
         return False
+    # the conditions the R3, R4 and R5 schedules attach to a floor space ratio or a height (8 Dec 2026): a
+    # transit-oriented area, a share of below-market rental homes (the schedule says of the residential floor area; read
+    # here from the option's share of homes, `below_market_unit_share`), a share developed as social housing (all of it
+    # for a social housing option, else `social_housing_share`), and the non-dwelling floor area that makes a building
+    # mixed-use. A condition the option does not state is not met: the row is not assumed.
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None      # noqa: E731
+    if row.get("toa") and site.get("in_transit_oriented_area") is not True:
+        return False
+    if row.get("min_below_market_share") and (num(option.get("below_market_unit_share")) or 0) + 1e-9 < row["min_below_market_share"]:
+        return False
+    if row.get("min_social_share"):
+        share = 1.0 if option.get("tenure") == SOCIAL else (num(option.get("social_housing_share")) or 0)
+        if share + 1e-9 < row["min_social_share"]:
+            return False
+    if row.get("min_non_residential_m2") and non_residential_m2(option) + 1e-9 < row["min_non_residential_m2"]:
+        return False
     # a row for "all other sites" (RR-2B s.3.1.1.6) excludes the sites another row names
     if any(_row_fits(site, option, u) for u in row.get("unless") or []):
         return False
@@ -1343,12 +1359,27 @@ def courtyard_form(option: Option | None) -> bool:
     return isinstance(ms, dict) and ms.get("form") == "courtyard"
 
 
+def low_form_yards(p: Params, option: Option | None) -> dict | None:
+    """The row of a schedule's `yards_by_height` the option's height falls under ({max_height_m, min_*_yard_m, label,
+    no_max_frontage?}), or None: no such table, no height stated, or a building taller than every row (the schedule's
+    own yards then stand). Pure."""
+    h = (option or {}).get("height_m")
+    if not isinstance(h, (int, float)) or isinstance(h, bool):
+        return None
+    return next((r for r in p.get("yards_by_height") or [] if h <= float(r["max_height_m"]) + 1e-9), None)
+
+
 def yard_minimums(site: Site, p: Params, option: Option | None = None) -> tuple[dict[str, float | None], dict | None]:
     """A schedule's minimum yards for this site: the rear reduced by the distance to the lane's ultimate centre line
     where the schedule says so (`rear_yard_lane_reduction`, the clause) and the site has a lane behind
     (`lane_behind_of`: the architect's lot edges, else `site.context.lane_behind`; with `lane_to_centre_line_m` or
     LANE_TO_CENTRE_LINE_M). Returns the minimums and the reduction applied (None where there is none)."""
     mins = {k: p.get(f"min_{k}_yard_m") for k in ("front", "rear", "side")}
+    # a schedule whose lower buildings take another district's yards (R4 and R5: a low-rise building is regulated by
+    # the R3 district, 8 Dec 2026): the option's height picks the row
+    low = low_form_yards(p, option)
+    if low:
+        mins = {k: low.get(f"min_{k}_yard_m", mins[k]) for k in mins}
     # a side yard the schedule sets as a share of a narrow site's width (RT-3, RT-4, RT-5, RT-8: 10% where the site is
     # 15.0 m wide or less; RT-10: 12.0 m). 24 Nov 2026: RT-5 tested 1.5 m on a 7.6 m lot, where the schedule asks 0.76 m.
     narrow = p.get("side_yard_narrow")
@@ -1732,7 +1763,11 @@ def district_setbacks(site, option, p) -> Result:
                  + (f" ({ext['clause']})" if ext.get("clause") else "")
                  + ("" if ext["known"] else ", read against the side setback because the lot's edges do not say which side is the flanking street"))
     # the widest a site may be, where the schedule sets it (RM-4 s.3.1.2.2: two lots assembled can pass it)
-    mf = p.get("max_site_frontage_m")
+    low = low_form_yards(p, option)
+    if low:
+        vals["yards_as"] = low.get("label")
+        said += f" (the yards of {low['label']})" if low.get("label") else ""
+    mf = None if (low and low.get("no_max_frontage")) else p.get("max_site_frontage_m")
     wide = ""
     if isinstance(mf, (int, float)) and W > 0:
         vals["site_frontage_m"], vals["max_site_frontage_m"] = round(W, 2), mf
@@ -1781,7 +1816,90 @@ def assumption(site, option, p) -> Result:
     return _r(INFO, (p.get("summary") or "assumption") + ".", vals)
 
 
+TOWER_PLATE_DEPTH_M = 21.0      # the depth the massing gives a tower plate (massing.PLATE_TOWER_DEPTH_M); a placeholder
+TOWER_PLATE_DEFAULT_M2 = 650.0  # the plate the massing draws where the option states none (layout TYPOLOGY_ASSUMPTIONS)
+TOWER_ROOM_MIN_M = 15.0         # a declared placeholder: narrower than this, the room the setbacks leave is no tower's
+
+
+def tower_guidelines(site, option, p) -> Result:
+    """The City-wide Design and Development Guidelines' standards for a tower (8 Dec 2026, Kai: "add in the tower
+    typologies"): the floorplate against Table 2.3, the tower's longer dimension against S2.3.1, whether a tower of
+    that plate stands on the lot once the setbacks that tower separation typically asks are kept (Table 1.5 and the
+    setbacks it results in), and the podium's height against S2.2.7 and S2.2.8. Guidelines are weighed by the Director
+    of Planning, never a limit a schedule sets: a figure outside one is conditional, something to make the case for,
+    and never a fail. Not applicable to a building that is no tower (not laid out as one and no taller than
+    `tower_over_m`, the tallest low-rise building of the R3 schedule)."""
+    h, st = option.get("height_m"), option.get("storeys")
+    is_tower = option.get("building_type") == "tower" or (isinstance(h, (int, float)) and h > float(p.get("tower_over_m") or 27.5))
+    if not is_tower:
+        return _r(NA, "Not a tower: the guidelines' tower standards are for a building laid out as a tower, or one taller than a low-rise building may be.")
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None      # noqa: E731
+    said, out = [], []
+    # the floorplate (Table 2.3): the baseline's upper figure, or the larger one for non-market housing and tall towers
+    fp = p.get("floorplate_m2") or {}
+    plate = num(option.get("tower_plate_m2"))
+    plate_said = plate is not None
+    plate = plate if plate_said else TOWER_PLATE_DEFAULT_M2
+    non_market = option.get("tenure") == SOCIAL
+    tall = h is not None and h > float(p.get("tall_tower_over_m") or 90)
+    cap = float(fp.get("non_market") if non_market else fp.get("tall") if tall else (fp.get("baseline") or [0, 0])[1])
+    kind = "a non-market residential tower" if non_market else "a tall residential tower" if tall else "a residential tower"
+    vals = {"tower_plate_m2": plate, "tower_plate_is_placeholder": not plate_said, "max_tower_floorplate_m2": cap, "floorplate_kind": kind}
+    plate_words = f"a floorplate of {plate:,.0f} m²" + ("" if plate_said else " (the plate the first massing draws, a placeholder)")
+    (said if plate <= cap + 0.5 else out).append(f"{plate_words} against about {cap:,.0f} m² for {kind} (Table 2.3)")
+    # the tower's longer dimension (S2.3.1): a plate too large to be shaped inside it either way is outside the standard
+    max_dim = num(p.get("max_tower_dimension_m"))
+    vals["max_tower_dimension_m"] = max_dim
+    if max_dim:
+        least = round(plate / max_dim, 1)          # the other side of a plate drawn at the longest dimension allowed
+        vals["tower_shape_m"] = [min(max_dim, round(plate / TOWER_PLATE_DEPTH_M, 1)), max(TOWER_PLATE_DEPTH_M, least)]
+        if least > max_dim + 0.05:
+            out.append(f"a {plate:,.0f} m² plate cannot be drawn with no side over {max_dim:g} m (S2.3.1)")
+        else:
+            said.append(f"no side need be over {max_dim:g} m (S2.3.1)")
+    # whether it stands on the lot with the setbacks tower separation typically results in (the tips under Table 1.5):
+    # the room those setbacks leave, against the plate
+    ts = p.get("typical_tower_setbacks_m") or {}
+    W, D = lot_as_fronted(site)
+    if W and D and ts:
+        corner = _is_corner(site)
+        lane = lane_behind_of(site)
+        rear = float(ts["rear_lane"] if lane is True else ts["rear_no_lane"])
+        room_w = max(0.0, W - float(ts["interior_side"]) - float(ts["front"] if corner else ts["interior_side"]))
+        room_d = max(0.0, D - float(ts["front"]) - rear)
+        room = round(room_w * room_d, 0)
+        fits = plate <= room + 0.5 and min(room_w, room_d) >= TOWER_ROOM_MIN_M
+        vals.update(tower_room_w_m=round(room_w, 1), tower_room_d_m=round(room_d, 1), tower_room_m2=room, tower_fits=fits, rear_setback_assumed=lane is None,
+                    tower_separation_m=p.get("separation_residential_m"))
+        sides = f"{ts['interior_side']} m from each interior side" if not corner else f"{ts['interior_side']} m from the interior side and {ts['front']} m from the flanking street"
+        words = (f"with the setbacks a {p.get('separation_residential_m')} m separation between residential towers typically results in ({ts['front']} m from the street, {sides}, "
+                 f"{rear:g} m from the rear{'' if lane is not None else ', no lane recorded'}), the {W:g} × {D:g} m lot leaves {room_w:.1f} × {room_d:.1f} m, {room:,.0f} m², for a tower")
+        if fits:
+            said.append(words)
+        else:
+            near = p.get("non_tower_neighbour_setback_m") or []
+            out.append(words + (f", less than its {plate:,.0f} m² floorplate" if plate > room + 0.5 else f", too narrow a room for one (under {TOWER_ROOM_MIN_M:g} m)")
+                       + (f"; beside a site that will not take a tower, {near[0]} to {near[1]} m from the shared line may do (S1.5.4)" if len(near) == 2 else ""))
+    else:
+        vals["tower_fits"] = None
+    # the podium (S2.2.7, S2.2.8): outside Downtown, with the larger figure for non-market housing by a non-profit
+    pod = p.get("podium_max_m") or {}
+    ps, f2f = num(option.get("podium_storeys")), num(option.get("floor_to_floor_m")) or 3.0
+    if ps and pod:
+        ph = round(ps * f2f, 1)
+        pcap = float(pod["non_market"] if non_market else pod["residential"])
+        vals.update(podium_height_m=ph, max_podium_height_m=pcap)
+        (said if ph <= pcap + 0.05 else out).append(f"a podium of {ps:g} storeys, about {ph:g} m, against {pcap:g} m "
+                                                    + ("for non-market housing by a non-profit or government (S2.2.8)" if non_market else f"outside Downtown (S2.2.7; {pod.get('downtown')} m in Downtown)"))
+    if out:
+        return _r(COND, "Outside the City's tower guidelines: " + "; ".join(out) + "." + (" Within them: " + "; ".join(said) + "." if said else "")
+                  + " The guidelines are weighed by the Director of Planning, not fixed limits.", vals,
+                  action="Architect: reshape the tower to the guidelines, or make the case for it with the application (a block study where the tower constrains its neighbours).")
+    return _r(PASS, "Within the City's tower guidelines: " + "; ".join(said) + ". The guidelines are weighed by the Director of Planning, not fixed limits.", vals)
+
+
 CHECKS: dict[str, Callable[[Site, Option, Params], Result]] = {
+    "tower_guidelines": tower_guidelines,
     "district_setbacks": district_setbacks,
     "district_outright_use": district_outright_use,
     "assumption": assumption,

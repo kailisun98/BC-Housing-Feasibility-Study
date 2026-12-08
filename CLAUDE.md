@@ -1741,6 +1741,33 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   shares) each explaining sentence is one short line, and what stood in brackets beside the demo case and the sent file
   is now each link's title. Nothing offered was removed. The architect's own first step (`architect.js`) is the
   architect session's and was left alone. `tests/test_first_screen_words.py`.
+- **The low-rise, mid-rise and high-rise apartment districts, and the City's tower standards (8 Dec, Kai: "add in the
+  tower typologies to the tool for midrise apartments and highrise apartment district guidelines"; "R3,4 and 5").** Read
+  from four PDFs Kai saved in `..\00 Research\` (the R3, R4 and R5 schedules, consolidation of October 2026, and the
+  City-wide Design and Development Guidelines, approved 27 Oct 2026); the Residential Tower Floor Plates bulletin was not
+  saved and is not read. *The schedules* are 18 layer A rules, each verified: a floor space ratio rule a sub-district
+  (R3-1, R3-2, R3-3, R4-1, R5-1 to R5-4), and height, yards and uses per schedule. Every figure is a row of `fsr_table`
+  or `height_table`; `checks._row_fits` gained the conditions these schedules attach: `toa` (a transit-oriented area),
+  `min_below_market_share` (the schedule says of the residential floor area; read from `option.below_market_unit_share`,
+  a share of homes), `min_social_share` (all of it for a social housing option, else `option.social_housing_share`, a
+  field no form asks for yet) and `min_non_residential_m2` (139 m² makes a building mixed-use). A condition the option
+  does not state is not met. R4 and R5 carry the R3 rows too, since a low-rise building there is regulated by the R3
+  district; the tall form needs 1,532 m² with 45.7 m of frontage, or a corner of 1,348 m² with 40.0 m. Yards:
+  `yards_by_height` (`checks.low_form_yards`) gives a building of at most 27.5 m the R3 yards and no maximum frontage;
+  taller ones take 3.7 / 3.7 / 6.1 m and the 60.7 m maximum frontage. Not tested: rental secured where rental housing
+  is demolished, R5-1's 6.60 with a City child day care, the frontage the Director may reduce to 30.2 m, the 7.3 m
+  between buildings on one site. *The tower standards* are one layer C rule, `cov.design_guidelines.towers`, check
+  `tower_guidelines`: the floorplate against Table 2.3 (about 670 m², 746 m² for non-market housing or a tall tower),
+  no side over 29.0 m (S2.3.1), whether the plate stands in the room the typical tower setbacks leave on the lot (24.4 m
+  between residential towers: 3.7 m front, 12.2 m interior sides, 9.1 m to a rear lane, 12.2 m without one), and the
+  podium against 15.2 m (21.3 m for non-market housing). Guidelines are weighed by the Director, so a figure outside
+  one is conditional, never a fail; not applicable to a building that is neither laid out as a tower nor over 27.5 m.
+  The plate is the massing's 650 m² placeholder unless the option states `tower_plate_m2`. *The suggester*: where a
+  schedule allows a building past the wood-frame standard and more floor area than six storeys hold on the plate, it
+  takes the fewest storeys that hold the floor area on a tower plate, up to the height (R5-1: 18 storeys; R4-1: 12),
+  with no construction type chosen. A rule with no version in force on a date now still names its source
+  (`engine`). Not done: the massing still centres the tower and does not place it by the setbacks; the planner's
+  envelopes do not draw a tower; no form asks for the social housing share. `tests/test_r3_r4_r5.py`.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

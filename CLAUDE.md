@@ -2935,6 +2935,60 @@ outside the repository: it is that office's document). What a later session must
   assembly draft (20): each prints exactly its sheet count, nothing clipped. Not checked: the in-page print dialog
   without a server, a multi-building R1-1 form's plans, a run with no massing.
 
+## The stair outside, between two buildings (8 Dec 2026)
+
+Kai: "for cohousing, look at the precedent floorplan i put in allow the single exit stair be placed in between the
+buildings". The precedent is Capitol Hill Urban Cohousing (Schemata Workshop, Seattle, 2014), its floor 3 marketing plan
+in `02 A2\00 Research\14_1027-1007_CHUC-Floor-3-Marketing-Plan.pdf` (outside the repository): two wings either side of an
+open courtyard, one stair and the elevator in the gap at the back, an open walkway along each wing to its homes. What a
+later session must know:
+- **The reading.** One exit stair outside is read under the Vancouver Building By-law's external single egress stair:
+  Council approved it on 10 Dec 2025 for buildings up to six storeys, enactment expected 20 Jan 2026. The source is the
+  City's news release (`stair_between.SOURCE`, `verified: False`); the by-law's conditions were not read, so a floor
+  served by the stair outside is **conditional, never pass**, and says to confirm with the code consultant. It is not a
+  rule-file entry (that would move every run's fingerprint): its figures are declared assumptions
+  (`stair_between.ASSUMPTIONS`, added to a plan's `assumptions` only where it has the stair outside).
+- **The engine** (`ffm/stair_between.py`, listed in `pages.ENGINE_FILES`): `arrange(L, at="lane", gx=None)` lays a strip
+  GAP_M (5 m) wide across the plate from the street to the back, by default at the middle: the stairs and lifts inside
+  go, the halls are cut where the strip crosses them (`cut_hall`: each building keeps its part, which meets its
+  walkway), cut-outs in the strip go (step-backs stay), and what stood in the strip is set aside (a home over several
+  floors from all of them). In the strip on every floor: the stair (a core with `stairs: "exterior"`) at the back, an
+  open walkway (corridor `open: true`, 1.5 m) along each building's face and the courtyard (a void named "Courtyard")
+  between them, either side of the stair. `fits(plate, lifts)` refuses over six storeys, a plate under 13 m wide (5 m
+  and 4 m of home either side) or too shallow, with the reason. The stair is 5.5 m long, or with the lifts the building
+  needs (`lifts_for` → `layout.lifts_needed`) a core bay (7 m) and 2.6 m a lift past the first, so `layout.lift_room`
+  reads them and the operator's elevators pass; `lift` on the core is true for one lift, a number for more.
+  `stair_y` keeps the stair on the plate, on the half metre, and takes it to an end when it comes within 2 m of one.
+- **The exits.** `layout.egress()` is now `stair_between.read(_egress_read(...))`: `_egress_read` is the old body, and a
+  plan with no stair outside reads exactly as before. For a floor whose only stair is outside, at six storeys or under,
+  `read` drops the 3.4.2.1 (two exits) and 3.3.1.9 (dead end) notes, sets one exit required, keeps the travel distance
+  (a 3.4.2.5 failure still fails), and notes the by-law, homes that reach the walkway along a hall inside (whether its
+  conditions allow that is to confirm; the precedent has every door on the walkway), and homes that reach neither
+  (`reached`: the stair, the walkways and the halls that meet them). Over six storeys the floors still need two exits.
+  `egress["exterior_stair"]` {served, storeys, storeys_max, source}. `place_zones` labels the stair "Stair and 2 lifts,
+  outside" and the walkways "Open walkway"; `zones_of` keeps `lift` and `open`; the `core_centre` adjacency passes with
+  a sentence on the stair outside.
+- **The homes board** (`ffm/ui/homes-board.js`, cohousing only: `archCoop()` and not ground-oriented): "The stair" over
+  the floors, "Inside, with the hall" | "Outside, between two buildings", with a line on the precedent and the by-law,
+  or the reason it cannot (`outWhy`: several buildings on the lot, over six storeys, too narrow or shallow). `toBetween`
+  is `arrange`'s twin with the same figures (a test keeps them equal); what stood in the courtyard goes to the tray.
+  The stair is dragged along the courtyard (`moveStair`, on every floor; the walkways and the courtyard are rebuilt
+  round it), or moved with Up/Down (Shift 2 m; a step off an end goes past the 2 m snap); Left, Right, R and Delete say
+  it stays in the courtyard. The say line counts homes on the floor that reach no walkway or hall (`offRoute`). "Inside"
+  puts back the plans as they were before the switch (`B.inside`), else clears `option.layout.zones` and runs again. A
+  run whose plans hold a stair outside opens in that mode (`stripOf`). `KEEP` carries `lift` and `open` into the option.
+  app.css `.hb-stair`, `.hb-out`, `.hb-b.out`, `.hb-b.court`.
+- `tests/test_stair_between.py` (15). Checked in the browser on 998 E 19th Ave funder-ready as the cohousing group (on
+  another session's server, so the page was today's and the Python was not): the stair with 2 lifts at the back of
+  every floor, 5 blocks to the tray (the engine's `arrange` on the same committed plan sets the same 5 aside), no
+  overlaps, keys and a pointer drag move it on every floor, "Inside" restores all five floors and the tray, no console
+  errors; the homeowner's board has no stair choice. In the engine on a fresh solve: egress conditional on every floor
+  (travel 28.4 m of 45), the round trip through the option gives the same exits. **Not done:** "Use these plans" was
+  not run against the new engine in a browser (it needs a server started after these edits); the R1-1 forms (front and
+  rear, side by side; `r11.py`) and a lot with several buildings (`L.buildings`) have no stair between them; the
+  engine's adjacency rules still speak of "one core bay at the centre"; the sheets and the Revit script draw the stair
+  outside as a core.
+
 ## An R1-1 form's use, This build, and a PDF after a deploy (8 Dec 2026)
 
 Kai, testing two lots on E Pender St as a cohousing planner: "it is listed as an apartment building for this build which

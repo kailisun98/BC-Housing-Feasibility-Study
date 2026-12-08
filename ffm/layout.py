@@ -2436,6 +2436,13 @@ def _gap(a: dict, b: dict) -> float:
 
 
 def egress(L_floors: list[dict], plate: dict, prog: dict, params: dict, sprinklered: bool) -> dict[str, Any]:
+    """The exits, read on the plan as it stands (`_egress_read`), and then the floors that one stair outside, between
+    two buildings, serves (ffm/stair_between.py, 8 Dec 2026)."""
+    from .stair_between import read as outside_stair
+    return outside_stair(_egress_read(L_floors, plate, prog, params, sprinklered), L_floors, plate)
+
+
+def _egress_read(L_floors: list[dict], plate: dict, prog: dict, params: dict, sprinklered: bool) -> dict[str, Any]:
     """The exits, read on the plan as it stands. A plate whose corridor runs across it (`plate.corridor` "across") is
     read turned a quarter, where the corridor lies along x as `_egress_along` expects, and the farthest unit's door and
     exit are turned back; every figure is a distance, so none changes."""
@@ -2701,6 +2708,10 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
     raw_levels = zones_by_level.values() if isinstance(zones_by_level, dict) else zones_by_level
     if any(isinstance(z, dict) and z.get("block") == "core" and z.get("stairs") == "single" for lv in raw_levels for z in (lv or [])):
         prog = walkup_program(option, prog)
+    # one stair outside, between two buildings (ffm/stair_between.py, 8 Dec 2026): its figures are placeholders, listed
+    if any(isinstance(z, dict) and z.get("block") == "core" and z.get("stairs") == "exterior" for lv in raw_levels for z in (lv or [])):
+        from .stair_between import ASSUMPTIONS as OUTSIDE
+        prog = dict(prog, assumptions=prog["assumptions"] + [{"key": k, "value": v, "note": n} for k, (v, n) in OUTSIDE.items()])
     pm, x0, y0, W, D, storeys, f2f = _plate(massing)
     corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
     double = D >= corr + 8.0
@@ -2740,6 +2751,8 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
                         del zone["unit"]
             if block == "corridor":
                 zone["through"] = "core"
+                if z.get("open"):
+                    zone["open"], zone["label"] = True, "Open walkway"   # outside, to a stair between two buildings
             # the architect's own name for a block (a lobby, an atrium, a café), drawn in place of the block's kind
             name = str(z.get("name") or "").strip()[:40]
             if name:
@@ -2750,12 +2763,18 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
                 zone["bay"] = str(z["bay"])     # the solver's bay, kept through the block editor so the stacking reads back
             if block == "design_space" and z.get("entry"):
                 zone["entry"], zone["label"] = True, "Lobby (entry)"
-            if block == "core" and z.get("stairs") in ("scissor", "single", "none"):
+            if block == "core" and z.get("stairs") in ("scissor", "single", "none", "exterior"):
                 zone["stairs"] = z["stairs"]   # the solver's scissor stair, a walk-up's one stair, or an elevator core, kept through the block editor
                 if z["stairs"] == "single":
                     zone["label"] = "Stair"
                 elif z["stairs"] == "none":
                     zone["label"] = "Elevator, shafts"
+                elif z["stairs"] == "exterior":
+                    # one stair outside, between two buildings (ffm/stair_between.py), the lift beside it where `lift`
+                    n_lift = 0 if not z.get("lift") else 1 if z["lift"] is True else int(z["lift"])
+                    zone["label"] = ("Stair, outside" if not n_lift else "Stair and lift, outside" if n_lift == 1 else f"Stair and {n_lift} lifts, outside")
+                    if n_lift:
+                        zone["lift"] = True if n_lift == 1 else n_lift
             zones.append(zone)
             # inside the plate?
             if x < x0 - 0.05 or y < y0 - 0.05 or x + w > x0 + W + 0.05 or y + d > y0 + D + 0.05:
@@ -2865,7 +2884,8 @@ def zones_of(L: dict) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for fl in L["floors"]:
         out[str(fl["level"])] = [{k: z[k] for k in ("block", "x", "y", "w", "d")} | ({"accessible": True} if z.get("accessible") else {}) | ({"label": z["label"]} if z["block"] == "other" else {})
-                                 | ({"stairs": z["stairs"]} if z.get("stairs") in ("scissor", "single", "none") else {})
+                                 | ({"stairs": z["stairs"]} if z.get("stairs") in ("scissor", "single", "none", "exterior") else {})
+                                 | ({"lift": z["lift"]} if z.get("lift") else {}) | ({"open": True} if z.get("open") else {})
                                  | ({"bay": z["bay"]} if z.get("bay") else {}) | ({"entry": True} if z.get("entry") else {})
                                  | ({"name": z["name"]} if z.get("name") else {}) | ({"step": True} if z.get("step") else {})
                                  | ({"home": z["home"], "levels": list(z["levels"])} if z.get("home") is not None and z.get("levels") else {})
@@ -2925,6 +2945,9 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
         if shortfall:
             out.update(status="conditional", note=out["note"] + "; " + ", ".join(f"{s.get('units', '')} {s['label'].lower()} ({s['area_m2']:,.0f} m²) did not fit".replace("  ", " ") for s in shortfall) + ": more storeys, a larger plate or a smaller program")
         return out
+    elif key == "core" and any(z["block"] == "core" and z.get("stairs") == "exterior" for fl, z in zones):
+        # one stair outside, between two buildings (ffm/stair_between.py, 8 Dec 2026)
+        out.update(status="pass", note="one stair outside, in the courtyard between the two buildings, on every floor, reached by an open walkway along each building's face")
     elif key == "core" and any(z["block"] == "core" and z.get("stairs") == "none" for fl, z in zones):
         out.update(status="pass", note="between the homes at the street end and the lane end: an exit stair at each end of a short corridor, on opposite sides of it, and the elevator behind one")
     elif key == "units" and any(z["block"] == "core" and z.get("stairs") == "none" for fl, z in zones):

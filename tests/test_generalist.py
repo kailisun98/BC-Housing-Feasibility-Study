@@ -579,6 +579,49 @@ class AnAreaLotByLot(unittest.TestCase):
         big = self.area.read(data, self.on, selected=["L1"], rules=RULES, own={"height_m": 12.0, "coverage": 0.95})
         self.assertIn("footprint", next(x for x in big["lots"] if x["id"] == "L1")["own"]["over"])
 
+    def test_a_tested_district_at_the_most_its_clauses_allow(self):
+        """8 Dec 2026: a midrise or highrise test read at its outright figures or at the most its clauses allow (the
+        Director of Planning's FSR and height), each clause named, the floor area held to the plate times the floors."""
+        out = self.area.read(self.data, self.on, tested="RM-6", selected=["L1"], rules=RULES)
+        most = self.area.read(self.data, self.on, tested="RM-6", selected=["L1"], rules=RULES, limits="most")
+        o1, m1 = (next(x for x in r["lots"] if x["id"] == "L1")["tested"] for r in (out, most))
+        self.assertNotIn("most", o1)
+        self.assertTrue(m1["most"])
+        self.assertGreater(m1["gfa_m2"], o1["gfa_m2"])
+        self.assertLessEqual(m1["fsr"], m1["limit_fsr"] + 0.01)
+        self.assertLessEqual(m1["height_m"], m1["limit_height_m"])
+        self.assertEqual(m1["outright"]["gfa_m2"], o1["gfa_m2"])
+        self.assertTrue(any("s.3.1.1.1" in c for c in m1["clauses"]))
+        # the result says what was asked and whether anything reads higher, counted by property
+        self.assertEqual((out["limits"]["asked"], out["limits"]["higher"]), ("outright", 1))
+        self.assertEqual((most["limits"]["asked"], most["limits"]["higher"]), ("most", 1))
+        self.assertTrue(any("Director of Planning may allow" in a for a in most["assumptions"]))
+        # a schedule with nothing past its outright figures reads the same either way
+        rm1 = self.area.read(self.data, self.on, tested="RM-1", selected=["L1"], rules=RULES, limits="most")
+        self.assertEqual(rm1["limits"]["higher"], 0)
+        self.assertNotIn("most", next(x for x in rm1["lots"] if x["id"] == "L1")["tested"])
+        # no district tested: no limits read
+        self.assertIsNone(self.area.read(self.data, self.on, rules=RULES)["limits"])
+
+    def test_pitched_roofs_and_the_sidewalks_come_with_the_area(self):
+        """8 Dec 2026, Kai: "show the roofs on the houses" and "also sidewalks"."""
+        self.assertEqual(self.area._roof_of({"rooftype": "Pitched", "med_slope": 31}), {"pitch_deg": 31.0})
+        self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 31}))
+        self.assertIsNone(self.area._roof_of({"rooftype": "Pitched", "med_slope": 4}))       # too low a slope to be a pitch
+        data = dict(self.data, buildings=[dict(self.buildings[0], rooftype="Pitched", med_slope=30), self.buildings[1]])
+        walk = {"hundred_block": "900 E 19TH AV S", "sidewalk_condition_index_rating": "Good",
+                "geom": {"geometry": {"type": "MultiLineString", "coordinates": [_lonlat([(-10, -3), (40, -3)]), _lonlat([(45, -3), (60, -3)])]}}}
+        sw = self.area.sidewalks_from([walk])
+        self.assertEqual([(s["block"], s["rating"], len(s["points"])) for s in sw], [("900 E 19TH AV S", "Good", 2)] * 2)
+        r = self.area.read(dict(data, sidewalks=sw), self.on, rules=RULES)
+        roofs = [b.get("roof") for l in r["lots"] for b in l["buildings_m"]]
+        self.assertIn({"pitch_deg": 30.0}, roofs)
+        self.assertIn(None, roofs)
+        self.assertEqual(len(r["sidewalks"]), 2)
+        self.assertAlmostEqual(r["sidewalks"][0]["points_m"][0][1], -3.0, delta=0.3)
+        self.assertEqual(r["sidewalk_width_m"], self.area.SIDEWALK_WIDTH_M)
+        self.assertTrue(any("sidewalk inventory" in a for a in r["assumptions"]) and any("pitched roof" in a for a in r["assumptions"]))
+
     def test_the_street_trees_are_carried_into_the_areas_metres(self):
         trees = [{"point": _lonlat([(5, -4)])[0], "height_m": 10.0, "diameter_cm": 30.0, "name": "Red Maple"}, {"point": _lonlat([(25, -4)])[0], "height_m": None, "diameter_cm": None, "name": None}]
         r = self.area.read(dict(self.data, trees=trees), self.on, rules=RULES)

@@ -2387,8 +2387,11 @@ html:not(.settled) .panes { transition: none; }
 .ax-contour-n { font: 500 8px/1 var(--sans); fill: var(--c-drawnote); pointer-events: none; }
 .ax-street { fill: none; stroke: var(--c-paper); stroke-width: 5; stroke-linecap: round; stroke-opacity: .9; pointer-events: none; }
 .ax-street.lane { stroke-width: 2.5; }
+/* the sidewalks (8 Dec 2026): a band of their placeholder width on the ground, a shade darker than the street */
+.ax-sidewalk { fill: none; stroke: color-mix(in srgb, var(--c-half-line) 88%, var(--c-paper)); stroke-linecap: butt; stroke-linejoin: round; }
+.pl-key i.k-sidewalk { height: 4px; width: 14px; border: 0; background: color-mix(in srgb, var(--c-half-line) 70%, var(--c-paper)); }
 .ax-street-n { font: 500 9px/1 var(--sans); letter-spacing: .04em; fill: var(--c-drawmuted); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2.5; pointer-events: none; }
-.ax-building.ghost.side, .ax-building.ghost.top { fill-opacity: .28; stroke-opacity: .45; }
+.ax-building.ghost.side, .ax-building.ghost.top, .ax-building.ghost.roof { fill-opacity: .28; stroke-opacity: .45; }
 .ax-env-n { font: 600 10px/1 var(--sans); fill: var(--c-envelope-line); paint-order: stroke; stroke: var(--c-paper); stroke-width: 3; pointer-events: none; }
 .ax-building, .ax-env { vector-effect: non-scaling-stroke; }
 .pl-axo-tools { position: absolute; right: 12px; bottom: 34px; z-index: 2; display: flex; flex-direction: column; border: 1px solid var(--c-half-line); border-radius: 4px; overflow: hidden; box-shadow: var(--shadow); }
@@ -2875,6 +2878,12 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .pl-fields-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pl-fields-3 .field { justify-content: flex-end; }
 .pl-yards-line { margin: 0; }
+/* how the district tested is read: outright, the most its clauses allow, or the planner's own (8 Dec 2026) */
+.pl-limits { margin-top: 12px; }
+.pl-limits .pl-sub { margin: 0 0 6px; }
+.pl-limits-seg { display: inline-flex; flex-wrap: wrap; }
+.pl-limits-seg .segbtn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.pl-limits .pl-fine { margin: 8px 0 0; }
 .pl-yards-key { display: inline-block; width: 16px; height: 0; margin: 0 6px 0 0; vertical-align: middle; border-top: 2px dashed var(--c-env); }
 
 /* the change in homes, large; people, floor and density under it */
@@ -2910,7 +2919,11 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-building.top { fill: var(--c-paper); }
 .ax-building.side.l { fill: var(--c-half-building); }
 .ax-building.side.r { fill: var(--c-half-line); }
-.ax-building.ghost.side, .ax-building.ghost.top { fill: none; stroke-dasharray: 2 2; stroke-opacity: .5; }
+/* a pitched roof (8 Dec 2026): lighter than the walls under it, the slope toward the light the lighter */
+.ax-building.roof { stroke: var(--c-drawmuted); stroke-opacity: .32; stroke-width: .5; stroke-linejoin: round; }
+.ax-building.roof.l { fill: color-mix(in srgb, var(--c-half-building) 45%, var(--c-paper)); }
+.ax-building.roof.r { fill: color-mix(in srgb, var(--c-half-building) 85%, var(--c-half-line)); }
+.ax-building.ghost.side, .ax-building.ghost.top, .ax-building.ghost.roof { fill: none; stroke-dasharray: 2 2; stroke-opacity: .5; }
 .ax-tree circle { fill-opacity: .38; stroke-opacity: .55; stroke-width: .5; }
 .ax-tree line { stroke-opacity: .5; }
 .pl-axo[data-zoom="near"] .ax-tree circle { fill-opacity: .5; }

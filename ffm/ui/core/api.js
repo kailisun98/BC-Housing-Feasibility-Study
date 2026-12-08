@@ -198,8 +198,17 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     return out;
   };
-  const [parcels, zoning, buildings, streetRows, contourRows, treeRows] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4),
-    within("public-streets", r + 40, 1).catch(() => []), within("elevation-contour-lines-1-metre-contours", r + 40, 1).catch(() => []), within("public-trees", r + 20, 5).catch(() => [])]);
+  const [parcels, zoning, buildings, streetRows, contourRows, treeRows, walkRows] = await Promise.all([within("property-parcel-polygons", r, 3), within("zoning-districts-and-labels", r + 60, 1), within("building-footprints-2009", r, 4),
+    within("public-streets", r + 40, 1).catch(() => []), within("elevation-contour-lines-1-metre-contours", r + 40, 1).catch(() => []), within("public-trees", r + 20, 5).catch(() => []),
+    within("sidewalk-condition-rating", r + 20, 3).catch(() => [])]);
+  // as ffm.area.sidewalks_from: a line for each side of a block, a part a line where a record has several
+  const sidewalks = [];
+  for (const s of walkRows) {
+    const g = (s.geom && s.geom.geometry) || {};
+    for (const part of g.type === "MultiLineString" ? (g.coordinates || []) : [g.coordinates || []]) {
+      if ((part || []).length >= 2) sidewalks.push({ block: String(s.hundred_block || "").trim() || null, rating: s.sidewalk_condition_index_rating || null, points: part });
+    }
+  }
   // as ffm.area.trees_from: the City's street and park trees as points
   const trees = [];
   for (const t of treeRows) {
@@ -234,7 +243,7 @@ async function staticAreaFetch(q, radius, atLat = null, atLon = null) {
     }
     flush();
   }
-  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, trees, stations: await staticStations(), address: display };
+  return { center: { lat, lon }, radius_m: r, parcels, zoning, buildings, streets, contours, trees, sidewalks, stations: await staticStations(), address: display };
 }
 
 /* The parcels that share a lot line with a site (5 Dec 2026, as server.do_neighbours): the browser asks the City for

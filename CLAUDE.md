@@ -2685,6 +2685,31 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     the compass first in the caption. Left from the review: contours still amber (its P3, the owner's call), labels in
     one line. Also fixed: a comment had swallowed `sheetOpen`, `notesOpen`, `find` and `findError` from `V` since
     66cdd75. `test_the_planners_own_envelope_by_storeys_and_the_yards_on_the_lot`.
+  - **The most a district allows, roofs, sidewalks, more context** (same day, Kai: "if testing rezoning to midrise or
+    highrise, introduce option for planner to select max density/height or input their own numbers. also the axon
+    should allow for panning up and down for more context. show the roofs on the houses… also sidewalks").
+    *Limits:* `area.read(..., limits="outright" | "most")`; `_most_yield` reads the tested schedule through
+    `checks.fsr_limit` / `height_limit` for the tenure and takes the higher of the outright figure and the Director's
+    (`max_fsr_discretionary`, `max_fsr_conditional`, the affordable multiple dwelling, `max_height_m_discretionary`,
+    the social housing variance), clauses named; floors = height ÷ 3.3 m (the storey cap only where the outright height
+    stands), floor area = min(FSR × area, plate × floors), and where the FSR governs the floors are cut to what that
+    area needs (RM-5 on 370 m² had read 17 floors of 33 m²). The tested reading carries `most`, `limit_fsr`,
+    `limit_height_m`, `clauses`, `outright`; the result's `limits` {asked, higher (by property), fsr, height_m,
+    clauses} is None with no district tested or R1-1. The sheet's step 2: "Read RM-6 at Outright | The most it allows |
+    Your own" (`limitsHtml`, `mostOn`, `V.limits`, `V.ownPick`; "the most" is aria-disabled where nothing reads higher);
+    links `limits=most`, kept scenarios `limits` (`testWords`, `defaultName`). *Roofs:* `area._roof_of` gives
+    `{pitch_deg}` from `rooftype` Pitched and `med_slope` 10–60° on each `buildings_m`; the record's `hgt_agl` is the
+    ridge (top less base elevation). The axon's `pitched` draws walls to the eaves and a face from each wall to a ridge
+    along the longest side (a gable on a rectangle), faces culled by their normal against the view (1, 1, −1), shaded
+    `.ax-building.roof.l/.r`. *Sidewalks:* `area.fetch` and the static `core/api.js` fetch `sidewalk-condition-rating`
+    (`sidewalks_from`: block, rating, a line a part); `read` gives `sidewalks` in metres and `sidewalk_width_m` 1.8 (a
+    placeholder: the inventory has no width); a band on the axon (`.ax-sidewalk`, under the street lines) and on the
+    plan (`.pl-sidewalk`, the width in pixels at the zoom), a caption key. *Pan:* the axon's clamp is a sheet past each
+    edge; once the view's middle is over 0.45 of the area's radius from its centre (`axoReachOut`, `axoGround`,
+    `axoSheet`) the map is moved there, `loadView` reads the area, and `axoSvg` puts the same ground back in the middle
+    at the same scale (`V.axoKeep`). Checked in the browser on 935 E 20th Ave and its neighbour (RT-10 → RM-6: +32
+    homes at the most, FSR 2.5 s.3.1.1.1, 64 m s.3.1.2.8(a)). `test_a_tested_district_at_the_most_its_clauses_allow`,
+    `test_pitched_roofs_and_the_sidewalks_come_with_the_area`.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 

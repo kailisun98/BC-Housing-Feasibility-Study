@@ -52,7 +52,8 @@ export function r11Words(r) {
 export function testWords(s) {
   const own = s.own ? `your envelope, ${ownWords(s.own)}` : "";
   const form = !own && s.tested === "R1-1" && r11Clean(s.r11) ? ` (${r11Words(s.r11)})` : "";
-  return own ? (s.tested ? `${own}, against ${s.tested}` : own) : `${s.tested}${form}`;
+  const most = !own && s.tested && s.limits === "most" ? ", at the most it allows" : "";
+  return own ? (s.tested ? `${own}, against ${s.tested}` : own) : `${s.tested}${form}${most}`;
 }
 
 /* The planner's own envelope as asked ({height_m} or {storeys}, floor_to_floor_m, coverage), in words (8 Dec 2026: by a
@@ -65,21 +66,23 @@ export function ownWords(o) {
 }
 
 /* The name a scenario is offered: what is tested and where. */
-export function defaultName({ tested, own, lots }) {
+export function defaultName({ tested, own, lots, limits }) {
   const first = String((lots[0] || {}).address || "a lot").split(",")[0];
   const where = lots.length > 1 ? `${first} and ${lots.length - 1} more` : first;
-  return `${own ? "Own envelope" : tested} on ${where}`;
+  return `${own ? "Own envelope" : `${tested}${limits === "most" ? " at most" : ""}`} on ${where}`;
 }
 
-/* The record kept: the planner's choices and the engine's reading `R` of them, as printed. */
-export function snapshot({ name, chosen, tested, tenure, tenureWords, own, r11, R, today }) {
+/* The record kept: the planner's choices and the engine's reading `R` of them, as printed. `limits` is how the district
+   tested was read: "outright", or "most", the most its clauses allow (area._most_yield). */
+export function snapshot({ name, chosen, tested, tenure, tenureWords, own, r11, limits, R, today }) {
   const t = R.totals;
   const over = (R.lots || []).filter(l => l.own && l.own.over && (l.own.over.height_m || l.own.over.fsr));
   return {
     id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen }),
+    name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen, limits }),
     kept_on: today, as_of: R.as_of, tested: tested || "", tenure, tenure_words: tenureWords, own: own || null,
     r11: tested === "R1-1" && !own ? r11Clean(r11) : null,
+    limits: tested && !own && limits === "most" ? "most" : "outright",
     lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, parcel: c.parcel })),
     totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing, toa: t.toa || null },
     over: { height: over.filter(l => l.own.over.height_m).length, fsr: over.filter(l => l.own.over.fsr).length },
@@ -100,12 +103,13 @@ export function keep(s) {
    height and footprint, the tenure and the name. No figure travels: whoever opens it has the lots read again under the
    rules of their day, as a kept scenario put back on the drawing is. */
 export const LINK_LOTS_MAX = 60;
-export function scenarioLink({ lots, tested, tenure, own, r11, name }, base = location.origin + location.pathname) {
+export function scenarioLink({ lots, tested, tenure, own, r11, limits, name }, base = location.origin + location.pathname) {
   const cs = (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
   if (!cs.length) return "";
   const lon = cs.reduce((s, c) => s + c[0], 0) / cs.length, lat = cs.reduce((s, c) => s + c[1], 0) / cs.length;
   const q = new URLSearchParams({ role: "planner", at: `${lat.toFixed(6)},${lon.toFixed(6)}`, lots: lots.slice(0, LINK_LOTS_MAX).map(l => l.id).join("~") });
   if (tested) q.set("test", tested);
+  if (tested && !own && limits === "most") q.set("limits", "most");      // the district at the most its clauses allow
   if (tenure && tenure !== "other") q.set("for", tenure);
   // own=18,40 (a height and a footprint), own=18,40,3.1 (with a floor-to-floor), own=6x3.1,40 (storeys of a floor-to-floor)
   if (own && own.coverage && (own.height_m || own.storeys)) {
@@ -148,7 +152,8 @@ export function readLink(q) {
     if (!R11_KEYS.includes(k) || !v || !/^[a-z_]{1,24}$|^\d{1,3}(\.\d{1,2})?$/.test(v)) continue;
     r11[k] = /^\d/.test(v) ? Number(v) : v;
   }
-  return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, r11: r11Clean(r11), name: String(q.get("name") || "").trim().slice(0, 80) };
+  return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, r11: r11Clean(r11),
+    limits: q.get("limits") === "most" ? "most" : "outright", name: String(q.get("name") || "").trim().slice(0, 80) };
 }
 
 export function drop(id) {

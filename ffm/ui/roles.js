@@ -15,6 +15,7 @@ import { setMode, syncTitle } from "./modes.js";
 import { chosenAddresses, openPlanner } from "./planner.js";
 import { clearPreloadedSite } from "./files.js";
 import { guideLookup } from "./guide.js";
+import { roleArt } from "./role-art.js";
 
 const ROLE_KEY = "ffm.role";
 
@@ -137,7 +138,9 @@ export function initialRole() {
   return null;
 }
 
-/* A link that opens a run, a tour or a layout knows what it wants on screen: the question waits for the bar's button. */
+const sentMemo = () => { try { return /^#send=/.test(location.hash); } catch (e) { return false; } };
+
+/* A link that opens a run, a tour or a layout knows what it wants on screen: a kept role does not lay the page out over it. */
 export function linkDecides() {
   try {
     const q = new URLSearchParams(location.search);
@@ -243,50 +246,77 @@ export function announceUnbuilt() {
   if (r && !r.built) setStatus(`The ${r.label.toLowerCase()}'s flow is drawn, not built yet. ${r.note} The page is laid out as the nearest flow that works.`, "busy");
 }
 
-function cardHtml(id, r, chosen) {
-  return `<button type="button" class="role-card${chosen ? " chosen" : ""}" data-role="${h(id)}" aria-pressed="${chosen ? "true" : "false"}">
-    <span class="role-name">${h(r.label)}</span>
-    <span class="role-line">${h(r.line)}</span>
-    <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${r.specialist ? "A tool of its own" : r.built ? "Works today" : "Drawn, not built yet"}</span>
-  </button>`;
+/* The question as a list and a panel (7 Dec 2026, Kai chose it over a grid of cards): the roles down the left, each with
+   its small drawing (role-art.js); the panel beside them shows the role in hand, larger: the drawing, what the page
+   does for them, the steps, and the one button. The panel follows the pointer and the keyboard down the list, so the
+   descriptions are read by moving, not by pressing each one. */
+function rowHtml(id, r, on) {
+  return `<li><button type="button" class="role-row${on ? " on" : ""}" data-role="${h(id)}" aria-pressed="${on ? "true" : "false"}">
+    ${roleArt(id, true)}<span class="role-name">${h(r.label)}</span>
+  </button></li>`;
 }
 
 function detailHtml(id) {
   const r = ROLES[id];
-  if (!r) return `<p class="quiet">Choose one. You can change it at any time from the top bar; nothing you have entered is lost.</p>`;
-  if (r.specialist) return `<h3>${h(r.label)}: the BC Housing funding check</h3>
+  if (!r) return `<div class="role-none"><p>Choose who you are from the list. The rules and the arithmetic are the same for everyone; your answer decides what the page shows first and how much detail it opens with.</p>
+    <p class="quiet">You can change it at any time from the top bar. Nothing you have entered is lost.</p></div>`;
+  const tag = r.specialist ? "A tool of its own" : r.built ? "" : "Drawn, not built yet";
+  return `<div class="role-paper">${roleArt(id)}</div>
+    <h3>${h(r.label)}${tag ? ` <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${h(tag)}</span>` : ""}</h3>
+    <p class="role-line">${h(r.line)}</p>
     <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
-    <p class="quiet role-note">${h(r.specialist.line)} What you have entered here stays in this page.</p>
-    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${h(r.specialist.label)}</button></div>`;
-  return `<h3>${h(r.label)}: the flow</h3>
-    <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
-    ${r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
-    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
+    ${r.specialist ? `<p class="quiet role-note">${h(r.specialist.line)} What you have entered here stays in this page.</p>` : r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
+    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.specialist ? h(r.specialist.label) : r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
 }
 
-let pick = null;      // the card in hand while the question is open
+let pick = null;            // the role in hand while the question is open
+let keepLayout = false;     // the link that opened the page named a layout: the first answer keeps it (initRoles)
 
-function drawDialog(dlg) {
-  $("#role-cards", dlg).innerHTML = Object.entries(ROLES).map(([id, r]) => cardHtml(id, r, id === pick)).join("");
-  $("#role-detail", dlg).innerHTML = detailHtml(pick);
+/* The role in hand changes: the rows are marked in place (redrawing them would drop the pointer's hover and the
+   keyboard's focus), and the panel is drawn again. */
+function show(dlg, id) {
+  if (id === pick) return;
+  pick = id;
+  for (const b of dlg.querySelectorAll(".role-row")) {
+    const on = b.dataset.role === id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on && b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "nearest" });      // a phone's list runs sideways
+  }
+  const panel = $("#role-detail", dlg);
+  panel.innerHTML = detailHtml(id);
+  panel.classList.remove("turn"); void panel.offsetWidth; panel.classList.add("turn");
 }
 
 export function openRoleDialog() {
   const dlg = $("#role-dialog");
   if (!dlg) return;
   pick = currentRole();
-  drawDialog(dlg);
+  $("#role-cards", dlg).innerHTML = Object.entries(ROLES).map(([id, r]) => rowHtml(id, r, id === pick)).join("");
+  $("#role-detail", dlg).innerHTML = detailHtml(pick);
   if (!dlg.dataset.wired) {
     dlg.dataset.wired = "1";
+    const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout }); };
     dlg.addEventListener("click", e => {
-      const card = e.target.closest(".role-card");
-      if (card) { pick = card.dataset.role; drawDialog(dlg); const go = $("#role-go", dlg); if (go) go.focus(); return; }
+      const row = e.target.closest(".role-row");
+      if (row) { show(dlg, row.dataset.role); const go = $("#role-go", dlg); if (go) go.focus(); return; }
       const go = e.target.closest("#role-go");
-      if (go) { dlg.close(); setRole(go.dataset.role); return; }
+      if (go) { take(go.dataset.role); return; }
       if (e.target.closest("#role-close")) dlg.close();
+    });
+    // the panel follows a mouse down the list (a finger presses instead) and the keyboard's focus
+    dlg.addEventListener("pointerover", e => { const row = e.pointerType === "mouse" && e.target.closest(".role-row"); if (row) show(dlg, row.dataset.role); });
+    dlg.addEventListener("focusin", e => { const row = e.target.closest(".role-row"); if (row) show(dlg, row.dataset.role); });
+    dlg.addEventListener("keydown", e => {
+      const row = e.target.closest && e.target.closest(".role-row");
+      if (!row) return;
+      const rows = [...dlg.querySelectorAll(".role-row")], i = rows.indexOf(row);
+      const to = e.key === "ArrowDown" ? rows[i + 1] : e.key === "ArrowUp" ? rows[i - 1] : e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : null;
+      if (to) { e.preventDefault(); to.focus(); }
     });
   }
   if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+  // a role already taken has the keyboard on its row; a first visit reads the panel's two lines before any role is in hand
+  const on = dlg.querySelector(".role-row.on");
+  if (on) on.focus({ preventScroll: true });
 }
 
 /* Wires the bar's button and takes the kept role. The question opens by itself only on a first visit that no link
@@ -301,6 +331,10 @@ export function initRoles() {
   const steered = linkDecides() && !(named && !layoutNamed);
   // a flow that is drawn and not built says so whenever it is taken, a kept role or a door on the site included
   if (kept) setRole(kept, { remember: named, announce: !ROLES[kept].built, layout: !steered });
-  else if (!steered) openRoleDialog();
+  // every first visit is asked, whatever the link (7 Dec 2026, Kai: "after users open the tool from the website for the
+  // first time, there should be an automatic prompt asking for roles"; before, a link to a memo or the walkthrough
+  // opened with no role and never asked). The link's memo opens underneath, and a layout it named is kept. A memo a
+  // person sent is the exception: it is laid out for whoever it was sent to (send.js), who is asked only if it says not
+  else if (!sentMemo()) { keepLayout = layoutNamed; openRoleDialog(); }
   syncRoleButton();
 }

@@ -68,9 +68,10 @@
     <h2 id="role-h">Who are you?</h2>
     <button type="button" id="role-close" class="btn" aria-label="Close without choosing">Close</button>
   </div>
-  <p class="quiet role-lede">The rules and the arithmetic are the same for everyone. Your answer decides what the page shows first and how much detail it opens with.</p>
-  <div id="role-cards" class="role-cards"></div>
-  <div id="role-detail" class="role-detail" aria-live="polite"></div>
+  <div class="role-body">
+    <ul id="role-cards" class="role-list" aria-label="Who you are"></ul>
+    <div id="role-detail" class="role-detail" aria-live="polite"></div>
+  </div>
 </dialog>
 
 <main class="panes">

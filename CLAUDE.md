@@ -1712,6 +1712,21 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   the map (`planner.chosenAddresses`), the first is looked up and shown for the person to confirm (`roles.offerLots`),
   and each of the others waits in the adjoining lot's field in turn (`guide.fromPlanner`, guide.js). Walked in the
   browser: planner to architect with no lot, and with two lots on E 20th Ave assembled. `tests/test_site_prompt.py`.
+- **The question that opens the tool (7 Dec, Kai: "after users open the tool from the website for the first time,
+  there should be an automatic prompt asking for roles"; "a small graphic for each role along with descriptions";
+  through /impeccable, Kai choosing from two wireframes).** *Every first visit is asked*, whatever the link: before,
+  a first visit on a link to a memo or the walkthrough opened with no role and never asked. `roles.initRoles` opens
+  the question whenever no role is kept and the link names none; the link's memo opens underneath, and a layout the
+  link named (`?mode=`) is kept by the first answer (`keepLayout`). Not asked: a kept role, a link that names the
+  role (the site's doors and its address form), and a memo a person sent (`#send=`, laid out for whoever it was sent
+  to). *The question is a list and a panel* (Kai chose it over a grid of tiles with pop-up text): the roles down the
+  left, each with a small drawing; the panel beside them shows the role in hand, with the drawing larger, its line,
+  its steps, its note and the one button. The panel follows a mouse down the list and the keyboard's focus (arrow
+  keys, Home, End); a finger presses. On a phone the list runs sideways above the panel. *The drawings*
+  (`ffm/ui/role-art.js`, `roleArt(id, small)`) are line drawings of the kind of work, in the drawing tokens on white
+  paper, one drawing at both sizes: a memo sheet, lots taken as one site, a plan with its section line, a house on its
+  lot, a block of lots, homes round a court, a building in section. They are pictures, not data. Motion: the dialog
+  rises 8 px once and the panel's contents 4 px on a change, off under reduced motion. `tests/test_role_prompt.py`.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

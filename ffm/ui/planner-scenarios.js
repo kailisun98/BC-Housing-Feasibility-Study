@@ -50,9 +50,18 @@ export function r11Words(r) {
 
 /* What a scenario tests, in a few words: the district, or the planner's own height and footprint. */
 export function testWords(s) {
-  const own = s.own ? `your envelope, ${s.own.height_m} m on ${Math.round(s.own.coverage * 100)}% of each lot` : "";
+  const own = s.own ? `your envelope, ${ownWords(s.own)}` : "";
   const form = !own && s.tested === "R1-1" && r11Clean(s.r11) ? ` (${r11Words(s.r11)})` : "";
   return own ? (s.tested ? `${own}, against ${s.tested}` : own) : `${s.tested}${form}`;
+}
+
+/* The planner's own envelope as asked ({height_m} or {storeys}, floor_to_floor_m, coverage), in words (8 Dec 2026: by a
+   total height, or by storeys and a floor-to-floor height). */
+export function ownWords(o) {
+  if (!o) return "";
+  const f2f = o.floor_to_floor_m ? `${o.floor_to_floor_m} m` : "3.3 m";
+  const tall = o.storeys ? `${o.storeys} storeys of ${f2f}` : `${o.height_m} m${o.floor_to_floor_m ? ` at ${f2f} a floor` : ""}`;
+  return `${tall} on ${Math.round(o.coverage * 100)}% of each lot`;
 }
 
 /* The name a scenario is offered: what is tested and where. */
@@ -98,12 +107,30 @@ export function scenarioLink({ lots, tested, tenure, own, r11, name }, base = lo
   const q = new URLSearchParams({ role: "planner", at: `${lat.toFixed(6)},${lon.toFixed(6)}`, lots: lots.slice(0, LINK_LOTS_MAX).map(l => l.id).join("~") });
   if (tested) q.set("test", tested);
   if (tenure && tenure !== "other") q.set("for", tenure);
-  if (own && own.height_m && own.coverage) q.set("own", `${own.height_m},${Math.round(own.coverage * 100)}`);
+  // own=18,40 (a height and a footprint), own=18,40,3.1 (with a floor-to-floor), own=6x3.1,40 (storeys of a floor-to-floor)
+  if (own && own.coverage && (own.height_m || own.storeys)) {
+    const cov = Math.round(own.coverage * 100), f2f = own.floor_to_floor_m || "";
+    q.set("own", own.storeys ? `${own.storeys}x${f2f},${cov}` : `${own.height_m},${cov}${f2f ? `,${f2f}` : ""}`);
+  }
   const form = tested === "R1-1" && !own ? r11Clean(r11) : null;
   if (form) q.set("form", R11_KEYS.filter(k => k in form).map(k => `${k}:${form[k]}`).join("~"));
   if (name) q.set("name", String(name).slice(0, 80));
   // the comma and the tilde are safe in a query: kept as they are, the link reads, and prints, shorter
   return `${base}?${String(q).replace(/%2C/gi, ",").replace(/%7E/gi, "~")}`;
+}
+
+/* The own envelope a link asks for, in the sheet's shape {by, height_m, storeys, f2f, cover_pct}, held to the sheet's
+   bounds; null where it asks for none or for figures out of them. */
+function ownFromLink(v) {
+  const [tall, c, f] = String(v || "").split(",");
+  const cov = Number(c), okF2f = x => (x >= 2.4 && x <= 8 ? x : null);
+  if (!(cov >= 5 && cov <= 100) || !tall) return null;
+  if (tall.includes("x")) {
+    const [n, f2] = tall.split("x").map(Number);
+    return Number.isInteger(n) && n >= 1 && n <= 60 ? { by: "storeys", storeys: n, f2f: okF2f(f2), height_m: null, cover_pct: cov } : null;
+  }
+  const hgt = Number(tall);
+  return hgt >= 3 && hgt <= 200 ? { by: "height", height_m: hgt, f2f: okF2f(Number(f)), storeys: null, cover_pct: cov } : null;
 }
 
 /* What a link asks for, or null when it names no lots or no point: {ids, lat, lon, tested, tenure, own, name}. The
@@ -113,8 +140,7 @@ export function readLink(q) {
   const at = String(q.get("at") || "").split(",").map(Number);
   if (!ids.length || at.length !== 2 || !at.every(Number.isFinite) || Math.abs(at[0]) > 90 || Math.abs(at[1]) > 180) return null;
   const tenure = ["other", "secured_market_rental", "social_housing"].includes(q.get("for")) ? q.get("for") : "other";
-  const [hgt, cov] = String(q.get("own") || "").split(",").map(Number);
-  const own = hgt >= 3 && hgt <= 200 && cov >= 5 && cov <= 100 ? { height_m: hgt, cover_pct: cov } : null;
+  const own = ownFromLink(q.get("own"));
   // the R1-1 form, each key the engine reads with a short word or a number (the engine checks them again)
   const r11 = {};
   for (const pair of String(q.get("form") || "").split("~")) {

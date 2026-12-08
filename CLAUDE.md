@@ -2660,6 +2660,29 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     links carry it (`r11Clean`, `r11Words`, `?form=scheme:courtyard~units:6` in planner-scenarios.js). No mix by hand
     (one mix for many lots means nothing). `tests/test_generalist.py`
     `test_r1_1_tested_reads_the_lots_in_the_form_the_planner_chose`.
+  - **The planner's page like the tool's** (same day, Kai: "make the UI consistent with the tool… allow for the planner
+    to input total height or floor to floor and stories. they should also see the setbacks on the site… have a UX
+    designer look at the AXon view… greater hierarchy on the sidebar"; Kai chose the planner's sheet only, the
+    architect's stays on the left). The sheet (planner.js `sheetHtml`, `stepHtml`) is the architect's numbered steps on
+    the right, open from the start: 1 The lots (the address search moved in from the bar), 2 The test (district,
+    tenure, R1-1's forms, the own envelope, `yardsHtml`), 3 What changes (`headlineHtml`: the change in homes large,
+    then the table, the warnings, Keep); steps open and fold one by one (`V.steps`), step 1 folds by itself once a test
+    is set; Copy a link and Print sit in the sheet's foot. The bar holds only "Show the steps" and Plan | Axonometric.
+    **Own envelope** `V.own {by: height | storeys, height_m, storeys, f2f, cover_pct}`; `ownGiven()` asks the engine
+    `{height_m | storeys, floor_to_floor_m?, coverage}` (`area._own_figures`: 3.3 m a floor unless given); links read
+    `own=18,40`, `own=18,40,3.1` or `own=6x3.1,40` (`ownFromLink`, `ownWords` in planner-scenarios.js). **Setbacks**:
+    `area._yards_on` gives each reading's yards as a box on the lot's frame (`lot.yards_as_zoned` on every lot,
+    `lot.yards` / `assembly.yards` under test, `ring`, `ring_lonlat`, `marks`); envelopes stand inside it
+    (`_footprint`), and an own footprint too large for it is `over.footprint`. The map and the axon draw it as the
+    architect's red dash (`chosenYards`), the axon with each yard's depth. **The axon after the UX review** (an Opus
+    agent's, not kept in the repo): walls shaded by facing and back walls skipped (`prism`), the as-zoned envelope a
+    dashed cage (`cage`) drawn over the tested solid, the chosen lot a blue line over the buildings, context in half
+    tone fading past 80 and 140 m, quieter trees and contours (heights on the fifth metres only), labels 11px with a dot
+    on the roof, text one size on screen (`--s` on the svg), zoom states (`data-zoom` far | mid | near), the view framed
+    on the chosen lots until the planner moves it (`frameOn`, `V.axoUser`), the zoom tools a pill at the top right and
+    the compass first in the caption. Left from the review: contours still amber (its P3, the owner's call), labels in
+    one line. Also fixed: a comment had swallowed `sheetOpen`, `notesOpen`, `find` and `findError` from `V` since
+    66cdd75. `test_the_planners_own_envelope_by_storeys_and_the_yards_on_the_lot`.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 

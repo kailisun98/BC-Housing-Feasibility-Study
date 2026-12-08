@@ -15,7 +15,7 @@ import { state } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { tok } from "./figures/common.js";
-import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, r11Clean, r11Words, readLink, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
+import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
 const HOME = { lat: 49.2536, lon: -123.0837, zoom: 18 };     // the demo case's block, 998 E 19th Ave
@@ -31,7 +31,8 @@ const V = {
   chosen: new Map(),            // lot id -> {parcel, address, district, area_m2, centre}
   zoning: new Map(), buildings: new Map(),     // every record seen, so chosen lots off screen are still read
   tested: "", tenure: "other", own: null, ownOpen: false, result: null,
-  r11: {},                      // the R1-1 form the lots are read in when R1-1 is tested (area.r11_opts): scheme, courtyard_m, rear_depth_m, units, ground, access sheetOpen: false, notesOpen: false, find: "", findError: "",
+  r11: {},                      // the R1-1 form the lots are read in when R1-1 is tested (area.r11_opts): scheme, courtyard_m, rear_depth_m, units, ground, access
+  sheetOpen: true, notesOpen: false, find: "", findError: "",     // the sheet stands open from the start, as the architect's steps do
   keepName: "", openId: "", reopen: false,      // the kept scenarios (planner-scenarios.js): the name typed, the one put back on the drawing
   goto: "",                     // an address a link brought, waiting for the map (plannerGoTo)
   link: null, linkShown: "",    // a scenario a link brought, waiting for its lots to be read (plannerOpenLink); the last link copied
@@ -54,8 +55,20 @@ const keyOf = rec => { const g = (rec.geom && rec.geom.geometry) || {}; const c 
 const districtFill = d => { const names = [...new Set((V.read ? V.read.lots : []).map(l => l.district || "not found"))].sort(); return districtTone(Math.max(0, names.indexOf(d || "not found"))); };
 const inRing = (pt, ring) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside; } return inside; };
 
-/* The planner's own height and footprint, where both are given: {height_m, coverage} with the footprint as a share. */
-const ownGiven = () => (V.own && V.own.height_m > 0 && V.own.cover_pct > 0 ? { height_m: V.own.height_m, coverage: Math.min(100, V.own.cover_pct) / 100 } : null);
+/* The planner's own envelope, where it is whole: a total height, or storeys (8 Dec 2026, Kai: "allow for the planner to
+   input total height or floor to floor and stories"), each with a floor-to-floor height where one is typed, and a
+   footprint. V.own is the sheet's {by: "height" | "storeys", height_m, storeys, f2f, cover_pct}; the engine is asked
+   {height_m | storeys, floor_to_floor_m?, coverage} with the footprint as a share (area._own_figures). */
+const F2F_DEFAULT = 3.3;
+const ownGiven = () => {
+  const o = V.own;
+  if (!o || !(o.cover_pct > 0)) return null;
+  const cov = { coverage: Math.min(100, o.cover_pct) / 100 }, f2f = o.f2f > 0 ? { floor_to_floor_m: o.f2f } : {};
+  if (o.by === "storeys") return o.storeys > 0 ? { storeys: Math.round(o.storeys), ...f2f, ...cov } : null;
+  return o.height_m > 0 ? { height_m: o.height_m, ...f2f, ...cov } : null;
+};
+/* A kept scenario's own envelope (as the engine was asked) back in the sheet's shape. */
+const ownOfGiven = g => (g ? { by: g.storeys ? "storeys" : "height", height_m: g.height_m || null, storeys: g.storeys || null, f2f: g.floor_to_floor_m || null, cover_pct: Math.round(g.coverage * 100) } : null);
 
 // ---- what the engine is asked
 
@@ -102,7 +115,7 @@ async function loadView() {
       for (const zr of data.zoning || []) V.zoning.set(keyOf(zr), zr);
       for (const br of data.buildings || []) V.buildings.set(keyOf(br), br);
       setStations(data.stations);
-      V.data = data; V.districts = null; V.axoView = null;
+      V.data = data; V.districts = null; V.axoView = null; V.axoUser = false;
       V.read = (data.parcels || []).length ? await postJSON("/api/area/read", { data, as_of: ($("#as-of") || {}).value || todayISO(), tenure: V.tenure }) : null;
       if (seq !== V.seq) return;
       // a kept scenario put back on the drawing: its lots are read again now that the zoning and buildings there are in hand
@@ -114,7 +127,7 @@ async function loadView() {
         V.link = null;
         const lots = want.ids.map(id => V.read.lots.find(l => l.id === id)).filter(Boolean);
         V.chosen = new Map(lots.map(l => [l.id, { parcel: data.parcels[l.index], address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre_lonlat }]));
-        V.sheetOpen = !!V.chosen.size;
+        V.sheetOpen = true;
         if (V.chosen.size) { await readSelection(); if (seq !== V.seq) return; }
         const missing = want.ids.length - lots.length;
         linked = !lots.length ? `None of the ${want.ids.length} lots the link names was found here: the City's parcels may have changed since it was made.`
@@ -159,7 +172,7 @@ function openScenario(id) {
   if (!s || !V.map) return;
   V.chosen = new Map(s.lots.map(l => [l.id, { parcel: l.parcel, address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre }]));
   V.tested = s.tested || ""; V.tenure = s.tenure || "other"; V.r11 = { ...(s.r11 || {}) };
-  V.own = s.own ? { height_m: s.own.height_m, cover_pct: Math.round(s.own.coverage * 100) } : null;
+  V.own = ownOfGiven(s.own); V.ownOpen = !!s.own;
   V.openId = s.id; V.sheetOpen = true; V.result = null; V.reopen = true; V.busy = true;
   const c = s.lots[0].centre, here = V.map.getCenter();
   const moved = V.map.getZoom() < LOTS_ZOOM || here.distanceTo([c[1], c[0]]) > 5;
@@ -178,7 +191,6 @@ function toggleLot(lot) {
     V.chosen.set(lot.id, { parcel, address: lot.address, district: lot.district, area_m2: lot.area_m2, centre: lot.centre_lonlat });
     V.sheetOpen = true;
   }
-  if (!V.chosen.size) V.sheetOpen = false;
   retest(R => (V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes of capacity. Tested, not in force.` : `${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"} chosen. Choose a district to test on ${R.totals.lots === 1 ? "it" : "them"}.`));
 }
 
@@ -228,6 +240,7 @@ export function plannerOpenLink(q) {
   V.link = want;
   V.tested = want.tested; V.tenure = want.tenure; V.own = want.own; V.ownOpen = !!want.own; V.keepName = want.name; V.r11 = { ...(want.r11 || {}) };
   V.chosen = new Map(); V.result = null; V.openId = "";
+  if (q.get("view") === "axo") V.mode = "axo";       // a link may open on the axonometric
   if (V.map) followLink();
   return true;
 }
@@ -251,6 +264,31 @@ function shareLink(url, what) {
 }
 
 // ---- the drawing
+
+/* The yards to draw on the chosen lots, each with the lot of V.read it stands on (`lot`) and its reading in V.result
+   (`res`, for shiftOf): a lot's tested yards where it was read alone, an assembly's once, and before any test is read
+   the zoning in force's yards from the area's own reading. */
+function chosenYards() {
+  const R = V.read;
+  if (!R) return [];
+  const res = new Map(((V.result || {}).lots || []).map(l => [l.id, l]));
+  const groups = new Map(((V.result || {}).assemblies || []).map(a => [a.id, a]));
+  const out = [], seen = new Set();
+  for (const l of R.lots) {
+    if (!V.chosen.has(l.id)) continue;
+    const r = res.get(l.id);
+    if (r && r.assembly) {
+      const a = groups.get(r.assembly);
+      if (!a || seen.has(a.id) || !a.yards) continue;
+      seen.add(a.id);
+      out.push({ ...a.yards, lot: l, res: r });
+      continue;
+    }
+    const y = (r && (r.yards || r.yards_as_zoned)) || l.yards_as_zoned;
+    if (y) out.push({ ...y, lot: l, res: r && (r.yards || r.yards_as_zoned) ? r : l });
+  }
+  return out;
+}
 
 function paintMap() {
   const L = window.L, map = V.map;
@@ -289,6 +327,12 @@ function paintMap() {
     for (const tr of V.read.trees || []) {
       L.circle([tr.point[1], tr.point[0]], { radius: Math.max(1, (tr.crown_m || 3) / 2), color: leafLine, weight: 0.8, fillColor: leaf, fillOpacity: 0.6, className: "pl-tree" })
         .bindTooltip(`${h(tr.name || "A street tree")}${tr.height_given ? `, about ${fmtNum(tr.height_m)} m tall` : ", height not recorded"}`, { sticky: true }).addTo(V.layers);
+    }
+    // the setbacks on the chosen lots (8 Dec 2026): the line the yards leave, red and dashed as the architect's setback
+    // envelope is drawn, under the district tested where one is, else the zoning in force; an assembly's once
+    const red = tok("--c-env", "#c0392b");
+    for (const y of chosenYards()) {
+      L.polygon(y.ring_lonlat.map(p => [p[1], p[0]]), { color: red, weight: 1.4, dashArray: "5 4", fill: false, interactive: false, className: "pl-yards" }).addTo(V.layers);
     }
   }
   // the transit-oriented tiers (5 Dec 2026, the wish list's piece 4): 200, 400 and 800 m round each SkyTrain station's
@@ -377,12 +421,27 @@ function axoInner() {
   const pr = (x, y, z) => { const [a, b] = rot(x, y); return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z - G.y0) * G.k]; };
   const at = ps => ps.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   const poly = (ps, cls, extra = "") => `<polygon class="${cls}" points="${at(ps)}"${extra}/>`;
-  // a prism's walls far to near, then its top, so a wall at the back never paints over one at the front
+  // a prism as a solid (the UX review of 8 Dec 2026): only the walls that face the viewer, far to near, each shaded by
+  // which way it faces on the sheet (`l` toward the left, `r` toward the right, the light from the upper left), then
+  // its top. The outward normal of each wall is read in the turned frame from the ring's winding.
   const prism = (ring, base, z, cls) => {
-    const walls = ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return { a, b, d: depth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) }; }).sort((p, q) => q.d - p.d);
-    return walls.map(({ a, b }) => poly([pr(a[0], a[1], base), pr(b[0], b[1], base), pr(b[0], b[1], base + z), pr(a[0], a[1], base + z)], `${cls} side`)).join("")
+    const rr = ring.map(p => rot(p[0], p[1]));
+    let A = 0;
+    for (let i = 0; i < rr.length; i++) { const p = rr[i], q = rr[(i + 1) % rr.length]; A += p[0] * q[1] - q[0] * p[1]; }
+    const walls = [];
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length, e0 = rr[j][0] - rr[i][0], e1 = rr[j][1] - rr[i][1];
+      const n0 = A > 0 ? e1 : -e1, n1 = A > 0 ? -e0 : e0;
+      if (n0 + n1 > 0) continue;                 // it faces away: the solid in front of it hides it
+      const a = ring[i], b = ring[j];
+      walls.push({ a, b, d: depth((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), s: n0 - n1 < 0 ? "l" : "r" });
+    }
+    walls.sort((p, q) => q.d - p.d);
+    return walls.map(({ a, b, s }) => poly([pr(a[0], a[1], base), pr(b[0], b[1], base), pr(b[0], b[1], base + z), pr(a[0], a[1], base + z)], `${cls} side ${s}`)).join("")
       + poly(ring.map(p => pr(p[0], p[1], base + z)), `${cls} top`);
   };
+  // the as-zoned envelope as a cage (P2): its top and an edge at each corner, no base (the setback line is its foot)
+  const cage = (ring, base, z, cls) => `<g class="${cls}">${poly(ring.map(p => pr(p[0], p[1], base + z)), "cage-top")}${ring.map(p => { const a = pr(p[0], p[1], base), b = pr(p[0], p[1], base + z); return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`; }).join("")}</g>`;
   const far = l => l.ring_m.reduce((s, p) => s + depth(p[0], p[1]), 0) / l.ring_m.length;
   const order = R.lots.slice().sort((a, b) => far(b) - far(a));
 
@@ -393,7 +452,7 @@ function axoInner() {
   for (const cn of runs) {
     const z = cn.elevation_m - low, five = Math.round(cn.elevation_m) % 5 === 0;
     ground += `<polyline class="ax-contour${five ? " five" : ""}" points="${at(cn.points_m.map(p => pr(p[0], p[1], z)))}"/>`;
-    if (!named.has(cn.elevation_m) && cn.points_m.length > 6) {
+    if (five && !named.has(cn.elevation_m) && cn.points_m.length > 6) {      // only the fifth metres are named
       named.add(cn.elevation_m);
       const p = pr(...cn.points_m[Math.floor(cn.points_m.length / 2)], z);
       ground += `<text class="ax-contour-n" x="${p[0].toFixed(1)}" y="${(p[1] - 2).toFixed(1)}">${h(Math.round(cn.elevation_m))} m</text>`;
@@ -407,7 +466,8 @@ function axoInner() {
   }
 
   // the streets: the centre line, and each name once, along the longest block that carries it
-  let streets = "";
+  // the white bands under the buildings, the names over them (P1's draw order)
+  let streets = "", streetNames = "";
   const longest = new Map();
   for (const s of R.streets || []) {
     const z = s.ground_m || 0;
@@ -421,7 +481,7 @@ function axoInner() {
     if (len < 40) continue;
     let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
     if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;       // never upside down
-    streets += `<text class="ax-street-n" transform="translate(${((a[0] + b[0]) / 2).toFixed(1)},${((a[1] + b[1]) / 2).toFixed(1)}) rotate(${ang.toFixed(1)})" text-anchor="middle" dy="-3">${h(name)}</text>`;
+    streetNames += `<text class="ax-street-n" transform="translate(${((a[0] + b[0]) / 2).toFixed(1)},${((a[1] + b[1]) / 2).toFixed(1)}) rotate(${ang.toFixed(1)})" text-anchor="middle" dy="-3">${h(name)}</text>`;
   }
 
   // what stands today and the street trees, one list sorted far to near
@@ -433,18 +493,26 @@ function axoInner() {
     const y = r.own || r.tested;
     return !!(y && y.assessed && r.envelope_scenario);
   };
+  // with lots chosen, the context fades with its distance from the nearest of them (P2): a group's opacity, so its own
+  // walls never show through each other
+  const centres = R.lots.filter(l => V.chosen.has(l.id)).map(l => ringMid(l.ring_m));
+  const fade = (x, y) => {
+    if (!centres.length) return "";
+    const d = Math.min(...centres.map(c => Math.hypot(c[0] - x, c[1] - y)));
+    return d > 140 ? ` opacity=".4"` : d > 80 ? ` opacity=".6"` : "";
+  };
   for (const l of R.lots) {
     const ghost = showsTest(l);
     for (const b of l.buildings_m || []) {
       const [mx, my] = ringMid(b.ring);
       // a building on a lot with a tested envelope is ghosted, so the envelope reads through it
-      things.push({ d: depth(mx, my), svg: prism(b.ring, gz(l), b.height_m || 3, `ax-building${ghost ? " ghost" : ""}`) });
+      things.push({ d: depth(mx, my), svg: `<g${fade(mx, my)}>${prism(b.ring, gz(l), b.height_m || 3, `ax-building${ghost ? " ghost" : ""}`)}</g>` });
     }
   }
   for (const tr of R.trees || []) {
     const g = tr.ground_m || 0, rad = (tr.crown_m || 3) / 2, top = g + (tr.height_m || 6);
     const foot = pr(tr.x, tr.y, g), mid = pr(tr.x, tr.y, top - rad);
-    things.push({ d: depth(tr.x, tr.y), svg: `<g class="ax-tree"><title>${h(tr.name || "A street tree")}${tr.height_given ? `, about ${h(fmtNum(tr.height_m))} m tall` : ", height not recorded"}</title><line x1="${foot[0].toFixed(1)}" y1="${foot[1].toFixed(1)}" x2="${mid[0].toFixed(1)}" y2="${mid[1].toFixed(1)}"/><circle cx="${mid[0].toFixed(1)}" cy="${mid[1].toFixed(1)}" r="${Math.max(1.5, rad * G.k).toFixed(1)}"/></g>` });
+    things.push({ d: depth(tr.x, tr.y), svg: `<g class="ax-tree"${fade(tr.x, tr.y)}><title>${h(tr.name || "A street tree")}${tr.height_given ? `, about ${h(fmtNum(tr.height_m))} m tall` : ", height not recorded"}</title><line x1="${foot[0].toFixed(1)}" y1="${foot[1].toFixed(1)}" x2="${mid[0].toFixed(1)}" y2="${mid[1].toFixed(1)}"/><circle cx="${mid[0].toFixed(1)}" cy="${mid[1].toFixed(1)}" r="${Math.max(1.5, rad * G.k).toFixed(1)}"/></g>` });
   }
   const mass = things.sort((a, b) => b.d - a.d).map(x => x.svg).join("");
 
@@ -466,9 +534,13 @@ function axoInner() {
     : prism(e.ring.map(p => [p[0] + dx, p[1] + dy]), base, e.height_m, "ax-env tested"));
   const formWord = y => ((y && y.r11 && y.r11.scheme) ? ` · ${R11_SCHEME_WORD[y.r11.scheme] || y.r11.scheme}` : "");
   const drawn = new Set();
+  // the frame the view opens on once a test is read (P1): every chosen lot at the ground and at its tallest envelope
+  const fx = [], fy = [];
+  const reach = (ring, base, top) => { for (const p of ring) for (const z of [base, top]) { const q = pr(p[0], p[1], z); fx.push(q[0]); fy.push(q[1]); } };
   for (const l of order) {
     const on = V.chosen.has(l.id), r = tested.get(l.id);
-    if (on && l.envelope_as_zoned) zoned += prism(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env");
+    if (on) reach(l.ring_m, gz(l), gz(l) + Math.max(6, (l.envelope_as_zoned || {}).height_m || 0, ((r || {}).envelope_scenario || {}).height_m || 0));
+    if (on && l.envelope_as_zoned) zoned += cage(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env zoned");
     if (!showsTest(l)) continue;
     if (r.assembly) {
       // adjoining lots chosen together: one envelope over their merged outline, drawn once
@@ -491,11 +563,29 @@ function axoInner() {
     label(e.ring, gz(l), e, h(said), said.length);
   }
   V.axoLabels = labels;
-  test += `<g class="ax-labels">${placeLabels(labels, labelScale())}</g>`;
+  V.axoFocus = fx.length ? [Math.min(...fx), Math.min(...fy), Math.max(...fx), Math.max(...fy)] : null;
+  // the chosen lots' lines and their setbacks, over the buildings and under the envelopes (P1): the lot as a blue line,
+  // the setback as the architect's red dash a little over the ground, each yard's depth at its middle
+  // the yards' depths are written over everything but the labels, so a tested envelope never hides them
+  let chosen = "", yardNums = "";
+  for (const l of order) if (V.chosen.has(l.id)) chosen += poly(l.ring_m.map(p => pr(p[0], p[1], gz(l))), "ax-lot-line");
+  for (const y of chosenYards()) {
+    const [dx, dy] = shiftOf(y.lot, y.res), base = gz(y.lot) + 0.05;
+    chosen += poly(y.ring.map(p => pr(p[0] + dx, p[1] + dy, base)), "ax-setback");
+    for (const k of ["front", "side", "rear"]) {
+      const m = (y.marks || {})[k], v = y[`${k}_m`];
+      if (!m || !(v > 0)) continue;
+      const p = pr(m[0] + dx, m[1] + dy, base);
+      yardNums += `<text class="ax-yard-n" x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" dy=".35em" text-anchor="middle"><title>${k} yard</title>${h(fmtNum(v))} m</text>`;
+    }
+  }
+  const labelsG = `<g class="ax-labels">${placeLabels(labels, labelScale())}</g>`;
   // which way north points on screen, for the compass beside the drawing (it stays put while the drawing pans)
   const n0 = pr(0, 0, 0), n1 = pr(0, 12, 0);
   V.axoNorthDeg = Math.atan2(n1[1] - n0[1], n1[0] - n0[0]) * 180 / Math.PI;
-  return `${ground}${lots}${streets}${mass}${zoned}${test}`;
+  // from the ground up, and what matters last (the UX review of 8 Dec 2026): the street names over the buildings, the
+  // chosen lots over those, the tested envelopes, the as-zoned cage over them so the difference always shows, the labels
+  return `${ground}${lots}${streets}${mass}${streetNames}<g class="ax-chosen">${chosen}</g>${test}${zoned}<g class="ax-yards">${yardNums}</g>${labelsG}`;
 }
 
 /* The compass beside the drawing: an arrow to north, turned with the drawing, with N at its tip, and where the viewer stands. */
@@ -508,7 +598,7 @@ function compassHtml(from) {
    top, and a label that would overlap one already placed climbs until it is clear, with a leader line back down to
    its envelope. The labels keep one size on screen whatever the zoom (`s` is the view box's width over the sheet's), so
    they are placed again each time the view box changes (`relabel` in wireAxo). */
-const LABEL_CHAR_W = 5.3, LABEL_H = 12, LABEL_GAP = 3;     // .ax-env-n is 600 10px: about 5 units a character, with room
+const LABEL_CHAR_W = 5.9, LABEL_H = 13, LABEL_GAP = 3;     // .ax-env-n is 600 11px: about 6 units a character, with room
 function placeLabels(labels, s = 1) {
   const placed = [];
   let out = "";
@@ -520,21 +610,51 @@ function placeLabels(labels, s = 1) {
     while ((hit = hits(L.x, y, w)) && guard++ < 40) y = hit.y - H - gap;
     placed.push({ x: L.x, y, w });
     if (L.y - lift - y > 1) out += `<line class="ax-env-lead" x1="${L.x.toFixed(1)}" y1="${(L.y - 2 * s).toFixed(1)}" x2="${L.x.toFixed(1)}" y2="${(y + 3 * s).toFixed(1)}"/>`;
-    out += `<text class="ax-env-n" x="${L.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="font-size:${(10 * s).toFixed(2)}px;stroke-width:${(3 * s).toFixed(2)}px">${L.words}</text>`;
+    // a dot on the roof the label names, so each label points at its own envelope
+    out += `<circle class="ax-env-dot" cx="${L.x.toFixed(1)}" cy="${L.y.toFixed(1)}" r="${(2 * s).toFixed(2)}"/>`;
+    out += `<text class="ax-env-n" x="${L.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" style="font-size:${(11 * s).toFixed(2)}px;stroke-width:${(3.5 * s).toFixed(2)}px">${L.words}</text>`;
   }
   return out;
 }
 const labelScale = () => (V.axoView ? V.axoView[2] : AXO_W) / AXO_W;
+/* How near the view is (P2): far hides the trees' trunks, the 1 m contours between the fifth ones and their heights. */
+const zoomWord = () => { const s = labelScale(); return s > 0.55 ? "far" : s > 0.25 ? "mid" : "near"; };
+
+/* The view the axonometric opens on (the UX review of 8 Dec 2026, P1): the chosen lots, three times their width with the
+   block round them, in the middle of what the sheet leaves of the drawing. Until the planner moves the view themself
+   (V.axoUser), it follows the lots chosen; with none chosen it is the whole area. */
+function frameOn(f) {
+  const W = AXO_W, H = AXO_H, fw = f[2] - f[0], fh = f[3] - f[1];
+  const w = Math.min(W * 1.6, Math.max(W / 3.2, 3 * fw, 3 * fh * W / H)), hgt = w * H / W;
+  let cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
+  // the lots stand in the middle of the paper the bar and the sheet leave: beside the sheet on a wide screen, above it
+  // on a phone (the view box is centred in the box, so the gap between the two middles is moved, at the view's scale)
+  const box = $("#pl-axo-box"), sheet = $("#pl-sheet"), bar = $("#planner .pl-bar");
+  if (box && box.clientWidth && box.clientHeight) {
+    const B = box.getBoundingClientRect(), S = sheet && sheet.getBoundingClientRect(), T = bar ? bar.getBoundingClientRect().bottom - B.top : 0;
+    const upp = Math.max(w / B.width, hgt / B.height);
+    let x0 = 0, x1 = B.width, y0 = Math.max(0, T), y1 = B.height;
+    if (S && B.width > 760) x1 = S.left - B.left;
+    else if (S) y1 = S.top - B.top;
+    cx -= ((x0 + x1) / 2 - B.width / 2) * upp;
+    cy -= ((y0 + y1) / 2 - B.height / 2) * upp;
+  }
+  return [cx - w / 2, cy - hgt / 2, w, hgt];
+}
 
 function axoSvg() {
   const R = V.read;
   if (!R || !R.lots.length) return `<p class="pl-empty">Zoom in on the map until the lots are drawn, then switch to the axonometric.</p>`;
-  const view = (V.axoView || [0, 0, AXO_W, AXO_H]).join(" ");
   const from = axoFrom(V.axoAngle || 0);
-  const inner = axoInner();      // first: it sets the north the compass shows
-  return `<svg class="pl-axo" viewBox="${view}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot the envelope its schedule allows and the tested district's. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; Shift and drag, or the turn buttons, or the square brackets, to turn it.">${inner}</svg>
-    <div class="pl-axo-tools" role="group" aria-label="Zoom and turn the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right">⟳</button><button type="button" data-axo="all" aria-label="See it all, from the south-west">All</button></div>
-    <p class="pl-axo-from" aria-live="polite">${compassHtml(from)}</p>`;
+  let inner = axoInner();      // first: it sets the north the compass shows, and the frame round the chosen lots
+  if (!V.axoUser) {
+    const was = V.axoView;
+    V.axoView = V.axoFocus ? frameOn(V.axoFocus) : null;
+    if (String(was) !== String(V.axoView)) inner = axoInner();      // the labels are placed for the new scale
+  }
+  const view = (V.axoView || [0, 0, AXO_W, AXO_H]).map(v => +v.toFixed(1)).join(" ");
+  return `<svg class="pl-axo" viewBox="${view}" data-zoom="${zoomWord()}" style="--s:${labelScale().toFixed(4)}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot its setback line, the envelope its schedule allows and the tested one. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; Shift and drag, or the turn buttons, or the square brackets, to turn it.">${inner}</svg>
+    <div class="pl-axo-tools" role="group" aria-label="Zoom and turn the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right">⟳</button><button type="button" data-axo="all" aria-label="See it all, from the south-west">All</button></div>`;
 }
 
 /* The axonometric drags, zooms and turns: the view box moves, so the lines stay sharp at any size, and a turn is about
@@ -549,21 +669,25 @@ function wireAxo(box) {
   const relabel = () => {
     const s = labelScale(), g = $(".ax-labels", svg);
     if (g && Math.abs(s - scaleShown) > 1e-6) { g.innerHTML = placeLabels(V.axoLabels || [], s); scaleShown = s; }
+    svg.dataset.zoom = zoomWord();
+    svg.style.setProperty("--s", s.toFixed(4));      // the street names, heights and yards keep their size on screen (app.css)
   };
+  // any move of the planner's own holds the view where they put it: the frame no longer follows the lots chosen
   const set = v => {
+    V.axoUser = true;
     const w = Math.max(W / 14, Math.min(W * 1.6, v[2])), hgt = w * H / W;
     V.axoView = [Math.max(-W, Math.min(W * 1.6, v[0])), Math.max(-H, Math.min(H * 1.6, v[1])), w, hgt];
     svg.setAttribute("viewBox", V.axoView.join(" "));
     relabel();
   };
-  const all = () => { V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); relabel(); };
+  const all = () => { V.axoUser = true; V.axoView = null; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); relabel(); };
   const at = (cx, cy) => { const m = svg.getScreenCTM(); if (!m) return [W / 2, H / 2]; const p = new DOMPoint(cx, cy).matrixTransform(m.inverse()); return [p.x, p.y]; };
   const zoom = (factor, cx, cy) => {
     const v = get(), [px, py] = cx == null ? [v[0] + v[2] / 2, v[1] + v[3] / 2] : at(cx, cy);
     const w = Math.max(W / 14, Math.min(W * 1.6, v[2] * factor)), f = w / v[2];
     set([px - (px - v[0]) * f, py - (py - v[1]) * f, w, w * H / W]);
   };
-  const fromLine = $(".pl-axo-from", box);
+  const fromLine = $("#planner .pl-axo-from");      // the compass leads the caption
   // the ground point under the middle of the view, found in the plan before the turn and put back there after it
   const turnTo = deg => {
     const G = V.axoGeom, v = get();
@@ -582,7 +706,8 @@ function wireAxo(box) {
       if (V.axoView) set([v[0] + nx - sx, v[1] + ny - sy, v[2], v[3]]);
     }
     const from = axoFrom(V.axoAngle);
-    if (fromLine) fromLine.innerHTML = compassHtml(from);
+    const fl = document.querySelector("#planner .pl-axo-from") || fromLine;      // the caption may have been drawn again
+    if (fl) fl.innerHTML = compassHtml(from);
     svg.setAttribute("aria-label", svg.getAttribute("aria-label").replace(/from the [a-z-]+ and above/, `from the ${from} and above`));
   };
   svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 0.84 : 1 / 0.84, e.clientX, e.clientY); }, { passive: false });
@@ -686,73 +811,164 @@ function toaNote(R) {
 
 const linkField = () => (V.linkShown ? `<label class="pl-link-field"><span class="sr-only">The link</span><input type="text" id="pl-link-out" readonly value="${h(V.linkShown)}"></label>` : "");
 
+/* The sheet (8 Dec 2026, Kai: "make the UI consistent with the tool… institute greater hierarchy on the sidebar"): the
+   architect's numbered steps (architect.js stepHtml, the .arch-step classes), on the drawing's right edge. 1 The lots:
+   find an address, or press lots; 2 The test: a district, or an envelope of the planner's own; 3 What changes: the
+   change in homes first, then the table, then the notes. The steps open and fold one by one, and more than one may
+   stand open: the planner changes the test and reads the change beside it. A step's figure is said in its head while
+   it is folded. The kept scenarios and the notes follow the steps. */
+const CHECK = `<svg class="route-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9"/></svg>`;
+const STEP_TITLES = ["The lots", "The test", "What changes"];
+const stepOpen = (n, dflt) => (n in (V.steps || {}) ? V.steps[n] : dflt);
+
+function stepHtml(n, { done, now, enabled, sum, body, dflt }) {
+  const open = enabled && stepOpen(n, dflt);
+  return `<li class="arch-step${open ? " expanded" : ""}${done ? " done" : ""}${now ? " now" : ""}">
+      <h3><button type="button" class="arch-step-h pl-step-h" id="pl-step-${n}" data-step="${n}" aria-expanded="${open}"${open ? ` aria-controls="pl-body-${n}"` : ""}${enabled ? "" : " disabled"}>
+        <span class="arch-n">${done ? `${CHECK}<span class="sr-only">done:</span>` : `${n}${now ? `<span class="sr-only">, the step to do:</span>` : ""}`}</span>
+        <span class="arch-t">${h(STEP_TITLES[n - 1])}</span>
+        <span class="arch-s">${sum}</span>
+      </button></h3>
+      ${open ? `<div class="arch-step-body" id="pl-body-${n}">${body}</div>` : ""}
+    </li>`;
+}
+
 function sheetHtml() {
   const n = V.chosen.size, R = V.result;
   const list = kept();
-  if (!V.sheetOpen || (!n && !list.length)) { V.sheetShown = false; return ""; }
-  const fresh0 = !V.sheetShown;
-  if (!n) {
-    // no lot chosen: the sheet holds the kept scenarios alone
-    V.sheetShown = true;
-    return `<aside class="pl-sheet${fresh0 ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
-        <header class="pl-sheet-head"><h2 id="pl-sheet-h">Kept scenarios</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Close</button></header>
-        <div class="pl-sheet-body pl-kept-only">${keptHtml(list, V.openId)}${linkField()}</div>
-      </aside>`;
-  }
-  const districts = testableDistricts();
-  const inTier = new Map(((R && R.lots) || []).filter(l => l.toa).map(l => [l.id, l.toa]));
-  const lots = [...V.chosen.entries()].map(([id, c]) => `<li><span class="pl-lot-name">${h(c.address || "A lot")}</span><span class="cont">${h(c.district || "district not found")} · ${h(fmtNum(c.area_m2))} m²${inTier.has(id) ? ` · <span class="pl-toa-tag">TOA tier ${h(inTier.get(id).tier)}</span>` : ""}</span><button type="button" class="pl-drop" data-drop="${h(id)}" aria-label="Take ${h(c.address || "this lot")} off the list">Remove</button></li>`).join("");
+  if (!V.sheetOpen) { V.sheetShown = false; return ""; }
   const t = R && R.totals, z = t && t.as_zoned, sc = t && t.scenario;
   const own = ownGiven();
-  const tests = V.tested || own;
+  const tests = !!(V.tested || own);
+  const area = [...V.chosen.values()].reduce((s, c) => s + (Number(c.area_m2) || 0), 0);
+  const inForce = [...new Set([...V.chosen.values()].map(c => c.district || "district not found"))];
+
+  // 1 The lots
+  const inTier = new Map(((R && R.lots) || []).filter(l => l.toa).map(l => [l.id, l.toa]));
+  const lots = [...V.chosen.entries()].map(([id, c]) => `<li><span class="pl-lot-name">${h(c.address || "A lot")}</span><span class="cont">${h(c.district || "district not found")} · ${h(fmtNum(c.area_m2))} m²${inTier.has(id) ? ` · <span class="pl-toa-tag">TOA tier ${h(inTier.get(id).tier)}</span>` : ""}</span><button type="button" class="pl-drop" data-drop="${h(id)}" aria-label="Take ${h(c.address || "this lot")} off the list">Remove</button></li>`).join("");
+  const body1 = `<form class="pl-find" id="pl-find-form" role="search" aria-label="Find a lot by its address">
+        <label class="sr-only" for="pl-find">An address</label>
+        <input type="search" id="pl-find" value="${h(V.find)}" placeholder="An address, e.g. 609 Heatley Ave" autocomplete="off" aria-describedby="pl-find-help">
+        <button type="submit" class="btn btn-small${n ? "" : " btn-primary"}"${V.busy ? " disabled" : ""}>Find</button>
+      </form>
+      <p class="pl-find-help${V.findError ? " warn-text" : ""}" id="pl-find-help" role="${V.findError ? "alert" : "note"}">${V.findError ? h(V.findError) : n ? "Each address found adds its lot; press a lot on the drawing to add or take it off." : "Each address found adds its lot. Or press lots on the drawing."}</p>
+      ${n ? `<ul class="pl-lots">${lots}</ul>` : ""}`;
+  const sum1 = n ? `${n} lot${n === 1 ? "" : "s"} · ${h(fmtNum(Math.round(area)))} m² · zoned ${h(inForce.join(", "))}` : "Find an address, or press lots on the drawing";
+
+  // 2 The test
+  const districts = testableDistricts();
+  const body2 = `<div class="pl-fields">
+        <label class="field"><span class="label">To the district</span><select id="pl-tested"><option value="">Choose a district</option>${districts.map(d => `<option value="${h(d)}"${d === V.tested ? " selected" : ""}>${h(d)}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Read for</span><select id="pl-tenure">${TENURES.map(([v, w]) => `<option value="${v}"${v === V.tenure ? " selected" : ""}>${h(w.charAt(0).toUpperCase() + w.slice(1))}</option>`).join("")}</select></label>
+      </div>
+      ${r11Html(R)}
+      ${ownHtml(own)}
+      ${yardsHtml(R)}`;
+  const sum2 = own ? `Your envelope: ${h(ownWords(own))}${V.tested ? `, against ${h(V.tested)}` : ""}`
+    : V.tested ? `${h(V.tested)}${V.tested === R11 && r11Clean(V.r11) ? ` as ${h(r11Words(V.r11))}` : ""} · for ${h(tenureWords())}`
+    : "Choose a district, or shape an envelope of your own";
+
+  // 3 What changes
   const toaFirst = !tests && t && t.toa;        // lots in a tier, nothing tested yet: the minimum beside the zoning in force
-  const prompt = `<p class="pl-prompt">Choose a district above, or set a height and a footprint of your own below. The engine reads ${n === 1 ? "this lot" : `these ${n} lots`} under its schedule and under the zoning in force, and prints the difference here.</p>`;
-  const table = !tests ? (toaFirst ? `${resultsTable(R, { busy: V.busy })}${toaNote(R)}${prompt}` : `${prompt}${R ? toaNote(R) : ""}`)
+  const body3 = !tests ? (toaFirst ? `${resultsTable(R, { busy: V.busy })}${toaNote(R)}` : `<p class="pl-prompt">Choose a district in step 2, or shape an envelope of your own. The engine reads ${n === 1 ? "this lot" : `these ${n} lots`} under it and under the zoning in force, and the change is put here.</p>${R ? toaNote(R) : ""}`)
     : !sc ? `<p class="pl-prompt">${V.busy ? "Reading the lots under both schedules…" : "The test was not read."}</p>`
-    : `${resultsTable(R, { busy: V.busy })}
+    : `${headlineHtml(R)}
+      ${resultsTable(R, { busy: V.busy })}
       ${sc.lots_not_assessed || z.lots_not_assessed ? `<p class="pl-warn">${z.lots_not_assessed ? `${z.lots_not_assessed} of the lots ${z.lots_not_assessed === 1 ? "is" : "are"} not assessed as zoned: the rules hold no schedule for ${z.lots_not_assessed === 1 ? "its" : "their"} district, so ${z.lots_not_assessed === 1 ? "it is" : "they are"} left out of that column, never counted as zero.` : ""}</p>` : ""}
+      ${overHtml(R)}${assemblyHtml(R)}
       ${toaNote(R)}
-      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own height and footprint, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>${overHtml(R)}${assemblyHtml(R)}
+      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own figures, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>
       <form class="pl-keep" id="pl-keep-form">
         <label class="field"><span class="label">Keep it as</span><input type="text" id="pl-keep-name" maxlength="80" value="${h(V.keepName)}" placeholder="${h(defaultName({ tested: V.tested, own, lots: [...V.chosen.values()] }))}" autocomplete="off"></label>
         <button type="submit" class="btn btn-primary btn-small"${V.busy ? " disabled" : ""}>Keep this scenario</button>
       </form>`;
+  const ch = t && (sc ? t.change : t.toa && t.toa.change);
+  const sum3 = V.busy && n ? "Reading…" : ch ? `${signed(ch.homes)} homes · ${signed(ch.people)} people${sc ? "" : " at the TOA minimum"}` : "Read once a test is chosen";
+
+  const steps = [
+    // the lots fold away by themselves once something is tested, so the change stands in view; a press brings them back
+    stepHtml(1, { done: n > 0, now: !n, enabled: true, sum: sum1, body: body1, dflt: !(n && tests) }),
+    stepHtml(2, { done: tests, now: n > 0 && !tests, enabled: n > 0, sum: sum2, body: body2, dflt: true }),
+    stepHtml(3, { done: false, now: n > 0 && tests, enabled: n > 0, sum: sum3, body: body3, dflt: true }),
+  ].join("");
   // print the view, or copy a link to what is chosen and tested (5 Dec 2026, the wish list's piece 4)
-  const share = R && R.totals ? `<p class="pl-share">
-        <button type="button" class="btn btn-small" id="pl-print-btn"${V.busy ? " disabled" : ""}>Print this view</button>
+  const foot = n && t ? `<footer class="arch-foot pl-foot">
         <button type="button" class="btn btn-small btn-quiet" id="pl-link-btn"${V.busy ? " disabled" : ""}>Copy a link</button>
-      </p>${linkField()}` : "";
+        <button type="button" class="btn btn-small" id="pl-print-btn"${V.busy ? " disabled" : ""}>Print this view</button>
+      </footer>` : "";
   // the sheet slides in once, when it opens; a redraw of what it holds does not play the entrance again
   const fresh = !V.sheetShown;
   V.sheetShown = true;
-  return `<aside class="pl-sheet${fresh ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
-      <header class="pl-sheet-head"><h2 id="pl-sheet-h">Test a rezoning</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Close</button></header>
+  return `<aside class="pl-sheet arch-sheet${fresh ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
+      <header class="pl-sheet-head"><h2 id="pl-sheet-h">Test a rezoning</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Hide</button></header>
       <div class="pl-sheet-body">
-        <div class="pl-fields">
-          <label class="field"><span class="label">To the district</span><select id="pl-tested"><option value="">Choose a district</option>${districts.map(d => `<option value="${h(d)}"${d === V.tested ? " selected" : ""}>${h(d)}</option>`).join("")}</select></label>
-          <label class="field"><span class="label">Read for</span><select id="pl-tenure">${TENURES.map(([v, w]) => `<option value="${v}"${v === V.tenure ? " selected" : ""}>${h(w.charAt(0).toUpperCase() + w.slice(1))}</option>`).join("")}</select></label>
-        </div>
-        ${r11Html(R)}
-        <details class="pl-own" id="pl-own"${V.ownOpen || own ? " open" : ""}>
-          <summary>Shape the envelope yourself</summary>
-          <div class="pl-fields">
-            <label class="field"><span class="label">Height, m</span><input type="number" id="pl-own-h" min="3" max="200" step="0.5" inputmode="decimal" value="${h(V.own && V.own.height_m ? V.own.height_m : "")}" placeholder="the schedule's"></label>
-            <label class="field"><span class="label">Footprint, % of the lot</span><input type="number" id="pl-own-c" min="5" max="100" step="5" inputmode="numeric" value="${h(V.own && V.own.cover_pct ? V.own.cover_pct : "")}" placeholder="the schedule's"></label>
-          </div>
-          <p class="pl-fine">Both are needed. They stand in for the schedule's on the lots chosen, so you can see a taller or a broader building beside its neighbours; floors are counted every 3.3 m.${own ? ` <button type="button" class="linkish" id="pl-own-clear">Back to the schedule's</button>` : ""}</p>
-        </details>
-        ${table}
-        ${share}
-        <h3 class="pl-sub">${n === 1 ? "The lot" : `The ${n} lots`}</h3>
-        <ul class="pl-lots">${lots}</ul>
-        ${keptHtml(list, V.openId)}
-        <details class="pl-notes"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary>
+        <ol class="arch-steps pl-steps">${steps}</ol>
+        ${linkField() ? `<div class="pl-after">${linkField()}</div>` : ""}
+        ${list.length ? `<div class="pl-after">${keptHtml(list, V.openId)}</div>` : ""}
+        ${n ? `<details class="pl-notes pl-after"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary>
           ${schedulesHtml(R)}
           ${lotsCompareHtml(R)}
           <h4 class="pl-cmp-h">What they rest on</h4>
-          <ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>
+          <ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>` : ""}
       </div>
+      ${foot}
     </aside>`;
+}
+
+/* The change in homes, read first (the sheet's hierarchy): the figure large, the people, floor and density under it. */
+function headlineHtml(R) {
+  const t = R.totals, c = t.change, sc = t.scenario;
+  if (!c || !sc) return "";
+  const what = ownGiven() ? "Your envelope" : h(V.tested);
+  return `<div class="pl-headline" aria-label="The change from the zoning in force">
+      <p class="pl-head-fig"><b>${signed(c.homes)}</b> homes</p>
+      <p class="pl-head-sub">${what} against the zoning in force, on ${t.lots} lot${t.lots === 1 ? "" : "s"}: ${fmtNum(sc.homes)} homes where ${fmtNum(t.as_zoned.homes)} are allowed today</p>
+      <dl class="pl-head-row">
+        <div><dt>People</dt><dd>${signed(c.people)}</dd></div>
+        <div><dt>Floor, m²</dt><dd>${signed(c.floor_m2)}</dd></div>
+        <div><dt>FSR</dt><dd>${signed(c.fsr, 2)}</dd></div>
+      </dl>
+    </div>`;
+}
+
+/* The planner's own envelope: by a total height, or by storeys at a floor-to-floor height, on a footprint (8 Dec 2026).
+   What the other gives is said under the fields: the storeys a height holds, or the height the storeys make. */
+function ownHtml(own) {
+  const o = V.own || {}, by = o.by === "storeys" ? "storeys" : "height";
+  const f2f = o.f2f > 0 ? o.f2f : F2F_DEFAULT;
+  const num = (id, label, v, attrs, ph) => `<label class="field"><span class="label">${label}</span><input type="number" id="${id}" ${attrs} inputmode="decimal" value="${h(v || "")}" placeholder="${h(ph)}"></label>`;
+  const tall = by === "height"
+    ? num("pl-own-h", "Total height, m", o.height_m, `min="3" max="200" step="0.5"`, "e.g. 18")
+    : num("pl-own-n", "Storeys", o.storeys, `min="1" max="60" step="1"`, "e.g. 6");
+  const gives = by === "height" ? (o.height_m > 0 ? `${Math.max(1, Math.floor(o.height_m / f2f + 1e-9))} storeys at ${fmtNum(f2f)} m a floor` : "")
+    : (o.storeys > 0 ? `${fmtNum(Math.round(o.storeys * f2f * 10) / 10)} m tall at ${fmtNum(f2f)} m a floor` : "");
+  return `<details class="pl-own" id="pl-own"${V.ownOpen || own ? " open" : ""}>
+      <summary>Or shape the envelope yourself</summary>
+      <div class="seg pl-own-by" role="group" aria-label="Set the envelope's height by"><button type="button" class="segbtn" data-own-by="height" aria-pressed="${by === "height"}">Total height</button><button type="button" class="segbtn" data-own-by="storeys" aria-pressed="${by === "storeys"}">Storeys</button></div>
+      <div class="pl-fields pl-fields-3">
+        ${tall}
+        ${num("pl-own-f", "Floor to floor, m", o.f2f, `min="2.4" max="8" step="0.1"`, String(F2F_DEFAULT))}
+        ${num("pl-own-c", "Footprint, %", o.cover_pct, `min="5" max="100" step="5"`, "e.g. 50")}
+      </div>
+      <p class="pl-fine">${gives ? `${h(gives)}. ` : ""}${by === "height" ? "A height and a footprint are needed" : "Storeys and a footprint are needed"}; floor to floor is ${fmtNum(F2F_DEFAULT)} m unless typed. They stand in for the schedule's on the lots chosen; the footprint is drawn inside the setbacks where it fits.${own ? ` <button type="button" class="linkish" id="pl-own-clear">Back to the schedule's</button>` : ""}</p>
+    </details>`;
+}
+
+/* The setbacks drawn on the chosen lots, said once: the yards of the district tested (or of the zoning in force where
+   nothing is tested), each figure with where it comes from (area._yards_on). Lots that differ are counted. */
+function yardsHtml(R) {
+  const on = ((R && R.lots) || []).filter(l => V.chosen.has(l.id));
+  const ys = [...on.map(l => l.yards || l.yards_as_zoned), ...((R && R.assemblies) || []).map(a => a.yards)].filter(Boolean);
+  if (!ys.length) return "";
+  const key = y => `${y.front_m}|${y.side_m}|${y.rear_m}|${y.district || ""}`;
+  const groups = new Map();
+  for (const y of ys) groups.set(key(y), [...(groups.get(key(y)) || []), y]);
+  const one = y => `front ${fmtNum(y.front_m)} m, side ${fmtNum(y.side_m)} m, rear ${fmtNum(y.rear_m)} m${y.district ? ` (${h(y.district)})` : ""}`;
+  const lines = [...groups.values()].map(g => `${one(g[0])}${groups.size > 1 ? ` on ${g.length}` : ""}`).join("; ");
+  const ph = [...new Set(ys.flatMap(y => ((y.placeholder || []).length ? y.placeholder : y.from === "placeholder" ? ["front", "rear", "side"] : [])))];
+  const phWords = ph.length === 3 ? "All three yards are the tool's placeholders: the schedule, as the rules hold it, sets none."
+    : ph.length ? `The ${ph.join(" and ")} yard${ph.length === 1 ? " is" : "s are"} the tool's placeholder${ph.length === 1 ? "" : "s"}: the schedule, as the rules hold it, sets none.` : "";
+  return `<p class="pl-fine pl-yards-line"><i class="pl-yards-key" aria-hidden="true"></i>Setbacks drawn on the lot${ys.length === 1 ? "" : "s"}: ${lines}.${phWords ? ` ${phWords}` : ""}</p>`;
 }
 
 /* R1-1's forms, as the architect's tool offers them (8 Dec 2026): the form, a courtyard's width and its rear building's
@@ -940,29 +1156,41 @@ function assemblyHtml(R) {
 /* Where the planner's own envelope goes past the schedule it is read against, said in a line: how many lots, and by
    how much at the most. Never a status: it is their figure against a limit, not a finding. */
 function overHtml(R) {
-  const lots = ((R && R.lots) || []).filter(l => l.own && l.own.over && (l.own.over.height_m || l.own.over.fsr));
+  // the lots read alone, and each assembly once (its members' own readings give way to it)
+  const reads = [...((R && R.lots) || []).filter(l => !l.assembly), ...((R && R.assemblies) || [])].map(x => x.own).filter(o => o && o.over);
+  const lots = reads.filter(o => o.over.height_m || o.over.fsr || o.over.footprint);
   if (!lots.length) return "";
-  const hh = lots.filter(l => l.own.over.height_m), ff = lots.filter(l => l.own.over.fsr);
+  const hh = lots.filter(o => o.over.height_m), ff = lots.filter(o => o.over.fsr), pp = lots.filter(o => o.over.footprint);
+  const on = k => `${k} ${k === 1 ? "property" : "properties"}`;
   const bits = [];
-  if (hh.length) bits.push(`taller than ${V.tested ? h(V.tested) : "the zoning in force"} allows on ${hh.length} lot${hh.length === 1 ? "" : "s"} (${h(hh[0].own.over.height_m.own)} m against ${h(hh[0].own.over.height_m.schedule)} m)`);
-  if (ff.length) bits.push(`more floor than it allows on ${ff.length} (a floor space ratio of ${h(ff[0].own.over.fsr.own)} against ${h(ff[0].own.over.fsr.schedule)})`);
+  if (hh.length) bits.push(`taller than ${V.tested ? h(V.tested) : "the zoning in force"} allows on ${on(hh.length)} (${h(hh[0].over.height_m.own)} m against ${h(hh[0].over.height_m.schedule)} m)`);
+  if (ff.length) bits.push(`more floor than it allows on ${on(ff.length)} (a floor space ratio of ${h(ff[0].over.fsr.own)} against ${h(ff[0].over.fsr.schedule)})`);
+  if (pp.length) bits.push(`a footprint larger than the setbacks leave on ${on(pp.length)} (${h(fmtNum(Math.round(pp[0].over.footprint.own_m2)))} m² against ${h(fmtNum(Math.round(pp[0].over.footprint.yards_m2)))} m², so it is drawn over the yards)`);
   return `<p class="pl-warn">Your envelope is ${bits.join(", and ")}. It shows what that would look like; it is not something the schedule permits.</p>`;
 }
 
+/* The bar over the drawing, as the architect's (architect.js chromeHtml): the drawing's switch, and the steps brought
+   back when hidden; the address is found in step 1 of the sheet. The caption names what is drawn in the order it
+   matters (the UX review of 8 Dec 2026): what is tested first, the context last; the axonometric's compass leads it. */
 function chromeHtml() {
-  const n = V.chosen.size;
-  return `<div class="pl-bar">
-      <form class="pl-find" id="pl-find-form" role="search" aria-label="Find a lot by its address">
-        <label class="sr-only" for="pl-find">An address</label>
-        <input type="search" id="pl-find" value="${h(V.find)}" placeholder="Find an address, e.g. 609 Heatley Ave" autocomplete="off" aria-describedby="pl-find-help">
-        <button type="submit" class="btn btn-primary btn-small"${V.busy ? " disabled" : ""}>Find</button>
-      </form>
-      <div class="seg pl-mode" role="group" aria-label="The drawing"><button type="button" class="segbtn" data-mode="plan" aria-pressed="${V.mode === "plan"}">Plan</button><button type="button" class="segbtn" data-mode="axo" aria-pressed="${V.mode === "axo"}">Axonometric</button></div>
-      ${n && !V.sheetOpen ? `<button type="button" class="btn btn-small" id="pl-sheet-open">${n} lot${n === 1 ? "" : "s"} chosen: test a rezoning</button>` : ""}
-      ${!n && !V.sheetOpen && kept().length ? `<button type="button" class="btn btn-small" id="pl-sheet-open">Kept scenarios (${kept().length})</button>` : ""}
-      <p class="pl-find-help${V.findError ? " warn-text" : ""}" id="pl-find-help" role="${V.findError ? "alert" : "note"}">${V.findError ? h(V.findError) : "Each address found adds its lot. Or press lots on the drawing."}</p>
+  const n = V.chosen.size, axo = V.mode === "axo";
+  const key = (cls, words) => `<span class="pl-key"><i class="${cls}"></i>${words}</span>`;
+  const keys = [
+    axo && n ? key("k-tested", "envelope tested") : "",
+    axo && n ? key("k-env", "envelope as zoned") : "",
+    key("k-chosen", "chosen"),
+    n ? key("k-limit", "setback line") : "",
+    key("k-building", "stands today (2009 footprints)"),
+    key("k-tree", "street trees"),
+    key("k-contour", "1 m contours"),
+    !axo && V.stations ? key("k-toa", "transit-oriented tiers, 200, 400 and 800 m from a SkyTrain station") : "",
+  ].join("");
+  const compass = axo && V.read && (V.read.lots || []).length ? `<span class="pl-axo-from">${compassHtml(axoFrom(V.axoAngle || 0))}</span>` : "";
+  return `<div class="pl-bar arch-bar">
+      ${!V.sheetOpen ? `<button type="button" class="btn btn-small" id="pl-sheet-open">${n ? `Show the steps · ${n} lot${n === 1 ? "" : "s"}` : "Show the steps"}</button>` : ""}
+      <div class="seg pl-mode" role="group" aria-label="The drawing"><button type="button" class="segbtn" data-mode="plan" aria-pressed="${V.mode === "plan"}">Plan</button><button type="button" class="segbtn" data-mode="axo" aria-pressed="${axo}">Axonometric</button></div>
     </div>
-    <p class="pl-caption" role="status">${V.busy ? "Reading…" : h(V.hint)}<span class="pl-keys"><span class="pl-key"><i class="k-building"></i>stands today (2009 footprints)</span><span class="pl-key"><i class="k-chosen"></i>chosen</span><span class="pl-key"><i class="k-contour"></i>1 m contours</span><span class="pl-key"><i class="k-tree"></i>street trees</span>${V.mode === "plan" && V.stations ? `<span class="pl-key"><i class="k-toa"></i>transit-oriented tiers, 200, 400 and 800 m from a SkyTrain station</span>` : ""}${V.mode === "axo" ? `<span class="pl-key"><i class="k-env"></i>envelope as zoned</span><span class="pl-key"><i class="k-tested"></i>envelope tested</span>` : ""}</span></p>`;
+    <p class="pl-caption" role="status">${compass}<span class="pl-hint">${V.busy ? "Reading…" : h(V.hint)}</span><span class="pl-keys">${keys}</span></p>`;
 }
 
 /* The bar, the caption and the sheet are drawn again; the map itself is kept. */
@@ -982,9 +1210,9 @@ function chrome() {
 function paint() {
   const root = $("#planner");
   if (!root) return;
-  chrome();
-  if (V.mode === "axo") { const box = $("#pl-axo-box", root); box.innerHTML = axoSvg(); wireAxo(box); }
-  else { paintMap(); if (V.map) setTimeout(() => V.map.invalidateSize(), 0); }
+  // the sheet first (the view is framed on the paper it leaves), then the drawing, then the caption with its compass
+  if (V.mode === "axo") { chrome(); const box = $("#pl-axo-box", root); box.innerHTML = axoSvg(); chrome(); wireAxo(box); }
+  else { chrome(); paintMap(); if (V.map) setTimeout(() => V.map.invalidateSize(), 0); }
 }
 
 function wire(root) {
@@ -992,8 +1220,15 @@ function wire(root) {
   if (find) find.addEventListener("input", () => { V.find = find.value; });
   if (form) form.addEventListener("submit", e => { e.preventDefault(); findAddress(); });
   $$(".pl-mode .segbtn", root).forEach(b => b.addEventListener("click", () => { V.mode = b.dataset.mode; paint(); }));
-  const open = $("#pl-sheet-open", root); if (open) open.addEventListener("click", () => { V.sheetOpen = true; paint(); const s = $("#pl-tested"); if (s) s.focus(); });
-  const close = $("#pl-sheet-close", root); if (close) close.addEventListener("click", () => { V.sheetOpen = false; paint(); });
+  const open = $("#pl-sheet-open", root); if (open) open.addEventListener("click", () => { V.sheetOpen = true; paint(); const s = $("#pl-sheet-close"); if (s) s.focus(); });
+  const close = $("#pl-sheet-close", root); if (close) close.addEventListener("click", () => { V.sheetOpen = false; paint(); const s = $("#pl-sheet-open"); if (s) s.focus(); });
+  // a step's head opens or folds it; the others stay as they are
+  $$(".pl-step-h", root).forEach(b => b.addEventListener("click", () => {
+    const n = Number(b.dataset.step);
+    V.steps = { ...(V.steps || {}), [n]: b.getAttribute("aria-expanded") !== "true" };
+    chrome();
+    const again = document.getElementById(`pl-step-${n}`); if (again) again.focus({ preventScroll: true });
+  }));
   const tested = $("#pl-tested", root);
   if (tested) tested.addEventListener("change", () => { V.tested = tested.value; retest(R => (V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes and ${signed(R.totals.change.people)} people of capacity. Tested, not in force.` : "No district is tested.")); });
   const ten = $("#pl-tenure", root); if (ten) ten.addEventListener("change", () => { V.tenure = ten.value; retest(() => "Read again for that tenure: many schedules allow more for rental or social housing."); });
@@ -1014,14 +1249,31 @@ function wire(root) {
     if (v === "") delete V.r11[k]; else V.r11[k] = /^\d+(\.\d+)?$/.test(v) ? Number(v) : v;
     retest(r11Say);
   }));
-  $$(".pl-drop", root).forEach(b => b.addEventListener("click", () => { V.chosen.delete(b.dataset.drop); if (!V.chosen.size) V.sheetOpen = false; retest(); }));
+  $$(".pl-drop", root).forEach(b => b.addEventListener("click", () => { V.chosen.delete(b.dataset.drop); retest(); }));
   const ownBox = $("#pl-own", root); if (ownBox) ownBox.addEventListener("toggle", () => { V.ownOpen = ownBox.open; });
+  // the own envelope: whole, it is read; emptied, the schedule's is read again; half typed, nothing is asked yet
+  const ownSay = R => (ownGiven() && R.totals.change ? `Your envelope, ${ownWords(ownGiven())}: ${signed(R.totals.change.homes)} homes of capacity on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}. Your own figures, not a schedule's.` : "Back to the schedule's envelope.");
+  const ownAsked = () => JSON.stringify(ownGiven());
   const setOwn = () => {
-    const hgt = Number(($("#pl-own-h", root) || {}).value), cov = Number(($("#pl-own-c", root) || {}).value);
-    V.own = { height_m: hgt > 0 ? hgt : null, cover_pct: cov > 0 ? cov : null };
-    if (ownGiven() || (!V.own.height_m && !V.own.cover_pct)) retest(R => (ownGiven() && R.totals.change ? `Your envelope, ${V.own.height_m} m on ${V.own.cover_pct}% of each lot: ${signed(R.totals.change.homes)} homes of capacity on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}. Your own figures, not a schedule's.` : "Back to the schedule's envelope."));
+    const val = id => { const v = Number(($(id, root) || {}).value); return v > 0 ? v : null; };
+    const was = ownAsked();
+    const by = (V.own && V.own.by) || "height";
+    V.own = { ...(V.own || {}), by, f2f: val("#pl-own-f"), cover_pct: val("#pl-own-c") };
+    if (by === "height") V.own.height_m = val("#pl-own-h"); else V.own.storeys = val("#pl-own-n") && Math.round(val("#pl-own-n"));
+    if (ownAsked() !== was) retest(ownSay); else chrome();
   };
-  for (const id of ["#pl-own-h", "#pl-own-c"]) { const el = $(id, root); if (el) el.addEventListener("change", setOwn); }
+  for (const id of ["#pl-own-h", "#pl-own-n", "#pl-own-f", "#pl-own-c"]) { const el = $(id, root); if (el) el.addEventListener("change", setOwn); }
+  $$("[data-own-by]", root).forEach(b => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    const was = ownAsked();
+    V.own = { ...(V.own || {}), by: b.dataset.ownBy };
+    // the figure the planner had is carried over: a height becomes the storeys it holds, storeys the height they make
+    const f2f = V.own.f2f > 0 ? V.own.f2f : F2F_DEFAULT;
+    if (V.own.by === "storeys" && V.own.height_m && !V.own.storeys) V.own.storeys = Math.max(1, Math.floor(V.own.height_m / f2f + 1e-9));
+    if (V.own.by === "height" && V.own.storeys && !V.own.height_m) V.own.height_m = Math.round(V.own.storeys * f2f * 10) / 10;
+    if (ownAsked() !== was) retest(ownSay); else chrome();
+    const f = document.getElementById(V.own.by === "height" ? "pl-own-h" : "pl-own-n"); if (f) f.focus();
+  }));
   const ownClear = $("#pl-own-clear", root); if (ownClear) ownClear.addEventListener("click", () => { V.own = null; retest(() => "Back to the schedule's envelope."); });
   const notes = $(".pl-notes", root); if (notes) notes.addEventListener("toggle", () => { V.notesOpen = notes.open; });
   // the kept scenarios: keep what is tested, put one back on the drawing, let one go, write the comparison out
@@ -1032,7 +1284,6 @@ function wire(root) {
   $$(".pl-kept-drop", root).forEach(b => b.addEventListener("click", () => {
     const left = drop(b.dataset.unkeep);
     if (V.openId === b.dataset.unkeep) V.openId = "";
-    if (!left.length && !V.chosen.size) V.sheetOpen = false;
     setStatus("That scenario is no longer kept.", "info");
     paint();
   }));
@@ -1077,7 +1328,7 @@ function printHtml() {
     const inner = axoInner();
     V.axoView = kept;
     const view = frame.map(v => v.toFixed(1)).join(" ");
-    const sized = `<style>#pl-print .ax-street-n{font-size:${(9 * ts).toFixed(2)}px;stroke-width:${(2.5 * ts).toFixed(2)}px}#pl-print .ax-contour-n{font-size:${(8 * ts).toFixed(2)}px}#pl-print .ax-street{stroke-width:${(5 * s).toFixed(2)}px}#pl-print .ax-street.lane{stroke-width:${(2.5 * s).toFixed(2)}px}</style>`;
+    const sized = `<style>#pl-print .ax-street-n{font-size:${(9 * ts).toFixed(2)}px;stroke-width:${(2.5 * ts).toFixed(2)}px}#pl-print .ax-contour-n{font-size:${(8 * ts).toFixed(2)}px}#pl-print .ax-yard-n{font-size:${(8 * ts).toFixed(2)}px;stroke-width:${(2.5 * ts).toFixed(2)}px}#pl-print .ax-street{stroke-width:${(5 * s).toFixed(2)}px}#pl-print .ax-street.lane{stroke-width:${(2.5 * s).toFixed(2)}px}</style>`;
     const key = (cls, words) => `<span class="pp-key"><span class="pp-k ${cls}"></span>${words}</span>`;
     fig = `<figure class="pp-fig">${sized}<svg viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The lots from the ${h(axoFrom(V.axoAngle || 0))} and above">${inner}</svg>
       <figcaption>Seen from the ${h(axoFrom(V.axoAngle || 0))} and above, on the City's 1 m contours. ${key("pp-k-b", "standing today (2009 footprints)")} ${key("pp-k-z", "envelope as zoned")}${n && (V.tested || own) ? ` ${key("pp-k-t", "envelope tested")}` : ""}. Schematic: each lot's outline shrunk to its plate, at the height allowed.</figcaption></figure>`;

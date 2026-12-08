@@ -2846,3 +2846,86 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .pl-r11 .pl-sub { margin: 0 0 8px; }
 .pl-r11 .pl-fields { margin-top: 10px; }
 .pl-r11 .pl-fields > :nth-child(3) { grid-column: 1 / -1; }
+
+/* The planner's sheet as the architect's steps (8 Dec 2026, Kai: "make the UI consistent with the tool… greater
+   hierarchy on the sidebar"): the .arch-step classes, steps that open and fold one by one, the step to do in the
+   signal blue, a done one checked in ink. Inside a step: its fields, then what it found; the change in homes leads step 3. */
+.planner .pl-bar.arch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.planner .pl-steps .arch-step h3 { margin: 0; font: inherit; }
+.planner .pl-steps .arch-step-h[aria-expanded="true"] { cursor: pointer; }
+.planner .pl-steps .arch-step-h:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.planner .pl-steps .arch-step.expanded .arch-s { display: none; }
+.planner .pl-steps .arch-step.done::before { background: var(--ink); }
+.planner .pl-steps .arch-step.now .arch-n { background: var(--step-on, #2a6fb8); border-color: var(--step-on, #2a6fb8); color: var(--step-on-ink, #fff); }
+.planner .pl-steps .arch-step-body { padding-bottom: 16px; }
+.planner .pl-steps .arch-step-body > :is(.pl-r11, .pl-own, .pl-results, .pl-keep, .pl-prompt) { margin-top: 0; }
+.planner .pl-steps .pl-lots { border-top: 1px solid var(--line); }
+.planner .pl-after { margin: 6px 14px 0; }
+.planner .pl-after > :first-child { margin-top: 0; }
+.planner .pl-foot { flex-wrap: wrap; }
+.planner .pl-r11, .planner .pl-own { padding: 10px 12px 12px; background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.pl-own summary { font-size: 13px; color: var(--ink); }
+.pl-own[open] > * + * { margin-top: 10px; }
+.pl-own[open] summary { margin-bottom: 0; }
+.pl-own .pl-fine { margin-top: 10px; }
+.pl-own-by { display: inline-flex; }
+.pl-fields-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-fields-3 .field { justify-content: flex-end; }
+.pl-yards-line { margin: 0; }
+.pl-yards-key { display: inline-block; width: 16px; height: 0; margin: 0 6px 0 0; vertical-align: middle; border-top: 2px dashed var(--c-env); }
+
+/* the change in homes, large; people, floor and density under it */
+.pl-headline { padding: 12px 14px 12px; background: color-mix(in srgb, var(--c-envelope) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c-envelope-line) 28%, var(--line)); border-radius: 6px; }
+.pl-head-fig { margin: 0; font: 300 30px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+.pl-head-fig b { font-weight: 600; }
+.pl-head-sub { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.pl-head-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--c-envelope-line) 20%, var(--line)); }
+.pl-head-row div { min-width: 0; }
+.pl-head-row dt { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-head-row dd { margin: 2px 0 0; font: 600 15px/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+
+/* The axonometric with a hierarchy (the UX review of 8 Dec 2026): the tested envelope a solid in the signal blue,
+   shaded by the way each wall faces; the as-zoned envelope a dashed cage over it; the chosen lot a blue line with its
+   setback the architect's red dash; the context in half tone, fading with distance; trees and contours quieter. */
+.ax-lot { vector-effect: non-scaling-stroke; }
+.ax-lot.chosen { fill: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); stroke: none; }
+.ax-lot-line { fill: none; stroke: var(--c-envelope-line); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-setback { fill: none; stroke: var(--c-env); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-yard-n { font: 600 5px/1 var(--sans); fill: var(--c-env); paint-order: stroke; stroke: var(--c-paper); stroke-width: 1.4; stroke-linejoin: round; }
+.pl-axo[data-zoom="far"] .ax-yard-n { display: none; }
+/* text on the drawing keeps one size on screen at any zoom: --s is the view's width over the sheet's (planner.js relabel) */
+.pl-axo .ax-street-n { font-size: calc(10px * var(--s, 1)); stroke-width: calc(3px * var(--s, 1)); }
+.pl-axo .ax-contour-n { font-size: calc(9px * var(--s, 1)); stroke-width: calc(2px * var(--s, 1)); }
+.pl-axo .ax-yard-n { font-size: calc(10.5px * var(--s, 1)); stroke-width: calc(3px * var(--s, 1)); }
+.ax-env.tested.side, .ax-env.tested.top { stroke: var(--c-envelope-line); stroke-width: 1.1; stroke-linejoin: round; stroke-dasharray: none; }
+.ax-env.tested.side.l { fill: var(--c-envelope); fill-opacity: .62; }
+.ax-env.tested.side.r { fill: var(--c-envelope-line); fill-opacity: .72; }
+.ax-env.tested.top { fill: color-mix(in srgb, var(--c-envelope) 35%, var(--c-paper)); fill-opacity: .92; }
+.ax-env.zoned { pointer-events: none; }
+.ax-env.zoned .cage-top, .ax-env.zoned line { fill: none; stroke: var(--c-drawink); stroke-width: 1; stroke-dasharray: 5 3; stroke-opacity: .85; vector-effect: non-scaling-stroke; }
+.ax-building.side, .ax-building.top { stroke: var(--c-drawmuted); stroke-opacity: .28; stroke-width: .5; }
+.ax-building.top { fill: var(--c-paper); }
+.ax-building.side.l { fill: var(--c-half-building); }
+.ax-building.side.r { fill: var(--c-half-line); }
+.ax-building.ghost.side, .ax-building.ghost.top { fill: none; stroke-dasharray: 2 2; stroke-opacity: .5; }
+.ax-tree circle { fill-opacity: .38; stroke-opacity: .55; stroke-width: .5; }
+.ax-tree line { stroke-opacity: .5; }
+.pl-axo[data-zoom="near"] .ax-tree circle { fill-opacity: .5; }
+.pl-axo[data-zoom="far"] :is(.ax-tree line, .ax-contour:not(.five), .ax-contour-n) { display: none; }
+.ax-contour { stroke-opacity: .28; }
+.ax-contour.five { stroke-opacity: .5; stroke-width: .8; }
+.ax-contour-n { fill: var(--c-bench-text); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2px; stroke-linejoin: round; }
+.ax-street-n { font-size: 9.5px; fill: var(--c-street-text); stroke-width: 3; stroke-linejoin: round; }
+.ax-env-n { stroke-linejoin: round; }
+.ax-env-lead { stroke-opacity: 1; stroke-width: 1; }
+.ax-env-dot { fill: var(--c-envelope-line); pointer-events: none; }
+/* what sits on the drawing: the zoom and turn tools a pill at the top right, the compass leading the caption */
+.pl-axo-tools { top: 12px; bottom: auto; right: 12px; flex-direction: row; border-radius: var(--r-pill, 999px); }
+.pl-axo-tools button { min-width: 32px; min-height: 32px; border-bottom: 0; border-right: 1px solid var(--c-half-line); }
+.pl-axo-tools button:last-child { border-right: 0; padding: 0 12px; }
+.pl-caption .pl-axo-from { position: static; display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--c-drawmuted); }
+.pl-caption .pl-axo-from svg { width: 28px; height: 28px; }
+.pl-caption .pl-hint { color: var(--c-drawmuted); }
+.pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 62%, transparent); border-color: var(--c-envelope-line); }
+.pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }
+.pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); }

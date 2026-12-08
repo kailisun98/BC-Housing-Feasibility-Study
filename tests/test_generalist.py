@@ -553,6 +553,32 @@ class AnAreaLotByLot(unittest.TestCase):
         # another district tested: no R1-1 configuration is read
         self.assertIsNone(self.area.read(data, self.on, tested="RM-4", selected=["L1"], rules=RULES, r11={"scheme": "courtyard"})["r11"])
 
+    def test_the_planners_own_envelope_by_storeys_and_the_yards_on_the_lot(self):
+        """8 Dec 2026: the planner's own envelope by storeys and a floor-to-floor height, or by its total height; the
+        yards drawn on each chosen lot, front toward the named street; a footprint too big for them said."""
+        streets = [{"name": "E 19th Ave", "use": "residential", "points": _lonlat([(-20, -6), (80, -6)])}]
+        data = dict(self.data, streets=streets)
+        floors = self.area.read(data, self.on, selected=["L1"], rules=RULES, own={"storeys": 4, "floor_to_floor_m": 3.0, "coverage": 0.3})
+        L1 = next(x for x in floors["lots"] if x["id"] == "L1")
+        self.assertEqual((L1["own"]["storeys"], L1["own"]["height_m"], L1["own"]["by"]), (4, 12.0, "storeys"))
+        tall = self.area.read(data, self.on, selected=["L1"], rules=RULES, own={"height_m": 12.0, "floor_to_floor_m": 3.0, "coverage": 0.3})
+        self.assertEqual(next(x for x in tall["lots"] if x["id"] == "L1")["own"]["storeys"], 4)
+        self.assertEqual(self.area._own_figures({"height_m": 10.0, "coverage": 0.5}, 3.3)[1], 3)
+        # the yards: a box inside the lot, its front yard off the street side (y = 0), with the map's outline beside it
+        Y = L1["yards"]
+        self.assertTrue(Y["front_m"] > 0 and Y["side_m"] > 0)
+        ys, xs = [p[1] for p in Y["ring"]], [p[0] for p in Y["ring"]]
+        self.assertAlmostEqual(min(ys), Y["front_m"], delta=0.3)
+        self.assertAlmostEqual(min(xs), 10.0 + Y["side_m"], delta=0.3)
+        self.assertEqual(len(Y["ring_lonlat"]), 4)
+        self.assertIn("yards_as_zoned", next(x for x in floors["lots"] if x["id"] == "L3"))
+        self.assertNotIn("yards", next(x for x in floors["lots"] if x["id"] == "L3"))       # not chosen
+        # the footprint stands inside the yards where it fits; past them it is said
+        env = L1["envelope_scenario"]["ring"]
+        self.assertGreaterEqual(min(p[1] for p in env), Y["front_m"] - 0.05)
+        big = self.area.read(data, self.on, selected=["L1"], rules=RULES, own={"height_m": 12.0, "coverage": 0.95})
+        self.assertIn("footprint", next(x for x in big["lots"] if x["id"] == "L1")["own"]["over"])
+
     def test_the_street_trees_are_carried_into_the_areas_metres(self):
         trees = [{"point": _lonlat([(5, -4)])[0], "height_m": 10.0, "diameter_cm": 30.0, "name": "Red Maple"}, {"point": _lonlat([(25, -4)])[0], "height_m": None, "diameter_cm": None, "name": None}]
         r = self.area.read(dict(self.data, trees=trees), self.on, rules=RULES)

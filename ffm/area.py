@@ -298,7 +298,10 @@ def _yield(site: dict, on: date, rules: list[Rule], cache: dict) -> dict[str, An
             lot = suggest.lot_reading(site, on, rules, fit_plans=False)     # the floor area's homes: no plan is laid out for an area
             y, p = lot["yield"], lot["plate"]
             cache[key] = {"assessed": bool(y.get("outright")), "from": y.get("from"), "storeys": y.get("storeys"), "height_m": y.get("height_m"),
-                          "gfa_m2": y.get("gfa_m2"), "fsr": y.get("fsr"), "homes": y.get("homes") or 0, "plate_m2": p.get("area_m2"), "rule_ids": y.get("rule_ids") or []}
+                          "gfa_m2": y.get("gfa_m2"), "fsr": y.get("fsr"), "homes": y.get("homes") or 0, "plate_m2": p.get("area_m2"), "rule_ids": y.get("rule_ids") or [],
+                          # the yards the plate was read inside, for drawing them on the lot (8 Dec 2026)
+                          "setbacks_m": dict(p["setbacks_m"]) if isinstance(p.get("setbacks_m"), dict) else None,
+                          "yards_from": p.get("yards_from"), "placeholder_yards": list(p.get("placeholder_yards") or [])}
         except (ValueError, KeyError, TypeError, ZeroDivisionError):
             cache[key] = None
     return cache[key]
@@ -313,15 +316,9 @@ def _own_envelope(site: dict, own: dict, limit: dict | None, on: date, rules: li
     reading under the tested schedule (or its own): where the planner's figures go past it, `over` says by how much,
     so a made-up envelope is never mistaken for one a schedule allows."""
     from . import suggest
-    try:
-        height, cover = float(own.get("height_m") or 0), float(own.get("coverage") or 0)
-    except (TypeError, ValueError):
+    f2f, storeys, height, cover = _own_figures(own, suggest.ASSUMPTIONS["floor_to_floor_m"][0])
+    if not storeys or cover <= 0:
         return None
-    if height <= 0 or cover <= 0:
-        return None
-    cover = min(cover, 1.0)
-    f2f = suggest.ASSUMPTIONS["floor_to_floor_m"][0]
-    storeys = max(1, int(height // f2f))
     plate = site["site_area_m2"] * cover
     gfa = round(plate * storeys)
     homes = _homes_for(gfa, site.get("zoning_district"), on, rules)
@@ -333,7 +330,31 @@ def _own_envelope(site: dict, own: dict, limit: dict | None, on: date, rules: li
         if limit.get("fsr") and fsr > limit["fsr"] + 0.005:
             over["fsr"] = {"own": fsr, "schedule": limit["fsr"]}
     return {"assessed": True, "own": True, "from": "the planner's own height and footprint", "storeys": storeys, "height_m": round(height, 1),
+            "floor_to_floor_m": round(f2f, 2), "by": "storeys" if own.get("storeys") else "height",
             "gfa_m2": gfa, "fsr": fsr, "homes": homes, "plate_m2": round(plate, 1), "coverage": round(cover, 3), "rule_ids": [], "over": over}
+
+
+def _own_figures(own: dict, f2f_default: float) -> tuple[float, int, float, float]:
+    """The planner's own envelope as (floor to floor, storeys, height, footprint share). Given by its storeys (and a
+    floor-to-floor height, else the tool's), the height is the storeys times the floor-to-floor; given by its total
+    height, the storeys are the whole floors that height holds. Storeys 0 where neither is given."""
+    def num(k: str) -> float:
+        try:
+            v = float(own.get(k) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) and v > 0 else 0.0
+    f2f = num("floor_to_floor_m")
+    f2f = min(max(f2f, 2.4), 8.0) if f2f else f2f_default
+    cover = min(num("coverage"), 1.0)
+    n = int(num("storeys"))
+    if n:
+        n = min(n, 60)
+        return f2f, n, round(n * f2f, 1), cover
+    height = num("height_m")
+    if not height:
+        return f2f, 0, 0.0, cover
+    return f2f, max(1, int(height // f2f + 1e-9)), height, cover
 
 
 def _shrunk(ring_m: list, share: float) -> list[list[float]]:
@@ -394,7 +415,11 @@ def _r11_yield(site: dict, opts: dict, cache: dict) -> dict[str, Any] | None:
     cache[key] = {"assessed": True, "from": f"R1-1, {O.get('name') or 'as configured'} (the architect's R1-1 forms)",
                   "storeys": max(int(b["storeys"]) for b in blocks), "height_m": max(float(b["height_m"]) for b in blocks),
                   "gfa_m2": gfa, "fsr": round(gfa / site["site_area_m2"], 2) if site["site_area_m2"] else None, "homes": int(O.get("units") or 0),
-                  "plate_m2": round(sum(float(b["footprint_m2"]) for b in blocks), 1), "rule_ids": [], "r11": info}
+                  "plate_m2": round(sum(float(b["footprint_m2"]) for b in blocks), 1), "rule_ids": [], "r11": info,
+                  # the form's own yards, as limits.r11_design reads them (a courtyard form's rear yard is the form's)
+                  "setbacks_m": {"front": float(ev["env"]["y"]), "side": float(ev["env"]["x"]),
+                                 "rear": float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"] if form.get("scheme") == "courtyard" else r11.RULES["rear_yard_m"]["value"])},
+                  "yards_from": "R1-1, as the architect's R1-1 forms read it", "placeholder_yards": []}
     return cache[key]
 
 
@@ -451,6 +476,38 @@ def _r11_on(ring_m: list, info: dict, streets: list[dict]) -> list[dict[str, Any
     return out
 
 
+def _yards_on(ring_m: list, streets: list[dict], y: dict | None, district: str | None, U) -> dict[str, Any] | None:
+    """The yards a reading's plate was set inside, drawn on the lot (8 Dec 2026, Kai: the planner "should also see the
+    setbacks on the site"): the front yard off the end nearer a named street, the rear yard off the other end, a side
+    yard off each side, as a box in the lot's frame (`_lot_frame`). `ring_lonlat` is the same box for the map (`U`
+    turns the area's metres back into degrees). None where the reading carries no yards or they leave no box."""
+    sb = (y or {}).get("setbacks_m")
+    if not isinstance(sb, dict):
+        return None
+    F = _lot_frame(ring_m, streets)
+    (u0, u1), D = F["a"], F["depth"]
+    f, r, s = (float(sb.get(k) or 0) for k in ("front", "rear", "side"))
+    if (u1 - u0) - 2 * s < 1.0 or D - f - r < 1.0:
+        return None
+    pt = lambda a, b: [round(a * F["u"][0] + b * F["v"][0], 2), round(a * F["u"][1] + b * F["v"][1], 2)]
+    b0, b1 = F["front"] + F["dir"] * f, F["front"] + F["dir"] * (D - r)
+    ring = [pt(u0 + s, b0), pt(u1 - s, b0), pt(u1 - s, b1), pt(u0 + s, b1)]
+    return {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(x, yy)] for x, yy in ring], "area_m2": round(((u1 - u0) - 2 * s) * (D - f - r), 1),
+            "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
+            "placeholder": list((y or {}).get("placeholder_yards") or []),
+            # where each yard is measured, for labels: the middle of each yard's strip
+            "marks": {"front": pt((u0 + u1) / 2, F["front"] + F["dir"] * f / 2), "rear": pt((u0 + u1) / 2, F["front"] + F["dir"] * (D - r / 2)),
+                      "side": pt(u0 + s / 2, F["front"] + F["dir"] * D / 2)}}
+
+
+def _footprint(ring_m: list, area_m2: float, plate_m2: float, yards: dict | None) -> tuple[list, bool]:
+    """Where a reading's building stands, drawn: the yards' box shrunk about its centre to the plate's area where the
+    plate fits inside the yards, else the lot's outline shrunk (the old schematic). The flag says whether it fits."""
+    if yards and yards["area_m2"] and plate_m2 <= yards["area_m2"] + 0.5:
+        return _shrunk(yards["ring"], plate_m2 / yards["area_m2"]), True
+    return _shrunk(ring_m, plate_m2 / area_m2), not yards
+
+
 def _totals(lots: list[dict], key: str) -> dict[str, Any]:
     """The area's totals under one reading (`as_zoned` or `scenario`): only the lots the rules could assess are summed,
     and the rest are counted beside them."""
@@ -494,7 +551,7 @@ def _adjoining_groups(lots: list[dict]) -> list[list[int]]:
 
 
 def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenure: str, on: date, rules: list[Rule], cache: dict,
-                r11o: dict | None = None, streets: list[dict] | None = None) -> list[dict[str, Any]]:
+                r11o: dict | None = None, streets: list[dict] | None = None, U=None) -> list[dict[str, Any]]:
     """The chosen lots that adjoin, each group read as one site for the new development (1 Dec 2026, Kai: "when two
     sites are combined, the combined lots should be considered as one property for the new development"). The group's
     outline is `assembly.merge_lonlat`'s, its frontage the shorter side of that outline's equivalent rectangle, and it
@@ -539,13 +596,20 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
              "shared_m": round(sum(s["length_m"] for s in res["shared"]), 1), "holes_m2": res["holes"], "overlap_m2": res["overlap_m2"],
              "ground_m": round(sum(x["ground_m"] for x in members) / len(members), 1),
              "as_zoned": zoned, "tested": test, "own": own_y, "scenario": scen}
+        ys = _yards_on(ring_m, streets or [], test or zoned, tested if test else site["zoning_district"], U) if (U and (test or zoned)) else None
+        if ys:
+            a["yards"] = ys
         if scen.get("assessed") and scen.get("plate_m2") and scen.get("height_m"):
-            a["envelope_scenario"] = {"ring": _shrunk(ring_m, scen["plate_m2"] / res["area_m2"]), "height_m": scen["height_m"]}
+            ring, fits = _footprint(ring_m, res["area_m2"], scen["plate_m2"], ys)
+            a["envelope_scenario"] = {"ring": ring, "height_m": scen["height_m"]}
             if (scen.get("r11") or {}).get("buildings_m"):
                 a["envelope_scenario"]["buildings"] = scen["r11"]["buildings_m"]
+            if own_y and ys and not fits:
+                own_y["over"] = dict(own_y.get("over") or {}, footprint={"own_m2": own_y["plate_m2"], "yards_m2": ys["area_m2"]})
         for x in members:
             x["assembly"] = aid
             x.pop("envelope_scenario", None)
+            x.pop("yards", None)          # the assembly's yards stand for its members'
         out.append(a)
     return out
 
@@ -564,6 +628,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         raise ValueError("No parcels were found around that point.")
     lat0, lon0 = float(c.get("lat")), float(c.get("lon"))
     P = project(lat0, lon0)
+    m_lon, m_lat = P(lon0 + 1.0, lat0)[0], P(lon0, lat0 + 1.0)[1]
+    U = lambda x, y: (lon0 + x / m_lon, lat0 + y / m_lat)      # the area's metres back into degrees (P is linear)
     zoning = data.get("zoning") or []
     footprints = []
     for b in data.get("buildings") or []:
@@ -671,16 +737,27 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
                "existing": {"buildings": len(mine), "footprint_m2": round(fp_m2, 1), "height_m": round(tall, 1) if tall else None, "floor_m2_rough": round(floor_today)},
                "buildings_m": [{"ring": [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in f["ring"])], "height_m": f["height_m"],
                                 "ring_lonlat": [[round(float(q[0]), 7), round(float(q[1]), 7)] for q in f["ring"]]} for f in mine]}
+        # the yards: those of the zoning in force on every lot, and on a chosen lot under test those of the tested
+        # schedule (or, under the planner's own envelope, of the schedule it is measured against)
+        yz = _yards_on(ring_m, streets, zoned, district, U) if zoned else None
+        ys = _yards_on(ring_m, streets, test, tested, U) if test else yz
+        if yz:
+            lot["yards_as_zoned"] = yz
+        if lot["selected"] and ys:
+            lot["yards"] = ys
         for key in ("as_zoned", "scenario"):
             y = lot[key]
             if y["assessed"] and y.get("plate_m2") and y.get("height_m"):
-                lot[f"envelope_{key}"] = {"ring": _shrunk(ring_m, y["plate_m2"] / m["area_m2"]), "height_m": y["height_m"]}
+                ring, fits = _footprint(ring_m, m["area_m2"], y["plate_m2"], yz if key == "as_zoned" else ys)
+                lot[f"envelope_{key}"] = {"ring": ring, "height_m": y["height_m"]}
                 if (y.get("r11") or {}).get("buildings_m"):
                     lot[f"envelope_{key}"]["buildings"] = y["r11"]["buildings_m"]
+                if key == "scenario" and y.get("own") and ys and not fits:
+                    y["over"] = dict(y.get("over") or {}, footprint={"own_m2": y["plate_m2"], "yards_m2": ys["area_m2"]})
         lots.append(lot)
     if not lots:
         raise ValueError("None of the parcels found there could be read.")
-    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets) if (assemble and (tested or own)) else []
+    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets, U) if (assemble and (tested or own)) else []
     # what the R1-1 configuration did, over the properties of the scenario (an assembly once, its members not at all)
     r11_read = None
     if r11o is not None:
@@ -731,7 +808,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
     return {
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"], "persons_per_home": PERSONS_PER_HOME,
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
-        "tested": tested or None, "own": ({"height_m": own.get("height_m"), "coverage": own.get("coverage")} if own else None), "tenure": tenure, "lots": lots,
+        "tested": tested or None, "own": ({k: own.get(k) for k in ("height_m", "storeys", "floor_to_floor_m", "coverage") if own.get(k)} if own else None), "tenure": tenure, "lots": lots,
         "assemblies": groups, "r11": r11_read,
         "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
@@ -760,9 +837,9 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
                "The transit-oriented column gives each lot, as it stands, the Province's minimum for its tier, a floor the City may not refuse: the tier's floor space ratio on the lot's area, in as few storeys as the plate its own schedule's yards leave will take, never more than the tier's storeys. A lot outside every tier, or whose zoning in force already allows more, keeps its reading as zoned. The City's Transit-Oriented Areas Rezoning Policy decides the building's form and the site it needs; it is not read here, and a minimum is not a rezoning anyone has supported."]
               if toa_read else
               ["The Province's transit-oriented area minimums, around SkyTrain stations and bus exchanges, are not read here: the City's station data did not come with this area. A lot inside one may be allowed more height and density than its district schedule shows; the City's map says which lots are in one."]),
-            "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
+            "The envelopes drawn are schematic: the plate's area inside the yards its schedule asks for (the front yard off the end of the lot nearer a named street, the rear off the other end, a side yard each side, on the lot's smallest box), at the height the schedule allows. Where a schedule sets no yard the tool's placeholder yards are drawn, and said. A lot with no yards read is drawn as its outline shrunk to the plate.",
             *(["R1-1 tested: each chosen lot is read as the architect's tool reads an R1-1 lot (ffm/r11.py, the Lotwise port), in the form, depths, homes, ground floor and stair access chosen here, the buildings laid out on the lot's frontage and depth with the front taken as the end nearer a named street. Where the form chosen does not fit a lot, the single building is read there instead; a lot too small for any multiplex form keeps the schedule's own reading. The lots as zoned are read by the schedule's derivation, as everywhere else in the area."] if r11o is not None else []),
-            "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
+            "Where a planner sets a height (or storeys and a floor-to-floor height) and a footprint of their own, the floors are that height over the floor-to-floor height (3.3 m unless given), or the storeys given; the floor area is the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows. The footprint is drawn inside the schedule's yards where it fits; where it does not, it is drawn over them and said.",
             "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",
             *(["Chosen lots that share a lot line are read as one site in the tested column: their outlines merged, the frontage the shorter side of the merged outline's equivalent rectangle, and one building on it. As zoned, each stays a parcel of its own. A consolidation is a proposal: the parcels are separate until the City approves one. Chosen lots that touch no other are read by themselves."] if groups else []),
             f"The trees are the City's public-trees inventory (street and park trees; trees on private lots are not in it), drawn at the height it records with a crown {TREE_CROWN_SHARE:g} of that height across, a placeholder; a tree with no recorded height is drawn at {TREE_HEIGHT_UNKNOWN_M:g} m.",

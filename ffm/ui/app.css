@@ -371,27 +371,42 @@ html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head
    Manager, Architect and Operator read one part at a time under a strip that sticks under the bars; it reads as a
    sheet index (a mono number, the part's name, the selected one underlined in ink as the title block is ruled), not as
    a segmented switch. The Reader has no strip: every panel shows, in the paper's order. */
-.memo-tabs { position: sticky; top: var(--bars-h); z-index: 4; display: flex; align-items: stretch; gap: 0 22px; margin: 0; padding: 0 2px;
+.memo-tabs { position: sticky; top: var(--bars-h); z-index: 4; display: flex; align-items: stretch; gap: 0 2px; margin: 0; padding: 0 2px;
   background: var(--page); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .memo-tabs::-webkit-scrollbar { display: none; }
 .memo-tabs[hidden] { display: none; }
-.memo-tab { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 -1px; padding: 0 1px;
-  background: none; border: 0; border-bottom: 2px solid transparent; font: 500 13px/1 var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap;
-  transition: color var(--t-fast), border-color var(--t-fast); }
+/* 8 Dec 2026 (Kai: "shade 01 summary when im in the summary"): the tab you are in is shaded with the selection tint and
+   set in 600 over its ink rule, so the strip says where you are at a glance; the others stay quiet, a faint wash on
+   hover. The label reserves its 600 width (`.mt-l`'s hidden twin), so choosing a tab never nudges its neighbours. */
+.memo-tab { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: 0 0 -1px; padding: 0 12px;
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; font: 500 13px/1 var(--sans); color: var(--muted);
+  cursor: pointer; white-space: nowrap; transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast); }
 .memo-tab .mt-n { font: 500 11px/1 var(--mono); color: var(--muted); }
-.memo-tab:hover { color: var(--ink); }
-.memo-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-.memo-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 3px; }
+.memo-tab .mt-l { display: inline-grid; }
+.memo-tab .mt-l::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; user-select: none; pointer-events: none; }
+.memo-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.memo-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.memo-tab[aria-selected="true"] .mt-n { color: var(--ink); }
+.memo-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 6px 6px 3px 3px; }
 @media (pointer: coarse) { .memo-tab { min-height: 44px; } }
 @media (max-width: 760px) { .memo-tabs { top: 0; } }
 @media (prefers-reduced-motion: reduce) { .memo-tab { transition: none; } }
 /* the panels: one shows at a time; the others are hidden="until-found" (find in page still reaches them, and a match
    selects the tab) or plain hidden where the browser lacks it */
 .memo-panels { display: block; min-width: 0; }
+/* 8 Dec 2026 (Kai: "there is a jitter when switching around btwn tabs"): a short panel (Area schedule, 640 px) after a
+   long one (Ledger, 8,000 px) left the page shorter than the scroll it was at, the browser pulled the page down, and the
+   stuck strip came loose and jumped 80 px, then back on the next tab. The panels keep a screen's height under the strip,
+   so a panel's top can always sit just under it and the strip never moves. */
+html:not([data-mode="reader"]) .memo-panels { min-height: calc(100vh - var(--bars-h) - var(--tabs-h)); }
+@media (max-width: 760px) { html:not([data-mode="reader"]) .memo-panels { min-height: calc(100vh - var(--tabs-h)); } }
 .memo-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .memo-panel[hidden]:not([hidden="until-found"]) { display: none; }
 .memo-panel:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
-.memo-panel.panel-in { animation: land 150ms ease-out; }
+/* a tab's panel settles in from an already-visible state (8 Dec 2026: it faded in from nothing, so every switch blanked
+   the page for a frame and read as a flicker) */
+.memo-panel.panel-in { animation: panel-in 140ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes panel-in { from { opacity: .6; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .memo-panel.panel-in { animation: none; } }
 
 /* Answers: the ask beside the four answers where the tab is wide enough for both at a reading width, the summary
@@ -543,32 +558,54 @@ table.plain td.status { white-space: nowrap; }
 .section ul { margin: 0; padding-left: 18px; }
 .section li { margin: 3px 0; }
 
-.ledger details.layer { border-top: 1px solid var(--line); }
-.ledger details.layer:first-of-type { border-top: 0; }
-.ledger details.layer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 4px; margin: 0 -4px; border-radius: 4px; font-weight: 600; user-select: none; transition: background-color .12s ease-out; }
+/* The ledger's hierarchy (8 Dec 2026, Kai: "institute hierarchy to make it easier to read"): each layer a tinted band
+   (its letter in a ruled square, its name in ink and its document in grey, the counts that ask something as pills and
+   the rules that did not apply as a quiet count); in a row the rule's title leads over its id, the finding's first
+   sentence is in ink and the rest grey, the numbers are a key and figure a line, and a failing rule's row is washed. */
+.ledger details.layer { margin: 0 0 6px; }
+.ledger details.layer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent); user-select: none; transition: background-color .12s ease-out; }
 .ledger details.layer > summary:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ledger details.layer[open] > summary { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .ledger details.layer > summary::-webkit-details-marker { display: none; }
-.ledger details.layer > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: 0 0 auto; transition: transform .15s; }
+.ledger details.layer > summary::after { content: ""; margin-left: 4px; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: 0 0 auto; transition: transform .15s; }
 .ledger details.layer[open] > summary::after { transform: rotate(45deg); }
-.ledger summary .layer { font-size: 13px; }
-.ledger summary .layer-title { color: var(--muted); font-weight: 400; font-size: 12px; }
-.ledger summary .counts { display: flex; gap: 4px; flex-wrap: wrap; margin-right: 14px; }
-.ledger table.plain { font-size: 11.5px; margin: 4px 0 10px; table-layout: fixed; }
-.ledger col.c-rule { width: 22%; } .ledger col.c-status { width: 112px; } .ledger col.c-finding { width: 38%; } .ledger col.c-nums { width: 20%; } .ledger col.c-src { width: 20%; }
+.ledger summary .layer { flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 4px; font: 600 12px/1 var(--mono); color: var(--ink); }
+.ledger summary .layer-title { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.ledger summary .layer-name { font: 600 14px/1.3 var(--sans); color: var(--ink); }
+.ledger summary .layer-doc { font-size: 12px; color: var(--muted); }
+.ledger summary .counts { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.ledger summary .na-count { font-size: 12px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.ledger table.plain { font-size: 12px; margin: 2px 0 14px; table-layout: fixed; }
+.ledger table.plain > tbody > tr > td { padding: 10px 12px 10px 0; line-height: 1.45; }
+.ledger table.plain > tbody > tr > td:first-child { padding-left: 12px; }
+.ledger table.plain > thead th:first-child { padding-left: 12px; }
+.ledger table.plain > tbody > tr.st-fail > td { background: color-mix(in srgb, var(--s-fail-wash) 60%, transparent); }
+.ledger col.c-rule { width: 22%; } .ledger col.c-status { width: 112px; } .ledger col.c-finding { width: 36%; } .ledger col.c-nums { width: 22%; } .ledger col.c-src { width: 20%; }
 .ledger td { overflow-wrap: anywhere; }
-.ledger .rule-title { font-weight: 600; }
+.ledger .rule-title { font-weight: 600; font-size: 12.5px; color: var(--ink); }
 .ledger .rule-title .rev { margin-left: 4px; }
-.ledger .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
-.ledger .nums { color: var(--muted); font: 11px/1.5 var(--mono); }
+.ledger .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 3px; }
+.ledger td.finding { font-size: 12.5px; }
+.ledger .nums-list { margin: 0; display: grid; gap: 3px; }
+.ledger .nums-list > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.ledger .nums-list dt { font-size: 11.5px; color: var(--muted); }
+.ledger .nums-list dd { margin: 0; font-size: 11.5px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: normal; }
 .ledger td.src a { font-size: 11.5px; }
-@media (max-width: 1365px) { .ledger col.c-finding { width: 34%; } .ledger col.c-nums { width: 16%; } .ledger col.c-src { width: 20%; } }
+@media (max-width: 1365px) { .ledger col.c-finding { width: 33%; } .ledger col.c-nums { width: 20%; } .ledger col.c-src { width: 20%; } }
 /* on a phone each rule is a block of its own, its parts keyed (24 Nov 2026: five fixed columns in 320 px made rows up
    to 3,693 px tall, and one source link broke over 35 lines) */
 @media (max-width: 760px) {
   .ledger table.plain, .ledger table.plain > tbody, .ledger table.plain > tbody > tr, .ledger table.plain > tbody > tr > td { display: block; width: auto; }
   .ledger table.plain > colgroup, .ledger table.plain > thead { display: none; }
   .ledger table.plain > tbody > tr:not(.na-row) { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .ledger table.plain > tbody > tr > td { border: 0; padding: 2px 0; }
+  .ledger table.plain > tbody > tr > td, .ledger table.plain > tbody > tr > td:first-child { border: 0; padding: 2px 0; }
+  .ledger table.plain > tbody > tr.st-fail { padding-inline: 8px; background: color-mix(in srgb, var(--s-fail-wash) 60%, transparent); }
+  .ledger table.plain > tbody > tr.st-fail > td { background: none; }
+  .ledger table.plain > tbody > tr > td:empty { display: none; }
+  .ledger summary .layer-title { flex: 1 1 0; }
+  .ledger details.layer > summary::after { order: 2; }
+  .ledger summary .counts { order: 3; flex-basis: 100%; margin-left: 32px; }
   .ledger table.plain > tbody > tr > td[data-k]::before { content: attr(data-k); display: block; margin-top: 4px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .ledger table.plain > tbody > tr > td.status { padding: 4px 0; }
 }
@@ -627,6 +664,8 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .fig-outright { background: color-mix(in srgb, var(--c-lane) 45%, var(--c-paper)); border: 1.5px dashed var(--c-street) !important; }
 .fig-bench { background: none; border: 0 !important; border-top: 2px dashed var(--c-bench) !important; height: 0 !important; }
 .fig-env { background: none; border: 1px dashed var(--c-env) !important; }
+/* the property line in FIG 01's key: a phantom line, long and two short, as the plan draws it (8 Dec 2026) */
+.fig-lot { border: 0 !important; height: 1.5px !important; width: 22px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 9px, transparent 9px 11px, var(--c-drawink) 11px 13px, transparent 13px 15px, var(--c-drawink) 15px 17px, transparent 17px 19px); }
 /* the outright height limit in FIG 02, a dash-dot line of its own apart from the outright mass (20 Nov 2026) */
 .fig-limit { border: 0 !important; height: 1.5px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 7px, transparent 7px 9px, var(--c-drawink) 9px 10.5px, transparent 10.5px 12.5px); }
 .fig-tree { background: var(--c-tree); opacity: .55; border-radius: 50%; width: 10px !important; height: 10px !important; }
@@ -751,7 +790,6 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .fig-legend i { width: 11px; height: 11px; border: 1px solid #5f6672; border-radius: 2px; }
 /* the block editor's chrome, after a second architects' run (25 Nov 2026): groups that fold, a message line over the
    plate, a program panel that scrolls by itself, the way in from the title block */
-[data-mode="manager"] #open-editor-btn, [data-mode="reader"] #open-editor-btn, [data-mode="operator"] #open-editor-btn { display: none !important; }
 .ed-group { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; background: var(--field); }
 .ed-group > summary { cursor: pointer; }
 .ed-group[open] > summary { margin-bottom: 8px; }
@@ -2557,21 +2595,30 @@ html:not(.settled) .panes { transition: none; }
 .arch-sheet .pl-sheet-body { padding: 0 0 12px; }
 .arch-sheet ::selection, .arch-rail ::selection { background: color-mix(in srgb, var(--c-envelope) 30%, transparent); }
 .arch-steps { list-style: none; margin: 0; padding: 0; }
-.arch-step { border-bottom: 1px solid var(--line); }
+/* The setup as a stepper (8 Dec 2026, Kai: "colorize and institute a visual hierarchy when moving through the setup
+   process … Everything feels a little jumbled"). A 20px badge a step: ink with a check once done, the deep signal with
+   its number on the step you are on, a grey ring ahead, and a line down the sheet joining them, ink where the steps are
+   done. A step's body stands under its title, clear of the line. Inside it three levels and no more: a section's key
+   (the Key Rule), a field's label in sentence case, the value. No wash on the open step: the badge says where you are. */
+.arch-step { position: relative; }
+.arch-step:not(:last-child)::before { content: ""; position: absolute; left: 23.25px; top: 35px; bottom: -9px; width: 1.5px; background: var(--line); }
+.arch-step.done:not(.open)::before { background: var(--ink); }
 .arch-step h2 { margin: 0; font: inherit; }
-.arch-step-h { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .12s ease-out; }
+.arch-step-h { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .12s ease-out; }
 .arch-step-h:disabled { cursor: default; color: var(--muted); }
-.arch-step-h:hover:not(:disabled):not([aria-expanded="true"]) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.arch-step-h:hover:not(:disabled):not([aria-expanded="true"]) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .arch-step-h:focus-visible, .arch-group > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .arch-step-h[aria-expanded="true"] { cursor: default; }
-.arch-n { grid-row: 1 / span 2; font: 500 12px/20px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
-.arch-n .route-check { margin-top: 2px; }
-.arch-step.open .arch-n { color: var(--ink); }
+.arch-n { position: relative; z-index: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--muted) 55%, var(--line)); border-radius: 50%; background: var(--panel); font: 600 11px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); transition: background-color .16s ease-out, border-color .16s ease-out, color .16s ease-out; }
+.arch-step.done .arch-n { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.arch-step.done .arch-n .route-check { width: 12px; height: 12px; margin: 0; stroke: var(--panel); stroke-width: 2.2; }
+.arch-step.open .arch-n { background: var(--b-signal-deep, #2a6fb8); border-color: var(--b-signal-deep, #2a6fb8); color: #fff; }
 .arch-t { font-size: 14px; font-weight: 600; line-height: 20px; }
 .arch-s { grid-column: 2; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.arch-step.open .arch-s, .arch-step-h:disabled .arch-t { font-weight: 500; }
+.arch-step-h:disabled .arch-t { font-weight: 500; }
 .arch-step.open .arch-s { display: none; }
 .arch-step-body, .arch-group-body { display: grid; gap: 12px; padding: 2px 14px 14px; min-width: 0; }
+.arch-step-body { padding: 0 14px 18px 46px; }
 .arch-step-body > *, .arch-group-body > * { min-width: 0; margin-top: 0; margin-bottom: 0; }
 .arch-step-body.fresh { animation: arch-open .28s cubic-bezier(.16, 1, .3, 1); }
 @keyframes arch-open { from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 45% 0); } to { clip-path: inset(0 0 0 0); } }
@@ -2589,7 +2636,16 @@ html:not(.settled) .panes { transition: none; }
 .arch-then { margin: 12px 14px 0; }
 
 .arch-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.arch-label, .arch-field > label, .arch-field > legend { padding: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+/* a field's label: sentence case, a step under a section's key (8 Dec 2026: every label in the sheet was set in the
+   key's tracked capitals, so a section, a field and a fact all read at one level) */
+.arch-label, .arch-field > label, .arch-field > legend { padding: 0; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+/* a section's key, the Key Rule, with room above it and a hairline: what a step holds reads as parts */
+:is(.arch-step-body, .arch-group-body) > .pl-sub, :is(.arch-step-body, .arch-group-body) > :is(.arch-told, .arch-qs, .arch-limits) { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.arch-yard > span:first-child { font-size: 12px; font-weight: 500; color: var(--muted); }
+:is(.arch-step-body, .arch-group-body) .pl-sub { margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
+:is(.arch-told, .arch-qs) > .pl-sub { margin-top: 0; padding-top: 0; border-top: 0; }
+.arch-facts.found-site > div { grid-template-columns: 96px minmax(0, 1fr); }
+.arch-facts.found-site dt { padding-top: 1px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .arch-sheet select, .arch-sheet input[type="number"], .arch-rail select, .arch-rail input[type="number"] { width: 100%; min-width: 0; min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
 .arch-sheet select:focus-visible, .arch-sheet input:focus-visible, .arch-rail select:focus-visible, .arch-rail input:focus-visible, .arch-pick:focus-visible, .arch-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .arch-sheet input[aria-invalid="true"], .arch-rail input[aria-invalid="true"] { border-color: var(--s-uncertain); }
@@ -2613,15 +2669,14 @@ html:not(.settled) .panes { transition: none; }
 .arch-chip[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .arch-chip[aria-pressed="true"] span { color: inherit; }
 .arch-derived { margin: 0; border-top: 1px solid var(--line); }
-.arch-derived > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.arch-derived dt { padding-top: 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.arch-derived > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.arch-derived dt { padding-top: 1px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .arch-derived dd { margin: 0; font-variant-numeric: tabular-nums; }
 .arch-derived .cont { color: var(--muted); }
 .arch-why { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .arch-less { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 12.5px; }
 .arch-less input[type="number"] { width: 110px; }
 .arch-homes { font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
-.arch-step-body .pl-sub, .arch-group-body .pl-sub { margin: 6px 0 0; }
 .arch-step-body .pl-warn { margin: 0; }
 .arch-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .arch-foot > :only-child, .arch-foot > .btn-primary { margin-left: auto; }
@@ -2702,7 +2757,8 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ar-siteplan .figure[data-fig="plan"] .fig-body svg { max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 190px); }
 .ar-draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .ar-draw { flex-wrap: wrap; }
-.ar-draw-note { margin: 0; flex: 1 1 280px; max-width: 78ch; font-size: 12.5px; }
+/* Edit blocks at the bar's right end, on every drawing (8 Dec 2026): the one way into the block editor */
+.ar-draw-bar #edit-blocks { margin-left: auto; min-width: 9.5em; }
 #panel-drawings[data-draw="layout"] .figures > :not([data-sheet="plans"]),
 #panel-drawings[data-draw="axon"] .figures > :not([data-sheet="plans"]),
 #panel-drawings[data-draw="section"] .figures > :not([data-fig="section"]),

@@ -3740,8 +3740,8 @@ def _cuts(ring: list, at: float, axis: str) -> list[float]:
 
 
 def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: float | None = None, street: str | None = None) -> str:
-    """The code site plan: the lot, the yards dimensioned on the lot (a polygon lot's too, measured across at the
-    envelope's middle), the setback envelope, the footprint, the retained trees' protection barriers where the site
+    """The code site plan: the lot, the yards dimensioned in chains along the sheet's foot and right (a polygon lot's
+    too, measured across at the envelope's middle), the setback envelope, the footprint, the retained trees' protection barriers where the site
     records positions, a scale bar, the street named at its edge, a north arrow where the bearing is known, and the
     table a plan checker reads: FSR, coverage, height and yards against the schedule where the stack has one. The
     table's columns are measured from what they hold, and the plan takes the sheet's width (20 Nov 2026: cells printed
@@ -3827,48 +3827,68 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     u0, v0 = min(c[0] for c in box_c), min(c[1] for c in box_c)
     pw_m, pd_m = max(max(c[0] for c in box_c) - u0, 1.0), max(max(c[1] for c in box_c) - v0, 1.0)
     street_dir = (-sq, cq)      # (0, 1) the bottom, (0, -1) the top, (-1, 0) the left, (1, 0) the right
-    # the plan takes the sheet's width, at most 320 px tall, with room for the street's name on the side it is on
-    scale = max(3.0, min((inner - 60 - (34 if street_dir[0] else 0)) / pw_m, 320 / pd_m))
+    # the plan takes the sheet's width, at most 320 px tall, with room for the street's name on the side it is on and,
+    # below and to the right, for the setback dimensions pulled out of the drawing in two tiers (8 Dec 2026, Kai: "show
+    # setback dimension lines pulled and aligned to bottom and right"; they were drawn inside the lot, across the yards)
+    lot_ring = lot.get("polygon") or [[0, 0], [W, 0], [W, D], [0, D]]
+    env_ring = env.get("polygon") or []
+    off_b = 44 if street_dir == (0, 1) else 16          # from the lot's foot to the first tier, past the street's name
+    off_r = 44 if street_dir == (1, 0) else 16
+    TIER = 24
+    left_res = 30 + (40 if street_dir[0] < 0 else 0)
+    right_res = (off_r + TIER + 14) if env_ring else 30 + (34 if street_dir[0] > 0 else 0)
+    scale = max(3.0, min((inner - left_res - right_res) / pw_m, 320 / pd_m))
     pw, pd = pw_m * scale, pd_m * scale
-    ox = pad + 30 + max(0.0, (inner - 60 - pw) / 2)
-    if street_dir[0] < 0:
-        ox = max(ox, pad + 40)
+    ox = pad + left_res + max(0.0, (inner - left_res - right_res - pw) / 2)
     oy = pad + 24 + (30 if street_dir[1] < 0 else 0)
     allowed = [ln for a in allowed for ln in _wrap_words(a, max(40, int(inner / (11 * EM_PER_CHAR))))]
-    # the caption under the lot, wrapped to the sheet
+    # the caption under the lot, wrapped to the sheet; the lines are named in the key beside the scale bar
     trees_barriers = {b.get("tree"): b.get("barrier_m") for b in (trees.get("retained_barriers") or [])}
     ctx_trees = ((site.get("context") or {}).get("trees") or [])
     placed_trees = [t for t in ctx_trees if t.get("x") is not None and t.get("y") is not None]
     drawn = sum(1 for t in placed_trees if trees_barriers.get(t.get("id")))
-    lot_words = ((f'Lot polygon {lot.get("polygon_area_m2", lot["area_m2"]):,.0f} m² ({(lot.get("shape") or {}).get("class", "polygon").replace("_", " ")}); dashed red: the setback envelope, '
-                  f'dotted: the plate box {env["width_m"]} × {env["depth_m"]} m' if polygon_lot else f'Lot {W} × {D} m; dashed red: the setback envelope {env["width_m"]} × {env["depth_m"]} m')
+    lot_words = ((f'Lot polygon {lot.get("polygon_area_m2", lot["area_m2"]):,.0f} m² ({(lot.get("shape") or {}).get("class", "polygon").replace("_", " ")}); '
+                  f'the plate box inside the setback line {env["width_m"]} × {env["depth_m"]} m' if polygon_lot else f'Lot {W} × {D} m; inside the setback line {env["width_m"]} × {env["depth_m"]} m')
                  + (f'; blue: the footprints of the {_count_word(len(blds))} buildings, each named' if many else '; blue: the footprint') + (f'; {drawn} protection barrier{"s" if drawn != 1 else ""} (By-law 9958, Schedule A)' if drawn else ('; the retained trees have no surveyed position, so no barriers are drawn' if trees_barriers else "")) + '.')
     cap_lines = _wrap_words(lot_words, max(40, int(inner / (11 * EM_PER_CHAR))))
-    street_y = oy + pd + (30 if street_dir == (0, 1) else 14)
-    bar_y = street_y + 16
-    cap_y = bar_y + 36
+    PB, PR = oy + pd, ox + pw                          # the lot's foot and its right on the sheet
+    yi, xi = PB + off_b, PR + off_r                    # the first tier of each chain: the yards and what they leave
+    yo, xo = yi + TIER, xi + TIER                      # the second: the lot across
+    chains_foot = (yo + 14) if env_ring else PB + (30 if street_dir == (0, 1) else 14)
+    bar_y = chains_foot + 14
+    # the key: the property line and the setback line, after the scale bar and the north arrow, or a row of its own
+    key = [("property line", f'stroke="{TONES["ink"]}" stroke-width="1.4" stroke-dasharray="10 2.5 2 2.5 2 2.5"'),
+           ("setback line", f'stroke="{TONES["envelope"]}" stroke-width="1.3" stroke-dasharray="6 4"')]
+    if polygon_lot and env.get("box"):
+        key.append(("plate box", f'stroke="{TONES["envelope"]}" stroke-width="0.8" stroke-dasharray="2 2"'))
+    key_w = sum(30 + _tw(k, 10) + 18 for k, _ in key)
+    bar, bwid = _scale_bar(pad, bar_y, scale)
+    key_x = pad + bwid + (76 if bearing is not None else 26)
+    key_row = key_x + key_w > width - pad
+    if key_row:
+        key_x = pad
+    cap_y = bar_y + 36 + (24 if key_row else 0)
     ty = round(cap_y + 16 * len(cap_lines) + 8, 1)
     table_h = 34 + 18 * len(rows) + 10 + 16 * len(allowed)
     foot_y = ty + table_h + 14
     height = foot_y + 16 + 16
     out = _svg_open(width, height, "Code site plan")
     out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">Code site plan · metres, {"project north up" if bearing is not None else "street at the bottom"}</text>')
-    # a lot point on the sheet: turned to project north, then scaled from the turned extent's top-left
-    T = lambda x, y: (ox + (rot(x, y)[0] - u0) * scale, oy + (rot(x, y)[1] - v0) * scale)
+    # a lot point in page metres (turned to project north, from the turned extent's top-left), then on the sheet
+    P = lambda x, y: (rot(x, y)[0] - u0, rot(x, y)[1] - v0)
+    T = lambda x, y: (ox + P(x, y)[0] * scale, oy + P(x, y)[1] * scale)
     pts = lambda ring: " ".join(f"{T(x, y)[0]:.1f},{T(x, y)[1]:.1f}" for x, y in ring)
-    lot_ring = lot.get("polygon") or [[0, 0], [W, 0], [W, D], [0, D]]
-    env_ring = env.get("polygon") or []
-    out.append(f'<polygon points="{pts(lot_ring)}" fill="{TONES["lot"]}" stroke="{TONES["ink"]}" stroke-width="1.5"/>')
-    if env_ring:
-        out.append(f'<polygon points="{pts(env_ring)}" fill="none" stroke="{TONES["envelope"]}" stroke-width="1.2" stroke-dasharray="6 4"/>')
+    out.append(f'<polygon points="{pts(lot_ring)}" fill="{TONES["lot"]}" stroke="none"/>')
     if polygon_lot and (env.get("box") or {}).get("ring"):
         out.append(f'<polygon points="{pts(env["box"]["ring"])}" fill="none" stroke="{TONES["envelope"]}" stroke-width="0.8" stroke-dasharray="2 2"/>')    # a turned plate box
     elif polygon_lot and env.get("box"):
         bx = env["box"]
         box_ring = [[bx["x"], bx["y"]], [bx["x"] + bx["w"], bx["y"]], [bx["x"] + bx["w"], bx["y"] + bx["d"]], [bx["x"], bx["y"] + bx["d"]]]
         out.append(f'<polygon points="{pts(box_ring)}" fill="none" stroke="{TONES["envelope"]}" stroke-width="0.8" stroke-dasharray="2 2"/>')
-    # the footprint as the massing has it: a rectangle, turned where the architect turned the mass
+    # the footprint as the massing has it: a rectangle, turned where the architect turned the mass; its words go on
+    # after the lines, so the lines never cross them
     label = f'fill="{TONES["ink"]}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke"'
+    fp_words_out: list[str] = []
     if many:
         # every building of the form, each named in its own outline: the name, then its size and storeys where they fit
         for b in blds:
@@ -3888,7 +3908,7 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
             lines = lines[:1] + [ln for ln in lines[1:] if ln] if lines[0] else []
             for i, ln in enumerate(lines):
                 bold = "" if i else ' font-weight="600"'
-                out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14 + 13 * i:.1f}" font-size="10"{bold} {label}>{_esc(ln)}</text>')
+                fp_words_out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14 + 13 * i:.1f}" font-size="10"{bold} {label}>{_esc(ln)}</text>')
     else:
         out.append(f'<polygon points="{pts(pm["footprint"])}" fill="{TONES["two_bed"]}" fill-opacity="0.55" stroke="{TONES["accessible"]}" stroke-width="1.2"/>')
         fp_page = [T(x, y) for x, y in pm["footprint"]]
@@ -3899,60 +3919,140 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         if _tw(fp_words, 10) + 8 > fp_room:
             fp_words = _fit([fp_words, f'{pm["plate_width_m"]} × {pm["plate_depth_m"]} m', f'{pm["storeys"]} st.'], fp_room - 4, 10) or ""
         if fp_words:
-            out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14:.1f}" font-size="10" {label}>{_esc(fp_words)}</text>')
-    # the yards, dimensioned on the lot: across the envelope's middle, from the lot line to the envelope line
+            fp_words_out.append(f'<text x="{fx + 6:.1f}" y="{fy + 14:.1f}" font-size="10" {label}>{_esc(fp_words)}</text>')
+    # the setback line and the property line over the buildings (8 Dec 2026, Kai: "the massing currently placed goes
+    # over the setbacks. Show property line and setback line."): drawn under the footprints, the envelope's dash went
+    # out of sight wherever a building stood on it, and a building at its yard read as one past it
     if env_ring:
-        ex = [x for x, _ in env_ring]
-        ey = [y for _, y in env_ring]
-        mx, my = (min(ex) + max(ex)) / 2, (min(ey) + max(ey)) / 2
-        lot_v, env_v = _cuts(lot_ring, mx, "x"), _cuts(env_ring, mx, "x")
-        lot_h, env_h = _cuts(lot_ring, my, "y"), _cuts(env_ring, my, "y")
-        dims = []
-        if lot_v and env_v:
-            dims.append(("front", "front", (mx, lot_v[0]), (mx, env_v[0])))
-            dims.append(("rear", "rear", (mx, env_v[-1]), (mx, lot_v[-1])))
-        if lot_h and env_h:
-            dims.append(("side", "left", (lot_h[0], my), (env_h[0], my)))
-            dims.append(("side", "right", (env_h[-1], my), (lot_h[-1], my)))
-        # a yard's words: its kind and setback, or, where the architect set the lot's edges, "street" or "lane" and the
-        # yard that side takes (massing's envelope.yards_m)
+        out.append(f'<polygon points="{pts(env_ring)}" fill="none" {key[1][1]}/>')
+    out.append(f'<polygon points="{pts(lot_ring)}" fill="none" {key[0][1]}/>')
+    out += fp_words_out
+    # the street, named at its edge, on whichever side of the sheet the turn put it; its words knock the dimensions'
+    # extension lines out where they cross
+    st = _esc((f"{street} · street side" if street else "street side").upper())
+    street_text = f'font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}" stroke="{TONES["paper"]}" stroke-width="3" paint-order="stroke"'
+    rule = f'stroke="{TONES["muted"]}" stroke-width="0.8" stroke-dasharray="1 3"'
+    st_w = _tw(st, 10) + 0.5 * len(st)
+    taken: list[tuple] = []                           # what a dimension's words must keep clear of on the sheet
+    street_out: list[str] = []
+    if street_dir == (0, 1):
+        street_out.append(f'<line x1="{ox:.1f}" y1="{PB + 12:.1f}" x2="{PR:.1f}" y2="{PB + 12:.1f}" {rule}/>')
+        street_out.append(f'<text x="{ox + pw / 2:.1f}" y="{PB + 26:.1f}" {street_text}>{st}</text>')
+        taken.append((ox + pw / 2 - st_w / 2, PB + 18, ox + pw / 2 + st_w / 2, PB + 29))
+    elif street_dir == (0, -1):
+        street_out.append(f'<line x1="{ox:.1f}" y1="{oy - 12:.1f}" x2="{PR:.1f}" y2="{oy - 12:.1f}" {rule}/>')
+        street_out.append(f'<text x="{ox + pw / 2:.1f}" y="{oy - 18:.1f}" {street_text}>{st}</text>')
+        taken.append((ox + pw / 2 - st_w / 2, oy - 26, ox + pw / 2 + st_w / 2, oy - 15))
+    else:
+        sx = ox - 12 if street_dir[0] < 0 else PR + 12
+        tx_, turn = (sx - 6, -90) if street_dir[0] < 0 else (sx + 6, 90)
+        street_out.append(f'<line x1="{sx:.1f}" y1="{oy:.1f}" x2="{sx:.1f}" y2="{PB:.1f}" {rule}/>')
+        street_out.append(f'<text x="{tx_:.1f}" y="{oy + pd / 2:.1f}" transform="rotate({turn} {tx_:.1f} {oy + pd / 2:.1f})" {street_text}>{st}</text>')
+        taken.append((min(tx_ - 8, tx_ - 2), oy + pd / 2 - st_w / 2, max(tx_ + 8, tx_ + 2), oy + pd / 2 + st_w / 2))
+    # the setback dimensions, pulled out of the drawing and aligned along its foot and its right, as an architect
+    # strings them: the first tier the yards and what they leave between the setback lines, the second the lot across.
+    # Each is measured where it crosses the envelope's middle (a polygon lot's too); a yard's words are its kind and
+    # setback, or "street" / "lane" where the architect set that edge (massing's envelope.yards_m)
+    dims_out: list[str] = []
+    if env_ring:
         ym = env.get("yards_m")
 
-        def yard_words(k: str, s: str) -> str:
+        def yard_words(s: str) -> str:
+            k = s if s in ("front", "rear") else "side"
             if not ym:
                 return f"{k} {sb.get(k)} m"
             role = sides.get(s) if s != "front" else None
             return f"{role if role in ('street', 'lane') else k} {ym[s]:g} m"
-        # a dimension runs up the sheet (its label beside it) or across it (its label by the side-label rule); street
-        # down, the front and rear run up and the sides across, as before the turn
-        upright = lambda a, b: abs(T(*a)[0] - T(*b)[0]) < abs(T(*a)[1] - T(*b)[1])
-        across = [yard_words(k, s) for k, s, a, b in dims if not upright(a, b)]
-        side_w = max((_tw(t, 9.5) for t in across), default=0.0)
-        env_page = [T(x, y)[0] for x, y in env_ring]
-        env_px = max(env_page) - min(env_page)
-        # the labels across: inside the envelope where both fit, else outside the lot where the sheet has room (not on
-        # the street's side, where its name stands), else one above the other; never across the lot line
-        outside_ok = not street_dir[0] and min(ox - pad, width - pad - (ox + pw)) >= side_w + 6
-        side_mode = "inside" if 2 * side_w + 16 <= env_px else ("outside" if outside_ok else "stagger")
-        for k, s, a, b in dims:
-            (x1, y1), (x2, y2) = T(*a), T(*b)
-            if abs(x1 - x2) + abs(y1 - y2) < 2:
-                continue
-            tone = TONES["envelope"]
-            out.append(f'<path d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{tone}" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>')
-            lab = yard_words(k, s)
-            if upright(a, b):
-                # beside the line, inside the lot
-                out.append(f'<text x="{x1 + 4:.1f}" y="{(y1 + y2) / 2 + 3.5:.1f}" font-size="9.5" fill="{tone}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke">{_esc(lab)}</text>')
-                continue
-            left = min(x1, x2) < ox + pw / 2
-            if side_mode == "outside":
-                tx, anchor, ty_ = (min(x1, x2) - 4, "end", y1 + 3.5) if left else (max(x1, x2) + 4, "start", y1 + 3.5)
-            else:
-                tx, anchor = (max(x1, x2) + 4, "start") if left else (min(x1, x2) - 4, "end")
-                ty_ = y1 - 4 if (left or side_mode == "inside") else y1 + 12
-            out.append(f'<text x="{tx:.1f}" y="{ty_:.1f}" font-size="9.5" text-anchor="{anchor}" fill="{tone}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke">{_esc(lab)}</text>')
-        out.insert(2, f'<defs><marker id="tick" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M3 0V6" stroke="{TONES["envelope"]}" stroke-width="1.2"/></marker></defs>')
+
+        def side_of(du: float, dv: float) -> str:
+            # the lot's side a direction on the sheet points to: the lot frame's y runs from the street, its x from
+            # the left (rot is a reflection, its own inverse)
+            dx, dy = rot(du, dv)
+            return ("front" if dy < 0 else "rear") if abs(dy) > abs(dx) else ("left" if dx < 0 else "right")
+
+        def reach(ring: list, t: float, axis: str):
+            # how far a ring reaches toward the chain at t: its lowest point there (axis "x") or its rightmost ("y")
+            for d in (0.0, 1e-3, -1e-3, 1e-2, -1e-2):
+                hits = _cuts(ring, t + d, axis)
+                if hits:
+                    return max(hits)
+            return None
+        lot_p = [P(x, y) for x, y in lot_ring]
+        env_p = [P(x, y) for x, y in env_ring]
+        um = (min(p[0] for p in env_p) + max(p[0] for p in env_p)) / 2
+        vm = (min(p[1] for p in env_p) + max(p[1] for p in env_p)) / 2
+        chains = []
+        lu, eu = _cuts(lot_p, vm, "y"), _cuts(env_p, vm, "y")
+        if len(lu) >= 2 and len(eu) >= 2:
+            chains.append(("foot", [lu[0], eu[0], eu[-1], lu[-1]]))
+        lv, ev = _cuts(lot_p, um, "x"), _cuts(env_p, um, "x")
+        if len(lv) >= 2 and len(ev) >= 2:
+            chains.append(("right", [lv[0], ev[0], ev[-1], lv[-1]]))
+        ink = f'stroke="{TONES["ink"]}" stroke-width="0.7" fill="none"'
+        ext = f'stroke="{TONES["muted"]}" stroke-width="0.5"'
+        words = f'font-size="9.5" fill="{TONES["ink"]}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke"'
+        jobs = []                                     # (order, text, candidates, turned)
+        for where, ts in chains:
+            foot = where == "foot"
+            o0 = ox if foot else oy                   # the sheet's coordinate along the chain
+            rings = [lot_p, env_p, env_p, lot_p]
+            for i, t in enumerate(ts):
+                r = reach(rings[i], t, "x" if foot else "y")
+                start = (oy if foot else ox) + (r if r is not None else (vm if foot else um)) * scale + 3
+                end = (yo if foot else xo) + 3 if i in (0, 3) else (yi if foot else xi) + 3
+                at = o0 + t * scale
+                if end - start > 2:
+                    dims_out.append(f'<path d="M{at:.1f} {start:.1f}V{end:.1f}" {ext}/>' if foot else f'<path d="M{start:.1f} {at:.1f}H{end:.1f}" {ext}/>')
+            sides_at = (side_of(-1, 0), side_of(1, 0)) if foot else (side_of(0, -1), side_of(0, 1))
+            for a, b, line in ((0, 1, yi if foot else xi), (1, 2, yi if foot else xi), (2, 3, yi if foot else xi), (0, 3, yo if foot else xo)):
+                pa, pb = o0 + ts[a] * scale, o0 + ts[b] * scale
+                if pb - pa < 1.5:
+                    continue
+                dims_out.append(f'<path d="M{pa:.1f} {line:.1f}H{pb:.1f}" {ink} marker-start="url(#tick)" marker-end="url(#tick)"/>' if foot else
+                                f'<path d="M{line:.1f} {pa:.1f}V{pb:.1f}" {ink} marker-start="url(#tick)" marker-end="url(#tick)"/>')
+                metres = abs(ts[b] - ts[a])
+                text = (f"lot {_metres(metres)} m" if (a, b) == (0, 3) else f"{_metres(metres)} m" if (a, b) == (1, 2) else
+                        yard_words(sides_at[0] if a == 0 else sides_at[1]))
+                w, mid, fits = _tw(text, 9.5), (pa + pb) / 2, _tw(text, 9.5) + 6 <= pb - pa
+                # where the words may go, in order: over the line (toward the drawing) or under it where they fit the
+                # span; a narrow yard's past the chain's open end, or under the line reaching back along it; never
+                # into the corner where the two chains meet unless nothing else is clear
+                if foot:
+                    near, far = (mid, line - 3, "middle"), (mid, line + 10, "middle")
+                    before, after = (pa - 4, line + 3.4, "end"), (pb + 4, line + 3.4, "start")
+                    back_a, back_b = (pa, line + 10, "start"), (pb, line + 10, "end")
+                else:
+                    near, far = (line - 2.5, mid, "middle"), (line + 10, mid, "middle")
+                    before, after = (line + 3.4, pa - 4, "start"), (line + 3.4, pb + 4, "end")
+                    back_a, back_b = (line + 10, pa, "end"), (line + 10, pb, "start")
+                if (a, b) in ((0, 3), (1, 2)):
+                    cands, order = ([near, far] if fits else []) + [near], 0 if (a, b) == (0, 3) else 1
+                elif a == 0:
+                    cands, order = ([near, far] if fits else []) + [before, back_a, far], 2
+                else:
+                    cands, order = ([near, far] if fits else []) + [after, back_b, far], 3
+                jobs.append((order, text, cands, not foot))
+
+        def box(x: float, y: float, anchor: str, text: str, turned: bool) -> tuple:
+            w = _tw(text, 9.5)
+            if not turned:
+                x0 = x - (w / 2 if anchor == "middle" else w if anchor == "end" else 0)
+                return (x0, y - 7.6, x0 + w, y + 2.4)
+            y0 = y - (w / 2 if anchor == "middle" else w if anchor == "start" else 0)   # turned a quarter back: it reads up
+            return (x - 7.6, y0, x + 2.4, y0 + w)
+
+        def clear(bx: tuple) -> bool:
+            return (bx[0] >= 2 and bx[2] <= width - 2 and bx[1] >= pad and bx[3] <= chains_foot
+                    and not any(bx[0] < o[2] and o[0] < bx[2] and bx[1] < o[3] and o[1] < bx[3] for o in taken))
+        for _, text, cands, turned in sorted(jobs, key=lambda j: j[0]):
+            x, y, anchor = next((c for c in cands if clear(box(*c, text, turned))), cands[-1])
+            taken.append(box(x, y, anchor, text, turned))
+            spin = f' transform="rotate(-90 {x:.1f} {y:.1f})"' if turned else ""
+            dims_out.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}"{spin} {words}>{_esc(text)}</text>')
+        out.insert(2, f'<defs><marker id="tick" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">'
+                      f'<path d="M1.5 6.5L6.5 1.5" stroke="{TONES["ink"]}" stroke-width="1.1"/></marker></defs>')
+    # the extension lines go under the street's words, which knock them out; the dimensions' own words on top
+    out += [d for d in dims_out if d.startswith("<path")] + street_out + [d for d in dims_out if not d.startswith("<path")]
     # trees with a position and a barrier
     for t in placed_trees:
         r = trees_barriers.get(t.get("id"))
@@ -3960,25 +4060,15 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{max(3, 1.5 * scale / 2):.1f}" fill="{TONES["tree"]}" stroke="{TONES["tree_line"]}" stroke-width="0.8"/>')
         if r:
             out.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{float(r) * scale:.1f}" fill="none" stroke="{TONES["tree_line"]}" stroke-width="0.8" stroke-dasharray="3 2"/>')
-    # the street, named at its edge, on whichever side of the sheet the turn put it
-    st = _esc((f"{street} · street side" if street else "street side").upper())
-    street_text = f'font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}"'
-    rule = f'stroke="{TONES["muted"]}" stroke-width="0.8" stroke-dasharray="1 3"'
-    if street_dir == (0, 1):
-        out.append(f'<line x1="{ox:.1f}" y1="{oy + pd + 12:.1f}" x2="{ox + pw:.1f}" y2="{oy + pd + 12:.1f}" {rule}/>')
-        out.append(f'<text x="{ox + pw / 2:.1f}" y="{street_y:.1f}" {street_text}>{st}</text>')
-    elif street_dir == (0, -1):
-        out.append(f'<line x1="{ox:.1f}" y1="{oy - 12:.1f}" x2="{ox + pw:.1f}" y2="{oy - 12:.1f}" {rule}/>')
-        out.append(f'<text x="{ox + pw / 2:.1f}" y="{oy - 18:.1f}" {street_text}>{st}</text>')
-    else:
-        sx = ox - 12 if street_dir[0] < 0 else ox + pw + 12
-        tx_, turn = (sx - 6, -90) if street_dir[0] < 0 else (sx + 6, 90)
-        out.append(f'<line x1="{sx:.1f}" y1="{oy:.1f}" x2="{sx:.1f}" y2="{oy + pd:.1f}" {rule}/>')
-        out.append(f'<text x="{tx_:.1f}" y="{oy + pd / 2:.1f}" transform="rotate({turn} {tx_:.1f} {oy + pd / 2:.1f})" {street_text}>{st}</text>')
-    bar, bwid = _scale_bar(pad, bar_y, scale)
     out += bar
     if bearing is not None:
         out += _north(pad + bwid + 40, bar_y + 2, bearing - q)   # true north on the turned sheet
+    ky = bar_y + (30 if key_row else 3)
+    kx = key_x
+    for word, look in key:
+        out.append(f'<line x1="{kx:.1f}" y1="{ky:.1f}" x2="{kx + 24:.1f}" y2="{ky:.1f}" {look}/>')
+        out.append(f'<text x="{kx + 30:.1f}" y="{ky + 3.5:.1f}" font-size="10" fill="{TONES["ink"]}">{word}</text>')
+        kx += 30 + _tw(word, 10) + 18
     for i, ln in enumerate(cap_lines):
         out.append(f'<text x="{pad}" y="{cap_y + i * 16:.1f}" font-size="11" fill="{TONES["muted"]}">{_esc(ln)}</text>')
     # the table

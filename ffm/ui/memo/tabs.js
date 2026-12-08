@@ -77,7 +77,10 @@ export function renderTabs(memoEl, want = null) {
   const present = wanted ? every.filter(t => wanted.includes(t.id) || t.id === current) : every;
   const more = wanted && present.length < every.length
     ? `<button type="button" class="memo-tab memo-tab-more" id="tab-more" title="Show the ${every.length - present.length} parts of the memo this layout folds away: ${h(every.filter(t => !present.includes(t)).map(t => t.label).join(", "))}">Every part (${every.length})</button>` : "";
-  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> ${h((panels.find(p => p.dataset.tab === t.id) || {}).dataset.label || t.label)}</button>`).join("") + more;
+  // the label carries its own text as `data-text`: a hidden 600-weight twin holds the width the selected tab is set at,
+  // so selecting a tab never moves the ones beside it (8 Dec 2026)
+  const labelOf = t => h((panels.find(p => p.dataset.tab === t.id) || {}).dataset.label || t.label);
+  bar.innerHTML = present.map((t, i) => `<button type="button" role="tab" class="memo-tab" id="tab-${t.id}" aria-controls="panel-${t.id}" aria-selected="false" tabindex="-1" data-tab="${t.id}"><span class="mt-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span> <span class="mt-l" data-text="${labelOf(t)}">${labelOf(t)}</span></button>`).join("") + more;
   for (const p of panels) {
     p.setAttribute("role", "tabpanel");
     p.setAttribute("aria-labelledby", `tab-${p.dataset.tab}`);

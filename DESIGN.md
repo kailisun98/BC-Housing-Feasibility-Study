@@ -628,6 +628,37 @@ build's five figures heads it at 19px, never larger. Drawings shows one drawing 
 Long reference (the limits clause by clause, the clauses, the inputs and sources) folds under the ledger in bordered
 `details` rows at 44px.
 
+**The Setup as a Stepper (8 Dec 2026, Kai: "Everything feels a little jumbled").** The architect's left panel reads as
+steps on one line: a 20px badge a step, Ink with a check once done, the deep signal (#2A6FB8, white numeral) on the
+step you are on, a 1.5px grey ring ahead; a 1.5px line joins them down the sheet, Ink where the steps are done. The open
+step takes no wash: the badge says where you are. Inside a step, three levels and no more: a section's key (the Key
+Rule, 11px 600 tracked, Muted, with a hairline above), a field's label (12px 500, sentence case, Muted), the value (Ink).
+Until then every label was set in the key's capitals, so a section, a field and a fact read at one level.
+
+**The Tab You Are In Is Shaded (8 Dec 2026, Kai: "shade 01 summary when im in the summary").** The selected memo tab is
+Ink 600 on a 12% Blue wash, rounded 6px at the top, with the 2px Ink rule under it; the rest Muted, a 5% Ink wash on
+hover. The label holds its bold width at all times, so selecting a tab moves nothing. The strip and every panel's top
+stay where they are from tab to tab: a panel is at least the window's height under the bars, and it fades in from .6
+over 140ms.
+
+**The Ledger Reads by Layer (8 Dec 2026).** A layer's head is a band of 4% Ink (6% open, 8% hovered), radius 6px: the
+letter in mono in a 22px square ruled 1.5px in Ink, the layer's name at 14px 600 Ink, its document beside it at 12px Muted, then
+the status counts on the right and "N not applicable" in Muted words, not a pill. In the rows the rule's title is
+12.5px 600 Ink, the finding's first sentence in Ink and the rest in Muted, and the numbers used a list of key and
+figure (the key Muted, the figure right-aligned in tabular figures). A failing row sits on the fail wash at 60%. The
+rows keep rule order so the refs read A1, A2…
+
+**Two Lines Round the Lot (8 Dec 2026, Kai: "Show property line and setback line").** On FIG 01 and the code site plan
+the property line (Drawing Ink, long and two short) and the setback line (red, dashed) are drawn over the buildings,
+so a mass past its yards shows past them; both are in the key. The code site plan's dimension chains run outside the
+lot along its foot and its right side (the yards, then the lot overall), with slash ticks, as a drawing set does.
+
+**Edit Blocks Is the Drawings' One Ink Pill (8 Dec 2026, Kai: "Edit blocks is too hidden").** The drawing switch reads
+Plans, Axonometric, Section, Stacking and elevations; at the bar's right end, on every drawing, Edit blocks is the
+primary (Ink) pill and the only way into the block editor. Open, it reads "Close the editor"; with changes not applied,
+"Close without applying" in the Quiet style. An open item that tells the architect to edit blocks links straight to
+the floor it names. The editor no longer opens by itself.
+
 ## Motion
 
 One authored moment and a handful of acknowledgements; everything eases out on `cubic-bezier(.16, 1, .3, 1)`.
@@ -916,7 +947,7 @@ above for every layout but the Reader's, and retires the Summary | Detailed | 3D
 - **Tabs, a sheet index.** Under the title block, a strip of the memo's parts: Operating figures (the Operator's, first),
   Answers, Comparison (while two memos are compared), Drawings and areas, Clauses, Ledger, Inputs and sources. Each tab
   is a mono 11px number in Muted and a 13px 500 label; the selected one Ink with a 2px Ink underline, as the title block
-  is ruled; the rest Muted, Ink on hover; 40px tall, 44px on a coarse pointer; the Blue focus ring. The strip sticks under
+  is ruled (since 8 Dec 2026 also 600 on a 12% Blue wash: "The Tab You Are In Is Shaded"); the rest Muted, Ink on hover; 40px tall, 44px on a coarse pointer; the Blue focus ring. The strip sticks under
   the bars (at the top below 760px, where the bars do not stick) and scrolls sideways when narrow. One panel shows at a
   time; the others are hidden until found, so the browser's find still reaches them. The WAI-ARIA tabs pattern: arrows,
   Home and End, the selected tab the only tab stop. The link keeps the tab (`?tab=`, left out for the layout's default);

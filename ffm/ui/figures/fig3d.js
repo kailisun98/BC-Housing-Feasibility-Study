@@ -1,7 +1,7 @@
 /* FIG 01 in 3D: a dependency-free orbitable axonometric drawn from massing.json. VIEW3D holds the view. */
 
 import { h } from "../core/util.js";
-import { BLOCK_TONE, FIG, HALF, halo, massParts, NS, sunShadows, SVG_OPEN } from "./common.js";
+import { BLOCK_TONE, FIG, HALF, halo, massParts, NS, programLayouts, sunShadows, SVG_OPEN } from "./common.js";
 import { state } from "../core/state.js";
 
 /* FIG 01 in three dimensions: an orbitable axonometric of the lot, the setback envelope and the two masses, drawn
@@ -91,19 +91,25 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
     // a stepped mass is its tiers stacked, each with its own outline (massing's `tiers`); the upper ones painted last
     // the program in place of the plain box, where it is asked for: every floor's blocks as boxes in their tones,
     // floor on floor from the ground up, each floor's far blocks first; turned with the mass
-    const Lp = VIEW3D.program && state.run && state.run.layout;
-    if (Lp && Lp.floors && Math.abs(Lp.plate.width_m - p.plate_width_m) < 0.05) {
-      const pl = Lp.plate, t = (pl.angle_deg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2, f2f = pl.floor_to_floor_m || p.floor_to_floor_m || 3;
-      let s = "";
-      for (const fl of Lp.floors) {
-        const blocks = fl.zones.filter(z => z.block !== "spare" && z.block !== "void").map(z => {
-          const ring = [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(([x, y]) => [mx + (x - mx) * ct - (y - my) * st, my + (x - mx) * st + (y - my) * ct]);
-          return { ring, tone: BLOCK_TONE[z.block] || "#eeeeee", d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
-        }).sort((u, v) => v.d - u.d);
-        for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null);
+    const drawn = VIEW3D.program && state.run ? programLayouts(state.run.layout, p) : [];
+    const ringDepth = ring => ring.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / ring.length;
+    const plainBuilding = b => box(b.footprint, 0, b.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: b.storeys, f2f: b.height_m / b.storeys, zs: Array.from({ length: b.storeys }, (_, k) => k * b.height_m / b.storeys) });
+    if (drawn.length) {
+      // every building of a form from its own layout; one with no layout that matches it is drawn plain
+      for (const { L: Lp, mass } of drawn) {
+        const pl = Lp.plate, t = (pl.angle_deg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2, f2f = pl.floor_to_floor_m || mass.floor_to_floor_m || (mass.height_m && mass.storeys ? mass.height_m / mass.storeys : 3);
+        let s = "";
+        for (const fl of Lp.floors) {
+          const blocks = fl.zones.filter(z => z.block !== "spare" && z.block !== "void").map(z => {
+            const ring = [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(([x, y]) => [mx + (x - mx) * ct - (y - my) * st, my + (x - mx) * st + (y - my) * ct]);
+            return { ring, tone: BLOCK_TONE[z.block] || "#eeeeee", d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
+          }).sort((u, v) => v.d - u.d);
+          for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null);
+        }
+        items.push({ d: ringDepth(mass.footprint), s });
       }
-      items.push({ d: depth, s });
-    } else if (p.buildings && p.buildings.length > 1) p.buildings.forEach(b => items.push({ d: b.footprint.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / b.footprint.length, s: box(b.footprint, 0, b.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: b.storeys, f2f: b.height_m / b.storeys, zs: Array.from({ length: b.storeys }, (_, k) => k * b.height_m / b.storeys) }) }));
+      for (const b of (p.buildings && p.buildings.length > 1 ? p.buildings : [])) if (!drawn.some(x => x.mass === b)) items.push({ d: ringDepth(b.footprint), s: plainBuilding(b) });
+    } else if (p.buildings && p.buildings.length > 1) p.buildings.forEach(b => items.push({ d: ringDepth(b.footprint), s: plainBuilding(b) }));
     else if (p.tiers && p.tiers.length > 1) p.tiers.forEach((t, k) => items.push({ d: depth - k * 1e-4, s: box(t.footprint, t.base_z, t.base_z + t.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: t.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) }));
     else items.push({ d: depth, s: box(p.footprint, p.base_z || 0, (p.base_z || 0) + p.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: p.storeys, f2f: p.floor_to_floor_m, zs: storeyZs(p) }) });
   }

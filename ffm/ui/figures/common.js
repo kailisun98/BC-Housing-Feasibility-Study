@@ -148,6 +148,19 @@ export function sunShadows(parts, bearing, lat) {
 }
 
 /* The parts of a proposed mass that cast a shadow: its tiers where it steps, else the one box. */
+/* The layouts FIG 01's Program switch draws, each with the mass it stands for: one layout for one building, and for a
+   form of several (an R1-1 courtyard) each building's own layout (`layout.others`) beside its outline (8 Dec 2026: the
+   switch drew the front building's blocks only and the rear building vanished from the 3D view). A layout whose plate
+   no longer matches its mass (a stale run) is left out, and that building is drawn plain. */
+export function programLayouts(L, p) {
+  if (!L || !L.floors || !p) return [];
+  const blds = p.buildings && p.buildings.length > 1 ? p.buildings : null;
+  if (!blds) return Math.abs(L.plate.width_m - p.plate_width_m) < 0.05 ? [{ L, mass: p }] : [];
+  const every = [L, ...(L.others || [])].filter(o => o && o.plate && o.floors && o.building);
+  return every.map(o => ({ L: o, mass: blds.find(b => String(b.key) === String(o.building.key)) }))
+    .filter(x => x.mass && Math.abs(x.L.plate.width_m - x.mass.width_m) < 0.05);
+}
+
 export const massParts = p => (p.buildings && p.buildings.length > 1 ? p.buildings.map(b => ({ ring: b.footprint, top: b.height_m })) : p.tiers && p.tiers.length > 1 ? p.tiers.map(t => ({ ring: t.footprint, top: t.base_z + t.height_m })) : [{ ring: p.footprint, top: (p.base_z || 0) + p.height_m }]);
 
 export function upright(s, a) {

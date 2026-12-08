@@ -47,16 +47,17 @@ import { syncArchitectRail } from "../architect.js";
 import { applyModeToMemo } from "../modes.js";
 import { myName, syncIssueButton } from "../issue.js";
 import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
-import { archSummaryHtml, archUnitsHtml, drawLayout, openLayoutTool, drawViewHtml, placeSitePlan, wireArchSummary, wireDrawView } from "./architect-read.js";
+import { archSummaryHtml, archUnitsHtml, drawLayout, drawViewHtml, placeSitePlan, wireArchSummary, wireDrawView } from "./architect-read.js";
 import { guidelinesHtml } from "./guidelines.js";
 import { plainFrontHtml, wirePlainFront } from "./plain.js";
 import { cohousingCardHtml } from "../cohousing.js";
 import { printEnquiry } from "./enquiry.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
-whenShown("drawings", () => requestAnimationFrame(() => { refitFigures(); openLayoutTool(); }));
+// (8 Dec 2026: the block editor no longer opens by itself with the Drawings; Edit blocks in the drawing bar opens it)
+whenShown("drawings", () => requestAnimationFrame(() => refitFigures()));
 whenShown("siteplan", () => requestAnimationFrame(() => refitFigures()));   // the architect's plan has its own part
-document.addEventListener("ffm:layout-tool", () => drawLayout());
+document.addEventListener("ffm:layout-tool", () => drawLayout());   // Edit blocks, and an open item's link to it, go to the plans
 
 export function renderQuiet() {
   if (state.run) return;  // a run is on screen: leave it

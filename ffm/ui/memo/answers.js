@@ -198,7 +198,9 @@ export function layoutOpenItems(run) {
   }
   const broken = lay.geometry || [];
   if (broken.length) {
-    out.push({ title: "Blocks placed by hand that break the plate", status: "fail",
+    // `edit`: the floor the item names, where the page links "Edit blocks" to the editor (8 Dec 2026); the paper and
+    // memo.md print the sentence as it is
+    out.push({ title: "Blocks placed by hand that break the plate", status: "fail", edit: { level: broken[0].level ?? 0 },
       action: `Architect: ${broken.length} problem${broken.length === 1 ? "" : "s"} in the hand placement: ${broken.slice(0, 3).map(g => g.note || g.kind || "").join("; ")}${broken.length > 3 ? "; …" : ""}. Fix them in Edit blocks before issuing.` });
   }
   // the exits, from the building code (bcbc.exits): a floor over the travel distance, with its stairs too close
@@ -211,7 +213,7 @@ export function layoutOpenItems(run) {
       // homes with their own doors have no core to move (25 Nov 2026: "Move or add a core" on a plan with none)
       out.push({ rule_id: eg.rule_id, title: "Exits: the upper homes' own stairs (BC Building Code, Part 9)", status: eg.status,
         action: `Architect: on ${bad.length} of ${(eg.floors || []).length} floors a home is reached by its own stair above the ground floor. ${eg.summary || ""} Draw each stair and its exit and confirm them against Part 9 (9.9.9, egress from dwelling units), which the rules do not hold.` });
-    } else out.push({ rule_id: eg.rule_id, title: "Exits: travel distance, separation and dead ends (BC Building Code)", status: eg.status,
+    } else out.push({ rule_id: eg.rule_id, title: "Exits: travel distance, separation and dead ends (BC Building Code)", status: eg.status, edit: { level: first ? first.level ?? 0 : 0 },
       action: `Architect: ${bad.length} of ${(eg.floors || []).length} floors ${bad.length === 1 ? "does" : "do"} not pass the exit clauses${first ? ` (${first.name}: ${egressLine(first)})` : ""}. ${eg.summary || ""} Move or add a core in Edit blocks; the sprinkler assumption${eg.sprinklered_is_placeholder ? " is a placeholder" : ""} and the clause figures are unverified against the code text.` });
   }
   return out;
@@ -237,11 +239,16 @@ export function answerUnsure(L, run, head = null) {
   // manager's, who carries the memo (17 Nov 2026: a "—" under Who beside "Each names who resolves it"); lanes.js
   // reads the same names for the drawing above the table
   const who = whoOf;
-  const todo = u => todoOf(u) || "—";
+  // the architect's "Edit blocks" in an open item opens the editor on the floor it names (8 Dec 2026: the item is where
+  // the architect learns of the problem; figures/cards.js `openBlocks` takes the click)
+  const todo = u => {
+    const t = h(todoOf(u) || "—");
+    return u.edit && state.mode === "architect" ? t.replace("Edit blocks", `<a href="#sheet-editor" class="edit-blocks-link" data-level="${h(u.edit.level)}">Edit blocks</a>`) : t;
+  };
   // who resolves what, drawn: a lane per person, the site's facts, then the design, then the funders (20 Nov 2026)
   const lanes = n ? lanesHtml(items, refOf) : "";
   const table = n ? `${lanes}<table class="plain open-items"><thead><tr><th>Ref</th><th>Item</th><th>Status</th><th>Who</th><th>What to do</th></tr></thead><tbody>
-    ${items.map(u => `<tr><td data-k="Ref">${refOf(u.rule_id) ? `<b class="ref" title="${h(u.title)}">${h(refOf(u.rule_id))}</b>` : "—"}</td><td data-k="Item">${h(u.title)}</td><td class="status" data-k="Status">${pill(u.status)}</td><td class="who" data-k="Who">${h(who(u))}</td><td class="todo" data-k="What to do"><span class="measure">${h(todo(u))}</span></td></tr>`).join("")}
+    ${items.map(u => `<tr><td data-k="Ref">${refOf(u.rule_id) ? `<b class="ref" title="${h(u.title)}">${h(refOf(u.rule_id))}</b>` : "—"}</td><td data-k="Item">${h(u.title)}</td><td class="status" data-k="Status">${pill(u.status)}</td><td class="who" data-k="Who">${h(who(u))}</td><td class="todo" data-k="What to do"><span class="measure">${todo(u)}</span></td></tr>`).join("")}
   </tbody></table>` : "";
   // the clauses also marked uncertain that are not open items here, named, so the two counts reconcile (17 Nov 2026:
   // "Four open items" over a clause table counting 6 Uncertain); the outright limits are answered by the rezoning

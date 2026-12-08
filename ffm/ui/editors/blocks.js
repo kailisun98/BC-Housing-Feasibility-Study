@@ -15,7 +15,7 @@ import { refreshSummary, renderForm } from "../schedule.js";
 import { markStale, onOptionChange, tidyOption } from "../files.js";
 import { OPTION_FIELDS } from "../fields.js";
 import { egressLine } from "../memo/answers.js";
-import { refreshPlanFloor, scrollUnderBars } from "../figures/cards.js";
+import { refreshPlanFloor, scrollUnderBars, showPlanFloor } from "../figures/cards.js";
 import { HALF, northArrow, projectTurn, siteContext, sunShadows, turnFrame, upright } from "../figures/common.js";
 
 const EDIT_BLOCKS = [["studio", "Studio"], ["one_bed", "One-bedroom"], ["two_bed", "Two-bedroom"], ["three_bed_plus", "Three-bedroom+"], ["four_bed", "Four-bedroom"], ["non_residential", "Non-residential"], ["amenity", "Amenity"], ["services", "Services, bicycles"], ["core", "Core"], ["corridor", "Corridor"],
@@ -123,7 +123,9 @@ function clashes(zs) {
   return bad;
 }
 
-export function openEditor(resume) {
+/* `resume` {level, building}: the editor coming back after a run, on the floor it was on. `at` {level, building,
+   overview}: the floor the plans' picker showed, or the one an open item names (8 Dec 2026: one floor control). */
+export function openEditor(resume, at = null) {
   const run = state.run;
   if (!run || !run.layout) return;
   const lay = (state.option && state.option.layout) || {};
@@ -165,26 +167,55 @@ export function openEditor(resume) {
   else editor.msg = null;
   const fig = $('.figure.sheet[data-sheet="plans"]');
   $$(".sheet-body", fig).forEach(x => { x.hidden = true; });
-  $("#edit-blocks").setAttribute("aria-expanded", "true");
-  $("#edit-blocks").textContent = "Close the editor";
   $("#sheet-editor").hidden = false;
+  // opened from the picker's Overview, the editor starts on the ground floor and gives the Overview back on closing
+  editor.fromOverview = !!(at && at.overview);
+  if (at && at.level != null && run.layout.floors[at.level] && !(at.building && editor.buildings && String(at.building) !== String(editor.building))) editor.level = Number(at.level);
   renderEditor();
   const L = run.layout, left = (L.units_total || 0) - (L.units_placed || 0);
   say(fromOption
     ? "Block editor: your placement, as the option carries it. Drag a block from the program onto the plate, or move one on the plate (or Tab to it and use the arrows); the engine checks every move."
     : `Block editor: the memo's own plan, ${L.units_placed ?? "?"} of ${L.units_total ?? "?"} homes placed${left > 0 ? `, ${left} left to place` : ""}. Move a block (drag it, or Tab to it and use the arrows), or Suggest a grid plan for a different plan laid out afresh on the grid.`, "info");
   checkPlacement();   // a run read from disk may predate what the editor reads (the FSR room)
+  // another building of the form: switched to once the editor is open, then its floor
+  const want = (at && at.building) || (resume && resume.building);
+  if (want != null && editor.buildings && String(want) !== String(editor.building)) editorAt({ level: (at || resume).level, building: want });
+}
+
+/* The open editor on another floor, or another building's floor (an open item's link; the editor coming back). */
+export async function editorAt(at) {
+  if (!editor.open || !at) return;
+  if (at.building != null && editor.buildings && String(at.building) !== String(editor.building)) await switchBuilding(String(at.building));
+  const floors = (editor.result && editor.result.floors) || [];
+  if (at.level != null && floors[at.level] && editor.level !== Number(at.level)) { editor.level = Number(at.level); editor.sel = null; renderEditor(); }
+}
+
+/* Edit blocks, in the drawing bar (memo/architect-read.js), is the editor's one way in and out: an Ink pill while it is
+   closed; quiet while it is open, so "Apply and run the rules" is the one Ink pill there, and "Close without applying"
+   while it holds changes the option does not carry (8 Dec 2026: it said "open it again to apply them", but opening it
+   again starts from the option, so those changes were gone). */
+export function syncEditButton() {
+  const b = $("#edit-blocks");
+  if (!b) return;
+  b.setAttribute("aria-expanded", String(!!editor.open));
+  b.classList.toggle("btn-primary", !editor.open);
+  b.classList.toggle("btn-quiet", !!editor.open);
+  b.textContent = !editor.open ? "Edit blocks" : editor.dirty ? "Close without applying" : "Close the editor";
 }
 
 export function closeEditor() {
+  const dropped = editor.open && editor.dirty;
   editor.open = false;
+  syncEditButton();
   const fig = $('.figure.sheet[data-sheet="plans"]');
   if (!fig) return;
   const view = ($('[data-sheet-view][aria-pressed="true"]', fig) || {}).dataset?.sheetView || "plans";
   $$(".sheet-body", fig).forEach(x => { x.hidden = x.dataset.view !== view; });
   $("#sheet-editor").hidden = true;
-  const b = $("#edit-blocks"); if (b) { b.setAttribute("aria-expanded", "false"); b.textContent = "Edit blocks"; }
-  if (editor.dirty && !editor.applied) say("The editor closed with changes not applied to the option; open it again to apply them.", "info");
+  // the plans show the floor the editor was on
+  const first = editor.buildings ? editor.buildings[0].key : null;
+  showPlanFloor(editor.level, editor.buildings ? editor.building : null, editor.fromOverview && editor.level === 0 && editor.building === first);
+  if (dropped) setStatus("The block editor closed without applying its changes: the option keeps the plan it had.", "info");
 }
 
 /* ---------------------------------------------------------------- undo, and the cores that stand on every floor */
@@ -472,6 +503,7 @@ function renderEditor() {
   const box = $("#sheet-editor");
   if (!box) return;
   editor.pendingRender = false;
+  syncEditButton();   // "Close without applying" while the editor holds changes the option does not carry
   const L = editor.result || state.run.layout, p = L.plate, B = bandsOf(p), m = mod();
   if (!L.floors[editor.level]) editor.level = 0;
   const zs = editor.zones[String(editor.level)] || (editor.zones[String(editor.level)] = []);

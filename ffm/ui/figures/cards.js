@@ -338,7 +338,7 @@ export function renderFigures(run) {
     const lotNote = lotAreaNote(m);
     out.push(`<figure class="card figure" data-fig="plan">
       <div id="fig-01">${figOne(m, ctx)}</div>
-      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright, dashed over it</span><span><i class="fig-env"></i>setback envelope</span><span><i class="fig-tree"></i>tree</span><span><i class="fig-building"></i>building</span><span><i class="fig-context"></i>road</span></div>
+      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright, dashed over it</span><span><i class="fig-lot"></i>property line</span><span><i class="fig-env"></i>setback line</span><span><i class="fig-tree"></i>tree</span><span><i class="fig-building"></i>building</span><span><i class="fig-context"></i>road</span></div>
       <figcaption>${planCaption(m, ctx)}</figcaption>
       ${lotNote ? `<p class="note">${h(lotNote)}</p>` : ""}
     </figure>`);
@@ -369,7 +369,7 @@ function renderSheets(run, n0) {
   const L = run.layout, S = run.sheets;
   // a re-rendered memo redraws this figure, so an open editor is put away; in architect mode it comes back on the
   // floor it was on (23 Nov 2026: after Apply and Run the rules the architect had to reopen it and find the floor again)
-  editor.resume = editor.open && state.mode === "architect" ? { level: editor.level } : null;
+  editor.resume = editor.open && state.mode === "architect" ? { level: editor.level, building: editor.building } : null;
   editor.open = false;
   editor.result = null;  // and the floor picker reads this run's layout until the editor has checked a placement
   if (planBuilding != null && !everyBuilding(L).some(o => buildingKey(o) === planBuilding)) planBuilding = null;
@@ -389,8 +389,7 @@ function renderSheets(run, n0) {
   const stamp = `<span class="layout-stamp">First layout from the rules · not yet checked by the architect</span>`;
   out.push(`<figure class="card figure sheet layout-sheet" data-sheet="plans">
     <div class="fig-head"><div class="eyebrow">${fig(n0)} · Plans by program${L.edited ? ' <span class="cont">· placed by hand</span>' : ""}</div>${stamp}
-      <div class="fig-tools"><div class="seg" role="group" aria-label="Plans or axonometric"><button type="button" class="segbtn" data-sheet-view="plans" aria-pressed="true">Plan</button><button type="button" class="segbtn" data-sheet-view="axon" aria-pressed="false">Axon</button></div>
-      <button type="button" class="btn btn-small" id="edit-blocks" aria-expanded="false" title="Drag, resize, add or remove the blocks; the engine checks every move">Edit blocks</button></div></div>
+      <div class="fig-tools"><div class="seg" role="group" aria-label="Plans or axonometric"><button type="button" class="segbtn" data-sheet-view="plans" aria-pressed="true">Plan</button><button type="button" class="segbtn" data-sheet-view="axon" aria-pressed="false">Axon</button></div></div></div>
     <div class="sheet-body" data-view="plans">
       <div class="seg plans-floors" role="group" aria-label="Which floor plan to show">${planFloorButtons(L)}</div>
       <div class="plans-overview"${planFloor == null ? "" : " hidden"}>${S.plans || ""}</div>
@@ -407,7 +406,7 @@ function renderSheets(run, n0) {
   out.push(`<figure class="card figure sheet" data-sheet="elevations"><div class="eyebrow">${fig(n0 + 2)} · Preliminary elevations</div><div class="sheet-body">${S.elevations || ""}</div>
     <figcaption>Storeys × floor to floor; one window per unit on its side as the rhythm, the ground floor glazed where the non-residential space is; the outright height dashed grey${run.massing && run.massing.policy_benchmark && run.massing.policy_benchmark.height_m ? ", the staff benchmark amber" : ""}. A placeholder for the elevation study, not a design.</figcaption></figure>`);
   out.push(`<figure class="card figure sheet" data-sheet="site"><div class="eyebrow">${fig(n0 + 3)} · Code site plan</div><div class="sheet-body">${S["site-plan"] || ""}</div>
-    <figcaption>The lot, the yards dimensioned, the setback envelope dashed red, ${nBuildings > 1 ? "every building's footprint blue under its name" : "the footprint blue"}, tree protection barriers where the survey gives positions; the table reads FSR, height, coverage and yards against the schedule where the stack has one.</figcaption></figure>`);
+    <figcaption>The lot within its property line, the setback line dashed red over the buildings, the yards dimensioned along the foot and the right, ${nBuildings > 1 ? "every building's footprint blue under its name" : "the footprint blue"}, tree protection barriers where the survey gives positions; the table reads FSR, height, coverage and yards against the schedule where the stack has one.</figcaption></figure>`);
   return out;
 }
 
@@ -531,18 +530,7 @@ function wireSheets() {
     if (editor.open) loaded.blocks.closeEditor();   // open means its module is in
     $$(".sheet-body", fig).forEach(x => { x.hidden = x.dataset.view !== b.dataset.sheetView; });
   }));
-  // the way in from the top of the memo: the title block's "Massing and plans" goes to FIG 03 and opens the editor
-  const go = $("#open-editor-btn");
-  if (go) go.onclick = () => {
-    const fig = $('.figure.sheet[data-sheet="plans"]');
-    if (!fig) { toast("Run the rules first: the plans are drawn from a run.", true); return; }
-    selectTab("drawings", { scroll: false });   // the plans are in the Drawings tab (26 Nov 2026)
-    document.dispatchEvent(new CustomEvent("ffm:layout-tool"));   // the architect's Drawings shows one drawing at a time: the layout
-    scrollUnderBars(fig);
-    // then to the editor's own toolbar, once it is open (it moves the keyboard into itself, which scrolls)
-    loadBlocks().then(b => { if (!editor.open) b.openEditor(); requestAnimationFrame(() => scrollUnderBars($("#sheet-editor"))); })
-      .catch(e => toast(`Could not load the block editor: ${e.message}`, true));
-  };
+  // (8 Dec 2026: the title block's "Massing and plans" is gone; Edit blocks in the drawing bar is the one way in)
   refreshPlanFloor();
   if (editor.resume) {
     const back = editor.resume; editor.resume = null;
@@ -550,9 +538,45 @@ function wireSheets() {
     loadBlocks().then(b => { if (!editor.open && $("#sheet-editor")) b.openEditor(back); }).catch(() => {});
   }
   const eb = $("#edit-blocks");
-  if (eb) eb.addEventListener("click", () => loadBlocks()
-    .then(b => (editor.open ? b.closeEditor() : b.openEditor()))
-    .catch(e => toast(`Could not load the block editor: ${e.message}`, true)));
+  if (eb) eb.addEventListener("click", () => {
+    if (!editor.open) { openBlocks(); return; }
+    loadBlocks().then(b => b.closeEditor()).catch(e => toast(`Could not load the block editor: ${e.message}`, true));
+  });
+  if (!editLinksWired) {
+    // an open item's "Edit blocks" (memo/answers.js) opens the editor on the floor the item names
+    editLinksWired = true;
+    document.addEventListener("click", e => {
+      const a = e.target.closest && e.target.closest("a.edit-blocks-link");
+      if (!a) return;
+      e.preventDefault();
+      openBlocks({ level: Number(a.dataset.level) || 0, building: a.dataset.building || null }, true);
+    });
+  }
+}
+let editLinksWired = false;
+
+/* The block editor's ways in (8 Dec 2026): Edit blocks in the drawing bar, and an open item's "Edit blocks". The
+   Drawings show the plans, and the editor opens on the floor the picker shows (Overview: the ground floor), or on the
+   floor asked for; with the editor already open, it goes to that floor. One floor control: the picker hands its floor
+   to the editor, and the editor hands its floor back on closing (`showPlanFloor`). */
+export function openBlocks(at = null, scroll = false) {
+  const fig = $('.figure.sheet[data-sheet="plans"]');
+  if (!fig) { toast("Run the rules first: the plans are drawn from a run.", true); return; }
+  selectTab("drawings", { scroll: false });
+  document.dispatchEvent(new CustomEvent("ffm:layout-tool"));   // the architect's Drawings shows one drawing at a time: the plans
+  const where = at || { level: planFloor == null ? 0 : planFloor, building: planFloor == null ? null : planBuilding, overview: planFloor == null };
+  loadBlocks().then(b => {
+    if (editor.open) b.editorAt(where); else b.openEditor(null, where);
+    if (scroll) requestAnimationFrame(() => scrollUnderBars($("#sheet-editor")));
+  }).catch(e => toast(`Could not load the block editor: ${e.message}`, true));
+}
+
+/* The picker shows the floor the editor was on when it closes (an editor opened from the Overview that never left the
+   ground floor of the first building gives the Overview back). */
+export function showPlanFloor(level, building, overview = false) {
+  if (overview) { planFloor = null; planBuilding = null; }
+  else { planFloor = level == null ? null : Number(level); planBuilding = building == null || building === "" ? null : String(building); }
+  refreshPlanFloor();
 }
 
 /* FIG 01's boundary editor: once its module is in, it wires the head itself; until then the two buttons a closed

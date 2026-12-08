@@ -3,7 +3,7 @@
 
 import { fmtNum, h } from "../core/util.js";
 import { bnd, state } from "../core/state.js";
-import { BLOCK_TONE, crossingsAtX, FIG, HALF, halo, massParts, northArrow, NS, polyEl, projectTurn, scaleBar, sectionCut, sunShadows, SVG_OPEN, upright } from "./common.js";
+import { BLOCK_TONE, crossingsAtX, FIG, HALF, halo, massParts, northArrow, NS, polyEl, programLayouts, projectTurn, scaleBar, sectionCut, sunShadows, SVG_OPEN, upright } from "./common.js";
 import { VIEW3D } from "./fig3d.js";
 
 /* The plan frames the lot and about this much around it (20 Nov 2026: it framed the whole 240 m of context, so the lot
@@ -61,7 +61,9 @@ export function figPlan(m, ctx, fsIn = null) {
   for (const tr of ctx.streetTrees.concat(ctx.osmTrees)) soft += `<circle cx="${f2(X(tr.x))}" cy="${f2(Y(tr.y))}" r="${tr.crown}" fill="${HALF.tree}" fill-opacity="0.35" stroke="${HALF.treeLine}" stroke-width="0.6" ${NS}/>`;
   s += `<g class="plan-context" opacity="0.5">${soft}</g>`;
 
-  s += polyEl(P(lotRing), `id="lot-poly" fill="${FIG.paper}" stroke="${FIG.lot}" stroke-width="1.2"`);
+  // the lot's paper; its line is the property line, drawn over the buildings below (the boundary editor moves this
+  // outline as a corner is dragged, so while it is open the line stays on it)
+  s += polyEl(P(lotRing), `id="lot-poly" fill="${FIG.paper}" stroke="${bnd.open ? FIG.lot : "none"}" stroke-width="1.2"`);
   // a building that stays (massing: lot.existing): its outline as found, hatched light, under what is proposed
   // and named, so it is not read as a footprint proposed (5 Dec 2026, wish list piece 2: a group's common house says so)
   // a group's common house is the largest kept outline; any other is a building kept
@@ -73,7 +75,7 @@ export function figPlan(m, ctx, fsIn = null) {
   });
   // an assembly: each lot's own outline, a long dash, so the lot lines the building crosses read under it
   if (!bnd.open) for (const lt of m.lot.lots || []) s += polyEl(P(lt.ring), `class="lot-part" fill="none" stroke="${FIG.lot}" stroke-width="0.6" stroke-dasharray="8 3 1.5 3"`);
-  s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
+  if (bnd.open) s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
   // the plate box, dotted: where it stands turned to the lot's longest side (massing: envelope.box.ring) it is drawn turned
   if (m.envelope.box && m.lot.bbox) { const b = m.envelope.box; s += polyEl(P(b.ring || [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.d], [b.x, b.y + b.d]]), `fill="none" stroke="${FIG.env}" stroke-width="0.6" stroke-dasharray="1.5 1.5"`); }
   // the proposed footprint, then the outright one drawn over it as a heavy dashed outline, so both read in plan
@@ -87,8 +89,9 @@ export function figPlan(m, ctx, fsIn = null) {
   // more than one building (massing's `buildings`, an R1-1 courtyard or side-by-side form): each its own outline
   if (masses.proposed) for (const b of (masses.proposed.buildings && masses.proposed.buildings.length ? masses.proposed.buildings : [masses.proposed])) s += polyEl(P(b.footprint), `fill="${FIG.proposedFill}" stroke="${FIG.proposedStroke}" stroke-width="1.2" fill-opacity="0.5"`);
   // the program on the ground floor, in its tones, where it is asked for: the layout's blocks, turned with the mass
-  const Lp = VIEW3D.program && masses.proposed && state.run && state.run.layout;
-  if (Lp && Lp.floors && Lp.floors[0] && Math.abs(Lp.plate.width_m - masses.proposed.plate_width_m) < 0.05) {
+  // (every building of a form, each from its own layout)
+  for (const { L: Lp } of VIEW3D.program && masses.proposed && state.run ? programLayouts(state.run.layout, masses.proposed) : []) {
+    if (!Lp.floors[0]) continue;
     const pl = Lp.plate, a = (pl.angle_deg || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2;
     for (const z of Lp.floors[0].zones) {
       if (z.block === "spare" || z.block === "void") continue;
@@ -97,6 +100,14 @@ export function figPlan(m, ctx, fsIn = null) {
     }
   }
   if (masses.outright) s += polyEl(P(masses.outright.footprint), `fill="${FIG.outrightFill}" fill-opacity="${masses.proposed ? 0.35 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3"`);
+  // the setback line and the property line over the buildings (8 Dec 2026, Kai: "the massing currently placed goes over
+  // the setbacks. Show property line and setback line."): drawn under the footprints, the setback line went out of sight
+  // wherever a building stood on it, and a building at its yard read as one past it. The property line is a phantom
+  // line (long, short, short), apart from the section line's long and short
+  if (!bnd.open) {
+    s += polyEl(P(m.envelope.polygon), `class="setback-line" fill="none" stroke="${FIG.env}" stroke-width="1.3" stroke-dasharray="4 3" pointer-events="none"`);
+    s += polyEl(P(lotRing), `class="property-line" fill="none" stroke="${FIG.lot}" stroke-width="1.4" stroke-dasharray="10 2.5 2 2.5 2 2.5" pointer-events="none"`);
+  }
   // tree ids only where there is room for them: at the label size, schematic trees along the rear would overprint
   const gap = ctx.trees.reduce((g, tr, i) => Math.min(g, ...ctx.trees.slice(i + 1).map(u => Math.hypot(u.x - tr.x, u.y - tr.y))), Infinity);
   const ids = gap > fs * 2.4;

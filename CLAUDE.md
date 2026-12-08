@@ -725,7 +725,8 @@ Kai found the editor clunky; `editors/blocks.js` was rewritten (the section belo
 
 - **A second architects' run, and its fixes (25 Nov 2026; simulated, on 375 Glen Drive, 15 storeys).** *Way in and out:*
   the title block's action bar has "Massing and plans" (`#open-editor-btn`, architect only; wired in `wireSheets`),
-  which goes to FIG 03 and opens the editor; a run brings the page back to the editor (`openEditor(resume)` scrolls);
+  which goes to FIG 03 and opens the editor (retired 8 Dec 2026: Edit blocks in the Drawings' bar is the one way in);
+  a run brings the page back to the editor (`openEditor(resume)` scrolls);
   "Apply and run the rules" does both in one. *Chrome:* the toolbar is the floors (labelled "Floor · homes", a red dot
   for a floor with a problem), + Level, Plate | Site, Undo and Suggest, over three folds (`details.ed-group`: Plate,
   grid and turn; Options to compare; Step back the upper floors; open state in `editor.groups`). What the editor says is
@@ -1260,7 +1261,8 @@ Issue button should also be more visible on top", laid out by a UX designer's br
   drawings (figures + `.memo-areas`), clauses, ledger, inputs (inputs, sources, fingerprint). `.memo-body` and
   `.memo-rest` are gone. The Reader has no strip (`tabbed()`), every panel shows and `display: contents` keeps the paper's
   CSS order. A jump (`wireJumps`) selects its panel; `?tab=` is written by replaceState; `refitFigures` (figures/cards.js)
-  refits FIG 01/02 when Drawings is shown, and Massing and plans and a resumed editor select Drawings first. **Retired:**
+  refits FIG 01/02 when Drawings is shown, and Edit blocks (Massing and plans until 8 Dec 2026) and a resumed editor
+  select Drawings first. **Retired:**
   `#view-switch`, `setView`, `VIEW_KEY`, `state.view`, `renderPreview3D` and the 3D preview page (FIG 01's Plan | 3D is
   the 3D view). `--bars-h` is measured (main.js), `--tabs-h` 41px, `--memo-max` 1600px; container queries on the panels
   replace the 920px caps, the 460px figure column and the architect's 1600/1800px rules.
@@ -2537,9 +2539,9 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
   engine's guidelines rows against this build, and for a rezoning the current zoning beside the zoning proposed, from
   two `/api/read-site` readings, `wireArchSummary`; then "Is it allowed?" and "What should be resolved?", which is
   `answerUnsure` with another heading; no funders, no money), 02 Site plan (FIG 01 and the code site plan, moved out of
-  the drawings by `placeSitePlan` before the figures are wired), 03 Drawings (one at a time: Layout, Axonometric,
-  Section, Stacking and elevations, `#panel-drawings[data-draw]`; the block editor opens by itself the first time a
-  memo's layout is shown, `openLayoutTool`), 04 Area schedule (`archUnitsHtml`: homes asked and placed by type, then the
+  the drawings by `placeSitePlan` before the figures are wired), 03 Drawings (one at a time: Plans, Axonometric,
+  Section, Stacking and elevations, `#panel-drawings[data-draw]`; the block editor opens only from Edit blocks, since
+  8 Dec 2026, see "The architect's panel, tabs, ledger, site plan and drawings" below), 04 Area schedule (`archUnitsHtml`: homes asked and placed by type, then the
   floor-by-floor schedule), 05 Ledger (the ledger, with the limits clause by clause, Clauses applied, and the inputs,
   sources and fingerprint in folds). tabs.js: `summary`, `siteplan`, `areas`; `ALIAS` lets a tab asked for by another
   layout's name open its nearest part; a panel's `data-label` words its tab.
@@ -2676,6 +2678,57 @@ page", "Sections", the home page's paragraph); what a later session must know:
   cannot pair at full size there); how.html's statuses table and "What it does not know yet" box stop at about three
   quarters of the width; the close's right third is empty beside the form. The detector's "cramped padding" on every
   `.sec` is false (it does not resolve the padding's variable).
+
+## The architect's panel, tabs, ledger, site plan and drawings (8 Dec 2026)
+
+Kai (`/impeccable colorize`, and a list of bugs): the setup "feels a little jumbled", shade the tab you are in, make
+the ledger easier to read; Program lost the rear building; the code site plan's dimensions belong at the bottom and the
+right; the massing ran over the setbacks with no property or setback line shown; "Layout" should read "Plans"; Edit
+blocks was too hidden (a UX designer, AI, Opus, was consulted); the page jittered between tabs. DESIGN.md has the
+visual rules ("The Setup as a Stepper" and the others after "The Architect's Five Parts"). What a later session must know:
+- **The setup as a stepper** (architect.js `stepHtml`, the `.arch-step*` / `.arch-n` rules in app.css): a 20px badge a
+  step (Ink with a check once done, the deep signal with its number on the open step, which also says ", the step you
+  are on:" to a screen reader, a grey ring ahead) and a line down the sheet. Field labels are sentence case at 12px 500;
+  only a section's `.pl-sub` is the key. Where every yard is a placeholder, one line says so under the grid instead of
+  one a yard (`allPlaceholder` in `lotBody`). On an R1-1 design the rail has no Homes and sizes group (`isR11(A.D)`):
+  the form's own step holds the homes.
+- **The tabs** (`memo/tabs.js` `renderTabs`, app.css `.memo-tab`): the selected tab is Ink 600 on a 12% Blue wash with
+  the 2px Ink rule. The label is `.mt-l` with `data-text`, an inline grid whose hidden 600 copy (`::after`) holds the
+  bold width, so selecting a tab moves nothing.
+- **The jitter**: a short panel made the page shorter than where it was scrolled, the browser clamped the scroll and the
+  sticky strip moved. `.memo-panels` has a min-height of the window under the bars and the strip (the strip alone under
+  760px) outside the Reader; the panel's fade starts at .6 opacity, 140ms. Measured at 1440 × 900: the strip held at
+  88px and every panel's top at 136px across every switch.
+- **The ledger** (`memo/ledger.js`): a layer's summary is a tinted band with the letter in a ruled square, the name and
+  its document split from the title (`.layer-name`, `.layer-doc`), the counts on the right and "N not applicable" as
+  muted text (`.na-count`). Rows carry `st-<status>` (a fail row on a 60% fail wash); a finding leads with its first
+  sentence (`leadSentence`, which splits only at a sentence's end: `leadCont`'s split at ";" greyed out the reason a
+  rule failed); the numbers are a `dl.nums-list` of key and figure (`valuesPairs`, `valuesList`; `valuesWords` is the
+  same pairs as words). Rows stay in rule order so A1… read in sequence (a worst-first sort was declined). On a phone
+  the summary wraps letter, name, chevron, then the counts, and an empty "Numbers used" hides.
+- **Program keeps every building** (`figures/common.js` `programLayouts(L, mass)`): FIG 01's Program switch, in plan
+  and in 3D, draws each building of a form from its own layout (`layout.others`); a layout whose plate no longer
+  matches its mass is left out and that building is drawn plain. Before, only the front building's blocks were drawn
+  and the rear building vanished.
+- **FIG 06, the code site plan** (`layout.svg_site_plan`): the dimension chains run along the foot and the right of the
+  lot, outside it (the yards, then the lot's overall size, `TIER` 24 apart), with slash ticks; the property line and the
+  setback line are drawn over the footprints, and its key names both. FIG 01's plan does the same (`plan.js`:
+  `.setback-line`, `.property-line` over the buildings; while the boundary editor is open the lot's own outline stays
+  under the handles) and its legend has both lines (`.fig-lot` in app.css). A mass over the setbacks now shows over
+  them. `tests/test_ui_pass_2026_12_08.py` checks the chains sit outside the lot on 998 and Expo.
+- **Drawings: Plans, and Edit blocks** (`memo/architect-read.js` `DRAW`, `drawViewHtml`, `wireDrawView`;
+  `figures/cards.js` `openBlocks`, `showPlanFloor`; `editors/blocks.js` `openEditor(resume, at)`, `editorAt`,
+  `syncEditButton`). "Layout" reads "Plans". `#edit-blocks` is an Ink pill at the right end of the drawing bar on
+  every drawing, the one way into the editor: it selects Plans and opens the editor on the floor and building the
+  plans' picker shows (Overview opens the ground floor and gives the Overview back on close); closing puts the picker on
+  the editor's floor. While the editor has changes it reads "Close without applying" (Quiet), and closing says the
+  option keeps the plan it had; switching to another drawing with changes asks first (`leaveEditor`). An open item that
+  says "Edit blocks" (blocks that break the plate, exits) links it on the floor it names (`edit` {level} in answers.js,
+  `a.edit-blocks-link`). **Retired:** `#open-editor-btn` (Massing and plans), `openLayoutTool` (the editor opening by
+  itself on the first Drawings), `.ar-draw-note`, and the old Edit blocks button in the plans' figure tools.
+- Checked in the browser at 1440 and 375px on a run of 3567 W 27th Ave (an R1-1 courtyard; the run was deleted
+  before the commit), FIG 06 on 998 and Expo by the tests; the pane was hidden, so screenshots came from headless
+  Edge. Not done: the stepper and the ledger were not checked at night.
 
 ## Rules from the assignment brief (binding)
 

@@ -312,11 +312,13 @@ function lotBody() {
           const mine = x.key === t && D && D.storeys && D.tenure === x.key && !(f && f.storeys) ? `${h(fmtNum(D.gfa_m2))} m² · ${st(D.storeys)}, on what you set` : "";
           return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(x.word)}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
         }).join("")}</div></div>` : "";
+  // every yard a placeholder: the line under the grid says so once, not once a yard (8 Dec 2026, the UI pass)
+  const allPlaceholder = !!D && (D.yards || []).every(y => y.placeholder && !y.yours);
   const yards = D && (D.yards || []).length
     ? `<fieldset class="arch-field arch-yards${A.dBusy ? " busy" : ""}"><legend class="arch-label">Setbacks (m)</legend>
         <div class="arch-yard-grid">${D.yards.map(y => `<label class="arch-yard" for="arch-yard-${h(y.key)}"><span>${h(y.word.replace(/ yard.*$/i, "").replace(/^Exterior side$/i, "Street side"))}</span>
-          <input type="number" id="arch-yard-${h(y.key)}" data-yard="${h(y.key)}" min="0" step="0.1" inputmode="decimal" value="${h(y.value)}"${y.short ? ' aria-invalid="true"' : ""} aria-describedby="arch-yard-n-${h(y.key)}">
-          <span class="arch-note${y.short || (y.yours && !(Number(y.value) > Number(y.minimum))) ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${h(yardNote(y))}</span></label>`).join("")}</div>
+          <input type="number" id="arch-yard-${h(y.key)}" data-yard="${h(y.key)}" min="0" step="0.1" inputmode="decimal" value="${h(y.value)}"${y.short ? ' aria-invalid="true"' : ""}${allPlaceholder ? "" : ` aria-describedby="arch-yard-n-${h(y.key)}"`}>
+          ${allPlaceholder ? "" : `<span class="arch-note${y.short || (y.yours && !(Number(y.value) > Number(y.minimum))) ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${h(yardNote(y))}</span>`}</label>`).join("")}</div>
         ${D.plate && D.plate.area_m2
           ? `<p class="help">${D.yards.every(y => y.placeholder && !y.yours) ? "Placeholders: the rules hold no setbacks for this zoning." : `Filled in from ${h((L.district || zoned || "the zoning") + (site.tested_district ? ", the zoning proposed" : ""))}.`} The plate they leave is <b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`
           : `<p class="pl-warn" role="status">These setbacks leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${cornerStreets(site).length > 1 ? "Choose the other street as the front below, or set" : "Set"} the setbacks you are testing: one under the schedule's minimum is a relaxation to confirm with the City.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`}
@@ -436,7 +438,7 @@ function stepHtml(n, fresh) {
   const body = !open ? "" : n === 1 ? siteBody() : n === 2 ? lotBody() : `${buildingBody()}${homesBody()}`;
   return `<li class="arch-step${open ? " open" : ""}${done ? " done" : ""}">
       <h2><button type="button" class="arch-step-h" id="arch-step-${n}" data-step="${n}" aria-expanded="${open}"${open ? ` aria-controls="arch-body-${n}"` : ""}${enabled ? "" : " disabled"}>
-        <span class="arch-n">${done && !open ? `${CHECK}<span class="sr-only">done:</span>` : `0${n}`}</span>
+        <span class="arch-n">${done && !open ? `${CHECK}<span class="sr-only">done:</span>` : open ? `${n}<span class="sr-only">, the step you are on:</span>` : n}</span>
         <span class="arch-t">${h(STEP_TITLE()[n - 1])}</span>
         <span class="arch-s">${h(sum)}</span>
       </button></h2>
@@ -868,7 +870,7 @@ function railHtml() {
       ${groupHtml("parcel", "The site", siteSum(), `${parcelFacts(site, false)}<p><button type="button" class="btn btn-quiet btn-small" id="arch-another">Another site</button></p>`)}
       ${groupHtml("lot", "Zoning and setbacks", lotSum(), lotBody())}
       ${groupHtml("building", "The building", buildingSum(), buildingBody())}
-      ${groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
+      ${isR11(A.D) ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       <div class="arch-rail-foot" aria-live="polite">${foot}</div>
     </section>`;
 }

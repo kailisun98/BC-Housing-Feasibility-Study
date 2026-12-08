@@ -15,6 +15,7 @@
 import { $, $$, fmtNum, h, pill } from "../core/util.js";
 import { editor, state } from "../core/state.js";
 import { postJSON } from "../core/api.js";
+import { loaded } from "../core/lazy.js";
 import { answerAllowed, answerUnsure, unverifiedLine } from "./answers.js";
 import { r11BuildingsHtml, r11ChecksHtml, r11Lead, r11MixWords } from "../r11.js";
 
@@ -164,59 +165,52 @@ export function archUnitsHtml(run) {
 // ---- Drawings: one drawing at a time
 
 let drawView = "layout";
-const DRAW = [["layout", "Layout"], ["axon", "Axonometric"], ["section", "Section"], ["more", "Stacking and elevations"]];
+// 8 Dec 2026 (Kai: "change 'layout' to 'plans'"): the label only; the key stays, so the CSS and the state read as before
+const DRAW = [["layout", "Plans"], ["axon", "Axonometric"], ["section", "Section"], ["more", "Stacking and elevations"]];
 
+/* The drawing switch, and the block editor's one way in at its right end (8 Dec 2026, Kai: "Edit blocks is too hidden",
+   laid out by a UX designer's brief the same day): an Ink pill on every view, where it had been a small grey pill in
+   FIG 03's head behind the amber stamp, with a second way in ("Massing and plans") under another name and an editor
+   that opened by itself. The pill turns quiet and reads "Close the editor" while the editor is open (editors/blocks.js). */
 export function drawViewHtml(run) {
   if (!(run.layout && run.sheets)) return "";
   return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${drawView === k}">${w}</button>`).join("")}</div>
-      <p class="cont ar-draw-note" id="ar-draw-note"></p></div>`;
+      <button type="button" class="btn btn-primary" id="edit-blocks" aria-expanded="false" aria-controls="sheet-editor" title="Move, size, add or remove the blocks of the plans, floor by floor; the engine checks every move">Edit blocks</button></div>`;
 }
-
-const DRAW_NOTE = {
-  layout: "The layout tool: the plans by program, floor by floor. Edit blocks moves, sizes, adds and removes them, and the engine checks every move.",
-  axon: "The same floors stacked, in their program's tones.",
-  section: "Section A–A through the lot: the build against the height limit and the setback envelope.",
-  more: "One bar per floor, and the elevations the storeys give: placeholders for the study, not a design.",
-};
 
 function showDraw(panel, k, refit) {
   drawView = k;
   panel.dataset.draw = k;
   $$("[data-draw]", panel).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.draw === k)));
-  const note = $("#ar-draw-note", panel); if (note) note.textContent = DRAW_NOTE[k] || "";
   // the plans sheet holds both the plans and their axonometric: its own switch is pressed for the one asked
   if (k === "layout" || k === "axon") {
     const want = k === "axon" ? "axon" : "plans";
     const b = $(`.figure.sheet[data-sheet="plans"] [data-sheet-view="${want}"]`, panel);
     if (b && b.getAttribute("aria-pressed") !== "true" && !(want === "plans" && editor.open)) b.click();
   }
+  // the editor stands on the plans: another drawing puts it away
+  if (k !== "layout" && editor.open && loaded.blocks) loaded.blocks.closeEditor();
   if (k === "section" && refit) requestAnimationFrame(refit);
-  if (k === "layout") openLayoutTool();
 }
 
-/* The layout tool opens by itself the first time a memo's Drawings are shown on the layout (Kai: "for Drawings, show the
-   planning layout tool"): the sheet's own Edit blocks is pressed, so the editor loads as it always has. Closed by the
-   architect, it stays closed for that memo. */
-let toolOpened = true;
-export function openLayoutTool() {
-  const panel = $("#panel-drawings");
-  if (toolOpened || state.mode !== "architect" || !panel || panel.hidden || panel.dataset.draw !== "layout" || editor.open) return;
-  const b = $("#edit-blocks", panel);
-  if (!b) return;
-  toolOpened = true;
-  b.click();
+/* Another drawing while the editor holds changes not applied asks first: closing it drops them (8 Dec 2026). */
+function leaveEditor() {
+  if (!editor.open || !editor.dirty) return true;
+  return window.confirm("The block editor has changes not applied to the option. Close it without applying them?");
 }
 
 export function wireDrawView(refit) {
   const panel = $("#panel-drawings");
-  toolOpened = !!editor.resume;   // a new memo: the tool opens with its Drawings, unless the editor is coming back by itself
   if (!panel || !$(".ar-draw", panel)) return;
   if (!DRAW.some(([k]) => k === drawView)) drawView = "layout";
   showDraw(panel, drawView, refit);
-  $$(".ar-draw [data-draw]", panel).forEach(b => b.addEventListener("click", () => showDraw(panel, b.dataset.draw, refit)));
+  $$(".ar-draw [data-draw]", panel).forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.draw !== drawView && b.dataset.draw !== "layout" && !leaveEditor()) return;
+    showDraw(panel, b.dataset.draw, refit);
+  }));
 }
 
-/* Massing and plans, the block editor's way in, lands on the layout. */
+/* Edit blocks, and an open item's link to it (figures/cards.js `openBlocks`), land on the plans. */
 export function drawLayout() { const panel = $("#panel-drawings"); if (panel && $(".ar-draw", panel)) showDraw(panel, "layout", null); }
 
 /* The plan with its context and the code site plan leave the drawings for their own part. Called once the memo is in

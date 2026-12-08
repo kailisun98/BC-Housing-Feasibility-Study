@@ -55,5 +55,44 @@ class EachRoleHasItsDrawing(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce) { .role-dialog[open], .role-detail.turn > * { animation: none; } }", css)
 
 
+class TheWordsAreShort(unittest.TestCase):
+    """8 Dec 2026, Kai: "the text is too long in all the descriptions". Each role says one line and its flow in a few
+    words; what a flow does not cover yet is one fold away, closed."""
+
+    def test_every_role_says_one_short_line_and_a_flow_of_a_few_words(self):
+        roles = read("roles.js")
+        rows = re.findall(r'^    ask: "([^"]+)", flow: \[([^\]]+)\],$', roles, re.M)
+        self.assertEqual(len(rows), 7)
+        for ask, flow in rows:
+            self.assertLessEqual(len(ask.split()), 16, ask)
+            steps = re.findall(r'"([^"]+)"', flow)
+            self.assertTrue(3 <= len(steps) <= 4, flow)
+            self.assertTrue(all(len(s.split()) <= 3 for s in steps), flow)
+
+    def test_the_panel_prints_the_short_words_and_folds_the_rest(self):
+        roles = read("roles.js")
+        panel = roles.split("function detailHtml(id)")[1].split("\nlet pick")[0]
+        self.assertIn("h(r.ask || r.line)", panel)
+        self.assertIn('<ol class="role-flow"', panel)
+        self.assertIn('<details class="role-more">', panel)
+        self.assertNotIn("r.steps", panel)
+        self.assertNotIn("<details open", panel)
+
+    def test_a_first_visit_can_skip_and_is_told_where_to_change_it(self):
+        roles = read("roles.js")
+        self.assertIn('close.textContent = pick ? "Close" : "Skip for now";', roles)
+        self.assertIn("You can change this from the top bar.", roles)
+
+    def test_the_panel_follows_the_pointer_only_until_a_role_is_pressed(self):
+        roles = read("roles.js")
+        self.assertIn('const row = e.pointerType === "mouse" && !held && e.target.closest(".role-row");', roles)
+        self.assertIn("if (row) { held = true; clearTimeout(aim); show(dlg, row.dataset.role);", roles)
+
+    def test_the_window_keeps_one_size(self):
+        css = read("app.css")
+        self.assertIn("height: min(476px, calc(100dvh - 48px)); max-height: none;", css)
+        self.assertIn(".role-detail .form-actions { margin-top: auto;", css)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1727,6 +1727,15 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   paper, one drawing at both sizes: a memo sheet, lots taken as one site, a plan with its section line, a house on its
   lot, a block of lots, homes round a court, a building in section. They are pictures, not data. Motion: the dialog
   rises 8 px once and the panel's contents 4 px on a change, off under reduced motion. `tests/test_role_prompt.py`.
+  *One size, short words* (8 Dec, Kai: "the window size should remain consistent"; "the text is too long in all the
+  descriptions"; "best UX UI design practices in this initial flow"): the dialog is a fixed height with the button
+  held at its foot. Each role has the prompt's own words beside the ones other code reads: `ask` (one line, at most 16
+  words) and `flow` (three or four steps of at most three words, printed in a row with a drawn chevron between); `line`,
+  `steps` and `note` stay as they were for the status line and the tests that read them. What a flow does not cover
+  (`note`) is a closed fold, "What it doesn't cover yet". The first visit's button reads "Skip for now", and the panel
+  says the answer can be changed from the top bar. The panel follows the pointer after a 70 ms wait and only until a
+  role is pressed or focused (`held`), so a hand crossing the list to the button does not change the answer; pressing
+  a role twice takes it; the keyboard starts on the question, not on Skip.
 - **The published site behind a passcode (30 Nov, Kai: "temporarily... closed to the public... a passcode to open
   for a test").** `python -m ffm gate --new | --set <passcode> | --off` writes or removes `site-gate.json` at the
   repository root (a salt and the passcode's SHA-256, never the passcode; `--new` writes the passcode to

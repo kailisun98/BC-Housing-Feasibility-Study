@@ -2054,7 +2054,7 @@ html:not(.settled) .panes { transition: none; }
    the role in hand beside it, larger, with the one button. The drawings sit on white paper like every drawing here. */
 /* one size whatever role is in hand (7 Dec 2026, Kai: "the window size should remain consistent"): tall enough for the
    longest role, the panel scrolling inside it where a narrow window wraps the words further, the button held at its foot */
-.role-dialog { width: min(760px, calc(100vw - 32px)); height: min(584px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(20, 30, 40, .28); overflow: hidden; }
+.role-dialog { width: min(760px, calc(100vw - 32px)); height: min(476px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(20, 30, 40, .28); overflow: hidden; }
 .role-dialog[open] { display: flex; flex-direction: column; animation: role-in .22s cubic-bezier(.16, 1, .3, 1); }
 .role-dialog::backdrop { background: rgba(20, 30, 40, .45); }
 @keyframes role-in { from { opacity: 0; transform: translateY(8px); } }
@@ -2078,24 +2078,36 @@ html:not(.settled) .panes { transition: none; }
 .role-paper { background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 2px; padding: 10px; }
 .role-sheet { display: block; width: 100%; height: 132px; }
 .role-detail h3 { margin: 14px 0 4px; font: 600 16px/1.3 var(--sans); display: flex; align-items: baseline; gap: 10px; }
-.role-line { margin: 0 0 10px; font-size: 13px; line-height: 1.5; max-width: 62ch; }
+.role-line { margin: 0 0 10px; font-size: 14px; line-height: 1.45; max-width: 46ch; text-wrap: pretty; }
 .role-built { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .role-built.is-drawn { color: var(--s-uncertain-text); }
 .role-built.is-built { color: var(--muted); }
-.role-steps { margin: 0 0 10px; padding-left: 20px; font-size: 12px; line-height: 1.55; color: var(--muted); columns: 2; column-gap: 24px; }
-.role-steps li { break-inside: avoid; }
-.role-note { margin: 0 0 12px; font-size: 12px; line-height: 1.5; max-width: 62ch; }
+/* the flow in a few words, one after another, a drawn chevron between them (8 Dec 2026: six-line step lists were cut) */
+.role-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; list-style: none; margin: 0 0 12px; padding: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.role-flow li { display: flex; align-items: center; }
+.role-flow li + li::before { content: ""; width: 5px; height: 5px; margin: 0 9px 0 6px; border-top: 1.25px solid currentColor; border-right: 1.25px solid currentColor; transform: rotate(45deg); opacity: .7; }
+/* what a flow does not cover yet: there for whoever wants it, closed until they do */
+.role-more { margin: 0 0 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.role-more summary { width: fit-content; cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); list-style: none; }
+.role-more summary::-webkit-details-marker { display: none; }
+.role-more summary:hover { text-decoration-color: currentColor; }
+.role-more summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+.role-more p { margin: 6px 0 0; max-width: 60ch; }
+.role-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.role-foot .quiet { font-size: 12px; }
 .role-none { display: flex; flex-direction: column; justify-content: center; flex: 1 !important; max-width: 46ch; }
-.role-none p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; }
+.role-none p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.role-none .quiet { font-size: 12px; }
+.role-head h2:focus { outline: none; }
+.role-row { min-height: 44px; }
 @media (max-width: 640px) {
-  .role-dialog { height: min(700px, calc(100dvh - 24px)); }
+  .role-dialog { height: min(560px, calc(100dvh - 24px)); }
   .role-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .role-list { display: flex; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .role-list li + li { margin-top: 0; }
   .role-row { flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 6px 4px; text-align: center; }
   .role-name { font-size: 12px; }
   .role-sheet { height: 104px; }
-  .role-steps { columns: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .role-dialog[open], .role-detail.turn > * { animation: none; } }
 

@@ -24,6 +24,8 @@ export const ROLES = {
   // and developer as separate options"): the manager's flow with the funders sought, a budget, and a board PDF
   nonprofit: {
     label: "Non-profit", who: "a non-profit", mode: "manager", built: true, hands_to: "architect",
+    // the prompt's own words (8 Dec 2026, Kai: "the text is too long in all the descriptions"): one line and the flow in a few words
+    ask: "Is your site allowed and fundable, before money goes to design?", flow: ["Site", "Funders' tests", "Board PDF"],
     line: "Whether your site is allowed and fundable before money goes to design: the funders' tests, a first budget, and a PDF your board can read. This opens the BC Housing funding check, a tool of its own.",
     steps: ["Enter the address", "Read the site and choose the programs", "Shape the option, or let the rules suggest one", "Run the rules", "Add the land, equity and other sources", "Mark it issued, and print the board's PDF"],
     depth: { site: "summary", zoning: "summary", envelope: "summary", program: "full", massing: "summary", checks: "full", money: "full", area: "off", handoff: "issue" },
@@ -39,6 +41,7 @@ export const ROLES = {
   // role pass, Kai: "each role's own questions, words and money; no non-profit default")
   developer: {
     label: "Developer", who: "a developer", mode: "manager", built: true, hands_to: "architect",
+    ask: "What one lot, or several side by side, can hold, with a first budget.", flow: ["Lots", "Zoning", "Homes", "Budget"],
     reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "tenure",
     line: "See what one lot, or a few side by side, can hold as zoned or rezoned, with your own mix of homes and a first budget. Then hand it to your architect.",
     steps: ["Enter the address, or several to assemble", "Keep the zoning, or test a district", "See what the site takes", "Set the homes and sizes", "Run the rules", "Issue to the architect"],
@@ -48,6 +51,7 @@ export const ROLES = {
   },
   architect: {
     label: "Architect", who: "an architect", mode: "architect", built: true, hands_to: "manager",
+    ask: "The site plan, the zoning limits and blocks you can move, ready for Revit or CAD.", flow: ["Site", "Limits", "Blocks", "Export"],
     line: "The site plan and section, the zoning limits in one table, and blocks you can move floor by floor. Compare options, then take it into Revit or CAD.",
     steps: ["Start a site, or open a package issued to you", "Site plan, section and the district guidelines", "Load the program", "Place the blocks", "Compare options", "Export, or issue back"],
     depth: { site: "full", zoning: "full", envelope: "full", program: "full", massing: "full", checks: "full", money: "off", area: "summary", handoff: "export" },
@@ -58,6 +62,7 @@ export const ROLES = {
   },
   homeowner: {
     label: "Homeowner", who: "a homeowner", mode: "manager", built: true, plain: true, hands_to: "architect", no_funders: true,
+    ask: "What your own lot can hold, in plain words.", flow: ["Your address", "What fits", "Who to ask"],
     reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "cost",
     line: "What your own lot can hold, in plain words, and who to ask about the rest.",
     steps: ["Enter your address", "See your lot today and say what you want to do", "See what the lot takes and set the homes", "Run the rules", "Download, and ask an architect"],
@@ -68,6 +73,7 @@ export const ROLES = {
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,
+    ask: "Choose lots on a map, test a rezoning, and see the change in homes and people.", flow: ["Map", "Lots", "Rezoning", "Change"],
     line: "A map of lots and the buildings on them, in plan or 3D. Choose lots, test a rezoning, and see what it would mean for homes and people.",
     steps: ["Open on the map: lots and buildings, in plan or 3D", "Choose lots by pressing them or finding their address", "Test a rezoning on the lots chosen", "Read the change in homes, people and density"],
     depth: { site: "summary", zoning: "full", envelope: "full", program: "summary", massing: "summary", checks: "summary", money: "off", area: "full", handoff: "report" },
@@ -75,6 +81,7 @@ export const ROLES = {
   },
   cohousing: {
     label: "Cohousing planner", who: "a cohousing planner", mode: "manager", built: true, hands_to: "architect", no_funders: true, cohousing: true,
+    ask: "Your households, the spaces you'll share, and what each would carry.", flow: ["Lots", "Households", "Shared spaces", "Cost each"],
     reading: { tenure: "other", proponent_type: "private", public_funding: false }, money: "household",
     line: "One lot or several, keeping a house or building new: your households, the spaces you'll share, and what each household would carry.",
     steps: ["Pick the lots", "Reuse or build new", "Households and shared spaces", "Mixes that work", "Cost per household", "Issue to the architect"],
@@ -88,6 +95,7 @@ export const ROLES = {
   // too (send.js); without one, the page offers the memos to open
   operator: {
     label: "Operator", who: "an operator", mode: "operator", built: true, hands_to: "manager",
+    ask: "The operating figures to enter and sign, and what to check on the plans.", flow: ["Memo", "Figures", "Plans", "Sign"],
     line: "The operating figures to enter and sign, and what an operator checks on the plans",
     steps: ["Open the memo you were sent, or a saved one", "Enter the rents, the running costs, the staffing and the subsidy", "Check the plans: lifts, the staffed desk, laundry, garbage, the accessible homes", "Sign the figures as yours", "Run again, then send it back to the development manager"],
     depth: { site: "summary", zoning: "off", envelope: "off", program: "summary", massing: "summary", checks: "summary", money: "full", area: "off", handoff: "issue" },
@@ -247,9 +255,12 @@ export function announceUnbuilt() {
 }
 
 /* The question as a list and a panel (7 Dec 2026, Kai chose it over a grid of cards): the roles down the left, each with
-   its small drawing (role-art.js); the panel beside them shows the role in hand, larger: the drawing, what the page
-   does for them, the steps, and the one button. The panel follows the pointer and the keyboard down the list, so the
-   descriptions are read by moving, not by pressing each one. */
+   its small drawing (role-art.js); the panel beside them shows the role in hand: the drawing larger, one line, the flow
+   in a few words, and the one button. 8 Dec 2026 (Kai: "the text is too long in all the descriptions", "best UX UI
+   design practices in this initial flow"): each role says one line (`ask`) and its flow in three or four words
+   (`flow`); what a flow does not cover yet is one fold away, closed. The first visit can be skipped and says so, and
+   says where to change the answer later. The panel follows the pointer down the list until a role is pressed, then
+   holds it, so a hand moving across the list to the button does not change the answer on the way. */
 function rowHtml(id, r, on) {
   return `<li><button type="button" class="role-row${on ? " on" : ""}" data-role="${h(id)}" aria-pressed="${on ? "true" : "false"}">
     ${roleArt(id, true)}<span class="role-name">${h(r.label)}</span>
@@ -258,18 +269,22 @@ function rowHtml(id, r, on) {
 
 function detailHtml(id) {
   const r = ROLES[id];
-  if (!r) return `<div class="role-none"><p>Choose who you are from the list. The rules and the arithmetic are the same for everyone; your answer decides what the page shows first and how much detail it opens with.</p>
-    <p class="quiet">You can change it at any time from the top bar. Nothing you have entered is lost.</p></div>`;
-  const tag = r.specialist ? "A tool of its own" : r.built ? "" : "Drawn, not built yet";
+  if (!r) return `<div class="role-none"><p>Choose who you are. It decides what the page shows first.</p>
+    <p class="quiet">The rules and the arithmetic are the same for everyone.</p></div>`;
+  const tag = r.specialist ? "A separate tool" : r.built ? "" : "Drawn, not built yet";
+  const more = r.specialist ? `${r.specialist.line} What you have entered here stays in this page.` : r.note;
   return `<div class="role-paper">${roleArt(id)}</div>
     <h3>${h(r.label)}${tag ? ` <span class="role-built ${r.built ? "is-built" : "is-drawn"}">${h(tag)}</span>` : ""}</h3>
-    <p class="role-line">${h(r.line)}</p>
-    <ol class="role-steps">${r.steps.map(s => `<li>${h(s)}</li>`).join("")}</ol>
-    ${r.specialist ? `<p class="quiet role-note">${h(r.specialist.line)} What you have entered here stays in this page.</p>` : r.note ? `<p class="quiet role-note">${h(r.note)}</p>` : ""}
-    <div class="form-actions"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.specialist ? h(r.specialist.label) : r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button></div>`;
+    <p class="role-line">${h(r.ask || r.line)}</p>
+    <ol class="role-flow" aria-label="The flow">${(r.flow || []).map(s => `<li>${h(s)}</li>`).join("")}</ol>
+    ${more ? `<details class="role-more"><summary>${r.specialist ? "About the separate tool" : "What it doesn't cover yet"}</summary><p>${h(more)}</p></details>` : ""}
+    <div class="form-actions role-foot"><button type="button" class="btn btn-primary" id="role-go" data-role="${h(id)}">${r.specialist ? h(r.specialist.label) : r.built ? `Continue as ${h(r.who)}` : "Open the nearest flow that works"}</button>
+      <span class="quiet">You can change this from the top bar.</span></div>`;
 }
 
 let pick = null;            // the role in hand while the question is open
+let held = false;           // a role has been pressed: the panel no longer follows the pointer
+let aim = 0;                // the pointer's short wait before the panel follows it
 let keepLayout = false;     // the link that opened the page named a layout: the first answer keeps it (initRoles)
 
 /* The role in hand changes: the rows are marked in place (redrawing them would drop the pointer's hover and the
@@ -283,6 +298,7 @@ function show(dlg, id) {
   }
   const panel = $("#role-detail", dlg);
   panel.innerHTML = detailHtml(id);
+  panel.scrollTop = 0;
   panel.classList.remove("turn"); void panel.offsetWidth; panel.classList.add("turn");
 }
 
@@ -290,33 +306,46 @@ export function openRoleDialog() {
   const dlg = $("#role-dialog");
   if (!dlg) return;
   pick = currentRole();
+  held = !!pick;
   $("#role-cards", dlg).innerHTML = Object.entries(ROLES).map(([id, r]) => rowHtml(id, r, id === pick)).join("");
   $("#role-detail", dlg).innerHTML = detailHtml(pick);
+  // a first visit may skip the question, and the button says so; once a role is kept it only closes
+  const close = $("#role-close", dlg);
+  if (close) { close.textContent = pick ? "Close" : "Skip for now"; close.setAttribute("aria-label", pick ? "Close without changing who you are" : "Skip for now: the page opens without a role, and the top bar asks again"); }
   if (!dlg.dataset.wired) {
     dlg.dataset.wired = "1";
     const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout }); };
     dlg.addEventListener("click", e => {
       const row = e.target.closest(".role-row");
-      if (row) { show(dlg, row.dataset.role); const go = $("#role-go", dlg); if (go) go.focus(); return; }
+      if (row) { held = true; clearTimeout(aim); show(dlg, row.dataset.role); const go = $("#role-go", dlg); if (go) go.focus(); return; }
       const go = e.target.closest("#role-go");
       if (go) { take(go.dataset.role); return; }
       if (e.target.closest("#role-close")) dlg.close();
     });
-    // the panel follows a mouse down the list (a finger presses instead) and the keyboard's focus
-    dlg.addEventListener("pointerover", e => { const row = e.pointerType === "mouse" && e.target.closest(".role-row"); if (row) show(dlg, row.dataset.role); });
-    dlg.addEventListener("focusin", e => { const row = e.target.closest(".role-row"); if (row) show(dlg, row.dataset.role); });
+    // pressing a role twice takes it: the list and the button are one gesture for someone who knows their answer
+    dlg.addEventListener("dblclick", e => { const row = e.target.closest(".role-row"); if (row) take(row.dataset.role); });
+    // the panel follows a mouse down the list (a finger presses instead) after a short wait, until a role is pressed
+    dlg.addEventListener("pointerover", e => {
+      const row = e.pointerType === "mouse" && !held && e.target.closest(".role-row");
+      clearTimeout(aim);
+      if (row) aim = setTimeout(() => show(dlg, row.dataset.role), 70);
+    });
+    // the keyboard's focus is an answer in hand, like a press
+    dlg.addEventListener("focusin", e => { const row = e.target.closest(".role-row"); if (row) { held = true; show(dlg, row.dataset.role); } });
     dlg.addEventListener("keydown", e => {
       const row = e.target.closest && e.target.closest(".role-row");
       if (!row) return;
       const rows = [...dlg.querySelectorAll(".role-row")], i = rows.indexOf(row);
-      const to = e.key === "ArrowDown" ? rows[i + 1] : e.key === "ArrowUp" ? rows[i - 1] : e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : null;
+      const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? rows[i + 1] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? rows[i - 1] : e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : null;
       if (to) { e.preventDefault(); to.focus(); }
     });
+    dlg.addEventListener("close", () => clearTimeout(aim));
   }
   if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
-  // a role already taken has the keyboard on its row; a first visit reads the panel's two lines before any role is in hand
-  const on = dlg.querySelector(".role-row.on");
+  // the keyboard starts on the role already taken; on a first visit on the question itself, so Enter skips nothing
+  const on = dlg.querySelector(".role-row.on"), head = $("#role-h", dlg);
   if (on) on.focus({ preventScroll: true });
+  else if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
 }
 
 /* Wires the bar's button and takes the kept role. The question opens by itself only on a first visit that no link

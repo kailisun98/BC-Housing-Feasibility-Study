@@ -26,10 +26,33 @@ function save(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
 }
 
+/* The R1-1 configuration a planner tested (8 Dec 2026, the architect's R1-1 forms in the planner), in a few words, and
+   in and out of a link. Only the keys the engine reads (area.R11_PLANNER_ASKS) travel. */
+export const R11_KEYS = ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access"];
+const R11_FORM = { single: "one building", courtyard: "front and rear buildings round a courtyard", side_by_side: "two buildings side by side" };
+const R11_GROUND = { collective: "a shared room at grade", grocery: "a grocery at grade", daycare: "a day care at grade" };
+export function r11Clean(r) {
+  const out = {};
+  for (const k of R11_KEYS) if (r && r[k] != null && r[k] !== "") out[k] = r[k];
+  return Object.keys(out).length ? out : null;
+}
+export function r11Words(r) {
+  r = r11Clean(r);
+  if (!r) return "";
+  const bits = [R11_FORM[r.scheme] || R11_FORM.single];
+  if (r.scheme === "courtyard" && r.courtyard_m) bits.push(`a ${r.courtyard_m} m courtyard`);
+  if (r.scheme === "courtyard" && r.rear_depth_m) bits.push(`a ${r.rear_depth_m} m deep rear building`);
+  if (r.units) bits.push(`${r.units} homes a lot`);
+  if (R11_GROUND[r.ground]) bits.push(R11_GROUND[r.ground]);
+  if (r.access === "core") bits.push("a shared stair inside");
+  return bits.join(", ");
+}
+
 /* What a scenario tests, in a few words: the district, or the planner's own height and footprint. */
 export function testWords(s) {
   const own = s.own ? `your envelope, ${s.own.height_m} m on ${Math.round(s.own.coverage * 100)}% of each lot` : "";
-  return own ? (s.tested ? `${own}, against ${s.tested}` : own) : s.tested;
+  const form = !own && s.tested === "R1-1" && r11Clean(s.r11) ? ` (${r11Words(s.r11)})` : "";
+  return own ? (s.tested ? `${own}, against ${s.tested}` : own) : `${s.tested}${form}`;
 }
 
 /* The name a scenario is offered: what is tested and where. */
@@ -40,13 +63,14 @@ export function defaultName({ tested, own, lots }) {
 }
 
 /* The record kept: the planner's choices and the engine's reading `R` of them, as printed. */
-export function snapshot({ name, chosen, tested, tenure, tenureWords, own, R, today }) {
+export function snapshot({ name, chosen, tested, tenure, tenureWords, own, r11, R, today }) {
   const t = R.totals;
   const over = (R.lots || []).filter(l => l.own && l.own.over && (l.own.over.height_m || l.own.over.fsr));
   return {
     id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen }),
     kept_on: today, as_of: R.as_of, tested: tested || "", tenure, tenure_words: tenureWords, own: own || null,
+    r11: tested === "R1-1" && !own ? r11Clean(r11) : null,
     lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, parcel: c.parcel })),
     totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing, toa: t.toa || null },
     over: { height: over.filter(l => l.own.over.height_m).length, fsr: over.filter(l => l.own.over.fsr).length },
@@ -67,7 +91,7 @@ export function keep(s) {
    height and footprint, the tenure and the name. No figure travels: whoever opens it has the lots read again under the
    rules of their day, as a kept scenario put back on the drawing is. */
 export const LINK_LOTS_MAX = 60;
-export function scenarioLink({ lots, tested, tenure, own, name }, base = location.origin + location.pathname) {
+export function scenarioLink({ lots, tested, tenure, own, r11, name }, base = location.origin + location.pathname) {
   const cs = (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
   if (!cs.length) return "";
   const lon = cs.reduce((s, c) => s + c[0], 0) / cs.length, lat = cs.reduce((s, c) => s + c[1], 0) / cs.length;
@@ -75,6 +99,8 @@ export function scenarioLink({ lots, tested, tenure, own, name }, base = locatio
   if (tested) q.set("test", tested);
   if (tenure && tenure !== "other") q.set("for", tenure);
   if (own && own.height_m && own.coverage) q.set("own", `${own.height_m},${Math.round(own.coverage * 100)}`);
+  const form = tested === "R1-1" && !own ? r11Clean(r11) : null;
+  if (form) q.set("form", R11_KEYS.filter(k => k in form).map(k => `${k}:${form[k]}`).join("~"));
   if (name) q.set("name", String(name).slice(0, 80));
   // the comma and the tilde are safe in a query: kept as they are, the link reads, and prints, shorter
   return `${base}?${String(q).replace(/%2C/gi, ",").replace(/%7E/gi, "~")}`;
@@ -89,7 +115,14 @@ export function readLink(q) {
   const tenure = ["other", "secured_market_rental", "social_housing"].includes(q.get("for")) ? q.get("for") : "other";
   const [hgt, cov] = String(q.get("own") || "").split(",").map(Number);
   const own = hgt >= 3 && hgt <= 200 && cov >= 5 && cov <= 100 ? { height_m: hgt, cover_pct: cov } : null;
-  return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, name: String(q.get("name") || "").trim().slice(0, 80) };
+  // the R1-1 form, each key the engine reads with a short word or a number (the engine checks them again)
+  const r11 = {};
+  for (const pair of String(q.get("form") || "").split("~")) {
+    const [k, v] = pair.split(":");
+    if (!R11_KEYS.includes(k) || !v || !/^[a-z_]{1,24}$|^\d{1,3}(\.\d{1,2})?$/.test(v)) continue;
+    r11[k] = /^\d/.test(v) ? Number(v) : v;
+  }
+  return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, r11: r11Clean(r11), name: String(q.get("name") || "").trim().slice(0, 80) };
 }
 
 export function drop(id) {
@@ -141,7 +174,7 @@ export function reportMarkdown(list, today) {
   list.forEach((s, i) => {
     const t = s.totals, z = t.as_zoned, sc = t.scenario, ch = t.change || {};
     L.push(`## ${i + 1}. ${s.name}`, "");
-    L.push(`- Tested: ${s.own ? `${testWords(s)} (the planner's own figures, not a schedule's)` : `${s.tested} (tested, not in force)`}`);
+    L.push(`- Tested: ${s.own ? `${testWords(s)} (the planner's own figures, not a schedule's)` : `${testWords(s)} (tested, not in force)`}`);
     L.push(`- Read for: ${s.tenure_words || s.tenure}`);
     L.push(`- Kept ${s.kept_on}; rules as of ${s.as_of}`);
     L.push(`- ${plural(t.lots, "lot")}, ${n0(Math.round(t.lot_area_m2))} m²:`);

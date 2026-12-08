@@ -2765,3 +2765,9 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 /* the block editor on a form of several buildings: the plates, the storeys and the step-backs are the form's */
 .ed-multi .ed-levels, .ed-multi .ed-step, .ed-multi .ed-plate-handle, .ed-multi [data-group="options"] { display: none; }
 .ed-buildings { margin-inline-end: 12px; }
+
+/* R1-1's forms in the planner's sheet (8 Dec 2026): the architect's chips and selects, and the form's own buildings in the axon */
+.pl-r11 { margin-top: 12px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.pl-r11 .pl-sub { margin: 0 0 8px; }
+.pl-r11 .pl-fields { margin-top: 10px; }
+.pl-r11 .pl-fields > :nth-child(3) { grid-column: 1 / -1; }

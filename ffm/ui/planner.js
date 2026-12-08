@@ -15,7 +15,7 @@ import { state } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { tok } from "./figures/common.js";
-import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, readLink, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
+import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, r11Clean, r11Words, readLink, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
 const HOME = { lat: 49.2536, lon: -123.0837, zoom: 18 };     // the demo case's block, 998 E 19th Ave
@@ -30,7 +30,8 @@ const V = {
   data: null, read: null, districts: null,
   chosen: new Map(),            // lot id -> {parcel, address, district, area_m2, centre}
   zoning: new Map(), buildings: new Map(),     // every record seen, so chosen lots off screen are still read
-  tested: "", tenure: "other", own: null, ownOpen: false, result: null, sheetOpen: false, notesOpen: false, find: "", findError: "",
+  tested: "", tenure: "other", own: null, ownOpen: false, result: null,
+  r11: {},                      // the R1-1 form the lots are read in when R1-1 is tested (area.r11_opts): scheme, courtyard_m, rear_depth_m, units, ground, access sheetOpen: false, notesOpen: false, find: "", findError: "",
   keepName: "", openId: "", reopen: false,      // the kept scenarios (planner-scenarios.js): the name typed, the one put back on the drawing
   goto: "",                     // an address a link brought, waiting for the map (plannerGoTo)
   link: null, linkShown: "",    // a scenario a link brought, waiting for its lots to be read (plannerOpenLink); the last link copied
@@ -67,8 +68,14 @@ async function readSelection() {
   const center = (V.data && V.data.center) || { lat: first.centre[1], lon: first.centre[0] };
   V.result = await postJSON("/api/area/read", { data: { center, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()], stations: V.stationRecords },
     as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven(),
-    assemble: true });     // chosen lots that adjoin are one property for the new development (area._assemblies)
+    assemble: true,        // chosen lots that adjoin are one property for the new development (area._assemblies)
+    r11: r11Asked() });    // R1-1 tested: the form the architect's tool would draw, as chosen in the sheet
 }
+
+/* The R1-1 form asked, when R1-1 is the district tested (8 Dec 2026, Kai: "If selecting R1-1 massing, like in the
+   architects tool, allow the planner to do the same in testing configurations"). */
+const R11 = "R1-1";
+const r11Asked = () => (V.tested === R11 && !ownGiven() ? (r11Clean(V.r11) || {}) : null);
 
 async function loadView() {
   const map = V.map;
@@ -138,7 +145,7 @@ function keepScenario() {
   const R = V.result;
   if (!R || !R.totals || !R.totals.scenario || V.busy) return;
   const chosen = [...V.chosen.entries()].map(([id, c]) => ({ id, ...c }));
-  const s = snapshot({ name: V.keepName, chosen, tested: V.tested, tenure: V.tenure, tenureWords: (TENURES.find(x => x[0] === V.tenure) || [0, ""])[1], own: ownGiven(), R, today: todayISO() });
+  const s = snapshot({ name: V.keepName, chosen, tested: V.tested, tenure: V.tenure, tenureWords: (TENURES.find(x => x[0] === V.tenure) || [0, ""])[1], own: ownGiven(), r11: V.r11, R, today: todayISO() });
   const res = keep(s);
   if (!res.ok) { toast("The scenario was not kept: this browser would not store it.", true); return; }
   V.keepName = ""; V.openId = s.id;
@@ -151,7 +158,7 @@ function openScenario(id) {
   const s = kept().find(x => x.id === id);
   if (!s || !V.map) return;
   V.chosen = new Map(s.lots.map(l => [l.id, { parcel: l.parcel, address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre }]));
-  V.tested = s.tested || ""; V.tenure = s.tenure || "other";
+  V.tested = s.tested || ""; V.tenure = s.tenure || "other"; V.r11 = { ...(s.r11 || {}) };
   V.own = s.own ? { height_m: s.own.height_m, cover_pct: Math.round(s.own.coverage * 100) } : null;
   V.openId = s.id; V.sheetOpen = true; V.result = null; V.reopen = true; V.busy = true;
   const c = s.lots[0].centre, here = V.map.getCenter();
@@ -219,7 +226,7 @@ export function plannerOpenLink(q) {
   const want = readLink(q);
   if (!want) return false;
   V.link = want;
-  V.tested = want.tested; V.tenure = want.tenure; V.own = want.own; V.ownOpen = !!want.own; V.keepName = want.name;
+  V.tested = want.tested; V.tenure = want.tenure; V.own = want.own; V.ownOpen = !!want.own; V.keepName = want.name; V.r11 = { ...(want.r11 || {}) };
   V.chosen = new Map(); V.result = null; V.openId = "";
   if (V.map) followLink();
   return true;
@@ -450,6 +457,14 @@ function axoInner() {
     labels.push({ x: p[0], y: p[1], words, w: chars * LABEL_CHAR_W + 6 });
     return "";
   };
+  // an envelope, or, where R1-1 is tested in a form, the form's own buildings (area._r11_on), each to its own height,
+  // far ones first
+  const envelope = (e, base, dx, dy) => (e.buildings && e.buildings.length
+    ? e.buildings.map(b => ({ ring: b.ring.map(p => [p[0] + dx, p[1] + dy]), hgt: b.height_m }))
+      .sort((a, b) => depth(...ringMid(b.ring)) - depth(...ringMid(a.ring)))
+      .map(b => prism(b.ring, base, b.hgt, "ax-env tested r11")).join("")
+    : prism(e.ring.map(p => [p[0] + dx, p[1] + dy]), base, e.height_m, "ax-env tested"));
+  const formWord = y => ((y && y.r11 && y.r11.scheme) ? ` · ${R11_SCHEME_WORD[y.r11.scheme] || y.r11.scheme}` : "");
   const drawn = new Set();
   for (const l of order) {
     const on = V.chosen.has(l.id), r = tested.get(l.id);
@@ -463,16 +478,16 @@ function axoInner() {
       const ring = a.envelope_scenario.ring.map(p => [p[0] + dx, p[1] + dy]);
       const base = a.lots.reduce((s, id) => s + gz(byId.get(id) || {}), 0) / a.lots.length;
       const y = a.scenario;
-      test += prism(ring, base, a.envelope_scenario.height_m, "ax-env tested");
-      const said = `${a.own ? "Your envelope" : V.tested} · ${fmtNum(a.envelope_scenario.height_m)} m · ${y.homes} homes · ${a.lots.length} lots as one`;
+      test += envelope(a.envelope_scenario, base, dx, dy);
+      const said = `${a.own ? "Your envelope" : V.tested}${formWord(y)} · ${fmtNum(a.envelope_scenario.height_m)} m · ${y.homes} homes · ${a.lots.length} lots as one`;
       label(ring, base, a.envelope_scenario, h(said), said.length);
       continue;
     }
     const [dx, dy] = shiftOf(l, r);
     const e = { ...r.envelope_scenario, ring: r.envelope_scenario.ring.map(p => [p[0] + dx, p[1] + dy]) };
     const y = r.own || r.tested;
-    test += prism(e.ring, gz(l), e.height_m, "ax-env tested");
-    const said = `${r.own ? "Your envelope" : V.tested} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
+    test += envelope(r.envelope_scenario, gz(l), dx, dy);
+    const said = `${r.own ? "Your envelope" : V.tested}${formWord(y)} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
     label(e.ring, gz(l), e, h(said), said.length);
   }
   V.axoLabels = labels;
@@ -717,6 +732,7 @@ function sheetHtml() {
           <label class="field"><span class="label">To the district</span><select id="pl-tested"><option value="">Choose a district</option>${districts.map(d => `<option value="${h(d)}"${d === V.tested ? " selected" : ""}>${h(d)}</option>`).join("")}</select></label>
           <label class="field"><span class="label">Read for</span><select id="pl-tenure">${TENURES.map(([v, w]) => `<option value="${v}"${v === V.tenure ? " selected" : ""}>${h(w.charAt(0).toUpperCase() + w.slice(1))}</option>`).join("")}</select></label>
         </div>
+        ${r11Html(R)}
         <details class="pl-own" id="pl-own"${V.ownOpen || own ? " open" : ""}>
           <summary>Shape the envelope yourself</summary>
           <div class="pl-fields">
@@ -737,6 +753,48 @@ function sheetHtml() {
           <ul>${((R && R.assumptions) || []).map(a => `<li>${h(a)}</li>`).join("")}</ul></details>
       </div>
     </aside>`;
+}
+
+/* R1-1's forms, as the architect's tool offers them (8 Dec 2026): the form, a courtyard's width and its rear building's
+   depth, the homes a lot, the ground floor and the stair. Each choice reads every chosen lot again (area._r11_yield);
+   what the engine read is said under them: on how many properties the form fits, where it fell back to one building,
+   and which of the schedule's checks fail. Offered only with R1-1 tested and no envelope of the planner's own. */
+const R11_SCHEME_WORD = { single: "one building", courtyard: "courtyard", side_by_side: "side by side" };
+function r11Html(R) {
+  if (V.tested !== R11 || ownGiven()) return "";
+  const S = R && R.r11, C = S && S.choices;
+  if (!C) return `<section class="pl-r11" aria-labelledby="pl-r11-h"><h3 class="pl-sub" id="pl-r11-h">R1-1's forms</h3><p class="pl-fine">${V.busy ? "Reading the lots in R1-1's forms…" : "The lots chosen are read in R1-1's forms once the test is read."}</p></section>`;
+  const a = V.r11 || {}, scheme = a.scheme || "single", n = S.properties;
+  const chips = C.schemes.map(s => {
+    const fits = (S.fits || {})[s.key] ?? 0;
+    return `<button type="button" class="arch-chip" data-r11-scheme="${h(s.key)}" aria-pressed="${scheme === s.key}" title="${h(s.desc || "")}">${h(R11_SCHEME_WORD[s.key] || s.name)} <span>${fits} of ${n}</span></button>`;
+  }).join("");
+  const opt = (v, words, now) => `<option value="${h(v)}"${String(now ?? "") === String(v) ? " selected" : ""}>${h(words)}</option>`;
+  // a select shows what the engine reads: the choice made, else the form's own default
+  const sel = (key, label, rows, first, dflt) => `<label class="field"><span class="label">${h(label)}</span><select data-r11="${key}">${first ? opt("", first, a[key] ?? "") : ""}${rows.map(([v, w]) => opt(v, w, a[key] ?? dflt)).join("")}</select></label>`;
+  const court = scheme === "courtyard" ? `<div class="pl-fields">
+      ${sel("courtyard_m", "Courtyard, m", C.courtyards_m.map(v => [v, `${fmtNum(v)} m`]), "", C.courtyard_default_m)}
+      ${sel("rear_depth_m", "Rear building depth, m", C.rear_depths_m.map(v => [v, `${fmtNum(v)} m`]), "", C.rear_depth_default_m)}
+    </div>` : "";
+  const most = S.homes_most || 0;
+  const homes = Array.from({ length: most }, (_, i) => [i + 1, `${i + 1} at most`]);
+  const said = [];
+  said.push(`Read in this form on ${S.read} of ${n} ${n === 1 ? "property" : "properties"}.`);
+  if (S.fell_back) said.push(`${S.fell_back} ${S.fell_back === 1 ? "is" : "are"} too narrow or short for ${R11_SCHEME_WORD[scheme] || scheme}, so one building is read there instead.`);
+  if (S.none) said.push(`${S.none} ${S.none === 1 ? "is" : "are"} too small for any multiplex form and keep${S.none === 1 ? "s" : ""} the schedule's own reading.`);
+  if (a.access === "core" && S.core_offered < S.read) said.push(`A shared stair inside fits on ${S.core_offered} of them; the others are reached by an exterior stair.`);
+  if (S.failing) said.push(`On ${S.failing}, the schedule's checks do not all pass (${S.checks_failed.join(", ")}): the architect's tool says which and why.`);
+  return `<section class="pl-r11" id="pl-r11" aria-labelledby="pl-r11-h">
+      <h3 class="pl-sub" id="pl-r11-h">R1-1's forms, as the architect's tool draws them</h3>
+      <div class="arch-chips" role="group" aria-labelledby="pl-r11-h">${chips}</div>
+      ${court}
+      <div class="pl-fields">
+        ${sel("units", "Homes a lot", homes, "The most that fit")}
+        ${sel("ground", "Ground floor", C.ground_uses.map(g => [g.key, g.name]))}
+        ${sel("access", "Upper homes reached by", C.access.map(x => [x.key, x.name]))}
+      </div>
+      <p class="pl-fine">${h(said.join(" "))} The figures beside each form count the properties it fits.</p>
+    </section>`;
 }
 
 /* The district schedules side by side (1 Dec 2026, Kai: "include full comparisons for the zoning changes in the 'what
@@ -939,6 +997,23 @@ function wire(root) {
   const tested = $("#pl-tested", root);
   if (tested) tested.addEventListener("change", () => { V.tested = tested.value; retest(R => (V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes and ${signed(R.totals.change.people)} people of capacity. Tested, not in force.` : "No district is tested.")); });
   const ten = $("#pl-tenure", root); if (ten) ten.addEventListener("change", () => { V.tenure = ten.value; retest(() => "Read again for that tenure: many schedules allow more for rental or social housing."); });
+  // R1-1's forms: each choice reads the chosen lots again in it
+  const r11Say = R => {
+    const S = R.r11 || {};
+    return `R1-1 as ${r11Words(V.r11) || "one building"}: ${fmtNum(R.totals.scenario ? R.totals.scenario.homes : 0)} homes on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}${R.totals.change ? ` (${signed(R.totals.change.homes)} on the zoning in force)` : ""}${S.fell_back ? `; one building where the form does not fit (${S.fell_back})` : ""}. Tested, not in force.`;
+  };
+  $$("[data-r11-scheme]", root).forEach(b => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    V.r11 = { ...V.r11, scheme: b.dataset.r11Scheme };
+    if (V.r11.scheme !== "courtyard") { delete V.r11.courtyard_m; delete V.r11.rear_depth_m; }
+    retest(r11Say);
+  }));
+  $$("[data-r11]", root).forEach(s => s.addEventListener("change", () => {
+    const k = s.dataset.r11, v = s.value;
+    V.r11 = { ...V.r11 };
+    if (v === "") delete V.r11[k]; else V.r11[k] = /^\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+    retest(r11Say);
+  }));
   $$(".pl-drop", root).forEach(b => b.addEventListener("click", () => { V.chosen.delete(b.dataset.drop); if (!V.chosen.size) V.sheetOpen = false; retest(); }));
   const ownBox = $("#pl-own", root); if (ownBox) ownBox.addEventListener("toggle", () => { V.ownOpen = ownBox.open; });
   const setOwn = () => {
@@ -971,7 +1046,7 @@ function wire(root) {
   const linkBtn = $("#pl-link-btn", root);
   if (linkBtn) linkBtn.addEventListener("click", () => {
     const lots = [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre }));
-    shareLink(scenarioLink({ lots, tested: V.tested, tenure: V.tenure, own: ownGiven(), name: V.keepName.trim() }), `these ${lots.length === 1 ? "lot" : `${lots.length} lots`}${V.tested || ownGiven() ? " and this test" : ""}`);
+    shareLink(scenarioLink({ lots, tested: V.tested, tenure: V.tenure, own: ownGiven(), r11: V.r11, name: V.keepName.trim() }), `these ${lots.length === 1 ? "lot" : `${lots.length} lots`}${V.tested || ownGiven() ? " and this test" : ""}`);
   });
   const linkOut = $("#pl-link-out", root); if (linkOut) linkOut.addEventListener("focus", () => linkOut.select());
   const printBtn = $("#pl-print-btn", root); if (printBtn) printBtn.addEventListener("click", printView);
@@ -1014,7 +1089,7 @@ function printHtml() {
   const toaLine = R && R.toa && R.toa.read && R.totals.toa
     ? "Transit-oriented tiers are read from each lot's distance to the nearest SkyTrain station, to confirm on the City's TOA map; the minimum is a floor the City may not refuse, not a rezoning. Bus exchanges are not read."
     : "Transit-oriented minimums: none of these lots is within 800 m of a SkyTrain station, or the stations were not read; bus exchanges are not read.";
-  const link = n ? scenarioLink({ lots: [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre })), tested: V.tested, tenure: V.tenure, own, name: V.keepName.trim() }) : "";
+  const link = n ? scenarioLink({ lots: [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre })), tested: V.tested, tenure: V.tenure, own, r11: V.r11, name: V.keepName.trim() }) : "";
   return `<article class="pp" aria-label="The planner's view, for printing">
       <header class="pp-head"><p class="pp-kicker">First Read · for a city planner · ${h(todayISO())}</p><h1>${h(title)}</h1>
         <p class="pp-sub">Read for ${h(tenureWords())} · rules as of ${h(asOf)}${n && V.tested && !own ? ` · ${h(V.tested)} is tested, not in force` : ""}</p></header>

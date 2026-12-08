@@ -2598,6 +2598,19 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
     has in hand), and the code site plan's height rows are read against the district's one outright height (a rear
     building's own 8.5 m is the form's, not a rule in the ledger); the form is read on the lot's equivalent rectangle; the tenure comes from step 2
     (rental unless "other"). A plan drawn for a building is not cleared when the form is changed at step 3.
+  - **The planner tests the same forms** (same day, Kai: "If selecting R1-1 massing, like in the architects tool, allow
+    the planner to do the same in testing configurations"). `area.read(..., r11={scheme, courtyard_m, rear_depth_m,
+    units, ground, access})`: with R1-1 tested, each chosen lot and each assembly is read by `r11.read` (`_r11_yield`;
+    tenure by `limits.r11_tenure`), a form that does not fit falls back to one building (`r11.fell_back`) and a lot too
+    small for any keeps `suggest.lot_reading`'s reading (`r11.none`). `_lot_frame` / `_r11_on` lay the buildings out on
+    the lot's smallest box, the front the end nearer a street that is not a lane; the envelope carries `buildings`, which
+    the axon draws in place of the shrunk ring. The result's `r11` counts what was read (`fits` per form, `fell_back`,
+    `none`, `homes_most`, `core_offered`, `checks_failed`) and carries the choices. The lots as zoned are untouched
+    (still the schedule's derivation, so an R1-1 lot tested R1-1 may differ a little). Page: `r11Html` in planner.js
+    (chips with "fits k of n", courtyard and rear depth, homes a lot, ground floor, stair), `V.r11`; kept scenarios and
+    links carry it (`r11Clean`, `r11Words`, `?form=scheme:courtyard~units:6` in planner-scenarios.js). No mix by hand
+    (one mix for many lots means nothing). `tests/test_generalist.py`
+    `test_r1_1_tested_reads_the_lots_in_the_form_the_planner_chose`.
 - Also not done: answers 2 and 4 still print for the other layouts of an architect's run; the static
   (Pages) build's flow was not walked by hand; the new parts were checked at 800, 1440 and 375 px on one R1-1 rezoning.
 

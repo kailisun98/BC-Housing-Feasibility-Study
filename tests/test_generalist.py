@@ -512,6 +512,47 @@ class AnAreaLotByLot(unittest.TestCase):
         self.assertEqual(self.area.read(self.data, self.on, tested="RM-4", selected=["L1", "L2"], rules=RULES)["assemblies"], [])
         self.assertEqual(self.area.read(self.data, self.on, selected=["L1", "L2"], rules=RULES, assemble=True)["assemblies"], [])
 
+    def test_r1_1_tested_reads_the_lots_in_the_form_the_planner_chose(self):
+        """8 Dec 2026: R1-1 tested in the planner reads each chosen lot as the architect's tool does (ffm/r11.py), in the
+        configuration chosen, and lays the buildings out on the lot with the front toward the named street."""
+        streets = [{"name": "E 19th Ave", "use": "residential", "points": _lonlat([(-20, -6), (80, -6)])},
+                   {"name": "", "use": "lane", "points": _lonlat([(-20, 40), (80, 40)])}]
+        data = dict(self.data, streets=streets)
+        single = self.area.read(data, self.on, tested="R1-1", selected=["L1", "L4"], rules=RULES, r11={"scheme": "single"})
+        by = {x["id"]: x for x in single["lots"]}
+        y = by["L1"]["tested"]
+        self.assertTrue(y["assessed"])
+        self.assertEqual(y["r11"]["scheme"], "single")
+        self.assertEqual(y["homes"], 4)                                    # a 10 x 37 m lot: four homes, as the architect's tool gives
+        self.assertEqual(single["r11"]["read"], 2)
+        bm = by["L1"]["envelope_scenario"]["buildings"]
+        self.assertEqual(len(bm), 1)
+        ys = [p[1] for p in bm[0]["ring"]]
+        xs = [p[0] for p in bm[0]["ring"]]
+        self.assertAlmostEqual(min(ys), 4.9, delta=0.3)                     # the front yard off the street side (y = 0)
+        self.assertTrue(10.0 < min(xs) < max(xs) < 20.0)                    # inside L1
+        # a courtyard: two buildings, the rear one at the lane end
+        court = self.area.read(data, self.on, tested="R1-1", selected=["L1"], rules=RULES, tenure="secured_market_rental", r11={"scheme": "courtyard"})
+        L1 = next(x for x in court["lots"] if x["id"] == "L1")
+        self.assertEqual(L1["tested"]["r11"]["scheme"], "courtyard")
+        self.assertEqual([b["key"] for b in L1["envelope_scenario"]["buildings"]], ["front", "rear"])
+        rear = L1["envelope_scenario"]["buildings"][1]
+        self.assertGreater(min(p[1] for p in rear["ring"]), 25.0)
+        # side by side does not fit 10 m: the single building is read there instead, and said
+        side = self.area.read(data, self.on, tested="R1-1", selected=["L1"], rules=RULES, r11={"scheme": "side_by_side"})
+        L1 = next(x for x in side["lots"] if x["id"] == "L1")
+        self.assertEqual(L1["tested"]["r11"]["scheme"], "single")
+        self.assertTrue(L1["tested"]["r11"]["fell_back"])
+        self.assertEqual(side["r11"]["fell_back"], 1)
+        # two lots chosen together are one property in the form: side by side fits 20 m
+        two = self.area.read(data, self.on, tested="R1-1", selected=["L1", "L2"], rules=RULES, tenure="secured_market_rental", assemble=True, r11={"scheme": "side_by_side"})
+        a = two["assemblies"][0]
+        self.assertEqual(a["tested"]["r11"]["scheme"], "side_by_side")
+        self.assertEqual(len(a["envelope_scenario"]["buildings"]), 2)
+        self.assertTrue(any("architect's tool" in x for x in two["assumptions"]))
+        # another district tested: no R1-1 configuration is read
+        self.assertIsNone(self.area.read(data, self.on, tested="RM-4", selected=["L1"], rules=RULES, r11={"scheme": "courtyard"})["r11"])
+
     def test_the_street_trees_are_carried_into_the_areas_metres(self):
         trees = [{"point": _lonlat([(5, -4)])[0], "height_m": 10.0, "diameter_cm": 30.0, "name": "Red Maple"}, {"point": _lonlat([(25, -4)])[0], "height_m": None, "diameter_cm": None, "name": None}]
         r = self.area.read(dict(self.data, trees=trees), self.on, rules=RULES)

@@ -343,6 +343,114 @@ def _shrunk(ring_m: list, share: float) -> list[list[float]]:
     return [[round(cx + (x - cx) * k, 2), round(cy + (y - cy) * k, 2)] for x, y in ring_m]
 
 
+R11_DISTRICT = "R1-1"
+R11_PLANNER_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access")     # the architect's, less the mix: one mix for every lot means nothing
+
+
+def r11_opts(asked: Any, tenure: str) -> dict[str, Any]:
+    """The planner's R1-1 configuration as `r11.read` takes it: the form, the courtyard and rear building's depths, the
+    homes a lot, the ground floor's use and how the upper homes are reached, with the tenure the lots are read for
+    (`limits.r11_tenure`, as the architect's tool counts it)."""
+    from .limits import r11_tenure
+    ask = asked if isinstance(asked, dict) else {}
+    opts = {k: ask[k] for k in R11_PLANNER_ASKS if ask.get(k) not in (None, "")}
+    opts["tenure"] = r11_tenure(tenure)
+    return opts
+
+
+def _r11_yield(site: dict, opts: dict, cache: dict) -> dict[str, Any] | None:
+    """A lot read as the architect's tool reads an R1-1 lot (8 Dec 2026, Kai: "If selecting R1-1 massing, like in the
+    architects tool, allow the planner to do the same in testing configurations"): `r11.read` on the lot's frontage and
+    depth with the planner's configuration. Where the form asked does not fit the lot, the single building is read in
+    its place and `r11.fell_back` says why; None where no R1-1 form fits at all (the caller keeps the schedule's
+    reading). Kept for lots of the same size, as `_yield` is."""
+    from . import r11
+    key = ("r11", round(site["frontage_m"], 1), round(site["depth_m"], 1), round(site["site_area_m2"]), tuple(sorted((k, str(v)) for k, v in opts.items())))
+    if key in cache:
+        return cache[key]
+    R = r11.read(site["frontage_m"], site["depth_m"], site["site_area_m2"], opts)
+    fell = None
+    if (R.get("ev") or {}).get("status") == "ok" and (R.get("form") or {}).get("status") != "ok" and opts.get("scheme") not in (None, "single"):
+        fell = (R.get("form") or {}).get("reason") or "the form asked does not fit this lot"
+        R = r11.read(site["frontage_m"], site["depth_m"], site["site_area_m2"], {k: v for k, v in opts.items() if k not in ("scheme", "courtyard_m", "rear_depth_m")})
+    ev, form, O = R.get("ev") or {}, R.get("form") or {}, R.get("option") or {}
+    blocks = O.get("blocks") or []
+    if ev.get("status") != "ok" or form.get("status") != "ok" or not blocks:
+        cache[key] = None
+        return None
+    gfa = math.floor(sum(float(b["gfa_m2"]) for b in blocks) + 1e-6)
+    mix = O.get("mix") or {}
+    ch = R.get("choices") or {}
+    info = {"scheme": form.get("scheme"), "name": O.get("name"), "ok": bool(O.get("ok")), "fell_back": fell,
+            "checks": [{"name": c["name"], "ok": bool(c["ok"]), "detail": c["detail"], "clause": c["clause"]} for c in O.get("checks") or []],
+            "notes": list(O.get("notes") or []), "mix": {k: int(mix.get(k) or 0) for k in ("b0", "b1", "b2", "b3")},
+            "ground": O.get("ground_use"), "access": O.get("access"), "tenure": O.get("tenure"),
+            "frontage_m": round(float(site["frontage_m"]), 2), "depth_m": round(float(site["depth_m"]), 2),
+            "buildings": [{"key": b["key"], "name": b["name"], "x": round(float(b["x"]), 3), "y": round(float(b["y"]), 3), "w": round(float(b["w"]), 3),
+                           "d": round(float(b["d"]), 3), "storeys": int(b["storeys"]), "height_m": float(b["height_m"]), "units": int(b.get("units") or 0)} for b in blocks],
+            "schemes": [{"key": s["key"], "name": s["name"], "status": s["status"], "reason": s.get("reason")} for s in ch.get("schemes") or []],
+            "dwellings": list(ch.get("dwellings") or []),
+            "access_offered": {a["key"]: bool(a["offered"]) for a in ch.get("access") or []}}
+    cache[key] = {"assessed": True, "from": f"R1-1, {O.get('name') or 'as configured'} (the architect's R1-1 forms)",
+                  "storeys": max(int(b["storeys"]) for b in blocks), "height_m": max(float(b["height_m"]) for b in blocks),
+                  "gfa_m2": gfa, "fsr": round(gfa / site["site_area_m2"], 2) if site["site_area_m2"] else None, "homes": int(O.get("units") or 0),
+                  "plate_m2": round(sum(float(b["footprint_m2"]) for b in blocks), 1), "rule_ids": [], "r11": info}
+    return cache[key]
+
+
+def _seg_dist(p: tuple[float, float], a: list, b: list) -> float:
+    ax, ay, bx, by = a[0], a[1], b[0], b[1]
+    dx, dy = bx - ax, by - ay
+    t = 0.0 if not (dx or dy) else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
+
+
+def _lot_frame(ring_m: list, streets: list[dict]) -> dict[str, Any]:
+    """The lot's own frame in the area's metres, for drawing a building laid out in it: the smallest box round the
+    outline, its first axis along the shorter side (the frontage, as the area reads it), and the front the end of the
+    box nearer a street that is not a lane (the first end where no street is near)."""
+    best = None
+    n = len(ring_m)
+    for i in range(n):
+        (x0, y0), (x1, y1) = ring_m[i], ring_m[(i + 1) % n]
+        L = math.hypot(x1 - x0, y1 - y0)
+        if L < 0.5:
+            continue
+        ux, uy = (x1 - x0) / L, (y1 - y0) / L
+        us = [x * ux + y * uy for x, y in ring_m]
+        vs = [-x * uy + y * ux for x, y in ring_m]
+        area = (max(us) - min(us)) * (max(vs) - min(vs))
+        if best is None or area < best[0] - 1e-6:
+            best = (area, (ux, uy), (min(us), max(us)), (-uy, ux), (min(vs), max(vs)))
+    _, u, (u0, u1), v, (v0, v1) = best
+    if u1 - u0 > v1 - v0:
+        u, (u0, u1), v, (v0, v1) = v, (v0, v1), u, (u0, u1)
+    at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
+    named = [s["points_m"] for s in streets if s.get("use") != "lane"]
+
+    def near(b: float) -> float:
+        p = at((u0 + u1) / 2, b)
+        return min((_seg_dist(p, pts[j], pts[j + 1]) for pts in named for j in range(len(pts) - 1)), default=0.0)
+    front_v0 = near(v0) <= near(v1)
+    return {"u": u, "v": v, "a": (u0, u1), "front": v0 if front_v0 else v1, "dir": 1.0 if front_v0 else -1.0, "depth": v1 - v0}
+
+
+def _r11_on(ring_m: list, info: dict, streets: list[dict]) -> list[dict[str, Any]]:
+    """The R1-1 buildings in the area's metres: each laid out in the lot's frame (x along the frontage from a side lot
+    line, y in from the front lot line), stretched to the lot's box where the equivalent rectangle differs from it."""
+    F = _lot_frame(ring_m, streets)
+    (u0, u1), W, D = F["a"], info["frontage_m"] or 1.0, info["depth_m"] or 1.0
+    ku, kv = (u1 - u0) / W, F["depth"] / D
+    out = []
+    for b in info["buildings"]:
+        ring = []
+        for x, y in ((b["x"], b["y"]), (b["x"] + b["w"], b["y"]), (b["x"] + b["w"], b["y"] + b["d"]), (b["x"], b["y"] + b["d"])):
+            a, c = u0 + x * ku, F["front"] + F["dir"] * y * kv
+            ring.append([round(a * F["u"][0] + c * F["v"][0], 2), round(a * F["u"][1] + c * F["v"][1], 2)])
+        out.append({"key": b["key"], "name": b["name"], "ring": ring, "height_m": b["height_m"], "storeys": b["storeys"], "units": b["units"]})
+    return out
+
+
 def _totals(lots: list[dict], key: str) -> dict[str, Any]:
     """The area's totals under one reading (`as_zoned` or `scenario`): only the lots the rules could assess are summed,
     and the rest are counted beside them."""
@@ -385,7 +493,8 @@ def _adjoining_groups(lots: list[dict]) -> list[list[int]]:
     return list(groups.values())
 
 
-def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenure: str, on: date, rules: list[Rule], cache: dict) -> list[dict[str, Any]]:
+def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenure: str, on: date, rules: list[Rule], cache: dict,
+                r11o: dict | None = None, streets: list[dict] | None = None) -> list[dict[str, Any]]:
     """The chosen lots that adjoin, each group read as one site for the new development (1 Dec 2026, Kai: "when two
     sites are combined, the combined lots should be considered as one property for the new development"). The group's
     outline is `assembly.merge_lonlat`'s, its frontage the shorter side of that outline's equivalent rectangle, and it
@@ -414,11 +523,17 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
             site["cd1_bylaw_number"] = cd1
         zoned = _yield(site, on, rules, cache) if (one and districts[0]) else None
         test = _yield(dict(site, tested_district=tested), on, rules, cache) if (tested and site["zoning_district"]) else None
+        ring_m = [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in res["polygon_lonlat"][:-1])]
+        if r11o is not None and site["zoning_district"]:
+            ry = _r11_yield(site, r11o, cache)
+            if ry:
+                test = dict(ry, rule_ids=(test or {}).get("rule_ids") or [], r11=dict(ry["r11"], buildings_m=_r11_on(ring_m, ry["r11"], streets or [])))
+            elif test:
+                test = dict(test, r11={"none": "No R1-1 multiplex form fits these lots as one; they are read as the schedule's own building."})
         own_y = _own_envelope(site, own, test or zoned, on, rules) if own else None
         scen = own_y or test
         if not scen:
             continue
-        ring_m = [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in res["polygon_lonlat"][:-1])]
         a = {"id": aid, "lots": [x["id"] for x in members], "addresses": [x["address"] for x in members], "districts": districts, "one_district": one,
              "area_m2": res["area_m2"], "frontage_m": short, "depth_m": long_, "ring_m": ring_m,
              "shared_m": round(sum(s["length_m"] for s in res["shared"]), 1), "holes_m2": res["holes"], "overlap_m2": res["overlap_m2"],
@@ -426,6 +541,8 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
              "as_zoned": zoned, "tested": test, "own": own_y, "scenario": scen}
         if scen.get("assessed") and scen.get("plate_m2") and scen.get("height_m"):
             a["envelope_scenario"] = {"ring": _shrunk(ring_m, scen["plate_m2"] / res["area_m2"]), "height_m": scen["height_m"]}
+            if (scen.get("r11") or {}).get("buildings_m"):
+                a["envelope_scenario"]["buildings"] = scen["r11"]["buildings_m"]
         for x in members:
             x["assembly"] = aid
             x.pop("envelope_scenario", None)
@@ -434,11 +551,12 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
 
 
 def read(data: dict, on: date, tested: str | None = None, selected: list | None = None, tenure: str = "other",
-         rules: list[Rule] | None = None, own: dict | None = None, assemble: bool = False) -> dict[str, Any]:
+         rules: list[Rule] | None = None, own: dict | None = None, assemble: bool = False, r11: dict | None = None) -> dict[str, Any]:
     """The area lot by lot. `selected` is the ids of the lots the tested district is applied to (None: every lot);
     the others keep their own zoning in the scenario. `tenure` is who the lots are read for (suggest.reading_as).
     `assemble`: the selected lots that share a lot line are read as one site in the scenario (`_assemblies`); as
-    zoned, every lot stays a parcel of its own."""
+    zoned, every lot stays a parcel of its own. `r11`: where the tested district is R1-1, the configuration each
+    chosen lot is read in ({scheme, courtyard_m, rear_depth_m, units, ground, access}, each optional; `_r11_yield`)."""
     rules = rules if rules is not None else load_rules()
     c = data.get("center") or {}
     parcels = (data.get("parcels") or [])[:MAX_LOTS]
@@ -483,6 +601,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         trees.append({"x": round(x, 2), "y": round(y, 2), "point": t["point"], "height_m": round(hgt, 1), "height_given": bool(t.get("height_m")),
                       "crown_m": round(hgt * TREE_CROWN_SHARE, 1), "diameter_cm": t.get("diameter_cm"), "name": t.get("name"), "ground_m": ground_at(x, y)})
     chosen = None if selected is None else {str(s) for s in selected}
+    r11o = r11_opts(r11, tenure) if tested == R11_DISTRICT else None
     # the transit-oriented tiers: read where the stations came with the area (a failed fetch leaves them unread, and the
     # assumptions say so), at the Province's minimums in force on the date
     from . import suggest
@@ -514,6 +633,13 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         zoned = _yield(site, on, rules, cache) if district else None
         is_sel = chosen is None or lot_id in chosen
         test = _yield(dict(site, tested_district=tested), on, rules, cache) if (tested and is_sel and district) else None
+        if r11o is not None and is_sel and district:
+            # R1-1 tested: the lot read as the architect's tool reads it, in the form the planner chose
+            ry = _r11_yield(site, r11o, cache)
+            if ry:
+                test = dict(ry, rule_ids=(test or {}).get("rule_ids") or [], r11=dict(ry["r11"], buildings_m=_r11_on(ring_m, ry["r11"], streets)))
+            elif test:
+                test = dict(test, r11={"none": "No R1-1 multiplex form fits this lot; it is read as the schedule's own building."})
         # what stands on it today, from the footprints whose centre falls on the lot
         mine = [f for f in footprints if _inside(f["centroid"], poly)]
         fp_m2 = sum(ring_area([P(float(q[0]), float(q[1])) for q in f["ring"]]) for f in mine)
@@ -549,10 +675,32 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             y = lot[key]
             if y["assessed"] and y.get("plate_m2") and y.get("height_m"):
                 lot[f"envelope_{key}"] = {"ring": _shrunk(ring_m, y["plate_m2"] / m["area_m2"]), "height_m": y["height_m"]}
+                if (y.get("r11") or {}).get("buildings_m"):
+                    lot[f"envelope_{key}"]["buildings"] = y["r11"]["buildings_m"]
         lots.append(lot)
     if not lots:
         raise ValueError("None of the parcels found there could be read.")
-    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache) if (assemble and (tested or own)) else []
+    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets) if (assemble and (tested or own)) else []
+    # what the R1-1 configuration did, over the properties of the scenario (an assembly once, its members not at all)
+    r11_read = None
+    if r11o is not None:
+        props = [x["tested"] for x in lots if x.get("tested") and not x.get("assembly")] + [a["tested"] for a in groups if a.get("tested")]
+        withr = [y["r11"] for y in props if (y.get("r11") or {}).get("buildings")]
+        from . import r11 as r11m
+        r11_read = {"asked": r11o, "properties": len(props), "read": len(withr),
+                    "choices": {"schemes": [{"key": s["key"], "name": s["name"], "desc": s["desc"]} for s in r11m.SCHEMES],
+                                "courtyards_m": list(r11m.COURTYARDS_M), "rear_depths_m": list(r11m.REAR_DEPTHS_M),
+                                "courtyard_default_m": r11m.FORM_RULES["courtyard_separation_m"]["value"], "rear_depth_default_m": r11m.REAR_DEPTH_DEFAULT_M,
+                                "ground_uses": [{"key": g["key"], "name": g["name"]} for g in r11m.GROUND_USES],
+                                "access": [{"key": a["key"], "name": a["name"]} for a in r11m.ACCESS]},
+                    "none": sum(1 for y in props if (y.get("r11") or {}).get("none")),
+                    "fell_back": sum(1 for r in withr if r.get("fell_back")),
+                    "fits": {s["key"]: sum(1 for r in withr if any(t["key"] == s["key"] and t["status"] == "ok" for t in r["schemes"])) for s in (withr[0]["schemes"] if withr else [])},
+                    "scheme_names": {s["key"]: s["name"] for s in (withr[0]["schemes"] if withr else [])},
+                    "homes_most": max((max(r["dwellings"]) for r in withr if r["dwellings"]), default=None),
+                    "core_offered": sum(1 for r in withr if r["access_offered"].get("core")),
+                    "failing": sum(1 for r in withr if not r["ok"]),
+                    "checks_failed": sorted({c["name"] for r in withr for c in r["checks"] if not c["ok"]})}
     # in the scenario an assembly is one property: its members' own readings give way to the assembly's
     as_zoned, scenario = _totals(lots, "as_zoned"), _totals([x for x in lots if not x.get("assembly")] + groups, "scenario")
     area_all = sum(x["area_m2"] for x in lots)
@@ -584,8 +732,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"], "persons_per_home": PERSONS_PER_HOME,
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({"height_m": own.get("height_m"), "coverage": own.get("coverage")} if own else None), "tenure": tenure, "lots": lots,
-        "assemblies": groups,
-        "selected": sum(1 for x in lots if x["selected"]),
+        "assemblies": groups, "r11": r11_read,
+        "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "toa": toa_totals,
                    "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today),
@@ -613,6 +761,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
               if toa_read else
               ["The Province's transit-oriented area minimums, around SkyTrain stations and bus exchanges, are not read here: the City's station data did not come with this area. A lot inside one may be allowed more height and density than its district schedule shows; the City's map says which lots are in one."]),
             "The envelopes drawn are schematic: each lot's outline shrunk to its plate's area, at the height its schedule allows.",
+            *(["R1-1 tested: each chosen lot is read as the architect's tool reads an R1-1 lot (ffm/r11.py, the Lotwise port), in the form, depths, homes, ground floor and stair access chosen here, the buildings laid out on the lot's frontage and depth with the front taken as the end nearer a named street. Where the form chosen does not fit a lot, the single building is read there instead; a lot too small for any multiplex form keeps the schedule's own reading. The lots as zoned are read by the schedule's derivation, as everywhere else in the area."] if r11o is not None else []),
             "Where a planner sets a height and a footprint of their own, the floors are that height over 3.3 m, the floor area the footprint times the floors, and the homes what that floor holds: arithmetic on their figures, not anything a schedule allows.",
             "The ground is the City's 1 m contours; a lot is set at the level of the contour nearest its centre, so it is drawn flat at that level.",
             *(["Chosen lots that share a lot line are read as one site in the tested column: their outlines merged, the frontage the shorter side of the merged outline's equivalent rectangle, and one building on it. As zoned, each stays a parcel of its own. A consolidation is a proposal: the parcels are separate until the City approves one. Chosen lots that touch no other are read by themselves."] if groups else []),

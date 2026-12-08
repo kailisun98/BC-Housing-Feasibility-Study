@@ -114,7 +114,8 @@ class SetupPanel(unittest.TestCase):
         self.assertIn("the step you are on:", js)
 
     def test_an_r11_form_has_no_homes_group_after_the_run(self):
-        self.assertIn('isR11(A.D) ? "" : groupHtml("homes"', read("architect.js"))
+        # the co-op's households group (8 Dec 2026, another session) joins the same test: still no homes group for R1-1
+        self.assertRegex(read("architect.js"), r'isR11\(A\.D\)(?: \|\| archCoop\(\))? \? "" : groupHtml\("homes"')
 
     def test_at_night_the_sheet_is_nearly_opaque_and_the_open_step_takes_the_night_signal(self):
         # checked at night (8 Dec 2026): at 62% over the drawing's light paper the dark sheet read mid-grey, its Muted

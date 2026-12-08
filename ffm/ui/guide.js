@@ -67,9 +67,10 @@ export async function guidePickLot(lot) {
 /* Several lots pressed on stop 01's map (5 Dec 2026, Kai: "Allow for the selection tool to select multiple sites in
    step one, this can save some time"). Their outlines, as the map drew them, are merged first, so lots that share no
    lot line are refused in the engine's words before any is read; then each is read by its parcel id, four at a time,
-   and the engine merges them as "Add an adjoining lot" does (ffm/assembly.py assemble_sites), the first lot pressed
-   giving the street and the context. The card that follows is the same "Is this the parcel?", for the whole site. A
-   refusal is said under the map and the lots chosen are kept, to let one go. */
+   and the engine merges them as "Add an adjoining lot" does (ffm/assembly.py assemble_sites), the lots on the street
+   most of them are addressed on giving the street and the context (the first pressed on a tie). The card that
+   follows is the same "Is this the parcel?", for the whole site. A refusal is said under the map and the lots chosen
+   are kept, to let one go. */
 export async function guidePickLots(lots) {
   const list = (lots || []).filter(l => l && l.site_id && Array.isArray(l.polygon_lonlat));
   if (list.length < 2) return guidePickLot(list[0]);

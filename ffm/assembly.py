@@ -420,22 +420,29 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
 
 
 def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
-    """One site file from several looked-up ones (each with `parcel.polygon_lonlat`), the first lot giving the front
-    street and the context. Raises ValueError where a lot has no parcel polygon or does not adjoin the others.
+    """One site file from several looked-up ones (each with `parcel.polygon_lonlat`), the lots on the street most of
+    them are addressed on coming first and the first of those giving the front street and the context (`_main_street`).
+    Raises ValueError where a lot has no parcel polygon or does not adjoin the others.
 
     The result keeps what every lot agrees on (district, transit tier, owner) and leaves the rest for a person. Lots
     in different districts give `zoning_district` None and `assembly.districts` lists them: nothing is tested until a
     district is chosen (`tested_district`) or the lots are run one by one."""
     if len(sites) < 2:
         raise ValueError("An assembly needs at least two lots.")
-    whole = sites       # as handed in: the first gives the street and the context, and all give their answers
+    # as handed in, the lots on the main street first (in the order pressed): the first gives the street and the
+    # context, and all give their answers. 8 Dec 2026, Kai: the street most of the lots are addressed on is the main
+    # frontage whatever order they are pressed in (the corner lot pressed first had made its cross street the address
+    # frontage). On a tie the first pressed leads, as before.
+    main = _main_street(sites)
+    whole = sorted(sites, key=lambda s: _street_name(s) != main) if main else list(sites)
     # a site that is already an assembly is taken as its lots, so a third lot joins two (its own context is kept)
     sites = []
     for s in whole:
         lots_in = (s.get("assembly") or {}).get("lots") if isinstance(s.get("assembly"), dict) else None
         if lots_in:
             sites += [{"address": x.get("address"), "id": x.get("id"), "municipality": s.get("municipality"), "zoning_district": x.get("zoning_district"),
-                       "cd1_bylaw_number": x.get("cd1_bylaw_number"), "parcel": {"polygon_lonlat": x.get("polygon_lonlat"), "site_id": x.get("site_id")}} for x in lots_in]
+                       "cd1_bylaw_number": x.get("cd1_bylaw_number"), "street_name": x.get("street"),
+                       "parcel": {"polygon_lonlat": x.get("polygon_lonlat"), "site_id": x.get("site_id")}} for x in lots_in]
         else:
             sites.append(s)
     polys = []
@@ -468,8 +475,10 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
     districts = [in_force_district_of(s) or None for s in sites]
     same_district = _same(districts)
     names = [_short_address(s) for s in sites]
+    # each lot keeps the street it is addressed on, so an assembly joined by another lot still counts its streets
     lots = [{"address": s.get("address"), "id": s.get("id"), "site_id": (s.get("parcel") or {}).get("site_id"),
              "zoning_district": s.get("zoning_district"), "cd1_bylaw_number": s.get("cd1_bylaw_number"),
+             "street": s.get("street_name") or (((s.get("parcel") or {}).get("street") or {}).get("name")),
              "site_area_m2": res["areas_m2"][i], "polygon_lonlat": polys[i]} for i, s in enumerate(sites)]
     notes = [f"An assembly of {len(sites)} lots ({'; '.join(names)}), merged by First Read along {sum(x['length_m'] for x in res['shared']):.1f} m of shared lot line: "
              f"{res['area_m2']:,.1f} m² in all. The lots are separate parcels until they are consolidated."]
@@ -563,6 +572,27 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
                 "value": False, "source": "the streets around the lots (City of Vancouver Open Data: lanes)",
                 "why": f"the City's lanes show none behind the lots as they are fronted{front_words}"}
     return site
+
+
+def _street_name(site: dict) -> str:
+    """The street a lot (or an assembly handed in) is addressed on, as osm.norm_name reads it; "" where none."""
+    from .osm import norm_name
+    return norm_name((((site.get("parcel") or {}).get("street") or {}).get("name")) or "")
+
+
+def _main_street(sites: list[dict]) -> str | None:
+    """The street most of the lots are addressed on (norm_name'd), counting an assembly handed in as each of its lots
+    (each lot's own street where it recorded one, else the assembly's), the first pressed of the most on a tie; None
+    where no lot names a street."""
+    from .osm import norm_name
+    count: dict[str, int] = {}
+    for s in sites:
+        own = _street_name(s)
+        inner = (s.get("assembly") or {}).get("lots") if isinstance(s.get("assembly"), dict) else None
+        for name in ([norm_name(x.get("street") or "") or own for x in inner] if inner else [own]):
+            if name:
+                count[name] = count.get(name, 0) + 1
+    return max(count, key=lambda n: count[n]) if count else None      # max keeps the first of equals: the first pressed
 
 
 def _road_side(block: dict, name: str, W: float, D: float) -> str | None:

@@ -101,14 +101,37 @@ class TheCornerFromAnyLot(unittest.TestCase):
         self.assertAlmostEqual(lane["also"]["context.lane_to_centre_line_m"], 2.5, delta=0.3)
         self.assertNotIn("lane_behind", s.get("context") or {})        # offered, never applied
 
-    def test_the_corner_lot_pressed_first_reads_the_same(self):
+    def test_the_street_most_lots_are_on_is_the_main_frontage_in_any_order(self):
+        # 8 Dec 2026, Kai: pressing the corner lot first had made its own street the address frontage
         L = lots()
-        s = assembly.assemble_sites([L[2], L[0], L[1]])
-        self.assertNotIn("front_face", s)                              # Birch St is already the short side
-        W, D = lot_as_fronted(s)
-        self.assertAlmostEqual(W, 15.2, delta=0.3)
-        self.assertAlmostEqual(D, 37.2, delta=0.3)
-        self.assertIs(s["suggested"]["context.lane_behind"]["value"], True)
+        for order in ([2, 0, 1], [0, 2, 1], [1, 2, 0], [2, 1, 0]):
+            s = assembly.assemble_sites([L[i] for i in order])
+            self.assertEqual(s["parcel"]["street"]["name"], "Alder St", order)
+            self.assertAlmostEqual(s["frontage_m"], 37.2, delta=0.2)
+            self.assertEqual(s["front_face"], {"street": "Birch St"}, order)
+            W, D = lot_as_fronted(s)
+            self.assertAlmostEqual(W, 15.2, delta=0.3)
+            self.assertAlmostEqual(D, 37.2, delta=0.3)
+            self.assertIs(s["suggested"]["context.lane_behind"]["value"], True, order)
+            # the lots on the main street are named first, in the order pressed
+            self.assertTrue(s["address"].endswith("and 90 Birch St, Vancouver, BC"), s["address"])
+            self.assertEqual([x["street"] for x in s["assembly"]["lots"]], ["Alder St", "Alder St", "Birch St"])
+
+    def test_on_a_tie_the_first_lot_pressed_leads(self):
+        L = lots()
+        s = assembly.assemble_sites([L[2], L[1]])                      # one lot on each street
+        self.assertEqual(s["parcel"]["street"]["name"], "Birch St")
+        s = assembly.assemble_sites([L[1], L[2]])
+        self.assertEqual(s["parcel"]["street"]["name"], "Alder St")
+
+    def test_a_lot_joining_an_assembly_counts_the_assemblys_own_lots(self):
+        L = lots()
+        two = assembly.assemble_sites([L[2], L[1]])                    # a tie: the corner lot pressed first leads
+        self.assertEqual(two["parcel"]["street"]["name"], "Birch St")
+        three = assembly.assemble_sites([two, L[0]])                  # now two lots of three are on Alder St
+        self.assertEqual(three["parcel"]["street"]["name"], "Alder St")
+        self.assertEqual(three["front_face"], {"street": "Birch St"})
+        self.assertAlmostEqual(three["site_area_m2"], assembly.assemble_sites(lots())["site_area_m2"], delta=0.5)
 
     def test_two_interior_lots_are_no_corner_and_have_no_lane_behind(self):
         s = assembly.assemble_sites(lots()[:2])

@@ -2537,10 +2537,12 @@ visual language. Supersedes "the architect's limits first" (5 Dec) for the way i
   from it as for a single corner lot. The lane behind the lots as so fronted is read from the context's roads
   (`_lane_behind`: an unnamed service way parallel to the front within `LANE_BEYOND_REAR_M` past the rear line) and
   offered as `site.suggested["context.lane_behind"]` as the lookup offers it (True, or False where the City's lanes were
-  read); the architect's flow takes it ("Read from the site"). The first lot still gives the address street and the
-  context, so pressing the corner lot first makes its street the address frontage (the yards read the same). Checked in
-  the browser: the three lots as R1-1, Owned, give a single building of 6 homes (8 as rental) on 15.2 × 37.0 m.
-  `tests/test_assembly_corner.py` (invented streets, no real addresses).
+  read); the architect's flow takes it ("Read from the site"). The main frontage is the street most of the lots are
+  addressed on, whatever order they are pressed in (Kai, the same evening): `_main_street` counts each lot, an assembly
+  handed in as each of its lots (`assembly.lots[].street`, recorded since), and the lots on that street come first, the
+  first of them giving the street and the context; on a tie the first pressed leads, as before. Checked in the browser:
+  the three lots, the corner lot pressed first or last, as R1-1, Owned, give a single building of 6 homes (8 as rental)
+  on 15.2 × 37.0 m. `tests/test_assembly_corner.py` (invented streets, no real addresses).
 - **The second step in plainer words, and what the site tells (8 Dec 2026, a second pass the same day).** Step 02 is
   "Zoning and setbacks": "Zoning proposed" (the current zoning, or "X, a rezoning"), "Tenure", "Setbacks (m)" filled in
   from the zoning proposed. A setback the architect changes says "Confirm with the City for a relaxation" under it when

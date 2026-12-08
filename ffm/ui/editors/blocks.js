@@ -150,6 +150,13 @@ export function openEditor(resume) {
   // placed 69 and failed the exits on every floor: two plans for one option). A grid plan is a separate action.
   editor.zones = JSON.parse(JSON.stringify(fromOption || zonesFromLayout(run.layout)));
   editor.result = run.layout;
+  // a form of several buildings (an R1-1 courtyard or side-by-side form): the editor draws one at a time, the first to
+  // begin with; the others' plans are kept here as they are drawn (8 Dec 2026, Kai: "I can not seem to edit the rear
+  // building in a courtyard plan")
+  const blds = run.layout.buildings || [];
+  editor.buildings = blds.length > 1 ? blds.map(b => ({ key: b.key, name: b.name })) : null;
+  editor.building = editor.buildings ? editor.buildings[0].key : null;
+  editor.byBuilding = {};
   editor.sel = null;
   if (resume && resume.level != null && run.layout.floors[resume.level]) editor.level = resume.level;   // back on the floor it was on
   // and back in view: a run redraws the memo and takes the page to its top, a dozen screens above the editor (25 Nov 2026)
@@ -553,6 +560,9 @@ function renderEditor() {
         ${editor.added ? `<button type="button" class="btn btn-small btn-quiet" id="ed-dellevel" title="Take the top level off again, with its blocks">− Level</button>` : ""}
         <span class="help${cap.fsr_limit != null && !canAdd ? " warn-text" : ""}">${h(capNote)}${cap.height_limit_m != null ? ` · height ${h(cap.height_m)} of ${h(cap.height_limit_m)} m` : ""}</span></span>`;
   box.classList.toggle("ed-wide", wide);
+  box.classList.toggle("ed-multi", !!editor.buildings);
+  const bldSwitch = editor.buildings ? `<span class="label">Building</span>
+      <div class="seg ed-buildings" role="group" aria-label="Building">${editor.buildings.map(b => `<button type="button" class="segbtn" data-ed-building="${h(b.key)}" aria-pressed="${b.key === editor.building}" title="Draw the plans of the ${h(b.name.toLowerCase())}">${h(b.name)}</button>`).join("")}</div>` : "";
   // the side-by-side layout is chosen by the box's width, so a window narrowed (or widened) past it draws again (26 Nov
   // 2026: opened wide and narrowed to 390 px, the plan stood 54 × 28 px beside a 260 px program column)
   if (!box._edResize && typeof ResizeObserver === "function") {
@@ -564,6 +574,7 @@ function renderEditor() {
   }
   box.innerHTML = `
     <div class="ed-bar">
+      ${bldSwitch}
       <span class="label" title="The floor shown, and the homes placed on each">Floor · homes</span>
       <div class="seg ed-floors" role="group" aria-label="Floor">${floorsBtns}</div>
       ${levelsCtl}
@@ -1252,6 +1263,7 @@ function wireEditor(box, ctx) {
     say(`${floorName(editor.level)} is mirrored left to right; the cores stay where they are on every floor.${hit ? ` ${hit} block${hit === 1 ? "" : "s"} now overlap a core or each other: move them.` : ""}`, hit ? "busy" : "info");
   });
   $("#ed-apply", box).addEventListener("click", applyEditor);
+  $$("[data-ed-building]", box).forEach(b => b.addEventListener("click", () => switchBuilding(b.dataset.edBuilding)));
   $("#ed-dxf", box).addEventListener("click", () => {
     const name = `${(state.site && state.site.id) || "site"}-${(state.option && state.option.id) || "option"}-plans.dxf`;
     const blob = new Blob([dxfOf(L, editor.zones)], { type: "application/dxf" }), a = document.createElement("a");
@@ -1261,7 +1273,8 @@ function wireEditor(box, ctx) {
   });
   const reset = $("#ed-reset", box);
   if (reset) reset.addEventListener("click", () => {
-    if (state.option && state.option.layout) { delete state.option.layout.zones; if (!Object.keys(state.option.layout).length) delete state.option.layout; }
+    if (state.option && state.option.layout && editor.buildings && editor.building !== editor.buildings[0].key) { const by = state.option.layout.by_building; if (by) { delete by[editor.building]; if (!Object.keys(by).length) delete state.option.layout.by_building; } delete editor.byBuilding[editor.building]; }
+    else if (state.option && state.option.layout) { delete state.option.layout.zones; if (!Object.keys(state.option.layout).length) delete state.option.layout; }
     editor.applied = false;
     state.optionDirty = true; $("#option-dirty").hidden = false;
     refreshSummary("option");
@@ -1575,6 +1588,28 @@ async function removeLevel() {
   say(`${floorName(top)} is taken off again, with its blocks; Undo brings it back.`, "info");
 }
 
+/* Apply, for a form of several buildings: every building drawn here goes into the option, the first as
+   `layout.zones`, the others under `layout.by_building`; the plates and the storeys stay the form's. */
+function applyBuildings() {
+  const first = editor.buildings[0].key;
+  const all = Object.assign({}, editor.byBuilding, { [editor.building]: editor.zones });
+  const lay = Object.assign({}, state.option.layout || {}, { grid: { bay_m: editor.bay, divide: editor.divide } });
+  const by = Object.assign({}, lay.by_building || {});
+  for (const [k, z] of Object.entries(all)) {
+    const zs = JSON.parse(JSON.stringify(z));
+    if (k === first) lay.zones = zs; else by[k] = Object.assign({}, by[k] || {}, { zones: zs });
+  }
+  if (Object.keys(by).length) lay.by_building = by;
+  state.option.layout = lay;
+  state.optionDirty = true; $("#option-dirty").hidden = false;
+  editor.applied = true; editor.dirty = false; editor.byBuilding = {};
+  markStale("the option");
+  renderEditor();
+  refreshSummary("option");
+  const names = editor.buildings.filter(b => all[b.key]).map(b => b.name.toLowerCase());
+  say(`The plan${names.length === 1 ? "" : "s"} of the ${names.join(" and the ")} ${names.length === 1 ? "is" : "are"} written into the option. Run the rules to make the memo from ${names.length === 1 ? "it" : "them"}; Save option as… keeps ${names.length === 1 ? "it" : "them"}.`, "ok");
+}
+
 /* the other sheets follow the check */
 function updateSheets(res) {
   const fig = $('.figure.sheet[data-sheet="plans"]');
@@ -1588,7 +1623,62 @@ function updateSheets(res) {
   }
 }
 
+/* A form of several buildings: the option as the engine reads it for the building in hand. The plate, the storeys and
+   the floor area are the form's (set at step 3), so nothing the editor's plate tools hold is sent; the zones drawn go
+   under the building's own key, the first building's being the option's `layout.zones` as ever. */
+function forBuilding(opt) {
+  if (!editor.buildings) return opt;
+  const o = state.option, first = editor.buildings[0].key, lay = opt.layout = Object.assign({}, opt.layout || {});
+  for (const k of ["storeys", "height_m", "gfa_m2", "residential_gfa_m2"]) { if (o[k] != null) opt[k] = o[k]; else delete opt[k]; }
+  opt.massing = JSON.parse(JSON.stringify(o.massing || {}));
+  const by = Object.assign({}, (o.layout || {}).by_building || {});
+  for (const [k, z] of Object.entries(editor.byBuilding || {})) if (k !== first && k !== editor.building) by[k] = { zones: z };
+  if (editor.building !== first) {
+    const mine = {};
+    for (const k of ["zones", "cores"]) if (lay[k]) mine[k] = lay[k];
+    delete lay.cores;
+    if (Object.keys(mine).length) by[editor.building] = mine; else delete by[editor.building];
+    const z0 = (editor.byBuilding || {})[first] || (o.layout || {}).zones;
+    if (z0) lay.zones = z0; else delete lay.zones;
+  }
+  if (Object.keys(by).length) lay.by_building = by; else delete lay.by_building;
+  lay.building = editor.building;
+  return opt;
+}
+
+/* Another building of the form on the plate: what was drawn for the one in hand is kept (Apply writes them all), and
+   the other opens on what was drawn for it here, else on what the option carries, else on the engine's own plan. */
+async function switchBuilding(key) {
+  if (!editor.buildings || key === editor.building || !editor.buildings.some(b => b.key === key)) return;
+  clearTimeout(editor.timer);
+  if (editor.dirty || editor.byBuilding[editor.building]) editor.byBuilding[editor.building] = JSON.parse(JSON.stringify(editor.zones));
+  const first = editor.buildings[0].key, lay = (state.option && state.option.layout) || {};
+  const kept = editor.byBuilding[key] || (key === first ? lay.zones : ((lay.by_building || {})[key] || {}).zones);
+  editor.building = key; editor.level = 0; editor.sel = null; editor.history = []; editor.homesWas = null;
+  const name = editor.buildings.find(b => b.key === key).name;
+  if (kept) {
+    editor.zones = JSON.parse(JSON.stringify(kept));
+    await checkPlacement();
+    say(`${name}: your placement. The engine checks every move; Apply writes every building's plan into the option.`, "info");
+    return;
+  }
+  const seq = editor.seq = (editor.seq || 0) + 1;
+  setBusy(true);
+  try {
+    const res = await ask(optionFor({}));
+    if (seq !== editor.seq) return;
+    editor.result = res.layout; editor.zones = zonesFromLayout(res.layout);
+    const L = res.layout;
+    say(`${name}: the engine's own plan on its ${L.plate.width_m} × ${L.plate.depth_m} m plate, ${L.units_placed ?? 0} of ${L.units_total ?? 0} homes placed. Drag the homes left to place onto the plate, or move what stands there.`, (L.units_placed || 0) < (L.units_total || 0) ? "busy" : "info");
+  } catch (e) {
+    toast(`The engine could not lay out the ${name.toLowerCase()}: ${e.message}`, true);
+  } finally {
+    if (seq === editor.seq) { setBusy(false); renderEditor(); }
+  }
+}
+
 async function ask(opt) {
+  opt = forBuilding(opt);
   const res = await postJSON("/api/layout", { site: state.site, option: opt, as_of: $("#as-of").value || todayISO() });
   // the plate a level adds, as the engine has it (a run read from disk may predate the figure)
   if (!editor.added && res.layout && res.layout.capacity) { editor.base.plate = res.layout.capacity.plate_m2; if (!editor.plate) editor.base.auto = editor.base.plate; }
@@ -1659,6 +1749,7 @@ async function suggestPlan(first, noSnapshot) {
 
 function applyEditor() {
   if (!state.option) return;
+  if (editor.buildings) return applyBuildings();
   const added = editor.added || 0;
   if (added) {
     // the levels added here become the option's own: storeys, floor area and height, which the rules read

@@ -525,6 +525,48 @@ R11_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access"
 R11_HOMES = (("b0", "studio"), ("b1", "one_bed"), ("b2", "two_bed"), ("b3", "three_bed_plus"))
 
 
+def r11_cells(b: dict) -> list[list[dict]]:
+    """One building of an R1-1 form as the plan the form itself gives, floor by floor: each home (or the shop or day
+    care at grade, or the stair core) as a cell {block, a0, a1, b0, b1} in shares of the building's width (a) and depth
+    (b), a home on several floors carrying `home` and `levels` [first, last]. From r11's own floors (`units`, `split`,
+    `cols`, `core`); the plans' first placement for the building (layout.building_option). Pure."""
+    word = dict((n, w) for n, (_, w) in enumerate(R11_HOMES))
+    units = {u["key"]: u for u in b.get("unit_list") or []}
+    floors = b.get("floors") or []
+    span: dict = {}
+    for f, fl in enumerate(floors):
+        for k in fl.get("units") or []:
+            span.setdefault(k, [f, f])[1] = f
+    out: list[list[dict]] = []
+    for f, fl in enumerate(floors):
+        ks = list(fl.get("units") or [])
+        core = fl.get("core")
+        row: list[dict] = []
+        if core:
+            row.append({"block": "core", "stairs": "single", "a0": round(float(core["a0"]), 4), "a1": round(float(core["a1"]), 4), "b0": 0.0, "b1": 1.0})
+        n = len(ks)
+        if n:
+            cols = n if fl.get("split") != "grid" else max(1, min(n, int(fl.get("cols") or 1)))
+            rows = -(-n // cols)
+            if core and cols == 2 and float(core["a0"]) > 0.01:
+                edges = [(0.0, float(core["a0"])), (float(core["a1"]), 1.0)]
+            else:
+                lo = float(core["a1"]) if core else 0.0
+                edges = [(lo + (1 - lo) * c / cols, lo + (1 - lo) * (c + 1) / cols) for c in range(cols)]
+            for j, k in enumerate(ks):
+                u = units.get(k) or {}
+                (a0, a1), r = edges[j % cols], j // cols
+                cell = {"block": "non_residential" if u.get("kind") else word.get(int(u.get("beds") or 0), "one_bed"),
+                        "a0": round(a0, 4), "a1": round(a1, 4), "b0": round(r / rows, 4), "b1": round((r + 1) / rows, 4), "key": k}
+                if u.get("kind"):
+                    cell["name"] = str(u.get("name") or "")
+                elif span[k][1] > span[k][0]:
+                    cell.update(home=k, levels=list(span[k]))
+                row.append(cell)
+        out.append(row)
+    return out
+
+
 def r11_tenure(tenure: Any) -> str:
     """First Read's tenure as the R1-1 schedule counts it (s.3.1.1.3): social housing and secured market rental are
     100% residential rental tenure, as the rule file's own note says; anything else is "any other tenure"."""
@@ -573,6 +615,8 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     units = {word: int(mix.get(k) or 0) for k, word in R11_HOMES}
     buildings = [{"key": b["key"], "name": b["name"], "dx": round(float(b["x"]) - side_y, 3), "dy": round(float(b["y"]) - front_y, 3),
                   "w": round(float(b["w"]), 3), "d": round(float(b["d"]), 3), "storeys": int(b["storeys"]), "height_m": float(b["height_m"]),
+                  "units": {word: sum(1 for u in b.get("unit_list") or [] if not u.get("kind") and int(u.get("beds") or 0) == n) for n, word in enumerate(w for _, w in R11_HOMES)},
+                  "cells": r11_cells(b),
                   **({"at": "rear"} if b["key"] == "rear" else {})} for b in blocks]
     kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
     kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])

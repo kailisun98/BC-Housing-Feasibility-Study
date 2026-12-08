@@ -1122,7 +1122,123 @@ def solve(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, An
     re-checked instead, so a run reproduces what a person drew. A compact tower plate is laid out both ways, along a
     corridor and as a point tower (`_point_geometry`), and the one that places more homes with exits no worse is
     kept, the point tower on a tie. The plate records the construction type and its core bay, and each storey's
-    height where any storey has its own (5 Dec 2026, the wish list's building model)."""
+    height where any storey has its own (5 Dec 2026, the wish list's building model). More than one building on the lot
+    (`masses.proposed.buildings`, an R1-1 courtyard or side-by-side form) is laid out building by building
+    (`_solve_buildings`, 8 Dec 2026)."""
+    pm0 = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
+    if len(pm0.get("buildings") or []) > 1:
+        return _solve_buildings(site, option, ledger, massing, pm0["buildings"])
+    return _solve_one(site, option, ledger, massing)
+
+
+BUILDING_LAYOUT_KEYS = ("zones", "cores")
+
+
+def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tuple[dict, dict]:
+    """One building of a form of several, as an option and a massing of its own: its plate, storeys, height and floor
+    area, the homes the form gives it (`option.massing.buildings[i].units`; without them the first building takes them
+    all), and the placement drawn for it (the first building's is `layout.zones`, as for any option; another's is
+    `layout.by_building[<key>]` {zones, cores}). Floor that is not homes stays with the first building. Pure."""
+    b = blds[i]
+    spec = next((x for x in ((option.get("massing") or {}).get("buildings") or []) if isinstance(x, dict) and str(x.get("key")) == str(b["key"])), {})
+    lay = dict(option.get("layout") or {})
+    mine = (lay.get("by_building") or {}).get(str(b["key"])) if i else None
+    for k in ("building", "by_building"):
+        lay.pop(k, None)
+    if i:
+        for k in BUILDING_LAYOUT_KEYS:
+            lay.pop(k, None)
+        lay.update({k: v for k, v in (mine or {}).items() if k in BUILDING_LAYOUT_KEYS and v})
+    units = spec.get("units") if isinstance(spec.get("units"), dict) else (option.get("units") if i == 0 else {})
+    # the plan the form itself gives the building (`cells`, limits.r11_cells: its flats or townhouses, floor by floor),
+    # where no plan was drawn for it: homes with their own doors, so no corridor, lobby or shared core is asked for
+    cells = spec.get("cells") if isinstance(spec.get("cells"), list) else None
+    from_form = False
+    if cells and not lay.get("zones") and not lay.get("cores"):
+        zs = form_zones(b, cells)
+        if zs:
+            lay["zones"], from_form = zs, True
+    sub = {**option, "units": dict(units or {}), "storeys": b["storeys"], "height_m": b["height_m"], "gfa_m2": b["gfa_m2"], "layout": lay,
+           "massing": {k: v for k, v in (option.get("massing") or {}).items() if k not in ("buildings", "form")}}
+    sub.pop("residential_gfa_m2", None)
+    if cells:
+        sub["building_type"] = "ground_oriented"
+    if from_form:
+        sub["_from_form"] = True
+    if i:
+        for k in ("non_residential_gfa_m2", "accessible_units", "beds"):
+            sub.pop(k, None)
+    f2f = round(b["height_m"] / b["storeys"], 2)
+    masses = []
+    for m in massing["masses"]:
+        if m.get("name") != "proposed":
+            masses.append(m)
+            continue
+        one = {k: v for k, v in m.items() if k not in ("buildings", "tiers", "parts", "tower", "plate_origin", "angle_deg")}
+        one.update({"footprint": b["footprint"], "plate_width_m": b["width_m"], "plate_depth_m": b["depth_m"], "plate_area_m2": b["plate_area_m2"],
+                    "storeys": b["storeys"], "height_m": b["height_m"], "floor_to_floor_m": f2f, "gfa_m2": b["gfa_m2"],
+                    "level_z_m": [round(k * f2f, 2) for k in range(b["storeys"])]})
+        masses.append(one)
+    return sub, {**massing, "masses": masses}
+
+
+def form_zones(b: dict, cells: list) -> dict[str, list[dict]]:
+    """A building's cells (shares of its width and depth) as zones on its plate, in the lot's metres. Pure."""
+    x0, y0 = float(b["footprint"][0][0]), float(b["footprint"][0][1])
+    W, D = float(b["width_m"]), float(b["depth_m"])
+    out: dict[str, list[dict]] = {}
+    for lv, row in enumerate(cells[:int(b["storeys"])]):
+        zs = []
+        for c in row or []:
+            try:
+                xa, xb = x0 + W * float(c["a0"]), x0 + W * float(c["a1"])
+                ya, yb = y0 + D * float(c["b0"]), y0 + D * float(c["b1"])
+            except (TypeError, ValueError, KeyError):
+                continue
+            z = {"block": str(c.get("block")), "x": round(xa, 2), "y": round(ya, 2), "w": round(round(xb, 2) - round(xa, 2), 2), "d": round(round(yb, 2) - round(ya, 2), 2)}
+            for k in ("home", "levels", "name", "stairs"):
+                if c.get(k) is not None:
+                    z[k] = c[k]
+            zs.append(z)
+        out[str(lv)] = zs
+    return out if any(out.values()) else {}
+
+
+def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds: list[dict]) -> dict[str, Any]:
+    """Plans for a form of several buildings: each is laid out as a building of its own (`building_option`). The record
+    is one building's layout: the one `option.layout.building` names (the block editor asks for the building it is
+    drawing), else the first, which then counts the homes of every building (`units_total`, `units_placed`,
+    `shortfall`) so what reads the layout for the whole option reads all of it. `building` says which it is and
+    `buildings` lists them all with their own counts."""
+    want = str((option.get("layout") or {}).get("building") or "")
+    each = []
+    for i in range(len(blds)):
+        sub, sm = building_option(option, massing, blds, i)
+        Li = _solve_one(site, sub, ledger, sm)
+        if sub.get("_from_form"):
+            # the form's own plan, not one a person drew
+            Li["edited"], Li["from_form"] = False, True
+            Li["derived_from"] = ["option.massing.buildings[].cells (the R1-1 form's own flats)"]
+        each.append(Li)
+    listed = [{"key": str(b["key"]), "name": b["name"], "storeys": b["storeys"], "width_m": b["width_m"], "depth_m": b["depth_m"],
+               "units_total": L.get("units_total"), "units_placed": L.get("units_placed"), "problems": len(L.get("geometry") or []),
+               "edited": bool(L.get("edited"))} for b, L in zip(blds, each)]
+    at = next((i for i, b in enumerate(blds) if str(b["key"]) == want), None)
+    L = each[at if at is not None else 0]
+    L["building"] = {"key": listed[at or 0]["key"], "name": listed[at or 0]["name"], "of": len(blds)}
+    L["buildings"] = listed
+    if at is None:
+        L["units_total"] = sum(int(x.get("units_total") or 0) for x in each)
+        L["units_placed"] = sum(int(x.get("units_placed") or 0) for x in each)
+        for other, b in zip(each[1:], blds[1:]):
+            for s in other.get("shortfall") or []:
+                L.setdefault("shortfall", []).append({**s, "building": b["name"]} if isinstance(s, dict) else s)
+        L.setdefault("warnings", []).append(f"These plans are the {blds[0]['name'].lower()}'s; " + "; ".join(
+            f"the {x['name'].lower()} places {x['units_placed']} of its {x['units_total']} homes" for x in listed[1:]) + ". The block editor draws each building.")
+    return L
+
+
+def _solve_one(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, Any]:
     L = _solve_any(site, option, ledger, massing)
     pm = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
     plate = L.get("plate")

@@ -2739,3 +2739,7 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 #ar-r11 .r11-derived { max-width: 760px; }
 @media (pointer: coarse) { .r11-notes summary { min-height: 44px; display: flex; align-items: center; } }
 @media (max-width: 520px) { .r11-checks li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* the block editor on a form of several buildings: the plates, the storeys and the step-backs are the form's */
+.ed-multi .ed-levels, .ed-multi .ed-step, .ed-multi .ed-plate-handle, .ed-multi [data-group="options"] { display: none; }
+.ed-buildings { margin-inline-end: 12px; }

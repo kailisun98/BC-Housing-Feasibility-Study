@@ -613,7 +613,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         if past:
             warnings.append(f"{' and '.join(past)} {'runs' if len(past) == 1 else 'run'} past what the setbacks leave on the lot as it is drawn: the form was read on the lot's equivalent rectangle, {W:g} × {D:g} m. Check it against the lot's own outline.")
         if len(blds) > 1:
-            warnings.append(f"{len(blds)} buildings on the lot ({', '.join(b['name'].lower() for b in blds)}): more than one principal building needs the Director of Planning's approval. The first plans lay out the {one['name'].lower()} only.")
+            warnings.append(f"{len(blds)} buildings on the lot ({', '.join(b['name'].lower() for b in blds)}): more than one principal building needs the Director of Planning's approval. Each building has plans of its own.")
 
     # Outright mass: what the schedule allows with no rezoning.
     max_fsr, max_h, used = _outright_params(results)

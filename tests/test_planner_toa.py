@@ -168,7 +168,8 @@ class ThePage(unittest.TestCase):
         self.assertIn('q.get("lots") ? plannerOpenLink(q)', main)
 
     def test_the_notes_no_longer_say_there_is_no_link(self):
-        for f in ("roles.js", "home.html", "who-block.html"):
+        # home.html's planner door said it too, until the doors became a list of situations (7 Dec 2026)
+        for f in ("roles.js", "who-block.html"):
             text = (UI / f).read_text(encoding="utf-8")
             self.assertNotIn("there is no link to share one yet", text, f)
             self.assertIn("a link opens one in another browser", text, f)

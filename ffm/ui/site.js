@@ -31,13 +31,34 @@
 
   // "Read this lot" answers the press before the tool opens (1 Dec 2026): the button says it is reading and will not
   // send twice; coming Back to the page (the browser's cache keeps it as it was) puts it right again
+  // The forms carry novalidate (7 Dec 2026, the critique): what is missing is said under the field in the page's words,
+  // never in the browser's bubble, and the field says it is wrong to a screen reader too
+  const addrProblem = input => {
+    const v = input.value.trim();
+    if (!v) return "Type the lot's street address, e.g. 609 Heatley Ave.";
+    if (v.length < 4) return "That's too short to find. Type the number and the street, e.g. 609 Heatley Ave.";
+    return "";
+  };
   document.querySelectorAll("form.addr").forEach(form => {
     const go = form.querySelector(".addr-go");
     if (!go) return;
+    const input = form.querySelector('input[name="address"]');
+    const msg = input && document.getElementById(input.getAttribute("aria-describedby") || "");
+    const say = text => {
+      if (!msg) return;
+      msg.textContent = text; msg.hidden = !text;
+      if (text) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+    };
+    if (input) input.addEventListener("input", () => { if (input.getAttribute("aria-invalid") && !addrProblem(input)) say(""); });
     const label = go.firstChild && go.firstChild.nodeType === 3 ? go.firstChild : null;
     const was = label ? label.textContent : "";
     form.addEventListener("submit", e => {
-      if (!form.checkValidity()) return;
+      const problem = input ? addrProblem(input) : "";
+      if (problem) { e.preventDefault(); say(problem); input.focus(); return; }
+      say("");
+      // "Not sure yet" sends no role: the tool asks, with the address kept
+      const role = form.querySelector('select[name="role"]');
+      if (role && !role.value) role.disabled = true;
       if (go.classList.contains("is-reading")) { e.preventDefault(); return; }   // Enter again while it is reading
       go.classList.add("is-reading");
       go.setAttribute("aria-busy", "true");
@@ -49,8 +70,19 @@
       go.removeAttribute("aria-busy");
       go.removeAttribute("aria-disabled");
       if (label) label.textContent = was;
+      const role = form.querySelector('select[name="role"]');
+      if (role) role.disabled = false;
     });
   });
+
+  // one paper button in view at a time (7 Dec 2026, the critique): while the hero's form is on screen, the top bar's
+  // "Open the tool" steps back to a ghost, and comes forward once the form has scrolled away
+  const heroForm = document.querySelector(".hh form.addr");
+  const cta = document.querySelector(".nav-cta");
+  if (heroForm && cta && "IntersectionObserver" in window) {
+    const quiet = new IntersectionObserver(es => { for (const e of es) cta.classList.toggle("is-quiet", e.isIntersecting); });
+    quiet.observe(heroForm);
+  }
 
   // sections arrive
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,8 +105,9 @@
       if (es.some(e => e.isIntersecting)) { play(); seen.disconnect(); }
     }, { threshold: .2 });
     seen.observe(box);
-    // a background tab's observer may be slow: a drawing already in view builds anyway
-    setTimeout(() => { if (!art.classList.contains("play") && box.getBoundingClientRect().top < window.innerHeight) play(); }, 1500);
+    // a background tab's observer may be slow: a drawing already in view builds anyway, soon, so the page never
+    // stands on a half-drawn lot (7 Dec 2026, the critique)
+    setTimeout(() => { if (!art.classList.contains("play") && box.getBoundingClientRect().top < window.innerHeight) play(); }, 400);
   });
   arm();
   const items = Array.from(document.querySelectorAll(".reveal"));
@@ -87,7 +120,8 @@
     items.forEach(el => io.observe(el));
     // if the observer is slow (a background tab, a print preview), what is already on screen shows anyway;
     // what is below the fold still waits to be scrolled to
-    const inView = el => el.getBoundingClientRect().top < window.innerHeight;
+    // (a part inside a closed fold waits for the fold to open, so it still arrives when it is first seen)
+    const inView = el => !el.closest("details:not([open])") && el.getBoundingClientRect().top < window.innerHeight;
     setTimeout(() => items.forEach(el => { if (inView(el)) el.classList.add("in"); }), 1500);
     window.addEventListener("beforeprint", () => items.forEach(el => el.classList.add("in")));
   } else items.forEach(el => el.classList.add("in"));

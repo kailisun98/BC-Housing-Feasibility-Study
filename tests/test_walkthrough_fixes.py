@@ -81,17 +81,23 @@ class ThePlannersNotes(unittest.TestCase):
 
 class TheWordsOnThePage(unittest.TestCase):
     def test_the_planners_note_says_scenarios_are_kept(self):
-        for f in ("roles.js", "home.html", "who-block.html"):
+        # home.html carried the note on its planner door until 7 Dec 2026, when the doors became a list of situations
+        for f in ("roles.js", "who-block.html"):
             text = (UI / f).read_text(encoding="utf-8")
             self.assertNotIn("isn't built yet. Saving", text, f)
             self.assertNotIn("scenarios can't be saved", text, f)
             # the link was built the same day (wish list piece 4, tests/test_planner_toa.py): the note says it works
             self.assertIn("Scenarios you keep stay in this browser", text, f)
 
-    def test_the_doors_fold_names_what_is_not_covered(self):
+    def test_what_is_not_covered_is_said_on_the_situation_pages(self):
+        # the home page's six doors, three with a "What it doesn't cover yet" fold, became a list of the six situations
+        # on 7 Dec 2026 (the critique); each situation page says what it leaves out in its own words
         html = (UI / "home.html").read_text(encoding="utf-8")
         self.assertNotIn("<summary>Not covered yet</summary>", html)
-        self.assertEqual(html.count("<summary>What it doesn't cover yet</summary>"), 3)
+        self.assertNotIn('class="doors', html)
+        self.assertEqual(html.count('<a href="who-'), 6)
+        for page in ("who-house.html", "who-households.html", "who-block.html"):
+            self.assertIn('class="sit-not"', (UI / page).read_text(encoding="utf-8"), page)
 
     def test_the_role_button_takes_its_article_from_the_role(self):
         js = (UI / "roles.js").read_text(encoding="utf-8")

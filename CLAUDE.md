@@ -2386,6 +2386,51 @@ the site's pages); the tool and BCHFT were not touched.
   `roles.js` and the tool says them too; the pinned phrases (`test_walkthrough_fixes`, `test_planner_toa`) stand.
 - 804 tests; the one failure is still the untracked 636 Keefer option.
 
+## The site critique's 36 findings, fixed (7 Dec 2026)
+
+`/impeccable critique` of the site (dual assessment, 23/36; `.impeccable/critique/2026-12-08T05-14-54Z__ffm-ui-home-html.md`,
+untracked) found F1 to F36. Kai: "clarify and fix all of the issues", scope everything, and **375 Glen Drive is the home
+page's one lot** (it had shown 375 in the hero and 998 E 19th Ave below). First Read's site only; the tool and BCHFT
+were not touched. What a later session must know:
+- **One lot.** Every answer on home is 375 Glen Drive's as-proposed run (R2, rules as of 17 Nov 2026): outright yes
+  under CD-1 (819) at FSR 6.90 against 6.9 and 51.0 m against 51.0 (draft by-law, unverified); the Community Housing
+  Fund screen not passed (54.6 / 22.7 / 22.7 against 30 / 50 / 20); nine open items, 134 of 163 homes placed; needs
+  more sources, a gap of $90.7M, 94% of $96.2M. New captures `shot-375-open(-phone)`, `shot-375-homeowner`,
+  `shot-375-floor` (in `server.py` SITE_FILES); `shot-drawings*.png` deleted; `shot-memo*` and `shot-homeowner.png`
+  stay for who-church-lot and who-house. The homeowner capture lists eight open items (the ninth, the layout's, has its
+  own line); the caption says so.
+- **The hero's leaders answer the h1** (`ffm/home_art.py` HOME readings: "As proposed in 2021: within the limits", "The
+  social homes alone: within the limits", "The most the limits allow"; the limit "The limits: 51 m high, FSR 6.9 / from
+  the draft by-law, not yet verified"). The pills (As proposed, Social homes only, Most allowed) are typed in home.html
+  and must equal `short`. Regenerate with `python -m ffm.home_art`.
+- **The forms** (home hero, home close, who close): `novalidate`; "Who you are" starts on "Not sure yet: the tool asks"
+  (value "", never required; site.js disables it on submit so no `role=` is sent); a missing address is said in
+  `.addr-msg` (`role="alert"`, `aria-invalid`). The bar's "Open the tool" is `.is-quiet` (a ghost) while the hero form
+  is in view (site.js). The notes say no account, only the address leaves the computer, the role can be changed in the
+  tool, and who made it, free.
+- **The doors are gone** from home: `.sits-list`, the six situations as rows (role label, title, arrow), links to
+  `who-*.html`. Their "What it doesn't cover yet" folds are not repeated on home; each situation page has its own
+  `.sit-not`. `test_walkthrough_fixes` and `test_planner_toa` were changed to read roles.js and who-block.html only.
+- **#keep**: the site plan and the homeowner's column side by side, one floor of `plans.svg` (typical, levels 9 to 13,
+  a 4x capture shown at the site plan's width) under the site plan, its caption in the homeowner's column. **#try** repeats the hero form and cites the $200,000 to $500,000 pre-development
+  figure (Future of Good, WC Studio).
+- **One footer** on every site page (not index.html): the credit, no advice, MIT; Source, Brand, "Sent a memo? Open it
+  in the tool", the 20-minute session.
+- **how.html**: "The page in six lines" (`.how-index`) after the hero; the twelve steps and the lanes fold
+  (`details.fold`; site.js's reveal fallback skips a closed fold, the lanes' connectors redraw on open through their
+  ResizeObserver); the statuses line no longer says nothing reads "approved" (a decided rezoning is recorded). The hero
+  sheet's words were cut to fit 12 units (11 px at 1366 and wider).
+- **who-house** is titled "A house lot that could hold a few homes" and says house division is not read; its capture is
+  still 998's six storeys, captioned as such, because no house-sized run is committed (609 Heatley Ave's runs are
+  untracked tool runs). **Follow-up:** a committed house-lot run to show there.
+- **Motion**: the situation heroes stand on their ground (streets, lot, neighbours, trees) from the first frame; the
+  building rises from 0.5 s; the fallback plays after 0.4 s (site.js `arm`).
+- Smaller: case.html says what the BC Housing funding check is in words (`#bchft-d`) and says homes, not units (the
+  rule ids kept); who.html's rows are sheet-index columns from 1100 px; the answer sheet's question and sentence take the
+  paper's inks (colour only on the mark and the verdict); `.pipe-sit` side nodes keep their height; a layer not read keeps
+  its number in Night Fg 2; `.words dd` and the descriptions wrap pretty; `.rid` 12 px; small text links 44 px under a
+  coarse pointer. DESIGN.md (night-fg-3 #808B9A, the form, the situation list, the captures, the build timings) and the
+  home surface brief (THESIS, STORY, FIRST VIEWPORT) were brought up to date.
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

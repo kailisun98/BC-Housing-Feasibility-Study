@@ -44,28 +44,32 @@ HOME = {
     # the script swings the turn `sway` degrees either way over `period` seconds
     "view": {"S": 4.3, "at": [1040, 560], "phi": 30.0, "sway": 9.0, "period": 56.0},
     # the readings the building turns through, each a mass from a committed run; the words are the runs' own (the
-    # option files name the scheme and its homes, the massing its storeys and height, checked in main())
+    # option files name the scheme and its homes, the massing its storeys and height, checked in main()). Each first
+    # line carries the run's answer 1 (7 Dec 2026, the critique: the h1 asks what the lot can take, so the drawing
+    # answers it; both schemes read "Outright: yes" under CD-1 (819), and the third is the outright mass itself), in
+    # plain words: "what-if", "built out", "referred" and "CD-1 (819)" were never explained on the page
     "readings": [
         {"id": "proposed", "run": "as-proposed", "mass": "proposed", "short": "As proposed",
-         "l1": "As referred to public hearing, 2021", "l2": "15 storeys · 51.0 m · 163 homes, 80 shelter beds"},
-        {"id": "whatif", "run": "what-if-chf", "mass": "proposed", "short": "A what-if",
-         "l1": "A what-if: the social homes alone", "l2": "15 storeys · 45.8 m · 110 homes"},
-        {"id": "limit", "run": "as-proposed", "mass": "outright", "short": "Built out",
-         "l1": "Built out to the draft CD-1 (819)", "l2": "16 storeys · 48.8 m · FSR 6.9"},
+         "l1": "As proposed in 2021: within the limits", "l2": "15 storeys · 51.0 m · 163 homes, 80 shelter beds"},
+        {"id": "whatif", "run": "what-if-chf", "mass": "proposed", "short": "Social homes only",
+         "l1": "The social homes alone: within the limits", "l2": "15 storeys · 45.8 m · 110 homes"},
+        {"id": "limit", "run": "as-proposed", "mass": "outright", "short": "Most allowed",
+         "l1": "The most the limits allow", "l2": "16 storeys · 48.8 m · FSR 6.9"},
     ],
     # dashed: the envelope the run drew, up to the height limit. CD-1 (819) is read from the draft by-law in its referral
     # report (rules/a_zoning_district.json, verified: false), so the words say so, as the memo does (1 Dec 2026, the
     # finish review: the hero must never state more than the memo)
-    "limit": {"kind": "box", "l1": "The draft height limit", "l2": "51.0 m, CD-1 (819), unverified"},
+    "limit": {"kind": "box", "l1": "The limits: 51 m high, FSR 6.9", "l2": "from the draft by-law, not yet verified"},
     "leaders": {"reading": [70, -70], "limit": ["corner", 60, 40]},   # home-hero.js draws the same
     "streets": [("E Hastings St", "E HASTINGS ST", (-20.0, -9.0)), ("Glen Drive", "GLEN DR", (75.0, 70.0)),
                 ("E Cordova St", "E CORDOVA ST", (10.0, 112.0))],
     "title": "375 Glen Drive and its block, from above",
     "desc": ("An aerial drawing of the lot at 375 Glen Drive, at East Hastings Street, Vancouver, among its neighbours. "
-             "Dashed, the 51 metre height limit read from the draft of its CD-1 by-law, not yet verified. In blue, the "
-             "building as it was referred to public hearing in 2021: 15 storeys, 163 homes and an 80-bed shelter. The "
-             "animated drawing also shows a what-if with the social homes alone, and the draft limit built out. Drawn by "
-             "First Read from the City's open data and its own committed runs."),
+             "Dashed, the limits its zoning sets, 51 metres high at a floor space ratio of 6.9, read from the draft "
+             "by-law and not yet verified. In blue, the building proposed in 2021: 15 storeys, 163 homes and an 80-bed "
+             "shelter, within the limits. The animated drawing also shows the social homes alone, also within the "
+             "limits, and the most the limits allow: 16 storeys. Drawn by First Read from the City's open data and its "
+             "own committed runs."),
     "live": True,
 }
 

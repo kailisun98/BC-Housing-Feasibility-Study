@@ -66,14 +66,14 @@
         <rect class="pg" x="424" y="56" width="196" height="280" rx="6"/>
         <use class="hw-mark" href="#hw-mark-shape" transform="translate(438 69) scale(.375)"/>
         <text class="t1" x="456" y="79">First Read</text>
-        <text class="t2 hw-s" x="606" y="79" text-anchor="end">R1 · 23 Oct 2026</text>
+        <text class="t2 hw-s" x="606" y="79" text-anchor="end">R1</text>
         <line class="rule" x1="438" y1="89" x2="606" y2="89"/>
         <text class="t3 hw-m" x="438" y="108">998 E 19th Ave</text>
-        <text class="t4 hw-s" x="438" y="123">As approved · 6 storeys · 105 homes</text>
-        <g class="row pass"><rect x="438" y="140" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="156">1 · Is it allowed?</text><text class="v hw-s" x="448" y="172">Approved by rezoning.</text><text class="v hw-p" x="448" y="168">Approved</text></g>
-        <g class="row uncertain"><rect x="438" y="188" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="204">2 · Does it fit the funders?</text><text class="v hw-s" x="448" y="220">Not yet confirmed.</text><text class="v hw-p" x="448" y="216">Not confirmed</text></g>
-        <g class="row conditional"><rect x="438" y="236" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="252">3 · What is still unsure?</text><text class="v hw-s" x="448" y="268">Six open items.</text><text class="v hw-p" x="448" y="264">6 open items</text></g>
-        <g class="row conditional"><rect x="438" y="284" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="300">4 · Does the money work?</text><text class="v hw-s" x="448" y="316">Needs more sources.</text><text class="v hw-p" x="448" y="312">More sources</text></g>
+        <text class="t4 hw-s" x="438" y="124">6 storeys · 105 homes</text>
+        <g class="row pass"><rect x="438" y="140" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="156">1 · Allowed?</text><text class="v hw-s" x="448" y="172">Approved by rezoning.</text><text class="v hw-p" x="448" y="168">Approved</text></g>
+        <g class="row uncertain"><rect x="438" y="188" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="204">2 · Funders?</text><text class="v hw-s" x="448" y="220">Not yet confirmed.</text><text class="v hw-p" x="448" y="216">Not confirmed</text></g>
+        <g class="row conditional"><rect x="438" y="236" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="252">3 · Still unsure?</text><text class="v hw-s" x="448" y="268">Six open items.</text><text class="v hw-p" x="448" y="264">6 open items</text></g>
+        <g class="row conditional"><rect x="438" y="284" width="168" height="42" rx="5"/><text class="q hw-s" x="448" y="300">4 · Money?</text><text class="v hw-s" x="448" y="316">Needs more sources.</text><text class="v hw-p" x="448" y="312">More sources</text></g>
       </g>
     </svg>
     <!-- on a phone the drawing's chips are too small to read, so the six results follow it as text (site.css) -->
@@ -85,6 +85,22 @@
       <li><b>E</b> Funders <span class="pill pill-uncertain">Uncertain: figures missing</span></li>
       <li><b>F</b> Assumptions <span class="pill pill-info">Info: eight assumptions</span></li>
     </ul>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ the page in six lines (7 Dec 2026, the critique: 2,373
+     words with nothing to say which part answers what; each line jumps to its section) -->
+<section class="sec how-short" aria-labelledby="short-h">
+  <div class="wrap">
+    <h2 class="short-h" id="short-h">The page in six lines.</h2>
+    <ol class="how-index reveal">
+      <li><a href="#inside"><span class="hi-n">01</span><span class="hi-t">What goes in, what comes out</span><span class="hi-d">Five inputs go in: the address, the lot, the option, the programs and a tree survey. Six outputs come out, the dated memo among them.</span></a></li>
+      <li><a href="#logic"><span class="hi-n">02</span><span class="hi-t">Code applies the rules</span><span class="hi-d">Plain code runs the rules in twelve steps. A language model reads a PDF once, and people make six calls.</span></a></li>
+      <li><a href="#layers"><span class="hi-n">03</span><span class="hi-t">Six layers of rules</span><span class="hi-d">Zoning, the Province, City policy, design standards, the funders and the cost assumptions, each dated and cited.</span></a></li>
+      <li><a href="#roles"><span class="hi-n">04</span><span class="hi-t">Six kinds of user</span><span class="hi-d">The same rules and findings for everyone. Your role changes the layout and the words a status is said in.</span></a></li>
+      <li><a href="#steps"><span class="hi-n">05</span><span class="hi-t">Three stops, then a memo</span><span class="hi-d">The site, the option, the run. The memo comes back with four answers and a name on every open item.</span></a></li>
+      <li><a href="#after"><span class="hi-n">06</span><span class="hi-t">Who settles what</span><span class="hi-d">The first case's six open items, in the order a project meets them.</span></a></li>
+    </ol>
   </div>
 </section>
 
@@ -147,6 +163,10 @@
       <p class="sub">There are twelve steps. One takes the inputs, five are ordinary code, and three are checks that stop the run if they fail. One uses a language model, once, to turn a PDF into a clause and a date, and two belong to a person. An input marked "not sure" stops the rule that needs it, and the memo reports that rule as uncertain.</p>
     </div>
 
+    <!-- the twelve steps fold (7 Dec 2026, the critique): the sentence above says what they are; the diagram is for a reader
+         who wants each one -->
+    <details class="fold reveal">
+      <summary>The twelve steps, one by one <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
     <div class="diagram logic reveal" role="img" aria-label="Twelve numbered steps in three rows of four, each row read left to right. Steps 1 to 4: inputs, look up the site, extract rules (a model, once, offline), verify the rule table (a person). Steps 5 to 8: test the option, is it cited and dated, draw the massing, does it match the rules. Steps 9 to 12: funding fit, write the memo from the ledger, do the numbers tie out and stamp the revision, review and decide (a person).">
       <!-- three rows of four, each read left to right in number order like lines of text; the steps arrive in that order
            with the arrow after each (site.css, "the twelve steps arrive in reading order"); --i is each one's place -->
@@ -176,10 +196,11 @@
       </div>
       <p class="diagram-cap" style="--i: 13">If the massing fails the "matches the rules" check, it is redrawn. Each step hands the next one a file: the rule table, the ledger, the massing, and the memo with its stamp.</p>
     </div>
+    </details>
 
     <div class="statuses reveal">
       <h3>Six calls stay with people</h3>
-      <p class="statuses-sub">Two are steps 04 and 12 above: a person checks the rule table before it becomes data, and an owner, a board or Council decides whether to proceed, with the memo in front of them. The other four come up on the way, and the memo names who makes each.</p>
+      <p class="statuses-sub">Two are among the twelve steps, 04 and 12: a person checks the rule table before it becomes data, and an owner, a board or Council decides whether to proceed, with the memo in front of them. The other four come up on the way, and the memo names who makes each.</p>
       <ol class="items four reveal">
         <li class="item"><h3>Facts the open data cannot settle.</h3><p>A person confirms what the data leaves open, such as which transit-oriented tier a parcel falls in on the City's map, and enters it.</p></li>
         <li class="item"><h3>Which option to test.</h3><p>The storeys, the homes, the tenure and the district to test are the call of whoever is asking. A tested district is never a rezoning: Council decides that.</p></li>
@@ -293,7 +314,7 @@
     <!-- the six statuses and the homeowner's words for them: core/util.js STATUS_WORD and PLAIN_STATUS_WORD -->
     <div class="statuses reveal">
       <h3>Six statuses, the same for every role</h3>
-      <p class="statuses-sub">Every finding takes one of six. None says "approved", because nothing here is an approval.</p>
+      <p class="statuses-sub">Every finding takes one of six. None of them is "approved": First Read approves nothing. Where Council has already decided, as on the first case's rezoning, the memo records the date it did.</p>
       <table class="st-table">
         <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col">In plain words</th></tr></thead>
         <tbody>
@@ -329,7 +350,7 @@
     <ol class="items four reveal" style="margin-top: 36px">
       <li class="item"><h3>A memo, dated and numbered R1, R2, R3.</h3><p>Its title block names the site, the option and the date of the rules it read. The ask and the four answers come first; every clause follows with its numbers, its source and its reference, such as C6, the same on screen and on paper.</p></li>
       <li class="item"><h3>Four answers: allowed, funded, unsure, money.</h3><p>Is it allowed, outright and by rezoning; does it fit the funders; what is still unsure; does the money work. Each answer names the rules that decide it.</p></li>
-      <li class="item"><h3>Open items, a name on every one.</h3><p>Each open item says who settles it and what to do next. The approved case has six; the diagram below puts them in order, person by person.</p></li>
+      <li class="item"><h3>Open items, a name on every one.</h3><p>Each open item says who settles it and what to do next. The approved case has six; the section below puts them in order, person by person.</p></li>
       <li class="item"><h3>Drawings, and a PDF to hand round.</h3><p>The massing the rules allow in plan, section and 3D, the floor plans with their exits checked, and a Revit sheet from the same numbers. Download PDF lays it all out for a board or an owner.</p></li>
     </ol>
     <div class="sec-foot reveal">
@@ -350,7 +371,9 @@
          as memo.md answer 3 prints them) and layout.json (the plate; its exits pass); the fund's status from
          rules/e_funding_programs.json; the owner's tenure plan from the site's inputs. Lanes as rows, stages as
          columns, the hand-offs drawn by site.js from data-to; a phone reads it as one numbered list -->
-    <div class="lanes reveal" data-links role="group" aria-label="Who settles each of the approved case's open items, in order">
+    <details class="fold reveal">
+      <summary>The six in order, person by person <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+    <div class="lanes" data-links role="group" aria-label="Who settles each of the approved case's open items, in order">
       <p class="ph" style="grid-column: 2">Before the board votes</p>
       <p class="ph" style="grid-column: 3">Before the plans are fixed</p>
       <p class="ph" style="grid-column: 4">The rezoning</p>
@@ -389,7 +412,8 @@
         <div class="node" id="ln-9" data-who="The City · the permit"><span class="kind">08</span><b>The final tree count</b><span>Set at the development permit.</span></div>
       </div>
     </div>
-    <p class="diagram-cap lanes-cap reveal">The rezoning is already decided. No rule sets this order; it is the usual one. The funders' figures and the land tenure cost nothing to settle, so they come first, and the permit follows the rezoning Council approved.</p>
+    <p class="diagram-cap lanes-cap">The rezoning is already decided. No rule sets this order; it is the usual one. The funders' figures and the land tenure cost nothing to settle, so they come first, and the permit follows the rezoning Council approved.</p>
+    </details>
     <!-- the page ends on one next step (1 Dec 2026, the critique: it had ended on the caption above) -->
     <div class="sec-foot reveal">
       <a class="btn btn-paper" href="app.html" title="The tool asks who you are, then for an address.">Try it on your own lot <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
@@ -400,10 +424,12 @@
 </main>
 
 <footer class="foot wrap">
-  <p>First Read · ARCH 540, UBC School of Architecture and Landscape Architecture, fall 2026 · Kai. First Read is a feasibility screen and gives no legal, planning or funding advice. The diagrams on this page are redrawn from the research document.</p>
+  <p>First Read · ARCH 540, UBC School of Architecture and Landscape Architecture, fall 2026 · Kai. First Read is a feasibility screen. It gives no legal, planning or funding advice and makes no decisions; every open finding goes to a named person. MIT licence for the code; the cited documents belong to their publishers. The diagrams on this page are redrawn from the research document.</p>
   <div class="foot-links">
     <a href="https://github.com/kailisun98/BC-Housing-Feasibility-Study">Source on GitHub</a>
     <a href="brand.html">Brand</a>
+    <a href="app.html">Sent a memo? Open it in the tool</a>
+    <a href="mailto:kaili.sun@ubc.ca?subject=First%20Read%3A%20a%2020-minute%20session&amp;body=Who%20I%20am%20and%20the%20kind%20of%20site%20I%20work%20on%3A%0A%0AA%20good%20time%20to%20talk%3A%0A" title="Email kaili.sun@ubc.ca">Ask for a 20-minute session</a>
   </div>
 </footer>
 

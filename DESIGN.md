@@ -64,7 +64,7 @@ colors:
   night-3: "#1F262F"
   night-fg: "#E8ECF1"
   night-fg-2: "#AAB3BF"
-  night-fg-3: "#6F7A88"
+  night-fg-3: "#808B9A"
   signal: "#3C8CDC"
   signal-deep: "#2A6FB8"
   signal-night: "#6FB1F2"
@@ -316,8 +316,9 @@ in `docs/user-flows.md`. The "not a landing page" rule below now applies to the 
 **The home page (30 Nov 2026, Kai: a hero image, and "Real captures of the tool"; live since 1 Dec 2026).** It
 opens on a drawing of a lot First Read has already read, 375 Glen Drive, generated from the tool's own data, with
 the tool's first step, an address field, set on it. The drawing moves: the block swings a few degrees and the
-building steps between three readings from committed runs. Under it come six doors, one answer on one white sheet,
-the pipeline drawn as five nodes, and real captures of the tool. Whatever the page shows of the tool is the tool's
+building steps between three readings from committed runs. Under it come the six situations as a list, what the tool
+said about the same lot (a capture and the four answers on one white sheet), the pipeline drawn as five nodes, and
+real captures of the tool. Since 7 Dec 2026 every answer on the page is about the lot in the drawing. Whatever the page shows of the tool is the tool's
 own output, dated, not an illustration of it. (The home page's direction contract named 998 E 19th Ave and a drawing
 that built once; the build moved the hero to 375 Glen Drive and made it live, and 998 E 19th Ave is now the Who
 page's drawing.)
@@ -465,7 +466,8 @@ is a verdict sentence at 24px weight 400, light and large, with its operative wo
   credit 12px, both Muted. Its answers sheet takes the memo's own sizes. The inner pages keep the site
   body (15px).
 - **Site headlines** (300): the home headline clamp(42px, 5.8vw, 80px) at 1.0, tracked -0.035em; a section
-  heading clamp(30px, 4.2vw, 54px); the doors' one-line heading clamp(24px, 2.4vw, 32px) at 1.15. The
+  heading clamp(30px, 4.2vw, 54px); the situation list's one-line heading (and how.html's "The page in six lines")
+  clamp(24px, 2.4vw, 32px) at 1.15. The
   hero's two leader labels are 18px 500 and 16px 400 in the drawing's own units. The Who hero clamp(40px, 5vw,
   68px); a situation page's h1 clamp(34px, 4.2vw, 58px) at 1.04, tracked -0.03em; the case's title clamp(26px,
   2.6vw, 36px) at 1.12; a situation page's section headings clamp(24px, 2.4vw, 32px) at 1.15. A Who row's title
@@ -541,12 +543,13 @@ left in a column no wider than 600px, and the caption, the reading buttons and t
 them, so the drawing's lower right stays the drawing's. The page's ground fades over the drawing behind the words
 and under the caption. Under 760px the words and the form come first and the drawing follows in a 4:3 window, drawn
 at 260% of the width and placed so the lot is the picture, its leader labels and street names dropped (Home page
-devices). Directly under the hero are the six doors (three across in two rows, two below 900px, one below 600px),
-under a one-line heading, with 28 to 44px above them so the first row shows at the fold. Then three sections,
-found, how and keep, and the close. Each section has a
+devices). Directly under the hero is the situation list (two columns of three rows, one below 900px), under a
+one-line heading, with 28 to 44px above it so its first rows show at the fold. Then three sections, found, how and
+keep, and the close, which repeats the hero's form. Each section has a
 1px Line rule on top and clamp(72px, 10vw, 128px) of padding above and below; found and keep sit on Night 2
-(`.sec.slab`), the rest on the night. Found's two columns are 1.35fr and 1fr, keep's 1.4fr and 1fr (the plan
-spans two rows), each one column below 1000px. The pipeline is five across, two below 1100px, one below 640px.
+(`.sec.slab`), the rest on the night. Found's two columns are 1.35fr and 1fr; keep's are 1.4fr and 1fr, the site plan
+beside the homeowner's column, with one floor of the plans under the site plan and its caption under the homeowner's (7
+Dec 2026); each one column below 1000px. The pipeline is five across, two below 1100px, one below 640px.
 
 **The Who page (1 Dec 2026, the sheet index).** The same `.hh` hero, shorter (clamp(440px, 56svh, 560px)), its
 words at most 560px wide. The case at full width, its words and its drawing at 1fr and 1.1fr, one column under 760px
@@ -601,21 +604,23 @@ One authored moment and a handful of acknowledgements; everything eases out on `
   mass faded in, the approved mass rose (`ha-rise`, a `scaleY` from 0.04 about its base), the labels last. That
   build is gone from site.css; 998 E 19th Ave is now the Who page's hero, which builds once, below.)
 - **The situation builds once, as a story (Who pages, 1 Dec 2026, Kai: "build once, as a story"):** a hero marked
-  `[data-build]` (the six situation heroes and the Who hero) waits empty (site.js marks it `.to-build`) until 20% of it
-  is in view, then plays once (`.play`): the ground (streets, lane, lot, yards) at 0s; the neighbours and trees at
-  0.2s; what stands or is joined today (`.ha-old`, `.ha-shared-line`, `.ha-pick-lot`) at 0.65s; a shared ground floor
-  rising at 0.9s; the blue building a storey at a time from 1.15s over 1.4s; the dashed limits at 2.65s; the labels,
-  where the drawing has them, at 2.9s. Each storey's walls are their own group (`.st`, `--i` its number, `--n` the
+  `[data-build]` (the six situation heroes and the Who hero) stands on its ground from the first frame: the streets,
+  lane, lot, yards, neighbours and trees are never hidden (7 Dec 2026, the critique: the heroes opened on a bare lot for
+  more than a second, which read as a page still loading). site.js marks it `.to-build`, which holds back only what
+  the story adds, and plays it once (`.play`) when 20% of it is in view, or after 0.4s if it is already on screen:
+  what stands or is joined today (`.ha-old`, `.ha-shared-line`, `.ha-pick-lot`) at 0.1s; a shared ground floor rising
+  at 0.3s; the blue building a storey at a time from 0.5s over 1.4s; the dashed limits at 2s; the labels, where the
+  drawing has them, at 2.2s. Each storey's walls are their own group (`.st`, `--i` its number, `--n` the
   drawing's storeys) and snap in on their step (`step-start`); the roof (`.roof`) steps up with them,
   `steps(--n, start)` from `translateY(--dy)`, its height, so it never rides over a half-shown storey. The finish
   review refused two earlier ways: a horizontal clip cut the iso floor lines into wedges, and a fade as long as the
-  step left a dark band under the roof. On the block the dashed envelopes rise with the building at 1.15s. The
+  step left a dark band under the roof. On the block the dashed envelopes rise with the building at 0.5s. The
   cohousing hero is a before and after (Kai: "start from previous massing, combining the two sites and the new massing
   built up"): two houses stand on two lots (`.ha-before`, 0.2s), the line between the lots (`.ha-lotline`) gives way as
   the joined site is outlined in Signal with its old line dashed (1.05s), the houses clear (gone by 2.1s), the shared
   ground floor rises (2.2s), then the homes above a storey at a time (from 2.75s); at rest, and under reduced motion,
   the houses and the old line are left out, so a thumbnail shows the after. The Who
-  hero tells the case's order: the outright mass dashed at 0.6s, then the six approved storeys from 1.05s over 1.5s,
+  hero tells the case's order: the outright mass dashed at 0.1s, then the six approved storeys from 0.5s over 1.5s,
   then the words. The church lot's hero is the case page's street elevation and plays its own `hero-case` build.
   "Play again" (`.replay`) runs it once more. It builds on every load, however the page was reached (1 Dec 2026, Kai:
   "animations should play when the pages first load"): until then a page reached through the site's view transition
@@ -1101,11 +1106,13 @@ opens on the drawing and the question, then shows what the tool answered.
   survey, and the credit under the caption says so. (Until 1 Dec 2026 the home hero was the 998 E 19th Ave still, its
   labels "Approved by Council, July 2024: 6 storeys · 22.3 m · 105 homes" and "Allowed today, without a rezoning: 3
   storeys, 9.9 m, under the 10.7 m limit"; those are the Who page's now.)
-- **The readings** (home): three, each a mass from a committed run of 375 Glen Drive, in the runs' own words. As
-  proposed: "As referred to public hearing, 2021 / 15 storeys · 51.0 m · 163 homes, 80 shelter beds". A what-if: "A
-  what-if: the social homes alone / 15 storeys · 45.8 m · 110 homes". Built out: "Built out to the draft CD-1 (819) /
-  16 storeys · 48.8 m · FSR 6.9". The dashed limit is labelled "The draft height limit / 51.0 m, CD-1 (819),
-  unverified", and the caption says the limit is from the draft by-law, still unverified. The timings are under Motion.
+- **The readings** (home): three, each a mass from a committed run of 375 Glen Drive, each leader answering the h1
+  with its verdict first (7 Dec 2026, the critique: the labels named the masses and left "what can this lot take?"
+  unanswered). As proposed: "As proposed in 2021: within the limits / 15 storeys · 51.0 m · 163 homes, 80 shelter
+  beds". The social homes alone: "The social homes alone: within the limits / 15 storeys · 45.8 m · 110 homes". The
+  most allowed: "The most the limits allow / 16 storeys · 48.8 m · FSR 6.9". The dashed limit is labelled "The limits:
+  51 m high, FSR 6.9 / from the draft by-law, not yet verified". The pills say As proposed, Social homes only and Most
+  allowed (home_art's `short`, kept equal by hand). The timings are under Motion.
 - **The hero's controls** (`.ha-ctl`, a group named "The building in the drawing", under the caption, shown only once
   the script has the drawing): one `.ha-pick` button a reading, an outline pill 32px tall (44px on a coarse pointer),
   13px 500 in Night Fg 2 on a `--line-2` border. Pressed (`aria-pressed`): Night Fg on a 14% Signal wash with a 70%
@@ -1120,21 +1127,23 @@ opens on the drawing and the question, then shows what the tool answered.
   each lot falls), so the lot is the picture. The leader labels and the street names are hidden there, and the caption
   carries them. The ground fades over the window's top and foot.
 - **The address form** (`.addr`, "Read this lot"): on the drawing, a night-2 sheet at 96% with a 1px `--line-2`
-  border and a 14px corner, holding a 46px text field ("The address"), a 46px select ("I'm a": six roles, Non-profit
-  first; it starts on a disabled "Choose who you are", in Night Fg 3 until a role is chosen, and is `required`) and
-  one paper-white pill. It is a real `<form action="app.html" method="get">` that sends `?address=` and
-  `?role=`; the field's focus is a 2px Signal outline. Pressed, the pill reads "Reading…" (Motion). Under it, a 12.5px
-  Muted note says only the address leaves the computer. One row of three columns; one column under 760px. The Who
-  page closes on the same form.
-- **The doors** (`.doors`, `.door`): six since 1 Dec 2026, the non-profit apart from the developer: Non-profit,
-  Developer, Architect, Homeowner, City planner, Cohousing planner; three across in two rows, two below 900px, one below
-  600px. One stretched link each, from the heading (the link's `::after` fills the card, 14px corner). The card's hover
-  and focus take a Signal border at 60% and a faint deep-signal wash; focus shows a 2px Signal outline on the card.
-  "Open the tool" is Signal text at 14px 500, not a button, with the arrow; the quiet text link to the role's situation
-  page (`who-….html`) sits above the stretched link (`z-index: 1`) so it stays its own target. A door carries no status
-  label ("Works today" is gone). What a flow does not cover yet folds behind `details.door-more`, "Not covered yet", at
-  the door's foot after its actions: a 12.5px summary in Night Fg 2 with a drawn chevron that turns when open, above the
-  stretched link, 44px tall on touch (the homeowner, the city planner and the cohousing planner have one).
+  border and a 14px corner, holding a 46px text field ("The address"), a 46px select ("Who you are": "Not sure yet:
+  the tool asks" first and selected, in Night Fg 2 until a role is chosen, then the six roles; never required, since 7
+  Dec 2026) and one paper-white pill. It is a real `<form action="app.html" method="get" novalidate>` that sends
+  `?address=` and, when a role is chosen, `?role=` (site.js disables an empty select on submit, so the tool asks); the
+  field's focus is a 2px Signal outline. A missing or too short address is said under the form in the page's words
+  (`.addr-msg`, `role="alert"`, a 16px Warn mark with "!", the field `aria-invalid` with a Warn border), never in the
+  browser's bubble. Pressed, the pill reads "Reading…" (Motion). Under it, 12.5px Muted notes: Vancouver only, no
+  account, only the address leaves the computer, the role can change in the tool; and who made it, free to use. One
+  row of three columns; one column under 760px. The close of the home page and the Who page repeat the form.
+- **One paper button in view at a time:** while the hero's form is on screen, the bar's "Open the tool" steps back to
+  a ghost (`.nav-cta.is-quiet`: a 6% white fill, a `--line-2` border, Night Fg text; site.js watches the form).
+- **The situation list** (`.sits-list`, 7 Dec 2026; it replaced the six doors, which repeated the form's role choice
+  and ran about 1,400px on a phone): "Or start from a situation like yours.", then the six situations of who.html as
+  rows under hairlines, two columns of three (one below 900px). The whole row is one link, at least 60px tall: the
+  role as a 12px tracked-caps label in Night Fg 2 (150px column), the situation in 16.5px Night Fg, and a Night Fg 3
+  arrow that turns Signal and steps 3px on hover or focus, over a 12% deep-signal wash. Under 600px the role sits over
+  the title. A quiet text link under the list goes to who.html.
 - **The one-sheet answers** (`.read-pair`, `.answers.one`): a capture of answer 1 beside the four answers
   on one white sheet (the `.paper` card). The four are rows under hairlines (`--paper-line`), no wash, no inner
   card, each verdict a round 18px mark with its glyph then the verdict's words in the memo's own sizes: pass
@@ -1149,16 +1158,20 @@ opens on the drawing and the question, then shows what the tool answered.
 - **The capture frame** (`.shot-frame`): a capture of the tool, or one of its sheets, on white paper with a 1px
   `--line-2` hairline, a 14px corner and the 24px night shadow (see Elevation & Depth); the caption under it
   is 13.5px, its first words in bold Ink. `.shot.fit` lets a crop narrower than its column keep its own
-  size. The engine's `plans.svg` is shown through the same frame at 4 : 3, its first floors cropped from the top.
+  size. The plans are one floor of the engine's `plans.svg` (375 Glen Drive's typical floor, levels 9 to 13),
+  rendered at 4x and shown on desktop at the site plan's width (about 1.8x, its 9.5-unit labels at 17px), its caption
+  in the homeowner's column beside it; on a phone it takes the column's width (7 Dec 2026, the critique: the whole sheet
+  had been cropped into a 4 : 3 box at 0.71x, its labels near 7px).
 - **Captures: where the "HTML, never pictures" rule stops, and the legibility rule.** The home page's
-  captures are cropped headless captures (Edge, 1440px) of the committed R1 for 998 E 19th Ave: the memo's
-  answer 1 (`shot-memo.png`), FIG 01 (`shot-drawings.png`) and the homeowner's plain-words column
-  (`shot-homeowner.png`), each PNG carrying its provenance in a tEXt chunk, with each caption naming the run and
-  its rules date. They show the tool as it is, dated; they are never mocked up. The rule holds everywhere else:
+  captures are cropped headless captures (Edge, 1440px) of 375 Glen Drive's committed as-proposed run (R2, rules
+  as of 17 Nov 2026), since 7 Dec 2026 the lot in the hero: answer 3 as the tool shows it (`shot-375-open.png`),
+  FIG 01 (`shot-375-plan.png`), the homeowner's plain-words column (`shot-375-homeowner.png`) and the typical floor
+  (`shot-375-floor.png`), each caption naming the run and its rules date. (998 E 19th Ave's captures,
+  `shot-memo*.png` and `shot-homeowner.png`, stay on the church-lot and house situation pages.) They show the tool as it is, dated; they are never mocked up. The rule holds everywhere else:
   the inner pages' diagrams are HTML. **Legibility:** a capture is shown at about 0.8x of its pixels or more on
   desktop, so its own text stays readable; a whole 1440px screen at a third of its size is out. Under 600px the two
-  wide captures are served as narrower crops through `<picture>` (`shot-memo-phone.png`,
-  `shot-drawings-phone.png`, at 2x), so the tool's text stays legible on a phone. Each capture carries a
+  wide captures are served as narrower crops through `<picture>` (`shot-375-open-phone.png`,
+  `shot-375-plan-phone.png`, at 2x), so the tool's text stays legible on a phone. Each capture carries a
   full alt text, and the `<img>`'s width and height.
 - **No eyebrow, kicker or section number** sits above any heading on the home page. A section is a heading and
   a short sub-paragraph (`.sec-head`, the sub at 16px). The "By the numbers" section was removed.

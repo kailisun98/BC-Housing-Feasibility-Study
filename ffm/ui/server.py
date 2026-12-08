@@ -115,11 +115,13 @@ SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html",
               "who-supportive-housing.html", "who-block.html")
 # copied by the static build as they are; the tool's modules are found from main.js by ffm/pages.py
 SITE_FILES = ("app.css", "brand.css", "site.css", "site.js", "home-hero.js",
-              # the home page's captures of the tool (30 Nov 2026, headless Edge at 1440 px from the committed R1)
-              "shot-memo.png", "shot-drawings.png", "shot-homeowner.png",
-              "shot-memo-phone.png", "shot-drawings-phone.png",
-              # the supportive-housing situation's capture of 375 Glen Drive's plan (1 Dec 2026)
-              "shot-375-plan.png", "shot-375-plan-phone.png")
+              # 998 E 19th Ave's captures (30 Nov 2026, headless Edge at 1440 px from the committed R1), now on the
+              # church-lot and house situations only
+              "shot-memo.png", "shot-homeowner.png", "shot-memo-phone.png",
+              # 375 Glen Drive's captures, from the committed as-proposed run (FIG 01 on 1 Dec 2026; the home page's
+              # open items, plain words and typical floor on 7 Dec 2026, headless Edge at 2x)
+              "shot-375-plan.png", "shot-375-plan-phone.png", "shot-375-open.png", "shot-375-open-phone.png",
+              "shot-375-homeowner.png", "shot-375-floor.png")
 RUN_FILES = {
     "memo.html": "text/html; charset=utf-8", "memo.md": "text/markdown; charset=utf-8",
     "ledger.json": "application/json; charset=utf-8", "massing.json": "application/json; charset=utf-8",

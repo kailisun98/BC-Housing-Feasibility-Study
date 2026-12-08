@@ -127,7 +127,8 @@ class TheRead(unittest.TestCase):
 
     def test_no_funder_is_compared_or_printed(self):
         side = read("memo/side-by-side.js")
-        self.assertIn("...(archMoney() ? [] : [[\"Funders' criteria\"", side)
+        # the architect's own page leaves the funders out too (designOnly, 8 Dec 2026)
+        self.assertIn("...(archMoney() || design ? [] : [[\"Funders' criteria\"", side)
         paper = read("paper.js")
         self.assertIn("const funders = !archMoney();", paper)
         self.assertIn('${funders ? `<tr><th scope="row">Does it fit the funders?</th>', paper)

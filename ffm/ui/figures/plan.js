@@ -35,17 +35,26 @@ export function figPlan(m, ctx, fsIn = null) {
   const rot = ([x, y]) => [cx + (x - cx) * ct - (y - cy) * st, cy + (x - cx) * st + (y - cy) * ct];
   // the section line's ends: past the lot and past the frontage's dimension text in front, past the lot behind
   const xc = sectionCut(m), cr = crossingsAtX(lotRing, xc);
-  const ya = Math.min(cr.length ? cr[0] : by0, by0) - fs * 3.6, yb = Math.max(cr.length ? cr[cr.length - 1] : by1, by1) + fs * 2.2;
+  // an end that the turn puts on the page's right or bottom goes past the dimension chains there (the front is down
+  // the drawing before the turn: rotated, (−sin, cos) of the turn is where it faces on the page)
+  const past = fs * (1.4 + CHAIN_GAP + 1.8), fd = [-Math.sin(turn * Math.PI / 180), Math.cos(turn * Math.PI / 180)];
+  const outFront = fd[0] > 0.5 || fd[1] > 0.5, outRear = fd[0] < -0.5 || fd[1] < -0.5;
+  const ya = Math.min(cr.length ? cr[0] : by0, by0) - (outFront ? past : fs * 2.2), yb = Math.max(cr.length ? cr[cr.length - 1] : by1, by1) + (outRear ? past : fs * 2.2);
   // the frame: the turned lot and the margin round it, and room for the dimension strings and the section marks
   // (a lot much smaller than its extent, 1010 Expo Blvd, has its strings well outside it); a schematic context (no
   // bearing, so no turn) stops at its own edges, keeping room for the dimension strings
   const turned = P(lotRing).map(rot);
-  const marks = P([[bx0, by0 - fs * 2.2], [bx1, by0 - fs * 2.2], [bx1 + fs * 2.2, by0], [bx1 + fs * 2.2, by1]].concat(bnd.open ? [] : [[xc, ya - fs], [xc, yb + fs]])).map(rot);
-  let fx0 = Math.min(Math.min(...turned.map(p => p[0])) - margin, Math.min(...marks.map(p => p[0])) - fs * 1.5), fx1 = Math.max(Math.max(...turned.map(p => p[0])) + margin, Math.max(...marks.map(p => p[0])) + fs * 1.5);
-  let fy0 = Math.min(Math.min(...turned.map(p => p[1])) - margin, Math.min(...marks.map(p => p[1])) - fs * 1.5), fy1 = Math.max(Math.max(...turned.map(p => p[1])) + margin, Math.max(...marks.map(p => p[1])) + fs * 1.5);
+  const marks = P(bnd.open ? [] : [[xc, ya - fs], [xc, yb + fs]]).map(rot);
+  const tX = turned.map(p => p[0]), tY = turned.map(p => p[1]);
+  const lotR = Math.max(...tX), lotB = Math.max(...tY);
+  // the dimension chains stand below and right of the lot as it is on the page (8 Dec 2026, Kai: "always pull dimension
+  // lines to right and bottom"), so the frame keeps room for them there, and for the north arrow in the corner they leave
+  const roomR = lotR + fs * 6.5, roomB = lotB + fs * 6.5;
+  let fx0 = Math.min(Math.min(...tX) - margin, ...marks.map(p => p[0] - fs * 1.5)), fx1 = Math.max(lotR + margin, roomR, ...marks.map(p => p[0] + fs * 1.5));
+  let fy0 = Math.min(Math.min(...tY) - margin, ...marks.map(p => p[1] - fs * 1.5)), fy1 = Math.max(lotB + margin, roomB, ...marks.map(p => p[1] + fs * 1.5));
   if (!ctx.osm && !bnd.open) {
-    fx0 = Math.min(Math.max(fx0, X(ctx.xmin) - 1), X(bx0) - fs * 1.5); fx1 = Math.max(Math.min(fx1, X(ctx.xmax) + 1), X(bx1) + fs * 3);
-    fy0 = Math.min(Math.max(fy0, Y(ctx.ymax) - 1), Y(by1) - fs * 1.5); fy1 = Math.max(Math.min(fy1, Y(ctx.ymin) + 1), Y(by0) + fs * 5);
+    fx0 = Math.min(Math.max(fx0, X(ctx.xmin) - 1), Math.min(...tX) - fs * 1.5); fx1 = Math.max(Math.min(fx1, X(ctx.xmax) + 1), roomR);
+    fy0 = Math.min(Math.max(fy0, Y(ctx.ymax) - 1), Math.min(...tY) - fs * 1.5); fy1 = Math.max(Math.min(fy1, Y(ctx.ymin) + 1), roomB);
   }
   const FW = fx1 - fx0, FH = fy1 - fy0;
   const toPage = p => { const [u, v] = rot(p); return [u - fx0, v - fy0]; };
@@ -124,22 +133,23 @@ export function figPlan(m, ctx, fsIn = null) {
   const along = (x, y, deg, half, r) => { const a = deg * Math.PI / 180, out = []; for (let d = -half; d <= half + 1e-6; d += r * 1.2) out.push({ x: x + d * Math.cos(a), y: y + d * Math.sin(a), r }); if (!out.length) out.push({ x, y, r }); return out; };
   const textHalf = (text, size) => String(text).length * size * 0.28;
 
-  // dimension strings with ticks: the frontage along the front line, the depth along the right-hand lot line
-  const tick = fs * 0.35;
-  const fy = Y(by0) + fs * 0.55;
-  const dimText = polyLot ? `extent ${r1(bW)} m` : `frontage ${W} m`;
-  const dimX = X((bx0 + bx1) / 2), dimY = fy + fs * 1.2;
-  s += `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${dimLine(X(bx0), fy, X(bx1), fy, tick)}</g>`;
-  s += `<text x="${f2(dimX)}" y="${f2(dimY)}" font-size="${f2(fs)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)}>${h(dimText)}</text>`;
-  keep.push(...along(dimX, dimY - fs * 0.35, 0, textHalf(dimText, fs), fs * 0.6));
-  const dx = X(bx1) + fs * 0.6;
-  s += `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${dimLine(dx, Y(by0), dx, Y(by1), tick)}</g>`;
-  const rx = dx + fs * 0.95, ry = Y((by0 + by1) / 2), depthText = polyLot ? `extent ${r1(bD)} m` : `depth ${D} m`;
-  s += `<text x="${f2(rx)}" y="${f2(ry)}" font-size="${f2(fs)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)} transform="rotate(90 ${f2(rx)} ${f2(ry)})">${h(depthText)}</text>`;
-  keep.push(...along(rx + fs * 0.35, ry, 90, textHalf(depthText, fs), fs * 0.6));
+  // the dimension chains, in the page's own frame below and right of the lot (8 Dec 2026, Kai: "always pull dimension
+  // lines to right and bottom, dimension lines should be thinner"): the lot's extent, and on a lot that is a rectangle,
+  // or near one, the yards and the envelope between them on the same line; an irregular lot keeps its yards measured
+  // square to its lines inside (yardDims), as a chain of extents would not be the yards
+  const shape = m.lot.shape && (m.lot.shape.class || m.lot.shape);
+  const envRing = m.envelope && m.envelope.polygon && m.envelope.polygon.length > 2 ? m.envelope.polygon : null;
+  const chainYards = !bnd.open && !!envRing && (!polyLot || shape === "rectangle" || shape === "near_rectangle");
+  const pg = p => [p[0] - fx0, p[1] - fy0];
+  const lotPg = turned.map(pg), envPg = chainYards ? P(envRing).map(rot).map(pg) : [];
+  const edgesOf = (pts, k) => pts.length ? [Math.min(...pts.map(p => p[k])), Math.max(...pts.map(p => p[k]))] : [];
+  const uniq = vs => vs.sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.05);
+  const chX = uniq([...edgesOf(lotPg, 0), ...edgesOf(envPg, 0)]), chY = uniq([...edgesOf(lotPg, 1), ...edgesOf(envPg, 1)]);
+  const chainB = lotB - fy0 + fs * 1.4, chainR = lotR - fx0 + fs * 1.4;
+  const chains = pageChains(chX, chY, chainB, chainR, fs);
 
   if (!bnd.open) {
-    s += yardDims(m, lotRing, X, Y, fs);
+    if (!chainYards) s += yardDims(m, lotRing, X, Y, fs);
     s += plateLabel(masses.proposed, X, Y, fs, xc);
     // section A–A, where FIG 02 cuts: across the lot from the street to the rear, looking towards the lot's left
     // (the street on the section's left), lettered at both ends
@@ -158,19 +168,20 @@ export function figPlan(m, ctx, fsIn = null) {
   // names, inside the frame (20 Nov 2026: on 375 Glen Drive "extent 60.3 m · equivalent frontage 60.25 m" ran over
   // E Hastings St, and on 1010 Expo Blvd the names ran over the trees and the dimension text)
   const lotP = P(lotRing);
-  // the scale bar takes the first corner the lot, its strings and the section marks leave clear: bottom left, bottom
-  // right, top left (the north arrow has the top right)
+  // the scale bar takes the first corner the lot, its strings and the section marks leave clear: bottom left, top left,
+  // top right (the north arrow has the bottom right, 8 Dec 2026, Kai: "put north arrow in bottom right corner")
   const sbL = [10, 20, 30, 50, 100, 200].find(v => v >= FW / 4) || 200, sbW = sbL + fs * 3.6;
   const busy = [];
   const sample = (pts, closed) => { for (let i = 0; i + (closed ? 0 : 1) < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / fs)); for (let j = 0; j <= n; j++) busy.push(toPage([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n])); } };
   sample(lotP, true);
-  sample(P([[bx0, by0], [bx1, by0]]).map(([x, y]) => [x, y + fs * 1.6]), false);
-  sample(P([[bx1, by0], [bx1, by1]]).map(([x, y]) => [x + fs * 1.6, y]), false);
   if (!bnd.open) sample(P([[xc, ya], [xc, yb]]), false);
-  const sbAt = [[fs * 1.4, FH - fs * 0.9], [FW - fs * 2.6 - sbL, FH - fs * 0.9], [fs * 1.4, fs * 2.2]].find(([x, y]) =>
-    !busy.some(([u, v]) => u > x - fs * 1.2 && u < x + sbW && v > y - fs * 2.3 && v < y + fs * 0.9)) || [fs * 1.4, FH - fs * 0.9];
-  const pageBoxes = [[sbAt[0] - fs * 0.4, sbAt[1] - fs * 1.7, sbAt[0] + sbW, sbAt[1] + fs * 0.8]];
-  if (ctx.osm && ctx.osm.bearing != null) pageBoxes.push([FW - fs * 4.4, 0, FW, fs * 4.6]);
+  // the chains are in the page's frame already
+  const chainBoxes = [[chX[0], chainB - fs * 1.2, chX[chX.length - 1], chainB + fs * (CHAIN_GAP + 0.4)], [chainR - fs * 1.2, chY[0], chainR + fs * (CHAIN_GAP + 0.4), chY[chY.length - 1]]];
+  const sbAt = [[fs * 1.4, FH - fs * 0.9], [fs * 1.4, fs * 2.2], [FW - fs * 2.6 - sbL, fs * 2.2]].find(([x, y]) =>
+    !busy.some(([u, v]) => u > x - fs * 1.2 && u < x + sbW && v > y - fs * 2.3 && v < y + fs * 0.9)
+    && !chainBoxes.some(([a, b, c, d]) => x + sbW > a && x - fs * 1.2 < c && y + fs * 0.9 > b && y - fs * 2.3 < d)) || [fs * 1.4, fs * 2.2];
+  const pageBoxes = [[sbAt[0] - fs * 0.4, sbAt[1] - fs * 1.7, sbAt[0] + sbW, sbAt[1] + fs * 0.8], ...chainBoxes];
+  if (ctx.osm && ctx.osm.bearing != null) pageBoxes.push([FW - fs * 4.4, FH - fs * 5.2, FW, FH]);
   const fits = circles => circles.every(c => {
     const [u, v] = toPage([c.x, c.y]);
     if (u < c.r || v < c.r || u > FW - c.r || v > FH - c.r) return false;
@@ -223,19 +234,51 @@ export function figPlan(m, ctx, fsIn = null) {
     }
   }
   if (bnd.open && bnd.ring) s += boundaryHandles(bnd.ring, X, Y, fs);
-  let out = head + open + upright(s, turn) + `</g>`;
+  let out = head + open + upright(s, turn) + `</g>` + chains;
   out += scaleBar(sbAt[0], sbAt[1], FW, fs);
-  if (ctx.osm && ctx.osm.bearing != null) out += northArrow(FW - fs * 2.2, fs * 2.4, ctx.osm.bearing - turn, fs);   // true north, as it stands on a plan drawn to project north
+  // true north, as it stands on a plan drawn to project north, in the bottom right corner
+  if (ctx.osm && ctx.osm.bearing != null) out += northArrow(FW - fs * 2.2, FH - fs * 2.2, ctx.osm.bearing - turn, fs);
   return out + `</svg>`;
 }
 
-/* A dimension line with a tick at each end, at 45° to it. */
+/* Dimension chains in the page's frame: `xs` along a line under the drawing at `bottom`, `ys` along a line right of it at
+   `right`, each length in metres (the plan's unit), a fine line with a slash at every edge; with more than two edges the
+   overall dimension outside it. The vertical chain's words read along it. */
+function pageChains(xs, ys, bottom, right, fs) {
+  const tick = fs * 0.3, tfs = fs * 0.85;
+  const slash = (x, y) => `M${f2(x - tick)} ${f2(y + tick)}L${f2(x + tick)} ${f2(y - tick)}`;
+  const word = v => `${r1(v)} m`;
+  let s = "";
+  const run = (es, at, across) => {
+    for (let i = 0; i + 1 < es.length; i++) {
+      const a = es[i], b = es[i + 1], mid = (a + b) / 2, w = word(b - a);
+      // the figure on the drawing's side of the line where it fits between the slashes, else on the far side (a yard
+      // of 1.2 m is narrower than its own figure)
+      const fits = b - a > w.length * tfs * 0.55 + fs * 0.4, off = fits ? -fs * 0.35 : fs * 0.35 + tfs * 0.75;
+      // vector-effect is not inherited, so each line carries it: the plan's unit is the metre, and 0.5 of one is no fine line
+      s += across
+        ? `<path d="M${f2(a)} ${f2(at)}H${f2(b)}${slash(a, at)}${slash(b, at)}" ${NS}/><text x="${f2(mid)}" y="${f2(at + off)}" text-anchor="middle">${w}</text>`
+        : `<path d="M${f2(at)} ${f2(a)}V${f2(b)}${slash(at, a)}${slash(at, b)}" ${NS}/><text x="${f2(at + off)}" y="${f2(mid)}" text-anchor="middle" transform="rotate(-90 ${f2(at + off)} ${f2(mid)})">${w}</text>`;
+    }
+  };
+  if (xs.length > 1) { run(xs, bottom, true); if (xs.length > 2) run([xs[0], xs[xs.length - 1]], bottom + CHAIN_GAP * fs, true); }
+  if (ys.length > 1) { run(ys, right, false); if (ys.length > 2) run([ys[0], ys[ys.length - 1]], right + CHAIN_GAP * fs, false); }
+  return `<g class="dim-chain" stroke="${FIG.grey}" stroke-width="0.5" fill="none">${s.replace(/<text[^>]*>[^<]*<\/text>/g, "")}</g>`
+    + `<g class="dim-words" font-size="${f2(tfs)}" fill="${FIG.grey}" stroke="none">${(s.match(/<text[^>]*>[^<]*<\/text>/g) || []).join("")}</g>`;
+}
+
+/* The overall dimension's line stands this many label sizes outside the chain, room for a short figure set on the far
+   side of the chain and the overall's own above its line. */
+const CHAIN_GAP = 2.4;
+
+/* A dimension line with a tick at each end, at 45° to it. Each line carries vector-effect itself (it is not inherited
+   from the group, so the plan's lines were drawn half a metre wide). */
 function dimLine(xa, ya, xb, yb, tick) {
   const L = Math.hypot(xb - xa, yb - ya) || 1, ux = (xb - xa) / L, uy = (yb - ya) / L;
   const tx = (ux - uy) * tick * 0.71, ty = (uy + ux) * tick * 0.71;
-  return `<line x1="${f2(xa)}" y1="${f2(ya)}" x2="${f2(xb)}" y2="${f2(yb)}"/>`
-    + `<line x1="${f2(xa - tx)}" y1="${f2(ya - ty)}" x2="${f2(xa + tx)}" y2="${f2(ya + ty)}"/>`
-    + `<line x1="${f2(xb - tx)}" y1="${f2(yb - ty)}" x2="${f2(xb + tx)}" y2="${f2(yb + ty)}"/>`;
+  return `<line x1="${f2(xa)}" y1="${f2(ya)}" x2="${f2(xb)}" y2="${f2(yb)}" ${NS}/>`
+    + `<line x1="${f2(xa - tx)}" y1="${f2(ya - ty)}" x2="${f2(xa + tx)}" y2="${f2(ya + ty)}" ${NS}/>`
+    + `<line x1="${f2(xb - tx)}" y1="${f2(yb - ty)}" x2="${f2(xb + tx)}" y2="${f2(yb + ty)}" ${NS}/>`;
 }
 
 /* The yards dimensioned on the lot: from the plate box a line is sent to the front, the rear and one side; where it
@@ -270,7 +313,7 @@ function yardDims(m, ring, X, Y, fs) {
     const v = m.envelope.yards_m ? Number(m.envelope.yards_m[side]) : Number(sb[kind]);
     if (!(v > 0)) continue;
     const q = [hit.p[0] + n[0] * v, hit.p[1] + n[1] * v];
-    s += `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${dimLine(X(hit.p[0]), Y(hit.p[1]), X(q[0]), Y(q[1]), fs * 0.28)}</g>`;
+    s += `<g stroke="${FIG.grey}" stroke-width="0.5" ${NS}>${dimLine(X(hit.p[0]), Y(hit.p[1]), X(q[0]), Y(q[1]), fs * 0.28)}</g>`;
     const mx = X((hit.p[0] + q[0]) / 2), my = Y((hit.p[1] + q[1]) / 2), words = `${role === "street" || role === "lane" ? role : kind} ${v.toFixed(1)}`;
     // a front or rear yard is labelled beside its line, along the yard; a side yard along its strip
     s += kind === "side"

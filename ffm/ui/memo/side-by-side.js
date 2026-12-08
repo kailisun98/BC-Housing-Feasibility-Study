@@ -7,7 +7,7 @@
    headers are right-aligned in fixed columns; one overlaid section replaces the two separate ones. */
 
 import { $, cap, fmtNum, h, marked, pill, verdictStatus } from "../core/util.js";
-import { archMoney, state } from "../core/state.js";
+import { archClient, archMoney, state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
 import { fundedWord, intakeNote, layoutOpenItems, MONEY_STATUS, moneyPhrase, moneyWord } from "./answers.js";
@@ -25,6 +25,19 @@ export function tradeOff(A, B) {
   return facts.join(", ");
 }
 
+/* An architect compares designs, not funding (8 Dec 2026, Kai: "when doing comparison, align each column, remove the
+   funding aspect"): on the architect's own page the card, the title block's line and the paper's comparison leave out
+   the funders, the money and the capital stacks, and the rules and open items of the funding programs (layer E) and
+   the cost assumptions (layer F). A developer or a group in that layout keeps its money (archClient). */
+export const designOnly = () => state.mode === "architect" && !archClient();
+const FUNDING_LAYERS = new Set(["E", "F"]);
+const fundingItem = (u, L) => /^(coverage\.funders|operator\.)/.test(String(u.rule_id || "")) || FUNDING_LAYERS.has((((L && L.results) || []).find(r => r.rule_id === u.rule_id) || {}).layer);
+
+/* One column grid for every table in the card and the pickers over them (8 Dec 2026, Kai: "align each column"): the
+   row's name, the left run, the right run, and the change, each table at the same widths (app.css `.side col`), so a
+   run's column starts at one place down the card. A table with no change leaves the last column empty. */
+const SIDE_COLS = `<colgroup><col class="c-label"><col class="c-ab"><col class="c-ab"><col class="c-chg"></colgroup>`;
+
 const revNo = r => Number(String(r || "").replace(/^R/, "")) || 1e9;
 const unitsOf = o => Object.values((o && o.units) || {}).reduce((t, v) => t + (Number(v) || 0), 0);
 const treesAfter = L => { const r = ((L && L.results) || []).find(x => x.check === "tree_replacement" && x.status !== "not_applicable"); return r && r.values && r.values.trees_after != null ? Number(r.values.trees_after) : null; };
@@ -35,8 +48,9 @@ export function sidesOf(run) {
   const A = run.ledger, B = run.compareLedger;
   if (!A || !B) return null;
   const site = (A.inputs && A.inputs.site) || {};
-  const me = { slot: "open", isThis: true, L: A, rev: rev(run.run_id), pf: run.proforma && run.proforma.available ? run.proforma : null, lay: run.layout || null, m: run.massing || null };
-  const other = { slot: "compare", isThis: false, L: B, rev: rev(state.compareRun), pf: run.compareProforma && run.compareProforma.available ? run.compareProforma : null, lay: run.compareLayout || null, m: run.compareMassing || null };
+  const money = !designOnly();
+  const me = { slot: "open", isThis: true, L: A, rev: rev(run.run_id), pf: money && run.proforma && run.proforma.available ? run.proforma : null, lay: run.layout || null, m: run.massing || null };
+  const other = { slot: "compare", isThis: false, L: B, rev: rev(state.compareRun), pf: money && run.compareProforma && run.compareProforma.available ? run.compareProforma : null, lay: run.compareLayout || null, m: run.compareMassing || null };
   for (const s of [me, other]) { s.name = briefName(optionName(s.L), site); s.label = `${s.rev} · ${s.name}`; s.opt = (s.L.inputs && s.L.inputs.option) || {}; }
   const [left, right] = revNo(other.rev) < revNo(me.rev) ? [other, me] : [me, other];
   return { left, right, me, other, site };
@@ -45,7 +59,8 @@ export function sidesOf(run) {
 /* The rules as the card lists them: every rule that applies to either run, and whether its status differs. */
 function ruleRows(A, B) {
   const byId = Object.fromEntries(B.results.map(r => [r.rule_id, r]));
-  return A.results.filter(r => r.status !== "not_applicable" || (byId[r.rule_id] && byId[r.rule_id].status !== "not_applicable")).map(r => {
+  const design = designOnly();
+  return A.results.filter(r => !(design && FUNDING_LAYERS.has(r.layer))).filter(r => r.status !== "not_applicable" || (byId[r.rule_id] && byId[r.rule_id].status !== "not_applicable")).map(r => {
     const b = byId[r.rule_id];
     return { r, b, differs: !b || b.status !== r.status };
   });
@@ -201,7 +216,8 @@ export function renderSideBySide(run) {
   const fundCell = L => { const f = ans(L).funded, note = intakeNote(f); return `${vword(verdictStatus(f.verdict), fundedWord(f))}${note ? `<div class="cont side-cellnote">${h(note)}</div>` : ""}`; };
   const moneyCell = pf => (pf ? `${vword(MONEY_STATUS[pf.verdict.word] || "uncertain", moneyWord(pf.verdict))}<div class="cont side-cellnote">${h(moneyPhrase(pf).replace(/^[^:]*:\s*/, ""))}</div>` : `<span class="cont">not computed</span>`);
   // the open items as answer 3 counts them: the rules' and the drawings' (answers.layoutOpenItems), so the two agree
-  const openOf = s => [...(ans(s.L).unsure || []), ...layoutOpenItems({ layout: s.lay })];
+  const design = designOnly();
+  const openOf = s => [...(ans(s.L).unsure || []).filter(u => !(design && fundingItem(u, s.L))), ...layoutOpenItems({ layout: s.lay })];
   const openCell = s => { const u = openOf(s); return u.length ? vword(u.some(x => x.status === "fail") ? "fail" : "uncertain", `${u.length} open item${u.length === 1 ? "" : "s"}`) : vword("pass", "Nothing open"); };
   const head = [
     // the three verdicts where the runs carry them, so the Director's discretion is never read as outright (25 Nov 2026)
@@ -209,8 +225,8 @@ export function renderSideBySide(run) {
     ...(ans(left.L).allowed.routes || ans(right.L).allowed.routes ? [["By the Director's discretion", verdictCell(((ans(left.L).allowed.routes || {}).discretion || {}).verdict || "—"), verdictCell(((ans(right.L).allowed.routes || {}).discretion || {}).verdict || "—")]] : []),
     ["By rezoning", verdictCell(ans(left.L).allowed.by_rezoning.verdict), verdictCell(ans(right.L).allowed.by_rezoning.verdict)],
     // the funders' criteria and the money beside each other, so passing the screen never reads as funded; a developer
-    // seeks no public funding, so no funder's row (8 Dec 2026, archMoney)
-    ...(archMoney() ? [] : [["Funders' criteria", fundCell(left.L), fundCell(right.L)]]),
+    // seeks no public funding, so no funder's row (8 Dec 2026, archMoney), and an architect compares designs (designOnly)
+    ...(archMoney() || design ? [] : [["Funders' criteria", fundCell(left.L), fundCell(right.L)]]),
     ...(left.pf || right.pf ? [["The money", moneyCell(left.pf), moneyCell(right.pf)]] : []),
     ["Open items", openCell(left), openCell(right)],
   ];
@@ -250,8 +266,9 @@ export function renderSideBySide(run) {
     ["Gap, share of capital", s => pfv(s, p => (p.gap.share_of_capital != null ? p.gap.share_of_capital * 100 : null)), "%", 0],
   ];
   const colHead = s => `<th class="num" scope="col">${h(s.rev)}<span class="th-name">${h(s.name)}</span></th>`;
-  const moneyTable = kind === "rules" ? "" : `<table class="plain side-money"><colgroup><col class="c-label"><col class="c-num"><col class="c-num"><col class="c-num"></colgroup>
-      <thead><tr><th scope="col">Building and money</th>${colHead(left)}${colHead(right)}<th class="num" scope="col">Change<span class="th-name">${h(right.rev)} less ${h(left.rev)}</span></th></tr></thead>
+  const anyMoney = !!(left.pf || right.pf);
+  const moneyTable = kind === "rules" ? "" : `<table class="plain side-money">${SIDE_COLS}
+      <thead><tr><th scope="col">${anyMoney ? "Building and money" : "The building"}</th>${colHead(left)}${colHead(right)}<th class="num" scope="col">Change<span class="th-name">${h(right.rev)} less ${h(left.rev)}</span></th></tr></thead>
       <tbody>${moneyRows.map(([k, f, unit, digits, text]) => {
         if (text) return `<tr><th scope="row">${h(k)}</th><td class="num">${h(text(left))}</td><td class="num">${h(text(right))}</td><td class="num"></td></tr>`;
         const a = f(left), b = f(right);
@@ -279,10 +296,11 @@ export function renderSideBySide(run) {
       <td><span class="rule-title">${h(r.title)}</span><code class="rule-id">${idBreak(r.rule_id)}</code></td>
       <td class="status">${cellOf(byL, left.L)}</td>
       <td class="status">${cellOf(byR, right.L)}</td>
+      <td aria-hidden="true"></td>
     </tr>`;
   };
-  const table = list => `<table class="plain side-rules"><colgroup><col class="c-rule"><col class="c-ab"><col class="c-ab"></colgroup>
-      <thead><tr><th scope="col">Rule</th><th scope="col">${h(left.label)}</th><th scope="col">${h(right.label)}</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`;
+  const table = list => `<table class="plain side-rules">${SIDE_COLS}
+      <thead><tr><th scope="col">Rule</th><th scope="col">${h(left.rev)}<span class="th-name">${h(left.name)}</span></th><th scope="col">${h(right.rev)}<span class="th-name">${h(right.name)}</span></th><th aria-hidden="true"></th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`;
   // each run's open items, with the person who resolves them, for the run that still has some
   const openList = [left, right].filter(s => openOf(s).length).map(s => `<details class="side-open">
       <summary>${h(s.label)}: ${openOf(s).length} open item${openOf(s).length === 1 ? "" : "s"}</summary>
@@ -298,11 +316,11 @@ export function renderSideBySide(run) {
     </div>
     ${section}
     <p class="side-lead">${lead}</p>
-    <table class="plain side-head"><thead><tr><th><span class="sr-only">Answer</span></th><th><span class="sr-only">${h(left.label)}</span></th><th><span class="sr-only">${h(right.label)}</span></th></tr></thead>
-      <tbody>${head.map(([k, a, b]) => `<tr><th scope="row">${h(k)}</th><td>${a}</td><td>${b}</td></tr>`).join("")}</tbody></table>
+    <table class="plain side-head">${SIDE_COLS}<thead><tr><th><span class="sr-only">Answer</span></th><th><span class="sr-only">${h(left.label)}</span></th><th><span class="sr-only">${h(right.label)}</span></th><th aria-hidden="true"></th></tr></thead>
+      <tbody>${head.map(([k, a, b]) => `<tr><th scope="row">${h(k)}</th><td>${a}</td><td>${b}</td><td aria-hidden="true"></td></tr>`).join("")}</tbody></table>
     ${moneyTable}
     ${stacks}
-    ${moneyTable ? `<p class="cont side-note">The money rows are each run's pro-forma (answer 4 has every line, its rule and its source); the plate fit is each run's plans by program.${archMoney() ? "" : ` "Passes the screen" means the funders' published criteria are met, not that the money is found.`}</p>` : ""}
+    ${moneyTable ? `<p class="cont side-note">${anyMoney ? "The money rows are each run's pro-forma (answer 4 has every line, its rule and its source); the" : "The"} plate fit is each run's plans by program.${archMoney() || !anyMoney ? "" : ` "Passes the screen" means the funders' published criteria are met, not that the money is found.`}</p>` : ""}
     ${openList}
     <h3 class="side-sub">${differ.length ? `${differ.length} of ${rows.length} rules read differently` : `All ${rows.length} rules read the same in both`}</h3>
     ${differ.length ? table(differ) : ""}

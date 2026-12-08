@@ -2836,6 +2836,63 @@ visual rules ("The Setup as a Stepper" and the others after "The Architect's Fiv
   night those three set `--c-paper`, `--c-drawink`, `--c-drawmuted` and `--c-rule` to the page's tokens (app.css, after
   `.ar-draw`): panel, Muted 6.4:1, pressed Ink 13.5:1, edge 3.08:1. A figure's own switches stay on paper.
 
+## A front on the long side, the mix by hand, one plan for a courtyard, the drawing conventions (8 Dec 2026)
+
+Kai, on a three-lot R1-1 assembly whose long side is on the main street (its addresses stay out of the repository):
+"It's still not allowing me to put [the main street] as the main st frontage … the back of the lot facing the other
+houses can be considered a side yard setback"; "put north arrow in bottom right corner, always pull dimension lines to
+right and bottom, dimension lines should be thinner. remember these"; "delete you or the architect"; "Allow architect to
+choose unit count … if the architect chooses 4 2 beds, you would limit the number of 3 beds"; "show the front and rear
+units together in one plan … courtyard"; "when doing comparison, align each column, remove the funding aspect". What a
+later session must know:
+- **The back as a side yard.** `limits.r11_back_as_side(site, W, D)`: a corner lot (`checks.corner_streets`) fronted
+  on its long side (as fronted, wider than deep by more than 0.5 m). The R1-1 multiplex (`r11.evaluate(...,
+  back_as_side)`, `BACK_AS_SIDE_NOTE`) then takes the back at the side yard, 1.2 m (s.3.1.2.7; the schedule's
+  4.1.2(c)(iii) names the case), and the 30.4 m depth minimum is said, not applied. `limits.r11_design` writes
+  `setbacks_m.rear` 1.2, a rear row "Back yard, read as a side yard" and `back_as_side: True`, and drops the stale
+  `reason` of the base design. `limits.read` runs that design for each tenure on such a lot and fills the tenure from
+  it (`fill[t].governs` "r11", with storeys, height, floor area and floor to floor); the Rear yard row carries the note.
+  Under RT-3 the long front still leaves no plate, which is right. On the assembly: Front 4.9 / Side 1.2 / Back 1.2,
+  every tenure up to 475 m² in 3 storeys, a 17.4 × 9.1 m plate.
+- **The mix by hand** (`r11.MIX_TYPES`, `_assign`, `_size_homes`, `_blocks_for_total`, `mix_room`, `configure`):
+  `option.mix.limits.room` gives each type's most with the other counts held (`max3`…`max0`) and on its own (`alone`),
+  with `cap`, `home_m2`, `min_m2` (a three-bedroom from 105 m², a two-bedroom 65, a one-bedroom 38, a studio 28) and
+  `example`. A mix the floor area cannot hold is cut back and said ("The mix asked … does not fit the floor area of
+  these buildings; laid out as …"); `mix.asked` keeps what was asked. On a 15.24 × 38.10 m lot: four three-bedroom homes
+  fit alone, one with four two-bedroom homes held. The page (`r11.js` `mixChooser`, `mixCountWords`): four count boxes
+  in one row (`.arch-mix`, a phone too). In the tool's own mix they are blank with its counts as placeholders and say
+  "up to N" (alone); a typed count sets the mix by hand and the others then say "of N that fit" (held). A blank box
+  counts as 0.
+- **Both buildings on one plan.** `layout.svg_plans_together(every, bearing, street)`, which `sheets()` uses where every
+  building's plate has x, y, width and depth: "Plans by program · every building on one plan a floor", each building at
+  its place on the lot, named short on the plan and whole in the `aria-label`. The floor picker (`figures/cards.js`
+  `planFloorButtons`, one button a level, `floorPlanHtml(L, lv, all)`) draws every building on the floor, at most
+  760 × 600 px with a `max-width`.
+- **The drawing conventions** (Kai: "remember these"; the memory `drawing-conventions.md` too): every plan has its north
+  arrow at the bottom right, its dimension lines pulled out to the right and the bottom, and thin lines (0.5 with
+  `vector-effect: non-scaling-stroke` on each line and path: it is not inherited from a `<g>`, so `${NS}` goes on every
+  element, `dimLine` included). FIG 01 (`plan.js` `pageChains`, `CHAIN_GAP` 2.4: the lot's and the envelope's edges as
+  chains along the page's foot and right, then the overall line; a label on the near side where it fits, else the far
+  side; the section line's ends pushed past the chains; the scale bar bottom left, else top left, else top right, clear
+  of the chains and the arrow), the code site plan, `svg_plans`, `svg_plans_together`, the floor picker and the block
+  editor's arrow. Not changed: `massing.svg` (no dimensions or arrow), `envelope.js` (not a plan), `preapp.js` (another
+  session's). The committed runs' `plans.svg` and `site-plan.svg` were redrawn from their own JSON and their memo.html
+  rewritten (identical outside the drawings); `375-glen-drive/first-run` was left as made.
+- **"you, or the architect" is gone** from the architect's own page: `schedule.js` `whoFor` returns "" and the `sch-who`
+  line is left out; `route-stage.js` `answersOwn()` heads the Left to confirm column "City staff" and drops ", with the
+  person on the right named to settle it". A developer, homeowner or cohousing group in that layout (`archClient`) keeps
+  the line, since it names two people for them.
+- **The comparison** (`memo/side-by-side.js`). The pickers and every table in the Side by side card share one column grid
+  (`SIDE_COLS`: name, A, B, change; app.css `--side-label` 32% and `--side-ab` 26%, 25% / 28.5% under 760px; a table
+  with no change leaves the column empty), and figures start at their column's left edge. On 998 R2 against R1 at 1440
+  each run's column starts at 337 and 583 px in all three tables and the pickers. `designOnly()` (the architect's own
+  page) leaves out the funders' criteria, the money, the money rows ("The building" heads the table), the capital
+  stacks, the gaps in the title block's Compared-with line, and the rules and open items of layers E and F. `sidesOf`
+  drops the pro-formas there, so the paper's comparison loses its money too. The manager's card changes only in its
+  grid.
+- `tests/test_architect_dec8.py` (an invented corner lot and a mid-block lot); `test_r11_plans` and
+  `test_developer_flow` follow the one plan and the funders' condition.
+
 ## The developer on the architect's sheet, with the money (8 Dec 2026)
 
 Kai: "match the developer view UX UI with the architect's view but with the financials included. Remove the 'Does it

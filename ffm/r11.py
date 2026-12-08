@@ -207,8 +207,16 @@ def _status_reason(res: dict) -> str | None:
     return None
 
 
-def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None) -> dict:
-    """R1Core.evaluate for a rectangular lot. Area defaults to frontage x depth; when given, eligibility and FSR use it."""
+BACK_AS_SIDE_NOTE = ("the schedule itself names the case where a corner site's rear property line adjoins, with no lane between, "
+                      "the side yard of a site in an R district (4.1.2(c)(iii))")
+
+
+def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None, back_as_side: bool = False) -> dict:
+    """R1Core.evaluate for a rectangular lot. Area defaults to frontage x depth; when given, eligibility and FSR use it.
+    `back_as_side` (8 Dec 2026, Kai: on a corner lot fronted on its long side "the back of the lot facing the other houses
+    can be considered a side yard setback"): the back takes the side yard (3.1.2.7) in place of the rear yard, and the
+    site depth minimum of 3.1.2.4(b), written for a lot fronted on its short side, is said and not applied
+    (`depth_note`), a reading to confirm with the City."""
     res: dict = {"status": None}
     if not (_is_num(frontage_m) and _is_num(depth_m)) or frontage_m <= 0 or depth_m <= 0:
         res.update(status="out_of_scope", controlling="site dimensions", frontage=None, site_depth=None, area=None)
@@ -233,15 +241,23 @@ def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None) ->
         res["reason"] = _status_reason(res)
         return res
     md = RULES["min_site_depth_m"]
-    if depth < md["value"]:
+    if depth < md["value"] and not back_as_side:
         res["status"], res["controlling"] = "depth_fail", "site depth"
         res["reason"] = _status_reason(res)
         return res
+    if back_as_side:
+        res["back_as_side"] = True
+        if depth < md["value"]:
+            res["depth_note"] = ("Site depth " + _fmt(depth, 2) + " m is under the " + _fmt(md["value"], 1) + " m minimum of " + md["clause"]
+                                 + ", which is written for a lot fronted on its short side; fronted on its long side, with the back read as a side yard, "
+                                 "it is not applied here. Confirm this reading with the City.")
     tu = RULES["three_unit_max"]
     res["three_unit_excluded"] = area > tu["max_area"] or frontage > tu["max_frontage"]
 
-    fy, ry, sy = RULES["front_yard_m"]["value"], RULES["rear_yard_m"]["value"], RULES["side_yard_m"]["value"]
+    fy, sy = RULES["front_yard_m"]["value"], RULES["side_yard_m"]["value"]
+    ry = sy if back_as_side else RULES["rear_yard_m"]["value"]
     res["setbacks"] = {"front": fy, "rear": ry, "side": sy}
+    res["rear_clause"] = (_first(RULES["side_yard_m"]["clause"]) + " (the back, read as a side yard)") if back_as_side else _first(RULES["rear_yard_m"]["clause"])
     max_d = RULES["max_depth_m"]["value"]
     env_depth, depth_by = depth - fy - ry, "rear yard"
     if env_depth > max_d:
@@ -292,9 +308,19 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
     main_clause = _first(hm["clause"])
     W, D = ev["frontage"], ev["site_depth"]
     env = ev["env"]
+    mw = R["max_width_m"]
+
+    def capped(w: float) -> float:
+        # 3.1.2.10: no building wider than the maximum (an envelope wider than it, on a lot fronted on its long side)
+        if w > mw["value"] + 1e-9:
+            note = "Each building is held to the " + _num(mw["value"]) + " m maximum building width [" + mw["clause"] + "]; the envelope is " + _fmt(env["w"], 2) + " m wide."
+            if note not in out["notes"]:
+                out["notes"].append(note)
+            return mw["value"]
+        return w
     if scheme == "single":
         out["status"], out["dims_like"] = "ok", "single"
-        out["buildings"].append(_building("single", "Single building", env["x"], env["y"], env["w"], env["d"], hm["value"], hm["storeys"], main_clause))
+        out["buildings"].append(_building("single", "Single building", env["x"], env["y"], capped(env["w"]), env["d"], hm["value"], hm["storeys"], main_clause))
         out["reason"] = "The permitted envelope is the single-building form; nothing extra is drawn."
         return out
     if scheme == "courtyard":
@@ -314,8 +340,8 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
                              + " m); try a shallower rear building or courtyard.")
             return out
         sep = rear_y - (fy + depth)
-        fb = _building("front", "Front building", sy, fy, env["w"], depth, hm["value"], hm["storeys"], main_clause)
-        rb = _building("rear", "Rear building", sy, rear_y, env["w"], rear_depth_m, rh["value"], rh["storeys"], _first(rh["clause"]))
+        fb = _building("front", "Front building", sy, fy, capped(env["w"]), depth, hm["value"], hm["storeys"], main_clause)
+        rb = _building("rear", "Rear building", sy, rear_y, capped(env["w"]), rear_depth_m, rh["value"], rh["storeys"], _first(rh["clause"]))
         out["buildings"] = [fb, rb]
         if depth == max_d and depth < d_min - courtyard_m - fy - 1e-9:
             out["notes"].append("Front building capped at the " + _num(max_d) + " m maximum depth [" + _first(R["max_depth_m"]["clause"], ";") + "]; the courtyard grows to " + _fmt(sep, 2) + " m.")
@@ -328,6 +354,9 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
         mid = env["x"] + env["w"] / 2
         ax0, ax1 = env["x"], mid - g / 2
         bx0, bx1 = mid + g / 2, env["x"] + env["w"]
+        # each against its side yard, no wider than the maximum
+        ax1 = ax0 + capped(ax1 - ax0)
+        bx0 = bx1 - capped(bx1 - bx0)
         ba = _building("A", "Building A (side 1)", ax0, env["y"], ax1 - ax0, env["d"], hm["value"], hm["storeys"], main_clause)
         bb = _building("B", "Building B (side 2)", bx0, env["y"], bx1 - bx0, env["d"], hm["value"], hm["storeys"], main_clause)
         if min(ba["width_m"], bb["width_m"]) < MIN_BUILDING_WIDTH_M:
@@ -335,7 +364,7 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
             out["reason"] = "Two buildings " + _num(g) + " m apart leave only " + _fmt(min(ba["width_m"], bb["width_m"]), 2) + " m of width each in a " + _fmt(ev["env_width"], 2) + " m envelope."
             return out
         out["buildings"] = [ba, bb]
-        out["gaps"].append({"kind": "side", "name": "GAP", "value_m": g, "min_m": g, "clause": _first(FR["side_separation_m"]["clause"])})
+        out["gaps"].append({"kind": "side", "name": "GAP", "value_m": round(bx0 - ax1, 4) if bx0 - ax1 > g + 1e-6 else g, "min_m": g, "clause": _first(FR["side_separation_m"]["clause"])})
         out["status"] = "ok"
         return out
     out["status"], out["reason"] = "not_feasible", "Unknown form '" + str(scheme) + "'."
@@ -354,7 +383,7 @@ def form_rows(form: dict, ev: dict | None) -> list:
     fp = fa = 0.0
     for b in form["buildings"]:
         if single and ev and ev.get("status") == "ok":
-            rows.append(["Single building", _fmt(ev["env_width"], 2) + " x " + _fmt(ev["env_depth"], 2) + " m, " + _fmt(ev["footprint_area"], 1) + " m2, " + _num(ev["height"]) + " m / " + _num(ev["storeys"]) + " storeys"])
+            rows.append(["Single building", _fmt(b["width_m"], 2) + " x " + _fmt(b["depth_m"], 2) + " m, " + _fmt(b["footprint_m2"], 1) + " m2, " + _num(ev["height"]) + " m / " + _num(ev["storeys"]) + " storeys"])
         else:
             rows.append([b["name"], _fmt(b["width_m"], 2) + " x " + _fmt(b["depth_m"], 2) + " m, " + _fmt(b["footprint_m2"], 1) + " m2, " + _num(b["height_m"]) + " m / " + _num(b["storeys"]) + " storeys [" + b["clause"] + "]"])
         fp += b["footprint_m2"]
@@ -474,7 +503,10 @@ def _norm_opts(opts: Any) -> dict:
             if isinstance(v, float) and _is_num(v) and v.is_integer():
                 v = int(v)
             return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else 0
-        mix = {"b3": cnt(mix.get("b3")), "b2": cnt(mix.get("b2")), "b0": cnt(mix.get("b0"))}
+        full = "b1" in mix      # a count of every type (8 Dec 2026): the homes are their sum, sized by their types
+        mix = {"b3": cnt(mix.get("b3")), "b2": cnt(mix.get("b2")), "b0": cnt(mix.get("b0")), **({"b1": cnt(mix.get("b1"))} if full else {})}
+        if full and not sum(mix.values()):
+            mix = None
     else:
         mix = None
     fsr_fit = o.get("fsr_fit") is not False
@@ -586,6 +618,183 @@ def apply_mix(dwellings: list, mix: dict) -> dict:
     return {"b3": len(threes), "b2": len(twos), "b0": b0, "b1": len(dwellings) - len(threes) - len(twos) - b0, "custom": True}
 
 
+# ------------------------------------------------------------------ the mix by floor area (8 Dec 2026)
+# Kai: "Allow architect to choose unit count. You should look at total area available and show whats buildable ... if
+# the architect chooses 4 2 beds, you would limit the number of 3 beds they can add in." The architect sets a count of
+# each type (three-bed, two-bed, one-bed, studio); the homes are that many; each type's maximum is what the floor area
+# still holds with the other counts as they are; the homes on a floor are then sized by their types (the floor's area
+# split in proportion to each home's minimum), so a three-bedroom is drawn larger than a one-bedroom beside it. Floors
+# that cannot be split that way (two homes deep, or round a stair core) keep their equal homes, each held to its area.
+
+MIX_TYPES = (3, 2, 1, 0)
+MIX_ORDER = (3, 2, 0, 1)        # studios before one-bedrooms: a studio needs a home on one floor
+MIX_KEYS = {3: "b3", 2: "b2", 1: "b1", 0: "b0"}
+
+
+def _sizable(blk: dict) -> bool:
+    return not blk.get("core") and all(f.get("split") == "across" for f in blk.get("floors") or [])
+
+
+def _home_floors(blocks: list) -> tuple[dict, dict]:
+    """The floors that homes share ({(block, floor): area left for homes}) and the homes ({key: floors, levels, area,
+    sizable})."""
+    floors: dict = {}
+    homes: dict = {}
+    for bi, blk in enumerate(blocks):
+        core = blk.get("core")
+        usable = blk["footprint_m2"] * (1 - core["width_m"] / blk["width_m"]) if core else blk["footprint_m2"]
+        units = {u["key"]: u for u in blk["unit_list"]}
+        sz = _sizable(blk)
+        for fi, f in enumerate(blk["floors"]):
+            keys = f["units"]
+            if not keys:
+                continue
+            cells = [k for k in keys if (units.get(k) or {}).get("kind")]
+            floors[(bi, fi)] = usable - len(cells) * usable / len(keys)
+            for k in keys:
+                if k in cells or k not in units:
+                    continue
+                hm = homes.setdefault(k, {"floors": [], "levels": int(units[k].get("levels") or 1), "area": float(units[k]["area_est_m2"]), "sizable": sz})
+                hm["floors"].append((bi, fi))
+    return floors, homes
+
+
+def _assign(blocks: list, counts: dict) -> tuple[dict, bool]:
+    """Which home is which type: largest types first, each to the home whose floors keep the most room (a home on a
+    floor that can be split carries its type's minimum share there; on one that cannot, the home's own area must reach
+    the minimum). True where every home reaches its type's minimum."""
+    floors, homes = _home_floors(blocks)
+    if sum(counts.get(t, 0) for t in MIX_TYPES) != len(homes):
+        return {}, False
+    t_of: dict = {}
+    left = dict(counts)
+
+    def reserve() -> float:
+        return float(TYPE_MIN_M2[1] if left.get(1, 0) > 0 else TYPE_MIN_M2[0])
+
+    def load(extra: tuple | None = None) -> dict:
+        r, w = reserve(), {f: 0.0 for f in floors}
+        for k, hm in homes.items():
+            if not hm["sizable"]:
+                continue
+            t = extra[1] if extra and extra[0] == k else t_of.get(k)
+            need = float(TYPE_MIN_M2[t]) if t is not None else r
+            for f in hm["floors"]:
+                w[f] += need / hm["levels"]
+        return w
+    for t in MIX_ORDER:
+        for _ in range(counts.get(t, 0)):
+            best, score = None, None
+            for k, hm in homes.items():
+                if k in t_of or (t == 0 and hm["levels"] != 1):
+                    continue
+                if hm["sizable"]:
+                    w = load((k, t))
+                    s = min(floors[f] - w[f] for f in hm["floors"])
+                else:
+                    if hm["area"] + 1e-6 < TYPE_MIN_M2[t]:
+                        continue
+                    s = hm["area"] - TYPE_MIN_M2[t]
+                if score is None or s > score + 1e-9:
+                    best, score = k, s
+            if best is None:
+                return t_of, False
+            t_of[best] = t
+            left[t] -= 1
+    w = load()
+    ok = all(floors[f] + 1e-6 >= w[f] for f in floors if any(f in hm["floors"] and hm["sizable"] for hm in homes.values()))
+    return t_of, ok
+
+
+def _size_homes(blocks: list, t_of: dict) -> None:
+    """The homes on each floor that can be split sized by their types: the floor's area for homes in proportion to each
+    home's minimum (spread over its floors); `shares` on the floor are the share of its width each key takes. Each
+    home's area and bedrooms follow. Mutates the blocks."""
+    floors, homes = _home_floors(blocks)
+    area = {k: 0.0 for k in homes}
+    for bi, blk in enumerate(blocks):
+        if not _sizable(blk):
+            continue
+        units = {u["key"]: u for u in blk["unit_list"]}
+        usable = blk["footprint_m2"]
+        for fi, f in enumerate(blk["floors"]):
+            keys = f["units"]
+            if not keys:
+                continue
+            w = {k: TYPE_MIN_M2[t_of[k]] / homes[k]["levels"] for k in keys if k in homes and k in t_of}
+            tot = sum(w.values())
+            if tot <= 0:
+                continue
+            cell = usable / len(keys)
+            room = floors[(bi, fi)]
+            shares = []
+            for k in keys:
+                a = room * w[k] / tot if k in w else cell
+                shares.append(round(a / usable, 4))
+                if k in w:
+                    area[k] += a
+            f["shares"] = shares
+        for k, u in units.items():
+            if k in area and k in t_of and area[k] > 0:
+                u["area_est_m2"] = area[k]
+    for blk in blocks:
+        for u in blk["unit_list"]:
+            if u.get("kind") or u["key"] not in t_of:
+                continue
+            u.update(_beds_of(t_of[u["key"]], u["area_est_m2"]))
+            u["cap"] = t_of[u["key"]] if t_of[u["key"]] >= 1 else max(1, u.get("cap") or 1)
+            u["upgraded"] = False
+
+
+def _blocks_for_total(eff: list, by_total: dict, total: int, ground: dict, access: dict) -> list | None:
+    pick = by_total.get(total)
+    if not pick:
+        return None
+    out, nxt = [], 1
+    for i, b in enumerate(eff):
+        blk, nxt = _block_for(b, pick["picks"][i], nxt, ground["cell"] if i == 0 else None,
+                              "core" if access["key"] == "core" and b["key"] != "rear" else "exterior")
+        out.append(blk)
+    return out
+
+
+def mix_room(eff: list, all_: list, counts: dict, cap: int, ground: dict, access: dict) -> dict:
+    """What the floor area holds: for each type the most homes of it that fit with the other counts as they are (under
+    the tenure's cap on homes), the floor area for homes, and an example of what is buildable (as many three-bedrooms as
+    fit, then two-bedrooms, one-bedrooms and studios)."""
+    by_total = {a["total"]: a for a in all_}
+    cache: dict = {}
+
+    def fits(c: dict) -> bool:
+        key = tuple(c.get(t, 0) for t in MIX_TYPES)
+        if key not in cache:
+            total = sum(key)
+            blks = _blocks_for_total(eff, by_total, total, ground, access) if 0 < total <= cap else None
+            cache[key] = bool(blks) and _assign(blks, c)[1]
+        return cache[key]
+    best = all_[-1]["total"] if all_ else 0
+    blks = _blocks_for_total(eff, by_total, best, ground, access) if best else None
+    home_m2 = sum(_home_floors(blks)[0].values()) if blks else 0.0
+
+    def most(t: int, c: dict) -> int:
+        others = sum(v for s, v in c.items() if s != t)
+        hi = min(cap - others, int((home_m2 - sum(TYPE_MIN_M2[s] * v for s, v in c.items() if s != t)) // TYPE_MIN_M2[t]) if home_m2 else 0)
+        for n in range(max(0, hi), 0, -1):
+            if fits({**c, t: n}):
+                return n
+        return 0
+    c = {t: max(0, int(counts.get(t, 0) or 0)) for t in MIX_TYPES}
+    room = {"max" + str(t): most(t, c) for t in MIX_TYPES}
+    ex = {t: 0 for t in MIX_TYPES}
+    for t in MIX_TYPES:
+        ex[t] = most(t, ex)
+    # and each type alone, before the architect has set any count: what the chooser offers first
+    none = {t: 0 for t in MIX_TYPES}
+    room.update(example={MIX_KEYS[t]: ex[t] for t in MIX_TYPES}, home_m2=round(home_m2, 1), cap=cap, fits=fits(c) if sum(c.values()) else None,
+                min_m2=dict(TYPE_MIN_M2), alone={"max" + str(t): most(t, none) for t in MIX_TYPES})
+    return room
+
+
 def _floor_name(f: int) -> str:
     return ["Ground", "Second", "Third", "Fourth"][f] if f < 4 else "Level " + str(f + 1)
 
@@ -695,7 +904,9 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
         out["reason"] = ("No unit layout fits these buildings (units need at least " + _num(MIN_UNIT_WIDTH_M) + " m of width"
                          + (" beside the " + _num(CORE_W) + " m core" if access["key"] == "core" else "") + ").")
         return out
-    want = o["units"] or all_[-1]["total"]
+    full = o["mix"] is not None and "b1" in o["mix"]
+    asked = {t: o["mix"][MIX_KEYS[t]] for t in MIX_TYPES} if full else None
+    want = sum(asked.values()) if full else (o["units"] or all_[-1]["total"])
     pick = next((a for a in all_ if a["total"] == want), None)
     if pick is None:
         best = None
@@ -724,7 +935,29 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
             if u["beds"] > u["cap"]:
                 u.update(_beds_of(u["cap"], u["area_est_m2"]))
             dwellings.append(u)
-    if o["mix"] is not None:
+    if full:
+        # the counts asked, cut back where the homes laid out are fewer or the floor area does not hold them: three-
+        # bedrooms first kept, then two-bedrooms, studios, the rest one-bedrooms
+        n = len(dwellings)
+        c = dict(asked)
+        if sum(c.values()) != n or not _assign(out["blocks"], c)[1]:
+            c = {3: 0, 2: 0, 0: 0}
+            for t in (3, 2, 0):
+                for k in range(min(asked[t], n - sum(c.values())), -1, -1):
+                    trial = {**c, t: k}
+                    trial[1] = n - sum(trial.values())
+                    if _assign(out["blocks"], trial)[1]:
+                        c[t] = k
+                        break
+            c[1] = n - sum(c[t] for t in (3, 2, 0))
+            words = ", ".join(str(c[t]) + " x " + TYPE_NAMES[t] for t in MIX_TYPES if c[t])
+            out["notes"].append("The mix asked (" + ", ".join(str(asked[t]) + " x " + TYPE_NAMES[t] for t in MIX_TYPES if asked[t])
+                                + ") does not fit the floor area of these buildings; laid out as " + words + ".")
+        t_of, _ = _assign(out["blocks"], c)
+        _size_homes(out["blocks"], t_of)
+        out["mix"] = {"b3": c[3], "b2": c[2], "b1": c[1], "b0": c[0], "custom": True, "by_area": True,
+                      **({"asked": {MIX_KEYS[t]: asked[t] for t in MIX_TYPES}} if c != asked else {})}
+    elif o["mix"] is not None:
         out["mix"] = apply_mix(dwellings, o["mix"])
     fam = sum(1 for u in dwellings if u["beds"] >= 2)
     # 2.2.8: minimum number of 2+ bedroom units; in the automatic mix the largest one-bedrooms are upgraded when it falls short
@@ -737,6 +970,8 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
                       "b1": sum(1 for u in dwellings if u["beds"] == 1), "b0": sum(1 for u in dwellings if u["beds"] == 0), "custom": False}
     ml = mix_limits(dwellings, out["mix"]["b3"], out["mix"]["b2"])
     out["mix"]["limits"] = {"max3": ml["max3"], "max2": ml["max2"], "max0": ml["max0"], "min_m2": dict(TYPE_MIN_M2)}
+    # what the floor area holds with this mix: each type's most with the others as they are (the architect's chooser)
+    out["mix"]["limits"]["room"] = mix_room(eff["buildings"], all_, {t: out["mix"][MIX_KEYS[t]] for t in MIX_TYPES}, lim["value"], ground, access)
     R = UNIT_RULES
     out["checks"].append(_check("units", out["units"] <= lim["value"], str(out["units"]) + " dwelling units; maximum " + str(lim["value"]) + " for " + _tenure_of(tenure)["name"].lower(), lim["clause"]))
     out["checks"].append(_check("family units", fam >= need, str(fam) + " units with 2 or more bedrooms; minimum " + str(need) + " for " + str(out["units"]) + " units, " + ("rental" if tenure == "rental" else "other tenure"), R["family_min"]["clause"]))
@@ -759,6 +994,11 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
     m = out["mix"]
     out["notes"].append("Tenure: " + _tenure_of(tenure)["name"] + " [" + lim["clause"] + "]. "
                         + ("Unit mix set by hand (" + ", ".join(str(m["b" + str(t)]) + " x " + TYPE_NAMES[t] for t in (3, 2, 1, 0))
+                           + "); each type's limit is what the floor area still holds with the other counts as they are, a 3-bed from "
+                           + str(TYPE_MIN_M2[3]) + " m2, a 2-bed from " + str(TYPE_MIN_M2[2]) + ", a 1-bed from " + str(TYPE_MIN_M2[1]) + " and a studio from "
+                           + str(TYPE_MIN_M2[0]) + "; the homes on a floor share it in proportion to those areas (equal where the floor is two homes deep or has a stair core), and studios are single-level units."
+                           if m["custom"] and m.get("by_area") else
+                           "Unit mix set by hand (" + ", ".join(str(m["b" + str(t)]) + " x " + TYPE_NAMES[t] for t in (3, 2, 1, 0))
                            + "); the limits are what the rooms of each unit can hold (three bedrooms, two, one) with the area floors of a 3-bed at "
                            + str(TYPE_MIN_M2[3]) + " m2 and a 2-bed at " + str(TYPE_MIN_M2[2]) + "; studios are single-level units."
                            if m["custom"] else
@@ -820,8 +1060,14 @@ def stats(ev: dict, form: dict | None, option: dict | None) -> dict:
     row("Unit band", "up to " + str(ev["band"]["max_units"]) + " units", clause=_first(ev["band"]["clause"]))
     row("Permitted envelope", _fmt(ev["env_width"], 2) + " x " + _fmt(ev["env_depth"], 2) + " m, " + _num(ev["height"]) + " m / " + _num(ev["storeys"]) + " storeys")
     row("Controlling constraint", ev.get("controlling") or ev.get("depth_controlled_by") or "")
-    row("Yards", "front " + _num(R["front_yard_m"]["value"]) + " m, sides " + _num(R["side_yard_m"]["value"]) + " m, rear " + _num(R["rear_yard_m"]["value"]) + " m",
-        clause=_first(R["front_yard_m"]["clause"]) + ", " + _first(R["side_yard_m"]["clause"]) + ", " + _first(R["rear_yard_m"]["clause"]))
+    sb = ev.get("setbacks") or {}
+    back = ev.get("back_as_side")
+    row("Yards", "front " + _num(R["front_yard_m"]["value"]) + " m, sides " + _num(R["side_yard_m"]["value"]) + " m, "
+        + ("back " + _num(sb.get("rear", R["side_yard_m"]["value"])) + " m (a side yard)" if back else "rear " + _num(R["rear_yard_m"]["value"]) + " m"),
+        clause=_first(R["front_yard_m"]["clause"]) + ", " + _first(R["side_yard_m"]["clause"]) + ("" if back else ", " + _first(R["rear_yard_m"]["clause"])))
+    if ev.get("depth_note"):
+        row("Site depth minimum", "not applied: the lot is fronted on its long side, the back read as a side yard; to confirm with the City",
+            clause=_first(R["min_site_depth_m"]["clause"]))
     shown = o["blocks"] if o else blds
     fp = sum(b["footprint_m2"] for b in shown)
     # a CMHC catalogue design (cmhc_catalogue.laid_out) states its own gross building area, as Lotwise's summary reads it
@@ -919,7 +1165,8 @@ def read(frontage_m: float, depth_m: float, area_m2: float | None = None, opts: 
     scheme = raw.get("scheme") if any(s["key"] == raw.get("scheme") for s in SCHEMES) else "single"
     courtyard_m = _pick_len(raw.get("courtyard_m"), FORM_RULES["courtyard_separation_m"]["value"], FORM_RULES["courtyard_separation_m"]["value"])
     rear_depth_m = _pick_len(raw.get("rear_depth_m"), MIN_BUILDING_DEPTH_M, REAR_DEPTH_DEFAULT_M)
-    ev = evaluate(frontage_m, depth_m, area_m2)
+    back = raw.get("back_as_side") is True
+    ev = evaluate(frontage_m, depth_m, area_m2, back_as_side=back)
     rules = _rules_list()
     if ev["status"] != "ok":
         return {"ev": ev, "form": None, "option": None, "stats": None, "choices": _empty_choices(), "rules": rules, "reason": ev.get("reason")}
@@ -929,7 +1176,8 @@ def read(frontage_m: float, depth_m: float, area_m2: float | None = None, opts: 
     schemes = []
     for s in SCHEMES:
         f = form if s["key"] == scheme else form_scheme(ev, s["key"], courtyard_m, rear_depth_m)
-        schemes.append({"key": s["key"], "name": s["name"], "desc": s["desc"], "status": f["status"], "reason": f["reason"] if f["status"] != "ok" else None})
+        desc = s["desc"].replace("rear " + _num(RULES["rear_yard_m"]["value"]) + " m", "back " + _num(RULES["side_yard_m"]["value"]) + " m (a side yard)") if back else s["desc"]
+        schemes.append({"key": s["key"], "name": s["name"], "desc": desc, "status": f["status"], "reason": f["reason"] if f["status"] != "ok" else None})
     form_ok = form["status"] == "ok"
     access_ch = []
     for a in ACCESS:

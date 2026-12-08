@@ -679,7 +679,7 @@ function renderEditor() {
           <rect class="ed-plate-handle ed-plate-d" x="${(px0 + pw / 2 - 11).toFixed(1)}" y="${(py0 - 11).toFixed(1)}" width="22" height="8" rx="2" fill="#1f2933"><title>Drag to deepen or shallow the plate</title></rect>
           <g id="ed-ghost" pointer-events="none"></g>`)}</g></g>
           <text x="${(frame.W / 2).toFixed(1)}" y="${(frame.H - 6).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3">${site && site.osm && site.osm.bearing != null ? "project north up" : "street at the bottom"} · plate ${h(p.width_m)} × ${h(p.depth_m)} m · walls on the ${h(r2(m))} m module of a ${h(editor.bay)} m bay${V.ctx ? " · property line dash-dot, setbacks red" : ""}</text>
-          ${site && site.osm && site.osm.bearing != null ? northArrow(frame.W - 24, 26, site.osm.bearing - turn, 10) : ""}
+          ${site && site.osm && site.osm.bearing != null ? northArrow(frame.W - 24, frame.H - 38, site.osm.bearing - turn, 10) /* bottom right, over the foot line (8 Dec 2026, Kai) */ : ""}
         </svg>
         <div class="ed-status">
           ${floorChecks.length ? `<ul class="finding-list">${floorChecks.map(g => `<li>${pill("fail")}<span>${h(g.note)}</span></li>`).join("")}</ul>` : `<span class="help">Nothing broken on ${h(floorWords(editor.level))}.${problems ? ` ${problems} on other floors (marked ! above).` : ""}</span>`}

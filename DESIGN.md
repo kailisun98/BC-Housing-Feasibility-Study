@@ -872,8 +872,13 @@ engine and still print the stamp.
 ### Side by side
 A comparison opens with it, after the four answers, inside the comparison's fold (the Revision Rule).
 The earlier revision stands on the left and this memo on the right, each under a short name ("R1 · As
-approved", "R2 · What-if (hypothetical)"); numbers are right-aligned under right-aligned keys, money in
-$M, and the last column is "Change" (right less left). It opens with **one section at one scale** on one
+approved", "R2 · What-if (hypothetical)"). **One column grid** holds the pickers and every table in the
+card: the row's name, A, B and "Change" (right less left), a table with no change leaving that column empty,
+and figures start at their column's left edge like the verdicts and statuses above and below them, money in
+$M (8 Dec 2026, Kai: "align each column"; right-aligned figures had started each run's column at three places
+down the card). On the architect's own page the card compares designs only: no funders' row, no money, no
+capital stacks, no funding rules or cost assumptions, and the figures table is "The building". It opens with
+**one section at one scale** on one
 ground: this memo's mass filled, the other's outlined, the outright limit and the benchmark band, the
 height difference dimensioned, and homes and trees in the caption. Funders read "Meets the criteria"
 (never "Yes", which read as funded), with a row for the money beside it, and the two capital stacks
@@ -1090,6 +1095,13 @@ frame. Plans by program and stacking show in every layout, stamped "First layout
 the architect" until the architect marks the memo issued back to the manager. A drawing's foot line gives its rules
 date in words. Text on a drawing is at least the street-name grey (tree ids, the elevations' outright and benchmark
 labels); a removed tree's mark is at least 3:1.
+
+**The Plan Convention** (8 Dec 2026, Kai: "remember these"). Every plan, on screen and on the engine's sheets, puts its
+north arrow in the bottom right corner, pulls its dimension lines out to the right and the bottom of the drawing, and
+draws them thin: 0.5 with a non-scaling stroke on each line and path (a group's stroke setting is not inherited), slash
+ticks, the yards as a chain and the overall size on a second line further out. A label sits on the near side of its
+line where it fits, else on the far side; the scale bar keeps clear of both, bottom left first. A courtyard's front and
+rear buildings share one plan a floor, each at its place on the lot.
 
 ### Who is reading
 The tool's top bar carries a three-way pill, Manager · Architect · Reader, after the lockup: the flows in

@@ -373,7 +373,7 @@ function renderSheets(run, n0) {
   editor.open = false;
   editor.result = null;  // and the floor picker reads this run's layout until the editor has checked a placement
   if (planBuilding != null && !everyBuilding(L).some(o => buildingKey(o) === planBuilding)) planBuilding = null;
-  if (planFloor != null && !pickedLayout(L).floors[planFloor]) planFloor = null;
+  if (planFloor != null && !everyBuilding(L).some(o => o.floors[planFloor])) planFloor = null;
   const fig = k => `FIG ${String(k).padStart(2, "0")}`;
   const proposed = ((run.massing || {}).masses || []).find(m => m.name === "proposed") || {};
   const nBuildings = (proposed.buildings || []).length;
@@ -437,30 +437,66 @@ function pickedLayout(L) {
   return (planBuilding != null && all.find(o => buildingKey(o) === planBuilding)) || all[0];
 }
 
+/* The floor buttons. A form of several buildings (an R1-1 courtyard or two side by side) has one button a level, and
+   that floor of every building is drawn on one plan (8 Dec 2026, Kai: "show the front and rear units together in one
+   plan together when using courtyard configurations"). */
 function planFloorButtons(L) {
-  const all = everyBuilding(L), many = all.length > 1, shown = pickedLayout(L);
+  const all = everyBuilding(L), many = all.length > 1;
+  const levels = Math.max(...all.map(B => B.floors.length));
+  const name = lv => (all.find(B => B.floors[lv]) || all[0]).floors[lv].name;
   return `<button type="button" class="segbtn" data-plan-floor="" aria-pressed="${planFloor == null}" title="The sheet: the ground, a typical and the top floor${many ? " of every building" : ""}">Overview</button>`
-    + all.map(B => {
-      const name = many ? String((B.building || {}).name || "") : "", key = buildingKey(B);
-      return B.floors.map((fl, i) => {
-        const on = planFloor === fl.level && (!many || B === shown);
-        const words = many && i === 0 ? `${buildingShort(name)} · ${floorShort(fl.level)}` : floorShort(fl.level);
-        return `<button type="button" class="segbtn" data-plan-floor="${fl.level}" data-plan-building="${h(key)}" aria-pressed="${on}" title="${h(many ? `${name}, ${fl.name}` : fl.name)}"${many ? ` aria-label="${h(`${name}, ${fl.name}`)}"` : ""}>${h(words)}</button>`;
-      }).join("");
-    }).join("");
+    + Array.from({ length: levels }, (_, lv) => `<button type="button" class="segbtn" data-plan-floor="${lv}" aria-pressed="${planFloor === lv}" title="${h(many ? `${name(lv)} of every building` : name(lv))}">${h(floorShort(lv))}</button>`).join("");
+}
+
+/* A point of a w × h drawing in the page's frame once turned by `a` (turnFrame's translate and rotate). */
+function turnedPt(x, y, w, h, a, frame) {
+  const t = a * Math.PI / 180, cx = w / 2, cy = h / 2, c = Math.cos(t), s = Math.sin(t);
+  return [(frame.W - w) / 2 + cx + (x - cx) * c - (y - cy) * s, (frame.H - h) / 2 + cy + (x - cx) * s + (y - cy) * c];
+}
+
+/* Dimension chains on the page's right and bottom (8 Dec 2026, Kai: "always pull dimension lines to right and bottom,
+   dimension lines should be thinner"): each building's faces and the gaps between them, a fine line with a slash at
+   every face, each length in metres; with more than one length, the overall dimension outside it. `rects` are page
+   pixels {x0, y0, x1, y1}; `px` pixels to the metre. */
+export function dimChains(rects, px, right, bottom, fs = 10.5) {
+  const f = v => v.toFixed(1), ink = "#5f6672";
+  const edges = iv => [...new Set(iv.flat().map(v => Math.round(v * 10) / 10))].sort((a, b) => a - b);
+  const m = v => `${fmtNum(Math.round(v / px * 10) / 10)} m`;
+  const tick = (x, y) => `M${f(x - 3)} ${f(y + 3)}L${f(x + 3)} ${f(y - 3)}`;
+  let s = "";
+  const run = (es, at, across) => {
+    for (let i = 0; i + 1 < es.length; i++) {
+      const a = es[i], b = es[i + 1];
+      s += across
+        ? `<path d="M${f(a)} ${f(at)}H${f(b)}${tick(a, at)}${tick(b, at)}" stroke="${ink}" stroke-width="0.5" fill="none"/>`
+          + (b - a > fs * 3.2 ? `<text x="${f((a + b) / 2)}" y="${f(at - 4)}" font-size="${fs}" text-anchor="middle" fill="${ink}">${m(b - a)}</text>` : "")
+        : `<path d="M${f(at)} ${f(a)}V${f(b)}${tick(at, a)}${tick(at, b)}" stroke="${ink}" stroke-width="0.5" fill="none"/>`
+          + (b - a > fs * 1.6 ? `<text x="${f(at + 7)}" y="${f((a + b) / 2 + fs * 0.35)}" font-size="${fs}" fill="${ink}">${m(b - a)}</text>` : "");
+    }
+  };
+  const xs = edges(rects.map(r => [r.x0, r.x1])), ys = edges(rects.map(r => [r.y0, r.y1]));
+  run(xs, bottom, true);
+  if (xs.length > 2) run([xs[0], xs[xs.length - 1]], bottom + fs * 2.2, true);
+  run(ys, right, false);
+  if (ys.length > 2) run([ys[0], ys[ys.length - 1]], right + fs * 5.2, false);
+  return s;
 }
 
 function floorPlanHtml(L, lv, all = [L]) {
-  const fl = L.floors[lv], p = L.plate;
-  if (!fl) return "";
-  // with more than one building, the plate nearest the street is on it; another faces it across the courtyard
-  const many = all.length > 1, name = many ? String((L.building || {}).name || "") : "";
-  const frontY = Math.min(...all.map(o => Number((o.plate || {}).y) || 0));
-  const streetWords = !many || (Number(p.y) || 0) - frontY < 0.5 ? "street side" : "toward the street";
-  const W = 760, M = 34, scale = (W - 2 * M) / (p.width_m || 1), H = p.depth_m * scale + 2 * M;
+  // every building that has this floor, at its place on the lot; one standing lower is drawn as its roof, dashed
+  const many = all.length > 1, B = many ? all : [L];
+  const here = B.filter(o => o.floors && o.floors[lv]);
+  if (!here.length) return "";
+  const P = o => o.plate || {};
+  const X0 = Math.min(...B.map(o => P(o).x)), X1 = Math.max(...B.map(o => P(o).x + P(o).width_m));
+  const Y0 = Math.min(...B.map(o => P(o).y)), Y1 = Math.max(...B.map(o => P(o).y + P(o).depth_m));
+  const Wm = Math.max(X1 - X0, 1), Dm = Math.max(Y1 - Y0, 1);
+  // fitted to 760 px across, but no taller than 600: a courtyard pair, 13 m wide and 36 m deep, drew 1,770 px tall
+  const M = 34, scale = Math.min((760 - 2 * M) / Wm, (600 - 2 * M - 18) / Dm), W = Wm * scale + 2 * M, H = Dm * scale + 2 * M + 18;
   const f = v => v.toFixed(1);
-  const zones = fl.zones.map(z => {
-    const x = M + (z.x - p.x) * scale, y = M + (p.depth_m - (z.y - p.y) - z.d) * scale, w = Math.max(1, z.w * scale), d = Math.max(1, z.d * scale);
+  const X = x => M + (x - X0) * scale, Y = y => M + (Y1 - y) * scale;
+  const zonesOf = fl => fl.zones.map(z => {
+    const x = X(z.x), y = Y(z.y + z.d), w = Math.max(1, z.w * scale), d = Math.max(1, z.d * scale);
     const name = z.name ? String(z.name) : z.block === "other" ? String(z.label || "other").toLowerCase() : (PLAN_SHORT[z.block] ?? z.block);
     const two = w > 44 && d > 34 && z.block !== "corridor" && z.block !== "spare";
     return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(d)}" fill="${PLAN_TONE[z.block] || "#eee"}" stroke="#5f6672" stroke-width="0.8"${z.block === "spare" || z.block === "void" ? ` stroke-dasharray="4 3"` : ""}/>
@@ -468,25 +504,50 @@ function floorPlanHtml(L, lv, all = [L]) {
       ${name && w > 24 && d > 12 ? `<text x="${f(x + w / 2)}" y="${f(y + d / 2 + (two ? -2 : 4))}" font-size="11" text-anchor="middle" fill="#1f2933">${h(name)}</text>` : ""}
       ${two ? `<text x="${f(x + w / 2)}" y="${f(y + d / 2 + 12)}" font-size="9.5" text-anchor="middle" fill="#5f6672">${h(fmtNum(Math.round(z.area_m2 ?? z.w * z.d)))} m²</text>` : ""}`;
   }).join("");
-  const counts = PLAN_UNITS.map(([k, word]) => [fl.zones.filter(z => z.unit === k || (z.unit == null && z.block === k)).length, word]).filter(([c]) => c).map(([c, word]) => `${c} ${word}`).join(", ");
-  const eg = L.egress && (L.egress.floors || []).find(e => e.level === lv);
-  // north up, as FIG 01 and the editor: the plate is drawn in its own frame and turned by the site's bearing, less
-  // the angle the mass itself is turned by, where the context gives a bearing; the labels stay readable
+  const box = o => { const p = P(o); return { x: X(p.x), y: Y(p.y + p.depth_m), w: p.width_m * scale, d: p.depth_m * scale }; };
+  let body = "";
+  for (const o of B) {
+    const b = box(o), fl = o.floors && o.floors[lv];
+    if (fl) {
+      body += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.d)}" fill="#ffffff" stroke="#1f2933" stroke-width="1.2"/>${zonesOf(fl)}<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.d)}" fill="none" stroke="#1f2933" stroke-width="1.2"/>`;
+    } else {
+      body += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.d)}" fill="none" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="4 3"/>
+        <text x="${f(b.x + b.w / 2)}" y="${f(b.y + b.d / 2 + 4)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(buildingShort((o.building || {}).name) || "building")}: roof, ${h(o.floors.length)} storey${o.floors.length === 1 ? "" : "s"}</text>`;
+    }
+    if (many) body += `<text x="${f(b.x + 4)}" y="${f(b.y - 5)}" font-size="10.5" font-weight="600" fill="#1f2933">${h((o.building || {}).name || "")}</text>`;
+  }
+  // the open ground between two buildings one behind the other: the courtyard, named in it
+  const rows = [...B].sort((a, b) => P(a).y - P(b).y);
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const a = P(rows[i]), b = P(rows[i + 1]), gap = b.y - (a.y + a.depth_m);
+    if (gap > 0.5 && Math.abs(a.x - b.x) < Math.max(a.width_m, b.width_m)) {
+      const x0 = Math.max(a.x, b.x), x1 = Math.min(a.x + a.width_m, b.x + b.width_m);
+      body += `<text x="${f(X((x0 + x1) / 2))}" y="${f(Y(a.y + a.depth_m + gap / 2) + 4)}" font-size="11" text-anchor="middle" fill="#5f6672" letter-spacing="0.5">COURTYARD</text>`;
+    }
+  }
+  const front = rows[0], fp = P(front);
+  body += `<text x="${f(X(fp.x + fp.width_m / 2))}" y="${f(H - 12)}" font-size="11" text-anchor="middle" fill="#5f6672">street side</text>`;
+  const counts = PLAN_UNITS.map(([k, word]) => [here.reduce((n, o) => n + o.floors[lv].zones.filter(z => z.unit === k || (z.unit == null && z.block === k)).length, 0), word]).filter(([c]) => c).map(([c, word]) => `${c} ${word}`).join(", ");
+  const spare = here.reduce((n, o) => n + (o.floors[lv].spare_m2 || 0), 0);
+  const egs = here.map(o => [o, o.egress && (o.egress.floors || []).find(e => e.level === lv)]).filter(([, e]) => e);
+  // project north: the plates square to the page, turned by the quarter turn nearest true north; the arrow is true north
   const ms = (editor.open && editor.massing) || (state.run && state.run.massing);
   const site = ms && ms.lot ? siteContext(state.site, ms) : null, bearing = site && site.osm ? site.osm.bearing : null;
-  // project north: the plate square to the page, turned by the quarter turn nearest true north; the arrow is true north
-  const plateBearing = bearing == null ? null : bearing - (p.angle_deg || 0);
+  const plateBearing = bearing == null ? null : bearing - (fp.angle_deg || 0);
   const turn = plateBearing == null ? 0 : projectTurn(plateBearing), frame = turnFrame(W, H, turn);
-  return `<div class="plans-floor-head"><b>${many ? `${h(name)} · ` : ""}${h(fl.name)}</b><span class="cont">${counts ? ` · ${h(counts)}` : " · no units"}${Math.round(fl.spare_m2 || 0) >= 1 ? ` · ${h(fmtNum(Math.round(fl.spare_m2)))} m² spare` : ""}</span></div>
-    ${eg ? `<div class="help">${pill(eg.status)} Exits: ${h(egressLine(eg))}${eg.notes && eg.notes.length ? ` <span class="cont">· ${h(eg.notes[0])}</span>` : ""}</div>` : ""}
-    <svg viewBox="0 0 ${f(frame.W)} ${f(frame.H)}" width="${f(frame.W)}" height="${f(frame.H)}" role="img" aria-label="Plan of ${many ? `${h(name)}, ` : ""}${h(fl.name)}, project north up" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif">
-      ${frame.open}${upright(`
-      <rect x="${M}" y="${M}" width="${f(p.width_m * scale)}" height="${f(p.depth_m * scale)}" fill="#ffffff" stroke="#1f2933" stroke-width="1.2"/>
-      ${zones}
-      <rect x="${M}" y="${M}" width="${f(p.width_m * scale)}" height="${f(p.depth_m * scale)}" fill="none" stroke="#1f2933" stroke-width="1.2"/>
-      <text x="${f(M + p.width_m * scale / 2)}" y="${f(H - 10)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(p.width_m)} m · ${streetWords}</text>
-      <text x="${M - 12}" y="${f(M + p.depth_m * scale / 2)}" transform="rotate(-90 ${M - 12} ${f(M + p.depth_m * scale / 2)})" font-size="11" text-anchor="middle" fill="#5f6672">${h(p.depth_m)} m</text>`, turn)}</g>
-      ${plateBearing != null ? northArrow(frame.W - 26, 28, plateBearing - turn, 11) : ""}
+  // the dimensions on the page's right and bottom, wherever the turn puts the street
+  const rects = B.map(o => { const b = box(o), a = turnedPt(b.x, b.y, W, H, turn, frame), c = turnedPt(b.x + b.w, b.y + b.d, W, H, turn, frame);
+    return { x0: Math.min(a[0], c[0]), y0: Math.min(a[1], c[1]), x1: Math.max(a[0], c[0]), y1: Math.max(a[1], c[1]) }; });
+  const R = Math.max(...rects.map(r => r.x1)), Bt = Math.max(...rects.map(r => r.y1));
+  const dimsW = rects.length > 1 ? 118 : 64, dimsH = 54;
+  const VW = Math.max(frame.W, R + dimsW), VH = Math.max(frame.H, Bt + dimsH);
+  const head = many ? `${h(here.length === B.length ? "Every building" : here.map(o => buildingShort((o.building || {}).name)).join(" and "))} · ${h(here[0].floors[lv].name)}` : h(here[0].floors[lv].name);
+  return `<div class="plans-floor-head"><b>${head}</b><span class="cont">${counts ? ` · ${h(counts)}` : " · no units"}${Math.round(spare) >= 1 ? ` · ${h(fmtNum(Math.round(spare)))} m² spare` : ""}</span></div>
+    ${egs.map(([o, eg]) => `<div class="help">${pill(eg.status)} ${many ? `${h(buildingShort((o.building || {}).name))}: ` : ""}Exits: ${h(egressLine(eg))}${eg.notes && eg.notes.length ? ` <span class="cont">· ${h(eg.notes[0])}</span>` : ""}</div>`).join("")}
+    <svg viewBox="0 0 ${f(VW)} ${f(VH)}" width="${f(VW)}" height="${f(VH)}" style="max-width:${f(VW)}px" role="img" aria-label="Plan of ${many ? "every building, " : ""}${h(here[0].floors[lv].name)}, project north up" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif">
+      ${frame.open}${upright(body, turn)}</g>
+      ${dimChains(rects, scale, R + 14, Bt + 22)}
+      ${plateBearing != null ? northArrow(VW - 22, VH - 24, plateBearing - turn, 11) : ""}
     </svg>`;
 }
 
@@ -497,13 +558,14 @@ export function refreshPlanFloor(run = state.run) {
   const L = planLayout(run);
   if (planBuilding != null && !everyBuilding(L).some(o => buildingKey(o) === planBuilding)) planBuilding = null;
   const B = pickedLayout(L);
-  if (planFloor != null && !B.floors[planFloor]) planFloor = null;
+  if (planFloor != null && !everyBuilding(L).some(o => o.floors[planFloor])) planFloor = null;
   const bar = $(".plans-floors", fig), over = $(".plans-overview", fig), one = $(".plans-floor", fig);
   if (!bar || !over || !one) return;
   bar.innerHTML = planFloorButtons(L);
   $$("[data-plan-floor]", bar).forEach(b => b.addEventListener("click", () => {
     planFloor = b.dataset.planFloor === "" ? null : Number(b.dataset.planFloor);
-    if (planFloor != null) planBuilding = b.dataset.planBuilding || null;
+    // one plan a level shows every building: the block editor opens on the first that has the floor
+    if (planFloor != null) planBuilding = everyBuilding(L).length > 1 ? (buildingKey(everyBuilding(L).find(o => o.floors[planFloor]) || {}) || null) : null;
     refreshPlanFloor(run);
   }));
   over.hidden = planFloor != null; one.hidden = planFloor == null;

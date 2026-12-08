@@ -1,70 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="702" height="742" viewBox="0 0 702 742" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Code site plan">
+<svg xmlns="http://www.w3.org/2000/svg" width="702" height="769" viewBox="0 0 702 769" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Code site plan">
 <rect width="100%" height="100%" fill="#ffffff"/>
-<defs><marker id="tick" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M3 0V6" stroke="#c81e1e" stroke-width="1.2"/></marker></defs>
+<defs><marker id="tick" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1.5 6.5L6.5 1.5" stroke="#1f2933" stroke-width="0.8"/></marker></defs>
 <text x="48" y="44" font-size="14" font-weight="600">Code site plan · metres, project north up</text>
-<polygon points="623.7,102.0 78.0,102.0 78.0,370.5 623.7,370.5" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.5"/>
-<polygon points="602.0,128.7 99.7,128.7 99.7,327.2 602.0,327.2" fill="none" stroke="#c81e1e" stroke-width="1.2" stroke-dasharray="6 4"/>
-<polygon points="602.0,128.7 99.7,128.7 99.7,273.9 602.0,273.9" fill="#8fb8e3" fill-opacity="0.55" stroke="#245f9c" stroke-width="1.2"/>
-<text x="105.7" y="142.7" font-size="10" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">69.6 × 20.11 m, 5 storeys</text>
-<path d="M350.9 102.0L350.9 128.7" stroke="#c81e1e" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
-<text x="354.9" y="118.9" font-size="9.5" fill="#c81e1e" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">front 3.7 m</text>
-<path d="M350.9 327.2L350.9 370.5" stroke="#c81e1e" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
-<text x="354.9" y="352.4" font-size="9.5" fill="#c81e1e" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">rear 6.0 m</text>
-<path d="M623.7 228.0L602.0 228.0" stroke="#c81e1e" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
-<text x="598.0" y="224.0" font-size="9.5" text-anchor="end" fill="#c81e1e" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">side 3.0 m</text>
-<path d="M99.7 228.0L78.0 228.0" stroke="#c81e1e" stroke-width="0.8" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
-<text x="103.7" y="224.0" font-size="9.5" text-anchor="start" fill="#c81e1e" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">side 3.0 m</text>
-<line x1="78.0" y1="90.0" x2="623.7" y2="90.0" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="1 3"/>
-<text x="350.9" y="84.0" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E 19TH AVE · STREET SIDE</text>
-<rect x="48.0" y="400.5" width="36.1" height="5" fill="#1f2933"/>
-<rect x="84.1" y="400.5" width="36.1" height="5" fill="#ffffff" stroke="#1f2933" stroke-width="0.8"/>
-<text x="48.0" y="416.5" font-size="9.5" text-anchor="middle" fill="#5f6672">0</text>
-<text x="84.1" y="416.5" font-size="9.5" text-anchor="middle" fill="#5f6672">5</text>
-<text x="120.2" y="416.5" font-size="9.5" text-anchor="middle" fill="#5f6672">10 m</text>
-<g transform="rotate(-1.6 171.6 402.5)"><circle cx="171.6" cy="402.5" r="11.0" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/><polygon points="171.6,392.4 176.2,408.6 171.6,404.7 167.0,408.6" fill="#1f2933"/></g>
-<text x="171.0" y="386.5" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2933">N</text>
-<text x="48" y="436.5" font-size="11" fill="#5f6672">Lot 75.6 × 37.2 m; dashed red: the setback envelope 69.6 × 27.5 m; blue: the footprint; the</text>
-<text x="48" y="452.5" font-size="11" fill="#5f6672">retained trees have no surveyed position, so no barriers are drawn.</text>
-<text x="48" y="488.5" font-size="12" font-weight="600">What the plan checker reads</text>
-<line x1="48" y1="515.5" x2="653.7" y2="515.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="510.5" font-size="11" fill="#5f6672">Site area</text>
-<text x="178.2" y="510.5" font-size="11">2,810.7 m²</text>
-<line x1="48" y1="533.5" x2="653.7" y2="533.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="528.5" font-size="11" fill="#5f6672">Floor space ratio</text>
-<text x="178.2" y="528.5" font-size="11">2.49 (7,000 m²)</text>
-<text x="328.2" y="528.5" font-size="11" fill="#5f6672">1.2 outright</text>
-<text x="597.0" y="528.5" font-size="10.5" font-weight="600" fill="#c81e1e">fail</text>
-<line x1="48" y1="551.5" x2="653.7" y2="551.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="546.5" font-size="11" fill="#5f6672">Height</text>
-<text x="178.2" y="546.5" font-size="11">18.3 m, 5 storeys</text>
-<text x="328.2" y="546.5" font-size="11" fill="#5f6672">10.7 m outright</text>
-<text x="597.0" y="546.5" font-size="10.5" font-weight="600" fill="#c81e1e">fail</text>
-<line x1="48" y1="569.5" x2="653.7" y2="569.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="564.5" font-size="11" fill="#5f6672">Site coverage</text>
-<text x="178.2" y="564.5" font-size="11">50% (1,400 m²)</text>
-<text x="328.2" y="564.5" font-size="11" fill="#5f6672">no schedule in the stack</text>
-<text x="597.0" y="564.5" font-size="10.5" font-weight="600" fill="#5f6672">info</text>
-<line x1="48" y1="587.5" x2="653.7" y2="587.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="582.5" font-size="11" fill="#5f6672">Front yard</text>
-<text x="178.2" y="582.5" font-size="11">3.7 m</text>
-<text x="328.2" y="582.5" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
-<text x="597.0" y="582.5" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
-<line x1="48" y1="605.5" x2="653.7" y2="605.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="600.5" font-size="11" fill="#5f6672">Rear yard</text>
-<text x="178.2" y="600.5" font-size="11">6.0 m</text>
-<text x="328.2" y="600.5" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
-<text x="597.0" y="600.5" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
-<line x1="48" y1="623.5" x2="653.7" y2="623.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="618.5" font-size="11" fill="#5f6672">Side yard</text>
-<text x="178.2" y="618.5" font-size="11">3.0 m</text>
-<text x="328.2" y="618.5" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
-<text x="597.0" y="618.5" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
-<line x1="48" y1="641.5" x2="653.7" y2="641.5" stroke="#e1e5ea" stroke-width="0.8"/>
-<text x="48.0" y="636.5" font-size="11" fill="#5f6672">Trees</text>
-<text x="178.2" y="636.5" font-size="11">20 after development</text>
-<text x="328.2" y="636.5" font-size="11" fill="#5f6672">Schedule C requires 20</text>
-<text x="597.0" y="636.5" font-size="10.5" font-weight="600" fill="#2f7d4a">pass</text>
-<text x="48" y="668.5" font-size="11" font-weight="600">Allowed outright: no; by rezoning: yes</text>
-<text x="48" y="684.5" font-size="11">Path: CD-1 under the Interim Rezoning Policy for Social Housing</text>
-<text x="48.0" y="710.5" font-size="12" fill="#1f2933">Rules as of 23 Oct 2026 · drawn from the option and the massing, not a design</text>
+<polygon points="599.7,102.0 78.0,102.0 78.0,358.7 599.7,358.7" fill="#f4f4f2" stroke="none"/>
+<polygon points="579.0,127.5 98.7,127.5 98.7,266.3 579.0,266.3" fill="#8fb8e3" fill-opacity="0.55" stroke="#245f9c" stroke-width="1.2"/>
+<polygon points="579.0,127.5 98.7,127.5 98.7,317.3 579.0,317.3" fill="none" stroke="#c81e1e" stroke-width="1.3" stroke-dasharray="6 4"/>
+<polygon points="599.7,102.0 78.0,102.0 78.0,358.7 599.7,358.7" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="10 2.5 2 2.5 2 2.5"/>
+<text x="104.7" y="141.5" font-size="10" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">69.6 × 20.11 m, 5 storeys</text>
+<path d="M78.0 361.7V401.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M98.7 320.3V377.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M579.0 320.3V377.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M599.7 361.7V401.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M78.0 374.7H98.7" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M98.7 374.7H579.0" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M579.0 374.7H599.7" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M78.0 398.7H599.7" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M602.7 102.0H642.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M582.0 127.5H618.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M582.0 317.3H618.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M602.7 358.7H642.7" stroke="#5f6672" stroke-width="0.35"/>
+<path d="M615.7 102.0V127.5" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M615.7 127.5V317.3" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M615.7 317.3V358.7" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<path d="M639.7 102.0V358.7" stroke="#1f2933" stroke-width="0.45" fill="none" marker-start="url(#tick)" marker-end="url(#tick)"/>
+<line x1="78.0" y1="90.0" x2="599.7" y2="90.0" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="1 3"/>
+<text x="338.9" y="84.0" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672" stroke="#ffffff" stroke-width="3" paint-order="stroke">E 19TH AVE · STREET SIDE</text>
+<text x="338.9" y="395.7" text-anchor="middle" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">lot 75.6 m</text>
+<text x="637.2" y="230.4" text-anchor="middle" transform="rotate(-90 637.2 230.4)" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">lot 37.2 m</text>
+<text x="338.9" y="371.7" text-anchor="middle" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">69.6 m</text>
+<text x="613.2" y="222.4" text-anchor="middle" transform="rotate(-90 613.2 222.4)" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">27.5 m</text>
+<text x="74.0" y="378.1" text-anchor="end" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">side 3.0 m</text>
+<text x="625.7" y="102.0" text-anchor="end" transform="rotate(-90 625.7 102.0)" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">front 3.7 m</text>
+<text x="603.7" y="378.1" text-anchor="start" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">side 3.0 m</text>
+<text x="625.7" y="358.7" text-anchor="start" transform="rotate(-90 625.7 358.7)" font-size="9.5" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">rear 6.0 m</text>
+<rect x="48.0" y="426.7" width="69.0" height="5" fill="#1f2933"/>
+<rect x="117.0" y="426.7" width="69.0" height="5" fill="#ffffff" stroke="#1f2933" stroke-width="0.8"/>
+<text x="48.0" y="442.7" font-size="9.5" text-anchor="middle" fill="#5f6672">0</text>
+<text x="117.0" y="442.7" font-size="9.5" text-anchor="middle" fill="#5f6672">10</text>
+<text x="186.0" y="442.7" font-size="9.5" text-anchor="middle" fill="#5f6672">20 m</text>
+<g transform="rotate(-1.6 639.7 428.7)"><circle cx="639.7" cy="428.7" r="11.0" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/><polygon points="639.7,418.6 644.3,434.8 639.7,430.9 635.1,434.8" fill="#1f2933"/></g>
+<text x="639.1" y="412.7" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2933">N</text>
+<line x1="223.4" y1="429.7" x2="247.4" y2="429.7" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="10 2.5 2 2.5 2 2.5"/>
+<text x="253.4" y="433.2" font-size="10" fill="#1f2933">property line</text>
+<line x1="349.4" y1="429.7" x2="373.4" y2="429.7" stroke="#c81e1e" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text x="379.4" y="433.2" font-size="10" fill="#1f2933">setback line</text>
+<text x="48" y="462.7" font-size="11" fill="#5f6672">Lot 75.6 × 37.2 m; inside the setback line 69.6 × 27.5 m; blue: the footprint; the retained</text>
+<text x="48" y="478.7" font-size="11" fill="#5f6672">trees have no surveyed position, so no barriers are drawn.</text>
+<text x="48" y="514.7" font-size="12" font-weight="600">What the plan checker reads</text>
+<line x1="48" y1="541.7" x2="653.7" y2="541.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="536.7" font-size="11" fill="#5f6672">Site area</text>
+<text x="178.2" y="536.7" font-size="11">2,810.7 m²</text>
+<line x1="48" y1="559.7" x2="653.7" y2="559.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="554.7" font-size="11" fill="#5f6672">Floor space ratio</text>
+<text x="178.2" y="554.7" font-size="11">2.49 (7,000 m²)</text>
+<text x="328.2" y="554.7" font-size="11" fill="#5f6672">1.2 outright</text>
+<text x="597.0" y="554.7" font-size="10.5" font-weight="600" fill="#c81e1e">fail</text>
+<line x1="48" y1="577.7" x2="653.7" y2="577.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="572.7" font-size="11" fill="#5f6672">Height</text>
+<text x="178.2" y="572.7" font-size="11">18.3 m, 5 storeys</text>
+<text x="328.2" y="572.7" font-size="11" fill="#5f6672">10.7 m outright</text>
+<text x="597.0" y="572.7" font-size="10.5" font-weight="600" fill="#c81e1e">fail</text>
+<line x1="48" y1="595.7" x2="653.7" y2="595.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="590.7" font-size="11" fill="#5f6672">Site coverage</text>
+<text x="178.2" y="590.7" font-size="11">50% (1,400 m²)</text>
+<text x="328.2" y="590.7" font-size="11" fill="#5f6672">no schedule in the stack</text>
+<text x="597.0" y="590.7" font-size="10.5" font-weight="600" fill="#5f6672">info</text>
+<line x1="48" y1="613.7" x2="653.7" y2="613.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="608.7" font-size="11" fill="#5f6672">Front yard</text>
+<text x="178.2" y="608.7" font-size="11">3.7 m</text>
+<text x="328.2" y="608.7" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
+<text x="597.0" y="608.7" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
+<line x1="48" y1="631.7" x2="653.7" y2="631.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="626.7" font-size="11" fill="#5f6672">Rear yard</text>
+<text x="178.2" y="626.7" font-size="11">6.0 m</text>
+<text x="328.2" y="626.7" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
+<text x="597.0" y="626.7" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
+<line x1="48" y1="649.7" x2="653.7" y2="649.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="644.7" font-size="11" fill="#5f6672">Side yard</text>
+<text x="178.2" y="644.7" font-size="11">3.0 m</text>
+<text x="328.2" y="644.7" font-size="11" fill="#5f6672">not checked: no yard rule in the rules</text>
+<text x="597.0" y="644.7" font-size="10.5" font-weight="600" fill="#a3640c">uncertain</text>
+<line x1="48" y1="667.7" x2="653.7" y2="667.7" stroke="#e1e5ea" stroke-width="0.8"/>
+<text x="48.0" y="662.7" font-size="11" fill="#5f6672">Trees</text>
+<text x="178.2" y="662.7" font-size="11">20 after development</text>
+<text x="328.2" y="662.7" font-size="11" fill="#5f6672">Schedule C requires 20</text>
+<text x="597.0" y="662.7" font-size="10.5" font-weight="600" fill="#2f7d4a">pass</text>
+<text x="48" y="694.7" font-size="11" font-weight="600">Allowed outright: no; by rezoning: yes</text>
+<text x="48" y="710.7" font-size="11">Path: CD-1 under the Interim Rezoning Policy for Social Housing</text>
+<text x="48.0" y="736.7" font-size="12" fill="#1f2933">Rules as of 23 Oct 2026 · drawn from the option and the massing, not a design</text>
 </svg>

@@ -526,6 +526,13 @@ R11_CATALOGUE = "cmhc"      # d.r11.scheme for a CMHC catalogue design (d.r11.ca
 R11_HOMES = (("b0", "studio"), ("b1", "one_bed"), ("b2", "two_bed"), ("b3", "three_bed_plus"))
 
 
+def r11_back_as_side(site: dict, W: float, D: float) -> bool:
+    """Whether the R1-1 multiplex reads the lot's back as a side yard: a corner lot (two streets named) fronted on its
+    long side, so that its back faces the neighbours' side yards (8 Dec 2026, Kai). Pure."""
+    from .checks import corner_streets
+    return bool(corner_streets(site)) and W > D + 0.5
+
+
 def r11_cells(b: dict) -> list[list[dict]]:
     """One building of an R1-1 form as the plan the form itself gives, floor by floor: each home (or the shop or day
     care at grade, or the stair core) as a cell {block, a0, a1, b0, b1} in shares of the building's width (a) and depth
@@ -550,8 +557,15 @@ def r11_cells(b: dict) -> list[list[dict]]:
             # across the width, one behind another (a CMHC catalogue floor split "deep"), or a grid of `cols`
             cols = 1 if fl.get("split") == "deep" else n if fl.get("split") != "grid" else max(1, min(n, int(fl.get("cols") or 1)))
             rows = -(-n // cols)
+            sh = fl.get("shares")
             if core and cols == 2 and float(core["a0"]) > 0.01:
                 edges = [(0.0, float(core["a0"])), (float(core["a1"]), 1.0)]
+            elif not core and cols == n and isinstance(sh, list) and len(sh) == n and sum(sh) > 0:
+                # homes sized by their types (r11._size_homes): each as wide as its share of the floor
+                tot, at, edges = float(sum(sh)), 0.0, []
+                for s in sh:
+                    edges.append((at, at + float(s) / tot))
+                    at += float(s) / tot
             else:
                 lo = float(core["a1"]) if core else 0.0
                 edges = [(lo + (1 - lo) * c / cols, lo + (1 - lo) * (c + 1) / cols) for c in range(cols)]
@@ -586,7 +600,7 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     if (sheet_ or {}).get("district") != R11_DISTRICT:
         return None
     from . import cmhc_catalogue, r11
-    from .checks import lane_behind_of, lot_as_fronted
+    from .checks import front_street, lane_behind_of, lot_as_fronted
     d = d if isinstance(d, dict) else {}
     ask = d.get("r11") if isinstance(d.get("r11"), dict) else {}
     base = design(site, lot, sheet_, run, {"tenure": d.get("tenure")})
@@ -598,6 +612,11 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     cat_asked = ask.get("scheme") == R11_CATALOGUE
     opts = {k: ask[k] for k in R11_ASKS if ask.get(k) not in (None, "") and not (cat_asked and k == "scheme")}
     opts["tenure"] = r11_tenure(tenure)
+    # a corner lot fronted on its long side (8 Dec 2026, Kai: Campbell Ave as the front of an assembly at a corner):
+    # "the back of the lot facing the other houses can be considered a side yard setback"
+    back = r11_back_as_side(site, W, D)
+    if back:
+        opts["back_as_side"] = True
     R = r11.read(W, D, area, opts)
     if (R.get("ev") or {}).get("status") == "ok":
         cat = cmhc_catalogue.read(R["ev"], ask.get("catalogue") if isinstance(ask.get("catalogue"), str) else None, opts["tenure"], pick=cat_asked)
@@ -608,10 +627,25 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
             R["option"] = cat["option"]
             R["stats"] = r11.stats(R["ev"], R["form"], cat["option"]) if cat["option"] else None
     notes = []
+    if back:
+        ev0 = R.get("ev") or {}
+        notes.append(f"Fronted on {front_street(site) or 'its long side'}, the lot's long side: the back faces the neighbours' side yards, so it is read as a side yard of "
+                     f"{r11.RULES['side_yard_m']['value']:g} m (s.{r11.RULES['side_yard_m']['clause']}) in place of the {r11.RULES['rear_yard_m']['value']:g} m rear yard; "
+                     f"{r11.BACK_AS_SIDE_NOTE}." + (" " + ev0["depth_note"] if ev0.get("depth_note") else ""))
     if lane_behind_of(site) is not True:
         notes.append("A multiplex needs vehicle access from the rear, a lane (s.2.2.7(b)); " + ("the site records none behind the lot." if lane_behind_of(site) is False else "whether a lane runs behind this lot is not recorded."))
-    out = {**base, "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None, "fsr": None, "governs": None, "over": [],
-           "height_words": None, "option": None, "massing": None, "r11": R, "r11_notes": notes}
+    # the plain reading's own `reason` is not this one's: on a corner lot fronted on its long side the plain yards (a
+    # 10.7 m rear yard) leave no plate where the multiplex's do, and "no_plate" rode along on a building that fits
+    out = {**{k: v for k, v in base.items() if k != "reason"}, "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None,
+           "fsr": None, "governs": None, "over": [], "height_words": None, "option": None, "massing": None, "r11": R, "r11_notes": notes}
+    if back:
+        # the yards shown are the multiplex's: the back at the side yard, its clause and minimum
+        sy, sc = float(r11.RULES["side_yard_m"]["value"]), f"s.{r11.RULES['side_yard_m']['clause']}"
+        out["setbacks_m"] = {**(out.get("setbacks_m") or {}), "rear": sy}
+        out["yards"] = [({**y, "word": "Back yard, read as a side yard", "value": sy, "minimum": sy, "short": False, "placeholder": False,
+                          "clause": sc, "note": "the back faces the neighbours' side yards"} if y.get("key") == "rear" else y)
+                        for y in out.get("yards") or []]
+        out["back_as_side"] = True
     ev, form, O = R.get("ev") or {}, R.get("form") or {}, R.get("option") or {}
     blocks = O.get("blocks") or []
     if ev.get("status") != "ok" or form.get("status") != "ok" or not blocks:
@@ -622,7 +656,7 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     # a catalogue design stands in the by-law form it is shaped like (its courtyard pair takes the courtyard's rear yard)
     form_kind = form.get("dims_like") if catalogue else form.get("scheme")
     court = form_kind == "courtyard"
-    rear_y = float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"]) if court else float(r11.RULES["rear_yard_m"]["value"])
+    rear_y = float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"]) if court else float((ev.get("setbacks") or {}).get("rear") or r11.RULES["rear_yard_m"]["value"])
     first = blocks[0]
 
     def floors_of(b: dict) -> int:
@@ -650,7 +684,7 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         if court:
             kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))
         if mix.get("custom"):
-            kept["mix"] = {k: int(mix.get(k) or 0) for k in ("b3", "b2", "b0")}
+            kept["mix"] = {k: int(mix.get(k) or 0) for k in (("b3", "b2", "b1", "b0") if mix.get("by_area") else ("b3", "b2", "b0"))}
     ms: dict = {"form": form_kind, "buildings": buildings}
     if catalogue:
         # the floor area of all the buildings is the catalogue's, not their boxes' (drawn to the roof peak, every floor full)
@@ -690,9 +724,32 @@ def read(site: dict, on: date, rules: list[Rule], lot: dict | None, run: dict) -
     share one), for the page to draw before any run."""
     s = sheet(site, on, rules, lot)
     h_row = next((r for r in s["rows"] if r["figure"] == "Building height"), None)
+    # an R1-1 corner lot fronted on its long side (8 Dec 2026): the plain yards, a 10.7 m rear yard, leave no plate, but
+    # the multiplex reads the back as a side yard. Each tenure's fill is then the multiplex's, and the rear yard's row
+    # says how it is read here
+    multiplex: dict[str, dict] = {}
+    if s.get("district") == R11_DISTRICT and s.get("fill"):
+        W, D = lot_as_fronted(site)
+        if W and D and r11_back_as_side(site, W, D):
+            for t in list(s["fill"]):
+                if s["fill"][t].get("words") == "this tenure is not permitted in the district":
+                    continue
+                r = r11_design(site, lot, s, run, {"tenure": t}) or {}
+                if r.get("storeys") and r.get("option"):
+                    multiplex[t] = r
+                    s["fill"][t] = {**s["fill"][t], "storeys": r["storeys"], "height_m": r["height_m"], "gfa_m2": r["gfa_m2"],
+                                    "floor_to_floor_m": r.get("floor_to_floor_m"), "words": r.get("words"), "governs": "r11"}
+            for row in s["rows"]:
+                if row.get("figure") == "Rear yard":
+                    row["note"] = ("On this corner lot, fronted on its long side, the back faces the neighbours' side yards: the multiplex reads it as a side yard "
+                                   "of 1.2 m (s.3.1.2.7), as the schedule's 4.1.2(c)(iii) names the case. Confirm it with the City.")
     drawn: dict[str, dict] = {}
     s["options"], s["massing"] = {}, {}
     for t, _ in TENURES:
+        if t in multiplex:
+            # the multiplex's own option and massing: the plain fill's yards would leave it no plate
+            s["options"][t], s["massing"][t] = multiplex[t]["option"], multiplex[t]["massing"]
+            continue
         opt = fill_option(site, lot or {}, s, t)
         s["options"][t] = opt
         if not opt:

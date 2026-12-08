@@ -13,7 +13,7 @@ import { briefEditor, wireBriefEditor } from "./brief.js";
 import {
   $, $$, cap, fmtNum, getPath, h, keyWords, marked, pill, scrollBehavior, setPath, setStatus, toast, todayISO
 } from "./core/util.js";
-import { guide, state } from "./core/state.js";
+import { archClient, guide, state } from "./core/state.js";
 import { loadScript } from "./core/engine.js";
 import {
   ANSWERS, appliesHere, cd1Of, cornerStreets, districtOf, fieldOf, FINANCE_FIELDS, GUIDE_FIELDS, hasPart, isShare, OPERATING_FIELDS, OPTION_FIELDS,
@@ -798,9 +798,15 @@ export function askTable(stop, skip = []) {
     return `<span class="ask-why">${h(a.why || "")}${where}</span>`;
   };
   const rows = keys.map(k => `<tr><th scope="row"><span id="ask-${h(k)}">${h(ANSWERS[k].label)}</span>${whyOf(ANSWERS[k])}</th><td>${askControl(k, `ask-${k}`)}${k === "building_type" ? typeOffer() : siteOffer(k)}</td><td class="ask-who">${staffCell(k)}</td></tr>${guide.staffOpen === k ? staffForm(k) : ""}`).join("");
-  const lead = stop === 1 ? `<p class="ask-lead">Not sure is a fine answer: the memo carries it as an open item, with the person on the right named to settle it.</p>` : "";
-  return `${lead}<table class="ask-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">Who answers</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const own = answersOwn();
+  const lead = stop === 1 ? `<p class="ask-lead">Not sure is a fine answer: the memo carries it as an open item${own ? "" : ", with the person on the right named to settle it"}.</p>` : "";
+  return `${lead}<table class="ask-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">${own ? "City staff" : "Who answers"}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
+
+/* The architect answers the questions on their own sheet: "you, or the architect" under each read as nonsense there
+   (8 Dec 2026, Kai: "delete you or the architect"), so an architect's page drops who answers. A developer, a homeowner
+   or a group in the same layout keeps it: for them "you, or the architect" names two people. */
+const answersOwn = () => state.mode === "architect" && !archClient();
 
 /* What City staff said, recorded against a site answer (5 Dec 2026, the wish list's piece 6; Kai: "the answer sets the
    field and the next run reads it; the memo shows 'City staff said …, 4 Dec 2026' as its source. Staff are recorded by
@@ -812,15 +818,15 @@ const staffRole = r => (STAFF_ROLES.find(([k]) => k === r) || STAFF_ROLES[STAFF_
 const isSet = v => v !== null && v !== undefined && v !== "";
 
 function staffCell(k) {
-  const a = ANSWERS[k];
-  if (!a.staff || a.on !== "site") return h(a.who || "");
+  const a = ANSWERS[k], who = answersOwn() ? "" : h(a.who || "");
+  if (!a.staff || a.on !== "site") return who;
   const rec = staffRecord(k);
   if (rec) {
     return `<span class="staff-rec"><span class="staff-rec-h">City staff said so</span> ${h(dateWords(rec.on || ""))} · ${h(staffRole(rec.role))}${rec.words ? `<q>${h(rec.words)}</q>` : ""}
       <button type="button" class="btn btn-quiet btn-small staff-drop" data-staff-drop="${h(k)}" aria-label="Remove what City staff said about: ${h(a.label)}">Remove</button></span>`;
   }
   const open = guide.staffOpen === k;
-  return `${h(a.who || "")}${isSet(answerValue(k)) ? `<br><button type="button" class="btn btn-small staff-open" data-staff-open="${h(k)}" aria-expanded="${open}" aria-controls="staff-form-${h(k.replace(/\W/g, "-"))}">City staff said this…</button>` : ""}`;
+  return `${who}${isSet(answerValue(k)) ? `${who ? "<br>" : ""}<button type="button" class="btn btn-small staff-open" data-staff-open="${h(k)}" aria-expanded="${open}" aria-controls="staff-form-${h(k.replace(/\W/g, "-"))}">City staff said this…</button>` : ""}`;
 }
 
 function staffForm(k) {

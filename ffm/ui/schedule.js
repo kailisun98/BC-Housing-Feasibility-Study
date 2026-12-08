@@ -121,9 +121,10 @@ export function refreshNeeds(formEl, schema, obj) {
 }
 
 /* Who answers a question, as the schedule's reader is addressed: the asks are written to the manager ("you, or the
-   architect"), so the architect's schedule names the manager instead (24 Nov 2026: it told the architect "you, or the
-   architect"). A developer in that layout is the one they are written to (8 Dec 2026, archMoney). */
-const whoFor = who => (state.mode === "architect" && !archClient() ? String(who).replace(/\byou\b/g, "the manager") : String(who));
+   architect"). The architect answers them on their own schedule, so it names no one (8 Dec 2026, Kai: "delete you or
+   the architect"; from 24 Nov it had read "the manager, or the architect"). A developer or a group in that layout is
+   the one they are written to (archClient), and keeps the line. */
+const whoFor = who => (state.mode === "architect" && !archClient() ? "" : String(who || ""));
 
 /* One row of a schedule, and the reason under it (folded). */
 function scheduleRow(f, obj, onChange, on) {
@@ -142,7 +143,7 @@ function scheduleRow(f, obj, onChange, on) {
   const row = document.createElement("div");
   row.className = `sch-row${wide ? " wide" : ""}${f.need === "run" ? " needed" : ""}`;
   row.dataset.key = f.key;
-  row.innerHTML = `<div class="sch-item">${asSpan ? `<span id="${id}-label">${h(f.label)}</span>` : `<label for="${id}">${h(f.label)}</label>`}${f.need === "run" ? `<i class="need need-run" aria-hidden="true" title="needed to run"></i><span class="sr-only">(needed to run)</span>` : ""}${f.ask && f.ask.who ? `<span class="sch-who">${h(whoFor(f.ask.who))}</span>` : ""}</div><div class="sch-val"></div><div class="sch-ref"></div>`;
+  row.innerHTML = `<div class="sch-item">${asSpan ? `<span id="${id}-label">${h(f.label)}</span>` : `<label for="${id}">${h(f.label)}</label>`}${f.need === "run" ? `<i class="need need-run" aria-hidden="true" title="needed to run"></i><span class="sr-only">(needed to run)</span>` : ""}${f.ask && whoFor(f.ask.who) ? `<span class="sch-who">${h(whoFor(f.ask.who))}</span>` : ""}</div><div class="sch-val"></div><div class="sch-ref"></div>`;
   $(".sch-val", row).appendChild(controlFor(f, obj, onChange, id));
   const refs = refsFor(f);
   const note = document.createElement("div");

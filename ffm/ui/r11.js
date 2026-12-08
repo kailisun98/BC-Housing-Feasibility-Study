@@ -134,17 +134,40 @@ export function r11Body(D, ask, busy, err) {
       ${select("r11-ground", "Ground floor", (C.ground_uses || []).map(g => [g.key, g.name]), O.ground_use)}
     </div>
     ${select("r11-access", "Upper homes reached by", acc.map(a => [a.key, a.name + (a.offered === false ? " (does not fit)" : ""), a.offered === false]), O.access, (acc.find(a => a.offered === false) || {}).why || "")}`;
-  const mix = O.mix || {}, lim = mix.limits || C.mix_limits || {};
-  const hand = !!mix.custom;
-  const mins = (mix.limits || {}).min_m2 || {};
-  const step = (k, word, max) => `<label class="arch-yard" for="r11-mix-${k}"><span>${word}</span>
-      <input type="number" id="r11-mix-${k}" data-r11-mix="${k}" min="0" max="${h(max ?? 0)}" step="1" inputmode="numeric" value="${h(mix[k] ?? 0)}" aria-describedby="r11-mix-n-${k}">
-      <span class="arch-note" id="r11-mix-n-${k}">of ${h(max ?? 0)} that fit</span></label>`;
-  const mixCtl = hand
-    ? `<div class="arch-mix">${step("b3", "Three-bed", lim.max3)}${step("b2", "Two-bed", lim.max2)}${step("b0", "Studio", lim.max0)}</div>
-       <p class="arch-note">The rest are one-bedrooms. <button type="button" class="linkish" id="r11-mix-auto">Back to the mix by floor area</button></p>`
-    : `<p class="arch-note">By floor area${mins[3] ? `: a three-bedroom from ${h(mins[3])} m², a two-bedroom from ${h(mins[2])}, a one-bedroom from ${h(mins[1])}` : ""}. <button type="button" class="linkish" id="r11-mix-hand" data-b3="${h(mix.b3 || 0)}" data-b2="${h(mix.b2 || 0)}" data-b0="${h(mix.b0 || 0)}">Set the mix by hand</button></p>`;
+  const mixCtl = mixChooser(O.mix || {});
   return `${form}${court}${picks}${drawnHtml(D, R, busy, err, lane, mixCtl)}`;
+}
+
+/* The homes by type (8 Dec 2026, Kai: "Allow architect to choose unit count ... look at total area available and show
+   whats buildable"): a count of each type, each with the most of it the floor area still holds with the other counts as
+   they are (the engine's `mix.limits.room`, r11.mix_room), and what the floor area holds as an example. A change sends
+   all four counts; the homes are their sum. "By floor area" goes back to the tool's own mix. */
+const MIX_STEPS = [["b3", "Three-bed", 3], ["b2", "Two-bed", 2], ["b1", "One-bed", 1], ["b0", "Studio", 0]];
+const MIX_PLURAL = { b3: ["three-bedroom", "three-bedrooms"], b2: ["two-bedroom", "two-bedrooms"], b1: ["one-bedroom", "one-bedrooms"], b0: ["studio", "studios"] };
+
+export function mixCountWords(m) {
+  const parts = MIX_STEPS.filter(([k]) => Number((m || {})[k]) > 0).map(([k]) => `${m[k]} ${MIX_PLURAL[k][Number(m[k]) === 1 ? 0 : 1]}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] || "";
+}
+
+function mixChooser(mix) {
+  const lim = mix.limits || {}, room = lim.room || {}, mins = room.min_m2 || lim.min_m2 || {};
+  const hand = !!mix.custom;
+  // before a count is set, the tool's own mix stands in the boxes as placeholders and each type's most is the most of
+  // it alone (with the tool's mix counted, a lot whose cap it fills offered "of 0 that fit" for every other type)
+  const alone = room.alone || room;
+  const step = (k, word, t) => {
+    const v = Number(mix[k]) || 0, max = hand ? Math.max(v, Number(room[`max${t}`]) || 0) : Number(alone[`max${t}`]) || 0;
+    return `<label class="arch-yard" for="r11-mix-${k}"><span>${word}</span>
+      <input type="number" id="r11-mix-${k}" data-r11-mix="${k}" min="0" max="${h(max)}" step="1" inputmode="numeric" ${hand ? `value="${h(v)}"` : `value="" placeholder="${h(v)}"`} aria-describedby="r11-mix-n-${k}">
+      <span class="arch-note" id="r11-mix-n-${k}">${hand ? `of ${h(max)} that fit` : `up to ${h(max)}`}</span></label>`;
+  };
+  const ex = mixCountWords(room.example || {});
+  const asked = mix.asked ? mixCountWords(mix.asked) : "";
+  return `<div class="arch-mix" role="group" aria-label="Homes by type">${MIX_STEPS.map(([k, w, t]) => step(k, w, t)).join("")}</div>
+    ${asked ? `<p class="arch-note warn-text">${h(asked)} do not fit this floor area; laid out as ${h(mixCountWords(mix))}.</p>` : ""}
+    <p class="arch-note">${room.home_m2 ? `${h(fmtNum(Math.round(room.home_m2)))} m² for homes${ex ? ` holds, for example, ${h(ex)}` : ""}` : "By floor area"}${mins[3] ? `: a three-bedroom from ${h(mins[3])} m², a two-bedroom from ${h(mins[2])}, a one-bedroom from ${h(mins[1])}, a studio from ${h(mins[0])}` : ""}${room.cap ? `; up to ${h(room.cap)} homes` : ""}.
+      ${hand ? `<button type="button" class="linkish" id="r11-mix-auto">Back to the mix by floor area</button>` : "The greyed counts are the tool's own mix: type a count to set the mix by hand, and the others then hold what is left."}</p>`;
 }
 
 /* The building as read: its homes, the buildings with what is laid into each, the floor area and the lot, the
@@ -185,13 +208,13 @@ export function wireR11(el, ask, set) {
   pick("#r11-access", "access", false, true);
   const u = $("#r11-units");
   if (u) u.addEventListener("change", () => set(a => { a.units = numOr(u.value); delete a.mix; }));
-  const hand = $("#r11-mix-hand");
-  if (hand) hand.addEventListener("click", () => set(a => { a.mix = { b3: Number(hand.dataset.b3) || 0, b2: Number(hand.dataset.b2) || 0, b0: Number(hand.dataset.b0) || 0 }; }));
   const auto = $("#r11-mix-auto");
   if (auto) auto.addEventListener("click", () => set(a => { delete a.mix; }));
+  // every count is sent, so the engine takes their sum as the homes (r11 `mix` with b1)
   $$("[data-r11-mix]").forEach(i => i.addEventListener("change", () => set(a => {
-    const mix = { b3: 0, b2: 0, b0: 0 };
+    const mix = { b3: 0, b2: 0, b1: 0, b0: 0 };
     for (const x of $$("[data-r11-mix]")) mix[x.dataset.r11Mix] = Math.max(0, Math.round(numOr(x.value) || 0));
     a.mix = mix;
+    delete a.units;
   })));
 }

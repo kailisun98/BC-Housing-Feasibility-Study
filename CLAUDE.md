@@ -3333,14 +3333,16 @@ Kai: "Yes, fix 1". What a later session must know:
   area where the check recorded one. A maximum the drawing crosses and the asked figure did not is a fail; one only the
   asked figure crossed is a pass (conditional on a tested district).
   `preapp.js` prints the drawn figure in the Meets column with the asked one beside it, so a departure and its staff
-  question follow the drawing. The 24-storey tower at 1755 E 11th Ave: 2.81 drawn against 2.4 asked, Exceeds, Q1.
+  question follow the drawing. The panel's 24-storey tower on a private three-lot assembly: 2.81 drawn against 2.4
+  asked, Exceeds, Q1.
 - **Page.** `floorOf(ledger, massing)` (core/util.js) returns {gfa, fsr, kept, asked} from the proposed mass, else the
   ledger. The title block (memo.js), the plain read, Side by side and the enquiry read it. The guideline tables
   (`memo/guidelines.js`, `architect-read.js`) print `r.drawn ?? r.proposed` with "X asked" under it, and
   `r.drawn_status || r.status`. The section caption names each building (`cards.js` `plateWords`, `sectionCaption`).
   For a stepped mass it gives each tier's plate × storeys. preapp's coverage reads `coverage_m2` first.
 - `tests/test_one_floor_area.py` (17 tests). Checked in the browser at desktop and phone width, on Glen Drive, the 998
-  step-back, 828 E 22nd Ave (two buildings and a kept house: 373.3 m², FSR 1.48 with the 180 m² kept) and 1755 E 11th Ave.
+  step-back, a private R1-1 lot with two buildings and a kept house (373.3 m², FSR 1.48 with the 180 m² kept), and the
+  three-lot tower. Private lots are described here, never addressed.
 - Not done: the R1-1 panel's own FSR (`r11.py`'s `gfa / area`, and `r11.js`) does not count a kept house. Those files
   were another session's uncommitted work.
 

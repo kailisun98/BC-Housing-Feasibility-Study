@@ -35,13 +35,13 @@ import { archCoop, archHome, archMoney, guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, LEGAL_FORM_ABOUT, LEGAL_FORMS, OPTION_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm } from "./schedule.js";
-import { blankOption, loadDemo, markStale, onOptionChange } from "./files.js";
+import { blankOption, clearPreloadedSite, loadDemo, markStale, onOptionChange } from "./files.js";
 import { byRev, openRun, runName, runRules, syncRunButton } from "./runs.js";
 import { placeRunTools, renderQuiet } from "./memo/memo.js";
 import { askTable, progress, sitePick, testableDistricts, useSavedSite, wireAsk } from "./route-stage.js";
 import { guideLookup, guideReadSite, guideTestDistrict, guideUseSite } from "./guide.js";
 import { limitsRowsHtml, limitsTenure } from "./limits.js";
-import { placePick, pickRefresh } from "./site-map.js";
+import { pickClear, placePick, pickRefresh } from "./site-map.js";
 import { fitLabels, outrightLimit, siteContext, wireZoom, zoomApply, zoomBy, ZOOM_MAX, ZOOM_MIN } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
@@ -1251,14 +1251,22 @@ function everyInput(on) {
   setStatus(on ? "Every input, as the Site and Option schedules: each row cites the rules that read it. Guided brings the steps back." : `The guided inputs: the site, the zoning and setbacks, the building and its homes${archHome() ? ", the cost" : archMoney() ? ", the money" : ""}.`, "info");
 }
 
-/* Another site: the memo is put away and the sheet opens on its first step. */
-function anotherSite() {
+/* Another site: back to the very beginning, as the page opens (9 Dec 2026, Kai: "when I click the another site button,
+   it should take me to the very beginning again"; it had kept the last site and opened on its second step). The memo
+   is put away, no site or option stands, the lots chosen on the map and the address typed are let go, and the sheet is
+   on its first step with its questions unanswered. The site's memos and files stay where they were saved. */
+async function anotherSite() {
   state.run = null; state.runStale = null; state.compareRun = null;
   const stamp = $("#stamp-box"); if (stamp) stamp.hidden = true;
-  guide.changing = true; guide.lookup = null; guide.everyInput = false;
-  try { const q = new URLSearchParams(location.search); q.delete("run"); q.delete("compare"); q.delete("tab"); history.replaceState(history.state, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); } catch (e) { /* a page without history */ }
+  guide.everyInput = false; guide.address = ""; guide.adjoin = ""; guide.proposal = null; guide.package = null;
+  guide.coh = null; guide.cohousing = null; guide.readStale = false; guide.readFailedFor = null;
+  pickClear();
+  try { const q = new URLSearchParams(location.search); q.delete("run"); q.delete("compare"); q.delete("tab"); q.delete("site"); q.delete("option"); history.replaceState(history.state, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`); } catch (e) { /* a page without history */ }
+  await clearPreloadedSite();      // no site and no option, the guide at 01 (files.js)
+  A.lane = null; A.money = {}; A.open = { building: true, homes: true, money: true }; A.hidden = false;
   renderQuiet();
   syncRunButton();
+  setStatus("Another site: an address, or a lot pressed on the map.", "info");
   const a = $("#guide-address"); if (a) a.focus();
 }
 
@@ -1306,7 +1314,7 @@ function drawRail() {
   $$("[data-rail]", el).forEach(b => b.addEventListener("click", () => { everyInput(b.dataset.rail === "every"); const again = $(`[data-rail="${b.dataset.rail}"]`); if (again) again.focus(); }));
   $$("details.arch-group", el).forEach(d => d.addEventListener("toggle", () => { A.open[d.dataset.group] = d.open; }));
   const on = (sel, fn) => { const b = $(sel, el); if (b) b.addEventListener("click", fn); };
-  on("#arch-another", anotherSite);
+  on("#arch-another", () => anotherSite().catch(e => toast(e.message, true)));
   on("#arch-run-again", () => { if (writeOption(false)) runRules({ sheet: true }); });
   on("#arch-save-new", () => { A.letter += 1; if (writeOption(true)) { setStatus(`Option ${LETTERS[A.letter % LETTERS.length]} is a new option, unsaved; running the rules on it. Compare with, above the memo, sets it beside the last.`, "busy"); runRules({ sheet: true }); } });
   wireGroups(el);

@@ -80,7 +80,7 @@ const homesOf = units => Object.values(units || {}).reduce((t, v) => t + (Number
 const m = x => `${fmtNum(x)} m`;
 
 function resetDesign() {
-  A.d = { storeys: null, f2f: null, sb: {}, gfa: null, ctype: null, btype: null, r11: {} };
+  A.d = { storeys: null, f2f: null, sb: {}, gfa: null, ctype: null, btype: null, r11: {}, mixed: false };
   A.less = false; A.D = null; A.dFor = null; A.dKey = ""; A.dErr = ""; A.dSeq++; A.dBusy = false;
   A.preset = "starting"; A.shares = null; A.factor = null; A.S = null; A.sKey = ""; A.sErr = ""; A.sSeq++; A.sBusy = false;
   A.letter = 0; A.ran = null; A.touched = false;
@@ -96,6 +96,7 @@ function asked() {
   if (A.d.f2f) d.floor_to_floor_m = A.d.f2f;
   if (Object.keys(A.d.sb).length) d.setbacks_m = A.d.sb;
   if (A.d.gfa) d.gfa_m2 = A.d.gfa;
+  if (A.d.mixed) d.mixed_use = true;      // shops or offices on the ground floor (limits.design, 9 Dec 2026)
   // an R1-1 lot's form and homes (r11.js); the engine reads them only where the zoning read is R1-1
   if (A.d.r11 && Object.keys(A.d.r11).length) d.r11 = A.d.r11;
   return d;
@@ -136,6 +137,8 @@ function homesAsk() {
   const sb = (D.option && D.option.setbacks_m) || A.d.sb;
   if (sb && Object.keys(sb).length) fixed.setbacks_m = sb;
   if (D.option && D.option.top_steps_back === true) fixed.top_steps_back = true;
+  // a mixed-use building's shops: the homes are derived on the floor left over them
+  if (D.mixed_use && D.mixed_use.non_residential_gfa_m2) fixed.non_residential_gfa_m2 = D.mixed_use.non_residential_gfa_m2;
   const body = { programs: [], candidate: "outright", fixed };
   if (A.shares) body.mix_shares = A.shares;
   return body;
@@ -351,6 +354,24 @@ function coopFormHtml(t) {
       <span class="arch-note">${h(note)}</span></div>`;
 }
 
+/* Under the tenure, where the district takes homes over shops or offices (limits.mixed_use_of: its use table lists a
+   mixed-use residential building, or the rules hold no use table for it), whether the building is homes only or mixed
+   use (9 Dec 2026, Kai on a lot in HA-1A: "allow Tenure to also include mixed use for multi program zonings"). The homes
+   keep the tenure above; the shops take part of the ground floor, the engine's figure. Not for a homeowner's lot or an
+   R1-1 form, whose own choices hold a shop at grade. */
+function mixedHtml(L) {
+  const M = (L && L.mixed_use) || {};
+  if (!M.offer || archHome() || isR11(A.D)) return "";
+  const D = A.D, on = !!A.d.mixed;
+  const said = on && D && D.mixed_use ? D.mixed_use.words : M.words;
+  return `<div class="arch-field arch-mixed"><span class="arch-label" id="arch-mixed-h">Uses</span>
+      <div class="arch-choice" role="group" aria-labelledby="arch-mixed-h">
+        <button type="button" class="arch-pick" data-mixed="0" aria-pressed="${!on}"><b>Homes only</b><span>every floor homes</span></button>
+        <button type="button" class="arch-pick" data-mixed="1" aria-pressed="${on}"><b>Mixed use</b><span>shops or offices at grade, homes above</span></button>
+      </div>
+      <span class="arch-note${M.listed === null ? " warn-text" : ""}">${h(said.charAt(0).toUpperCase() + said.slice(1))}.</span></div>`;
+}
+
 /* 02: the zoning proposed, the tenure (each with the floor area the limits give it), the setbacks that zoning asks,
    what the site itself told, the questions left for a person, and the limits clause by clause for whoever wants them. */
 function lotBody() {
@@ -374,7 +395,7 @@ function lotBody() {
           // the schedule's alone give none); the others, the most the limits allow them
           const mine = x.key === t && D && D.storeys && D.tenure === x.key && !(f && f.storeys) ? `${h(fmtNum(D.gfa_m2))} m² · ${st(D.storeys)}, on what you set` : "";
           return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(tenureWord(x))}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
-        }).join("")}</div>${archCoop() ? coopFormHtml(t) : ""}</div>` : "";
+        }).join("")}</div>${archCoop() ? coopFormHtml(t) : ""}${mixedHtml(L)}</div>` : "";
   // every yard a placeholder: the line under the grid says so once, not once a yard (8 Dec 2026, the UI pass)
   const allPlaceholder = !!D && (D.yards || []).every(y => y.placeholder && !y.yours);
   const yards = D && (D.yards || []).length
@@ -404,7 +425,7 @@ function lotSum() {
   const form = archCoop() && coopForm() ? (LEGAL_FORMS.find(([k]) => k === coopForm()) || ["", ""])[1] : "";
   const word = form || (x ? tenureWord(x) : "");
   const yards = D && (D.yards || []).length ? `setbacks ${D.yards.map(y => fmtNum(y.value)).join(" / ")} m` : "";
-  return [word, yards].filter(Boolean).join(" · ");
+  return [word, A.d.mixed && D && D.mixed_use ? "mixed use" : "", yards].filter(Boolean).join(" · ");
 }
 
 const cap1 = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
@@ -834,6 +855,11 @@ function wireGroups(el) {
     if (t === "social_housing") { delete ras.proponent_type; delete ras.public_funding; } else { ras.proponent_type = ras.proponent_type || "private"; ras.public_funding = false; }
     if (state.site) { state.site.reading_as = ras; state.siteDirty = true; guide.readStale = true; }
   })));
+  // homes only, or mixed use: the building is read again with shops at grade, and the homes on what is left
+  $$("[data-mixed]", el).forEach(b => b.addEventListener("click", () => {
+    setAsked(() => { A.d.mixed = b.dataset.mixed === "1"; });
+    setTimeout(() => { const again = $(`[data-mixed="${b.dataset.mixed}"]`); if (again) again.focus(); }, 0);
+  }));
   $$("[data-yard]", el).forEach(i => i.addEventListener("change", () => setAsked(() => {
     const v = num(i.value);
     if (v == null || v < 0) delete A.d.sb[i.dataset.yard]; else A.d.sb[i.dataset.yard] = v;
@@ -1034,6 +1060,8 @@ function writeOption(fresh) {
   if (!r11) { delete o.r11; if (o.massing) { delete o.massing.form; delete o.massing.buildings; if (!Object.keys(o.massing).length) delete o.massing; } }
   else { delete o.unit_area_allowance; delete o.building_type; }
   if (S && !A.factor) delete o.unit_area_allowance;   // the size factor taken back: the plans return to the tool's own
+  // homes only again: a mixed-use building's shops leave with it (the schedule's own street floor stays in D.option)
+  if (!r11 && !D.option.non_residential_gfa_m2) { delete o.non_residential_gfa_m2; if (o.residential_gfa_m2 != null && o.gfa_m2) o.residential_gfa_m2 = o.gfa_m2; }
   if (!r11 && D.mixed_use) o.mixed_use = true; else delete o.mixed_use;
   o.id = `${site.id || "site"}-option-${LETTERS[A.letter % LETTERS.length].toLowerCase()}`;
   o.site = site.id || o.site || null;

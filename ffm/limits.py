@@ -420,7 +420,43 @@ def sheet(site: dict, on: date, rules: list[Rule], lot: dict | None = None) -> d
     elif tested:
         note = f"{district} is tested here, not in force: the lot is zoned {in_force_district_of(site) or 'not found'}, and these limits apply only if Council rezones it."
     return {"district": district, "basis": "tested" if tested else "in force", "as_of": on.isoformat(), "tenures": tenures, "rows": rows,
-            "fill": fill, "floor_to_floor_m": F2F_M, "kept_floor_m2": kept_m2 or None, "note": note}
+            "fill": fill, "floor_to_floor_m": F2F_M, "kept_floor_m2": kept_m2 or None, "note": note,
+            "mixed_use": mixed_use_of(use_r, district)}
+
+
+# a mixed-use building, homes over shops or offices, as the schedules' use tables name it (9 Dec 2026, Kai on a lot in
+# HA-1A: "its a mixed use. allow Tenure to also include mixed use for multi program zonings")
+MIXED_USE = "Mixed-Use Residential Building"
+# the ground floor a mixed-use building gives to shops or offices: its street side, less the core, the lobby and the
+# services, taken as this share of the plate (a declared placeholder, the architect's to draw)
+MIXED_GROUND_SHARE = (0.6, "the share of the ground floor's plate a mixed-use building gives to shops or offices, after the core, lobby and services (a placeholder)")
+
+
+def mixed_use_of(use_r, district: str | None) -> dict[str, Any]:
+    """Whether the district takes a mixed-use building: `offer` where its use table lists one (with the approval, the
+    page and the rule) or where the rules hold no use table for it (`listed` None: the City says), not where the table
+    leaves it out. `use_r` is `_rule_on`'s (rule, version) for district_outright_use, or None. Pure."""
+    name = district or "the district"
+    if not use_r:
+        return {"offer": True, "listed": None, "approval": None, "page": None, "rule_id": None,
+                "words": f"the rules hold no use table for {name}: whether it takes homes over shops or offices is the City's to say"}
+    rule, v = use_r
+    row = ((v.params or {}).get("uses") or {}).get(MIXED_USE)
+    if not row:
+        return {"offer": False, "listed": False, "approval": None, "page": None, "rule_id": rule.id,
+                "words": f"{name}'s use table lists no mixed-use residential building"}
+    how = "an outright approval use" if row.get("approval") == "outright" else "a conditional approval use, the Director of Planning's to approve"
+    return {"offer": True, "listed": True, "approval": row.get("approval"), "page": row.get("page"), "rule_id": rule.id,
+            "words": f"{name} lists a mixed-use residential building as {how}" + (f" (p. {row['page']})" if row.get("page") else "")}
+
+
+def mixed_floor_m2(plate_m2: float | None, gfa_m2: float | None, at_least: float | None = None) -> int | None:
+    """The floor a mixed-use building gives to shops or offices: MIXED_GROUND_SHARE of the plate, at least what the
+    schedule asks at the street (`at_least`), always under the floor area. None without a plate or floor area. Pure."""
+    if not plate_m2 or not gfa_m2:
+        return None
+    m2 = max(float(plate_m2) * MIXED_GROUND_SHARE[0], float(at_least or 0))
+    return int(round(min(m2, float(gfa_m2) * 0.5)))
 
 
 def fill_option(site: dict, lot: dict, sheet_: dict, tenure: str) -> dict | None:
@@ -471,8 +507,9 @@ def _number(v: Any) -> float | None:
 def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None) -> dict[str, Any]:
     """The architect's own building under the limits (7 Dec 2026, the architect's flow: "just ask for stories and floor
     to floor heights, you can derive the total building height"; "floor area, use the max allowed"). `d` holds what was
-    asked: {"tenure", "storeys", "floor_to_floor_m", "setbacks_m": {front, rear, side, exterior_side}, "gfa_m2"}, each
-    optional. Derived here and nowhere else: the plate the yards leave (the schedule's, or the architect's own, each
+    asked: {"tenure", "storeys", "floor_to_floor_m", "setbacks_m": {front, rear, side, exterior_side}, "gfa_m2",
+    "mixed_use"}, each optional (`mixed_use` true: shops or offices on the ground floor, `mixed_floor_m2`, where the
+    sheet's `mixed_use` offers it). Derived here and nowhere else: the plate the yards leave (the schedule's, or the architect's own, each
     marked against its minimum); the height, storeys × floor to floor; the floor area, the most the tenure's limits
     allow on that plate at those storeys (the storeys × the plate, cut to the floor area the FSR allows); what governs;
     and where a figure goes past an outright limit, said and never refused: the verdicts come with the run. With no
@@ -571,6 +608,16 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
         opt["setbacks_m"] = dict(sb)
     if fsr_cell.get("non_dwelling_m2"):
         opt["non_residential_gfa_m2"] = fsr_cell["non_dwelling_m2"]
+    # a mixed-use building (`d["mixed_use"]`, where the district takes one): shops or offices at the street on the ground
+    # floor, the homes over them in the tenure asked; the floor area stays the building's, the homes get the rest
+    mixed = None
+    if d.get("mixed_use") is True and (sheet_.get("mixed_use") or {}).get("offer", True):
+        nonres = mixed_floor_m2(pm2, gfa, fsr_cell.get("non_dwelling_m2"))
+        if nonres:
+            opt["non_residential_gfa_m2"] = nonres
+            mixed = {"non_residential_gfa_m2": nonres, "share": MIXED_GROUND_SHARE[0],
+                     "words": f"{_m2(nonres)} of shops or offices on the ground floor, the street side of the plate "
+                              f"({int(MIXED_GROUND_SHARE[0] * 100)}% of it, a placeholder), the homes over them in the {_m2(gfa - nonres)} left"}
     m = massing_for(site, opt, run, hv)
     if m:
         for x in m["masses"]:
@@ -579,7 +626,7 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
             if yours and x.get("upper"):
                 u = x["upper"]
                 words += "; drawn as " + stepped_words({"whole": u["from_level"], "upper_m2": u["area_m2"]}, x["plate_area_m2"], storeys)
-    return {**out, "storeys": storeys, "height_m": height, "gfa_m2": gfa, "gfa_most_m2": gfa_most, "gfa_yours": yours,
+    return {**out, "storeys": storeys, "height_m": height, "gfa_m2": gfa, "gfa_most_m2": gfa_most, "gfa_yours": yours, "mixed_use": mixed,
             "fsr": round(gfa / area, 2) if area else None, "governs": governs, "over": over,
             "height_words": f"{height:g} m = {storeys} × {f2f:g} m", "words": words, "option": opt, "massing": m}
 

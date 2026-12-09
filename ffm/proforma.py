@@ -213,13 +213,14 @@ def mortgage_constant(rate_pct: float, years: int) -> float:
 
 
 def placed_units(layout: dict | None) -> dict[str, int] | None:
-    """The homes the first plans place, by type (a home counted once, on its entry floor), or None without plans. Pure."""
+    """The homes the first plans place, by type (a home counted once, on its entry floor), or None without plans. A home
+    the plans draw in spare floor past the option's count (`extra`, 9 Dec 2026) is not one the option enters. Pure."""
     if not layout or not layout.get("floors"):
         return None
     out = {k: 0 for k in UNIT_KEYS}
     for fl in layout["floors"]:
         for z in fl.get("zones") or []:
-            if z.get("unit") in out:
+            if z.get("unit") in out and not z.get("extra"):
                 out[z["unit"]] += 1
     return out
 

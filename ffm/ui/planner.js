@@ -383,16 +383,25 @@ function axoFrom(angle) {
 
 /* The drawing's frame: the area's widest reach from its centre fixes the scale, so a turn of the drawing never
    changes its size and the view box (V.axoView) stays where the planner put it. */
+/* The tilt (8 Dec 2026, Kai: "it still does not let me adjust the rotation angle in axon"): how far above the ground the
+   viewer looks down, in degrees. The isometric's 35.26° is where the drawing opens; at any tilt the plan's diagonals keep
+   the isometric's width (c), the ground's depth goes with the sine and the heights with the cosine. The scale is fixed
+   at the isometric's, so tilting never changes the drawing's size. */
+const AXO_ISO_TILT = Math.atan(1 / Math.SQRT2) * 180 / Math.PI, AXO_TILT = [10, 85];
+const axoTiltOf = () => Math.max(AXO_TILT[0], Math.min(AXO_TILT[1], V.axoTilt == null ? AXO_ISO_TILT : V.axoTilt));
 function axoGeom(R, zTop) {
-  const c = Math.cos(Math.PI / 6), sn = Math.sin(Math.PI / 6);
+  const K = Math.sqrt(1.5), e = axoTiltOf() * Math.PI / 180;
+  const c = K / Math.SQRT2, sn = K * Math.sin(e) / Math.SQRT2, zf = K * Math.cos(e);
   let reach = 1;
   for (const l of R.lots) for (const [x, y] of l.ring_m) reach = Math.max(reach, Math.hypot(x, y));
   for (const k of R.contours || []) for (const [x, y] of k.points_m) reach = Math.max(reach, Math.hypot(x, y));
-  const x0 = -reach * Math.SQRT2 * c, x1 = -x0, y0 = -reach * Math.SQRT2 * sn - zTop, y1 = reach * Math.SQRT2 * sn;
   // the drawing keeps clear of the find bar above and the caption below
   const padT = 150, padB = 70, padX = 30;
-  const k = Math.min((AXO_W - 2 * padX) / (x1 - x0), (AXO_H - padT - padB) / (y1 - y0));
-  return { c, sn, k, x0, y0, ox: padX + ((AXO_W - 2 * padX) - (x1 - x0) * k) / 2, oy: padT + ((AXO_H - padT - padB) - (y1 - y0) * k) / 2 };
+  const frame = (s, z) => [-reach * Math.SQRT2 * c, reach * Math.SQRT2 * c, -reach * Math.SQRT2 * s - zTop * z, reach * Math.SQRT2 * s];
+  const iso = frame(0.5, 1), [x0, x1, y0, y1] = frame(sn, zf);
+  const k = Math.min((AXO_W - 2 * padX) / (iso[1] - iso[0]), (AXO_H - padT - padB) / (iso[3] - iso[2]));
+  // up: the viewer's height over the ground for a step of one along each plan diagonal (1 at the isometric)
+  return { c, sn, zf, up: 2 * sn / zf, k, x0, y0, ox: padX + ((AXO_W - 2 * padX) - (x1 - x0) * k) / 2, oy: padT + ((AXO_H - padT - padB) - (y1 - y0) * k) / 2 };
 }
 
 /* The chosen lots' read is measured from the centre of the area it was asked with (a pan reads the area again while
@@ -428,7 +437,7 @@ function axoInner() {
   const t = (V.axoAngle || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t);
   const rot = (x, y) => [x * ct - y * st, x * st + y * ct];
   const depth = (x, y) => { const [a, b] = rot(x, y); return a + b; };       // larger is further from the viewer
-  const pr = (x, y, z) => { const [a, b] = rot(x, y); return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z - G.y0) * G.k]; };
+  const pr = (x, y, z) => { const [a, b] = rot(x, y); return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z * G.zf - G.y0) * G.k]; };
   const at = ps => ps.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
   const poly = (ps, cls, extra = "") => `<polygon class="${cls}" points="${at(ps)}"${extra}/>`;
   // a prism as a solid (the UX review of 8 Dec 2026): only the walls that face the viewer, far to near, each shaded by
@@ -474,7 +483,7 @@ function axoInner() {
       const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
       if (nz < -1e-6 || (Math.abs(nz) <= 1e-6 && nx * (mx - cx) + ny * (my - cy) < 0)) { nx = -nx; ny = -ny; nz = -nz; }
       const L = Math.hypot(nx, ny, nz) || 1, [r0, r1] = rot(nx / L, ny / L);
-      if (nz / L <= r0 + r1 + 1e-6) return;          // it faces away (the view looks along (1, 1, -1) in the turned frame)
+      if (nz / L * G.up <= r0 + r1 + 1e-6) return;   // it faces away (the view looks along (1, 1, -up) in the turned frame)
       const upright = Math.abs(nz / L) < 0.05;
       faces.push({ d: depth(mx, my), svg: poly(pts.map(p => pr(p[0], p[1], p[2])), `${cls} ${upright || kind === "wall" ? "side" : "roof"} ${r0 - r1 < 0 ? "l" : "r"}`) });
     };
@@ -747,8 +756,12 @@ function axoSvg() {
     if (String(was) !== String(V.axoView)) inner = axoInner();      // the labels are placed for the new scale
   }
   const view = (V.axoView || [0, 0, AXO_W, AXO_H]).map(v => +v.toFixed(1)).join(" ");
-  return `<svg class="pl-axo" viewBox="${view}" data-zoom="${zoomWord()}" style="--s:${labelScale().toFixed(4)}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot its setback line, the envelope its schedule allows and the tested one. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; Shift and drag, or the turn buttons, or the square brackets, to turn it.">${inner}</svg>
-    <div class="pl-axo-tools" role="group" aria-label="Zoom and turn the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right">⟳</button><button type="button" data-axo="all" aria-label="See it all, from the south-west">All</button></div>`;
+  return `<svg class="pl-axo" viewBox="${view}" data-zoom="${zoomWord()}" style="--s:${labelScale().toFixed(4)}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot its setback line, the envelope its schedule allows and the tested one. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; drag with the right button (or Shift and drag) to turn and tilt it, or use the Turn and Tilt dials, the turn buttons or the square brackets.">${inner}</svg>
+    <div class="pl-axo-tools" role="group" aria-label="Zoom, turn and tilt the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left 15 degrees">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right 15 degrees">⟳</button><button type="button" data-axo="all" aria-label="See it all, from the south-west, at the isometric's tilt">All</button>
+      <div class="pl-axo-dials" title="Or drag with the right button: across to turn, up and down to tilt">
+        <label>Turn <input type="range" data-dial="turn" min="0" max="359" step="1" value="${V.axoAngle || 0}"><output data-out="turn">${V.axoAngle || 0}°</output></label>
+        <label>Tilt <input type="range" data-dial="tilt" min="${AXO_TILT[0]}" max="${AXO_TILT[1]}" step="1" value="${Math.round(axoTiltOf())}"><output data-out="tilt">${Math.round(axoTiltOf())}°</output></label>
+      </div></div>`;
 }
 
 /* The axonometric drags, zooms and turns: the view box moves, so the lines stay sharp at any size, and a turn is about
@@ -786,22 +799,19 @@ function wireAxo(box) {
   };
   const fromLine = $("#planner .pl-axo-from");      // the compass leads the caption
   // the ground point under the middle of the view, found in the plan before the turn and put back there after it
-  const turnTo = deg => {
+  // a turn or a tilt: the ground point under the middle of the view is put back there after it
+  const turnTo = (deg, tilt) => {
     const G = V.axoGeom, v = get();
     const sx = v[0] + v[2] / 2, sy = v[1] + v[3] / 2;
-    const plan = ang => {
-      const u = ((sx - G.ox) / G.k + G.x0) / G.c, w = -(((sy - G.oy) / G.k) + G.y0) / G.sn;
-      const a = (u + w) / 2, b = (w - u) / 2, t = ang * Math.PI / 180;
-      return [a * Math.cos(t) + b * Math.sin(t), -a * Math.sin(t) + b * Math.cos(t)];
-    };
-    const [x, y] = G ? plan(V.axoAngle || 0) : [0, 0];
-    V.axoAngle = ((deg % 360) + 360) % 360;
+    const [x, y] = G ? axoGround(G, V.axoAngle || 0, sx, sy) : [0, 0];
+    V.axoAngle = ((Math.round(deg) % 360) + 360) % 360;
+    if (tilt != null) V.axoTilt = Math.max(AXO_TILT[0], Math.min(AXO_TILT[1], Math.round(tilt)));
     svg.innerHTML = axoInner();
     if (G) {
-      const t = V.axoAngle * Math.PI / 180, a = x * Math.cos(t) - y * Math.sin(t), b = x * Math.sin(t) + y * Math.cos(t);
-      const nx = G.ox + ((a - b) * G.c - G.x0) * G.k, ny = G.oy + (-(a + b) * G.sn - G.y0) * G.k;
+      const [nx, ny] = axoSheet(V.axoGeom, V.axoAngle, x, y);
       if (V.axoView) set([v[0] + nx - sx, v[1] + ny - sy, v[2], v[3]]);
     }
+    syncDials();
     const from = axoFrom(V.axoAngle);
     const fl = document.querySelector("#planner .pl-axo-from") || fromLine;      // the caption may have been drawn again
     if (fl) fl.innerHTML = compassHtml(from);
@@ -809,16 +819,21 @@ function wireAxo(box) {
   };
   svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY < 0 ? 0.84 : 1 / 0.84, e.clientX, e.clientY); }, { passive: false });
   let drag = null;
-  svg.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, v: get(), turn: e.shiftKey, angle: V.axoAngle || 0, moved: false, frame: 0 }; });
+  // the left button drags the sheet; the right button (or Shift with the left) orbits: across turns, up and down tilts
+  svg.addEventListener("contextmenu", e => e.preventDefault());
+  svg.addEventListener("pointerdown", e => {
+    if (e.button !== 0 && e.button !== 2) return;
+    drag = { x: e.clientX, y: e.clientY, v: get(), turn: e.button === 2 || e.shiftKey, angle: V.axoAngle || 0, tilt: axoTiltOf(), moved: false, frame: 0 };
+  });
   svg.addEventListener("pointermove", e => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     if (!drag.moved) { drag.moved = true; svg.classList.add(drag.turn ? "turning" : "dragging"); try { svg.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that cannot be held */ } }
     if (drag.turn) {
-      // Shift and drag turns the drawing: a third of a degree a pixel, drawn once a frame
-      const want = drag.angle + dx / 3;
-      if (!drag.frame) drag.frame = requestAnimationFrame(() => { if (drag) { drag.frame = 0; turnTo(want); } });
+      // a third of a degree a pixel, drawn once a frame; dragging down looks more from above
+      drag.want = [drag.angle + dx / 3, drag.tilt + dy / 3];      // the latest, read when the frame is drawn
+      if (!drag.frame) drag.frame = requestAnimationFrame(() => { if (drag) { drag.frame = 0; turnTo(...drag.want); } });
       return;
     }
     const m = svg.getScreenCTM(), s = m ? 1 / m.a : 1;
@@ -826,7 +841,7 @@ function wireAxo(box) {
   });
   const end = () => {
     const moved = drag && drag.moved && !drag.turn;
-    if (drag && drag.moved) V.axoDragged = Date.now(); if (drag && drag.frame) cancelAnimationFrame(drag.frame); drag = null; svg.classList.remove("dragging", "turning");
+    if (drag && drag.moved) V.axoDragged = Date.now(); if (drag && drag.frame) { cancelAnimationFrame(drag.frame); if (drag.want) turnTo(...drag.want); } drag = null; svg.classList.remove("dragging", "turning");
     if (moved) { clearTimeout(V.axoReachTimer); V.axoReachTimer = setTimeout(axoReachOut, 400); }
   };
   svg.addEventListener("pointerup", end);
@@ -847,9 +862,21 @@ function wireAxo(box) {
   $$(".pl-axo-tools button", box).forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.axo;
     if (k === "in") zoom(0.75); else if (k === "out") zoom(1 / 0.75);
-    else if (k === "left") turnTo((V.axoAngle || 0) - 45); else if (k === "right") turnTo((V.axoAngle || 0) + 45);
-    else { all(); if (V.axoAngle) turnTo(0); }
+    else if (k === "left") turnTo((V.axoAngle || 0) - 15); else if (k === "right") turnTo((V.axoAngle || 0) + 15);
+    else { all(); if (V.axoAngle || V.axoTilt != null) turnTo(0, AXO_ISO_TILT); V.axoTilt = null; syncDials(); }
   }));
+  // the two dials: the turn (the bearing the viewer stands at) and the tilt, each to the degree
+  $$(".pl-axo-dials input", box).forEach(inp => inp.addEventListener("input", () => {
+    if (inp.dataset.dial === "turn") turnTo(Number(inp.value)); else turnTo(V.axoAngle || 0, Number(inp.value));
+  }));
+  function syncDials() {
+    const T = $(".pl-axo-dials [data-dial='turn']", box), L = $(".pl-axo-dials [data-dial='tilt']", box);
+    if (T && document.activeElement !== T) T.value = V.axoAngle || 0;
+    if (L && document.activeElement !== L) L.value = Math.round(axoTiltOf());
+    const tO = $(".pl-axo-dials [data-out='turn']", box), lO = $(".pl-axo-dials [data-out='tilt']", box);
+    if (tO) tO.textContent = `${V.axoAngle || 0}°`;
+    if (lO) lO.textContent = `${Math.round(axoTiltOf())}°`;
+  }
   // a lot is chosen by pressing it; the lots are found by delegation, since a turn draws them again.
   // A drag that ends on a lot is a drag, not a choice.
   function pick(g) { if (V.axoDragged && Date.now() - V.axoDragged < 250) return; const l = V.read && V.read.lots.find(x => x.id === g.dataset.lot); if (l) toggleLot(l); }
@@ -1515,7 +1542,7 @@ function printFrame() {
   const lots = R.lots.filter(l => V.chosen.has(l.id));
   if (!lots.length) return null;
   const t = (V.axoAngle || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t);
-  const pr = (x, y, z) => { const a = x * ct - y * st, b = x * st + y * ct; return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z - G.y0) * G.k]; };
+  const pr = (x, y, z) => { const a = x * ct - y * st, b = x * st + y * ct; return [G.ox + ((a - b) * G.c - G.x0) * G.k, G.oy + (-(a + b) * G.sn - z * G.zf - G.y0) * G.k]; };
   const xs = [], ys = [];
   for (const l of lots) {
     const r = res.get(l.id) || {};

@@ -137,7 +137,7 @@ export function areaOfParam(v) {
   return pts.length >= 2 ? { kind: "corridor", pts, width_m: w >= 5 && w <= 150 ? w : 40 } : null;
 }
 
-export function scenarioLink({ lots, tested, tenure, own, r11, limits, name, area = null, lot_by_lot = false }, base = location.origin + location.pathname) {
+export function scenarioLink({ lots, tested, tenure, own, r11, limits, name, area = null, lot_by_lot = false, scheme = null, front = "", resp = "" }, base = location.origin + location.pathname) {
   const cs = area ? area.pts.map(p => [p[1], p[0]]) : (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
   if (!cs.length) return "";
   const lon = cs.reduce((s, c) => s + c[0], 0) / cs.length, lat = cs.reduce((s, c) => s + c[1], 0) / cs.length;
@@ -158,6 +158,11 @@ export function scenarioLink({ lots, tested, tenure, own, r11, limits, name, are
   const form = tested === "R1-1" && !own ? r11Clean(r11) : null;
   if (form) q.set("form", R11_KEYS.filter(k => k in form).map(k => `${k}:${form[k]}`).join("~"));
   if (name) q.set("name", String(name).slice(0, 80));
+  // an architect's scheme from the inbox on this machine, the corner's front and the planner's responses (9 Dec 2026,
+  // the planner's second walk: "a response per item … in the link")
+  if (scheme) q.set("scheme", String(scheme).slice(0, 120));
+  if (front) q.set("front", String(front).slice(0, 60));
+  if (scheme && resp) q.set("resp", resp);
   // the comma and the tilde are safe in a query: kept as they are, the link reads, and prints, shorter
   return `${base}?${String(q).replace(/%2C/gi, ",").replace(/%7E/gi, "~")}`;
 }
@@ -194,7 +199,9 @@ export function readLink(q) {
   }
   return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, r11: r11Clean(r11),
     limits: q.get("limits") === "most" ? "most" : "outright", name: String(q.get("name") || "").trim().slice(0, 80),
-    area, lotByLot: !!area || q.get("each") === "1" };
+    area, lotByLot: !!area || q.get("each") === "1",
+    scheme: /^[\w./-]{1,120}$/.test(q.get("scheme") || "") ? q.get("scheme") : "", front: String(q.get("front") || "").trim().slice(0, 60),
+    resp: /^[\w-]{1,4000}$/.test(q.get("resp") || "") ? q.get("resp") : "" };
 }
 
 export function drop(id) {

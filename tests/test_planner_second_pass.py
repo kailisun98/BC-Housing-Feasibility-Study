@@ -113,27 +113,28 @@ class SchemeInOneColumn(unittest.TestCase):
     def setUpClass(cls):
         cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
 
-    def test_the_drawings_label_is_short(self):
-        self.assertIn('(V.scheme.from || {}).revision || "The scheme"} · ${fmtNum(g.height_m)} m', self.pl)
+    def test_the_schemes_name_is_short(self):
+        # the drawing's label went later the same day (test_one_building_inside_the_limit); the sheet's name stays short
         self.assertIn('label: `${made.revision || "A scheme"} · ${shortAddress(', self.pl)
         # a range on one street, else the first and how many more
         self.assertIn("return `${ns[0]}–${ns[ns.length - 1]} ${m[0][2]}`;", self.pl)
 
     def test_the_yards_depths_are_the_plans(self):
         self.assertNotIn('class="ax-yard-n"', self.pl)
-        self.assertIn('className: "pl-yard-n"', self.pl)
+        self.assertIn('className: `pl-yard-n', self.pl)
 
     def test_the_sheet_sums_it_up_and_lists_what_to_resolve(self):
         self.assertIn('${V.scheme ? "A scheme from an architect" : "Test a rezoning"}', self.pl)
         self.assertIn('<div class="pl-tiles">', self.pl)
         self.assertIn("For you to resolve", self.pl)
         self.assertIn("/City of Vancouver/i.test(i.contact) ? mine : others", self.pl)
-        self.assertIn('const RESOLVED_KEY = "ffm.planner.resolved";', self.pl)
+        # the ticks became an outcome per item, kept in planner-responses.js (9 Dec 2026); the old ticks are still read
+        self.assertIn('OLD_KEY = "ffm.planner.resolved"', (UI / "planner-responses.js").read_text(encoding="utf-8"))
         self.assertIn('<details class="pl-steps-fold"', self.pl)
 
     def test_the_architects_district_and_tenure_are_read_from_the_start(self):
-        open_ = self.pl.split("function openScheme(")[1].split("\n}\n")[0]
-        self.assertIn('z.basis === "tested" && z.district && testableDistricts().includes(z.district)', open_)
+        open_ = self.pl.split("function standScheme(")[1].split("\n}\n")[0]      # openScheme hands the scheme to it (9 Dec 2026)
+        self.assertIn('V.scheme.asked_district && testableDistricts().includes(V.scheme.asked_district)', open_)
         self.assertIn("V.tenure = V.scheme.tenure", open_)
 
     def test_one_building_inside_the_limit(self):
@@ -143,9 +144,13 @@ class SchemeInOneColumn(unittest.TestCase):
         self.assertIn('"ax-env limit"', self.pl)
         self.assertIn("if (!limitOnly) label(e.ring", self.pl)
         self.assertIn("!(limitOnly && (V.tested || ownGiven()))", self.pl)
-        self.assertIn("stepped, ${st.low}–${g.storeys} storeys", self.pl)
+        # and no label over the scheme (Kai: "you can hide this text above the massing"); the sheet says it is stepped
+        self.assertIn("One building, stepped:", self.pl)
+        self.assertNotIn('"The scheme"} · ${fmtNum(g.height_m)} m', self.pl)
         css = (UI / "app.css").read_text(encoding="utf-8")
         self.assertIn(".ax-env.limit .cage-top", css)
+        # its edges a hairline at any zoom (Kai: "the linework also feels very thick")
+        self.assertRegex(css, r"\.ax-scheme\.side, \.ax-scheme\.top \{[^}]*vector-effect: non-scaling-stroke")
 
     def test_planning_items_first_and_the_rezoning_compared(self):
         # Kai: "highlight the changes to resolve that are specifically in the ballpark for planning dept" and "below the

@@ -1483,6 +1483,16 @@ def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True)
               "homes": homes or None, "mix_note": "the tool's starting mix and BC Housing's areas plus 10%, a placeholder",
               "rule_ids": [x for x in {(f.get("storeys") or {}).get("rule_id"), (f.get("gfa_m2") or {}).get("rule_id")} if x],
               "note": S.get("candidate_note") or (f.get("gfa_m2") or {}).get("note")}
+    # a social housing reading that stands on the Director's height variance is not outright (9 Dec 2026, the planner's
+    # second walk: RM-4 social housing read "Outright" at 19.8 m, though s.3.1.2.11 makes anything over 10.7 m a variance)
+    r_h = _district_rule(rules, on, "district_outright_height", district_of(site))
+    if r_h and yield_["outright"] and o.get("height_m") is not None:
+        hl = height_limit(site, reading_as(site), r_h[1])
+        if hl.get("discretionary_social") and hl.get("max") is not None and float(o["height_m"]) > float(hl["max"]) + 0.05:
+            yield_["outright"] = False
+            yield_["variance"] = {"height_m": hl["discretionary"], "outright_height_m": hl["max"], "clause": hl["discretionary_clause"]}
+            yield_["from"] = (f"the district schedule, its height a variance the Director of Planning or the Development Permit Board may allow "
+                              f"for 100% social housing ({hl['discretionary_clause']}; {hl['max']:g} m outright)")
     # what the Director of Planning may allow above it (25 Nov 2026: RT-3's 0.75, and 1.00 for a non-profit multiple
     # dwelling, never appeared before an option was run)
     r_fsr = _district_rule(rules, on, "district_outright_fsr", district_of(site))

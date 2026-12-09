@@ -3117,6 +3117,10 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-setback { fill: none; stroke: var(--c-env); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .pl-map .pl-yard-n { width: auto !important; height: auto !important; margin: 0 !important; background: none; border: 0; pointer-events: none; }
 .pl-map .pl-yard-n span { display: inline-block; transform: translate(-50%, -50%); font: 600 11px/1 var(--sans); white-space: nowrap; color: var(--c-env); text-shadow: 0 0 2px var(--c-paper), 0 0 2px var(--c-paper), 0 0 3px var(--c-paper); }
+/* a pill of paper under each depth, so it reads over the lots' fill and the dashed line at any zoom (9 Dec 2026, the
+   planner's second walk: "at the map's maximum zoom the yard labels … are unreadable") */
+.pl-map .pl-yard-n span { padding: 2px 5px; border-radius: 999px; background: color-mix(in srgb, var(--c-paper) 88%, transparent); text-shadow: none; font-size: 11.5px; }
+.pl-map .pl-yard-n i { font-style: normal; font-weight: 500; color: var(--c-drawmuted); }
 .ax-yard-n { font: 600 5px/1 var(--sans); fill: var(--c-env); paint-order: stroke; stroke: var(--c-paper); stroke-width: 1.4; stroke-linejoin: round; }
 .pl-axo[data-zoom="far"] .ax-yard-n { display: none; }
 /* text on the drawing keeps one size on screen at any zoom: --s is the view's width over the sheet's (planner.js relabel) */
@@ -3130,7 +3134,10 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-env.zoned { pointer-events: none; }
 /* the tested envelope as the limit a scheme stands inside: an outline, not a solid (9 Dec 2026) */
 .ax-env.limit { pointer-events: none; }
-.ax-env.limit .cage-top, .ax-env.limit line { fill: none; stroke: var(--c-envelope-line); stroke-width: 1.4; stroke-opacity: .95; vector-effect: non-scaling-stroke; }
+.ax-env.limit .cage-top, .ax-env.limit line { fill: none; stroke: var(--c-envelope-line); stroke-width: .8; stroke-opacity: .85; vector-effect: non-scaling-stroke; }
+/* under a scheme the chosen lots' outline steps back to a hairline too */
+.pl-axo:has(.ax-scheme) .ax-lot-line { stroke-width: .9; }
+.pl-axo:has(.ax-scheme) .ax-lot.chosen { stroke-width: .8; }
 .pl-key i.k-limit-env { background: transparent; border: 1.5px solid var(--c-envelope-line); }
 .ax-env.zoned .cage-top, .ax-env.zoned line { fill: none; stroke: var(--c-drawink); stroke-width: 1; stroke-dasharray: 5 3; stroke-opacity: .85; vector-effect: non-scaling-stroke; }
 .ax-building.side, .ax-building.top { stroke: var(--c-drawmuted); stroke-opacity: .28; stroke-width: .5; }
@@ -3169,7 +3176,9 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 62%, transparent); border-color: var(--c-envelope-line); }
 /* an architect's scheme stood on the planner's map (8 Dec 2026): a solid in its own violet, between the tested envelope's
    blue and the setbacks' red, shaded as the buildings are */
-.ax-scheme.side, .ax-scheme.top { stroke: var(--c-scheme-deep); stroke-width: .9; stroke-linejoin: round; }
+/* the scheme's edges a hairline at any zoom (9 Dec 2026, Kai: "the linework also feels very thick"; without
+   non-scaling-stroke they grew with the drawing's scale) */
+.ax-scheme.side, .ax-scheme.top { stroke: var(--c-scheme-deep); stroke-width: .6; stroke-opacity: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .ax-scheme.side.l { fill: var(--c-scheme); fill-opacity: .78; }
 .ax-scheme.side.r { fill: var(--c-scheme-deep); fill-opacity: .86; }
 .ax-scheme.top { fill: color-mix(in srgb, var(--c-scheme) 45%, var(--c-paper)); }
@@ -3221,6 +3230,8 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-rz-t tbody th { font-weight: 600; }
 .pl-rz-t tr.is-change td.pl-rz-asked { font-weight: 600; color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 16%, transparent); }
 .pl-rz-dir { margin-left: 4px; font-size: 9px; }
+.pl-rz-note { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); }
+.pl-rz-t tr.is-estimate td { color: var(--muted); }
 /* the planning department's own items: a tag, a wash and a rule on the left, first in the list (9 Dec 2026) */
 .pl-res.is-planning { background: color-mix(in srgb, var(--c-envelope) 9%, transparent); box-shadow: inset 2px 0 0 var(--c-envelope-line); padding-left: 6px; margin-left: -6px; }
 .pl-res-tag { display: inline-block; margin: 0 0 2px; padding: 1px 6px; border-radius: 999px; font: 600 10.5px/1.5 var(--sans); letter-spacing: .02em; color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 18%, transparent); }
@@ -3230,6 +3241,36 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-res-who { display: block; font-size: 11.5px; color: var(--muted); }
 .pl-res.is-done .pl-res-t { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .pl-res.is-done .pl-res-dot { opacity: .35; }
+/* a response per item (9 Dec 2026, the planner's second walk, feature 1): the item, then its outcome and a note; done
+   items are greyed, not struck through, so the note can still be read */
+.pl-res-head { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0 4px; font-size: 12.5px; line-height: 1.4; }
+.pl-res-answer { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 6px; padding: 0 0 8px 16px; }
+.pl-res-answer select, .pl-res-note { min-height: 30px; font: 12px/1.3 var(--sans); color: var(--ink); background: var(--panel, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; min-width: 0; }
+.pl-res.is-done .pl-res-t { text-decoration: none; }
+.pl-res.is-done .pl-res-answer select { border-color: var(--c-scheme-deep); }
+details.pl-res-who { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+details.pl-res-who > summary { cursor: pointer; width: max-content; min-height: 22px; display: flex; align-items: center; }
+@media (max-width: 520px) { .pl-res-answer { grid-template-columns: 1fr; padding-left: 0; } }
+.pl-res-letter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; }
+.pl-letter { width: min(46rem, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; color: var(--ink); background: var(--panel, #fff); }
+.pl-letter::backdrop { background: rgb(0 0 0 / .35); }
+.pl-letter h2 { margin: 0 0 4px; font: 600 16px/1.3 var(--sans); }
+.pl-letter textarea { width: 100%; box-sizing: border-box; margin-top: 8px; font: 12.5px/1.5 var(--mono, monospace); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.pl-letter-actions { display: flex; gap: 8px; margin: 10px 0 0; }
+/* the corner's front, and a resubmission beside the revision before it */
+.pl-front { margin-top: 8px; }
+.pl-revisions { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-revisions > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }
+.pl-rev-pick { margin: 6px 0; }
+.pl-rev-t tr.is-moved td { font-weight: 600; }
+.pl-rev-moves { margin: 4px 0; padding-left: 18px; font-size: 12px; }
+.pp-resp li { font-size: 9pt; }
+/* the policies beside the schedule (feature 4): what the open data shows, none of it a pass or a fail */
+.pl-policy { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-policy > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }
+.pl-policy-l { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; }
+.pl-policy-l dt { margin-top: 8px; font-weight: 600; color: var(--ink); }
+.pl-policy-l dd { margin: 2px 0 0; color: var(--ink); }
 .pl-res-others, .pl-scheme-more { margin-top: 8px; }
 .pl-res-others > summary, .pl-scheme-more > summary, .pl-steps-fold > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; color: var(--ink); }
 .pl-steps-fold { margin: 4px 0 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }

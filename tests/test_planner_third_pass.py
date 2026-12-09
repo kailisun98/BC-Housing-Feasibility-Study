@@ -1,0 +1,149 @@
+"""The planner's second walk of 9 Dec 2026 (docs/user-tests-2026-12-09/planner.md), its fixes and its five features:
+one front per corner site with the exterior side yard, the siting checks, RM-4's social housing height read as a
+variance, and the page's responses, letter, revisions and policy overlays."""
+
+import re
+import unittest
+from datetime import date
+from pathlib import Path
+
+from ffm import area
+from ffm.rules_loader import load_rules
+
+UI = Path(__file__).resolve().parent.parent / "ffm" / "ui"
+ON = date(2026, 12, 9)
+
+# a corner lot 37 m along Heatley (y = 0) and 15 m deep, E Georgia along its east end (x = 37), a lane behind
+RING = [[0.0, 0.0], [37.0, 0.0], [37.0, 15.0], [0.0, 15.0]]
+STREETS = [{"name": "Heatley Ave", "use": "residential", "points_m": [[-20.0, -10.0], [60.0, -10.0]]},
+           {"name": "E Georgia St", "use": "residential", "points_m": [[47.0, -30.0], [47.0, 40.0]]},
+           {"name": "", "use": "lane", "points_m": [[-20.0, 18.0], [60.0, 18.0]]}]
+U = lambda x, y: (x, y)
+R3 = {"setbacks_m": {"front": 3.7, "rear": 3.1, "side": 1.8}, "exterior_side_m": 3.7}
+
+
+class OneFront(unittest.TestCase):
+    def test_the_tool_reads_the_shorter_side_unless_asked(self):
+        F = area._lot_frame(RING, STREETS)
+        self.assertAlmostEqual(F["a"][1] - F["a"][0], 15.0, places=3)       # the frontage the shorter side
+        self.assertEqual(F["front_street"], "E Georgia St")
+
+    def test_a_named_front_turns_the_frame(self):
+        F = area._lot_frame(RING, STREETS, "Heatley Ave")
+        self.assertAlmostEqual(F["a"][1] - F["a"][0], 37.0, places=3)       # Heatley's long side is the front
+        self.assertAlmostEqual(F["depth"], 15.0, places=3)
+        self.assertEqual(F["front_street"], "Heatley Ave")
+        self.assertEqual(sum(F["flank"]), 1)                                 # E Georgia flanks one end
+
+    def test_the_flanking_street_takes_the_exterior_side_yard(self):
+        ys = area._yards_on(RING, STREETS, R3, "R3-1", U, "Heatley Ave")
+        self.assertEqual(ys["exterior_side_m"], 3.7)
+        self.assertEqual(ys["front_street"], "Heatley Ave")
+        xs = sorted({p[0] for p in ys["ring"]})
+        self.assertAlmostEqual(xs[0], 1.8, places=2)                         # the interior side at the west end
+        self.assertAlmostEqual(xs[1], 37.0 - 3.7, places=2)                  # the exterior side on E Georgia
+        self.assertIn("exterior_side", ys["marks"])
+
+    def test_no_flank_without_a_second_street(self):
+        ys = area._yards_on(RING, STREETS[:1], R3, "R3-1", U, "Heatley Ave")
+        self.assertNotIn("exterior_side_m", ys)
+
+    def test_the_fronts_on_offer(self):
+        self.assertEqual(area._fronts_of([{"ring_m": RING}], STREETS), ["Heatley Ave", "E Georgia St"])
+
+    def test_the_exterior_side_from_the_rule(self):
+        rules = load_rules()
+        site = {"zoning_district": "RT-3", "tested_district": "R3-1", "frontage_m": 15.0}
+        self.assertEqual(area._exterior_side(site, ON, rules), 3.7)
+
+
+class SitingChecks(unittest.TestCase):
+    def setUp(self):
+        self.rules = load_rules()
+        tall = [[1.0, 1.5], [36.0, 1.5], [36.0, 13.0], [1.0, 13.0]]
+        self.masses = [{"ring": tall, "base_z": 0.0, "height_m": 9.9}]
+        self.axes = ([1.0, 0.0], [0.0, 1.0], 15.0)
+
+    def rows(self, d, ring=RING):
+        return {r["figure"]: r for r in area._siting_rows(d, ON, self.rules, self.masses, ring, self.axes, 555.0, 37.0, 0.72 * 555.0)}
+
+    def test_rt3_coverage_and_frontage(self):
+        r = self.rows("RT-3")
+        self.assertEqual(r["Coverage"]["status"], "fail")
+        self.assertIn("45%", r["Coverage"]["words"])
+        self.assertEqual(r["Frontage"]["status"], "fail")
+        self.assertEqual(r["Site area"]["status"], "pass")
+
+    def test_r3_separation_with_one_building(self):
+        r = self.rows("R3-1")
+        self.assertEqual(r["Separation"]["status"], "info")
+        self.assertNotIn("Coverage", r)                                     # R3 sets no coverage
+
+    def test_rm4_north_envelope(self):
+        r = self.rows("RM-4")
+        self.assertIn("North envelope", r)
+        self.assertEqual(r["North envelope"]["status"], "fail")              # 9.9 m at 2 m from the north line
+        self.assertIn("s.3.1.2.8", r["North envelope"]["words"])
+        low = [{"ring": [[1.0, 1.5], [36.0, 1.5], [36.0, 9.0], [1.0, 9.0]], "base_z": 0.0, "height_m": 7.0}]
+        r2 = {x["figure"]: x for x in area._siting_rows("RM-4", ON, self.rules, low, RING, self.axes, 555.0, 37.0, 280.0)}
+        self.assertEqual(r2["North envelope"]["status"], "pass")
+
+    def test_rm4_social_height_is_not_outright(self):
+        rules = self.rules
+        site = {"id": "t", "municipality": "City of Vancouver", "zoning_district": "RT-3", "tested_district": "RM-4", "site_area_m2": 877.5,
+                "frontage_m": 30.2, "depth_m": 29.1, "reading_as": {"tenure": "social_housing"}}
+        y = area._yield(site, ON, rules, {})
+        self.assertLessEqual(y["height_m"], 10.7)
+        self.assertIn("variance", y["from"])
+        self.assertLessEqual(y["gfa_m2"], y["plate_m2"] * y["storeys"] + 1)
+
+
+class ThePlannersPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+        cls.resp = (UI / "planner-responses.js").read_text(encoding="utf-8")
+        cls.pol = (UI / "planner-policy.js").read_text(encoding="utf-8")
+
+    def test_the_read_sends_the_streets_and_the_front(self):
+        self.assertIn("streets: (V.data && V.data.streets) || []", self.pl)
+        self.assertIn("front: frontNow() || null", self.pl)
+        self.assertIn("${frontHtml(R)}", self.pl)
+
+    def test_an_outcome_and_a_note_per_item(self):
+        self.assertIn('data-outcome="', self.pl)
+        self.assertIn('aria-label="Your response to', self.pl)
+        self.assertIn('data-note="', self.pl)
+        self.assertNotIn('type="checkbox" data-resolve', self.pl)
+        for k in ("accepted", "variance", "revise", "not_supportable", "resolved"):
+            self.assertIn(f'"{k}"', self.resp)
+
+    def test_the_letter_the_link_and_the_print(self):
+        self.assertIn("Draft the pre-application letter", self.pl)
+        self.assertIn("export function letterText", self.resp)
+        self.assertIn("DRAFT", self.resp)
+        self.assertIn("resp: V.scheme.run_id ? responsesParam(V.scheme)", self.pl)
+        self.assertIn("${schemePrint()}", self.pl)
+
+    def test_the_scheme_kept_and_its_revisions(self):
+        self.assertIn("restoreScheme();", self.pl)
+        self.assertIn("revisionHtml(S, SR, rd, V.revPick)", self.pl)
+        self.assertIn("Read here before", self.pl)
+
+    def test_the_policies_say_they_are_not_rules(self):
+        self.assertIn("heritage-sites", self.pol)
+        self.assertIn("parks-polygon-representation", self.pol)
+        self.assertIn("nothing here passes or fails", self.pol)
+        self.assertIn("Not read here", self.pol)
+
+    def test_toa_says_a_rezoning_is_still_needed(self):
+        self.assertNotIn("a floor the City may not refuse, not a rezoning", self.pl)
+        self.assertIn("a rezoning is still needed", self.pl)
+
+    def test_the_axonometric_frames_the_scheme(self):
+        self.assertIn('data-axo="frame"', self.pl)
+        self.assertIn("${limitOnly ? test : \"\"}", self.pl)
+
+
+if __name__ == "__main__":
+    unittest.main()

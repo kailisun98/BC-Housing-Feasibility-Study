@@ -24,6 +24,7 @@ the schedule allows. Pure standard library; `fetch` needs the network, `read` do
 from __future__ import annotations
 
 import math
+import re
 from datetime import date
 from typing import Any
 
@@ -358,14 +359,47 @@ def _yield(site: dict, on: date, rules: list[Rule], cache: dict) -> dict[str, An
         try:
             lot = suggest.lot_reading(site, on, rules, fit_plans=False)     # the floor area's homes: no plan is laid out for an area
             y, p = lot["yield"], lot["plate"]
+            v = y.get("variance")
+            if v and y.get("storeys") and y.get("gfa_m2"):
+                # the suggestion stood on the Director's height variance (RM-4 social housing, s.3.1.2.11): the area's
+                # outright reading is the outright height's whole floors on the same plate; the variance is "the most it
+                # allows" (`_most_yield`), never outright (9 Dec 2026, the planner's second walk)
+                f2f = suggest.ASSUMPTIONS["floor_to_floor_m"][0]
+                n0 = int(y["storeys"])
+                n = max(1, min(n0, int(float(v["outright_height_m"]) // f2f + 1e-9)))
+                # the floors the plate holds at that height, never more than the FSR's floor area
+                g = round(min(float(p.get("area_m2") or 0) * n, float(y["gfa_m2"]))) or round(float(y["gfa_m2"]) * n / n0)
+                k = g / float(y["gfa_m2"])
+                y = dict(y, outright=True, storeys=n, height_m=round(n * f2f, 1), gfa_m2=g,
+                         fsr=round(g / float(site["site_area_m2"]), 2), homes=int(round(float(y.get("homes") or 0) * k)) or None,
+                         **{"from": f"the district schedule at its outright height of {float(v['outright_height_m']):g} m; "
+                                    f"{float(v['height_m']):g} m is a variance for 100% social housing ({v['clause']})"})
             cache[key] = {"assessed": bool(y.get("outright")), "from": y.get("from"), "storeys": y.get("storeys"), "height_m": y.get("height_m"),
                           "gfa_m2": y.get("gfa_m2"), "fsr": y.get("fsr"), "homes": y.get("homes") or 0, "plate_m2": p.get("area_m2"), "rule_ids": y.get("rule_ids") or [],
                           # the yards the plate was read inside, for drawing them on the lot (8 Dec 2026)
                           "setbacks_m": dict(p["setbacks_m"]) if isinstance(p.get("setbacks_m"), dict) else None,
-                          "yards_from": p.get("yards_from"), "placeholder_yards": list(p.get("placeholder_yards") or [])}
+                          "yards_from": p.get("yards_from"), "placeholder_yards": list(p.get("placeholder_yards") or []),
+                          "exterior_side_m": _exterior_side(site, on, rules)}
         except (ValueError, KeyError, TypeError, ZeroDivisionError):
             cache[key] = None
     return cache[key]
+
+
+def _exterior_side(site: dict, on: date, rules: list[Rule]) -> float | None:
+    """The exterior side yard the schedule sets for a corner site (`exterior_side_yard` {share_of_width, min_m, max_m}),
+    on the lot's frontage as the width, as `checks.exterior_side_yard` works it; None where the schedule sets none. Set
+    where the lot's box has a flanking street (`_yards_on`)."""
+    from . import suggest
+    r = suggest._district_rule(rules, on, "district_setbacks", suggest.district_of(site))
+    e = (r[1] if r else {}).get("exterior_side_yard")
+    if not isinstance(e, dict):
+        return None
+    m = float(e.get("share_of_width") or 0) * float(site.get("frontage_m") or 0)
+    if e.get("min_m") is not None:
+        m = max(m, float(e["min_m"]))
+    if e.get("max_m") is not None:
+        m = min(m, float(e["max_m"]))
+    return round(m, 2) if m > 0 else None
 
 
 LIMITS = ("outright", "most")     # how a tested district is read: its outright figures, or the most its clauses allow
@@ -514,10 +548,12 @@ def _against(value: float | None, limit: float | None, more: float | None, claus
     return "fail", f"over {fmt(limit if limit is not None else more)}" + (f", and over the {fmt(more)} the Director may allow" if more is not None and limit is not None else "")
 
 
-def _yards_framed(frame: dict, P, U, y: dict | None, district: str | None) -> dict[str, Any] | None:
+def _yards_framed(frame: dict, P, U, y: dict | None, district: str | None, streets: list[dict] | None = None,
+                  front_street: str | None = None) -> dict[str, Any] | None:
     """A reading's yards set off a scheme's own lot, in its own frame (`package.geo.frame`: the street along x at y = 0):
     the front yard off the street, the rear off the far side, a side yard each end, as a box on the lot's extent; in the
-    shape `_yards_on` gives, in the area's metres. None where the reading carries no yards or they leave no box."""
+    shape `_yards_on` gives, in the area's metres. An end with another named street along it (a corner's flanking street)
+    takes the schedule's exterior side yard. None where the reading carries no yards or they leave no box."""
     sb = (y or {}).get("setbacks_m")
     box = frame.get("box_m")
     if not isinstance(sb, dict) or not box or not all(isinstance(frame.get(k), list) for k in ("origin", "x", "y")):
@@ -529,18 +565,127 @@ def _yards_framed(frame: dict, P, U, y: dict | None, district: str | None) -> di
     to_m = lambda a, b: [round(o[0] + a * ex[0] + b * ey[0], 2), round(o[1] + a * ex[1] + b * ey[1], 2)]
     x0, y0, x1, y1 = (float(v) for v in box)
     f, r, s = (float(sb.get(k) or 0) for k in ("front", "rear", "side"))
-    if (x1 - x0) - 2 * s < 1.0 or (y1 - y0) - f - r < 1.0:
+    ext = (y or {}).get("exterior_side_m")
+    others = [q["points_m"] for q in streets or [] if q.get("use") != "lane" and len(q.get("points_m") or []) >= 2 and not _same_street(q.get("name"), front_street)]
+    flank = [bool(ext is not None and others) and min(_street_gap(tuple(to_m(e, (y0 + y1) / 2)), pts) for pts in others) <= FLANK_M for e in (x0, x1)]
+    sl, sr = (float(ext) if flank[i] else s for i in (0, 1))
+    if (x1 - x0) - sl - sr < 1.0 or (y1 - y0) - f - r < 1.0:
         return None
-    ring = [to_m(x0 + s, y0 + f), to_m(x1 - s, y0 + f), to_m(x1 - s, y1 - r), to_m(x0 + s, y1 - r)]
-    mx = (x0 + x1) / 2
-    return {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(px, py)] for px, py in ring], "area_m2": round(((x1 - x0) - 2 * s) * ((y1 - y0) - f - r), 1),
-            "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
-            "placeholder": list((y or {}).get("placeholder_yards") or []), "framed": True,
-            "marks": {"front": to_m(mx, y0 + f / 2), "rear": to_m(mx, y1 - r / 2), "side": to_m(x0 + s / 2, (y0 + y1) / 2)}}
+    ring = [to_m(x0 + sl, y0 + f), to_m(x1 - sr, y0 + f), to_m(x1 - sr, y1 - r), to_m(x0 + sl, y1 - r)]
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    out = {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(px, py)] for px, py in ring], "area_m2": round(((x1 - x0) - sl - sr) * ((y1 - y0) - f - r), 1),
+           "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
+           "placeholder": list((y or {}).get("placeholder_yards") or []), "framed": True, "front_street": front_street,
+           "marks": {"front": to_m(mx, y0 + f / 2), "rear": to_m(mx, y1 - r / 2), "side": to_m(x0 + sl / 2, my) if sl <= sr else to_m(x1 - sr / 2, my)}}
+    if max(sl, sr) > s:
+        out["exterior_side_m"] = max(sl, sr)
+        out["marks"]["exterior_side"] = to_m(x1 - sr / 2, my) if sl <= sr else to_m(x0 + sl / 2, my)
+    return out
+
+
+def _placeholder_words(keys: list) -> str:
+    ks = [str(k) for k in keys]
+    many = len(ks) > 1
+    return f"the {' and '.join(ks)} yard{'s are' if many else ' is'} the tool's placeholder{'s' if many else ''}, not the schedule's"
+
+
+def _first_m(text: str | None, pattern: str) -> float | None:
+    m = re.search(pattern, text or "")
+    return float(m.group(1)) if m else None
+
+
+def _siting_rows(d: str, on: date, rules: list[Rule], masses: list[dict], lot_ring: list | None, axes: tuple | None,
+                 area: float, frontage: float | None, cover: float) -> list[dict[str, Any]]:
+    """The siting checks a planner runs first (9 Dec 2026, the planner's second walk, feature 3), from the district's own
+    setbacks and height rules: site coverage, building depth, the distance between buildings on the site, the site's
+    frontage and area, and the north envelope (RM-4 s.3.1.2.8). Each row only where the schedule sets the figure; a
+    figure the rules hold only in words (a `*_note`) is read from its words and says so."""
+    from . import suggest
+    rs = suggest._district_rule(rules, on, "district_setbacks", d)
+    rh = suggest._district_rule(rules, on, "district_outright_height", d)
+    sb, hp = (rs[1] if rs else {}), (rh[1] if rh else {})
+    rows: list[dict[str, Any]] = []
+    ground = [m["tiers"][0]["ring"] if m.get("tiers") else m["ring"] for m in masses]
+    cov = sb.get("max_site_coverage")
+    if cov and area:
+        share = cover / area
+        rows.append({"figure": "Coverage", "scheme": round(share, 3), "limit": cov, "status": "pass" if share <= float(cov) + 0.005 else "fail",
+                     "words": f"{share:.0%} of the site against the {float(cov):.0%} the schedule allows ({rs[0]})"})
+    # building depth: the footprint's extent from the front to the rear, against a depth the schedule sets in words
+    note = sb.get("building_depth_note")
+    if note and axes:
+        _, ax_v, site_depth = axes
+        ext = [p[0] * ax_v[0] + p[1] * ax_v[1] for r in ground for p in r]
+        depth = max(ext) - min(ext) if ext else 0.0
+        pct, fixed = _first_m(note, r"(\d+(?:\.\d+)?)% of the site depth"), _first_m(note, r"depth (\d+(?:\.\d+)?) m")
+        lim = (pct / 100 * site_depth) if pct else fixed
+        if lim:
+            rows.append({"figure": "Building depth", "scheme": round(depth, 1), "limit": round(lim, 1), "status": "pass" if depth <= lim + 0.05 else "fail",
+                         "words": f"{depth:.1f} m deep against {lim:.1f} m (" + (f"{pct:g}% of the site's {site_depth:.1f} m" if pct else "the schedule's figure")
+                                  + f"), read from the rule's words: {note.split(' (')[0]}"})
+    # separation between principal buildings on one site
+    sep = _first_m(sb.get("separation_note"), r"at least (\d+(?:\.\d+)?) m apart")
+    if sep:
+        if len(ground) > 1:
+            gap = min(min(_seg_dist(tuple(p), a[i], a[(i + 1) % len(a)]) for p in b for i in range(len(a)))
+                      for j, a in enumerate(ground) for k, b in enumerate(ground) if j != k)
+            rows.append({"figure": "Separation", "scheme": round(gap, 1), "limit": sep, "status": "pass" if gap >= sep - 0.05 else "conditional",
+                         "words": f"{gap:.1f} m between the buildings against {sep:g} m ({sb['separation_note'].split(', not tested')[0]})"})
+        else:
+            rows.append({"figure": "Separation", "scheme": None, "limit": sep, "status": "info",
+                         "words": f"one building on the site, so the {sep:g} m between principal buildings does not arise"})
+    # the site: its area and its frontage against the schedule's
+    amin = sb.get("site_area_min") or {}
+    if amin.get("m2") and area:
+        ok = area >= float(amin["m2"]) - 0.5
+        rows.append({"figure": "Site area", "scheme": round(area), "limit": amin["m2"], "status": "pass" if ok else "conditional",
+                     "words": f"{area:,.0f} m² against the {float(amin['m2']):,.0f} m² minimum" + (f" for {amin['use']}" if amin.get("use") else "") + f" ({amin.get('clause') or rs[0]})"
+                              + ("" if ok else "; the Director of Planning may relax it for a locked-in site")})
+    fmax = sb.get("max_site_frontage_m") or (sb.get("site_frontage_max") or {}).get("m")
+    fclause = sb.get("max_site_frontage_clause") or (sb.get("site_frontage_max") or {}).get("clause")
+    if fmax and frontage:
+        ok = frontage <= float(fmax) + 0.05
+        var = sb.get("max_site_frontage_variance")
+        rows.append({"figure": "Frontage", "scheme": round(frontage, 1), "limit": fmax, "status": "pass" if ok else ("conditional" if var else "fail"),
+                     "words": f"{frontage:.1f} m of frontage against the {float(fmax):g} m most" + (f" ({fclause})" if fclause else "")
+                              + ("" if ok or not var else f"; may be varied under {var}")})
+    # the north envelope: a vertical at the north, northeast or northwest lot line, then a plane into the site
+    ne = hp.get("north_envelope")
+    if ne and lot_ring and len(lot_ring) >= 3:
+        rise = math.tan(math.radians(float(ne["angle_from_vertical_deg"]) - 90.0))
+        ring = lot_ring[:-1] if lot_ring[0] == lot_ring[-1] else lot_ring
+        ccw = sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring))) > 0
+        north = []
+        for i in range(len(ring)):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(ex, ey)
+            if L < 1.0:
+                continue
+            nx, ny = (ey / L, -ex / L) if ccw else (-ey / L, ex / L)       # the outward normal
+            if ny >= math.cos(math.radians(67.5)):                          # facing north, northeast or northwest
+                north.append((a, b))
+        if north:
+            worst = None
+            for m in masses:
+                for t in (m.get("tiers") or [m]):
+                    top = float(t.get("base_z") or 0) + float(t["height_m"])
+                    for p in t["ring"]:
+                        dist = min(_seg_dist(tuple(p), a, b) for a, b in north)
+                        over = top - (float(ne["vertical_m"]) + dist * rise)
+                        if worst is None or over > worst[0]:
+                            worst = (over, dist, top)
+            ok = worst is None or worst[0] <= 0.05
+            rows.append({"figure": "North envelope", "scheme": round(worst[2], 1) if worst else None, "limit": ne["vertical_m"], "status": "pass" if ok else "fail",
+                         "words": (f"inside the envelope from {float(ne['vertical_m']):g} m at the {ne['faces']}" if ok
+                                   else f"{worst[0]:.1f} m above the envelope {worst[1]:.1f} m in from the {ne['faces']} (the mass's {worst[2]:.1f} m top)")
+                                  + f" ({ne['clause']}; the plane read as rising {float(ne['angle_from_vertical_deg']) - 90:g}° from the horizontal, "
+                                    "the tool's reading of the schedule's diagram)"})
+    return rows
 
 
 def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], tested: str | None, tenure: str, on: date,
-                 rules: list[Rule], cache: dict, ground_at) -> dict[str, Any] | None:
+                 rules: list[Rule], cache: dict, ground_at, front: str | None = None) -> dict[str, Any] | None:
     """An architect's scheme stood on the planner's area (8 Dec 2026, Kai: "allow architects to send files for testing
     to the city planner"; his choice, "stand it on the map"). `scheme` is what the planner's page takes from the
     architect's package: {label, lot_lonlat, site_area_m2, frontage_m, depth_m, homes, masses: [{footprint_lonlat,
@@ -601,8 +746,32 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
     figures = {"height_m": round(top, 1), "storeys": storeys, "gfa_m2": round(gfa) if gfa else None, "fsr": round(gfa / area, 2) if gfa and area else None,
                "homes": homes, "footprint_m2": round(cover, 1), "coverage": round(cover / area, 3) if area else None, "site_area_m2": round(area, 1)}
 
+    # the lot's axes for the siting checks, from the front every reading takes: (along the front, front to rear, depth)
+    frame = scheme.get("frame") if isinstance(scheme.get("frame"), dict) else None
+    theirs = scheme.get("front_street") if isinstance(scheme.get("front_street"), str) else None
+    own_front = bool(front) and not _same_street(front, theirs)
+    fronts_here = _fronts_of([{"ring_m": lot_m or ring_m}], streets) if (lot_m or ring_m) else []
+    axes, frontage_along = None, short or None
+    try:
+        if frame and not own_front and all(isinstance(frame.get(k), list) for k in ("origin", "x", "y")) and frame.get("box_m"):
+            o = P(float(frame["origin"][0]), float(frame["origin"][1]))
+            ex = P(float(frame["x"][0]), float(frame["x"][1]))
+            ey = P(float(frame["y"][0]), float(frame["y"][1]))
+            ux, uy = [ex[0] - o[0], ex[1] - o[1]], [ey[0] - o[0], ey[1] - o[1]]
+            lx, ly = math.hypot(*ux), math.hypot(*uy)
+            x0, y0, x1, y1 = (float(v) for v in frame["box_m"])
+            axes = ([ux[0] / lx, ux[1] / lx], [uy[0] / ly, uy[1] / ly], y1 - y0)
+            frontage_along = x1 - x0
+        elif lot_m or ring_m:
+            F = _lot_frame(lot_m or ring_m, streets, front or theirs)
+            axes = (F["u"], F["v"], F["depth"])
+            frontage_along = F["a"][1] - F["a"][0]
+    except (TypeError, ValueError, ZeroDivisionError):
+        axes = None
+
     def reading(basis: str, d: str | None, s: dict) -> dict[str, Any]:
         out: dict[str, Any] = {"basis": basis, "district": d, "rows": [], "yards": None}
+        lim = None
         if not d:
             out["rows"].append({"figure": "Zoning", "scheme": None, "limit": None, "status": "uncertain",
                                 "words": "the lots under the scheme are in more than one district, or none was found" if basis == "as_zoned" else "no district"})
@@ -624,8 +793,9 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
                 w = lim["fsr_short"]
             out["rows"].append({"figure": "FSR", "scheme": figures["fsr"], "limit": lim["fsr"], "status": st, "words": w})
             out["rule_ids"] = lim["rule_ids"]
-        frame = scheme.get("frame") if isinstance(scheme.get("frame"), dict) else None
-        ys = (_yards_framed(frame, P, U, y, d) if frame else None) or (_yards_on(ring_m, streets, y, d, U) if (ring_m and y) else None)
+        # one front: the architect's (their frame, whose street is `front_street`) unless the planner chose another street
+        ys = ((_yards_framed(frame, P, U, y, d, streets, theirs) if (frame and not own_front) else None)
+              or (_yards_on(ring_m, streets, y, d, U, front or theirs) if (ring_m and y) else None))
         out["yards"] = ys
         if ys:
             # each corner of the footprint outside the box, by how far and into which yard: the box's edges run front,
@@ -635,11 +805,13 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
             for p in pts:
                 if _inside(tuple(p), ring_y):
                     continue
-                d, i = min((_seg_dist(p, ring_y[i], ring_y[(i + 1) % 4]), i) for i in range(4))
+                dd, i = min((_seg_dist(p, ring_y[i], ring_y[(i + 1) % 4]), i) for i in range(4))
                 k = ("front", "side", "rear", "side")[i]
-                into[k] = max(into.get(k, 0.0), d)
+                into[k] = max(into.get(k, 0.0), dd)
             into = {k: v for k, v in into.items() if v > 0.3}
-            yards = f"front {ys['front_m']:g} m, rear {ys['rear_m']:g} m, sides {ys['side_m']:g} m"
+            yards = (f"front {ys['front_m']:g} m, rear {ys['rear_m']:g} m, sides {ys['side_m']:g} m"
+                     + (f", the exterior side {ys['exterior_side_m']:g} m" if ys.get("exterior_side_m") else "")
+                     + (f"; the front on {ys['front_street']}" if ys.get("front_street") else ""))
             st = "fail" if into else "pass"
             words = (f"inside the yards ({yards})" if st == "pass"
                      else "stands " + " and ".join(f"{v:.1f} m into the {k} yard{'s' if k == 'side' else ''}" for k, v in sorted(into.items(), key=lambda kv: -kv[1])) + f" ({yards})")
@@ -648,10 +820,23 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
                 # it, is uncertain; a fail stays only where the scheme stands into a yard the schedule sets
                 held = {str(k).split()[0].lower().rstrip("s") for k in ys["placeholder"]}
                 st = "fail" if any(k not in held for k in into) else "uncertain"
-                words += f"; the {', '.join(ys['placeholder'])} yards are the tool's placeholders, not the schedule's"
+                words += f"; {_placeholder_words(ys['placeholder'])}"
             out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": st, "words": words})
+        elif y and isinstance(y.get("setbacks_m"), dict) and axes:
+            # the yards leave no building on the lot as fronted (9 Dec 2026, the planner's second walk: RT-3's 20 m rear
+            # yard on a lot 15.3 m deep from Heatley Ave read as nothing at all)
+            sb = y["setbacks_m"]
+            f_, r_ = float(sb.get("front") or 0), float(sb.get("rear") or 0)
+            fs = (front if own_front else theirs) or "the front the tool reads"
+            out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": "uncertain",
+                                "words": f"the yards leave no building on this lot fronted on {fs}: front {f_:g} m and rear {r_:g} m on a lot {axes[2]:.1f} m deep"
+                                         + ("; the other street as the front, a lane behind, or the Director's variance for the yards are the planner's to weigh" if len(fronts_here) > 1 else
+                                            "; a lane behind or the Director's variance for the yards are the planner's to weigh")
+                                         + (f"; {_placeholder_words(y['placeholder_yards'])}" if y.get("placeholder_yards") else "")})
         else:
             out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": "uncertain", "words": "no yards were read for this lot"})
+        if lim:
+            out["rows"].extend(_siting_rows(d, on, rules, masses, lot_m or ring_m, axes, area, frontage_along, cover))
         if y and y.get("assessed"):
             out["schedule_building"] = {k: y.get(k) for k in ("storeys", "height_m", "gfa_m2", "fsr", "homes")}
             if homes is not None:
@@ -661,8 +846,14 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
         return out
 
     readings = [reading("as_zoned", district, site)]
-    if tested:
-        readings.append(reading("tested", tested, dict(site, tested_district=tested)))
+    # the district the scheme asks for is its own (9 Dec 2026, the planner's second walk: a scheme opened after a test of
+    # RM-4 elsewhere read "against RM-4, the district asked" while its route said R3-1): read first, marked `asked`;
+    # the planner's own test, where it is another district, is a reading beside it, marked `planner`
+    asked = scheme.get("asked_district") if isinstance(scheme.get("asked_district"), str) and scheme.get("asked_district") else None
+    if asked:
+        readings.append(dict(reading("tested", asked, dict(site, tested_district=asked)), asked=True))
+    if tested and tested != asked:
+        readings.append(dict(reading("tested", tested, dict(site, tested_district=tested)), planner=True))
     c = _centroid(ring_m) if ring_m else _centroid(masses[0]["ring"])
     return {"label": scheme.get("label"), "lots": [x["id"] for x in under], "addresses": [x["address"] for x in under if x.get("address")],
             "district": district, "districts": districts, "tenure": tenure, "lot_ring_m": lot_m, "masses": masses, "ground_m": ground_at(c[0], c[1]),
@@ -742,10 +933,25 @@ def _seg_dist(p: tuple[float, float], a: list, b: list) -> float:
     return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
 
 
-def _lot_frame(ring_m: list, streets: list[dict]) -> dict[str, Any]:
+FLANK_M = 12.0        # a named street within this of a side of the lot's box runs along it: a corner's flanking street (lookup.CROSS_FROM_LOT_M)
+
+
+def _same_street(a: str | None, b: str | None) -> bool:
+    norm = lambda s: " ".join(str(s or "").lower().replace(".", "").split())
+    return bool(a and b) and norm(a) == norm(b)
+
+
+def _street_gap(p: tuple[float, float], pts: list) -> float:
+    return min((_seg_dist(p, pts[j], pts[j + 1]) for j in range(len(pts) - 1)), default=float("inf"))
+
+
+def _lot_frame(ring_m: list, streets: list[dict], front: str | None = None) -> dict[str, Any]:
     """The lot's own frame in the area's metres, for drawing a building laid out in it: the smallest box round the
     outline, its first axis along the shorter side (the frontage, as the area reads it), and the front the end of the
-    box nearer a street that is not a lane (the first end where no street is near)."""
+    box nearer a street that is not a lane (the first end where no street is near). `front` (9 Dec 2026, the planner's
+    second walk: "one front per corner site"): a street's name; where that street runs along a side of the box, that
+    side is the front, a long side as well as a short one. `flank` says which ends of the frontage axis (u0, u1) have
+    another named street along them, so a corner's exterior side yard is set there."""
     best = None
     n = len(ring_m)
     for i in range(n):
@@ -762,20 +968,52 @@ def _lot_frame(ring_m: list, streets: list[dict]) -> dict[str, Any]:
     _, u, (u0, u1), v, (v0, v1) = best
     if u1 - u0 > v1 - v0:
         u, (u0, u1), v, (v0, v1) = v, (v0, v1), u, (u0, u1)
+    named_s = [s for s in streets if s.get("use") != "lane" and len(s.get("points_m") or []) >= 2]
+    named = [s["points_m"] for s in named_s]
+    asked = [s["points_m"] for s in named_s if _same_street(s.get("name"), front)] if front else []
+    if asked:
+        # the street asked for: the side of the box nearest it is the front, turning the frame where it is a long side
+        at0 = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
+        gap = lambda p: min(_street_gap(p, pts) for pts in asked)
+        ends = gap(at0((u0 + u1) / 2, v0)), gap(at0((u0 + u1) / 2, v1))
+        sides = gap(at0(u0, (v0 + v1) / 2)), gap(at0(u1, (v0 + v1) / 2))
+        if min(sides) < min(ends):
+            u, (u0, u1), v, (v0, v1) = v, (v0, v1), u, (u0, u1)
     at = lambda a, b: (a * u[0] + b * v[0], a * u[1] + b * v[1])
-    named = [s["points_m"] for s in streets if s.get("use") != "lane"]
 
-    def near(b: float) -> float:
+    def near(b: float, among: list) -> float:
         p = at((u0 + u1) / 2, b)
-        return min((_seg_dist(p, pts[j], pts[j + 1]) for pts in named for j in range(len(pts) - 1)), default=0.0)
-    front_v0 = near(v0) <= near(v1)
-    return {"u": u, "v": v, "a": (u0, u1), "front": v0 if front_v0 else v1, "dir": 1.0 if front_v0 else -1.0, "depth": v1 - v0}
+        return min((_street_gap(p, pts) for pts in among), default=0.0)
+    among = asked or named
+    front_v0 = near(v0, among) <= near(v1, among)
+    fb = v0 if front_v0 else v1
+    front_name = next((s.get("name") for s in named_s if min(_street_gap(at((u0 + u1) / 2, fb), s["points_m"]), 1e9) <= FLANK_M), None) if named_s else None
+    # another named street along an end of the frontage axis: a flanking street, its side an exterior side yard
+    others = [s["points_m"] for s in named_s if not _same_street(s.get("name"), front_name)]
+    mid_v = (v0 + v1) / 2
+    flank = [bool(others) and min(_street_gap(at(e, mid_v), pts) for pts in others) <= FLANK_M for e in (u0, u1)]
+    return {"u": u, "v": v, "a": (u0, u1), "front": fb, "dir": 1.0 if front_v0 else -1.0, "depth": v1 - v0,
+            "front_street": front_name, "flank": flank}
 
 
-def _r11_on(ring_m: list, info: dict, streets: list[dict]) -> list[dict[str, Any]]:
+def _fronts_of(lots: list[dict], streets: list[dict]) -> list[str]:
+    """The named streets that run along any of these lots (within FLANK_M of an edge's middle), by name, once each."""
+    out: list[str] = []
+    for x in lots:
+        ring = x.get("ring_m") or []
+        mids = [((ring[i][0] + ring[(i + 1) % len(ring)][0]) / 2, (ring[i][1] + ring[(i + 1) % len(ring)][1]) / 2) for i in range(len(ring))]
+        for s in streets:
+            if s.get("use") == "lane" or not s.get("name") or len(s.get("points_m") or []) < 2 or any(_same_street(s["name"], n) for n in out):
+                continue
+            if any(_street_gap(m, s["points_m"]) <= FLANK_M for m in mids):
+                out.append(s["name"])
+    return out
+
+
+def _r11_on(ring_m: list, info: dict, streets: list[dict], front: str | None = None) -> list[dict[str, Any]]:
     """The R1-1 buildings in the area's metres: each laid out in the lot's frame (x along the frontage from a side lot
     line, y in from the front lot line), stretched to the lot's box where the equivalent rectangle differs from it."""
-    F = _lot_frame(ring_m, streets)
+    F = _lot_frame(ring_m, streets, front)
     (u0, u1), W, D = F["a"], info["frontage_m"] or 1.0, info["depth_m"] or 1.0
     ku, kv = (u1 - u0) / W, F["depth"] / D
     out = []
@@ -788,7 +1026,7 @@ def _r11_on(ring_m: list, info: dict, streets: list[dict]) -> list[dict[str, Any
     return out
 
 
-def _yards_on(ring_m: list, streets: list[dict], y: dict | None, district: str | None, U) -> dict[str, Any] | None:
+def _yards_on(ring_m: list, streets: list[dict], y: dict | None, district: str | None, U, front: str | None = None) -> dict[str, Any] | None:
     """The yards a reading's plate was set inside, drawn on the lot (8 Dec 2026, Kai: the planner "should also see the
     setbacks on the site"): the front yard off the end nearer a named street, the rear yard off the other end, a side
     yard off each side, as a box in the lot's frame (`_lot_frame`). `ring_lonlat` is the same box for the map (`U`
@@ -796,20 +1034,29 @@ def _yards_on(ring_m: list, streets: list[dict], y: dict | None, district: str |
     sb = (y or {}).get("setbacks_m")
     if not isinstance(sb, dict):
         return None
-    F = _lot_frame(ring_m, streets)
+    F = _lot_frame(ring_m, streets, front)
     (u0, u1), D = F["a"], F["depth"]
     f, r, s = (float(sb.get(k) or 0) for k in ("front", "rear", "side"))
-    if (u1 - u0) - 2 * s < 1.0 or D - f - r < 1.0:
+    # a corner's flanking street takes the schedule's exterior side yard (R3 s.3.1.2.4(a): 3.7 m), the other side the
+    # interior one (9 Dec 2026, the planner's second walk: the E Georgia side was read as a 1.8 m interior side yard)
+    ext = (y or {}).get("exterior_side_m")
+    sl, sr = (float(ext) if (ext is not None and F["flank"][i]) else s for i in (0, 1))
+    if (u1 - u0) - sl - sr < 1.0 or D - f - r < 1.0:
         return None
     pt = lambda a, b: [round(a * F["u"][0] + b * F["v"][0], 2), round(a * F["u"][1] + b * F["v"][1], 2)]
     b0, b1 = F["front"] + F["dir"] * f, F["front"] + F["dir"] * (D - r)
-    ring = [pt(u0 + s, b0), pt(u1 - s, b0), pt(u1 - s, b1), pt(u0 + s, b1)]
-    return {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(x, yy)] for x, yy in ring], "area_m2": round(((u1 - u0) - 2 * s) * (D - f - r), 1),
-            "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
-            "placeholder": list((y or {}).get("placeholder_yards") or []),
-            # where each yard is measured, for labels: the middle of each yard's strip
-            "marks": {"front": pt((u0 + u1) / 2, F["front"] + F["dir"] * f / 2), "rear": pt((u0 + u1) / 2, F["front"] + F["dir"] * (D - r / 2)),
-                      "side": pt(u0 + s / 2, F["front"] + F["dir"] * D / 2)}}
+    ring = [pt(u0 + sl, b0), pt(u1 - sr, b0), pt(u1 - sr, b1), pt(u0 + sl, b1)]
+    inner = 0 if sl <= sr else 1
+    out = {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(x, yy)] for x, yy in ring], "area_m2": round(((u1 - u0) - sl - sr) * (D - f - r), 1),
+           "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
+           "placeholder": list((y or {}).get("placeholder_yards") or []), "front_street": F["front_street"],
+           # where each yard is measured, for labels: the middle of each yard's strip
+           "marks": {"front": pt((u0 + u1) / 2, F["front"] + F["dir"] * f / 2), "rear": pt((u0 + u1) / 2, F["front"] + F["dir"] * (D - r / 2)),
+                     "side": pt(u0 + sl / 2 if inner == 0 else u1 - sr / 2, F["front"] + F["dir"] * D / 2)}}
+    if max(sl, sr) > s:
+        out["exterior_side_m"] = max(sl, sr)
+        out["marks"]["exterior_side"] = pt(u1 - sr / 2 if inner == 0 else u0 + sl / 2, F["front"] + F["dir"] * D / 2)
+    return out
 
 
 def _footprint(ring_m: list, area_m2: float, plate_m2: float, yards: dict | None) -> tuple[list, bool]:
@@ -870,7 +1117,7 @@ def _adjoining_groups(lots: list[dict]) -> list[list[int]]:
 
 def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenure: str, on: date, rules: list[Rule], cache: dict,
                 r11o: dict | None = None, streets: list[dict] | None = None, U=None, limits: str = "outright",
-                most_seen: list | None = None) -> list[dict[str, Any]]:
+                most_seen: list | None = None, front: str | None = None) -> list[dict[str, Any]]:
     """The chosen lots that adjoin, each group read as one site for the new development (1 Dec 2026, Kai: "when two
     sites are combined, the combined lots should be considered as one property for the new development"). The group's
     outline is `assembly.merge_lonlat`'s, its frontage the shorter side of that outline's equivalent rectangle, and it
@@ -922,7 +1169,7 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
              "shared_m": round(sum(s["length_m"] for s in res["shared"]), 1), "holes_m2": res["holes"], "overlap_m2": res["overlap_m2"],
              "ground_m": round(sum(x["ground_m"] for x in members) / len(members), 1),
              "as_zoned": zoned, "tested": test, "own": own_y, "scenario": scen}
-        ys = _yards_on(ring_m, streets or [], test or zoned, tested if test else site["zoning_district"], U) if (U and (test or zoned)) else None
+        ys = _yards_on(ring_m, streets or [], test or zoned, tested if test else site["zoning_district"], U, front) if (U and (test or zoned)) else None
         if ys:
             a["yards"] = ys
         if scen.get("assessed") and scen.get("plate_m2") and scen.get("height_m"):
@@ -942,7 +1189,7 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
 
 def read(data: dict, on: date, tested: str | None = None, selected: list | None = None, tenure: str = "other",
          rules: list[Rule] | None = None, own: dict | None = None, assemble: bool = False, r11: dict | None = None,
-         limits: str = "outright", scheme: dict | None = None) -> dict[str, Any]:
+         limits: str = "outright", scheme: dict | None = None, front: str | None = None) -> dict[str, Any]:
     """The area lot by lot. `scheme`: an architect's scheme to stand among the lots and read (`_scheme_read`). `limits`: a tested district read at its outright figures, or at "most", the most its clauses
     allow for the tenure (`_most_yield`); the result's `limits` says which and whether any lot reads higher.
     `selected` is the ids of the lots the tested district is applied to (None: every lot);
@@ -1091,7 +1338,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         # the yards: those of the zoning in force on every lot, and on a chosen lot under test those of the tested
         # schedule (or, under the planner's own envelope, of the schedule it is measured against)
         yz = _yards_on(ring_m, streets, zoned, district, U) if zoned else None
-        ys = _yards_on(ring_m, streets, test, tested, U) if test else yz
+        ys = _yards_on(ring_m, streets, test, tested, U, front if is_sel else None) if test else (_yards_on(ring_m, streets, zoned, district, U, front) if (zoned and front and chosen is not None and is_sel) else yz)
         if yz:
             lot["yards_as_zoned"] = yz
         if lot["selected"] and ys:
@@ -1108,8 +1355,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         lots.append(lot)
     if not lots:
         raise ValueError("None of the parcels found there could be read.")
-    scheme_read = _scheme_read(scheme, P, U, lots, streets, tested, tenure, on, rules, cache, ground_at) if isinstance(scheme, dict) else None
-    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets, U, limits, most_seen) if (assemble and (tested or own)) else []
+    scheme_read = _scheme_read(scheme, P, U, lots, streets, tested, tenure, on, rules, cache, ground_at, front) if isinstance(scheme, dict) else None
+    groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets, U, limits, most_seen, front) if (assemble and (tested or own)) else []
     # what the tested schedule allows past its outright figures, for the planner's choice between the two
     limits_read = None
     if tested and r11o is None:
@@ -1189,6 +1436,10 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({k: own.get(k) for k in ("height_m", "storeys", "floor_to_floor_m", "coverage") if own.get(k)} if own else None), "tenure": tenure, "lots": lots,
         "assemblies": groups, "r11": r11_read, "limits": limits_read, "scheme": scheme_read, "levies": levy,
+        # the streets the chosen lots front on (a named street along any of them), for the planner to choose the front
+        # from; and the front asked, where one was (9 Dec 2026, "one front per corner site")
+        "fronts": _fronts_of(lots if (chosen is None and len(lots) <= 24) else [x for x in lots if chosen is not None and x["id"] in chosen], streets),
+        "front": front or None,
         "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "toa": toa_totals,

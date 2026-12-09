@@ -194,7 +194,13 @@
           "params": {
             "max_height_m": 10.7,
             "max_height_m_social_housing_variance": 19.9,
-            "social_housing_height_clause": "s.3.1.2.11"
+            "social_housing_height_clause": "s.3.1.2.11",
+            "north_envelope": {
+              "vertical_m": 7.3,
+              "angle_from_vertical_deg": 120,
+              "faces": "north, northeast or northwest property line",
+              "clause": "s.3.1.2.8"
+            }
           },
           "source": {
             "title": "City of Vancouver Zoning and Development By-law, RM-4 District Schedule (consolidation dated October 2026)",

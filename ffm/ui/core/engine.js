@@ -155,7 +155,8 @@ def ffm_area_read(body_json):
                                     selected=b.get("selected") if isinstance(b.get("selected"), list) else None, tenure=b.get("tenure") or "other",
                                     own=b.get("own") if isinstance(b.get("own"), dict) else None, assemble=b.get("assemble") is True,
                                     r11=b.get("r11") if isinstance(b.get("r11"), dict) else None, limits=b.get("limits") or "outright",
-                                    scheme=b.get("scheme") if isinstance(b.get("scheme"), dict) else None))
+                                    scheme=b.get("scheme") if isinstance(b.get("scheme"), dict) else None,
+                                    front=b.get("front") if isinstance(b.get("front"), str) and b.get("front") else None))
     except ValueError as e:
         return json.dumps({"error": str(e)})
 

@@ -199,7 +199,10 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     beds = opt.get("beds") if isinstance(opt.get("beds"), (int, float)) and not isinstance(opt.get("beds"), bool) and opt.get("beds") > 0 else None
     # homes to own or a market rental say so (5 Dec 2026, the role pass: "independent rental (other)" for homes sold);
     # the page's memo/front.js OWN_TENURE_WORDS is the twin
-    own = OWN_TENURE_WORDS.get(opt.get("tenure")) if kind == "independent" else None
+    # a group's legal form says what the homes are (8 Dec 2026: a co-op read "homes to own or to sell")
+    from .cohousing import LEGAL_FORM_SHORT
+    form = LEGAL_FORM_SHORT.get(str(opt.get("legal_form") or ""))
+    own = ((f"homes in {form}" if form else OWN_TENURE_WORDS.get(opt.get("tenure"))) if kind == "independent" else None)
     what = own or ("independent rental" if kind == "independent" else HOUSING_WORDS[kind])
     head = (f"{homes} home{'s' if homes != 1 else ''}" if homes else "") + (f"{' and ' if homes else ''}{int(beds)} beds" if beds else "")
     housed = f"{head or 'No homes entered'}, {what}"
@@ -252,6 +255,12 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
         if proforma.get("view"):
             money["view"] = proforma["view"]
             money["per_household"] = (proforma.get("household") or {}).get("per_household")
+            # each home its own floor (8 Dec 2026): the least and the most a household carries, and the month of each
+            by = [x for x in (proforma.get("household") or {}).get("by_home") or [] if x.get("cost_cad") is not None]
+            if by:
+                money["household_range"] = [min(x["cost_cad"] for x in by), max(x["cost_cad"] for x in by)]
+                months = [x["monthly_cad"] for x in by if x.get("monthly_cad") is not None]
+                money["monthly_range"] = [min(months), max(months)] if months else None
             money["sale"] = proforma.get("sale")
     routes = (ans.get("allowed") or {}).get("routes") or {}
     verdicts = [{"label": v["label"], "verdict": v["verdict"]} for v in routes.values()] or [
@@ -282,6 +291,11 @@ def view_amount(m: dict) -> str:
     if view == "cost":
         return f"A rough building cost of {_cad(cap)}, a catalogue placeholder, not a quote."
     if view == "household":
+        rng, mo = m.get("household_range"), m.get("monthly_range")
+        span = lambda r: _cad(r[0]) if r[0] == r[1] else f"{_cad(r[0])} to {_cad(r[1])}"
+        if rng:
+            return (f"A rough building cost of {_cad(cap)}: {span(rng)} a household, each home its own floor"
+                    + (f"; about {span(mo)} a month." if mo else "."))
         return f"A rough building cost of {_cad(cap)}" + (f", {_cad(m['per_household'])} a household." if m.get("per_household") is not None else ".")
     if view == "sale":
         s = m.get("sale") or {}

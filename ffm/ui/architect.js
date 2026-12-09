@@ -33,7 +33,7 @@
 import { $, $$, fmtNum, getPath, h, reducedMotion, setPath, setStatus, toast, todayISO } from "./core/util.js";
 import { archCoop, archHome, archMoney, guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
-import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, OPTION_FIELDS } from "./fields.js";
+import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, LEGAL_FORMS, OPTION_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm } from "./schedule.js";
 import { blankOption, loadDemo, markStale, onOptionChange } from "./files.js";
 import { byRev, openRun, runName, runRules, syncRunButton } from "./runs.js";
@@ -49,7 +49,7 @@ import { showInputs } from "./modes.js";
 import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
 // the cohousing planner's households at 03 and co-op funding at 04 (8 Dec 2026; core/state.js archCoop)
-import { coopAdopt, coopBody, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopWrite, wireCoop } from "./coop-sheet.js";
+import { coopAdopt, coopBody, coopForm, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopWrite, setCoopForm, wireCoop } from "./coop-sheet.js";
 
 const CHECK = `<svg class="route-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9"/></svg>`;
 const MIX_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus"];
@@ -320,6 +320,23 @@ function siteSum() {
   return [s.tested_district ? `${s.tested_district}, tested` : s.zoning_district, s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "", s.frontage_m ? `${fmtNum(s.frontage_m)} × ${fmtNum(s.depth_m)} m` : ""].filter(Boolean).join(" · ");
 }
 
+/* A tenure's word on the sheet: for a cohousing group, "other" is what a co-op or a strata is counted as, not homes to
+   sell (8 Dec 2026, the cohousing walk-through: "owned, to live in or to sell" read as the tool deciding the legal form). */
+const tenureWord = x => (archCoop() && x.key === "other" ? "A co-op or a strata (any other tenure)" : x.word);
+
+/* The group's legal form, under the tenure (option.legal_form; fields.js LEGAL_FORMS): it changes the words and what is
+   left open, not the schedule's count. */
+function coopFormHtml(t) {
+  const v = coopForm();
+  const note = v === "co_op_non_equity" && t === "other"
+    ? "Counted as any other tenure here. Whether the City reads a non-equity co-op as rental, which some schedules allow more homes for, is left open in the memo for the City to answer."
+    : v ? "The schedule's limits stay those of the tenure above; the memo says what the form leaves to a lawyer and a lender."
+    : "A co-op or a strata decides what a lender will finance and who owns the shared spaces. Not decided yet is a fine answer.";
+  return `<label class="arch-field coop-form" for="arch-legal-form"><span class="arch-label">How the group holds it</span>
+      <select id="arch-legal-form">${LEGAL_FORMS.map(([k, w]) => `<option value="${h(k)}"${k === v ? " selected" : ""}>${h(w)}</option>`).join("")}</select>
+      <span class="arch-note">${h(note)}</span></label>`;
+}
+
 /* 02: the zoning proposed, the tenure (each with the floor area the limits give it), the setbacks that zoning asks,
    what the site itself told, the questions left for a person, and the limits clause by clause for whoever wants them. */
 function lotBody() {
@@ -342,8 +359,8 @@ function lotBody() {
           // the tenure in hand reads the building as asked (the architect's own yards or storeys may give one where
           // the schedule's alone give none); the others, the most the limits allow them
           const mine = x.key === t && D && D.storeys && D.tenure === x.key && !(f && f.storeys) ? `${h(fmtNum(D.gfa_m2))} m² · ${st(D.storeys)}, on what you set` : "";
-          return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(x.word)}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
-        }).join("")}</div></div>` : "";
+          return `<button type="button" class="arch-pick" id="arch-tenure-${h(x.key)}" data-tenure="${h(x.key)}" aria-pressed="${x.key === t}"><b>${h(tenureWord(x))}</b><span>${f && f.storeys ? `up to ${h(fmtNum(f.gfa_m2))} m² · ${st(f.storeys)}` : mine || "no building in the limits"}</span></button>`;
+        }).join("")}</div>${archCoop() ? coopFormHtml(t) : ""}</div>` : "";
   // every yard a placeholder: the line under the grid says so once, not once a yard (8 Dec 2026, the UI pass)
   const allPlaceholder = !!D && (D.yards || []).every(y => y.placeholder && !y.yours);
   const yards = D && (D.yards || []).length
@@ -369,7 +386,9 @@ function lotSum() {
   const ask = archHome() ? "Zoning, owned or rented, setbacks" : "Zoning proposed, tenure, setbacks";
   if (!siteNow()) return ask;
   if (!L) return guide.busy.read ? "Reading the limits…" : ask;
-  const word = ((L.tenures || []).find(x => x.key === tenureNow()) || {}).word || "";
+  const x = (L.tenures || []).find(y => y.key === tenureNow());
+  const form = archCoop() && coopForm() ? (LEGAL_FORMS.find(([k]) => k === coopForm()) || ["", ""])[1].split(":")[0] : "";
+  const word = form || (x ? tenureWord(x) : "");
   const yards = D && (D.yards || []).length ? `setbacks ${D.yards.map(y => fmtNum(y.value)).join(" / ")} m` : "";
   return [word, yards].filter(Boolean).join(" · ");
 }
@@ -770,6 +789,15 @@ function wireGroups(el) {
     if (v == null || v < 0) delete A.d.sb[i.dataset.yard]; else A.d.sb[i.dataset.yard] = v;
   })));
   on("#arch-yards-reset", () => setAsked(() => { A.d.sb = {}; }));
+  // the group's legal form: words and open items only, so nothing is read again; after a run the memo goes stale
+  const lf = $("#arch-legal-form", el);
+  if (lf) lf.addEventListener("change", () => {
+    setCoopForm(lf.value);
+    A.touched = true;
+    if (state.run && state.option) { coopWrite(state.option); state.optionDirty = true; markStale("how the group holds it"); }
+    redraw();
+    const again = $("#arch-legal-form"); if (again) again.focus();
+  });
   $$("[data-ask]", el).forEach(b => b.addEventListener("click", () => {
     A.asking = { ...(A.asking || {}), [b.dataset.ask]: true };
     if (b.dataset.ask === "in_transit_oriented_area") A.asking.toa_tier = true;

@@ -931,7 +931,15 @@ def _priced(view: str, site: dict, option: dict, fin: dict, lines: list[dict], u
                  + (f" (×{factor} to the index in force)" if factor != 1.0 else "") + ", with soft costs and contingency"
                  + (", and the land" if land else "; the land is not in it"))
         if view == "household" and households:
-            built += f"; ${total / households:,.0f} a household, shared equally over {households} households"
+            # each home its own floor and an equal share of the rest (8 Dec 2026, the cohousing walk-through: one figure
+            # "shared equally" for homes of 52 and 143 m²)
+            from .cohousing import household_split, mortgage_rate
+            split = household_split(option, layout, total, gfa, mortgage_rate(ledger))
+            costs =[x["cost_cad"] for x in split["homes"] if x.get("cost_cad") is not None]
+            if costs and len(set(costs)) > 1:
+                built += f"; ${min(costs):,.0f} to ${max(costs):,.0f} a household, each home its own floor and an equal share of the rest"
+            else:
+                built += f"; ${total / households:,.0f} a household, shared over {households} households"
         why.append(built)
     else:
         price = _num(fin, "sale_price_per_m2_cad")
@@ -990,7 +998,10 @@ def _priced(view: str, site: dict, option: dict, fin: dict, lines: list[dict], u
         "as_of": ledger.get("run", {}).get("as_of"), "stamp": ledger.get("run", {}).get("stamp", {}).get("stamp"),
     }
     if view == "household":
-        out["household"] = {"households": households, "per_household": round(total / households) if (total and households) else None}
+        from .cohousing import household_split, mortgage_rate
+        split = household_split(option, layout, total, gfa, mortgage_rate(ledger))
+        out["household"] = {"households": households, "per_household": round(total / households) if (total and households) else None,
+                            "basis": split["basis"], "by_home": split["homes"], "terms": split["terms"]}
     if sale is not None:
         out["sale"] = sale
     return out
@@ -1071,8 +1082,20 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
         L.append(f"- {'Building cost' if view != 'sale' else 'Capital cost'} **{_money(c['total'])}**: hard {_money(c['hard'])} (escalated ×{c['escalation']}), soft {_money(c['soft'])}, contingency {_money(c['contingency'])}"
                  + (f", land {_money(c['land'])}" if c.get("land") else ", no land") + ".")
         hh = pf.get("household") or {}
-        if hh.get("per_household") is not None:
-            L.append(f"- Per household **{_money(hh['per_household'])}**, over {hh['households']} households, shared equally.")
+        by = [x for x in hh.get("by_home") or [] if x.get("cost_cad") is not None]
+        if by:
+            t = hh.get("terms") or {}
+            L.append("- Each household carries its home's own floor" + (" as the plans draw it" if hh.get("basis") == "drawn" else "")
+                     + " and an equal share of the rest: " + "; ".join(
+                         f"{x['label']} ({x['count']}) {x['carries_m2']:g} m², **{_money(x['cost_cad'])}**"
+                         + (f", about **{_money(x['monthly_cad'])} a month**, 30% of an income of {_money(x['income_cad'])} a year" if x.get("monthly_cad") is not None else "")
+                         for x in by) + ".")
+            if any(x.get("monthly_cad") is not None for x in by):
+                L.append(f"- A month is the share less a {t.get('down_pct', 0):g}% down payment, repaid at {t.get('rate_pct')}% over {t.get('years')} years"
+                         f"{'' if t.get('down_own') and t.get('years_own') else ' (placeholders where the group has not said)'}. "
+                         "Property tax, insurance and the building's running costs are not in it.")
+        elif hh.get("per_household") is not None:
+            L.append(f"- Per household **{_money(hh['per_household'])}**, over {hh['households']} households.")
         s = pf.get("sale") or {}
         if view == "sale":
             L.append(f"- Sales **{_money(s.get('revenue'))}**: " + (f"{s['saleable_m2']:,.0f} m² of the homes' own floor at {_money(s['price_per_m2'])} a m²." if s.get("revenue") is not None else "no sale price entered, or no homes placed to measure."))

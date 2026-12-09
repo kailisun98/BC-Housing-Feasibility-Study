@@ -44,6 +44,8 @@ export function operatorOf(o) {
 
 // who is housed, where the homes are not social housing (memo.OWN_TENURE_WORDS is the twin; 5 Dec 2026)
 const OWN_TENURE_WORDS = { other: "homes to own or to sell", secured_market_rental: "secured market rental" };
+// cohousing.LEGAL_FORM_SHORT is the twin (tests/test_cohousing_fixes.py)
+const LEGAL_FORM_SHORT = { co_op_non_equity: "a housing co-operative, non-equity", co_op_equity: "a housing co-operative, equity", strata: "a strata" };
 
 export function frontOf(run) {
   const L = run.ledger, o = L.inputs.option || {}, ans = L.summary.answers, pf = run.proforma;
@@ -51,7 +53,9 @@ export function frontOf(run) {
   const homes = Object.values(o.units || {}).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
   const beds = typeof o.beds === "number" && o.beds > 0 ? o.beds : null;
   const head = (homes ? `${homes} home${homes === 1 ? "" : "s"}` : "") + (beds ? `${homes ? " and " : ""}${beds} beds` : "");
-  const own = kind === "independent" ? OWN_TENURE_WORDS[o.tenure] : null;
+  // a group's legal form says what the homes are (8 Dec 2026: a co-op read "homes to own or to sell"; fields.js LEGAL_FORMS)
+  const form = LEGAL_FORM_SHORT[o.legal_form];
+  const own = kind === "independent" ? (form ? `homes in ${form}` : OWN_TENURE_WORDS[o.tenure]) : null;
   let housed = `${head || "No homes entered"}, ${own || (kind === "independent" ? "independent rental" : HOUSING[kind])}`;
   if (o.tenure && !own) housed += ` (${String(o.tenure).replace(/_/g, " ")})`;
   const sup = Number(o.supportive_units || 0);
@@ -91,6 +95,13 @@ export function frontOf(run) {
       to_find: gap != null && gap > 0 ? gap : gap != null ? 0 : null, share: (pf.gap || {}).share_of_capital,
       surplus: gap != null && gap < 0 ? -gap : null, verdict: (pf.verdict || {}).word };
     if (pf.view) Object.assign(money, { view: pf.view, per_household: (pf.household || {}).per_household ?? null, sale: pf.sale || null });
+    // each home its own floor (8 Dec 2026; twin of memo.front_sheet): the least and the most, and the month of each
+    const by = (((pf.household || {}).by_home) || []).filter(x => x.cost_cad != null);
+    if (pf.view && by.length) {
+      const costs = by.map(x => x.cost_cad), months = by.map(x => x.monthly_cad).filter(x => x != null);
+      money.household_range = [Math.min(...costs), Math.max(...costs)];
+      money.monthly_range = months.length ? [Math.min(...months), Math.max(...months)] : null;
+    }
   }
   const rts = (ans.allowed || {}).routes;
   // each verdict with the status its mark wears (26 Nov 2026: the funders' row printed the engine's long sentence with no
@@ -130,7 +141,11 @@ export function viewAmount(m) {
   const cap = m.capital;
   if (cap == null) return "Not computed: no floor area.";
   if (m.view === "cost") return `A rough building cost of ${cad(cap)}, a catalogue placeholder, not a quote.`;
-  if (m.view === "household") return `A rough building cost of ${cad(cap)}${m.per_household != null ? `, ${cad(m.per_household)} a household.` : "."}`;
+  if (m.view === "household") {
+    const span = r => (r[0] === r[1] ? cad(r[0]) : `${cad(r[0])} to ${cad(r[1])}`);
+    if (m.household_range) return `A rough building cost of ${cad(cap)}: ${span(m.household_range)} a household, each home its own floor${m.monthly_range ? `; about ${span(m.monthly_range)} a month.` : "."}`;
+    return `A rough building cost of ${cad(cap)}${m.per_household != null ? `, ${cad(m.per_household)} a household.` : "."}`;
+  }
   if (m.view === "sale") {
     const s = m.sale || {};
     if (s.revenue == null) return `Capital cost ${cad(cap)}. Sales not computed: no sale price is entered.`;

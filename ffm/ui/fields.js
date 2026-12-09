@@ -28,6 +28,11 @@ const SITE_CONTROL = [["", "Not sure"], ["letter_of_intent", "Letter of intent"]
 
 // "other" is homes to own or to sell (suggest's note), so its word says so (5 Dec 2026: a homeowner's run card read "other")
 const TENURES = [["social_housing", "Social housing"], ["secured_market_rental", "Secured market rental"], ["other", "Owned, to live in or to sell"]];
+// how a cohousing group holds the land and the homes (8 Dec 2026; cohousing.LEGAL_FORMS is the twin, a test keeps the keys
+// equal): the schedule's count is the tenure's, a co-op being "any other tenure" unless the City reads it otherwise
+export const LEGAL_FORMS = [["", "Not decided yet"], ["co_op_non_equity", "A non-equity co-op: the co-op owns the building, households hold occupancy, not shares"],
+  ["co_op_equity", "An equity co-op: households buy shares in the co-op that owns the building"], ["strata", "A strata: each household owns its home"]];
+const LEGAL_FORM_SHORT = { co_op_non_equity: "a housing co-operative, non-equity", co_op_equity: "a housing co-operative, equity", strata: "a strata" };
 
 /* What kind of housing the option is (23 Nov 2026; checks.HOUSING_TYPES, housing_kind): the funder and family-unit rules
    in the stack are written for independent rental, and say so for the other three instead of failing them. */
@@ -327,6 +332,8 @@ const FIELDS = [
     ask: { stop: 2, q: "Tenure", who: "you", when: () => !READ_ROLES.includes(document.documentElement.dataset.role || ""),
       why: "Social housing pays no development cost levies and rezones under the social housing policy; secured market rental answers to the below-market rental policy." },
     info: "Social housing, as the DCL By-law defines it, is exempt from development cost levies and community amenity contributions and rezones under the social housing policy. Secured market rental answers to the below-market rental policy instead (20% of floor area at 20% below the CMHC average)." },
+  { on: "option", key: "legal_form", group: "Tenure", label: "How a group holds it", type: "select", options: LEGAL_FORMS, need: "",
+    info: "A cohousing group's legal form: a co-op (non-equity or equity) or a strata. It changes the words and what is left open, not the schedule's count: a co-op is counted as any other tenure, and whether the City reads a non-equity co-op as rental is asked of the City." },
   { on: "option", key: "share_below_hils", group: TERMS_GROUP, rowOf: "t1", label: "Share below HILs", type: "number", share: true, need: "rule",
     reads: ["social_housing_definition"], help: "0.30 = 30%", figure: { g: "terms", n: 13, kind: "number" },
     info: "Housing Income Limits are BC Housing's yearly income ceilings by unit size. The City's social housing definition needs at least 30% of the units for households below the HILs, at rents of at most 30% of income. 0.30 means 30%." },
@@ -531,6 +538,17 @@ export function optWord(on, key, v) {
   const w = o ? o[1] : String(v).replace(/_/g, " ");
   // the first letter only goes to lower case, so a proper noun after it keeps its capital ("the City")
   return w.charAt(0).toLowerCase() + w.slice(1);
+}
+
+/* The tenure in words, lower case: a group's legal form where it has one, with what the schedule counts it as (8 Dec 2026,
+   the cohousing walk-through: a co-op read "owned, to live in or to sell" at 02 and in the title block), else the
+   tenure's own word. */
+export function tenureWords(o) {
+  o = o || {};
+  const form = LEGAL_FORM_SHORT[o.legal_form];
+  const t = optWord("option", "tenure", o.tenure);
+  if (!form) return t;
+  return o.tenure === "other" || !o.tenure ? `${form}, counted as any other tenure` : `${form}, read as ${t}`;
 }
 
 /* Who reads a field and why, by key (the site's entry where both files share a key). */

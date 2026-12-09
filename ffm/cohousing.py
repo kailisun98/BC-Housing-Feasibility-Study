@@ -230,6 +230,119 @@ def mixes(site: dict, on: date, gfa_m2: float | None, shared_m2: float = 0.0, ru
     return out
 
 
+HOME_KEYS = ("studio", "one_bed", "two_bed", "three_bed_plus", "four_bed")
+
+# how a group holds the land and the homes (8 Dec 2026, the cohousing walk-through: a co-op read "owned, to live in or
+# to sell" at 02 and in the title block). `option.legal_form`; the schedule's count is unchanged by it (a co-op is read
+# as "any other tenure", option.tenure "other"), and engine.summarise says what is left to the City and to a lender.
+# The page's twin is fields.js LEGAL_FORMS (tests/test_cohousing_fixes.py keeps the keys equal)
+LEGAL_FORMS = ("co_op_non_equity", "co_op_equity", "strata")
+LEGAL_FORM_WORDS = {"co_op_non_equity": "a non-equity housing co-operative (the co-op owns the building; households hold occupancy, not shares)",
+                    "co_op_equity": "an equity housing co-operative (households buy shares in the co-op that owns the building)",
+                    "strata": "a strata (each household owns its home and a share of the common property)"}
+LEGAL_FORM_SHORT = {"co_op_non_equity": "a housing co-operative, non-equity", "co_op_equity": "a housing co-operative, equity", "strata": "a strata"}
+
+
+def mortgage_rate(ledger: dict) -> float | None:
+    """The screen's mortgage rate (layer F, f.mortgage) as the run read it, else None. Pure."""
+    for r in (ledger or {}).get("results") or []:
+        if r.get("rule_id") == "f.mortgage":
+            v = (r.get("values") or {}).get("rate_pct")
+            return float(v) if isinstance(v, (int, float)) else None
+    return None
+
+
+def drawn_homes(layout: dict | None) -> dict[str, list[float]]:
+    """The homes as the plans draw them, by type: each home's floor on every floor it spans (a rowhouse over three floors
+    is one home), in every building of a form (`others`). {} without plans. Pure."""
+    out: dict[str, list[float]] = {}
+    if not isinstance(layout, dict):
+        return out
+    for bi, L in enumerate([layout] + [o for o in (layout.get("others") or []) if isinstance(o, dict)]):
+        seen: dict = {}
+        for fl in L.get("floors") or []:
+            for j, z in enumerate(fl.get("zones") or []):
+                kind = z.get("block") if z.get("block") in HOME_KEYS else z.get("unit") if z.get("unit") in HOME_KEYS else None
+                if not kind:
+                    continue
+                a = z.get("area_m2")
+                a = float(a) if isinstance(a, (int, float)) else float(z.get("w") or 0) * float(z.get("d") or 0)
+                at = (bi, "home", str(z["home"])) if z.get("home") is not None else (bi, fl.get("level"), j)
+                if at in seen:
+                    seen[at][1] += a
+                else:
+                    seen[at] = [kind, a]
+        for kind, a in seen.values():
+            out.setdefault(kind, []).append(round(a, 1))
+    return out
+
+
+# a household's month (8 Dec 2026, the cohousing walk-through: "nothing turns the total into a monthly figure, which is
+# what Build Canada Homes' 30% question needs"): declared placeholders, each replaced by the group's own figure
+HOUSEHOLD_DOWN_PCT = 20.0          # what a household puts in at the start, a share of what it carries
+HOUSEHOLD_YEARS = 25               # the years a household's loan is repaid over
+INCOME_SHARE = 0.30                # the housing charge held at 30% of income before tax (Build Canada Homes' non-market test)
+
+
+def monthly_payment(principal: float, rate_pct: float, years: int) -> float:
+    """The monthly payment on a loan repaid over `years` at `rate_pct` a year, compounded half-yearly as Canadian fixed-rate
+    mortgages are quoted. Pure."""
+    n = int(years) * 12
+    if principal <= 0 or n <= 0:
+        return 0.0
+    i = (1 + float(rate_pct) / 200) ** (1 / 6) - 1
+    return principal / n if i <= 0 else principal * i / (1 - (1 + i) ** -n)
+
+
+def month_terms(option: dict, rate_pct: float | None) -> dict[str, Any]:
+    """The terms a household's month is read on: the group's own (`finance.household_down_payment_pct`,
+    `household_rate_pct`, `household_amortization_years`), else the placeholders and the screen's mortgage rate (layer F,
+    f.mortgage). Each says whether it is the group's. Pure."""
+    fin = option.get("finance") if isinstance(option.get("finance"), dict) else {}
+
+    def own(k: str) -> float | None:
+        v = fin.get(k)
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
+    down, rate, years = own("household_down_payment_pct"), own("household_rate_pct"), own("household_amortization_years")
+    return {"down_pct": down if down is not None else HOUSEHOLD_DOWN_PCT, "down_own": down is not None,
+            "rate_pct": rate if rate is not None else rate_pct, "rate_own": rate is not None, "rate_rule": None if rate is not None else "f.mortgage",
+            "years": int(years) if years else HOUSEHOLD_YEARS, "years_own": bool(years), "income_share": INCOME_SHARE}
+
+
+def household_split(option: dict, layout: dict | None, total: float | None, gfa: float | None, rate_pct: float | None = None) -> dict[str, Any]:
+    """What each kind of home carries (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared equally
+    over 6 households, for homes from 52 to 143 m²"): its own floor, as the plans draw it where they draw every home asked
+    (else the type's area in the plans' program), and an equal share of all that is not a home (the shared spaces, any
+    corridor and core). The cost is the capital cost spread over the floor in that proportion, so the homes add up to the
+    total; with a rate, each home's month too (`month_terms`). Pure.
+
+    {"households", "basis": "drawn" | "program" | None, "homes": [{key, label, count, home_m2, carries_m2, cost_cad,
+     down_cad, monthly_cad, income_cad}], "terms"}"""
+    units = {k: int(v) for k, v in (option.get("units") or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v}
+    households = sum(units.values())
+    rows = {p.get("key"): p for p in ((layout or {}).get("program") or []) if isinstance(p, dict)}
+    drawn = drawn_homes(layout)
+    by_drawing = bool(units) and all(len(drawn.get(k) or []) == n for k, n in units.items())
+    homes, homes_m2 = [], 0.0
+    for key, n in units.items():
+        each = round(sum(drawn[key]) / n, 1) if by_drawing else (rows.get(key) or {}).get("gross_m2_each")
+        homes.append({"key": key, "label": (rows.get(key) or {}).get("label") or key.replace("_", " "), "count": n, "home_m2": each})
+        if isinstance(each, (int, float)):
+            homes_m2 += each * n
+    sized = bool(homes) and all(isinstance(x["home_m2"], (int, float)) for x in homes)
+    rest = (gfa - homes_m2) if (gfa and sized) else None
+    terms = month_terms(option, rate_pct) if rate_pct is not None else None
+    for x in homes:
+        carries = (x["home_m2"] + rest / households) if (rest is not None and households) else None
+        x["carries_m2"] = round(carries, 1) if carries is not None else None
+        x["cost_cad"] = round(total * carries / gfa) if (total and carries is not None and gfa) else None
+        if terms and x["cost_cad"] is not None and terms["rate_pct"] is not None:
+            down = x["cost_cad"] * terms["down_pct"] / 100
+            pay = monthly_payment(x["cost_cad"] - down, terms["rate_pct"], terms["years"])
+            x.update(down_cad=round(down), monthly_cad=round(pay), income_cad=round(pay * 12 / terms["income_share"]))
+    return {"households": households, "basis": ("drawn" if by_drawing else "program") if sized else None, "homes": homes, "terms": terms}
+
+
 def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None) -> dict[str, Any] | None:
     """The group's table for a run, or None where the option is not cohousing.
 
@@ -255,23 +368,14 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
     shared_m2 = round(sum(s["area_m2"] for s in shared), 1)
     new_m2 = round(sum(s["area_m2"] for s in new), 1)
     gfa = option.get("gfa_m2") if isinstance(option.get("gfa_m2"), (int, float)) else None
-    rows = {p.get("key"): p for p in ((layout or {}).get("program") or [])}
-    homes = []
-    homes_m2 = 0.0
-    for key, n in units.items():
-        each = (rows.get(key) or {}).get("gross_m2_each")
-        homes.append({"key": key, "label": (rows.get(key) or {}).get("label") or key.replace("_", " "), "count": n, "home_m2": each})
-        if isinstance(each, (int, float)):
-            homes_m2 += each * n
-    sized = bool(homes) and all(isinstance(x["home_m2"], (int, float)) for x in homes)
-    rest = (gfa - homes_m2) if (gfa and sized) else None          # the shared spaces, the corridors, the core
     cap = (proforma or {}).get("capital") if (proforma or {}).get("available") else None
     total = cap.get("total") if isinstance(cap, dict) else None
-    for x in homes:
-        carries = (x["home_m2"] + rest / households) if (rest is not None and households) else None
-        x["carries_m2"] = round(carries, 1) if carries is not None else None
-        x["cost_cad"] = round(total * carries / gfa) if (total and carries is not None and gfa) else None
-    not_counted = ["how the group holds the land and the homes (a strata, a co-operative, shares in a company), which decides the mortgage each household can get",
+    # the same split the pro-forma's household view gives (proforma._priced), so the memo's two tables are one
+    split = household_split(option, layout, total, gfa, mortgage_rate(ledger))
+    homes = split["homes"]
+    form_words = LEGAL_FORM_WORDS.get(str(option.get("legal_form") or ""))
+    not_counted = [("the legal form, " + form_words + ", and what a lender will finance under it" if form_words else
+                    "how the group holds the land and the homes (a strata, a co-operative, shares in a company), which decides the mortgage each household can get"),
                    "the fees of the professionals a group hires before construction, beyond the soft-cost share below",
                    "furnishing and fitting out the shared spaces"]
     land = (cap or {}).get("land") if isinstance(cap, dict) else None
@@ -286,7 +390,7 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         "common_house": house, "rooms": form,
         "floor_m2": gfa,
         "floor_per_household_m2": round(gfa / households, 1) if (gfa and households) else None,
-        "homes": homes,
+        "homes": homes, "split_basis": split["basis"], "month": split["terms"],
         "cost": ({"total_cad": round(total), "per_household_cad": round(total / households) if households else None,
                   "shared_cad": round(total * new_m2 / gfa) if gfa else None, "land_cad": round(land) if land else 0,
                   "hard_cad": round(cap.get("hard") or 0), "soft_cad": round(cap.get("soft") or 0), "contingency_cad": round(cap.get("contingency") or 0)}
@@ -294,5 +398,10 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         "suggested_shared": shared_spaces(households) if not shared else [],
         "not_counted": not_counted,
         "placeholders": ["the construction cost is the pro-forma's base, a catalogue figure for two- to four-home wood-frame buildings, with its soft-cost and contingency shares: placeholders, not a quote",
-                         "an equal share of the shared spaces, the corridors and the core is given to every household; a group may split them by home size instead"],
+                         "each home carries its own floor and an equal share of the shared spaces, the corridors and the core; a group may split the shared part by home size instead",
+                         *(["the month: " + ", ".join(w for w in (
+                             None if split["terms"]["down_own"] else f"a {split['terms']['down_pct']:g}% down payment",
+                             None if split["terms"]["years_own"] else f"{split['terms']['years']} years to repay") if w)
+                            + "; the group's own figures replace them"]
+                           if split["terms"] and not (split["terms"]["down_own"] and split["terms"]["years_own"]) else [])],
     }

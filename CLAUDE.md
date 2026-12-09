@@ -3282,6 +3282,58 @@ the form's shared rooms are the one place for the group's list:
     more rooms can show more or fewer homes (the chips' note no longer says fewer). A count asked by hand stands.
   `tests/test_shared_rooms.py` `ANarrowLot`; 18 tests.
 
+## The rest of the cohousing walk-through's list (8 Dec 2026; fixes 2 to 8)
+
+Kai: "fix the remaining on the list". `docs/user-tests-2026-12-08/README.md`, "What was fixed", has the table; fix 6 came
+with fix 1. `tests/test_cohousing_fixes.py`.
+- **The homes board draws every building (fix 2, `homes-board.js`).** `load` makes `B.list` from `[L, ...L.others]` (each
+  {key, name, index, own (the form's `buildings[].units_total`), plate, floors, tray, …}); `PER` names the fields `keep()`
+  and `show(i)` swap between `B.list[bi]` and `B`; `B.many` draws the picker (`.hb-bldgs`, `data-hb-bldg`). `useThem`
+  writes an edited first building as `layout.zones` and another as `layout.by_building[key].zones` (what
+  `layout.building_option` reads), only the buildings changed. `spanOf(z)` (a zone's `levels` is [first, last]),
+  `homeM2`, label sizing (`fit`), `fixedWords()` (no "stairs, lift and hall" over rowhouses), `LEAD`.
+- **Rowhouse widths under a hand mix (fix 3, `r11.py`).** `_least_m2(blk)` = `MIN_UNIT_WIDTH_M` × the block's depth;
+  `_spread(room, weights, least)` shares a floor out by weight with none under the least (equal when it cannot);
+  `_home_floors` gives each home `least`, `_assign` loads a floor by at least it, `_size_homes` spreads with it. A home had
+  been drawn 2.65 m wide. `r11.js` `homeWidth(b, key)`: the homes line says each home's width.
+- **A co-op's legal form (fix 4).** `option.legal_form` ∈ `cohousing.LEGAL_FORMS` (co_op_non_equity, co_op_equity,
+  strata), never a tenure (`option.tenure` is read in about 40 places). `LEGAL_FORM_WORDS` / `LEGAL_FORM_SHORT`, twins in
+  `fields.js` (`LEGAL_FORMS` with "Not decided yet", `LEGAL_FORM_SHORT`, a `legal_form` field in the Tenure group,
+  `tenureWords(o)` for the title block's Tenure cell) and `memo/front.js` (the front sheet's housed words "homes in a
+  housing co-operative, non-equity"; `memo.front_sheet` is the twin). At 02, for `archCoop()`, the "other" pick reads "A
+  co-op or a strata (any other tenure)" (`tenureWord`) and `coopFormHtml` puts `#arch-legal-form` under the picks; the
+  choice is `coop-sheet.js` `C.form` (`coopForm`, `setCoopForm`, written by `coopWrite`, read by `coopAdopt`, in
+  `coopSnap`). `engine.summarise`'s `coverage.cohousing_tenure` names a stated form ("The group builds as …"), says the
+  schedule's count is the tenure's, and for a non-equity co-op on "other" asks the City whether it counts as rental tenure.
+- **The cost by home and the month (fix 4).** `cohousing.drawn_homes(layout)` (each home's floor summed over the floors it
+  spans, by its `home` id, across `others`), `household_split(option, layout, total, gfa, rate_pct)` → {households, basis
+  "drawn" | "program" | None, homes [{key, label, count, home_m2, carries_m2, cost_cad, down_cad, monthly_cad,
+  income_cad}], terms}: each home carries its own floor and an equal share of the rest. `monthly_payment` compounds
+  half-yearly (`i = (1 + r/200)^(1/6) − 1`); `month_terms` reads `finance.household_down_payment_pct`,
+  `household_rate_pct`, `household_amortization_years` (`*_own` flags; blanks `HOUSEHOLD_DOWN_PCT` 20, the f.mortgage
+  rate through `mortgage_rate(ledger)`, `HOUSEHOLD_YEARS` 25); `INCOME_SHARE` 0.30. `cohousing.read` returns
+  `split_basis` and `month`; `proforma._priced`'s household view adds `basis`, `by_home`, `terms` to `out["household"]`
+  and the range to its sentence; `proforma.markdown` prints each kind's share and month. The page: `answers.js`
+  `householdTable` (`.hh-split`) and `moneyPhrase`'s range, `front.js` / `memo.py` `household_range` and
+  `monthly_range` in `viewAmount` / `view_amount`, the group's card's "A month" column (`cohousing.js` `perMonth`, to
+  $10), and the three month inputs under "A household's month" at 04 (`coop-sheet.js` `MONEY`).
+- **The hand mix kept (fix 5, `r11.js`).** `fresh(a)` deletes the count but keeps a typed mix (`a.mix.b1` set); the engine
+  lays it out again and cuts it with `mix.asked` where the form cannot hold it. `cutLine(mix, ask, n)` says the cut (or a
+  count above what the buildings lay out) in the homes' live region; `drawnHtml` takes `ask`.
+- **The group addressed (fix 7).** `engine.for_the_group(action)`, applied in `summarise` when `option.cohousing` is
+  True after `hire_for`: "Manager", "Developer", "Development manager", "Owner", "Proponent", "The group" at the start
+  become "Group" ("Manager and architect" → "Group and architect"), an unaddressed action is the group's, and "the
+  manager" inside reads "the group" ("the developer" stays: a partner the group may hire). `memo/lanes.js` `WHO` and
+  `LANES` have "Group" ("The group", in the manager's colour: `[data-who="group"]` in app.css).
+- **The first lot stays chosen (fix 8, `site-map.js`).** `pickFollow(center, site)` makes the looked-up lot the first
+  chosen (`lotOfSite`, none for an assembly); `choose(l)` while a found parcel is shown adds the lot to it, sets
+  `guide.lookup` to null and calls `renderGuide()`, so the sheet shows "2 lots · Read these 2 lots as one site", with a
+  status line and the focus on that button.
+- Checked in the browser as a cohousing planner on two adjoining R1-1 inside lots (private addresses, kept out; run
+  folders deleted). The check found two more things, fixed then: the co-op check's "The group:" came out "Group: The
+  group: …", and the card rounded the month to the thousand. Not done: tax, insurance and running costs in the month; the
+  legal forms compared; equal homes drawn give equal shares.
+
 ## An architect's scheme sent to the city planner (8 Dec 2026)
 
 Kai: "allow architects to send files for testing to the city planner"; Kai's choices: **stand it on the map** (the masses

@@ -720,6 +720,37 @@ def _sizable(blk: dict) -> bool:
     return not blk.get("core") and all(f.get("split") == "across" for f in blk.get("floors") or [])
 
 
+def _least_m2(blk: dict) -> float:
+    """The least floor a home takes on a floor split across: MIN_UNIT_WIDTH_M along the building, its whole depth (8 Dec
+    2026, the cohousing walk-through: sized by type alone, a one-bedroom rowhouse beside a three-bedroom was drawn 2.65 m
+    wide over three floors)."""
+    return MIN_UNIT_WIDTH_M * float(blk.get("depth_m") or 0)
+
+
+def _spread(room: float, weights: dict, least: float) -> dict:
+    """`room` shared among the keys in proportion to their weights, none under `least`: a key the proportion would leave
+    under it takes `least`, and the rest share what is left the same way. Equal shares where `least` cannot be had by
+    all. Pure."""
+    if not weights:
+        return {}
+    if least * len(weights) > room + 1e-6:
+        return {k: room / len(weights) for k in weights}
+    out: dict = {}
+    free, left = dict(weights), room
+    while free:
+        tot = sum(free.values())
+        trial = {k: left * v / tot if tot > 0 else left / len(free) for k, v in free.items()}
+        low = [k for k, a in trial.items() if a < least - 1e-9]
+        if not low:
+            out.update(trial)
+            break
+        for k in low:
+            out[k] = least
+            left -= least
+            del free[k]
+    return out
+
+
 def _home_floors(blocks: list) -> tuple[dict, dict]:
     """The floors that homes share ({(block, floor): area left for homes}) and the homes ({key: floors, levels, area,
     sizable})."""
@@ -739,7 +770,8 @@ def _home_floors(blocks: list) -> tuple[dict, dict]:
             for k in keys:
                 if k in cells or k not in units:
                     continue
-                hm = homes.setdefault(k, {"floors": [], "levels": int(units[k].get("levels") or 1), "area": float(units[k]["area_est_m2"]), "sizable": sz})
+                hm = homes.setdefault(k, {"floors": [], "levels": int(units[k].get("levels") or 1), "area": float(units[k]["area_est_m2"]), "sizable": sz,
+                                          "least": _least_m2(blk) if sz else 0.0})
                 hm["floors"].append((bi, fi))
     return floors, homes
 
@@ -765,7 +797,8 @@ def _assign(blocks: list, counts: dict) -> tuple[dict, bool]:
             t = extra[1] if extra and extra[0] == k else t_of.get(k)
             need = float(TYPE_MIN_M2[t]) if t is not None else r
             for f in hm["floors"]:
-                w[f] += need / hm["levels"]
+                # a home on a floor split across is at least MIN_UNIT_WIDTH_M wide, whatever its type asks
+                w[f] += max(need / hm["levels"], hm["least"])
         return w
     for t in MIX_ORDER:
         for _ in range(counts.get(t, 0)):
@@ -812,9 +845,11 @@ def _size_homes(blocks: list, t_of: dict) -> None:
                 continue
             cell = usable / len(keys)
             room = floors[(bi, fi)]
+            # in proportion to the types' minimums, none narrower than a home may be (8 Dec 2026)
+            got = _spread(room, w, _least_m2(blk))
             shares = []
             for k in keys:
-                a = room * w[k] / tot if k in w else cell
+                a = got[k] if k in w else cell
                 shares.append(round(a / usable, 4))
                 if k in w:
                     area[k] += a

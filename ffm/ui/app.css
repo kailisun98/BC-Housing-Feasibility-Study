@@ -1949,6 +1949,7 @@ html:not(.settled) .panes { transition: none; }
 [data-who="manager"] { --who: var(--who-manager); } [data-who="architect"] { --who: var(--who-architect); } [data-who="city"] { --who: var(--who-city); }
 [data-who="funder"] { --who: var(--who-funder); } [data-who="operator"] { --who: var(--who-operator); } [data-who="owner"] { --who: var(--who-owner); }
 [data-who="developer"] { --who: var(--who-developer); }
+[data-who="group"] { --who: var(--who-manager); }   /* a cohousing group carries the memo, as a manager does (8 Dec 2026) */
 .lane[data-who] .lane-who, .who-chip { color: var(--who, var(--ink)); }
 .lane-who > i, .who-chip > i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--who, var(--muted)); vertical-align: 0; }
 .lane[data-who] .lane-node { border-color: color-mix(in srgb, var(--who) 45%, var(--line)); background: color-mix(in srgb, var(--who) 7%, var(--panel)); }

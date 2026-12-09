@@ -8,13 +8,14 @@ import { cap, h } from "../core/util.js";
 
 /* The person an action names, the longest name first so "Manager and owner" is not read as "Manager"; an action
    with no name is the manager's, who carries the memo. */
-export const WHO = /^(Manager and owner|Manager and architect|Manager or architect|Manager|Architect|Operator|Owner|Planner|City|Funder|Developer|Both)\b(?: \([^)]*\))?:?\s*/i;
+// "Group" (8 Dec 2026): a cohousing group's items, engine.for_the_group; "Group and architect" sits in the group's lane
+export const WHO = /^(Manager and owner|Manager and architect|Manager or architect|Manager|Group and architect|Group or architect|Group|Architect|Operator|Owner|Planner|City|Funder|Developer|Both)\b(?: \([^)]*\))?:?\s*/i;
 export const whoOf = u => { const m = WHO.exec((u && u.action) || ""); return m ? cap(m[1].toLowerCase()) : "Manager"; };
 export const todoOf = u => cap(((u && u.action) || "").replace(WHO, "")) || "";
 
 /* The lanes, in the order a reader meets the people: the one who carries the memo, the one who draws, then the
    others. A joint action sits in the first person's lane and names the second. */
-const LANES = [["Manager", "Development manager"], ["Architect", "Architect"], ["Operator", "The operator"], ["Owner", "Owner"], ["City", "The City"], ["Funder", "The funder"], ["Developer", "Developer"]];
+const LANES = [["Manager", "Development manager"], ["Group", "The group"], ["Architect", "Architect"], ["Operator", "The operator"], ["Owner", "Owner"], ["City", "The City"], ["Funder", "The funder"], ["Developer", "Developer"]];
 const laneOf = who => {
   const w = String(who).toLowerCase();
   if (w.startsWith("manager")) return "Manager";
@@ -27,7 +28,7 @@ const laneOf = who => {
    for the table's Who cell, the name always beside its colour. */
 export const whoKey = who => String(laneOf(who)).toLowerCase().replace(/[^a-z]/g, "");
 export const whoChip = who => `<span class="who-chip" data-who="${h(whoKey(who))}"><i aria-hidden="true"></i>${h(who)}</span>`;
-const withOf = who => { const m = /^manager (and|or) (\w+)/i.exec(who); return m ? `${m[1] === "or" ? "or" : "with"} the ${m[2].toLowerCase()}` : (/^both$/i.test(who) ? "with the architect" : ""); };
+const withOf = who => { const m = /^(?:manager|group) (and|or) (\w+)/i.exec(who); return m ? `${m[1] === "or" ? "or" : "with"} the ${m[2].toLowerCase()}` : (/^both$/i.test(who) ? "with the architect" : ""); };
 
 /* The stage an item belongs to: a fact about the site (what the rules could not read: yards, heritage, what stays,
    a schedule), the design (the rules the building answers, the drawings), or the funders (layer E and the money). */

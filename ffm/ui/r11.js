@@ -75,12 +75,27 @@ function cutWords(b) {
   return cuts.length ? h(` · ${cuts.join(" and ")} to keep FSR 1.00`) : "";
 }
 
+/* A home's width along its building where its floor is split across, one home deep (r11.py's `shares`, or equal):
+   the homes of a hand mix are sized by type, so the walls between them move (8 Dec 2026, the cohousing walk-through:
+   "every row is 4.8 m" was read beside homes of 52 to 143 m²). Null on a floor two deep or round a core. */
+function homeWidth(b, key) {
+  for (const f of b.floors || []) {
+    const j = (f.units || []).indexOf(key);
+    if (j < 0) continue;
+    if (f.core || f.split !== "across") return null;
+    const n = f.units.length, sh = Array.isArray(f.shares) && f.shares.length === n ? f.shares[j] : 1 / n;
+    return Number(b.width_m) * sh;
+  }
+  return null;
+}
+
 /* The buildings as configured: each one's size, storeys and what is laid into it, floor by floor. */
 export function r11BuildingsHtml(R) {
   const O = (R || {}).option || {};
   const blocks = (O.blocks || []).map(b => {
     const floors = (b.floors || []).map(f => `<li><span class="cont">${h(f.name)}</span> ${h(f.units.join(" · "))}${f.core ? " · stair core" : ""}</li>`).join("");
-    const homes = (b.unit_list || []).map(u => u.kind ? `${u.key} ${String(u.name).toLowerCase()}` : `${u.key} ${u.beds ? `${u.beds}-bed` : "studio"}${u.den ? " + den" : ""} ${m2(u.area_est_m2)}`).join(", ");
+    const wide = u => { const w = homeWidth(b, u.key); return w ? `, ${fmtNum(w.toFixed(1))} m wide` : ""; };
+    const homes = (b.unit_list || []).map(u => u.kind ? `${u.key} ${String(u.name).toLowerCase()}${wide(u)}` : `${u.key} ${u.beds ? `${u.beds}-bed` : "studio"}${u.den ? " + den" : ""} ${m2(u.area_est_m2)}${wide(u)}`).join("; ");
     return `<div><dt>${h(b.name)}</dt><dd><b>${h(dims(b))}</b> <span class="cont">${h(b.storeys)} ${Number(b.storeys) === 1 ? "storey" : "storeys"}, ${h(fmtNum(b.height_m))} m${cutWords(b)}</span>
         <span class="arch-why">${h(String((b.design || {}).layout || "").replace(/ x /g, " × "))}</span>
         <ul class="r11-floors">${floors}</ul><span class="arch-why">${h(homes)}${isCat(R) ? " (each a share of the footprint)" : ""}</span></dd></div>`;
@@ -154,7 +169,7 @@ export function r11Body(D, ask, busy, err) {
     </div>
     ${select("r11-access", "Upper homes reached by", acc.map(a => [a.key, a.name + (a.offered === false ? " (does not fit)" : ""), a.offered === false]), O.access, (acc.find(a => a.offered === false) || {}).why || "")}`;
   const mixCtl = mixChooser(O.mix || {});
-  return `${form}${court}${homesAs}${picks}${sharedRooms(C, O, rows)}${drawnHtml(D, R, busy, err, lane, mixCtl)}`;
+  return `${form}${court}${homesAs}${picks}${sharedRooms(C, O, rows)}${drawnHtml(D, R, busy, err, lane, mixCtl, ask)}`;
 }
 
 /* How many of the first building's ground-floor cells (with rowhouses, whole rows) are the residents' shared rooms
@@ -198,22 +213,34 @@ function mixChooser(mix) {
       <span class="arch-note" id="r11-mix-n-${k}">${hand ? `of ${h(max)} that fit` : `up to ${h(max)}`}</span></label>`;
   };
   const ex = mixCountWords(room.example || {});
-  const asked = mix.asked ? mixCountWords(mix.asked) : "";
   return `<div class="arch-mix" role="group" aria-label="Homes by type">${MIX_STEPS.map(([k, w, t]) => step(k, w, t)).join("")}</div>
-    ${asked ? `<p class="arch-note warn-text">${h(asked)} do not fit this floor area; laid out as ${h(mixCountWords(mix))}.</p>` : ""}
     <p class="arch-note">${room.home_m2 ? `${h(fmtNum(Math.round(room.home_m2)))} m² for homes${ex ? ` holds, for example, ${h(ex)}` : ""}` : "By floor area"}${mins[3] ? `: a three-bedroom from ${h(mins[3])} m², a two-bedroom from ${h(mins[2])}, a one-bedroom from ${h(mins[1])}, a studio from ${h(mins[0])}` : ""}${room.cap ? `; up to ${h(room.cap)} homes` : ""}.
       ${hand ? `<button type="button" class="linkish" id="r11-mix-auto">Back to the mix by floor area</button>` : "The greyed counts are the tool's own mix: type a count to set the mix by hand, and the others then hold what is left."}</p>`;
 }
 
 /* The building as read: its homes, the buildings with what is laid into each, the floor area and the lot, the
    checks, the notes. A by-law form's mix control sits under the homes; a catalogue design's homes are CMHC's. */
-function drawnHtml(D, R, busy, err, lane, mixCtl = "") {
+/* What was asked and not laid out, said where the homes are (8 Dec 2026, the cohousing walk-through: "Asked six, given
+   five", the cut said only in the folded notes): a mix typed by hand, kept through a change of form, that the buildings
+   cannot hold; or a count of homes above what they lay out. */
+function cutLine(mix, ask, n) {
+  if (mix.asked) {
+    const want = Object.values(mix.asked).reduce((t, v) => t + (Number(v) || 0), 0);
+    return `Your mix, ${mixCountWords(mix.asked)}, does not fit ${want > n ? `these buildings: they lay out ${n} ${n === 1 ? "home" : "homes"}` : "this floor area"}; laid out as ${mixCountWords(mix)}. The mix you typed is kept: change the form back, or type another.`;
+  }
+  const u = Number((ask || {}).units);
+  return !mix.custom && u > n ? `${u} homes asked; these buildings lay out ${n}.` : "";
+}
+
+function drawnHtml(D, R, busy, err, lane, mixCtl = "", ask = {}) {
   const O = R.option || {}, F = R.form || {}, ev = R.ev || {}, mix = O.mix || {};
   const n = Number(O.units) || 0;
   const notes = (O.notes || []).concat(F.notes || []);
+  const cut = cutLine(mix, ask, n);
   return `<h3 class="pl-sub" id="r11-homes-h">The homes and the buildings</h3>
     <div class="arch-live${busy ? " busy" : ""}" aria-live="polite">
       <p class="arch-homes"><b>${n} ${n === 1 ? "home" : "homes"}</b>${r11MixWords(mix) ? `: ${h(r11MixWords(mix))}` : ""}.</p>
+      ${cut ? `<p class="arch-note warn-text">${h(cut)}</p>` : ""}
     </div>
     ${mixCtl}
     <dl class="arch-derived r11-derived${busy ? " busy" : ""}">
@@ -231,8 +258,10 @@ function drawnHtml(D, R, busy, err, lane, mixCtl = "") {
 export function wireR11(el, ask, set) {
   const $ = s => el.querySelector(s), $$ = s => Array.from(el.querySelectorAll(s));
   const numOr = v => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  // a change of form, tenure's cap, ground use or access changes which counts fit: the count and the mix start over
-  const fresh = a => { delete a.units; delete a.mix; };
+  // a change of form, tenure's cap, ground use or access changes which counts fit: the count starts over, a mix typed by
+  // hand is kept and laid out again, and where the new form cannot hold it the homes line says what was cut (8 Dec 2026,
+  // the cohousing walk-through: run B lost the group's two three-bedrooms without a word)
+  const fresh = a => { delete a.units; if (!(a.mix && a.mix.b1 != null)) delete a.mix; };
   $$("[data-r11-scheme]").forEach(b => b.addEventListener("click", () => set(a => { a.scheme = b.dataset.r11Scheme; fresh(a); })));
   // a catalogue design that fits: drawn as the building (the engine falls back to the first that fits)
   $$("[data-r11-cat]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.scheme = CAT; a.catalogue = b.dataset.r11Cat; }); }));

@@ -125,7 +125,12 @@ export function moneyPhrase(pf) {
   const c = pf.capital || {};
   const sum = x => (Math.abs(x) >= 1e6 ? millionsOf(x) : money(x));
   if (pf.view === "cost") return `${moneyWord(pf.verdict || {})}${c.total != null ? `: ${sum(c.total)}` : ""}`;
-  if (pf.view === "household") { const per = (pf.household || {}).per_household; return `${moneyWord(pf.verdict || {})}${per != null ? `: ${sum(per)} a household` : ""}`; }
+  if (pf.view === "household") {
+    // each home its own floor (8 Dec 2026): the least and the most a household carries
+    const hh = pf.household || {}, cs = householdRows(hh).map(x => x.cost_cad), per = hh.per_household;
+    const said = cs.length ? (Math.min(...cs) === Math.max(...cs) ? sum(cs[0]) : `${sum(Math.min(...cs))} to ${sum(Math.max(...cs))}`) : per != null ? sum(per) : null;
+    return `${moneyWord(pf.verdict || {})}${said != null ? `: ${said} a household` : ""}`;
+  }
   if (pf.view === "sale") { const s = pf.sale || {}; return `${moneyWord(pf.verdict || {})}${s.margin != null ? `: ${s.margin >= 0 ? `a ${sum(s.margin)} margin` : `${sum(-s.margin)} short`}${s.margin_on_cost != null ? `, ${Math.round(s.margin_on_cost * 100)}% of the cost` : ""}` : ""}`; }
   const g = pf.gap || {};
   return `${moneyWord(pf.verdict || {})}${g.value != null ? `: ${g.value > 0 ? `a ${millionsOf(g.value)} gap${g.share_of_capital != null ? `, ${Math.round(g.share_of_capital * 100)}% of the cost` : ""}` : g.value < 0 ? `${millionsOf(-g.value)} of headroom` : "no gap"}` : ""}`;
@@ -462,6 +467,20 @@ export function sourcesTable(pf) {
     </details>`;
 }
 
+/* Each kind of home's share and its month (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared equally
+   over 6 households" for homes from 52 to 143 m²; proforma._priced and cohousing.household_split). */
+const householdRows = hh => (hh.by_home || []).filter(x => x.cost_cad != null);
+function householdTable(hh) {
+  const by = householdRows(hh);
+  if (!by.length) return "";
+  const t = hh.terms || {}, month = by.some(x => x.monthly_cad != null);
+  const own = [t.down_own ? "" : `${fmtNum(t.down_pct)}% down`, t.rate_own ? "" : `${t.rate_pct}%, the screen's five-year rate`, t.years_own ? "" : `${t.years} years`].filter(Boolean);
+  return `<table class="plain hh-split"><caption>What each household carries: its home's own floor${hh.basis === "drawn" ? " as the plans draw it" : ""}, and an equal share of the rest</caption>
+      <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th>${month ? `<th scope="col" class="num">A month</th><th scope="col" class="num">30% of an income of</th>` : ""}</tr></thead>
+      <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td>${month ? `<td class="num"><b>${h(money(x.monthly_cad))}</b></td><td class="num">${h(money(x.income_cad))} a year</td>` : ""}</tr>`).join("")}</tbody></table>
+    ${month ? `<p class="cont">A month: the share less a ${h(fmtNum(t.down_pct))}% down payment, repaid at ${h(t.rate_pct)}% over ${h(t.years)} years, compounded half-yearly as Canadian mortgages are. ${own.length ? `Placeholders until the group gives its own: ${h(own.join(", "))} (04, Co-op funding and cost).` : "The group's own figures."} Property tax, insurance and the building's running costs are not in it.</p>` : ""}`;
+}
+
 export function answerMoney(run) {
   const pf = run.proforma;
   if (!pf) return "";
@@ -496,9 +515,10 @@ export function answerMoney(run) {
     const figs = pf.view === "sale"
       ? fig("Capital cost", money(c.total), costNote) + fig("Sales", money(s.revenue), s.revenue != null ? `${fmtNum(s.saleable_m2)} m² of the homes' own floor at ${money(s.price_per_m2)} a m²` : "no sale price entered")
         + fig("Margin", money(s.margin), s.margin_on_cost != null ? `${Math.round(s.margin_on_cost * 100)}% of the cost, before financing, marketing and commissions` : "")
-      : fig("Building cost", money(c.total), costNote) + (pf.view === "household" ? fig("Each household", money(hh.per_household), hh.households ? `the cost shared equally over ${hh.households} households` : "") : "");
+      : fig("Building cost", money(c.total), costNote) + (pf.view === "household" && !householdRows(hh).length ? fig("Each household", money(hh.per_household), hh.households ? `over ${hh.households} households` : "") : "");
     const body = `${next ? `<p class="finding money-next"><span class="cont">Next:</span> ${leadCont(next)}</p>` : ""}
       <dl class="pf-four pf-view">${figs}</dl>
+      ${pf.view === "household" ? householdTable(hh) : ""}
       ${v.unsure && v.unsure.length ? `<p class="path">Left to a person: ${h(v.unsure.join("; "))}.</p>` : ""}
       ${v.why.length > 1 ? `<p class="path">${h(v.why.slice(1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))}</p>` : ""}
       <details class="pf-lines"><summary>Every line, where it came from <span class="cont">(${(pf.lines || []).length} lines)</span></summary>

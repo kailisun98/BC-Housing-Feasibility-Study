@@ -6,7 +6,7 @@ import { $, $$, cap, floorOf, fmtNum, h, leadCont, pill, REV, scrollBehavior, to
 import { archBoard, archCoop, archHome, archMoney, guide, state, STATIC } from "../core/state.js";
 import { limitsHtml, wireLimits } from "../limits.js";
 import { guideReadSite } from "../guide.js";
-import { optWord } from "../fields.js";
+import { optWord, tenureWords } from "../fields.js";
 import { syncStaleBand } from "../files.js";
 import { byRev, isDraft, nextRev, openRun, rev, rulesChangedBy, runName } from "../runs.js";
 import { answerAllowed, answerFunders, answerMoney, answerUnsure, unverifiedLine, wireMoneyFold } from "./answers.js";
@@ -451,7 +451,7 @@ function optionFiguresHtml(site, opt, run) {
     ${cell("Homes", n ? h(n) : "<i>not given</i>", placed != null ? `<span class="warn-text">·&nbsp;<span class="nw">${h(placed)} fit</span> the floors in the first plans (answer 3)</span>` : "")}
     ${mix ? `<div class="mix-cell"><b>Mix</b><span>${mix}</span></div>` : ""}
     ${cell("Rent tiers", tiers ? tierWords(tiers, n) : "<i>not split</i>", "")}
-    ${cell("Tenure", h(optWord("option", "tenure", opt.tenure) || "not set"), opt.housing_agreement_years ? `· <span class="nw">${h(opt.housing_agreement_years)}‑year agreement</span>` : "")}
+    ${cell("Tenure", h(tenureWords(opt) || "not set"), opt.housing_agreement_years ? `· <span class="nw">${h(opt.housing_agreement_years)}‑year agreement</span>` : "")}
     ${plateCell(cell, pm)}
   </div>`;
 }
@@ -562,7 +562,7 @@ function renderInputs(site, opt) {
   // the counts as the title block gives them, and what is not given said in words (17 Nov 2026: "owner: —.",
   // "units studio 35, one bed 70")
   const units = Object.entries(u).filter(([, v]) => v != null).map(([k, v]) => `${v} ${UNIT_WORD[k] || k.replace(/_/g, " ")}`).join(", ");
-  const tenure = optWord("option", "tenure", opt.tenure);
+  const tenure = tenureWords(opt);
   const owner = site.owner || optWord("site", "owner_type", site.owner_type);
   const given = (x, unit) => (x == null ? null : `${fmtNum(x)}${unit}`);
   const figs = [given(opt.storeys, " storeys"), given(opt.height_m, " m"), given(opt.gfa_m2, " m² of floor area")].filter(Boolean).join(", ") || "storeys, height and floor area not given";

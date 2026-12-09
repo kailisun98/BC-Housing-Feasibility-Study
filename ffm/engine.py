@@ -346,10 +346,27 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     # a cohousing group (30 Nov 2026): how the group holds the land and the homes decides what each household can
     # borrow, and no rule here reads it
     if option.get("cohousing") is True and not outside:
-        extra_open.append({"rule_id": "coverage.cohousing_tenure", "title": "How the group holds the land and the homes", "status": "uncertain",
-                           "finding": "The homes are read as cohousing. Whether the group builds as a strata, a co-operative or a company with shares is not stated, and no rule here reads it: "
-                                      "it decides the mortgage each household can get and who owns the shared spaces.",
-                           "action": "Group: settle the legal form before the households commit money, and ask a lender what it will finance under that form."})
+        from .cohousing import LEGAL_FORM_SHORT, LEGAL_FORM_WORDS
+        form = str(option.get("legal_form") or "")
+        if form in LEGAL_FORM_WORDS:
+            # the group has said (8 Dec 2026, the cohousing walk-through: a co-op read "owned, to live in or to sell"):
+            # the schedule's count is the tenure's, and what the form leaves open is said
+            rental =option.get("tenure") in ("social_housing", "secured_market_rental")
+            extra_open.append({"rule_id": "coverage.cohousing_tenure", "title": f"The group builds as {LEGAL_FORM_SHORT[form]}", "status": "uncertain",
+                               "finding": f"The homes are read as {LEGAL_FORM_WORDS[form]}. "
+                                          + ("The schedule's limits are read for the tenure chosen, " + str(option.get("tenure")).replace("_", " ") + ". " if rental else
+                                             "The schedule's limits are read for any other tenure, as for a strata. ")
+                                          + ("Whether the City counts a non-equity co-op as residential rental tenure, which some schedules allow more homes or floor area for, is not tested here. "
+                                             if form == "co_op_non_equity" and not rental else "")
+                                          + "What a lender will finance under this form, and who owns the shared spaces, no rule here reads.",
+                               "action": ("Group: ask the City whether a non-equity co-op counts as rental tenure on this lot, and a lender what it will finance under the form."
+                                          if form == "co_op_non_equity" and not rental else
+                                          "Group: ask a lender what it will finance under this form before the households commit money.")})
+        else:
+            extra_open.append({"rule_id": "coverage.cohousing_tenure", "title": "How the group holds the land and the homes", "status": "uncertain",
+                               "finding": "The homes are read as cohousing. Whether the group builds as a strata, a co-operative or a company with shares is not stated, and no rule here reads it: "
+                                          "it decides the mortgage each household can get and who owns the shared spaces.",
+                               "action": "Group: settle the legal form before the households commit money, and ask a lender what it will finance under that form."})
     # the lots of an assembly are separate parcels (29 Nov 2026): what is read across them holds once they are one
     asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else None
     if asm and not outside:
@@ -547,10 +564,13 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
         decided.append({"what": "land", "on": land_signed_on(option), "words": f"The land is held by {tenure}, signed on {land_signed_on(option)}"})
     # who to ask, by organisation and role (23 Nov 2026: every item named "Manager" or "Architect" and nobody outside
     # the project). The role is the kind of person who settles the item; no name or phone number is invented.
+    group = option.get("cohousing") is True
     for u in unsure:
         check = next((r.get("check") for r in results if r["rule_id"] == u["rule_id"]), None)
         # who must be hired, and who answers (5 Dec 2026, the wish list's piece 6), read before "Ask:" is added
         u["hire"] = hire_for(u["rule_id"], check, u.get("action"))
+        if group:
+            u["action"] = for_the_group(u.get("action"))
         who = contact_for(u["rule_id"], check)
         u["answered_by"] = answered_by(who)
         if who:
@@ -600,6 +620,33 @@ CONTACTS = {      # by coverage item or check: the organisation and the role tha
     "ssmuh_minimum_units": "the City of Vancouver's Development and Building Services Centre",
     "below_market_rental_policy": "the City of Vancouver's rezoning centre, a rezoning planner",
 }
+
+
+# who an action is addressed to, at its start: "Manager and architect: …", "Developer: …" (memo/lanes.js WHO is the twin)
+_ADDRESSEE = re.compile(r"^(Development manager|Manager and owner|Manager and architect|Manager or architect|Manager|Developer|Owner|Proponent|The group|Group)\b(?: \([^)]*\))?:\s*")
+_ROLE_WORDS = re.compile(r"\b[Tt]he (?:development manager|manager)\b")
+
+
+def for_the_group(action: str | None) -> str:
+    """An open item's action addressed to a cohousing group (8 Dec 2026, the cohousing walk-through: "Development
+    manager", "Developer", "Manager: state the below-market share", people a group of households does not have; the
+    group is all of them). A manager, a developer, an owner or a proponent at the start becomes "Group", a joint action
+    keeps its second person ("Group and architect"), an action with no one named is the group's, and "the manager"
+    inside it is "the group" (a developer named inside one may be a partner the group hires, so it stays). The
+    architect, the City, a funder or an operator stay as they are. Pure."""
+    a = (action or "").strip()
+    if not a:
+        return a
+    m = _ADDRESSEE.match(a)
+    if m:
+        who, rest = m.group(1), a[m.end():]
+        joint = re.match(r"Manager (and|or) (owner|architect)", who)
+        lead = "Group" if not joint or joint.group(2) == "owner" else f"Group {joint.group(1)} architect"
+    elif re.match(r"^(Architect|Operator|Planner|City|Funder|Both)\b(?: \([^)]*\))?:", a):
+        return _ROLE_WORDS.sub("the group", a)
+    else:
+        lead, rest = "Group", a
+    return f"{lead}: {_ROLE_WORDS.sub('the group', rest)}"
 
 
 def contact_for(rule_id: str, check: str | None) -> str | None:

@@ -181,7 +181,10 @@ class ThePage(unittest.TestCase):
         keep = re.search(r"const KEEP = \[([^\]]+)\]", js).group(1)
         for k in ("block", "x", "y", "w", "d", "home", "levels", "stairs", "accessible"):
             self.assertIn(f'"{k}"', keep)
-        self.assertIn("state.option.layout = Object.assign({}, state.option.layout || {}, { zones });", js)
+        # the first building's zones as layout.zones, another building's under layout.by_building[key] (8 Dec 2026)
+        self.assertIn("lay.zones = zonesOf(", js)
+        self.assertIn("by[s.key] = Object.assign({}, by[s.key] || {}, { zones: zonesOf(s.floors) })", js)
+        self.assertIn("state.option.layout = lay;", js)
 
 
 class DiffIgnoresTheDateInANotInForceSentence(unittest.TestCase):

@@ -16,10 +16,10 @@
    The engine shapes the lots (ffm/assembly.py lots_near, through /api/lots); this only fetches and draws. The map is
    kept across re-renders of the card (placePick), as the stage's parcel map is. */
 
-import { $, $$, fmtNum, h } from "./core/util.js";
+import { $, $$, fmtNum, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { api } from "./core/api.js";
-import { loadLeaflet } from "./route-stage.js";
+import { loadLeaflet, renderGuide } from "./route-stage.js";
 import { guidePickLot, guidePickLots } from "./guide.js";
 
 const VIEW_KEY = "ffm.stage.pick";
@@ -91,13 +91,26 @@ function savedView() {
   return CITY;
 }
 
-/* An address looked up above the map: the map is left at its block, and the lots chosen before are let go, so the card
-   that comes back after "Look up another" shows the lots round the address. */
-export function pickFollow(center) {
+/* An address looked up above the map: the map is left at its block, the lots chosen before are let go, and the
+   address's own lot is the first chosen (8 Dec 2026, the cohousing walk-through: neighbours pressed after an address
+   were chosen without it, and it had to be found again), so a neighbour pressed next makes a site of two. */
+export function pickFollow(center, site) {
   if (!center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lon))) return;
-  P.picked = [];
+  const own = lotOfSite(site);
+  P.picked = own ? [own] : [];
   P.lots = [];
   keepView({ lat: Number(center.lat), lon: Number(center.lon), zoom: LABELS_ZOOM });
+}
+
+/* A site the lookup found, as the map's lot (assembly.lots_near's shape); none for an assembly or a site with no
+   parcel. */
+function lotOfSite(s) {
+  const p = (s && s.parcel) || {}, ring = p.polygon_lonlat;
+  if (!p.site_id || !Array.isArray(ring) || ring.length < 3 || s.assembly) return null;
+  const pts = ring.slice(0, -1);
+  const centre = { lat: pts.reduce((t, q) => t + q[1], 0) / pts.length, lon: pts.reduce((t, q) => t + q[0], 0) / pts.length };
+  return { site_id: p.site_id, address: s.address || "", civic_number: p.civic_number ?? null, polygon_lonlat: ring,
+    area_m2: s.site_area_m2 ?? null, district: s.zoning_district || "", centre };
 }
 
 /* The site is set (guideUseSite): the lots chosen for it are let go, so "Change the site" opens on a map with none. */
@@ -215,6 +228,22 @@ function refresh() {
 function choose(l) {
   if (!l || guide.busy.lookup) return;
   guide.pickError = null; P.error = "";
+  // a lot pressed while a found parcel is shown (the architect's map stays on the page beside it): the lot is added to
+  // it, the found parcel set aside, and the sheet goes back to the lots chosen, "Read these 2 lots as one site" (8 Dec
+  // 2026: the press changed nothing that could be seen). A press on the found lot itself leaves it as it is.
+  const found = guide.lookup && guide.lookup.site;
+  if (found) {
+    if (isPicked(l)) return;
+    if (!P.picked.length) { const own = lotOfSite(found); if (own) P.picked = [own]; }
+    if (P.picked.length >= PICK_MAX) { P.error = `At most ${PICK_MAX} lots are read as one site. Let one go first.`; refresh(); return; }
+    P.picked = [...P.picked, l];
+    guide.lookup = null;
+    paint($("#stage-pick"));
+    renderGuide();
+    setStatus(`${lotName(l)} added: ${P.picked.length} lots chosen. Read them as one site, or let one go.`, "info");
+    const b = $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+    return;
+  }
   if (isPicked(l)) P.picked = P.picked.filter(x => x.site_id !== l.site_id);
   else if (P.picked.length >= PICK_MAX) P.error = `At most ${PICK_MAX} lots are read as one site. Let one go first.`;
   else P.picked = [...P.picked, l];

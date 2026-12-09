@@ -203,6 +203,28 @@ place". Checked in the browser on a standard 10 m R1-1 lot. That check found and
 column crowded the list, the form's sentence called a shared room a flat, and two shared rooms offered four one-bedrooms
 that miss the family-unit minimum (the tool now offers the most homes that meet it: one room 3 homes, two rooms 2).
 
+**Fixes 2 to 8 (8 Dec 2026, Kai: "fix the remaining on the list").** Fix 6 came with fix 1. CLAUDE.md, "The rest of the
+cohousing walk-through's list", has the details.
+
+| Fix | Defects | What changed | Not done |
+|---|---|---|---|
+| 2, the homes board | 2, 17 | The board draws every building the R1-1 form lays out, one at a time, with a building picker ("Building A (side 1) · 3 of 3") and a dot on one with something to fix. "Use these plans" writes each edited building into the option. A home over several floors counts its floors right, its labels fit the block, and rowhouses no longer read "the stairs, the lift and the hall stay where they are". | On a row where one home fills each floor there is nothing to move; the board shows it as it is. |
+| 3, rowhouse sizes | 3 | Under a typed mix no home is drawn narrower than 4.5 m: the walls move, each home keeps at least that width and the rest goes by size. Step 03 gives each home's width. | |
+| 4, a co-op and the cost by home | 4, 5 | A co-op is a legal form beside the tenure (not decided, non-equity co-op, equity co-op, strata), asked at 02 under the tenure picks. For a group the "other" pick reads "A co-op or a strata (any other tenure)". The form changes the words and the open item, not the schedule's count, and a non-equity co-op asks the City whether it counts as rental. The cost is split by the floor each home carries, as the plans draw it, plus an equal share of the rest. Each kind of home gets its share, a month at a down payment, a rate and years the group can type (blank: 20%, the screen's five-year rate, 25 years), and the income that month is 30% of. This shows in the money answer, the front sheet, the memo's text and the group's card. | Property tax, insurance and running costs are not in the month. The legal forms are not compared side by side. A form that draws equal homes gives equal shares. |
+| 5, the hand mix | 7, 11 | A typed mix is kept through a change of form, layout, ground floor or stair. Where the new form cannot hold it, a line under the homes says what was asked and what was laid out, and that the typed mix is kept. A count of homes above what the buildings lay out is said the same way. | |
+| 7, the group addressed | 9 | In a cohousing project, open items addressed to a manager, a developer, an owner or a proponent are addressed to the group, and "the manager" in an action reads "the group". Who resolves what has a lane for the group. The architect, the City and the funders keep theirs. | |
+| 8, the assembly's first lot | 6 | After an address, its lot is the first chosen on the map. A neighbour pressed while the found parcel is shown is added to it, and the sheet shows "2 lots · Read these 2 lots as one site". | |
+
+Checked in the browser as a cohousing planner on two adjoining R1-1 inside lots (747 m² together; the run folders were
+deleted after). The address's lot and a neighbour read as one site. At 02 the non-equity co-op is kept, and the title
+block's tenure reads "a housing co-operative, non-equity, counted as any other tenure". At 03 a typed mix of 2, 3 and 1
+stayed through side by side. With rowhouses it read "does not fit these buildings: they lay out 2 homes", and back to
+the tool's pick the six homes returned. After a run the money table gave $812,218 a household and $4,231 a month. A
+4.5% rate typed at 04 made it $3,596. The open items named the group, and the homes board drew both buildings, 6 of 6.
+The check found one more thing, fixed then: the co-op check's own "The group:" was read as an unaddressed action and
+came out "Group: The group: …". It also showed the group's card rounding the month to $4,000; it now rounds to $10.
+`tests/test_cohousing_fixes.py`, 14 tests.
+
 ## Method notes
 
 - One session played the six households and the architect, walking the tool in the app's browser at 1024 × 768 and at

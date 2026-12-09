@@ -134,8 +134,9 @@ class ThePage(unittest.TestCase):
     def test_an_address_looked_up_moves_the_map_to_its_block(self):
         guide = self.read("guide.js")
         start = guide.index("export async function guideLookup")
-        self.assertIn("pickFollow((s.lookup || {}).center);", guide[start:guide.index("\n}\n", start)])
-        self.assertIn("export function pickFollow(center)", self.read("site-map.js"))
+        # and the address's own lot is the first chosen (8 Dec 2026: neighbours pressed after it were chosen without it)
+        self.assertIn("pickFollow((s.lookup || {}).center, s);", guide[start:guide.index("\n}\n", start)])
+        self.assertIn("export function pickFollow(center, site)", self.read("site-map.js"))
 
     def test_a_pressed_lot_is_read_by_its_parcel_id(self):
         pick = self.read("site-map.js")

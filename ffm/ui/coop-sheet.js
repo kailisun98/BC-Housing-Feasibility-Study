@@ -19,6 +19,7 @@
 
 import { $, $$, fmtNum, getPath, h, marked, setPath } from "./core/util.js";
 import { applyCohousing, cohousingBlock, wireCohousing } from "./cohousing.js";
+import { LEGAL_FORMS } from "./fields.js";
 
 /* The programs that fund a housing co-operative's homes: rule id → [name, one line]. Build Canada Homes leads. */
 export const COOP_PROGRAMS = {
@@ -43,17 +44,27 @@ const landGroup = v => (IN_HAND.includes(v) ? "finalized" : ON_ITS_WAY.includes(
 const MONEY = {
   "finance.land_cost_cad": ["Land ($)", "The price agreed. Blank: each household's share is the building alone."],
   "finance.hard_cost_per_m2_cad": ["Building cost ($ a m²)", "A builder's or cost consultant's rate. Blank: a catalogue price, a placeholder."],
+  // a household's month (8 Dec 2026, the cohousing walk-through; cohousing.month_terms reads them)
+  "finance.household_down_payment_pct": ["Down payment (%)", "What each household puts in at the start, a share of what it carries. Blank: 20%, a placeholder."],
+  "finance.household_rate_pct": ["Mortgage rate (%)", "Blank: the posted five-year rate this screen reads (Bank of Canada)."],
+  "finance.household_amortization_years": ["Years to repay", "Blank: 25, a placeholder."],
 };
 
-/* What the group has said: the programs, the answers, the land, the money. Blank is "not said". */
-const C = { programs: [...TARGET_DEFAULT], answers: { non_market: null, modern_methods: null, partners: null }, land: "", money: {} };
+/* What the group has said: the programs, the answers, the land, the money, and how it holds the land and the homes
+   (option.legal_form; fields.js LEGAL_FORMS). Blank is "not said". */
+const C = { programs: [...TARGET_DEFAULT], answers: { non_market: null, modern_methods: null, partners: null }, land: "", money: {}, form: "" };
 
 export function coopReset() {
   C.programs = [...TARGET_DEFAULT];
   C.answers = { non_market: null, modern_methods: null, partners: null };
   C.land = "";
   C.money = {};
+  C.form = "";
 }
+
+/* The group's legal form, asked at 02 under the tenure (architect.js lotBody). */
+export const coopForm = () => C.form;
+export function setCoopForm(v) { C.form = LEGAL_FORMS.some(([k]) => k === v) ? v : ""; }
 
 /* The memo's own option into what the group has said, so the column opens on the answers the memo was run with. */
 export function coopAdopt(o) {
@@ -64,6 +75,7 @@ export function coopAdopt(o) {
   const a = o.coop && typeof o.coop === "object" ? o.coop : {};
   for (const [k] of ASKS) C.answers[k] = typeof a[k] === "boolean" ? a[k] : null;
   C.land = o.site_control || "";
+  setCoopForm(o.legal_form || "");
   for (const k of Object.keys(MONEY)) { const v = getPath(o, k); if (v != null && v !== "" && Number.isFinite(Number(v))) C.money[k] = Number(v); }
 }
 
@@ -79,6 +91,7 @@ export function coopWrite(o) {
   o.target_programs = C.programs.filter(id => COOP_PROGRAMS[id]);
   o.coop = { ...C.answers };
   o.site_control = C.land || null;
+  if (C.form) o.legal_form = C.form; else delete o.legal_form;
   for (const k of Object.keys(MONEY)) setPath(o, k, C.money[k] ?? null);
   return o;
 }
@@ -92,7 +105,7 @@ export function coopPreview(suggested, design) {
 }
 
 /* What the left column's figures stand at, to say what changed since the memo (architect.js snap). */
-export const coopSnap = () => JSON.stringify([C.programs, C.answers, landGroup(C.land), Object.entries(C.money)]);
+export const coopSnap = () => JSON.stringify([C.programs, C.answers, landGroup(C.land), Object.entries(C.money), C.form]);
 
 // ---- 03, the households
 
@@ -129,10 +142,14 @@ export function coopBody() {
       <span class="arch-label" id="coop-q-land">The land</span>
       <div class="arch-chips">${LAND.map(([v, w]) => `<button type="button" class="arch-chip" id="coop-land-${v || "unsure"}" data-coop-land="${v}" ${pressed(landGroup(C.land) === v)}>${w}</button>`).join("")}</div>
       <span class="arch-note">Build Canada Homes looks for homes ready to build: the land in hand and the zoning in place.</span></div>`;
-  const money = Object.entries(MONEY).map(([k, [label, note]]) => { const id = `coop-m-${k.split(".")[1]}`;
+  const moneyRow = ([k, [label, note]]) => { const id = `coop-m-${k.split(".")[1]}`;
     return `<label class="arch-field" for="${id}"><span class="arch-label">${h(label)}</span>
       <input type="number" id="${id}" data-coop-money="${h(k)}" min="0" step="any" inputmode="decimal" value="${h(C.money[k] ?? "")}" placeholder="blank" aria-describedby="${id}-n">
-      <span class="arch-note" id="${id}-n">${h(note)}</span></label>`; }).join("");
+      <span class="arch-note" id="${id}-n">${h(note)}</span></label>`; };
+  const month = ([k]) => k.startsWith("finance.household_");
+  const money = Object.entries(MONEY).filter(e => !month(e)).map(moneyRow).join("")
+    + `<h3 class="pl-sub">A household's month</h3><p class="help">Each household carries its home's own floor and an equal share of the rest; the memo turns that into a month, set against 30% of an income.</p>`
+    + Object.entries(MONEY).filter(month).map(moneyRow).join("");
   return `<p class="help">Read for a housing co-operative: only the programs that fund a co-op's homes. Every other program is set aside.</p>
     <fieldset class="coop-picks"><legend class="arch-label">The programs to read</legend>${picks}
       ${C.programs.length ? "" : `<p class="arch-note">None ticked: Build Canada Homes is read.</p>`}</fieldset>

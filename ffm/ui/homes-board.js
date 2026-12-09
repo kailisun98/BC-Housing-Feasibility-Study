@@ -47,7 +47,11 @@ const COURTYARD = "Courtyard";
 const COURT_TONE = "#e2ecd9";
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
-  out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false };
+  out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0 };
+/* A form of several buildings (an R1-1 courtyard or side-by-side form, 8 Dec 2026, the cohousing walk-through: the board
+   drew one building's plate beside a memo of two, "3 of 6 homes on the floors"): each building keeps its own plate,
+   floors, tray and edits in B.list, and the one shown is swapped into B. */
+const PER = ["key", "name", "index", "own", "plate", "floors", "tray", "storeys", "lifts", "ground", "out", "inside", "level", "sel", "dirty"];
 
 const snap = v => Math.round(v / SNAP) * SNAP;
 const r2 = v => Math.round(v * 100) / 100;
@@ -65,33 +69,48 @@ const longOf = z => (isOut(z) ? `the stair${liftsOf(z) ? ` and ${liftsOf(z) > 1 
   : isWalk(z) ? "an open walkway" : isCourt(z) ? "the open courtyard" : LONG[z.block] || nameOf(z));
 const toneOf = z => (isCourt(z) ? COURT_TONE : BLOCK_TONE[z.block] || BLOCK_TONE.other);
 const floorWord = fl => (fl.level === 0 ? "Ground" : `Floor ${fl.level + 1}`);
+// how many floors a home spans: `levels` is [first, last] (layout.py), so a three-floor rowhouse is [0, 2], not three
+// entries (8 Dec 2026: the board said "2 floors" over the group's three-floor rows)
+const spanOf = z => (Array.isArray(z.levels) && z.levels.length >= 2 ? Math.max(1, Number(z.levels[z.levels.length - 1]) - Number(z.levels[0]) + 1) : 1);
 
-function load(run) {
-  const L = run.layout;
-  B.runId = run.run_id;
-  B.n = 0;
-  const p = L.plate || {};
-  B.plate = { x: Number(p.x) || 0, y: Number(p.y) || 0, w: Number(p.width_m) || 0, d: Number(p.depth_m) || 0, unitD: Number(p.unit_depth_m) || null };
-  B.floors = (L.floors || []).map(fl => ({ level: fl.level, zones: (fl.zones || []).filter(z => z.block !== "spare").map(z => {
+/* One building's board from its layout: its plate, its floors' blocks, its tray. `own` is its own homes. */
+function oneBuilding(Lx, own) {
+  const p = Lx.plate || {}, bd = Lx.building || {};
+  const plate = { x: Number(p.x) || 0, y: Number(p.y) || 0, w: Number(p.width_m) || 0, d: Number(p.depth_m) || 0, unitD: Number(p.unit_depth_m) || null };
+  const floors = (Lx.floors || []).map(fl => ({ level: fl.level, zones: (fl.zones || []).filter(z => z.block !== "spare").map(z => {
     const o = { _id: ++B.n };
     for (const k of KEEP) if (z[k] != null) o[k] = Array.isArray(z[k]) ? z[k].slice() : z[k];
     return o;
   }) }));
-  B.tray = trayOf(L);
-  B.total = Number(L.units_total) || 0;
-  B.level = 0; B.sel = null; B.drag = null; B.dirty = false;
-  B.storeys = B.floors.length;
-  B.lifts = Number((L.operability || {}).lifts) || 0;
-  B.many = (L.buildings || []).length > 1;
-  B.ground = p.arrangement === "ground_oriented";
-  B.out = stripOf(); B.inside = null;
+  return { key: bd.key != null ? String(bd.key) : "", name: bd.name || "", index: Number(bd.index) || 0, own, plate, floors, tray: trayOf(Lx, plate),
+    storeys: floors.length, lifts: Number((Lx.operability || {}).lifts) || 0, ground: p.arrangement === "ground_oriented",
+    out: stripIn(floors), inside: null, level: 0, sel: null, dirty: false };
 }
 
-/* The homes the first plans could not place, as blocks on the tray, each at its own area on the plan's strip depth. */
-function trayOf(L) {
+/* The building on show back into B.list, then another into B. */
+function keep() { const s = B.list[B.bi]; if (s) for (const k of PER) s[k] = B[k]; }
+function show(i) { keep(); B.bi = i; for (const k of PER) B[k] = B.list[i][k]; }
+
+function load(run) {
+  const L = run.layout;
+  B.runId = run.run_id;
+  B.n = 0; B.drag = null;
+  const listed = L.buildings || [];
+  const own = Lx => { const k = String((Lx.building || {}).key ?? ""); const r = listed.find(b => String(b.key) === k); return r ? Number(r.units_total) || 0 : Number(Lx.units_total) || 0; };
+  B.list = [L, ...(L.others || [])].map(Lx => oneBuilding(Lx, own(Lx))).sort((a, b) => a.index - b.index);
+  B.many = B.list.length > 1;
+  B.total = B.many ? B.list.reduce((t, s) => t + s.own, 0) : Number(L.units_total) || 0;
+  B.bi = -1;
+  show(0);
+}
+
+/* The homes the first plans could not place, as blocks on the tray, each at its own area on the plan's strip depth. A
+   record that names another building's shortfall (`building`) leaves it to that building's own tray. */
+function trayOf(L, plate) {
   const out = [];
-  const depth = Math.min(B.plate.unitD || 8, B.plate.d || 8);
+  const depth = Math.min(plate.unitD || 8, plate.d || 8);
   for (const s of L.shortfall || []) {
+    if (s.building) continue;
     const prog = (L.program || []).find(b => b.key === s.block) || {};
     const each = Number(prog.gross_m2_each) || (s.units ? Number(s.area_m2) / s.units : Number(s.area_m2)) || 0;
     if (!(each > 0)) continue;
@@ -110,14 +129,14 @@ const linked = z => (z.home != null ? B.floors.flatMap(fl => fl.zones.filter(x =
 
 const overlaps = (a, b) => a.x < b.x + b.w - EPS && b.x < a.x + a.w - EPS && a.y < b.y + b.d - EPS && b.y < a.y + a.d - EPS;
 const together = (a, b) => [a.block, b.block].sort().join() === "core,corridor";
-const inside = z => { const P = B.plate; return z.x >= P.x - EPS && z.y >= P.y - EPS && z.x + z.w <= P.x + P.w + EPS && z.y + z.d <= P.y + P.d + EPS; };
+const inside = (z, P = B.plate) => z.x >= P.x - EPS && z.y >= P.y - EPS && z.x + z.w <= P.x + P.w + EPS && z.y + z.d <= P.y + P.d + EPS;
 
-/* What is wrong on a floor: id → "over" or "out". */
-function problems(fl) {
+/* What is wrong on a floor (of the building on show, or of building `P`'s plate): id → "over" or "out". */
+function problems(fl, P = B.plate) {
   const out = new Map();
   const zs = fl.zones;
   for (let i = 0; i < zs.length; i++) {
-    if (!inside(zs[i]) && !isFixed(zs[i])) out.set(zs[i]._id, "out");
+    if (!inside(zs[i], P) && !isFixed(zs[i])) out.set(zs[i]._id, "out");
     for (let j = i + 1; j < zs.length; j++) {
       if (together(zs[i], zs[j]) || (isFixed(zs[i]) && isFixed(zs[j]))) continue;
       if (overlaps(zs[i], zs[j])) { out.set(zs[i]._id, "over"); out.set(zs[j]._id, "over"); }
@@ -147,16 +166,31 @@ function clampInside(z) {
   z.y = r2(Math.min(Math.max(z.y, P.y), P.y + P.d - z.d));
 }
 
-function homesOnFloors() {
+function homesIn(floors) {
   const seen = new Set();
   let n = 0;
-  for (const fl of B.floors) for (const z of fl.zones) {
+  for (const fl of floors) for (const z of fl.zones) {
     if (!isUnit(z)) continue;
     if (z.home != null) { if (seen.has(z.home)) continue; seen.add(z.home); }
     n++;
   }
   return n;
 }
+/* The homes on the floors of every building. */
+function homesOnFloors() { keep(); return B.list.length ? B.list.reduce((t, s) => t + homesIn(s.floors), 0) : homesIn(B.floors); }
+/* A home's whole floor, on every floor it spans (a rowhouse over three levels is one home, not three blocks). */
+const homeM2 = z => Math.round([z, ...linked(z).map(o => o.z)].reduce((t, x) => t + x.w * x.d, 0));
+/* What the board holds fixed, in words: only what is drawn (8 Dec 2026: "the stairs, the lift and the hall" were said over
+   rowhouses that have none). */
+function fixedWords() {
+  const zs = B.floors.flatMap(f => f.zones);
+  const parts = [zs.some(z => z.block === "core" && !isOut(z)) ? "the stairs" : "", B.lifts || zs.some(z => z.block === "core" && liftsOf(z)) ? "the lift" : "",
+    zs.some(z => z.block === "corridor" && !z.open) ? "the hall" : ""].filter(Boolean);
+  if (!parts.length) return "";
+  const w = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return ` ${w[0].toUpperCase()}${w.slice(1)} stay${parts.length > 1 || parts[0] === "the stairs" ? "" : "s"} where ${parts.length > 1 || parts[0] === "the stairs" ? "they are" : "it is"}.`;
+}
+const LEAD = "Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys.";
 const homesOn = fl => { const seen = new Set(); return fl.zones.filter(z => isUnit(z) && (z.home == null || (!seen.has(z.home) && seen.add(z.home)))).length; };
 
 // ---- drawing
@@ -166,7 +200,7 @@ export function homesBoardHtml(run) {
   if (!L || !(L.floors || []).length || !L.plate || L.plate.tower) return "";
   return `<section class="card homes-board" id="homes-board" aria-labelledby="hb-h">
       <h2 id="hb-h">The homes, floor by floor</h2>
-      <p class="hb-lead">Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys. The stairs, the lift and the hall stay where they are.</p>
+      <p class="hb-lead">${LEAD}</p>
       <div class="hb-body" id="hb-body"></div>
     </section>`;
 }
@@ -175,23 +209,33 @@ function svgHtml(fl, bad) {
   const P = B.plate, m = 2.5, foot = 3;
   const Y0 = P.y + P.d + m;            // the lot's y runs up the page, away from the street
   const sy = (y, d) => r2(Y0 - y - d);
+  // a label is sized to its block: on 4.8 m rows the names and areas ran into their neighbours (8 Dec 2026)
+  const fit = (text, size, room) => Math.min(size, room / Math.max(1, text.length * 0.55));
   const blocks = fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => {
     const fixed = isFixed(z), on = B.sel === z._id, prob = bad.get(z._id);
     const fs = Math.max(0.42, Math.min(1.05, z.w / 3.4, z.d / 2.6));
     const cx = r2(z.x + z.w / 2), cy = r2(sy(z.y, z.d) + z.d / 2);
-    const area = Math.round(z.w * z.d);
+    const span = spanOf(z), many = span > 1;
+    // a home over several floors: its whole area, which is what the memo and the households read
+    const area = isUnit(z) && many ? homeM2(z) : Math.round(z.w * z.d);
     const words = `${nameOf(z)}${z.accessible ? ", accessible" : ""}`;
+    const room = z.w - 0.3;
+    const name = fit(words, fs, room) >= 0.5 ? words : nameOf(z).split(/[ ,]/)[0];
+    const nfs = fit(name, fs, room);
+    const m2w = `${area} m²${many ? ` · ${span} floors` : ""}`;
+    const m2t = fit(m2w, fs * 0.8, room) >= 0.42 ? m2w : `${area} m²`;
+    const mfs = fit(m2t, fs * 0.8, room);
     const label = fixed ? `${longOf(z)}, fixed`
       : isOut(z) ? `${longOf(z)}; it moves along the courtyard with the up and down arrows`
-      : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${z.levels && z.levels.length > 1 ? `, over ${z.levels.length} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
+      : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
     return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
         <rect x="${r2(z.x)}" y="${sy(z.y, z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
-        ${fs * words.length * 0.55 < z.w || !fixed ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 ? 0 : fs * 0.55))}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central">${h(fs * words.length * 0.55 > z.w ? nameOf(z).split(/[ ,]/)[0] : words)}</text>` : ""}
-        ${!fixed && !isOut(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central">${area} m²${z.levels && z.levels.length > 1 ? ` · ${z.levels.length} floors` : ""}</text>` : ""}
+        ${nfs >= 0.3 && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>` : ""}
+        ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= 0.3 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central">${m2t}</text>` : ""}
         ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central">${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}
       </g>`;
   }).join("");
-  return `<svg class="hb-svg" id="hb-svg" viewBox="${r2(P.x - m)} 0 ${r2(P.w + 2 * m)} ${r2(P.d + 2 * m + foot)}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(floorWord(fl))} floor of the building, ${fmtNum(P.w)} by ${fmtNum(P.d)} metres, the street at the bottom">
+  return `<svg class="hb-svg" id="hb-svg" viewBox="${r2(P.x - m)} 0 ${r2(P.w + 2 * m)} ${r2(P.d + 2 * m + foot)}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(floorWord(fl))} floor of ${h(B.many && B.name ? `the ${B.name.toLowerCase()}` : "the building")}, ${fmtNum(P.w)} by ${fmtNum(P.d)} metres, the street at the bottom">
       <rect class="hb-plate" x="${r2(P.x)}" y="${sy(P.y, P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>
       ${blocks}
       <line class="hb-street" x1="${r2(P.x - m)}" x2="${r2(P.x + P.w + m)}" y1="${r2(Y0 + 1.2)}" y2="${r2(Y0 + 1.2)}" vector-effect="non-scaling-stroke"/>
@@ -225,13 +269,14 @@ function render(focusId = null) {
   const tools = sel && sel.fl === fl && isOut(sel.z)
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· outside, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m. Drag it along the courtyard, or use the up and down arrows: it moves on every floor.</span></p>`
     : sel && sel.fl === fl
-    ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· ${Math.round(sel.z.w * sel.z.d)} m², ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
+    ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
        <button type="button" class="btn btn-small" id="hb-turn">Turn it</button><button type="button" class="btn btn-small" id="hb-aside">Put it aside</button>`
     : `<p class="hb-sel quiet">Pick a block to move it, turn it, or put it aside.</p>`;
   // the stair: inside with the hall, or outside between two buildings (the cohousing group's choice; not for homes
   // that each have their own door at grade)
   const why = B.out ? null : outWhy();
-  const stair = archCoop() && !B.ground
+  // several buildings: the form at 03 says how the upper homes are reached ("Upper homes reached by"), not the board
+  const stair = archCoop() && !B.ground && !B.many
     ? `<div class="hb-stair" role="group" aria-labelledby="hb-stair-h"><span class="hb-stair-h" id="hb-stair-h">The stair</span>
         <div class="seg"><button type="button" class="segbtn" data-hb-stair="inside" aria-pressed="${!B.out}">Inside, with the hall</button><button type="button" class="segbtn" data-hb-stair="between" aria-pressed="${!!B.out}"${why ? ` aria-disabled="true" title="${h(why)}"` : ""}>Outside, between two buildings</button></div>
         <p class="hb-out">${B.out
@@ -247,28 +292,39 @@ function render(focusId = null) {
   for (const z of fl.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
-  const anyBad = all.some(([, p]) => p.size);
+  keep();
+  const others = B.many ? B.list.filter((s, i) => i !== B.bi) : [];
+  const badOther = others.filter(s => s.floors.some(f => problems(f, s.plate).size)).map(s => s.name.toLowerCase());
+  const anyBad = all.some(([, p]) => p.size) || badOther.length > 0;
+  const dirty = B.dirty || others.some(s => s.dirty);
   const off = B.out ? offRoute(fl) : 0;
   const say = [
     `<b>${placed} of ${B.total} homes</b> on the floors${trayHomes ? `; ${trayHomes} not yet` : ""}.`,
     wrong.length ? `On this floor, ${wrong.join("; ")}.` : "",
     off ? `${off === 1 ? "A home" : `${off} homes`} on this floor ${off === 1 ? "does" : "do"} not reach a walkway or a hall to the stair.` : "",
     elsewhere.length ? `Something to fix on the ${elsewhere.join(", ")} floor${elsewhere.length > 1 ? "s" : ""}.` : "",
+    badOther.length ? `Something to fix in the ${badOther.join(" and the ")}.` : "",
     trayHomes ? "Homes not on a floor are not counted in the memo." : "",
   ].filter(Boolean).join(" ");
   const lead = $("#homes-board .hb-lead");
-  if (lead) lead.textContent = B.out
-    ? "Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys. The stair stands outside, between the two buildings: drag it along the courtyard."
-    : "Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys. The stairs, the lift and the hall stay where they are.";
-  body.innerHTML = `${stair}${floors}
+  if (lead) lead.textContent = LEAD + (B.out && !B.many
+    ? " The stair stands outside, between the two buildings: drag it along the courtyard."
+    : fixedWords()) + (B.many ? ` The lot holds ${B.list.length} buildings: pick one to see its floors.` : "");
+  // a form of several buildings: one at a time, each with its own homes (the count after the name is its homes on floors)
+  const bldgs = B.many ? `<div class="seg hb-bldgs" role="group" aria-label="Which building">${B.list.map((s, i) => {
+    const on = i === B.bi, fls = on ? B.floors : s.floors, pl = on ? B.plate : s.plate;
+    const p = fls.some(f => problems(f, pl).size);
+    return `<button type="button" class="segbtn" data-hb-bldg="${i}" aria-pressed="${on}">${h(s.name || `Building ${i + 1}`)} <span class="cont">· ${homesIn(fls)} of ${s.own}</span>${p ? `<span class="hb-dot" aria-label="something to fix"></span>` : ""}</button>`;
+  }).join("")}</div>` : "";
+  body.innerHTML = `${stair}${bldgs}${floors}
     <div class="hb-tools">${tools}</div>
     <div class="hb-canvas">${svgHtml(fl, bad)}</div>
     ${key}
     ${tray}
     <p class="hb-say${wrong.length ? " warn-text" : ""}" role="status" aria-live="polite">${say}</p>
     <div class="form-actions hb-actions">
-      <button type="button" class="btn btn-primary" id="hb-use"${!B.dirty || anyBad || state.running ? ` aria-disabled="true"` : ""} title="${h(anyBad ? "Move the blocks that sit over another, or past the edge, first." : !B.dirty ? "Move a block first." : "Write these plans into the option and run the rules again.")}">Use these plans and run the rules</button>
-      <button type="button" class="btn btn-quiet" id="hb-reset"${B.dirty ? "" : " disabled"}>Start again from the memo's plans</button>
+      <button type="button" class="btn btn-primary" id="hb-use"${!dirty || anyBad || state.running ? ` aria-disabled="true"` : ""} title="${h(anyBad ? "Move the blocks that sit over another, or past the edge, first." : !dirty ? "Move a block first." : "Write these plans into the option and run the rules again.")}">Use these plans and run the rules</button>
+      <button type="button" class="btn btn-quiet" id="hb-reset"${dirty ? "" : " disabled"}>Start again from the memo's plans</button>
     </div>`;
   wire(body);
   const f = focusId != null ? $(`.hb-b[data-id="${focusId}"]`, body) : null;
@@ -345,15 +401,15 @@ function place(t) {
 
 // ---- the stair outside, between two buildings (ffm/stair_between.py is the engine's twin)
 
-function stripOf() {
-  for (const fl of B.floors) { const z = fl.zones.find(isOut); if (z) return { x: z.x, w: z.w, y: z.y, d: z.d, lifts: liftsOf(z) }; }
+function stripIn(floors) {
+  for (const fl of floors) { const z = fl.zones.find(isOut); if (z) return { x: z.x, w: z.w, y: z.y, d: z.d, lifts: liftsOf(z) }; }
   return null;
 }
 
 /* Why the stair cannot go outside on these plans, or null. */
 function outWhy() {
   const P = B.plate;
-  if (B.many) return "These plans are one of several buildings on the lot: the stair between them is not drawn here yet.";
+  if (B.many) return "The lot holds several buildings: how their upper homes are reached is chosen with the form, at 03 (\"Upper homes reached by\").";
   if (B.storeys > MAX_STOREYS) return `One stair outside serves a building of at most ${MAX_STOREYS} storeys; this one has ${B.storeys}.`;
   if (P.w < GAP_M + 2 * HOME_MIN_M) return `The building is ${fmtNum(P.w)} m wide: a ${fmtNum(GAP_M)} m courtyard would leave no room for a home either side.`;
   if (P.d < stairD(B.lifts) + END_SNAP_M) return `The building is ${fmtNum(P.d)} m deep: too shallow for the stair and a walkway beside it.`;
@@ -480,21 +536,44 @@ const offRoute = fl => { const r = route(fl); return fl.zones.filter(z => isUnit
 /* The plans into the option, and the rules run on them. */
 function useThem() {
   if (!state.option) { setStatus("There is no option on the page to write the plans into.", "error"); return; }
-  if (B.floors.some(f => problems(f).size)) { setStatus("Move the blocks that sit over another, or past the building's edge, first.", "info"); return; }
-  const zones = {};
-  for (const fl of B.floors) zones[String(fl.level)] = fl.zones.map(z => { const o = {}; for (const k of KEEP) if (z[k] != null) o[k] = Array.isArray(z[k]) ? z[k].slice() : z[k]; return o; });
-  state.option.layout = Object.assign({}, state.option.layout || {}, { zones });
+  keep();
+  if (B.list.some(s => s.floors.some(f => problems(f, s.plate).size))) { setStatus("Move the blocks that sit over another, or past the building's edge, first.", "info"); return; }
+  const zonesOf = floors => {
+    const zones = {};
+    for (const fl of floors) zones[String(fl.level)] = fl.zones.map(z => { const o = {}; for (const k of KEEP) if (z[k] != null) o[k] = Array.isArray(z[k]) ? z[k].slice() : z[k]; return o; });
+    return zones;
+  };
+  const lay = Object.assign({}, state.option.layout || {});
+  if (B.many) {
+    // a form of several buildings, as the block editor writes it: the first building's plans as `layout.zones`, another's
+    // under `layout.by_building[<key>]`; only the buildings changed here, so the others keep the form's own plans
+    const by = Object.assign({}, lay.by_building || {});
+    for (const s of B.list) {
+      if (!s.dirty) continue;
+      if (s.index === 0) lay.zones = zonesOf(s.floors); else by[s.key] = Object.assign({}, by[s.key] || {}, { zones: zonesOf(s.floors) });
+    }
+    if (Object.keys(by).length) lay.by_building = by;
+  } else lay.zones = zonesOf(B.floors);
+  state.option.layout = lay;
   state.optionDirty = true;
   const d = $("#option-dirty"); if (d) d.hidden = false;
   refreshSummary("option");
   markStale("the homes' places");
   const homes = homesOnFloors();
-  setStatus(`${homes} homes on ${B.floors.length} floor${B.floors.length === 1 ? "" : "s"} written into the option. Running the rules on them…`, "busy");
+  setStatus(B.many
+    ? `${homes} homes in ${B.list.length} buildings written into the option. Running the rules on them…`
+    : `${homes} homes on ${B.floors.length} floor${B.floors.length === 1 ? "" : "s"} written into the option. Running the rules on them…`, "busy");
   runRules({ sheet: true });
 }
 
 function wire(body) {
   $$("[data-hb-floor]", body).forEach(b => b.addEventListener("click", () => { B.level = Number(b.dataset.hbFloor); B.sel = null; render(); const again = $(`[data-hb-floor="${B.level}"]`); if (again) again.focus(); }));
+  $$("[data-hb-bldg]", body).forEach(b => b.addEventListener("click", () => {
+    const i = Number(b.dataset.hbBldg);
+    if (i === B.bi) return;
+    B.sel = null; show(i); render();
+    const again = $(`[data-hb-bldg="${i}"]`); if (again) again.focus();
+  }));
   const on = (sel, fn) => { const b = $(sel, body); if (b) b.addEventListener("click", fn); };
   on("#hb-turn", () => { const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id); });
   on("#hb-aside", () => { const s = zoneById(B.sel); if (s) { putAside(s.z); render(); const t = $$(".hb-place").pop(); if (t) t.focus(); } });

@@ -28,7 +28,7 @@ export async function guideLookup() {
   try {
     guide.lookup = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
     const s = guide.lookup.site;
-    pickFollow((s.lookup || {}).center);       // the map under the field goes to the address's block
+    pickFollow((s.lookup || {}).center, s);    // the map under the field goes to the address's block, its lot chosen
     setStatus(`Found ${s.address}: ${s.zoning_district || "district not found"}, ${s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "no parcel"}. Check the parcel on the map, then use it.`, "ok");
   } catch (e) {
     guide.lookup = null;

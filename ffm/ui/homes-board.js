@@ -28,7 +28,7 @@ import { archCoop, state } from "./core/state.js";
 import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
-import { BLOCK_TONE, northArrow, siteContext } from "./figures/common.js";
+import { BLOCK_TONE, HALF, northArrow, siteContext } from "./figures/common.js";
 
 const UNITS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const FIXED = new Set(["core", "corridor", "void"]);
@@ -48,7 +48,7 @@ const COURT_TONE = "#e2ecd9";
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
   out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0,
-  between: null, bearing: null };
+  between: null, bearing: null, site: null };
 /* A form of several buildings (an R1-1 courtyard or side-by-side form, 8 Dec 2026, the cohousing walk-through: the board
    drew one building's plate beside a memo of two, "3 of 6 homes on the floors"): each building keeps its own plate,
    floors, tray and edits in B.list, and the one in hand is swapped into B. Since 9 Dec 2026 the canvas draws them all
@@ -110,6 +110,9 @@ function load(run) {
   let ctx = null;
   try { ctx = ms && ms.lot ? siteContext(site, ms) : null; } catch (e) { ctx = null; }
   B.bearing = ctx && ctx.osm && ctx.osm.bearing != null ? ctx.osm.bearing - (Number((L.plate || {}).angle_deg) || 0) : null;
+  // the lot and what is round it, drawn under the plates (9 Dec 2026): only where the plates stand in the lot's own frame
+  // (a turned mass's plate is in its own)
+  B.site = ctx && ms && ms.lot && !(Number((L.plate || {}).angle_deg) || 0) ? { ctx, lot: ms.lot, site } : null;
   B.bi = -1;
   show(0);
 }
@@ -306,10 +309,28 @@ function canvasHtml(keys = null) {
   const Ps = parts.map(p => p.s.plate);
   const minX = Math.min(...Ps.map(p => p.x)), maxX = Math.max(...Ps.map(p => p.x + p.w));
   const minY = Math.min(...Ps.map(p => p.y)), maxY = Math.max(...Ps.map(p => p.y + p.d));
-  const ML = B.many ? 1.8 : 0.8, MT = 1.0, MR = 3.6, MB = 4.6;
-  const x0 = r2(minX - ML), W = r2(maxX - minX + ML + MR);
-  const py = y => r2(MT + maxY - y);            // the lot's y runs up the page, away from the street
-  const yb = py(minY), H = r2(yb + MB);
+  // the whole lot with what is round it, where the run gives the lot (9 Dec 2026, Kai: "it should not need a click to
+  // look at the whole site. Also show some context with neighbours, street, property line"); else the plates alone
+  const lot = B.site && B.site.lot, bb = lot ? (lot.bbox || [0, 0, Number(lot.frontage_m) || 0, Number(lot.depth_m) || 0]) : null;
+  let x0, W, H, py, yb, fd = 0.6, frame = null;
+  if (bb) {
+    const lx0 = Math.min(bb[0], minX), lx1 = Math.max(bb[2], maxX), ly0 = Math.min(bb[1], minY), ly1 = Math.max(bb[3], maxY);
+    const rear = laneBehind(B.site.site) ? 7 : 4, front = 7.5;
+    H = r2(ly1 + rear - (ly0 - front));
+    // a tall drawing is held by the screen's height, so the sides show the neighbours for nothing; a wide one keeps
+    // them narrow
+    const side = Math.max(4.5, Math.min(14, (H * 0.95 - (lx1 - lx0)) / 2));
+    x0 = r2(lx0 - side); W = r2(lx1 + side - x0);
+    py = y => r2(ly1 + rear - y);
+    yb = py(ly0);
+    fd = r2(Math.max(0.6, Math.min(1.0, H / 55)));
+    frame = { lx0, lx1, ly0, ly1, side, rear, front };
+  } else {
+    const ML = B.many ? 1.8 : 0.8, MT = 1.0, MR = 3.6, MB = 4.6;
+    x0 = r2(minX - ML); W = r2(maxX - minX + ML + MR);
+    py = y => r2(MT + maxY - y);            // the lot's y runs up the page, away from the street
+    yb = py(minY); H = r2(yb + MB);
+  }
   const court = B.many && Ps.length >= 2 ? openBetween(Ps[0], Ps[1]) : null;
   const xs = [], bw = B.between;
   if (bw) {
@@ -318,7 +339,8 @@ function canvasHtml(keys = null) {
     const st = bw.stair, ls = (st && st.levels) || [0, 0];
     if (st && lv >= ls[0] && lv <= ls[ls.length - 1]) xs.push({ r: st, kind: "stair" });
   }
-  let s = court ? courtHtml(court, xs, py) : "";
+  let s = frame ? siteHtml(frame, x0, W, H, py, fd) : "";
+  s += court ? courtHtml(court, xs, py) : "";
   s += xs.map(x => extraHtml(x, py)).join("");
   for (const p of parts) {
     const P = p.s.plate;
@@ -335,44 +357,110 @@ function canvasHtml(keys = null) {
     s += p.fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => blockHtml(z, p.bad, py, p.s.floors)).join("");
   }
   // the buildings' names, beside each, the one in hand in ink
-  if (B.many) s += parts.map(p => { const P = p.s.plate, cx = r2(minX - 0.8), cy = r2(py(P.y + P.d / 2)), t = p.s.name || `Building ${p.i + 1}`;
+  // (with the lot drawn, outside its line, clear of the property line in a narrow side yard)
+  if (B.many) s += parts.map(p => { const P = p.s.plate, cx = r2((frame ? Math.min(frame.lx0, minX) : minX) - 0.8), cy = r2(py(P.y + P.d / 2)), t = p.s.name || `Building ${p.i + 1}`;
     return `<text class="hb-bname${p.i === B.bi ? " on" : ""}" x="${cx}" y="${cy}" font-size="${r2(fit(t, 0.72, P.d - 0.4))}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${cx} ${cy})">${h(t)}</text>`; }).join("");
-  // the dimensions, thin: the depths up the right, the widths along the bottom
+  // the dimensions, thin: the depths up the right, the widths along the bottom; with the lot drawn, each chain runs
+  // from lot line to lot line, so the yards are measured too. A span too short for its figure has it further out.
   const edges = vs => vs.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 0.05);
-  const dx = r2(maxX + 1.0), dy = r2(yb + 1.0), tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
-  const ys = edges(Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]));
+  const dx = r2((frame ? frame.lx1 : maxX) + (frame ? 1.2 : 1.0)), dy = r2(yb + (frame ? 1.2 : 1.0));
+  const tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
+  const ys = edges([...Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]), ...(bb ? [r2(bb[1]), r2(bb[3])] : [])]);
   let d = `<line class="hb-dim" x1="${dx}" x2="${dx}" y1="${py(ys[ys.length - 1])}" y2="${py(ys[0])}" vector-effect="non-scaling-stroke"/>`;
   for (const y of ys) {
-    const from = Math.max(...Ps.filter(p => Math.abs(p.y - y) < 0.06 || Math.abs(p.y + p.d - y) < 0.06).map(p => p.x + p.w));
+    const on = Ps.filter(p => Math.abs(p.y - y) < 0.06 || Math.abs(p.y + p.d - y) < 0.06);
+    const from = on.length ? Math.max(...on.map(p => p.x + p.w)) : bb[2];
     d += `<line class="hb-dim" x1="${r2(from + 0.25)}" x2="${r2(dx + 0.3)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
   }
   for (let i = 1; i < ys.length; i++) {
-    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + 0.5);
-    if (len >= 2.2) d += `<text class="hb-dim-t" x="${tx}" y="${cy}" font-size="0.6" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${metres(len)}</text>`;
+    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + fd * (len >= 2.2 ? 0.85 : 2.1));
+    if (len >= 0.3) d += `<text class="hb-dim-t" x="${tx}" y="${cy}" font-size="${fd}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${metres(len)}</text>`;
   }
-  const xe = edges(Ps.flatMap(p => [r2(p.x), r2(p.x + p.w)]));
+  const xe = edges([...Ps.flatMap(p => [r2(p.x), r2(p.x + p.w)]), ...(bb ? [r2(bb[0]), r2(bb[2])] : [])]);
   d += `<line class="hb-dim" x1="${xe[0]}" x2="${xe[xe.length - 1]}" y1="${dy}" y2="${dy}" vector-effect="non-scaling-stroke"/>`;
   for (const x of xe) {
-    const from = Math.min(...Ps.filter(p => Math.abs(p.x - x) < 0.06 || Math.abs(p.x + p.w - x) < 0.06).map(p => p.y));
-    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(py(from) + 0.25)}" y2="${r2(dy + 0.3)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
+    const on = Ps.filter(p => Math.abs(p.x - x) < 0.06 || Math.abs(p.x + p.w - x) < 0.06);
+    const from = on.length ? py(Math.min(...on.map(p => p.y))) : py(bb[1]);
+    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(from + 0.25)}" y2="${r2(dy + 0.3)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
   }
   for (let i = 1; i < xe.length; i++) {
     const len = xe[i] - xe[i - 1];
-    if (len >= 2.2) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + 0.6)}" font-size="0.6" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
+    if (len >= 0.3) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + fd * (len >= 2.2 ? 1 : 2.2))}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
   }
   s += `<g class="hb-dims" aria-hidden="true">${d}</g>`;
-  s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${r2(yb + 2.7)}" y2="${r2(yb + 2.7)}" vector-effect="non-scaling-stroke"/>
+  if (frame) {
+    // the street named in it, the north arrow at the bottom right (Kai's conventions)
+    const st = B.site.ctx, name = (st.osm && st.osm.frontStreet) || (st.street && st.street.name !== "street" ? st.street.name : "") || "The street";
+    s += `<text class="hb-street-t" x="${r2((frame.lx0 + frame.lx1) / 2)}" y="${r2(yb + frame.front * 0.66)}" font-size="${r2(fd * 1.35)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>`;
+    if (B.bearing != null) s += northArrow(frame.lx1 + Math.min(frame.side, 6) * 0.55, yb + frame.front * 0.62, B.bearing, fd * 0.95);
+  } else {
+    const MR = 3.6;
+    s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${r2(yb + 2.7)}" y2="${r2(yb + 2.7)}" vector-effect="non-scaling-stroke"/>
       <text class="hb-street-t" x="${r2((minX + maxX) / 2)}" y="${r2(yb + 3.6)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>`;
-  if (B.bearing != null) s += northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
+    if (B.bearing != null) s += northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
+  }
   if (keys) {
     if (court) keys.set("Courtyard", COURT_TONE);
     for (const x of xs) keys.set(x.kind === "stair" ? "Exit stair, outside" : x.kind === "bridge" ? "Bridge" : "Walkway", x.kind === "stair" ? BLOCK_TONE.core : BLOCK_TONE.corridor);
   }
   const names = B.list.map(b => String(b.name || "the building").toLowerCase());
+  const round = frame ? ", inside the lot line with the neighbours and the street round it" : "";
   const what = B.many
-    ? `${floorWord({ level: lv })} floor of the ${names.join(" and the ")}, at their places on the lot${court ? ", the courtyard between them" : ""}${xs.some(x => x.kind === "stair") ? ", the exit stair in it" : ""}, the street at the bottom`
-    : `${floorWord({ level: lv })} floor of the building, ${fmtNum(Ps[0].w)} by ${fmtNum(Ps[0].d)} metres, the street at the bottom`;
-  return `<svg class="hb-svg" id="hb-svg" viewBox="${x0} 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(what)}">${s}</svg>`;
+    ? `${floorWord({ level: lv })} floor of the ${names.join(" and the ")}, at their places on the lot${court ? ", the courtyard between them" : ""}${xs.some(x => x.kind === "stair") ? ", the exit stair in it" : ""}${round}, the street at the bottom`
+    : `${floorWord({ level: lv })} floor of the building, ${fmtNum(Ps[0].w)} by ${fmtNum(Ps[0].d)} metres${round}, the street at the bottom`;
+  return `<svg class="hb-svg${frame ? " has-site" : ""}" id="hb-svg" viewBox="${x0} 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(what)}">${s}</svg>`;
+}
+
+/* Whether a lane runs behind the lot: the architect's lot edges, else the lookup's (checks.lane_behind_of's twin). */
+function laneBehind(site) {
+  const e = (site && site.lot_edges) || {};
+  if (e.rear) return e.rear === "lane";
+  return !!(site && site.context && site.context.lane_behind);
+}
+
+/* The lot and what is round it, under the plates (9 Dec 2026, Kai: "show the front and rear building together … Also
+   show some context with neighbours, street, property line etc."): the streets, the lane and the neighbouring buildings
+   in half tone from the context FIG 01 draws (figures/common.js siteContext), the property line long dash and two dots,
+   the lot lines of an assembly in a long dash, and a house that stays where it stands, named. Clipped to the frame. */
+function siteHtml(fr, x0, W, H, py, fd) {
+  const { ctx, lot, site } = B.site;
+  const P = ring => ring.map(([x, y]) => `${r2(x)},${py(y)}`).join(" ");
+  const ns = `vector-effect="non-scaling-stroke"`;
+  let g = ctx.osm ? `<rect x="${x0}" y="0" width="${W}" height="${H}" fill="${HALF.parcel}"/>` : "";
+  for (const q of ctx.ground) g += `<polygon points="${P(q.ring)}" fill="${q.fill}" stroke="${q.seam ? q.fill : HALF.line}" stroke-width="0.6"${q.dash ? ` stroke-dasharray="3 2"` : ""} ${ns}/>`;
+  for (const b of ctx.buildings) if ((b.polygon || []).length > 2) g += `<polygon points="${P(b.polygon)}" fill="${HALF.building}" stroke="${HALF.line}" stroke-width="0.6" ${ns}/>`;
+  const trees = ctx.streetTrees.concat(ctx.osmTrees, ctx.schematic ? [] : ctx.trees);
+  for (const t of trees) g += `<circle cx="${r2(t.x)}" cy="${py(t.y)}" r="${r2(Math.max(0.6, t.crown))}" fill="${HALF.tree}" fill-opacity="0.3" stroke="${HALF.treeLine}" stroke-width="0.6" ${ns}/>`;
+  const ring = lot.polygon && lot.polygon.length > 2 ? lot.polygon : [[0, 0], [lot.frontage_m, 0], [lot.frontage_m, lot.depth_m], [0, lot.depth_m]];
+  g += `<polygon class="hb-lot" points="${P(ring)}" stroke-dasharray="12 3 2 3 2 3" ${ns}/>`;
+  for (const l of lot.lots || []) if ((l.ring || []).length > 2) g += `<polygon class="hb-lotline" points="${P(l.ring)}" stroke-dasharray="9 5" ${ns}/>`;
+  // the houses that stay (massing.kept_on_lot: each with `as` and its `lot` on an assembly)
+  const kept = lot.existing || [];
+  const isCommon = ex => (ex.as ? ex.as === "common_house" : lot.existing_as === "common_house");
+  for (const ex of kept) {
+    if (!(ex.ring || []).length) continue;
+    g += `<polygon class="hb-kept" points="${P(ex.ring)}" stroke-dasharray="3 2" ${ns}/>`;
+    const c = ex.ring.reduce((a, p) => [a[0] + p[0] / ex.ring.length, a[1] + p[1] / ex.ring.length], [0, 0]);
+    const t = isCommon(ex) ? "Common house" : "Kept house", xs = ex.ring.map(p => p[0]), f = fit(t, fd, Math.max(...xs) - Math.min(...xs) - 0.4);
+    if (f >= 0.36) g += `<text class="hb-kept-t" x="${r2(c[0])}" y="${py(c[1])}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+  }
+  // the names: the lane behind, the neighbours either side where there is room, other streets the context names
+  const front = (ctx.osm && ctx.osm.frontStreet) || (ctx.street && ctx.street.name);
+  const label = (t, x, y, a = 0, cls = "hb-ctx-t") => `<text class="${cls}" x="${r2(x)}" y="${r2(y)}" font-size="${fd}" text-anchor="middle" dominant-baseline="central"${a ? ` transform="rotate(${a} ${r2(x)} ${r2(y)})"` : ""}>${h(t)}</text>`;
+  if (laneBehind(site)) g += label("Lane", (fr.lx0 + fr.lx1) / 2, py(fr.ly1 + fr.rear * 0.5));
+  const streetOn = k => (site && site.lot_edges && site.lot_edges[k] === "street") || ctx.cross.some(c => c.side === k);
+  if (fr.side >= 7) {
+    if (!streetOn("left")) g += label("Neighbour", fr.lx0 - fr.side * 0.55, py((fr.ly0 + fr.ly1) / 2), -90);
+    if (!streetOn("right")) g += label("Neighbour", fr.lx1 + fr.side * 0.62, py((fr.ly0 + fr.ly1) / 2), 90);
+  }
+  for (const l of ctx.labels || []) {
+    if (!l.text || l.text === front || ["lane", "neighbour", "street"].includes(l.text)) continue;
+    const x = l.at[0], y = py(l.at[1]);
+    if (x < x0 + 1.5 || x > x0 + W - 1.5 || y < 1 || y > H - 1) continue;
+    g += label(l.text, x, y, l.angle ? -l.angle : 0);
+  }
+  return `<defs><clipPath id="hb-clip"><rect x="${x0}" y="0" width="${W}" height="${H}"/></clipPath></defs>
+    <g class="hb-site" clip-path="url(#hb-clip)" pointer-events="none" aria-hidden="true">${g}</g>`;
 }
 
 /* One block at its place; `floors` are its building's (a home over several floors reads its whole area). */

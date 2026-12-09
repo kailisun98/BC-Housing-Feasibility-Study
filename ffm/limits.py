@@ -651,6 +651,34 @@ def r11_cells(b: dict) -> list[list[dict]]:
     return out
 
 
+def r11_common_home(O: dict) -> dict:
+    """A CMHC catalogue design with one of its homes given to a cohousing group's common house (9 Dec 2026, Kai: "allow
+    residents to add a common house space for all the development options"): the smallest home, in a design of more
+    than one building the smallest building's (an accessory unit behind a house, a courtyard pair's rear building). Its
+    cells are drawn as the residents' shared room (r11_cells: kind "common", an amenity), and the homes and the mix are
+    one fewer; `common_home` says which. A design of one home keeps it. Pure; returns a copy."""
+    import copy
+    O = copy.deepcopy(O)
+    homes = [(b, u) for b in O.get("blocks") or [] for u in b.get("unit_list") or [] if not u.get("kind")]
+    if len(homes) < 2:
+        return O
+    blocks = O.get("blocks") or []
+    small = min(blocks, key=lambda b: float(b.get("gfa_m2") or b.get("footprint_m2") or 0)) if len(blocks) > 1 else None
+    pool = [(b, u) for b, u in homes if small is None or b is small] or homes
+    b, u = min(pool, key=lambda bu: float(bu[1].get("area_est_m2") or 0))
+    beds = int(u.get("beds") or 0)
+    u.update(kind="common", name="Common house")
+    k = "b3" if beds >= 3 else f"b{beds}"
+    O["mix"] = {**(O.get("mix") or {}), k: max(0, int((O.get("mix") or {}).get(k) or 0) - 1)}
+    O["units"] = int(O.get("units") or len(homes)) - 1
+    area = float(u.get("area_est_m2") or 0)
+    O["common_home"] = {"key": u.get("key"), "building": b.get("name"), "area_m2": round(area, 1), "beds": beds}
+    O["notes"] = list(O.get("notes") or []) + [
+        f"The group's common house is home {u.get('key')}{' of the ' + str(b.get('name')).lower() if len(blocks) > 1 and b.get('name') else ''}, "
+        f"about {area:,.0f} m², drawn by CMHC as a {'studio' if beds == 0 else str(beds) + '-bedroom home'}: the design's homes less one."]
+    return O
+
+
 def r11_tenure(tenure: Any) -> str:
     """First Read's tenure as the R1-1 schedule counts it (s.3.1.1.3): social housing and secured market rental are
     100% residential rental tenure, as the rule file's own note says; anything else is "any other tenure"."""
@@ -691,6 +719,12 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         opts["back_as_side"] = True
     if typed:
         opts["yards"] = typed
+    # a cohousing group's common house in the new building (site.common_house "new", asked at 01; 9 Dec 2026, Kai: "allow
+    # residents to add a common house space for all the development options"): a by-law form gives its ground floor to
+    # the residents' shared rooms, a catalogue design one of its homes, unless the third step asked otherwise
+    in_new = site.get("common_house") == "new"
+    if in_new and not ask.get("ground"):
+        opts["ground"] = "collective"
     R = r11.read(W, D, area, opts)
     if (R.get("ev") or {}).get("status") == "ok":
         cat = cmhc_catalogue.read(R["ev"], ask.get("catalogue") if isinstance(ask.get("catalogue"), str) else None, opts["tenure"], pick=cat_asked)
@@ -698,8 +732,9 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         if cat_asked:
             R["form"] = cat["form"] or {"scheme": R11_CATALOGUE, "name": "CMHC catalogue", "status": "not_feasible", "reason": cat["catalogue"]["words"],
                                         "buildings": [], "gaps": [], "notes": [], "params": {}}
-            R["option"] = cat["option"]
-            R["stats"] = r11.stats(R["ev"], R["form"], cat["option"]) if cat["option"] else None
+            give = ask.get("common_home") if isinstance(ask.get("common_home"), bool) else in_new
+            R["option"] = r11_common_home(cat["option"]) if cat["option"] and give else cat["option"]
+            R["stats"] = r11.stats(R["ev"], R["form"], R["option"]) if R["option"] else None
     notes = []
     if back:
         ev0 = R.get("ev") or {}
@@ -754,6 +789,8 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
                   **({"at": "rear"} if b["key"] == "rear" else {})} for b in blocks]
     if catalogue:
         kept = {"scheme": R11_CATALOGUE, "catalogue": O.get("key"), "tenure": opts["tenure"]}
+        if isinstance(ask.get("common_home"), bool):
+            kept["common_home"] = ask["common_home"]      # one home as the common house, asked at the third step
     else:
         kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
         if O.get("homes_as") == "rows":

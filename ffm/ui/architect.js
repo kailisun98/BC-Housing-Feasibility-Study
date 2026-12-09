@@ -30,10 +30,10 @@
      04 a rough cost  a builder's rate a m², if they have one; blank, the memo prices the floor at a catalogue rate for
                       small wood-frame buildings and says it is a placeholder (roles.js money "cost") */
 
-import { $, $$, fmtNum, getPath, h, reducedMotion, setPath, setStatus, toast, todayISO } from "./core/util.js";
+import { $, $$, fmtNum, getPath, h, infoTip, reducedMotion, setPath, setStatus, toast, todayISO } from "./core/util.js";
 import { archCoop, archHome, archMoney, guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
-import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, LEGAL_FORMS, OPTION_FIELDS } from "./fields.js";
+import { ANSWERS, CONSTRUCTION_TYPES, cornerStreets, LEGAL_FORM_ABOUT, LEGAL_FORMS, OPTION_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm } from "./schedule.js";
 import { blankOption, loadDemo, markStale, onOptionChange } from "./files.js";
 import { byRev, openRun, runName, runRules, syncRunButton } from "./runs.js";
@@ -344,9 +344,11 @@ function coopFormHtml(t) {
     ? "Counted as any other tenure here. Whether the City reads a non-equity co-op as rental, which some schedules allow more homes for, is left open in the memo for the City to answer."
     : v ? "The schedule's limits stay those of the tenure above; the memo says what the form leaves to a lawyer and a lender."
     : "A co-op or a strata decides what a lender will finance and who owns the shared spaces. Not decided yet is a fine answer.";
-  return `<label class="arch-field coop-form" for="arch-legal-form"><span class="arch-label">How the group holds it</span>
+  // the names in the list, what each is behind the (i) (9 Dec 2026, Kai)
+  const about = `<dl class="info-list">${LEGAL_FORMS.filter(([k]) => LEGAL_FORM_ABOUT[k]).map(([k, w]) => `<div><dt>${h(w)}</dt><dd>${h(LEGAL_FORM_ABOUT[k])}</dd></div>`).join("")}</dl>`;
+  return `<div class="arch-field coop-form"><span class="arch-label-row"><label class="arch-label" for="arch-legal-form">How the group holds it</label>${infoTip("arch-legal-form-tip", "What the co-ops and a strata are", about)}</span>
       <select id="arch-legal-form">${LEGAL_FORMS.map(([k, w]) => `<option value="${h(k)}"${k === v ? " selected" : ""}>${h(w)}</option>`).join("")}</select>
-      <span class="arch-note">${h(note)}</span></label>`;
+      <span class="arch-note">${h(note)}</span></div>`;
 }
 
 /* 02: the zoning proposed, the tenure (each with the floor area the limits give it), the setbacks that zoning asks,
@@ -399,7 +401,7 @@ function lotSum() {
   if (!siteNow()) return ask;
   if (!L) return guide.busy.read ? "Reading the limits…" : ask;
   const x = (L.tenures || []).find(y => y.key === tenureNow());
-  const form = archCoop() && coopForm() ? (LEGAL_FORMS.find(([k]) => k === coopForm()) || ["", ""])[1].split(":")[0] : "";
+  const form = archCoop() && coopForm() ? (LEGAL_FORMS.find(([k]) => k === coopForm()) || ["", ""])[1] : "";
   const word = form || (x ? tenureWord(x) : "");
   const yards = D && (D.yards || []).length ? `setbacks ${D.yards.map(y => fmtNum(y.value)).join(" / ")} m` : "";
   return [word, yards].filter(Boolean).join(" · ");
@@ -1105,7 +1107,7 @@ function adopt(o) {
                 stalls: Number.isFinite(Number(o.parking_spaces)) && o.parking_spaces !== null && o.parking_spaces !== "" ? Number(o.parking_spaces) : null };
   // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
   if (o.r11 && typeof o.r11 === "object") {
-    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue", "homes_as", "common"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
+    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue", "homes_as", "common", "common_home"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
     A.d.storeys = null; A.d.f2f = null; A.d.gfa = null; A.d.btype = null;
     // only the yards the architect typed come back (limits.r11_design keeps them as `r11.yards`, 9 Dec 2026)
     A.d.sb = {};

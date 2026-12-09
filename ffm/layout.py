@@ -4644,6 +4644,95 @@ def svg_axon(L: dict) -> str:
     return "\n".join(out)
 
 
+def svg_axon_together(every: list[dict], lot_ring: list | None = None, street: str | None = None) -> str:
+    """One axonometric of a form of several buildings (9 Dec 2026, Kai: "in homes and drawings, show the front and rear
+    building together. it should not need a click to look at the whole site"): every building's floors at their places
+    on the lot, the lot line on the ground, the one exit stair between them (layout `between`) on the floors it serves.
+    An oblique: the frontage and the heights to scale, the depth at half, receding up and to the right from the street
+    at the front. Drawn from the back: the rear building, then what stands between, then the front one. `every` is each
+    building's layout (its plate in the lot's metres). Pure."""
+    import math
+    k, ang = 0.5, math.radians(30)
+    cos, sin = math.cos(ang) * k, math.sin(ang) * k
+    plates = [x["plate"] for x in every]
+    pts = [(p["x"], p["y"]) for p in plates] + [(p["x"] + p["width_m"], p["y"] + p["depth_m"]) for p in plates]
+    ring = [(float(a), float(b)) for a, b in (lot_ring or []) if isinstance(a, (int, float)) and isinstance(b, (int, float))]
+    pts += ring
+    X0, X1 = min(q[0] for q in pts), max(q[0] for q in pts)
+    Y0, Y1 = min(q[1] for q in pts), max(q[1] for q in pts)
+    # the top floor's plate stands at its level's height (a floor is drawn as its plate, not a box)
+    zmax = max(max([int(f.get("level") or 0) for f in x.get("floors") or []] or [0]) * float(x["plate"].get("floor_to_floor_m") or 3.0) for x in every)
+    span_w, span_h = (X1 - X0) + (Y1 - Y0) * cos, zmax + (Y1 - Y0) * sin
+    scale = max(3.0, min(560 / max(span_w, 1.0), 360 / max(span_h, 1.0)))
+    pad = 48
+    names = [str((x.get("building") or {}).get("name") or f"Building {i + 1}") for i, x in enumerate(every)]
+    # each name on the side its building stands out to: the one nearest the street (leftmost in the oblique) on its
+    # left, the others on their right, so no name lies on another building's floor
+    mid = [(p["x"] + p["width_m"] / 2 - X0) + (p["y"] + p["depth_m"] / 2 - Y0) * cos for p in plates]
+    on_left = [m < sum(mid) / len(mid) - 0.01 for m in mid]
+    left = pad + (max((len(n) for n, l in zip(names, on_left) if l), default=0) * 6.2 + 12)
+    width = max(left + span_w * scale + 150, 640)
+    base = pad + 30 + span_h * scale
+    lines = ["Every building at its place on the lot, each floor drawn at its own height; the lot line on the ground, dashed.",
+             _stamp_line(every[0])]
+    height = base + 18 + 40 + 16 * _foot_lines(lines, width - 2 * pad) + 20
+    out = _svg_open(width, height, "Axonometric of every building on the lot: " + ", ".join(names))
+    out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">Axonometric · every building on the lot, the street at the front</text>')
+
+    def pt(x: float, y: float, z: float) -> str:
+        X = left + (x - X0) * scale + (y - Y0) * cos * scale
+        Y = base - z * scale - (y - Y0) * sin * scale
+        return f"{X:.1f},{Y:.1f}"
+
+    def quad(x: float, y: float, w: float, d: float, z: float) -> str:
+        return f"{pt(x, y, z)} {pt(x + w, y, z)} {pt(x + w, y + d, z)} {pt(x, y + d, z)}"
+
+    if len(ring) >= 3:
+        out.append(f'<polygon points="{" ".join(pt(a, b, 0) for a, b in ring)}" fill="{TONES["lot"]}" stroke="{TONES["ink"]}" stroke-width="0.9" stroke-dasharray="12 3 2 3 2 3"/>')
+    if street:
+        out.append(f'<text x="{left + (X1 - X0) * scale / 2:.1f}" y="{base + 16:.1f}" font-size="10.5" text-anchor="middle" fill="{TONES["muted"]}" letter-spacing="0.4">{_esc(street)}</text>')
+
+    def building(x: dict, name: str, at_left: bool) -> None:
+        p, ftf = x["plate"], float(x["plate"].get("floor_to_floor_m") or 3.0)
+        top = 0.0
+        for fl in sorted(x.get("floors") or [], key=lambda f: f["level"]):
+            z = fl["level"] * ftf
+            top = z
+            out.append(f'<polygon points="{quad(p["x"], p["y"], p["width_m"], p["depth_m"], z)}" fill="{TONES["lot"]}" stroke="{TONES["ink"]}" stroke-width="1"/>')
+            for zn in sorted(fl.get("zones") or [], key=lambda q: -(q["y"] + q["d"])):
+                tone = TONES.get(zn.get("block"), TONES["services"])
+                out.append(f'<polygon points="{quad(zn["x"], zn["y"], zn["w"], zn["d"], z)}" fill="{tone}" stroke="{TONES["muted"]}" stroke-width="0.6"/>')
+        # the building's name beside its top floor, at the middle of its depth, on the side it stands out to
+        tx, ty = pt(p["x"] if at_left else p["x"] + p["width_m"], p["y"] + p["depth_m"] / 2, top).split(",")
+        anchor = ' text-anchor="end"' if at_left else ""
+        out.append(f'<text x="{float(tx) + (-8 if at_left else 8):.1f}" y="{float(ty) + 4:.1f}" font-size="10.5" font-weight="600"{anchor} '
+                   f'fill="{TONES["ink"]}">{_esc(name)}</text>')
+
+    order = sorted(range(len(every)), key=lambda i: -float(every[i]["plate"]["y"]))
+    bw = next((x["between"] for x in every if isinstance(x.get("between"), dict) and x["between"].get("drawn")), None)
+    rear, front = order[:-1], order[-1:]
+    for i in rear:
+        building(every[i], names[i], on_left[i])
+    if bw:
+        ftf = float(every[0]["plate"].get("floor_to_floor_m") or 3.0)
+        st = bw.get("stair") or {}
+        ls = st.get("levels") or []
+        items = [(lv, w, "corridor") for w in (bw.get("walks") or []) + (bw.get("bridges") or []) for lv in (w.get("levels") or [])]
+        if st and ls:
+            items += [(lv, st, "core") for lv in range(int(ls[0]), int(ls[-1]) + 1)]
+        for lv, r, tone in sorted(items, key=lambda t: (t[0], t[2] == "core")):
+            if all(isinstance(r.get(q), (int, float)) for q in ("x", "y", "w", "d")):
+                out.append(f'<polygon points="{quad(r["x"], r["y"], r["w"], r["d"], lv * ftf)}" fill="{TONES[tone]}" stroke="{TONES["ink"] if tone == "core" else TONES["muted"]}" stroke-width="{0.9 if tone == "core" else 0.6}"/>')
+    for i in front:
+        building(every[i], names[i], on_left[i])
+    bar, bwid = _scale_bar(left, base + 26, scale)
+    out += bar
+    out.append(f'<text x="{left + bwid + 12:.1f}" y="{base + 35:.1f}" font-size="9.5" fill="{TONES["muted"]}">along the frontage and in height; the depth is drawn at half</text>')
+    out += _foot(lines, pad, base + 66, width - 2 * pad)
+    out.append("</svg>")
+    return "\n".join(out)
+
+
 def _wrap_words(text: str, width: int) -> list[str]:
     """A line of words broken at spaces into lines of at most `width` characters (a longer word stands alone). Pure."""
     lines, cur = [], ""
@@ -5101,7 +5190,11 @@ def sheets(L: dict, site: dict, massing: dict, ledger: dict) -> dict[str, str]:
         out["plans"] = (svg_plans_together(every, plate_bearing, street) if placed else
                         _svg_stack([svg_plans(o, plate_bearing, street) for o in every], names, "Plans by program, every building"))
         out["stacking"] = _svg_stack([svg_stacking(o) for o in every], names, "Stacking, every building")
-        out["axon"] = _svg_stack([svg_axon(o) for o in every], names, "Axonometric, every building")
+        # one axonometric with every building at its place, the lot line under them (9 Dec 2026, Kai: "show the front and
+        # rear building together. it should not need a click to look at the whole site"); else one under another
+        ring = ((massing.get("lot") or {}).get("polygon") or None) if not angle else None
+        out["axon"] = (svg_axon_together(every, ring, street) if placed else
+                       _svg_stack([svg_axon(o) for o in every], names, "Axonometric, every building"))
         pm = next((m for m in massing.get("masses") or [] if m.get("name") == "proposed"), None) or {}
         by_key = {str(b.get("key")): b for b in pm.get("buildings") or []}
         if all(str((o.get("building") or {}).get("key")) in by_key for o in every):

@@ -69,17 +69,18 @@ KEPT_GAP_M = 3.0
 def kept_on_lot(site: dict, oriented: dict | None = None) -> list[dict]:
     """The buildings kept on the lot (site.keep_existing_buildings and the lookup's osm.buildings_on_site_omitted), each
     outline in the lot's frame, turned with the front face as the lot is (`oriented`, boundary.oriented_ring's; found
-    here when not given); [] when nothing is kept. Pure; massing.build and suggest._plate both read it."""
-    if site.get("keep_existing_buildings") is not True:
-        return []
-    stays = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3]
+    here when not given); [] when nothing is kept. On an assembly whose lots have plans (site.lot_plans, 9 Dec 2026) only
+    the houses on the lots kept (boundary.buildings_staying); each says what it is kept as (`as`) and on which lot (`lot`).
+    Pure; massing.build and suggest._plate both read it."""
+    stays = [b for b in boundary.buildings_staying(site) if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3]
     if not stays:
         return []
     if oriented is None:
         oriented = boundary.oriented_ring(site)
     turn = (lambda p: boundary.apply_orientation(oriented["orientation"], p)) if oriented else (lambda p: p)
     return [{"ring": [[round(turn(p)[0], 2), round(turn(p)[1], 2)] for p in b["polygon"]], "footprint_m2": b.get("footprint_m2"),
-             "height_m": b.get("height_m"), "levels": b.get("levels")} for b in stays]
+             "height_m": b.get("height_m"), "levels": b.get("levels"), **({"as": b["as"]} if b.get("as") else {}),
+             **({"lot": b["lot"]} if b.get("lot") is not None else {})} for b in stays]
 
 
 def kept_clear(kept: list[dict]) -> list[dict]:
@@ -319,7 +320,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     kept_m2 = kept_floor_m2(site)       # counted in each mass's FSR, as the FSR check counts it
     if kept:
         lot["existing"] = kept
-        if site.get("kept_as") == "common_house":
+        if any(b.get("as") == "common_house" for b in kept):
             lot["existing_as"] = "common_house"
     ring = boundary.lot_ring(site)
     if ring and oriented:

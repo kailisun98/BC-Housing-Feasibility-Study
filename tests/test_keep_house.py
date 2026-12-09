@@ -255,7 +255,8 @@ class PageTwins(unittest.TestCase):
         js = self.read("ffm/ui/figures/plan.js")
         self.assertIn('"Common house"', js)
         self.assertIn('"Kept building"', js)
-        self.assertIn("i === biggest", js)                                   # one common house, the largest outline
+        # one common house, the largest outline kept as one (on an assembly, the lot's own `as`, 9 Dec 2026)
+        self.assertIn("i === commonAt", js)
         self.assertIn("clear of the building kept", self.read("ffm/ui/figures/cards.js"))
 
     def test_the_memo_twins_say_what_limits_the_plates(self):

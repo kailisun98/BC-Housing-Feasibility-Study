@@ -33,6 +33,39 @@ export function marked(status, words) {
   return `<span class="mw mw-${s}">${h(words)}</span>`;
 }
 
+/* A small (i) beside a question that says more on hover, on focus, or on a press for touch (9 Dec 2026, Kai: the
+   group's legal forms "have a little icon they can hover over/ learn more about"). `body` is HTML the caller has
+   escaped. One handler on the document, wired on the first tip drawn, opens and closes every tip: a press toggles it,
+   a press elsewhere or Esc puts it away (Esc also quiets the hover until the pointer or the focus leaves). */
+export function infoTip(id, label, body) {
+  wireInfoTips();
+  return `<span class="info-wrap"><button type="button" class="info-tip" aria-expanded="false" aria-controls="${h(id)}" aria-label="${h(label)}">i</button><span class="info-pop" id="${h(id)}" role="note">${body}</span></span>`;
+}
+
+let tipsWired = false;
+function wireInfoTips() {
+  if (tipsWired || typeof document === "undefined") return;
+  tipsWired = true;
+  const open = () => document.querySelectorAll('.info-tip[aria-expanded="true"]');
+  document.addEventListener("click", e => {
+    const b = e.target.closest ? e.target.closest(".info-tip") : null;
+    if (e.target.closest && e.target.closest(".info-pop")) return;
+    open().forEach(x => { if (x !== b) x.setAttribute("aria-expanded", "false"); });
+    if (b) { b.parentElement.removeAttribute("data-quiet"); b.setAttribute("aria-expanded", String(b.getAttribute("aria-expanded") !== "true")); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    open().forEach(x => x.setAttribute("aria-expanded", "false"));
+    const w = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".info-wrap") : null;
+    document.querySelectorAll(".info-wrap:hover").forEach(x => x.setAttribute("data-quiet", ""));
+    if (w) w.setAttribute("data-quiet", "");
+  });
+  for (const ev of ["mouseleave", "focusout"]) document.addEventListener(ev, e => {
+    const w = e.target && e.target.closest ? e.target.closest(".info-wrap") : null;
+    if (w && (ev === "focusout" || e.target === w)) w.removeAttribute("data-quiet");
+  }, true);
+}
+
 /* A revision mark, the drafting way: a delta with its letter, beside whatever a comparison changed. */
 export const REV = `<svg class="rev" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1.2 15 12.8H1Z"/><text x="8" y="11.2" text-anchor="middle">A</text></svg><span class="sr-only">(revised)</span>`;
 

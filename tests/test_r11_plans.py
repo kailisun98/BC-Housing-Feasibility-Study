@@ -90,9 +90,10 @@ class EveryBuildingHasPlans(unittest.TestCase):
             xml.dom.minidom.parseString(S[k])
             self.assertIn("Front building", S[k], k)
             self.assertIn("Rear building", S[k], k)
-            # the plans draw both buildings on one plan a floor, at their places on the lot (8 Dec 2026, Kai); the
-            # other sheets stack one drawing a building under its name
-            self.assertEqual(S[k].count("<svg"), 1 if k == "plans" else 3, k)
+            # the plans draw both buildings on one plan a floor, at their places on the lot (8 Dec 2026, Kai), and the
+            # axonometric both on the lot in one drawing (9 Dec 2026, Kai); the other sheets stack one drawing a building
+            # under its name
+            self.assertEqual(S[k].count("<svg"), 1 if k in ("plans", "axon") else 3, k)
         # with the editor on the rear building the sheet still draws both, the front building first
         R = layout.sheets(plans(opt, ledger, m, building="rear"), SITE, m, ledger)["plans"]
         self.assertLess(R.index("Front building"), R.index("Rear building"))

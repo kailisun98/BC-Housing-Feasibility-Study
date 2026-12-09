@@ -3734,6 +3734,46 @@ also does not show the correct unit counts", "in the blocking tool". Each fixed 
   `TheFamilyMinimumsKeepYourShares`), `tests/test_setbacks_north_up.py`; 1,278 tests.
 - Not done: three stairs for 4 to 6 storey slabs (a lift-only core), after the review.
 
+## Kai's second list on the Strathcona assembly, and the common house (9 Dec 2026)
+
+Four items and one more ("also allow residents to add a common house space for all the development options"; Kai chose
+both places: asked once at 01, and every form at 03 can hold it). `tests/test_dec9_second_list.py`.
+- **How the group holds it** names the forms only (`LEGAL_FORMS` short names); what each is sits behind an (i)
+  (`LEGAL_FORM_ABOUT`; `infoTip` / `wireInfoTips` in core/util.js: hover, focus or a press, Esc or a press elsewhere puts
+  it away; `.info-tip` in app.css). architect.js `coopFormHtml`.
+- **The area plan is not asked.** Its field has no `ask` now: the lookup sets it (`lookup.dtes_plan_why`) and stop 01
+  says it as a fact (`areaPlanFact` in route-stage.js); the full schedule's row still changes it. `engine.STAFF_READS`
+  keeps it, so the City hand-off's test leaves it out of the keys asked.
+- **The house on each lot of an assembly.** `site.lot_plans` {lot key: keep | common_house | rebuild}, the key the
+  parcel's `site_id` else its index (`boundary.LOT_PLANS`, `lot_key`, `lot_plans`; the page's twin is `ffm/ui/lots.js`
+  `LOT_PLANS`). `site.intent` gains keep_one and mix where there are two or more lots (`INTENTS_ALL`, `optionsFor` on an
+  ask: a question's options may depend on the site). "Which house stays?" (`type`/`kind` "lots", `lotPlansControl`):
+  one select for keep_one, a row a lot for mix. `syncHouses(site, key)` keeps intent, lot_plans,
+  keep_existing_buildings, common_house and kept_as in step (all rebuild clears the house; a common house kept turns
+  the kept lot to common_house). Engine: `boundary.buildings_staying` (the houses whose middle stands on a lot kept,
+  each with `lot` and `as`), `massing.kept_on_lot` (`as`, `lot`), `checks.kept_floor` (`common_floor_m2`,
+  `common_count`, `plan_words`), `cohousing.common_house`, the kept-floor finding in `engine.summarise`; FIG 01 labels
+  only the outline kept as the common house (`isCommon`, `commonAt`). With no lot plans every output is as before.
+- **The common house, asked at 01** for a cohousing group: `site.common_house` kept | new | none ("Where will the
+  group's common house be?"; "kept" offered only where a house stays, and it mirrors `kept_as` "common_house"). The
+  kept_as question no longer asks a cohousing group. "new" reaches every form at 03 (`limits.r11_design`): a by-law
+  form's ground floor becomes "collective" unless the ground was asked, and a CMHC catalogue design gives one home to it
+  (`limits.r11_common_home`: the smallest home, in the smallest building where there are several; that home's kind
+  "common", the mix and the count one less, `option.common_home` and a note; fewer than two homes are left alone).
+  r11.js `commonHome(R)`: "One home as the common house" / "Every home a home" on a catalogue design for a cohousing
+  group, kept as `r11.common_home` (architect.js `adopt` restores it). Courtyard sixplex: 6 homes become 5 and the rear
+  building's U5 the common house.
+- **Every building on the site, without a click.** The homes board (`homes-board.js`) draws the whole lot under the
+  plates where the run gives one and the mass is not turned (`B.site`, `siteHtml`): ground and neighbours from
+  `siteContext`, the lot line dash-dot, an assembly's lot lines long-dashed, a house kept outlined and named, "Lane"
+  (`laneBehind`: lot_edges.rear, else context.lane_behind) and "Neighbour" labels, the street named in front, the north
+  arrow bottom right, and the dimension chains run lot line to lot line so the yards are measured. Building names sit
+  outside the lot line. "In 3D" is one axonometric of every building at its place (`layout.svg_axon_together`, used by
+  `sheets()` for a placed form): the lot ring on the ground, the rear building, the stair, walks and bridges between,
+  then the front one, each name on the side it stands out to. Checked in the browser on a 15.24 × 38.1 m R1-1 test
+  courtyard (a throwaway run, deleted).
+- Not checked in the browser: the per-lot control on a real assembly and the catalogue chip (lots.js was run in node).
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

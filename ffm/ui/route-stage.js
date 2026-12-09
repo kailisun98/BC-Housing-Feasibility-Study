@@ -35,6 +35,7 @@ import {
 import { schedulesShown, showInputs } from "./modes.js";
 import { applyCohousing, cohousingBlock, placeShared, wireCohousing } from "./cohousing.js";
 import { moneyViewFor, roleProfile, roleSkips } from "./roles.js";
+import { lotPlansControl, lotPlansWords, plansKeepingOne, plansWith, syncHouses } from "./lots.js";
 import { pickHtml, placePick, wirePick } from "./site-map.js";
 import { renderArchitect } from "./architect.js";
 
@@ -629,9 +630,20 @@ function siteFacts(site) {
         <div><dt>Lot</dt><dd>${site.site_area_m2 ? `<b>${h(fmtNum(site.site_area_m2))} m²</b>${site.frontage_m ? ` · ${h(site.frontage_m)} × ${h(site.depth_m)} m` : ""}` : "<i>no parcel</i>"}${p.shape ? ` <span class="cont">· ${h(shapeWords(p.shape))}</span>` : (m.vertices ? ` <span class="cont">(${h(m.vertices)} corners${m.rectangular ? ", a rectangle" : ", not a rectangle: the massing follows the polygon"})</span>` : "")}${site.boundary_m ? ' <span class="cont">· boundary drawn by hand</span>' : ""}</dd></div>
         <div><dt>Street</dt><dd>${h(street)}${cornerStreets(site).length ? ` <span class="cont">· a corner lot</span>` : ""}</dd></div>
         <div><dt>Owner</dt><dd>${site.owner ? h(site.owner) : site.owner_type ? h(ansWord("owner_type", site.owner_type)) : "<i>not sure</i>"}</dd></div>
+        ${areaPlanFact(site)}
         ${standsToday(site)}
       </dl>
     </div>`;
+}
+
+/* The area plan the lookup found the lot inside, said as a fact (9 Dec 2026, Kai: "Hide the question of inside the area
+   plan? the tool should automatically detect"; lookup.dtes_plan_why). Nothing is said where none was found; the Site
+   schedule's row changes it. */
+function areaPlanFact(site) {
+  if (site.area_plan !== "downtown_eastside") return "";
+  const plan = (site.lookup || {}).area_plan;
+  const why = plan && plan.plan === site.area_plan ? ` <span class="cont">· ${h(plan.why)}</span>` : "";
+  return `<div><dt>Area plan</dt><dd><b>The Downtown Eastside Plan</b>${why} <span class="cont">· its family-unit target is read in place of the city-wide one</span></dd></div>`;
 }
 
 /* The districts whose schedules the rules hold, by name: the ones a rezoning can be tested against. A CD-1 is its own
@@ -734,8 +746,10 @@ function askControl(key, labelId) {
     const v = cur === true ? "yes" : cur === false ? "no" : "";
     return `<span class="tri" role="radiogroup" aria-labelledby="${labelId}">${[["yes", "Yes"], ["no", "No"], ["", "Not sure"]].map(([val, lab]) => `<button type="button" role="radio" class="${val === "" ? "unsure" : ""}" data-answer="${h(key)}" data-value="${val}" aria-checked="${v === val}" tabindex="${v === val ? 0 : -1}">${lab}</button>`).join("")}</span>`;
   }
+  // the house on each lot of an assembly (lots.js, 9 Dec 2026)
+  if (a.kind === "lots") return lotPlansControl(state.site || {}, labelId, `ask-${key}`);
   if (a.kind === "select") {
-    let options = key === "front_street" ? [["", "Not sure"], ...cornerStreets(state.site).map(s => [s, s])] : a.options;
+    let options = key === "front_street" ? [["", "Not sure"], ...cornerStreets(state.site).map(s => [s, s])] : a.optionsFor ? a.optionsFor(state.site || {}) : a.options;
     if (cur != null && cur !== "" && !options.some(([v]) => String(v) === String(cur))) options = [...options, [String(cur), String(cur)]];
     return `<select data-answer="${h(key)}" aria-labelledby="${labelId}">${options.map(([val, lab]) => `<option value="${h(val)}"${String(cur ?? "") === String(val) ? " selected" : ""}>${h(lab)}</option>`).join("")}</select>`;
   }
@@ -779,11 +793,6 @@ function siteOffer(k) {
         : `the long side the address is on. The back, by the neighbours, is read as a side yard where the zoning reads it so (R1-1)${other ? `, and ${h(other)} is the shorter street side` : ""}`;
       return `<p class="help type-offer">Set by the lookup: <b>${h(set)}</b>, ${why}. The front sets the yards, the envelope and so the homes the lot takes: confirm it with the City.${other ? ` <button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Use ${h(other)}</button>` : ""}</p>`;
     }
-  }
-  // the Downtown Eastside Plan the lookup found the lot inside (9 Dec 2026; lookup.dtes_plan_why), said while it stands
-  const plan = k === "area_plan" && (state.site.lookup || {}).area_plan;
-  if (plan && state.site.area_plan === plan.plan) {
-    return `<p class="help type-offer">Set by the lookup: <b>${h(ansWord(k, plan.plan))}</b>, as ${h(plan.why)} (${h(plan.source)}). The Plan's family-unit target is read in place of the city-wide one: confirm on the Plan's map.</p>`;
   }
   const s = (state.site.suggested || {})[k];
   if (!s) {
@@ -891,8 +900,8 @@ function takeAnswer(key, raw) {
   const v = a.kind === "tri" ? (raw === "yes" ? true : raw === "no" ? false : null)
     : a.kind === "number" ? (raw === "" || !Number.isFinite(Number(raw)) || Number(raw) < 0 ? null : Number(raw))
     : (raw === "" ? null : raw);
-  const word = v || v === 0 ? ansWord(key, v) : "";
-  const said = `${a.label.replace(/\?$/, "")}: ${v === true ? "yes" : v === false ? "no" : word ? word.charAt(0).toLowerCase() + word.slice(1) : "not sure"}`;
+  const word = a.kind === "lots" ? lotPlansWords(state.site, v) : v || v === 0 ? ansWord(key, v) : "";
+  const said = a.kind === "lots" ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : `${a.label.replace(/\?$/, "")}: ${v === true ? "yes" : v === false ? "no" : word ? word.charAt(0).toLowerCase() + word.slice(1) : "not sure"}`;
   // an answer after a run leaves the memo on screen out of date: the status line says so with the answer (20 Nov 2026)
   const fresh = !!(state.run && !state.runStale);
   const stale = () => (fresh && state.runStale ? ` ${rev(state.run.run_id)}'s memo is out of date now: Run again, in the top bar, reads the rules with this answer.` : "");
@@ -941,15 +950,16 @@ function takeAnswer(key, raw) {
           renderForm($("#option-form"), OPTION_FIELDS, state.option, onOptionChange);
         }
       }
-      // what the owner means to do with the house: keeping it is "the buildings on the lot stay"
-      if (key === "intent") state.site.keep_existing_buildings = v ? v !== "rebuild" : null;
+      // what the owner means to do with the house: keeping it is "the buildings on the lot stay"; on lots put together,
+      // the house on each lot, and the group's common house, move with it (lots.js, 9 Dec 2026)
+      if (["intent", "lot_plans", "common_house", "kept_as"].includes(key)) syncHouses(state.site, key);
     }
     const dropped = dropRec();
     if (guide.staffOpen === key && !isSet(v)) guide.staffOpen = null;
     onSiteChange(key);
     // the group's shared spaces move with the answer: into the kept house as the common house, or back into the new
     // building (5 Dec 2026, wish list piece 2)
-    if (["kept_as", "keep_existing_buildings", "intent"].includes(key) && state.option) {
+    if (["kept_as", "keep_existing_buildings", "intent", "lot_plans", "common_house"].includes(key) && state.option) {
       const before = JSON.stringify([state.option.common_house, (state.option.layout || {}).extra_programs]);
       placeShared(state.option);
       if (JSON.stringify([state.option.common_house, (state.option.layout || {}).extra_programs]) !== before) onOptionChange("common_house");
@@ -1715,6 +1725,12 @@ export function wireAsk(el) {
       });
     } else c.addEventListener("change", () => { takeAnswer(c.dataset.answer, c.value); renderGuide(); });
   });
+  // the house on each lot of an assembly (lots.js, 9 Dec 2026): the lot whose house stays, or one lot's plan
+  $$("[data-lot-one]", el).forEach(s => s.addEventListener("change", () => { takeAnswer("lot_plans", plansKeepingOne(state.site, s.value)); renderGuide(); }));
+  $$("[data-lot-plan]", el).forEach(s => s.addEventListener("change", () => {
+    takeAnswer("lot_plans", plansWith(state.site, s.dataset.lotPlan, s.value)); renderGuide();
+    const again = $(`[data-lot-plan="${s.dataset.lotPlan}"]`); if (again) again.focus();
+  }));
   // what City staff said (piece 6): open the form under the question, record it, remove it
   $$("[data-staff-open]", el).forEach(b => b.addEventListener("click", () => {
     guide.staffOpen = guide.staffOpen === b.dataset.staffOpen ? null : b.dataset.staffOpen;

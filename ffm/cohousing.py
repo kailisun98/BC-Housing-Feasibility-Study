@@ -176,12 +176,15 @@ def common_house(site: dict, option: dict) -> dict[str, Any] | None:
     if not k or k.get("kept_as") != "common_house":
         return None
     holds = round(sum(s["area_m2"] for s in _in_house_of(option)), 1)
-    floor = k.get("floor_m2")
+    # on an assembly with a house kept as homes beside it (site.lot_plans, 9 Dec 2026), the common house's own floor
+    split = 0 < int(k.get("common_count") or 0) < int(k.get("count") or 0)
+    floor = k.get("common_floor_m2") if "common_floor_m2" in k else k.get("floor_m2")
     fits = (holds <= floor) if floor else None
-    words = (f"the house kept on the lot is the common house, {k['words']}"
+    what = (f"about {floor:,.0f} m² of floor by its footprint and storeys" if floor else "its floor not known") if split else k["words"]
+    words = (f"the house kept on {'its lot' if split else 'the lot'} is the common house, {what}"
              + (f"; the shared spaces in it take {holds:,.0f} m²" if holds else "; no shared spaces are put in it yet")
              + ("" if fits is None or not holds else ", which it holds" if fits else f", more than its {floor:,.0f} m²: some must go in the new building or be smaller"))
-    return {"floor_m2": floor, "floor_words": k["words"], "holds_m2": holds, "fits": fits, "words": words}
+    return {"floor_m2": floor, "floor_words": what, "holds_m2": holds, "fits": fits, "words": words}
 
 
 def guide(site: dict, option: dict, on: date, rules: list[Rule] | None = None) -> dict[str, Any]:

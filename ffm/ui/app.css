@@ -2789,6 +2789,26 @@ html:not(.settled) .panes { transition: none; }
 /* a field's label: sentence case, a step under a section's key (8 Dec 2026: every label in the sheet was set in the
    key's tracked capitals, so a section, a field and a fact all read at one level) */
 .arch-label, .arch-field > label, .arch-field > legend { padding: 0; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+/* a label with an (i) beside it (util.js infoTip; 9 Dec 2026, the group's legal forms named in the list, explained here) */
+.arch-label-row { display: flex; align-items: center; gap: 6px; }
+.info-wrap { position: relative; display: inline-flex; vertical-align: middle; }
+.info-tip { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--muted); border-radius: 50%;
+  background: transparent; color: var(--muted); font: italic 600 11px/1 Georgia, "Times New Roman", serif; cursor: help; }
+.info-tip:hover, .info-tip[aria-expanded="true"] { border-color: var(--ink); color: var(--ink); }
+.info-tip:focus-visible { outline: 2px solid var(--b-signal, #2a6fb8); outline-offset: 2px; }
+.info-pop { display: none; position: absolute; z-index: 40; top: calc(100% + 6px); left: -10px; width: min(360px, 78vw); padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 24, 29, 0.14);
+  font-size: 12.5px; font-weight: 400; line-height: 1.45; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.info-wrap:not([data-quiet]):hover .info-pop, .info-wrap:not([data-quiet]):focus-within .info-pop, .info-tip[aria-expanded="true"] + .info-pop { display: block; }
+.info-list { display: grid; gap: 8px; margin: 0; }
+.info-list dt { font-weight: 600; }
+.info-list dd { margin: 2px 0 0; color: var(--muted); }
+/* The house on each lot of an assembly (9 Dec 2026, lots.js): a row a lot, its address and what becomes of its house. */
+.lot-plans { display: grid; gap: 6px; }
+.lot-plan { display: grid; grid-template-columns: minmax(8em, 1fr) minmax(12em, 1.4fr); align-items: center; gap: 4px 10px; font-size: 13px; }
+.lot-plan > span { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .lot-plan { grid-template-columns: 1fr; } }
+@media (pointer: coarse) { .info-tip { width: 28px; height: 28px; font-size: 13px; } }
 /* a section's key, the Key Rule, with room above it and a hairline: what a step holds reads as parts */
 :is(.arch-step-body, .arch-group-body) > .pl-sub, :is(.arch-step-body, .arch-group-body) > :is(.arch-told, .arch-qs, .arch-limits) { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .arch-yard > span:first-child { font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -3294,5 +3314,14 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .hb-svg .hb-bname.on { fill: var(--c-drawink, #1f2933); font-weight: 600; }
 .hb-dim { stroke: var(--c-drawmuted, #5f6672); stroke-width: .6px; }
 .hb-svg .hb-dim-t { fill: var(--c-drawmuted, #5f6672); font-variant-numeric: tabular-nums; }
+/* The whole lot on the canvas, with what is round it (9 Dec 2026, homes-board.js siteHtml): the property line long dash
+   and two dots in ink, an assembly's lot lines in a long dash, a house that stays hatched light and named; the streets,
+   the lane and the neighbours in half tone under it all. A tall lot is given a little more of the screen. */
+.hb-svg.has-site { max-height: 78vh; }
+.hb-lot { fill: var(--c-paper, #fff); stroke: var(--c-drawink, #1f2933); stroke-width: 1.2px; }
+.hb-lotline { fill: none; stroke: var(--c-drawmuted, #5f6672); stroke-width: .8px; }
+.hb-kept { fill: var(--c-drawmuted, #5f6672); fill-opacity: .12; stroke: var(--c-drawmuted, #5f6672); stroke-width: .9px; }
+.hb-svg .hb-kept-t, .hb-svg .hb-ctx-t { fill: var(--c-drawmuted, #5f6672); }
+.hb-svg .hb-ctx-t { letter-spacing: .04em; }
 @media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn, .hb-stair .segbtn { min-height: 44px; } }
 @media print { .homes-board { display: none !important; } }

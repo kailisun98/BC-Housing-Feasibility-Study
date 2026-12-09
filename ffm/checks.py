@@ -144,33 +144,55 @@ def kept_floor(site: Site) -> dict | None:
     kept. The person's own figure (`site.kept_floor_area_m2`: a survey's, or BC Assessment's) stands first; else each
     footprint the lookup found on the lot (`osm.buildings_on_site_omitted`) times its storeys (recorded, else its height
     over KEPT_STOREY_M). `floor_m2` is None where something stays and no figure can be read. `kept_as` is what the kept
-    building becomes ("common_house" for a cohousing group, else None). Pure.
+    building becomes ("common_house" for a cohousing group, else None). On an assembly whose lots have plans (site.lot_plans,
+    9 Dec 2026) only the houses on the lots kept count (boundary.buildings_staying); `common_floor_m2` is the floor of
+    those kept as the common house (all of `floor_m2` where every one is; else their footprints × storeys, None where
+    that is not known), and `plan_words` says which lots keep their house. Pure.
 
-    {floor_m2, footprint_m2, storeys, basis ("entered" | "footprint" | None), words, kept_as}"""
+    {floor_m2, footprint_m2, storeys, basis ("entered" | "footprint" | None), words, kept_as, common_floor_m2, count,
+     common_count, plan_words}"""
     if site.get("keep_existing_buildings") is not True:
         return None
-    on = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b.get("footprint_m2"), (int, float)) and b["footprint_m2"] > 0]
+    from .boundary import buildings_staying, lot_plans
+    stay = buildings_staying(site)
+    on = [b for b in stay if isinstance(b.get("footprint_m2"), (int, float)) and b["footprint_m2"] > 0]
     footprint = round(sum(b["footprint_m2"] for b in on), 1) if on else None
-    kept_as = site.get("kept_as") if site.get("kept_as") in ("common_house",) else None
-    base = {"footprint_m2": footprint, "kept_as": kept_as}
+    common = [b for b in on if b.get("as") == "common_house"]
+    kept_as = "common_house" if common or (not on and site.get("kept_as") == "common_house" and not lot_plans(site)) else None
+    plans = lot_plans(site)
+    plan_words = None
+    if plans:
+        n = len((site.get("assembly") or {}).get("lots") or [])
+        kept_lots = [k for k, v in plans.items() if v != "rebuild"] + [None] * max(0, n - len(plans))
+        plan_words = (f"the house{'s' if len(kept_lots) != 1 else ''} on {len(kept_lots)} of the {n} lots stay{'s' if len(kept_lots) == 1 else ''}"
+                      + (", the rest taken down for the new building" if len(kept_lots) < n else ""))
+
+    def floor_of(b: dict) -> float | None:
+        st = b.get("levels") if isinstance(b.get("levels"), (int, float)) and b["levels"] > 0 else (
+            max(1, round(b["height_m"] / KEPT_STOREY_M)) if isinstance(b.get("height_m"), (int, float)) and b["height_m"] > 0 else None)
+        return None if st is None else b["footprint_m2"] * int(st)
+    base = {"footprint_m2": footprint, "kept_as": kept_as, "count": len(on), "common_count": len(common), "plan_words": plan_words}
     entered = site.get("kept_floor_area_m2")
+    split = bool(common) and len(common) < len(on)
+    common_by_footprint = (round(sum(floor_of(b) for b in common), 1) if split and all(floor_of(b) is not None for b in common) else None)
     if isinstance(entered, (int, float)) and not isinstance(entered, bool) and entered >= 0:
         return {**base, "floor_m2": round(float(entered), 1), "storeys": None, "basis": "entered",
+                "common_floor_m2": common_by_footprint if split else (round(float(entered), 1) if kept_as else None),
                 "words": f"{float(entered):,.0f} m² of floor, the figure entered"}
     if not on:
-        return {**base, "floor_m2": None, "storeys": None, "basis": None,
+        return {**base, "floor_m2": None, "storeys": None, "basis": None, "common_floor_m2": None,
                 "words": "no outline of it was found on the lot and no floor area is entered"}
     total, storeys = 0.0, []
     for b in on:
-        st = b.get("levels") if isinstance(b.get("levels"), (int, float)) and b["levels"] > 0 else (
-            max(1, round(b["height_m"] / KEPT_STOREY_M)) if isinstance(b.get("height_m"), (int, float)) and b["height_m"] > 0 else None)
-        if st is None:
-            return {**base, "floor_m2": None, "storeys": None, "basis": None,
+        f = floor_of(b)
+        if f is None:
+            return {**base, "floor_m2": None, "storeys": None, "basis": None, "common_floor_m2": None,
                     "words": f"a footprint of {footprint:,.0f} m² with no height on file, so its floor is not known"}
-        storeys.append(int(st))
-        total += b["footprint_m2"] * st
+        storeys.append(round(f / b["footprint_m2"]))
+        total += f
     st_words = f"{storeys[0]} storey{'s' if storeys[0] != 1 else ''}" if len(set(storeys)) == 1 else "their storeys"
     return {**base, "floor_m2": round(total, 1), "storeys": max(storeys), "basis": "footprint",
+            "common_floor_m2": common_by_footprint if split else (round(total, 1) if kept_as else None),
             "words": f"about {total:,.0f} m² of floor: a footprint of {footprint:,.0f} m² × {st_words}, from the City's footprint and "
                      f"height on file (a storey taken as {KEPT_STOREY_M:g} m, a placeholder)"}
 

@@ -179,7 +179,7 @@ def assembly_lots(site: dict, orientation: dict | None = None) -> list[dict[str,
             x, y = P(lon, lat)
             return (x * c - y * s - x0, x * s + y * c - y0)
     out = []
-    for lot in lots:
+    for i, lot in enumerate(lots):
         pl = lot.get("polygon_lonlat")
         if not pl or len(pl) < 3:
             continue
@@ -187,7 +187,63 @@ def assembly_lots(site: dict, orientation: dict | None = None) -> list[dict[str,
         if orientation:
             ring = [apply_orientation(orientation, p) for p in ring]
         out.append({"address": lot.get("address"), "zoning_district": lot.get("zoning_district"), "area_m2": lot.get("site_area_m2"),
-                    "ring": [[round(x, 2), round(y, 2)] for x, y in _ccw(ring)]})
+                    "key": lot_key(lot, i), "ring": [[round(x, 2), round(y, 2)] for x, y in _ccw(ring)]})
+    return out
+
+
+# ---------------------------------------------------------------- the house on each lot of an assembly
+
+# What becomes of the house on each lot of an assembly (site.lot_plans; 9 Dec 2026, Kai: "if selecting multiple lots,
+# there should be option to keep one house and transform the rest or allow the user to pick a mix"): kept as homes,
+# kept as a cohousing group's common house, or taken down for the new building. The page's twin is lots.js LOT_PLANS.
+LOT_PLANS = ("keep", "common_house", "rebuild")
+
+
+def lot_key(lot: dict, i: int) -> str:
+    """A lot of an assembly as site.lot_plans names it: its parcel's id, else its place in the list. Pure."""
+    return str(lot.get("site_id") or lot.get("id") or i)
+
+
+def lot_plans(site: dict) -> dict[str, str]:
+    """site.lot_plans as read: {lot key: "keep" | "common_house" | "rebuild"} for the assembly's own lots and the plans
+    known; {} on a single lot or where none is set. A lot with no plan keeps its house, as the whole site says. Pure."""
+    asm = site.get("assembly") if isinstance(site.get("assembly"), dict) else {}
+    lots = asm.get("lots") or []
+    plans = site.get("lot_plans") if isinstance(site.get("lot_plans"), dict) else {}
+    if len(lots) < 2 or not plans:
+        return {}
+    keys = {lot_key(lot, i) for i, lot in enumerate(lots)}
+    return {str(k): v for k, v in plans.items() if str(k) in keys and v in LOT_PLANS}
+
+
+def buildings_staying(site: dict) -> list[dict]:
+    """The buildings the lookup found standing on the lot (`osm.buildings_on_site_omitted`) that stay, in the frame they
+    were found in: none unless `site.keep_existing_buildings` is true; then every one, or, on an assembly whose lots have
+    plans (`lot_plans`), those whose middle stands on a lot kept. Each carries `lot` (its lot's key, or None) and `as`:
+    "common_house" where its lot is kept as the group's common house (or, with no lot plans, where `site.kept_as` says
+    so), else None. A building whose middle is on no lot ring is given to the nearest lot's plan. Pure."""
+    if site.get("keep_existing_buildings") is not True:
+        return []
+    found = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b, dict)]
+    plans = lot_plans(site)
+    if not plans:
+        whole = "common_house" if site.get("kept_as") == "common_house" else None
+        return [{**b, "lot": None, "as": whole} for b in found]
+    rings = assembly_lots(site, None)
+    out = []
+    for b in found:
+        pg = b.get("polygon") if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3 else None
+        key = None
+        if pg and rings:
+            c = (sum(float(p[0]) for p in pg) / len(pg), sum(float(p[1]) for p in pg) / len(pg))
+            on = next((r for r in rings if point_in(c, r["ring"])), None)
+            if on is None:
+                mid = lambda r: (sum(p[0] for p in r["ring"]) / len(r["ring"]), sum(p[1] for p in r["ring"]) / len(r["ring"]))  # noqa: E731
+                on = min(rings, key=lambda r: math.hypot(mid(r)[0] - c[0], mid(r)[1] - c[1]))
+            key = on["key"]
+        plan = plans.get(key, "keep") if key is not None else ("keep" if any(v != "rebuild" for v in plans.values()) else "rebuild")
+        if plan != "rebuild":
+            out.append({**b, "lot": key, "as": "common_house" if plan == "common_house" else None})
     return out
 
 

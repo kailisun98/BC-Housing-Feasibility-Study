@@ -29,9 +29,14 @@ const SITE_CONTROL = [["", "Not sure"], ["letter_of_intent", "Letter of intent"]
 // "other" is homes to own or to sell (suggest's note), so its word says so (5 Dec 2026: a homeowner's run card read "other")
 const TENURES = [["social_housing", "Social housing"], ["secured_market_rental", "Secured market rental"], ["other", "Owned, to live in or to sell"]];
 // how a cohousing group holds the land and the homes (8 Dec 2026; cohousing.LEGAL_FORMS is the twin, a test keeps the keys
-// equal): the schedule's count is the tenure's, a co-op being "any other tenure" unless the City reads it otherwise
-export const LEGAL_FORMS = [["", "Not decided yet"], ["co_op_non_equity", "A non-equity co-op: the co-op owns the building, households hold occupancy, not shares"],
-  ["co_op_equity", "An equity co-op: households buy shares in the co-op that owns the building"], ["strata", "A strata: each household owns its home"]];
+// equal): the schedule's count is the tenure's, a co-op being "any other tenure" unless the City reads it otherwise.
+// The list gives the names only; what each one is sits behind an (i) beside the question (9 Dec 2026, Kai: "instead of
+// listing in the options, have a little icon they can hover over/ learn more about"), from LEGAL_FORM_ABOUT
+export const LEGAL_FORMS = [["", "Not decided yet"], ["co_op_non_equity", "Non-equity co-op"], ["co_op_equity", "Equity co-op"], ["strata", "Strata"]];
+export const LEGAL_FORM_ABOUT = {
+  co_op_non_equity: "The co-op owns the building. Households hold the right to live in their home, not shares, and leave with what they put in, not a share of any rise in value.",
+  co_op_equity: "Households buy shares in the co-op that owns the building, and sell them on when they leave.",
+  strata: "Each household owns its home and a share of the common property, the shared spaces among it." };
 const LEGAL_FORM_SHORT = { co_op_non_equity: "a housing co-operative, non-equity", co_op_equity: "a housing co-operative, equity", strata: "a strata" };
 
 /* What kind of housing the option is (23 Nov 2026; checks.HOUSING_TYPES, housing_kind): the funder and family-unit rules
@@ -55,6 +60,12 @@ const READ_TENURES = [["", "Social housing by a non-profit"], ["secured_market_r
 const READ_ROLES = ["homeowner", "developer", "cohousing"];
 const INTENTS = [["", "Not said"], ["convert", "Keep the house and divide it into homes"], ["laneway", "Keep the house and add a laneway house"],
   ["both", "Divide the house and add a laneway house"], ["rebuild", "Take the house down and build a multiplex"]];
+// on an assembly of lots, one house kept or a choice lot by lot (9 Dec 2026, Kai; lots.js, site.lot_plans)
+const INTENTS_ALL = [...INTENTS.slice(0, -1), ["keep_one", "Keep one house, build new on the other lots"], ["mix", "Choose for each lot"], INTENTS[INTENTS.length - 1]];
+const manyLots = site => !!(site && site.assembly && Array.isArray(site.assembly.lots) && site.assembly.lots.length > 1);
+// where a cohousing group's common house goes, whatever is built (9 Dec 2026, Kai: "allow residents to add a common house
+// space for all the development options"; lots.js syncHouses, limits.r11_design)
+const COMMON_HOUSE = [["", "Not decided yet"], ["kept", "In a house that stays"], ["new", "In the new building"], ["none", "None"]];
 // what the building kept on the lot becomes (5 Dec 2026, wish list piece 2): a cohousing group's common house holds the
 // shared rooms, so the new building gives none of its floor to them (cohousing.js, cohousing.py)
 const KEPT_AS = [["", "Homes, or not said"], ["common_house", "The group's common house"]];
@@ -140,11 +151,11 @@ const FIELDS = [
       why: "A church, society or government owner lets the money count the land at a nominal value.",
       where: ["the land title, or BC Assessment", "https://www.bcassessment.ca/"] },
     info: "A note for the memo: church, society, municipality, private. The DCL exemption for church use is read from the referral report, not from this field. The pro-forma carries the land at a nominal value where the owner is a church, a society or a government on a long lease." },
+  // not asked (9 Dec 2026, Kai: "Hide the question of inside the area plan? the tool should automatically detect"): the
+  // lookup sets it from the City's local areas and districts (lookup.dtes_plan_why), the sheet says so under "Read from
+  // the site", and this row of the full schedule is where it is changed
   { on: "site", key: "area_plan", group: "Policy areas", label: "Area plan", type: "select", options: AREA_PLANS, need: "rule", reads: ["family_unit_share"],
-    ask: { stop: 1, q: "Inside an area plan the rules hold?", who: "you, or the City's planner", kind: "select", options: AREA_PLANS, staff: true,
-      why: "Inside the Downtown Eastside the Plan's own family-unit target (25%, supportive homes left out) is read in place of the city-wide one.",
-      where: ["the Downtown Eastside Plan's map of its area"] },
-    info: "The rules hold one area plan's housing target so far, the Downtown Eastside Plan's. Other area plans are not in the rules; the memo does not test them." },
+    info: "Set by the lookup from the City's local areas and zoning districts. The rules hold one area plan's housing target so far, the Downtown Eastside Plan's. Other area plans are not in the rules; the memo does not test them." },
   { on: "site", key: "builds_to_lot_lines", group: "Lot", label: "The street is built to its lot lines", type: TRI, need: "figure",
     ask: { stop: 1, q: "Do buildings on this street stand on their lot lines?", who: "you, or the architect", staff: true,
       why: "Where the rules have no yards for the district, the suggestion assumes front and side yards, which shrink the building. On a downtown or shopping street say yes and none are assumed." },
@@ -158,11 +169,18 @@ const FIELDS = [
       when: site => READ_ROLES.includes(document.documentElement.dataset.role || "") || !!(site.reading_as && site.reading_as.tenure),
       why: "Many districts allow more floor area or more homes for rental or for social housing than for homes that are owned, so the answer changes what the lot takes." },
     info: "The tenure the suggested option and 'what the lot takes' are read under. Blank reads every lot as social housing by a non-profit, as First Read did before it had roles. The option's own Tenure row is what a run tests." },
-  { on: "site", key: "intent", group: "Owner", label: "What the owner means to do", type: "select", options: INTENTS, need: "",
-    ask: { stop: 1, q: "What do you want to do with the house?", who: "you", kind: "select", options: INTENTS,
+  { on: "site", key: "intent", group: "Owner", label: "What the owner means to do", type: "select", options: INTENTS_ALL, need: "",
+    ask: { stop: 1, q: "What do you want to do with the house?", who: "you", kind: "select", options: INTENTS_ALL,
+      // the two choices lot by lot only where there are lots to choose among
+      optionsFor: site => (manyLots(site) ? INTENTS_ALL : INTENTS),
       when: site => ["homeowner", "cohousing"].includes(document.documentElement.dataset.role || "") || !!site.intent,
       why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits, but the rules here hold nothing on laneway houses or on what converting a house takes: the memo says so and names who to ask." },
     info: "Convert, laneway or both add an open item each for what the rules do not hold (the laneway house clauses; the building by-law's demands on a converted house). Rebuild reads the lot as a clear one." },
+  { on: "site", key: "lot_plans", group: "Owner", label: "The house on each lot", type: "lots", need: "", only: manyLots,
+    ask: { stop: 1, q: "Which house stays?", who: "you", kind: "lots",
+      when: site => manyLots(site) && ["keep_one", "mix"].includes(site.intent),
+      why: "Each house that stays is drawn where it stands, its floor counts toward the floor space ratio, and the new building stands clear of it; the lots whose house comes down are built on." },
+    info: "On lots put together: what becomes of the house on each. A house kept stays as homes or, for a cohousing group, as its common house; the others come down for the new building. Read by the massing (what stays is drawn and kept clear of) and by the floor area counted." },
   { on: "site", key: "keep_existing_buildings", group: "Owner", label: "The buildings on the lot stay", type: TRI, need: "rule", ref: "open item",
     ask: { stop: 1, q: "Do the buildings on the lot stay?", who: "you, then the architect",
       why: "The drawings assume a clear lot; a building that stays changes the massing." },
@@ -175,10 +193,17 @@ const FIELDS = [
       where: ["BC Assessment's finished floor area, or the house's drawings", "https://www.bcassessment.ca/"] },
     info: "Counted toward the floor space ratio with the new floor, and taken off what the suggestion gives the new building. Left blank, the floor is the footprint the lookup found times its storeys (its levels on file, else its height over 3 m): rough, and said so. Whether a basement or a house kept under a heritage or multiplex clause counts this way is the City's to say; the open item asks." },
   { on: "site", key: "kept_as", group: "Owner", label: "The building that stays is", type: "select", options: KEPT_AS, need: "",
+    // a cohousing group answers "Where will the group's common house be?" below instead (9 Dec 2026), which sets this
     ask: { stop: 1, q: "What will the house that stays be?", who: "the group", kind: "select", options: KEPT_AS,
-      when: site => site.keep_existing_buildings === true && (document.documentElement.dataset.role === "cohousing" || !!site.kept_as),
+      when: site => site.keep_existing_buildings === true && document.documentElement.dataset.role !== "cohousing" && !!site.kept_as,
       why: "As the common house it holds the shared rooms, so the new building gives none of its floor to them." },
     info: "A cohousing group can keep the house as its common house: the shared rooms the guide counts go in it, not in the new building, and the table of shared spaces says so. Renovating it is not costed." },
+  { on: "site", key: "common_house", group: "Owner", label: "The group's common house", type: "select", options: COMMON_HOUSE, need: "",
+    ask: { stop: 1, q: "Where will the group's common house be?", who: "the group", kind: "select", options: COMMON_HOUSE,
+      optionsFor: site => COMMON_HOUSE.filter(([k]) => k !== "kept" || site.keep_existing_buildings === true || site.common_house === "kept"),
+      when: site => document.documentElement.dataset.role === "cohousing" || !!site.common_house,
+      why: "The shared rooms (the kitchen and dining room, guest rooms, a workshop) go in a house that stays or in the new building, where they take floor its homes would have had." },
+    info: "In a house that stays: the shared spaces go in it, not in the new building. In the new building: an R1-1 form gives its ground floor to shared rooms (a row, on rowhouses) and a CMHC catalogue design gives one of its homes; the third step offers both and you can change it there. Renovating a kept house is not costed." },
   { on: "site", key: "land_tenure_plan", group: "Owner", label: "Land tenure plan", type: "text", need: "rule", reads: ["chf_fit"],
     // asked once, at 02, as the option's "How will the land under the homes be held?" (24 Nov 2026: it was asked here
     // as free text and again at 02 as a choice); the architect's schedule keeps this field
@@ -540,7 +565,7 @@ export const shareFromScreen = (key, v) => (isShare(key) && typeof v === "number
 /* A coded value in words, from the field's own options (non_profit_society → "non-profit society"), so no
    identifier from a file reaches a sentence on screen or on paper. */
 export function optWord(on, key, v) {
-  if (v == null || v === "") return "";
+  if (v == null || v === "" || typeof v === "object") return "";
   const f = fieldOf(on, key);
   // the field's options, else the ones its question offers (the owner's type: "municipality" → "the City")
   const opts = (f && (f.options || (f.ask && f.ask.options))) || [];
@@ -603,7 +628,7 @@ export const ANSWERS = Object.fromEntries(FIELDS.filter(f => f.ask).map(f => [f.
   // `funders`: asked only where public funding may be sought (route-stage.js askedHere)
   // `staff`: City staff can answer it, so the answer can be recorded as theirs (engine.STAFF_READS holds the same keys)
   on: f.on, stop: f.ask.stop, who: f.ask.who, when: f.ask.when || null, funders: !!f.ask.funders, staff: !!f.ask.staff, label: f.ask.q, placeholder: f.ask.placeholder || "",
-  why: f.ask.why || "", where: f.ask.where || null, examples: f.ask.examples || null,
+  why: f.ask.why || "", where: f.ask.where || null, examples: f.ask.examples || null, optionsFor: f.ask.optionsFor || null,
   kind: f.ask.kind || (f.type === TRI ? "tri" : f.type === "select" ? "select" : f.type === "number" ? "number" : "text"), options: f.ask.options || f.options || [] }]));
 
 const NEED_WORD = { run: "needed to run", rule: "read by a rule; blank means uncertain", figure: "drawings only" };

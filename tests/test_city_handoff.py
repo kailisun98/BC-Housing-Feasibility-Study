@@ -138,7 +138,9 @@ class ThePage(unittest.TestCase):
         for m in re.finditer(r"staff: true", self.fields):
             k = re.findall(r'key: "([\w.]+)"', self.fields[:m.start()])
             keys.add(k[-1])
-        self.assertEqual(keys, set(engine.STAFF_READS))
+        # the area plan is no longer asked (9 Dec 2026, Kai: "the tool should automatically detect"): the lookup sets
+        # it, and the engine still cites what staff said of it in a site file that records it
+        self.assertEqual(keys, set(engine.STAFF_READS) - {"area_plan"})
 
     def test_answer_3_draws_the_groups_and_what_staff_said(self):
         answers = (UI / "memo" / "answers.js").read_text(encoding="utf-8")

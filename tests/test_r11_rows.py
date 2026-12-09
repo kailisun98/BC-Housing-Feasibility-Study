@@ -112,7 +112,7 @@ class ThePage(unittest.TestCase):
         self.assertIn('data-r11-homes-as="', js)
         self.assertIn("a.homes_as = b.dataset.r11HomesAs", js)
         arch = (UI / "architect.js").read_text(encoding="utf-8")
-        self.assertIn('"catalogue", "homes_as", "common"]', arch, "a memo's rows and shared rooms come back when it is opened")
+        self.assertIn('"catalogue", "homes_as", "common", "common_home"]', arch, "a memo's rows and shared rooms come back when it is opened")
         self.assertIn("width cut from", js, "a narrowed building says so beside its size")
 
 

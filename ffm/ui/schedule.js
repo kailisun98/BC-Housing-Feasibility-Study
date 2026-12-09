@@ -10,6 +10,7 @@ import { syncRunButton } from "./runs.js";
 import { memoRefs } from "./memo/memo.js";
 import { renderClaude } from "./claude.js";
 import { roleSkips } from "./roles.js";
+import { lotPlansControl, plansKeepingOne, plansWith, syncHouses } from "./lots.js";
 
 /* A rule's reference as the memo cites it (A1, C2): the memo's own when a run is on screen, else the same count the
    engine makes over the rules that apply to this site's district or CD-1 (memoRefs, 20 Nov 2026: a rule written for
@@ -138,8 +139,8 @@ function scheduleRow(f, obj, onChange, on) {
   const id = `f-${on}-${f.key.replace(/\W/g, "-")}`;
   // a value in words takes the row's width under its label (20 Nov 2026: in a 120 px cell the address read "998 E 19th
   // Ave, Vancc" and the owner "Vancouver First Churcl"); short codes (a district, a CD-1 number) keep the cell
-  const wide = ["programs", "trees", "textarea"].includes(f.type) || (f.type === "text" && wordsField(f));
-  const asSpan = [TRI, "programs", "trees"].includes(f.type);
+  const wide = ["programs", "trees", "textarea", "lots"].includes(f.type) || (f.type === "text" && wordsField(f));
+  const asSpan = [TRI, "programs", "trees", "lots"].includes(f.type);
   const row = document.createElement("div");
   row.className = `sch-row${wide ? " wide" : ""}${f.need === "run" ? " needed" : ""}`;
   row.dataset.key = f.key;
@@ -219,13 +220,26 @@ function controlFor(f, obj, onChange, id) {
   }
   const el = document.createElement("div");
   el.className = "sch-ctl";
+  if (f.type === "lots") {
+    // the house on each lot of an assembly (lots.js, 9 Dec 2026): one select a lot, or the lot whose house stays
+    el.innerHTML = lotPlansControl(obj, `${id}-label`, id);
+    const one = $("[data-lot-one]", el);
+    if (one) one.addEventListener("change", e => { obj.lot_plans = plansKeepingOne(obj, e.target.value); syncHouses(obj, "lot_plans"); onChange(f.key); });
+    $$("[data-lot-plan]", el).forEach(s => s.addEventListener("change", e => { obj.lot_plans = plansWith(obj, s.dataset.lotPlan, e.target.value); syncHouses(obj, "lot_plans"); onChange(f.key); }));
+    return el;
+  }
   if (f.type === "select") {
     // a value the file carries that the list does not offer is kept and shown, not dropped to the first choice
     let options = f.options;
     if (value != null && value !== "" && !options.some(([v]) => String(v) === String(value))) options = [...options, [String(value), String(value)]];
     const opts = options.map(([v, lab]) => `<option value="${h(v)}"${String(value ?? "") === String(v) ? " selected" : ""}>${h(lab)}</option>`).join("");
     el.innerHTML = `<select id="${id}">${opts}</select>`;
-    $("select", el).addEventListener("change", e => { setPath(obj, f.key, e.target.value === "" ? null : e.target.value); onChange(f.key); });
+    $("select", el).addEventListener("change", e => {
+      setPath(obj, f.key, e.target.value === "" ? null : e.target.value);
+      // the house, the lots and the common house move together (lots.js)
+      if (f.on === "site" && ["intent", "common_house", "kept_as"].includes(f.key)) syncHouses(obj, f.key);
+      onChange(f.key);
+    });
     return el;
   }
   if (f.type === "textarea") {

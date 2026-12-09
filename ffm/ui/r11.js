@@ -140,7 +140,7 @@ export function r11Body(D, ask, busy, err) {
   const form = `<div class="arch-field"><span class="arch-label" id="r11-form-l">Form</span>
       <div class="arch-chips" role="group" aria-labelledby="r11-form-l">${chips}</div>
       <span class="arch-note">${h(now.desc || "")}</span></div>`;
-  if (scheme === CAT && cat) return `${form}${catalogueList(R)}${D.storeys ? drawnHtml(D, R, busy, err, lane) : `${lane}${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}`}`;
+  if (scheme === CAT && cat) return `${form}${catalogueList(R)}${D.storeys ? `${commonHome(R)}${drawnHtml(D, R, busy, err, lane)}` : `${lane}${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}`}`;
   const court = scheme === "courtyard" ? `<div class="arch-pair">
       ${select("r11-courtyard", "Courtyard (m)", (C.courtyards_m || []).map(v => [v, `${fmtNum(v)} m`]), (F.params || {}).courtyard_m ?? ask.courtyard_m)}
       ${select("r11-rear", "Rear building depth (m)", (C.rear_depths_m || []).map(v => [v, `${fmtNum(v)} m`]), (F.params || {}).rear_depth_m ?? ask.rear_depth_m)}
@@ -170,6 +170,21 @@ export function r11Body(D, ask, busy, err) {
     ${select("r11-access", "Upper homes reached by", acc.map(a => [a.key, a.name + (a.offered === false ? " (does not fit)" : ""), a.offered === false]), O.access, (acc.find(a => a.offered === false) || {}).why || "")}`;
   const mixCtl = mixChooser(O.mix || {});
   return `${form}${court}${homesAs}${picks}${sharedRooms(C, O, rows)}${drawnHtml(D, R, busy, err, lane, mixCtl, ask)}`;
+}
+
+/* A catalogue design and the group's common house (9 Dec 2026, Kai: "allow residents to add a common house space for all
+   the development options"): one of its homes given to it (limits.r11_common_home, the smallest home, of the smallest
+   building where there are two), or every home kept. Offered to a cohousing group on a design of two homes or more. */
+function commonHome(R) {
+  const O = (R || {}).option || {}, ch = O.common_home;
+  if (document.documentElement.dataset.role !== "cohousing" || (!ch && Number(O.units) < 2)) return "";
+  const chip = (v, w) => `<button type="button" class="arch-chip" data-r11-common-home="${v}" aria-pressed="${!!ch === (v === "1")}">${h(w)}</button>`;
+  const note = ch
+    ? `Home ${ch.key}${ch.building ? ` of the ${String(ch.building).toLowerCase()}` : ""}, about ${fmtNum(Math.round(Number(ch.area_m2) || 0))} m², is the residents' shared space: ${O.units} ${Number(O.units) === 1 ? "home" : "homes"} are left.`
+    : "Every home of the design is a home; the shared spaces go in a house kept on the lot, or nowhere yet.";
+  return `<div class="arch-field"><span class="arch-label" id="r11-common-home-l">The group's common house</span>
+      <div class="arch-chips" role="group" aria-labelledby="r11-common-home-l">${chip("1", "One home as the common house")}${chip("0", "Every home a home")}</div>
+      <span class="arch-note">${h(note)}</span></div>`;
 }
 
 /* How many of the first building's ground-floor cells (with rowhouses, whole rows) are the residents' shared rooms
@@ -274,6 +289,8 @@ export function wireR11(el, ask, set) {
   pick("#r11-access", "access", false, true);
   // how many shared rooms (or common houses): the homes that fit change, so the count and the mix start over
   $$("[data-r11-common]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.common = Number(b.dataset.r11Common); fresh(a); }); }));
+  // a catalogue design's home given to the common house, or kept a home (9 Dec 2026)
+  $$("[data-r11-common-home]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.common_home = b.dataset.r11CommonHome === "1"; }); }));
   // a change asked from elsewhere on the step (the households' "Give them the ground floor", cohousing.js roomsLine)
   $$("[data-r11-set]").forEach(b => b.addEventListener("click", () => {
     let ask = null;

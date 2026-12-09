@@ -36,11 +36,14 @@ class TheArchitectIsNotAsked(unittest.TestCase):
 
     def test_each_is_a_question_asked_at_01(self):
         fields = read("fields.js")
-        for key, q in zip(SKIPPED, ("Inside a former Community Vision area?", "Who owns the land?", "Inside an area plan the rules hold?")):
+        for key, q in zip(SKIPPED, ("Inside a former Community Vision area?", "Who owns the land?")):
             row = fields[fields.index(f'key: "{key}"'):]
             row = row[:row.index("info:")]
             self.assertIn("ask: { stop: 1", row)
             self.assertIn(f'q: "{q}"', row)
+        # the area plan is asked of no one since 9 Dec 2026 (Kai: "the tool should automatically detect"): the lookup sets it
+        row = fields[fields.index('key: "area_plan"'):]
+        self.assertNotIn("ask:", row[:row.index("info:")])
 
     def test_no_other_role_skips_them(self):
         roles = read("roles.js")

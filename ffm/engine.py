@@ -305,18 +305,24 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
         # whether the City reads it so, and the space it asks between the two, are the City's to say
         from .checks import kept_floor
         k = kept_floor(site) or {}
-        role = " as the group's common house" if k.get("kept_as") == "common_house" else ""
+        # on an assembly, which lots keep their house (site.lot_plans, 9 Dec 2026), and which of them is the common house
+        nc, n = int(k.get("common_count") or 0), int(k.get("count") or 0)
+        role = ((" as the group's common house" if not nc or nc == n else f", {nc} of them as the group's common house")
+                if k.get("kept_as") == "common_house" else "")
+        plan = f"{k['plan_words'][0].upper()}{k['plan_words'][1:]}. " if k.get("plan_words") else ""
+        many = n > 1
+        lead = f"The {n} buildings that stay" if many else "The building that stays"
         clear = (" The new building is placed clear of its outline, " + f"{KEPT_GAP_WORDS}." if k.get("footprint_m2") else
                  " No outline of it was found, so the new building is not kept clear of it on the plan.")
         if k.get("floor_m2"):
             extra_open.append({"rule_id": "coverage.kept_building", "title": "A building kept on the lot", "status": "conditional",
-                               "finding": f"The building that stays{role}, {k['words']}, is counted toward the floor space ratio with the new floor.{clear} "
+                               "finding": f"{plan}{lead}{role}, {k['words']}, {'are' if many else 'is'} counted toward the floor space ratio with the new floor.{clear} "
                                           "Whether the City counts the kept floor this way (a basement, or a house kept under a heritage or a "
                                           "multiplex clause, can be read differently), and how far apart the two buildings must stand, are the City's to confirm.",
                                "action": "Architect: measure the kept building; then confirm with the City how its floor area counts and the separation between the buildings."})
         else:
             extra_open.append({"rule_id": "coverage.kept_building", "title": "A building kept on the lot", "status": "uncertain",
-                               "finding": f"The existing building stays{role}, but {k.get('words') or 'its floor area is not known'}: the floor space ratio "
+                               "finding": f"{plan}{f'The {n} existing buildings stay' if many else 'The existing building stays'}{role}, but {k.get('words') or 'its floor area is not known'}: the floor space ratio "
                                           f"here counts the new floor alone.{clear}",
                                "action": "Manager: enter the kept building's floor area (a survey's, or BC Assessment's); then confirm with the City how it "
                                          "counts and the separation between the buildings."})

@@ -225,7 +225,7 @@ class ThePage(unittest.TestCase):
         self.assertIn("data-r11-set=", coh)
         self.assertIn("cohousingBlock(o, renderAgain, true)", (ui / "coop-sheet.js").read_text(encoding="utf-8"))
         arch = (ui / "architect.js").read_text(encoding="utf-8")
-        self.assertIn('"homes_as", "common"]', arch, "a memo's shared rooms come back when it is opened")
+        self.assertIn('"homes_as", "common", "common_home"]', arch, "a memo's shared rooms come back when it is opened")
         self.assertNotIn("archCoop() && !isR11(A.D)", arch, "the households show after a run on an R1-1 lot too")
 
 

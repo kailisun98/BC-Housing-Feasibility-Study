@@ -2800,6 +2800,11 @@ html:not(.settled) .panes { transition: none; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 24, 29, 0.14);
   font-size: 12.5px; font-weight: 400; line-height: 1.45; color: var(--ink); text-transform: none; letter-spacing: 0; }
 .info-wrap:not([data-quiet]):hover .info-pop, .info-wrap:not([data-quiet]):focus-within .info-pop, .info-tip[aria-expanded="true"] + .info-pop { display: block; }
+/* beside a field's label the card hangs from the field and spans it, so a narrow panel's edge never cuts it (the guided
+   steps' scrolling column clipped a card hung from the icon) */
+.arch-field:has(> .arch-label-row .info-wrap) { position: relative; }
+.arch-label-row .info-wrap { position: static; }
+.arch-label-row .info-pop { top: 26px; left: 0; right: 0; width: auto; max-width: 420px; }
 .info-list { display: grid; gap: 8px; margin: 0; }
 .info-list dt { font-weight: 600; }
 .info-list dd { margin: 2px 0 0; color: var(--muted); }

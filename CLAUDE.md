@@ -3956,6 +3956,21 @@ what the tool does after the 8 and 9 Dec work; the captures were not retaken (th
 - site.css: `.sit-table` under 520px (cells 8px, row labels on one line). Checked at 1440 and at 375 px (CDP, mobile):
   no page wider than the screen.
 
+## The package printed on 11 × 17 sheets (9 Dec 2026)
+
+Kai: "when i print as PDF. it should publish as 11x17 sheets i can print out on paper". This stands over the 34 × 11
+sheets in "The architect's PDF is a pre-application package for the City" above (First Read only; `bchft/` still prints
+34 × 11 spreads).
+- `preapp.js` CSS: `@page { size: 17in 11in }`. On the screen the pages still stand two to a `.spread` (34 × 11, flex).
+  Under `@media print` a spread is a 17 in block and every `.pg` breaks after itself. The cover's white left page
+  (`.cv-left`) is not printed, nor is a blank that only fills the last spread (`.pg.blank:last-child`; the page before
+  it stops breaking through `:has()`). The blanks and colour fields before the dividers stay: page n of the PDF is the
+  page numbered n, the contents' numbers hold, and the sheets printed double-sided, flipped on the short edge, face
+  each other as the spreads do.
+- The print notes (`paper.js` `exportPdf`, `printRun`) and the flow's last step (`preapp-flow.js`) say 11 × 17 sheets.
+- Checked through headless Edge: every page 17.00 × 11.00 in; 602 Keefer St + 616 Princess Ave 33 sheets, 998 E 19th
+  Ave 34 (its filler blank left off), 375 Glen Drive 35, 1010 Expo Blvd 35. Not checked: the print dialog itself.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

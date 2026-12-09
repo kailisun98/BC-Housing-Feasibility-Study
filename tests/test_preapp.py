@@ -31,20 +31,30 @@ class TheSpreads(unittest.TestCase):
     def setUp(self):
         self.js = read("preapp.js")
 
-    def test_two_eleven_by_seventeen_pages_to_every_pdf_page(self):
+    def test_every_page_prints_on_its_own_eleven_by_seventeen_sheet(self):
         self.assertIn('export const PREAPP_TITLE = "Preliminary Project Inquiry"', self.js)
         self.assertIn("export function preappDocument(run, info = {})", self.js)
-        self.assertIn("@page { size: 34in 11in; margin: 0; }", self.js)
+        # printed, every page is a 17 x 11 sheet (9 Dec 2026, Kai: "when i print as PDF. it should publish as 11x17
+        # sheets i can print out on paper"); on the screen they stand two to a spread, as the precedent's
+        self.assertIn("@page { size: 17in 11in; margin: 0; }", self.js)
+        self.assertNotIn("size: 34in", self.js)
         # one sheet size throughout, the cover too: a browser's print dialog (the web build's only way to a PDF) gives
         # every sheet the first one's size, and a 17 x 11 cover squeezed each spread to half its width (Kai, 8 Dec 2026)
         self.assertNotIn("@page cover", self.js)
         self.assertNotIn("page: cover", self.js)
-        # the cover alone on the first sheet's right page, its left page white (9 Dec 2026, Kai's markup: "first spread
-        # should be single page, just this page"), with no drawing and no statistics
+        # the cover alone on the first spread's right page on the screen, its left page white (9 Dec 2026, Kai's markup:
+        # "first spread should be single page, just this page"), with no drawing and no statistics; printed, the white
+        # page and a blank that only filled the last spread are left off
         self.assertIn('<div class="spread cover"><div class="pg l cv-left"></div><div class="pg r cv-front">${pages[0].body}</div></div>', self.js)
         self.assertNotIn("cv-art", self.js)
         self.assertIn(".spread { display: flex; width: 34in; height: 11in;", self.js)
         self.assertIn(".pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in;", self.js)
+        self.assertIn(".spread { display: block; width: 17in; height: auto; overflow: visible; }", self.js)
+        self.assertIn(".pg { break-after: page; page-break-after: always; }", self.js)
+        self.assertIn(".cover .cv-left, .spread:last-child .pg.blank:last-child { display: none; }", self.js)
+        paper = read("paper.js")
+        self.assertNotIn("34 × 11", paper)
+        self.assertIn("every page is an 11 × 17 sheet", paper)
         # a page's number is its place; a left page is footed with the office, a right with the project
         self.assertIn('s = n % 2 === 0 ? "l" : "r"', self.js)
         self.assertIn('class="rf l"><span class="pn">${n}</span>${office', self.js)

@@ -754,9 +754,8 @@ export function preappDocument(run, info = {}) {
 
   // the cover: the type on the office's field, alone; no statistics (the finish review: the screen's glance line is
   // neither the precedent's nor a cover's) and no drawing (9 Dec 2026, Kai's markup: "first spread should be single
-  // page, just this page"). It stands on the right of the first sheet with the left page white, as a book opens on its
-  // first page: every sheet is 34 x 11 because a browser's print dialog gives every sheet the first sheet's size (8 Dec
-  // 2026, Kai's web print: a 17 x 11 cover squeezed each spread to half its width)
+  // page, just this page"). On the screen it stands on the right of the first spread with the left page white, as a
+  // book opens on its first page; printed, it is the first 17 x 11 sheet, alone (the CSS below)
   pages.push({ kind: "cover", body: `
     <div class="cv-field full">
       <div class="cv-top"><h1 class="cv-name">${h(project)}</h1><p class="cv-addr">${h(lotsWords)}${F.address.rest ? `, ${h(F.address.rest)}` : ""}</p>
@@ -1496,20 +1495,29 @@ function parkingRule() {
   return { min: r.params.minimum_spaces_per_unit, cite: `the Parking By-law${when ? `, since ${when[0]}` : ""}` };
 }
 
-/* The pages: 11 x 17 landscape, no printer margin, bound two to a PDF sheet of 34 x 11, the cover too (one sheet size:
-   a browser's print dialog gives every sheet the first one's size), each `.pg` laying itself out. The type is sized to
-   read on the screen a PDF is mostly read on, a whole sheet in view: body 9.6 pt, facts 10.4 pt. */
+/* The pages: 11 x 17 landscape, no printer margin, each `.pg` laying itself out. On the screen they stand two to a
+   spread, as the precedent's; printed, and so in the PDF, every page is its own 17 x 11 sheet, to print on 11 x 17
+   paper (9 Dec 2026, Kai: "when i print as PDF. it should publish as 11x17 sheets i can print out on paper"). One
+   sheet size throughout, the cover too: a browser's print dialog gives every sheet the first one's size. The cover's
+   white left page is not printed, and a blank page that only filled the last spread is left off; the blank and the
+   coloured pages before a divider stay, so the pages printed double-sided face each other as the spreads do. The type
+   is sized to read on the screen a PDF is mostly read on, a whole page in view: body 9.6 pt, facts 10.4 pt. */
 const CSS = `
-  @page { size: 34in 11in; margin: 0; }
+  @page { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; font: 400 9.6pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
   ::selection { background: #eaf0f8; color: #14181d; }
   @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
-  .spread { display: flex; width: 34in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; }
-  .spread:last-child { break-after: auto; page-break-after: auto; }
+  .spread { display: flex; width: 34in; height: 11in; overflow: hidden; }
   .pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in; overflow: hidden; background: #ffffff; }
   @media screen { .spread .pg.l { box-shadow: inset -1px 0 0 #e3e6ea; } }
+  @media print {
+    .spread { display: block; width: 17in; height: auto; overflow: visible; }
+    .pg { break-after: page; page-break-after: always; }
+    .cover .cv-left, .spread:last-child .pg.blank:last-child { display: none; }
+    .spread:last-child .pg:last-child, .spread:last-child .pg:has(+ .pg.blank:last-child) { break-after: auto; page-break-after: auto; }
+  }
   p { margin: 0 0 6pt; }
   .muted { color: #5f6672; }
   .unk { color: #5f6672; font-style: italic; }

@@ -195,7 +195,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
         html = `<h3>Check and make</h3><p class="pf-lead">What would weaken the package before it goes to the City. Only a missing office name or an option with no homes stops it; the rest prints as it stands.</p>
           ${c.length ? `<ul class="pf-checks">${c.map(x => `<li class="${x.block ? "block" : "look"}"><span class="pf-mark ${x.block ? "stop" : "needs"}" aria-hidden="true"></span><span>${h(x.words)}</span>${x.step !== "check" ? `<button type="button" class="btn btn-quiet btn-small" data-pf-step-go="${x.step}">Go to ${h(lc(STEPS.find(s => s[0] === x.step)[1]))}</button>` : ""}</li>`).join("")}</ul>`
             : `<p>Nothing is left to look at.</p>`}
-          <p class="pf-lead">The package is ${h(sheetsWords(F, run))}, two 11 × 17 pages to a PDF page after the cover. Read every page before it goes out: the figures are a first read, and the City's own review decides.</p>`;
+          <p class="pf-lead">The package is ${h(sheetsWords(F, run))}, every page an 11 × 17 sheet to print on paper of that size. Read every page before it goes out: the figures are a first read, and the City's own review decides.</p>`;
       }
       panel.innerHTML = html;
       wirePanel();

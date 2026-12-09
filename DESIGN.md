@@ -1461,12 +1461,14 @@ The architect's PDF and Print lay the run out as a pre-application package for t
 `ffm/ui/preapp.js`, details from `ffm/ui/preapp-flow.js`). It is a print document for a planner, not the memo: it
 reads as the applicant's own ("we"), in the words a planner uses. The tool is not affiliated with the City of
 Vancouver, and the package says so on the cover and the contents page.
-- **Format:** every PDF page, the cover's too, is a 34 × 11 in spread of two 11 × 17 in landscape pages, no printer
-  margin. One sheet size throughout, because a browser's print dialog (the web build's only way to a PDF) gives every
-  sheet the first one's size: a 17 × 11 cover squeezed each spread to half its width. The cover's right page is page 1
-  (its left page is unnumbered), and the rest count on from it (even is left, odd is right). A section
-  divider opens on a left page: the office's colour field on the left, the section's number and title alone on the
-  right (no list of its pages). A blank page is added where parity needs one, before a divider and at the end.
+- **Format:** 11 × 17 in landscape pages, no printer margin. On the screen they stand two to a 34 × 11 spread; printed,
+  and so in every PDF, each page is its own 17 × 11 sheet, to print on 11 × 17 paper (Kai, 9 Dec 2026). One sheet size
+  throughout, because a browser's print dialog (the web build's only way to a PDF) gives every sheet the first one's
+  size. The cover is page 1 (on the screen its spread's left page is white and unnumbered, and it is not printed), and
+  the rest count on from it (even is left, odd is right), so the sheets printed double-sided, flipped on the short
+  edge, face each other as the spreads do. A section divider opens on a left page: the office's colour field on the
+  left, the section's number and title alone on the right (no list of its pages). A blank page is added where parity
+  needs one before a divider; the one that only fills the last spread is not printed.
 - **Order:** cover; Project Team | Letter of Intent; the letter's second page (only when it does not fit one); the
   Contents, always on a right page (a white left page before it where it would fall on a left); 1 Site Overview |
   Project Overview; 2 Policy Context | Site and Context, Existing Site and Trees |

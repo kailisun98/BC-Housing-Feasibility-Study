@@ -83,6 +83,48 @@ Ranked by how much they would stop a planner trusting or finishing the work.
 
 Checked in the browser and by `tests/test_generalist.py` (`SchemeToThePlanner`, three tests more).
 
+### Fixed later the same day (Kai: "fix the remaining issues and add" three wishes)
+
+5. **Zoning on the map** (`planner.js` `DISTRICT_FAMILIES`, `zoneLabel`, `zonesInView`). Each district is named on the
+   map: on the larger outlines when zoomed out, and once on a lot near the middle of its lots when zoomed in. The caption
+   has a key: each district's wash, its code, and its family's words once. The home page's address now chooses its lot
+   once the lots are drawn (`goTo` sets `V.pending`), and a press takes it off.
+6. **The setbacks line** (`yardsHtml`) lists each district's yards on its own line, marked tested or in force. A side yard
+   under the schedule's figure gives its reason: "0.76 m (10% of a lot 7.6 m wide, s.3.1.2.6)". A yard the tool supplied
+   quotes the schedule's own note, for example RT-3's front: the average of the neighbours' front yards, at most 3.7 m.
+7. **Height and storeys** are in the results table, with a range where the lots differ, and in the headline, the kept
+   scenarios, the Markdown and both spreadsheets (`area._totals` `height_m`, `height_low_m`, `storeys`, `storeys_low`).
+   A note under the test (`siteSizeHtml`) says whether the district sets its density by the lot's area, frontage or
+   width. Where it sets nothing, the note says a small lot reads the full ratio and counts the lots under 920 m² or
+   15.2 m wide.
+8. **Smaller.** The comparison downloads as a spreadsheet, with Markdown under "As text". The same lots under the same
+   test are kept once (`sameScenario`). The district list is grouped by family (`<optgroup>`). A tall scheme is
+   framed at 1.6 times its height, where it was 3 (`frameOn`).
+
+Added from the wishes:
+- **Exports.** "PDF, one page" prints the view through the local server's headless Edge (`pdfView`, `POST /api/pdf`),
+  with the print dialog as the fallback on the web build. It was checked at one page for a block of 15 lots. When more
+  than six lots are drawn, the drawing labels each kind of envelope once ("· on 13 lots"); the print lists six lots
+  and counts the rest. "Spreadsheet" writes the view as an .xlsx (`planner-scenarios.js` `viewSheets`): Summary, Lots
+  and Notes. `xlsx.js` is a small Office Open XML writer, a stored zip with no library. Both files opened in Excel.
+- **Levies, a first figure** (`ffm/levies.py`, `R.levies`, `levyHtml`). It covers the City-wide and Utilities DCLs and,
+  from 30 Sep 2026, the amenity cost charge, each by floor space ratio band, on the floor area of the buildings the
+  test gives. It also shows the floor area past what the zoning in force allows. Social housing reads as exempt, with
+  the amount it would otherwise be. It leaves out area-specific DCLs, Metro Vancouver's and TransLink's charges, a
+  rezoning's negotiated contribution, and waivers. The rates come from secondary summaries of the City's bulletin and
+  council reports (`VERIFIED = False`): confirm them before quoting a figure. The module is outside the rule stack, so
+  no fingerprint moved.
+- **A whole block or a corridor** (`chooseArea`, `startDraw`, `areaShape`). "Draw round a block" or "Draw along a
+  street" (with a width either side, 40 m by default): the planner presses points on the map and then Finish. The
+  City's records are read in 200 m circles that cover the area, up to about a kilometre across. Every parcel whose
+  middle falls inside is chosen, up to 300, and read lot by lot (`assemble: false`), never merged into one site. The
+  area travels with a kept scenario and a link (`area=block~lat,lon~…`), and its lots are gathered again on opening.
+  Checked: a block of 15 lots by Heatley Ave and Keefer St, and a corridor of 46 lots along E Pender St.
+
+Still open: uses, frontage and fire in the scheme panel's limits; the corner lot's street-side yard; a reply to the
+architect; policy overlays; shadows on parks. The sent scheme's framing was not checked in the browser.
+`tests/test_planner_second_pass.py` covers the levies, the totals and the page's pieces.
+
 ## Features the planner hopes to see
 
 - **Policy overlays.** The Heritage Register and heritage areas (609 Heatley Ave is in Strathcona), the Rental Housing

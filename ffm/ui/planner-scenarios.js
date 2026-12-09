@@ -7,6 +7,7 @@
    this browser (localStorage), like the name and the map's view: no account, and nothing leaves the machine. */
 
 import { blobUrl, fmtNum, h } from "./core/util.js";
+import { downloadWorkbook } from "./xlsx.js";
 
 const KEY = "ffm.planner.scenarios";
 export const KEPT_MAX = 12;
@@ -66,28 +67,42 @@ export function ownWords(o) {
 }
 
 /* The name a scenario is offered: what is tested and where. */
-export function defaultName({ tested, own, lots, limits }) {
+export function defaultName({ tested, own, lots, limits, area = null }) {
   const first = String((lots[0] || {}).address || "a lot").split(",")[0];
-  const where = lots.length > 1 ? `${first} and ${lots.length - 1} more` : first;
+  const where = area ? `${area.kind === "corridor" ? "a corridor" : "a block"} of ${lots.length} lots by ${first}`
+    : lots.length > 1 ? `${first} and ${lots.length - 1} more` : first;
   return `${own ? "Own envelope" : `${tested}${limits === "most" ? " at most" : ""}`} on ${where}`;
 }
 
 /* The record kept: the planner's choices and the engine's reading `R` of them, as printed. `limits` is how the district
    tested was read: "outright", or "most", the most its clauses allow (area._most_yield). */
-export function snapshot({ name, chosen, tested, tenure, tenureWords, own, r11, limits, R, today }) {
+export function snapshot({ name, chosen, tested, tenure, tenureWords, own, r11, limits, R, today, area = null, lotByLot = false }) {
   const t = R.totals;
   const over = (R.lots || []).filter(l => l.own && l.own.over && (l.own.over.height_m || l.own.over.fsr));
+  const Lv = R.levies;
   return {
     id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen, limits }),
+    name: String(name || "").trim().slice(0, 80) || defaultName({ tested, own, lots: chosen, limits, area }),
     kept_on: today, as_of: R.as_of, tested: tested || "", tenure, tenure_words: tenureWords, own: own || null,
     r11: tested === "R1-1" && !own ? r11Clean(r11) : null,
     limits: tested && !own && limits === "most" ? "most" : "outright",
-    lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, parcel: c.parcel })),
+    // a block or a corridor is kept as the area drawn, its lots gathered again on opening; the lots are listed without
+    // their parcel records (a corridor's hundreds would fill this browser's store)
+    area: area || null, lot_by_lot: !!area || (chosen.length > 1 && !!lotByLot),
+    lots: chosen.map(c => ({ id: c.id, address: c.address, district: c.district, area_m2: c.area_m2, centre: c.centre, ...(area ? {} : { parcel: c.parcel }) })),
     totals: { lots: t.lots, lot_area_m2: t.lot_area_m2, as_zoned: t.as_zoned, scenario: t.scenario, change: t.change, existing: t.existing, toa: t.toa || null },
+    levies: Lv ? { total_cad: Lv.total_cad, dcl_cad: Lv.dcl_cad, acc_cad: Lv.acc_cad, base_m2: Lv.base_m2, added_m2: Lv.added_m2, exempt: Lv.exempt, would_be_cad: Lv.would_be_cad, rates_from: Lv.rates_from } : null,
     over: { height: over.filter(l => l.own.over.height_m).length, fsr: over.filter(l => l.own.over.fsr).length },
     assumptions: R.assumptions || [],
   };
+}
+
+/* Whether two kept records are the same lots under the same test: the lots (or the area drawn), the district or the
+   planner's own envelope, R1-1's form, how the district is read, and the tenure. */
+export function sameScenario(a, b) {
+  const lots = s => (s.area ? `area:${JSON.stringify(s.area)}` : (s.lots || []).map(l => l.id).sort().join("~"));
+  const test = s => JSON.stringify([s.tested || "", s.tenure || "other", s.own || null, s.r11 || null, s.limits || "outright"]);
+  return lots(a) === lots(b) && test(a) === test(b);
 }
 
 /* Keeps one more; the oldest goes once there are KEPT_MAX. Returns {ok, list, dropped}. */
@@ -103,11 +118,34 @@ export function keep(s) {
    height and footprint, the tenure and the name. No figure travels: whoever opens it has the lots read again under the
    rules of their day, as a kept scenario put back on the drawing is. */
 export const LINK_LOTS_MAX = 60;
-export function scenarioLink({ lots, tested, tenure, own, r11, limits, name }, base = location.origin + location.pathname) {
-  const cs = (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
+/* A block or a corridor in a link: area=block~lat,lon~lat,lon… or area=corridor40~lat,lon~… (the width either side in
+   metres after the word). The lots are gathered again from the area, so none is named. */
+export const LINK_AREA_PTS_MAX = 40;
+export function areaParam(a) {
+  if (!a || !(a.pts || []).length) return "";
+  const head = a.kind === "corridor" ? `corridor${Math.round(Number(a.width_m) || 40)}` : "block";
+  return [head, ...a.pts.slice(0, LINK_AREA_PTS_MAX).map(p => `${Number(p[0]).toFixed(6)},${Number(p[1]).toFixed(6)}`)].join("~");
+}
+export function areaOfParam(v) {
+  const [head, ...rest] = String(v || "").split("~");
+  const m = /^(block|corridor)(\d{1,3})?$/.exec(head || "");
+  if (!m) return null;
+  const pts = rest.slice(0, LINK_AREA_PTS_MAX).map(s => s.split(",").map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
+  if (m[1] === "block") return pts.length >= 3 ? { kind: "area", pts } : null;
+  const w = Number(m[2]);
+  return pts.length >= 2 ? { kind: "corridor", pts, width_m: w >= 5 && w <= 150 ? w : 40 } : null;
+}
+
+export function scenarioLink({ lots, tested, tenure, own, r11, limits, name, area = null, lot_by_lot = false }, base = location.origin + location.pathname) {
+  const cs = area ? area.pts.map(p => [p[1], p[0]]) : (lots || []).map(l => l.centre).filter(c => Array.isArray(c) && c.length === 2);
   if (!cs.length) return "";
   const lon = cs.reduce((s, c) => s + c[0], 0) / cs.length, lat = cs.reduce((s, c) => s + c[1], 0) / cs.length;
-  const q = new URLSearchParams({ role: "planner", at: `${lat.toFixed(6)},${lon.toFixed(6)}`, lots: lots.slice(0, LINK_LOTS_MAX).map(l => l.id).join("~") });
+  const q = new URLSearchParams({ role: "planner", at: `${lat.toFixed(6)},${lon.toFixed(6)}` });
+  if (area) q.set("area", areaParam(area));
+  else {
+    q.set("lots", lots.slice(0, LINK_LOTS_MAX).map(l => l.id).join("~"));
+    if (lot_by_lot && lots.length > 1) q.set("each", "1");               // read one by one, never merged
+  }
   if (tested) q.set("test", tested);
   if (tested && !own && limits === "most") q.set("limits", "most");      // the district at the most its clauses allow
   if (tenure && tenure !== "other") q.set("for", tenure);
@@ -142,7 +180,8 @@ function ownFromLink(v) {
 export function readLink(q) {
   const ids = String(q.get("lots") || "").split("~").map(s => s.trim()).filter(Boolean).slice(0, LINK_LOTS_MAX);
   const at = String(q.get("at") || "").split(",").map(Number);
-  if (!ids.length || at.length !== 2 || !at.every(Number.isFinite) || Math.abs(at[0]) > 90 || Math.abs(at[1]) > 180) return null;
+  const area = areaOfParam(q.get("area"));
+  if ((!ids.length && !area) || at.length !== 2 || !at.every(Number.isFinite) || Math.abs(at[0]) > 90 || Math.abs(at[1]) > 180) return null;
   const tenure = ["other", "secured_market_rental", "social_housing"].includes(q.get("for")) ? q.get("for") : "other";
   const own = ownFromLink(q.get("own"));
   // the R1-1 form, each key the engine reads with a short word or a number (the engine checks them again)
@@ -153,7 +192,8 @@ export function readLink(q) {
     r11[k] = /^\d/.test(v) ? Number(v) : v;
   }
   return { ids, lat: at[0], lon: at[1], tested: String(q.get("test") || "").trim().slice(0, 24), tenure, own, r11: r11Clean(r11),
-    limits: q.get("limits") === "most" ? "most" : "outright", name: String(q.get("name") || "").trim().slice(0, 80) };
+    limits: q.get("limits") === "most" ? "most" : "outright", name: String(q.get("name") || "").trim().slice(0, 80),
+    area, lotByLot: !!area || q.get("each") === "1" };
 }
 
 export function drop(id) {
@@ -161,6 +201,11 @@ export function drop(id) {
   save(list);
   return list;
 }
+
+/* The tallest building and the most storeys, with the lowest where the lots differ (area._totals). */
+const span = (hi, lo, f) => (hi == null ? "" : lo != null && lo < hi - 0.05 ? `${f(lo)}–${f(hi)}` : f(hi));
+export const heightSpan = T => span(T.height_m, T.height_low_m, fmtNum);
+export const storeySpan = T => span(T.storeys, T.storeys_low, fmtNum);
 
 /* The kept scenarios side by side: a row each, the tested figure with its change from the zoning in force under it. */
 export function keptHtml(list, openId) {
@@ -174,6 +219,7 @@ export function keptHtml(list, openId) {
         ${cell(h(fmtNum(sc.homes)), h(signed(ch.homes)))}
         ${cell(h(fmtNum(sc.people)), h(signed(ch.people)))}
         ${cell(h(fsr(sc.fsr)), h(signed(ch.fsr, 2)))}
+        ${cell(sc.height_m == null ? "–" : `${h(heightSpan(sc))} m`, sc.storeys ? `${h(storeySpan(sc))} st.${ch.height_m ? ` · ${h(signed(ch.height_m, 1))} m` : ""}` : "")}
         <td class="pl-kept-acts"><button type="button" class="pl-drop pl-kept-link" data-link="${h(s.id)}" aria-label="Copy a link that opens ${h(s.name)} in another browser">Link</button><button type="button" class="pl-drop pl-kept-drop" data-unkeep="${h(s.id)}" aria-label="Remove the kept scenario ${h(s.name)}">Remove</button></td>
       </tr>`;
   }).join("");
@@ -181,10 +227,10 @@ export function keptHtml(list, openId) {
       <h3 class="pl-sub" id="pl-kept-h">Kept scenarios</h3>
       <div class="table-scroll"><table class="pl-results pl-kept-table">
         <caption>Each as the engine read it on the day it was kept, with its change from the zoning in force beneath. They are not on the same lots unless you chose the same lots.</caption>
-        <thead><tr><th scope="col">Scenario</th><th scope="col" class="num">Homes</th><th scope="col" class="num">People</th><th scope="col" class="num">FSR</th><td></td></tr></thead>
+        <thead><tr><th scope="col">Scenario</th><th scope="col" class="num">Homes</th><th scope="col" class="num">People</th><th scope="col" class="num">FSR</th><th scope="col" class="num">Height</th><td></td></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <p class="pl-keep-row"><button type="button" class="btn btn-small" id="pl-report">Download the comparison</button></p>
+      <p class="pl-keep-row"><button type="button" class="btn btn-small" id="pl-report">Download the comparison, a spreadsheet</button><button type="button" class="btn btn-small btn-quiet" id="pl-report-md">As text</button></p>
       <p class="pl-fine">Kept in this browser. Press a name to put its lots and its test back on the drawing and read it again under today's rules; Link copies an address that does the same in another browser.</p>
     </section>`;
 }
@@ -196,10 +242,10 @@ export function reportMarkdown(list, today) {
   L.push("# Rezoning scenarios compared", "");
   L.push(`First Read, for a city planner. Written ${today}.`, "");
   L.push("Capacity under the written rules, not a forecast. A district tested here is not in force: these figures apply only if Council rezones the lots. A planner's own envelope is their own height and footprint, not anything a schedule allows.", "");
-  L.push("| Scenario | Lots | Lot area, m² | Homes as zoned | Homes tested | Change | People, change | FSR as zoned | FSR tested |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+  L.push("| Scenario | Lots | Lot area, m² | Homes as zoned | Homes tested | Change | People, change | FSR as zoned | FSR tested | Height tested, m | Storeys tested | Levies, a first figure |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
   for (const s of list) {
     const t = s.totals, z = t.as_zoned, sc = t.scenario, ch = t.change || {};
-    L.push(`| ${s.name.replace(/\|/g, "/")} | ${t.lots} | ${n0(Math.round(t.lot_area_m2))} | ${n0(z.homes)} | ${n0(sc.homes)} | ${signed(ch.homes)} | ${signed(ch.people)} | ${fsr(z.fsr)} | ${fsr(sc.fsr)} |`);
+    L.push(`| ${s.name.replace(/\|/g, "/")} | ${t.lots} | ${n0(Math.round(t.lot_area_m2))} | ${n0(z.homes)} | ${n0(sc.homes)} | ${signed(ch.homes)} | ${signed(ch.people)} | ${fsr(z.fsr)} | ${fsr(sc.fsr)} | ${heightSpan(sc)} | ${storeySpan(sc)} | ${levyWords(s.levies)} |`);
   }
   L.push("");
   list.forEach((s, i) => {
@@ -215,7 +261,10 @@ export function reportMarkdown(list, today) {
     L.push(`| People | ${n0(z.people)} | ${n0(sc.people)} | ${signed(ch.people)} |`);
     L.push(`| Floor area, m² | ${n0(z.floor_m2)} | ${n0(sc.floor_m2)} | ${signed(ch.floor_m2)} |`);
     L.push(`| Floor space ratio | ${fsr(z.fsr)} | ${fsr(sc.fsr)} | ${signed(ch.fsr, 2)} |`);
-    L.push(`| Homes a hectare | ${z.homes_per_ha ?? ""} | ${sc.homes_per_ha ?? ""} | ${signed(ch.homes_per_ha, 1)} |`, "");
+    L.push(`| Homes a hectare | ${z.homes_per_ha ?? ""} | ${sc.homes_per_ha ?? ""} | ${signed(ch.homes_per_ha, 1)} |`);
+    L.push(`| Height, m | ${heightSpan(z)} | ${heightSpan(sc)} | ${ch.height_m == null ? "" : signed(ch.height_m, 1)} |`);
+    L.push(`| Storeys | ${storeySpan(z)} | ${storeySpan(sc)} | ${ch.storeys == null ? "" : signed(ch.storeys)} |`, "");
+    if (s.levies) L.push(`Development cost levies and the amenity cost charge, a first figure at the rates of ${s.levies.rates_from} (to confirm with the City): ${levyWords(s.levies)}, on ${n0(s.levies.base_m2)} m² of floor area.`, "");
     if (t.toa) L.push(`At the Province's transit-oriented minimum, for the lots in a tier and the others as zoned: ${n0(t.toa.homes)} homes, ${n0(t.toa.people)} people, a floor space ratio of ${fsr(t.toa.fsr)}. A floor the City may not refuse, not a rezoning; the tier is read from the distance to the nearest SkyTrain station, to confirm on the City's map.`, "");
     const link = scenarioLink(s);
     if (link) L.push(`To open it again: ${link}`, "");
@@ -230,6 +279,92 @@ export function reportMarkdown(list, today) {
   const notes = [...new Set(list.flatMap(s => s.assumptions || []))];
   if (notes.length) { L.push("## What these figures are, and are not", ""); for (const a of notes) L.push(`- ${a}`); L.push(""); }
   return L.join("\n");
+}
+
+const levyWords = Lv => (!Lv ? "" : Lv.exempt ? `exempt (would be $${fmtNum(Math.round(Lv.would_be_cad || 0))})` : `$${fmtNum(Math.round(Lv.total_cad || 0))}`);
+const num = v => (v == null || v === "" || !Number.isFinite(Number(v)) ? "" : Number(v));
+
+/* The comparison as a workbook (the planner's walk: "planners work in Word and Excel"): a sheet of the scenarios, a
+   figure a column, each as kept; a sheet of every lot in them; a sheet of what the figures are. */
+export function comparisonSheets(list, today) {
+  const head = ["Scenario", "Tested", "For", "Kept", "Rules as of", "Lots", "Lot area, m²",
+    "Homes as zoned", "Homes tested", "Homes, change", "People as zoned", "People tested", "People, change",
+    "Floor area as zoned, m²", "Floor area tested, m²", "Floor area, change", "FSR as zoned", "FSR tested", "FSR, change",
+    "Homes a hectare, tested", "Height as zoned, m", "Height tested, m", "Lowest height tested, m", "Storeys tested", "Fewest storeys tested",
+    "Levies and charges, $", "Levies, exempt", "Levy rates from", "Area drawn"];
+  const rows = list.map(s => {
+    const t = s.totals, z = t.as_zoned, sc = t.scenario, ch = t.change || {}, Lv = s.levies;
+    return [s.name, testWords(s), s.tenure_words || s.tenure, s.kept_on, s.as_of, num(t.lots), num(Math.round(t.lot_area_m2)),
+      num(z.homes), num(sc.homes), num(ch.homes), num(z.people), num(sc.people), num(ch.people),
+      num(z.floor_m2), num(sc.floor_m2), num(ch.floor_m2), num(z.fsr), num(sc.fsr), num(ch.fsr),
+      num(sc.homes_per_ha), num(z.height_m), num(sc.height_m), num(sc.height_low_m), num(sc.storeys), num(sc.storeys_low),
+      Lv ? num(Math.round(Lv.exempt ? 0 : Lv.total_cad)) : "", Lv ? (Lv.exempt ? `yes, would be ${Math.round(Lv.would_be_cad || 0)}` : "no") : "", Lv ? Lv.rates_from : "",
+      s.area ? (s.area.kind === "corridor" ? `a corridor ${s.area.width_m || 40} m either side` : "a block") : ""];
+  });
+  const lots = [["Scenario", "Address", "District in force", "Lot area, m²", "Parcel id"]];
+  for (const s of list) for (const l of s.lots || []) lots.push([s.name, l.address || "", l.district || "", num(l.area_m2), l.id]);
+  const notes = [{ head: true, cells: ["What these figures are"] }, [`First Read, for a city planner. Written ${today}.`],
+    ["Capacity under the written rules, not a forecast. A district tested is not in force: these figures apply only if Council rezones the lots."],
+    ["Levies and charges are a first figure at rates read from secondary summaries of the City's bulletins, to confirm with the City."],
+    ...[...new Set(list.flatMap(s => s.assumptions || []))].map(a => [a])];
+  return [
+    { name: "Scenarios", rows: [{ head: true, cells: head }, ...rows], widths: [34, 22, 18, 11, 11, 6, 12, ...Array(head.length - 7).fill(13)] },
+    { name: "Lots", rows: [{ head: true, cells: lots[0] }, ...lots.slice(1)], widths: [34, 34, 14, 12, 16] },
+    { name: "Notes", rows: notes, widths: [120] },
+  ];
+}
+export function downloadComparison(list, today) {
+  downloadWorkbook(comparisonSheets(list, today), `first-read-scenarios-${today}.xlsx`);
+}
+
+/* The view on the screen as a workbook: the figures as zoned, tested and the change; each lot as the engine read it; the
+   levies by band; what the figures are. `R` is the engine's reading, `meta` names the test. */
+export function viewSheets(R, meta) {
+  const T = R.totals, z = T.as_zoned, sc = T.scenario, ch = T.change || {};
+  const tested = !!sc && (meta.tested || meta.own);
+  const fig = [["Homes", "homes"], ["People", "people"], ["Floor area, m²", "floor_m2"], ["Floor space ratio", "fsr"], ["Homes a hectare", "homes_per_ha"], ["Height, m", "height_m"], ["Lowest height, m", "height_low_m"], ["Storeys", "storeys"], ["Fewest storeys", "storeys_low"]];
+  const sum = [
+    { head: true, cells: ["First Read, for a city planner"] },
+    ["Test", meta.testWords || "the zoning in force"], ["Read for", meta.tenureWords || ""], ["Rules as of", R.as_of || ""], ["Written", meta.today],
+    ["Lots", num(T.lots)], ["Lot area, m²", num(Math.round(T.lot_area_m2))], ...(meta.areaWords ? [["Chosen by", meta.areaWords]] : []),
+    [],
+    { head: true, cells: ["", "As zoned", ...(tested ? [meta.tested || "Own envelope", "Change"] : [])] },
+    ...fig.map(([w, k]) => [w, num(z[k]), ...(tested ? [num(sc[k]), num(ch[k])] : [])]),
+  ];
+  if (T.existing) sum.push([], ["Standing today, m² of floor (rough, 2009 footprints)", num(T.existing.floor_m2_rough)], ["Buildings standing today", num(T.existing.buildings)]);
+  const Lv = R.levies;
+  if (Lv) {
+    sum.push([], { head: true, cells: ["Levies and charges, a first figure", "", "Rates of", Lv.rates_from] },
+      ["Floor area charged, m²", num(Lv.base_m2)], ["Past what the zoning in force allows, m²", num(Lv.added_m2)],
+      ["Development cost levies, $", Lv.exempt ? "exempt" : num(Math.round(Lv.dcl_cad))],
+      ["Amenity cost charge, $", Lv.acc_cad == null ? "not yet in force" : Lv.exempt ? "exempt" : num(Math.round(Lv.acc_cad))],
+      [Lv.exempt ? "Would be, without the exemption, $" : "Together, $", num(Math.round(Lv.exempt ? Lv.would_be_cad : Lv.total_cad))],
+      ...(Lv.notes || []).map(n => ["", n]), ...(Lv.sources || []).map(s => ["Source", s.title, s.url]));
+  }
+  const lotHead = ["Address", "District in force", "Lot area, m²", "Frontage, m", "Homes as zoned", "FSR as zoned", "Height as zoned, m",
+    ...(tested ? ["Homes tested", "Floor area tested, m²", "FSR tested", "Height tested, m", "Storeys tested"] : []), "Read as", "Parcel id"];
+  const ok = y => (y && y.assessed ? y : {});
+  const lotRows = (R.lots || []).filter(l => meta.chosen.has(l.id)).map(l => {
+    const a = ok(l.as_zoned), s = l.assembly ? {} : ok(l.scenario);
+    return [l.address || "", l.district || "", num(l.area_m2), num(l.frontage_m), num(a.homes), num(a.fsr), num(a.height_m),
+      ...(tested ? [num(s.homes), num(s.gfa_m2), num(s.fsr), num(s.height_m), num(s.storeys)] : []),
+      l.assembly ? `part of ${l.assembly}, read as one site (below)` : "on its own", l.id];
+  });
+  // the lots merged into one site for the new development, a row each, under their own id
+  for (const g of (tested ? R.assemblies || [] : [])) {
+    const s = ok(g.scenario);
+    lotRows.push([`${g.id}: ${(g.addresses || []).filter(Boolean).join("; ")}`, (g.districts || []).join(", "), num(g.area_m2), num(g.frontage_m), "", "", "",
+      num(s.homes), num(s.gfa_m2), num(s.fsr), num(s.height_m), num(s.storeys), `one site of ${(g.lots || []).length} lots`, (g.lots || []).join(" ")]);
+  }
+  const notes = [{ head: true, cells: ["What these figures are"] }, ...((R.assumptions || []).map(a => [a]))];
+  return [
+    { name: "Summary", rows: sum, widths: [44, 16, 16, 16] },
+    { name: "Lots", rows: [{ head: true, cells: lotHead }, ...lotRows], widths: [32, 14, ...Array(lotHead.length - 2).fill(12)] },
+    { name: "Notes", rows: notes, widths: [120] },
+  ];
+}
+export function downloadView(R, meta) {
+  downloadWorkbook(viewSheets(R, meta), `first-read-${String(meta.tested || "view").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${meta.today}.xlsx`);
 }
 
 export function downloadReport(list, today) {

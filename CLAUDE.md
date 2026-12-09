@@ -3318,6 +3318,43 @@ the local server).
   own checks); a corner lot's exterior side yard is read as a side yard; nothing goes back from the planner to the
   architect yet.
 
+## The planner's walk and its fixes (8 Dec 2026)
+
+`docs/user-tests-2026-12-08/planner.md` is an AI role-play: never quote or credit it. Its two "Fixed" sections list
+what changed.
+- **The top four** (evening). Placeholder yards make no fail; only a schedule's own yard does. A district chosen that is
+  the zoning in force on every lot reads as what the lots allow today (`inForceTest`, `todaySay`, `testTail` in
+  planner.js). What stands today counts a storey for each whole 3 m of wall height (`area._storeys_in`, the average
+  height under a pitched roof; `totals.existing.how` says so). The planner's page has its own walkthrough
+  (`PLANNER_TOUR`).
+- **The rest, and three wishes** (later; Kai: "fix the remaining issues and add" PDF/spreadsheet, levies, block or corridor):
+  - **Zoning on the map.** `DISTRICT_FAMILIES`, `familyOf`, `districtWords`, `zoneLabel` and `zonesInView` label the
+    districts and key them in the caption (`.pl-zkeys`). The district select is grouped by family. The home page's
+    address chooses its lot (`goTo` sets `V.pending`).
+  - **Setbacks.** `yardsHtml` gives a line per district, marked tested or in force. A narrow side yard gives its clause
+    from `side_yard_narrow`. A supplied yard quotes the schedule's `*_yard_note`. `siteSizeHtml` says whether the
+    tested district sets its density by site size (`fsr_table`, `narrow_site`).
+  - **Height and storeys.** `area._totals` returns `height_m`, `height_low_m`, `storeys` and `storeys_low`, and
+    `change` carries `height_m` and `storeys`. `FIG_ROWS` rows take `(v, T)` and print a range (`spanOf`).
+  - **Levies.** `ffm/levies.py` (standard library, outside the rule stack, so no fingerprint moved) gives
+    `estimate(props, tenure, on)` → `R.levies`, drawn by `levyHtml`. It covers the DCL and, from 30 Sep 2026, the ACC,
+    by FSR band. The rates are from secondary summaries (`VERIFIED = False`). `pages.py` ships the module.
+  - **Block or corridor.** `V.draw`, `V.area` and `V.lotByLot` hold the state. The functions are `startDraw`,
+    `finishDraw`, `chooseArea` and `areaShape`. The area is read in 200 m circles on a 260 m grid (at most 16), and the
+    lots are capped at 300. `readSelection` sends `assemble: !V.lotByLot`. Lots outside `V.read` are drawn from
+    `V.result.lots`. Past `LABELS_EACH_MAX` (6) lots, the axonometric labels each kind of envelope once and drops the
+    yard figures.
+  - **Kept scenarios and links.** A kept scenario stores `area` and `lot_by_lot`. A link carries
+    `area=block~lat,lon~…` or `corridor40~…` (`areaParam`, `areaOfParam`) or `each=1`. main.js opens a planner link
+    on `lots` or `area`. `sameScenario` stops a second keep of the same scenario.
+  - **Exports.** `xlsx.js` (`workbookBytes`, `downloadWorkbook`) is a stored-zip OOXML writer. `comparisonSheets` and
+    `viewSheets` are in planner-scenarios.js. The kept comparison downloads as .xlsx (Markdown is under `#pl-report-md`).
+    `pdfView` posts `pdfDocument()` (the page's own CSS inlined, letter landscape) to `/api/pdf`, else it prints. The
+    PDF was checked at one page for 15 lots, using a server started from a shell. `frameOn` frames height at 1.6×.
+  - `tests/test_planner_second_pass.py`.
+  - **Not done.** Uses, frontage and fire in the scheme panel. The corner street-side yard. A reply to the architect.
+    The sent scheme's framing was not checked in the browser.
+
 ## One floor area on every screen and in the package (8 Dec 2026; fix 1 of the four architects' panel)
 
 `docs/user-tests-2026-12-08/architects.md` (four AI role-plays: a midrise rezoning, a high-rise rezoning, an R1-1
@@ -3430,8 +3467,3 @@ Kai: "Yes, fix 1". What a later session must know:
   `f.rgi_rents` from 1 Dec 2025); the hard-cost base
   is a 2- to 4-unit catalogue figure; bachelor, one-bedroom and three-bedroom rents are null until typed from
   the CMHC data tables.
-- **A planner's walk, and its top four fixed** (same evening; `docs/user-tests-2026-12-08/planner.md`, an AI role-play,
-  never quoted or credited): placeholder yards make no fail (only a schedule's own yard does); a district chosen that is
-  the zoning in force on every lot reads as what the lots allow today (`inForceTest`, `todaySay`, `testTail` in
-  planner.js); what stands today counts a storey a whole 3 m of wall height (`area._storeys_in`, the average height
-  under a pitched roof; `totals.existing.how` says so); the planner's page has its own walkthrough (`PLANNER_TOUR`).

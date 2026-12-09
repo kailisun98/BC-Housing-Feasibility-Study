@@ -827,9 +827,15 @@ def _totals(lots: list[dict], key: str) -> dict[str, Any]:
     area = sum(x["area_m2"] for x in read)
     homes = sum(x[key]["homes"] for x in read)
     gfa = sum(x[key]["gfa_m2"] or 0 for x in read)
+    # the tallest building and the most storeys the reading gives any property (8 Dec 2026, the planner's walk: "the
+    # first figures a planner reports"), with the lowest beside them where the lots differ
+    tall = [float(x[key]["height_m"]) for x in read if isinstance(x[key].get("height_m"), (int, float))]
+    floors = [int(x[key]["storeys"]) for x in read if isinstance(x[key].get("storeys"), (int, float))]
     return {"lots_assessed": len(read), "lots_not_assessed": len(lots) - len(read), "lot_area_m2": round(area, 1), "homes": homes,
             "floor_m2": round(gfa), "people": round(homes * PERSONS_PER_HOME), "fsr": round(gfa / area, 2) if area else None,
-            "homes_per_ha": round(homes / area * 10000, 1) if area else None}
+            "homes_per_ha": round(homes / area * 10000, 1) if area else None,
+            "height_m": round(max(tall), 1) if tall else None, "height_low_m": round(min(tall), 1) if tall else None,
+            "storeys": max(floors) if floors else None, "storeys_low": min(floors) if floors else None}
 
 
 def _adjoining_groups(lots: list[dict]) -> list[list[int]]:
@@ -1151,22 +1157,38 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
     toa_totals = _totals(lots, "toa_min") if in_toa else None
     if toa_totals:
         # what the tier minimums add to the zoning in force, as the tested column's change is said
-        toa_totals["change"] = {k: (round(toa_totals[k] - as_zoned[k], 2 if k == "fsr" else 1 if k == "homes_per_ha" else 0)
+        toa_totals["change"] = {k: (round(toa_totals[k] - as_zoned[k], 2 if k == "fsr" else 1 if k in ("homes_per_ha", "height_m") else 0)
                                     if isinstance(toa_totals.get(k), (int, float)) and isinstance(as_zoned.get(k), (int, float)) else None)
-                                for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha")}
+                                for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha", "height_m", "storeys")}
     change = None
     if scenario_on:
         change = {k: (scenario[k] - as_zoned[k]) if isinstance(scenario.get(k), (int, float)) and isinstance(as_zoned.get(k), (int, float)) else None
-                  for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha")}
-        for k in ("fsr", "homes_per_ha"):
+                  for k in ("homes", "floor_m2", "people", "fsr", "homes_per_ha", "height_m", "storeys")}
+        for k in ("fsr", "homes_per_ha", "height_m"):
             if change[k] is not None:
                 change[k] = round(change[k], 2 if k == "fsr" else 1)
+    # the City's charges on the buildings the test gives, a first figure (levies.estimate): each property once, an
+    # assembly as one, with what the zoning in force allows there today beside it
+    levy = None
+    if scenario_on:
+        from . import levies
+        by_id = {x["id"]: x for x in lots}
+        props = []
+        for x in [x for x in lots if x["selected"] and not x.get("assembly")] + groups:
+            s = x.get("scenario") or {}
+            if not s.get("assessed"):
+                continue
+            members = [by_id[i] for i in x["lots"]] if x.get("lots") else [x]
+            zoned_ok = all((m.get("as_zoned") or {}).get("assessed") for m in members)
+            props.append({"id": x["id"], "fsr": s.get("fsr"), "gfa_m2": s.get("gfa_m2"),
+                          "zoned_gfa_m2": sum(m["as_zoned"]["gfa_m2"] or 0 for m in members) if zoned_ok else None})
+        levy = levies.estimate(props, tenure, on)
     from .rules_loader import stamp
     return {
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"], "persons_per_home": PERSONS_PER_HOME,
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({k: own.get(k) for k in ("height_m", "storeys", "floor_to_floor_m", "coverage") if own.get(k)} if own else None), "tenure": tenure, "lots": lots,
-        "assemblies": groups, "r11": r11_read, "limits": limits_read, "scheme": scheme_read,
+        "assemblies": groups, "r11": r11_read, "limits": limits_read, "scheme": scheme_read, "levies": levy,
         "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "toa": toa_totals,

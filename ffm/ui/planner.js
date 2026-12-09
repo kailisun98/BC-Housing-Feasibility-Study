@@ -15,7 +15,7 @@ import { state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { tok } from "./figures/common.js";
-import { KEPT_MAX, defaultName, downloadReport, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
+import { KEPT_MAX, defaultName, downloadComparison, downloadReport, downloadView, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, sameScenario, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
 const HOME = { lat: 49.2536, lon: -123.0837, zoom: 18 };     // the demo case's block, 998 E 19th Ave
@@ -23,6 +23,29 @@ const LOTS_ZOOM = 17, DISTRICTS_ZOOM = 14;
 const TENURES = [["other", "homes to own or sell"], ["secured_market_rental", "secured market rental"], ["social_housing", "social housing by a non-profit"]];
 /* The district washes are the stylesheet's (--c-district-1 to 7 on .planner): the drawing's colours are never written here. */
 const districtTone = i => { const el = document.getElementById("planner"); return (el && getComputedStyle(el).getPropertyValue(`--c-district-${(i % 7) + 1}`).trim()) || tok("--c-half-building", "#e2e2df"); };
+
+/* The district families, in the words of their schedules (8 Dec 2026, the planner's walk: "the district list is a flat
+   list of 52 codes with no names or grouping"; "the map has no zoning on it"). A family names what its schedules are
+   for, read from the schedules the rules hold (R3 to R5's tables say low-, mid- and high-rise apartment); a code no
+   family knows stands as itself. */
+const DISTRICT_FAMILIES = [
+  [/^R1-/, "R1", "Residential Inclusive"],
+  [/^R3-/, "R3", "low-rise apartment"],
+  [/^R4-/, "R4", "mid-rise apartment"],
+  [/^R5-/, "R5", "high-rise apartment"],
+  [/^RR-/, "RR", "Rental Residential"],
+  [/^RS-/, "RS", "One-Family Dwelling"],
+  [/^RT-/, "RT", "Two-Family Dwelling"],
+  [/^RM-/, "RM", "Multiple Dwelling"],
+  [/^FM-/, "FM", "Multiple Dwelling"],
+  [/^C-/, "C", "Commercial"],
+  [/^(M|I|IC|MC)-/, "M", "Industrial"],
+  [/^HA-/, "HA", "Historic Area"],
+  [/^CD-1/, "CD-1", "Comprehensive Development"],
+  [/^DEOD/, "DEOD", "Downtown-Eastside/Oppenheimer"],
+];
+const familyOf = d => { const f = DISTRICT_FAMILIES.find(([re]) => re.test(String(d || ""))); return f ? { key: f[1], words: f[2] } : { key: String(d || "not found"), words: "" }; };
+const districtWords = d => { const f = familyOf(d); return f.words ? `${d} · ${f.words}` : String(d || "district not found"); };
 
 /* What is on screen: the map, the records fetched for the view, the engine's reading of them, and what is chosen. */
 const V = {
@@ -39,6 +62,9 @@ const V = {
   link: null, linkShown: "",    // a scenario a link brought, waiting for its lots to be read (plannerOpenLink); the last link copied
   stations: null, stationRecords: null,       // the City's SkyTrain stations: rings on the map, and the records the engine reads tiers from
   scheme: null, schemeWant: false,            // an architect's scheme stood on the map (schemeOf), and whether its lots wait to be chosen
+  draw: null,                   // a block or a corridor being drawn on the map: {kind: "area" | "corridor", pts: [[lat, lon]], width_m}
+  area: null,                   // the block or corridor the lots were chosen by (chooseArea), until a lot is added or taken off
+  lotByLot: false,              // lots chosen by an area are read one by one, never merged into one site
 };
 
 /* ---- an architect's scheme on the map (8 Dec 2026, Kai: "allow architects to send files for testing to the city
@@ -146,7 +172,9 @@ async function readSelection() {
   const center = (V.data && V.data.center) || { lat: first.centre[1], lon: first.centre[0] };
   V.result = await postJSON("/api/area/read", { data: { center, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()], stations: V.stationRecords },
     as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven(), limits: V.limits,
-    assemble: true,       // chosen lots that adjoin are one property for the new development (area._assemblies)
+    // chosen lots that adjoin are one property for the new development (area._assemblies); a block or a corridor is
+    // read lot by lot, the capacity of each parcel as it stands, never one site the size of the block
+    assemble: !V.lotByLot,
     r11: r11Asked(),       // R1-1 tested: the form the architect's tool would draw, as chosen in the sheet
     scheme: schemeAsked() });     // an architect's scheme stood on these lots, read against the zoning
 }
@@ -209,7 +237,12 @@ async function loadView() {
       }
       // a scenario a link brought: the lots it names are chosen from those just read, and its test read on them
       let linked = "";
-      if (V.link && V.read) {
+      if (V.link && V.read && V.link.area) {
+        // a block or a corridor the link draws: its lots are gathered and read once this read has finished
+        const want = V.link;
+        V.link = null;
+        setTimeout(() => chooseArea(want.area, { said: want.name ? `"${want.name}"` : "The block or corridor the link draws" }), 0);
+      } else if (V.link && V.read) {
         const want = V.link;
         V.link = null;
         const lots = want.ids.map(id => V.read.lots.find(l => l.id === id)).filter(Boolean);
@@ -246,7 +279,15 @@ function keepScenario() {
   const R = V.result;
   if (!R || !R.totals || !R.totals.scenario || V.busy) return;
   const chosen = [...V.chosen.entries()].map(([id, c]) => ({ id, ...c }));
-  const s = snapshot({ name: V.keepName, chosen, tested: V.tested, tenure: V.tenure, tenureWords: (TENURES.find(x => x[0] === V.tenure) || [0, ""])[1], own: ownGiven(), r11: V.r11, limits: V.limits, R, today: todayISO() });
+  const s = snapshot({ name: V.keepName, chosen, tested: V.tested, tenure: V.tenure, tenureWords: (TENURES.find(x => x[0] === V.tenure) || [0, ""])[1], own: ownGiven(), r11: V.r11, limits: V.limits, R, today: todayISO(), area: V.area, lotByLot: V.lotByLot });
+  // the same lots under the same test are kept once (the planner's walk: "the same scenario can be kept twice")
+  const twin = kept().find(x => sameScenario(x, s));
+  if (twin) {
+    V.openId = twin.id;
+    setStatus(`That is already kept, as "${twin.name}": the same lots under the same test. Change the test or the lots to keep another.`, "info");
+    chrome();
+    return;
+  }
   const res = keep(s);
   if (!res.ok) { toast("The scenario was not kept: this browser would not store it.", true); return; }
   V.keepName = ""; V.openId = s.id;
@@ -258,9 +299,16 @@ function keepScenario() {
 function openScenario(id) {
   const s = kept().find(x => x.id === id);
   if (!s || !V.map) return;
-  V.chosen = new Map(s.lots.map(l => [l.id, { parcel: l.parcel, address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre }]));
   V.tested = s.tested || ""; V.tenure = s.tenure || "other"; V.r11 = { ...(s.r11 || {}) }; V.limits = s.limits === "most" ? "most" : "outright";
   V.own = ownOfGiven(s.own); V.ownOpen = !!s.own;
+  if (s.area) {
+    // a block or a corridor: drawn again and its lots gathered again, as they stand in the City's records today
+    V.openId = s.id; V.sheetOpen = true;
+    chooseArea(s.area, { said: `"${s.name}"`, keepId: s.id });
+    return;
+  }
+  V.area = null; V.lotByLot = !!s.lot_by_lot;
+  V.chosen = new Map(s.lots.map(l => [l.id, { parcel: l.parcel, address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre }]));
   V.openId = s.id; V.sheetOpen = true; V.result = null; V.reopen = true; V.busy = true;
   const c = s.lots[0].centre, here = V.map.getCenter();
   const moved = V.map.getZoom() < LOTS_ZOOM || here.distanceTo([c[1], c[0]]) > 5;
@@ -271,7 +319,9 @@ function openScenario(id) {
 }
 
 function toggleLot(lot) {
+  if (V.draw) return;           // a press while drawing a block or a corridor is a point of it (the map's click)
   V.openId = "";
+  if (V.area) V.area = null;    // the lots are no longer exactly the area drawn: they stay chosen, still read one by one
   if (V.chosen.has(lot.id)) V.chosen.delete(lot.id);
   else {
     const parcel = ((V.data && V.data.parcels) || [])[lot.index];
@@ -279,6 +329,7 @@ function toggleLot(lot) {
     V.chosen.set(lot.id, { parcel, address: lot.address, district: lot.district, area_m2: lot.area_m2, centre: lot.centre_lonlat });
     V.sheetOpen = true;
   }
+  if (!V.chosen.size) V.lotByLot = false;
   retest(R => (inForceTest() ? todaySay(R) : V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes of capacity. Tested, not in force.` : `${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"} chosen. Choose a district to test on ${R.totals.lots === 1 ? "it" : "them"}.`));
 }
 
@@ -298,7 +349,8 @@ async function findAddress() {
 }
 
 /* An address a link brought (the home page's field, ?address=; 5 Dec 2026, the planner's walk-through): the map is
-   taken there once it stands, and no lot is chosen, since the planner may mean the block round it. */
+   taken there once it stands, and its lot is chosen once the lots there are drawn (8 Dec 2026, the planner's walk: "the
+   planner must type the address a second time"); a press takes it off again. */
 export function plannerGoTo(addr) {
   V.goto = String(addr || "").trim();
   if (V.map) goTo();
@@ -311,12 +363,120 @@ async function goTo() {
   V.busy = true; chrome();
   try {
     const g = await api(`/api/geocode?q=${encodeURIComponent(q)}`);
-    V.map.setView([g.lat, g.lon], Math.max(18, V.map.getZoom()));
-    setStatus(`The map is on ${String(g.display || q).split(",")[0]}. Press its lot, or lots round it, to choose them; nothing is chosen yet.`, "ok");
+    V.pending = [g.lon, g.lat];          // chosen once the lots there are drawn (paintMap)
+    V.sheetOpen = true;
+    const moved = V.map.getZoom() < LOTS_ZOOM || V.map.getCenter().distanceTo([g.lat, g.lon]) > 5;
+    if (moved) V.map.setView([g.lat, g.lon], Math.max(18, V.map.getZoom())); else loadView();
+    setStatus(`The map is on ${String(g.display || q).split(",")[0]}: its lot is chosen once the lots there are drawn. Press lots round it to add them, or press it to take it off.`, "ok");
   } catch (e) {
     V.find = q;
     V.findError = `Not found: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")}`;
   } finally { V.busy = false; chrome(); }
+}
+
+/* ---- a block or a corridor (8 Dec 2026, the planner's walk: "draw or pick a whole block or corridor and test a
+   district or envelope across it: homes, people and floor area added, net of what stands. Today it is lot by lot within
+   200 m of the centre"). The planner presses the map at a block's corners, or along a street with a width either side;
+   the City's records are read in circles of 200 m that cover it (the reach one read of the area has), every parcel whose
+   middle falls inside is chosen, and they are read lot by lot (V.lotByLot): each parcel's capacity as it stands, never
+   one site the size of the block. The area travels with a kept scenario and a link, and is gathered again on opening. */
+const AREA_STEP_M = 260;            // circles of 200 m on a 260 m grid cover their cells (half the diagonal is 184 m)
+const AREA_READS_MAX = 16;          // about a kilometre square, or a corridor of two
+const AREA_LOTS_MAX = 300;          // the engine reads at most 320 parcels at once (area.MAX_LOTS)
+const CORRIDOR_WIDTH_M = 40;        // either side of the line: the lots fronting a street and the next ones back
+const metresAt = lat0 => { const k = Math.cos(lat0 * Math.PI / 180) * 111320; return { x: lon => lon * k, y: lat => lat * 111320, lon: x => x / k, lat: y => y / 111320 }; };
+const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+
+/* The area in metres round its own middle: the outline (a block) or the line and its half-width (a corridor), a test of
+   whether a point [lon, lat] is in it, and the points the circles to read stand on. */
+function areaShape(area) {
+  const pts = area.pts || [];
+  const lat0 = pts.reduce((s, p) => s + p[0], 0) / pts.length, lon0 = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const M = metresAt(lat0), to = (lat, lon) => [M.x(lon - lon0), M.y(lat - lat0)];
+  const xy = pts.map(p => to(p[0], p[1]));
+  const half = area.kind === "corridor" ? Math.max(5, Math.min(150, Number(area.width_m) || CORRIDOR_WIDTH_M)) : 0;
+  const lineDist = q => Math.min(...xy.slice(1).map((b, i) => segDist(q, xy[i], b)));
+  const inside = q => (area.kind === "corridor" ? lineDist(q) <= half : inRing(q, xy) || false);
+  const has = ([lon, lat]) => inside(to(lat, lon));
+  const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
+  const box = [Math.min(...xs) - half, Math.min(...ys) - half, Math.max(...xs) + half, Math.max(...ys) + half];
+  const reach = AREA_STEP_M * Math.SQRT1_2 + 1;
+  const near = q => (area.kind === "corridor" ? lineDist(q) <= half + reach : inRing(q, xy) || Math.min(...xy.map((b, i) => segDist(q, xy[(i + xy.length - 1) % xy.length], b))) <= reach);
+  const centres = [];
+  for (let x = box[0] + AREA_STEP_M / 2; x < box[2] + AREA_STEP_M / 2; x += AREA_STEP_M) {
+    for (let y = box[1] + AREA_STEP_M / 2; y < box[3] + AREA_STEP_M / 2; y += AREA_STEP_M) {
+      const q = [Math.min(x, box[2]), Math.min(y, box[3])];
+      if (near(q)) centres.push({ lat: lat0 + M.lat(q[1]), lon: lon0 + M.lon(q[0]) });
+    }
+  }
+  return { has, centres, centre: { lat: lat0, lon: lon0 }, half, across_m: Math.round(Math.max(box[2] - box[0], box[3] - box[1])) };
+}
+const parcelMid = p => { const g = (p.geom && p.geom.geometry) || {}; const ring = (g.type === "MultiPolygon" ? (g.coordinates[0] || [])[0] : (g.coordinates || [])[0]) || []; return ring.length ? [ring.reduce((s, q) => s + q[0], 0) / ring.length, ring.reduce((s, q) => s + q[1], 0) / ring.length] : null; };
+const areaWords = a => (a.kind === "corridor" ? `a corridor ${fmtNum(Math.round(Number(a.width_m) || CORRIDOR_WIDTH_M))} m either side of the line drawn` : "the block drawn");
+
+/* Gathers the lots of a block or a corridor and reads them under the test set (`said` names it in the status line;
+   `keepId`, a kept scenario being put back). */
+async function chooseArea(area, { said = "", keepId = "" } = {}) {
+  if (!area || !(area.pts || []).length || (area.kind === "corridor" ? area.pts.length < 2 : area.pts.length < 3)) return;
+  const S = areaShape(area);
+  if (S.centres.length > AREA_READS_MAX) {
+    setStatus(`That ${area.kind === "corridor" ? "corridor" : "area"} is about ${fmtNum(S.across_m)} m across: too large to read at once. Draw up to about a kilometre across, or test it in parts.`, "error");
+    V.draw = null; chrome(); paintMap();
+    return;
+  }
+  V.draw = null; V.busy = true; V.sheetOpen = true; V.openId = keepId;
+  const seq = (V.areaSeq = (V.areaSeq || 0) + 1);
+  setStatus(`Reading the City's records over ${areaWords(area)}: ${S.centres.length} read${S.centres.length === 1 ? "" : "s"} of 200 m…`, "busy");
+  chrome(); paintMap();
+  try {
+    const parcels = new Map();
+    let done = 0;
+    const one = async c => {
+      const data = await withTimeout(api(`/api/area?lat=${c.lat}&lon=${c.lon}&radius=200`), 60000);
+      for (const zr of data.zoning || []) V.zoning.set(keyOf(zr), zr);
+      for (const br of data.buildings || []) V.buildings.set(keyOf(br), br);
+      if (!V.stationRecords) setStations(data.stations);
+      for (const p of data.parcels || []) { const id = String(p.site_id || ""); if (id && !parcels.has(id)) parcels.set(id, p); }
+      done += 1;
+      if (seq === V.areaSeq) setStatus(`Reading the City's records over ${areaWords(area)}: ${done} of ${S.centres.length}…`, "busy");
+    };
+    for (let i = 0; i < S.centres.length; i += 3) await Promise.all(S.centres.slice(i, i + 3).map(one));
+    if (seq !== V.areaSeq) return;
+    const inside = [...parcels.values()].filter(p => { const m = parcelMid(p); return m && S.has(m); });
+    if (!inside.length) { V.busy = false; setStatus(`No parcel has its middle inside ${areaWords(area)}. Draw it again round the lots.`, "error"); paint(); return; }
+    const left = Math.max(0, inside.length - AREA_LOTS_MAX);
+    V.chosen = new Map(inside.slice(0, AREA_LOTS_MAX).map(p => [String(p.site_id), { parcel: p, address: null, district: null, area_m2: null, centre: parcelMid(p) }]));
+    V.area = { kind: area.kind, pts: area.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), ...(area.kind === "corridor" ? { width_m: S.half } : {}) };
+    V.lotByLot = true;
+    await readSelection();
+    if (seq !== V.areaSeq) return;
+    // what the engine read of each lot: its address, district, area and middle, for the list, the map and a kept record
+    for (const l of (V.result && V.result.lots) || []) {
+      const c = V.chosen.get(l.id);
+      if (c) Object.assign(c, { address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre_lonlat });
+    }
+    const t = V.result && V.result.totals;
+    setStatus(`${said ? `${said}: ` : ""}${fmtNum(V.chosen.size)} lots in ${areaWords(area)}, ${fmtNum(Math.round((t && t.lot_area_m2) || 0))} m², read lot by lot${left ? `; ${left} more past ${AREA_LOTS_MAX} were left out: draw a smaller area` : ""}.${V.tested || ownGiven() ? "" : " Choose a district in step 2 to test it across them."}`, left ? "info" : "ok");
+  } catch (e) {
+    if (seq === V.areaSeq) setStatus(`The ${area.kind === "corridor" ? "corridor" : "block"} could not be read: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")}`, "error");
+  } finally {
+    if (seq === V.areaSeq) { V.busy = false; paint(); }
+  }
+}
+
+/* Drawing on the map: the planner presses its corners, or points along a street; Finish reads it. */
+function startDraw(kind) {
+  if (!V.map) return;
+  V.draw = { kind, pts: [], width_m: (V.draw && V.draw.width_m) || CORRIDOR_WIDTH_M };
+  if (V.mode !== "plan") V.mode = "plan";
+  setStatus(kind === "corridor" ? "Press the map along the street, point by point; then Finish. The lots within the width either side are chosen." : "Press the map at each corner of the block; then Finish. The lots whose middle falls inside are chosen.", "info");
+  paint();
+}
+function finishDraw() {
+  const d = V.draw;
+  if (!d) return;
+  if (d.pts.length < (d.kind === "corridor" ? 2 : 3)) { setStatus(d.kind === "corridor" ? "Press at least two points along the street." : "Press at least three corners.", "error"); return; }
+  chooseArea({ kind: d.kind, pts: d.pts, width_m: d.width_m });
 }
 
 /* A scenario a link brought (?lots=…&at=…, planner-scenarios.js scenarioLink; 5 Dec 2026, the wish list's piece 4): its
@@ -327,7 +487,7 @@ export function plannerOpenLink(q) {
   if (!want) return false;
   V.link = want;
   V.tested = want.tested; V.tenure = want.tenure; V.own = want.own; V.ownOpen = !!want.own; V.keepName = want.name; V.r11 = { ...(want.r11 || {}) }; V.limits = want.limits || "outright";
-  V.chosen = new Map(); V.result = null; V.openId = "";
+  V.chosen = new Map(); V.result = null; V.openId = ""; V.area = null; V.lotByLot = !!want.lotByLot;
   if (q.get("view") === "axo") V.mode = "axo";       // a link may open on the axonometric
   if (V.map) followLink();
   return true;
@@ -385,6 +545,19 @@ function chosenYards() {
   return out;
 }
 
+/* A district's code written on the map at a point [lon, lat]: a label, never in the way of a press. */
+const labelPoint = ring => (ring && ring.length ? [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length] : null);
+function zoneLabel(L, at, d) {
+  L.marker([at[1], at[0]], { icon: L.divIcon({ className: "pl-zone-n", html: `<span>${h(d)}</span>`, iconSize: null }), interactive: false, keyboard: false }).addTo(V.layers);
+}
+
+/* The districts in view, each with its wash on the map, for the key in the caption. */
+function zonesInView() {
+  const names = V.read ? [...new Set(V.read.lots.map(l => l.district || "not found"))].sort()
+    : V.districts ? [...new Set(V.districts.map(d => d.district || "not found"))].sort() : [];
+  return names.filter(d => d !== "not found").map(d => ({ d, tone: districtTone(names.indexOf(d)) }));
+}
+
 function paintMap() {
   const L = window.L, map = V.map;
   if (!L || !map) return;
@@ -395,8 +568,17 @@ function paintMap() {
     for (const d of V.districts) {
       const fill = districtTone(Math.max(0, names.indexOf(d.district || "not found")));
       L.polygon(d.rings.map(r => r.map(p => [p[1], p[0]])), { color: ink, weight: 0.8, fillColor: fill, fillOpacity: 0.5, className: "pl-district" })
-        .bindTooltip(`${d.district || "district not found"}${d.cd1 ? ` (${d.cd1})` : ""}`, { sticky: true }).addTo(V.layers);
+        .bindTooltip(`${h(districtWords(d.district))}${d.cd1 ? ` (${h(d.cd1)})` : ""}`, { sticky: true }).addTo(V.layers);
     }
+    // each district named on the map where its outline is wide enough on screen to hold the name (the planner's walk:
+    // "the map has no zoning on it"), the largest first, at most forty
+    const named = V.districts.map(d => {
+      const ps = d.rings.flat();
+      const lats = ps.map(p => p[1]), lons = ps.map(p => p[0]);
+      const a = map.latLngToContainerPoint([Math.min(...lats), Math.min(...lons)]), b = map.latLngToContainerPoint([Math.max(...lats), Math.max(...lons)]);
+      return { d, w: Math.abs(b.x - a.x), hgt: Math.abs(b.y - a.y), mid: labelPoint(d.rings[0]) };
+    }).filter(x => x.w > 64 && x.hgt > 22 && x.mid).sort((a, b) => b.w * b.hgt - a.w * a.hgt).slice(0, 40);
+    for (const x of named) zoneLabel(L, x.mid, x.d.district);
   }
   if (V.read) {
     for (const l of V.read.lots) {
@@ -437,6 +619,43 @@ function paintMap() {
     for (const y of chosenYards()) {
       L.polygon(y.ring_lonlat.map(p => [p[1], p[0]]), { color: red, weight: 1.4, dashArray: "5 4", fill: false, interactive: false, className: "pl-yards" }).addTo(V.layers);
     }
+    // each district in view named once, on the lot nearest the middle of its lots there
+    const by = new Map();
+    for (const l of V.read.lots) { const k = l.district || "not found"; if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
+    for (const [d, ls] of by) {
+      if (d === "not found") continue;
+      const mx = ls.reduce((s, l) => s + l.centre_lonlat[0], 0) / ls.length, my = ls.reduce((s, l) => s + l.centre_lonlat[1], 0) / ls.length;
+      const at = ls.reduce((a, l) => (Math.hypot(l.centre_lonlat[0] - mx, l.centre_lonlat[1] - my) < Math.hypot(a.centre_lonlat[0] - mx, a.centre_lonlat[1] - my) ? l : a), ls[0]);
+      zoneLabel(L, at.centre_lonlat, d);
+    }
+  }
+  // the lots chosen beyond what the view has read (a block or a corridor, or lots chosen before the map moved): drawn
+  // from the engine's own reading of them, pressed to take one off
+  const shown = new Set(((V.read && V.read.lots) || []).map(l => l.id));
+  for (const l of ((V.result && V.result.lots) || [])) {
+    if (!V.chosen.has(l.id) || shown.has(l.id) || !l.ring_lonlat) continue;
+    L.polygon(l.ring_lonlat.map(p => [p[1], p[0]]), { color: blue, weight: 1.6, fillColor: wash, fillOpacity: 0.32, className: "pl-lot chosen" })
+      .bindTooltip(`${h(l.address || "A lot")} · ${h(districtWords(l.district))} · ${fmtNum(l.area_m2)} m²`, { sticky: true })
+      .on("click", () => toggleLot(l)).addTo(V.layers);
+  }
+  // the block or corridor drawn, and the one being drawn
+  for (const a of [V.area, V.draw].filter(Boolean)) {
+    const ll = a.pts.map(p => [p[0], p[1]]);
+    if (!ll.length) continue;
+    const drawing = a === V.draw, cls = `pl-area${drawing ? " drawing" : ""}`;
+    if (a.kind === "corridor") {
+      if (ll.length > 1) L.polyline(ll, { color: blue, weight: 2, dashArray: drawing ? "6 5" : null, interactive: false, className: cls }).addTo(V.layers);
+      // the width either side, as a band of rectangles along the line
+      const M = metresAt(ll[0][0]), w = Number(a.width_m) || CORRIDOR_WIDTH_M;
+      for (let i = 1; i < ll.length; i++) {
+        const [y0, x0] = [M.y(ll[i - 1][0]), M.x(ll[i - 1][1])], [y1, x1] = [M.y(ll[i][0]), M.x(ll[i][1])];
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len * w, ny = (x1 - x0) / len * w;
+        const c = (x, y) => [M.lat(y), M.lon(x)];
+        L.polygon([c(x0 + nx, y0 + ny), c(x1 + nx, y1 + ny), c(x1 - nx, y1 - ny), c(x0 - nx, y0 - ny)], { stroke: false, fillColor: blue, fillOpacity: 0.08, interactive: false, className: cls }).addTo(V.layers);
+      }
+    } else if (ll.length > 2) L.polygon(ll, { color: blue, weight: 2, dashArray: drawing ? "6 5" : "2 4", fillColor: blue, fillOpacity: drawing ? 0.06 : 0.02, interactive: false, className: cls }).addTo(V.layers);
+    else if (ll.length === 2) L.polyline(ll, { color: blue, weight: 2, dashArray: "6 5", interactive: false, className: cls }).addTo(V.layers);
+    if (drawing) for (const p of ll) L.circleMarker(p, { radius: 4, color: blue, weight: 2, fillColor: tok("--c-paper", "#fff"), fillOpacity: 1, interactive: false, className: "pl-area-pt" }).addTo(V.layers);
   }
   // an architect's scheme: its masses' footprints (a stepped one's ground tier) over the lots, in the scheme's own tone
   if (V.scheme) {
@@ -739,6 +958,17 @@ function axoInner() {
     const said = `${r.own ? "Your envelope" : `${V.tested}${y.most ? " at most" : ""}`}${formWord(y)} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
     label(e.ring, gz(l), e, h(said), said.length);
   }
+  // a block or a corridor (8 Dec 2026): past a few envelopes, one label for each kind of envelope, on the one nearest the
+  // viewer, counting the lots it stands for; a label on each of fifteen lots buried the drawing
+  if (labels.length > LABELS_EACH_MAX) {
+    const kinds = new Map();
+    for (const L of labels) { const k = kinds.get(L.words); if (!k) kinds.set(L.words, { ...L, n: 1 }); else { k.n += 1; if (L.y > k.y) Object.assign(k, { x: L.x, y: L.y }); } }
+    labels.length = 0;
+    for (const k of kinds.values()) {
+      const tail = k.n > 1 ? ` · on ${k.n} lots` : "";
+      labels.push({ x: k.x, y: k.y, words: `${k.words}${tail}`, w: k.w + tail.length * LABEL_CHAR_W });
+    }
+  }
   // the scheme, solid in its own tone: each mass (a stepped one tier by tier, lowest first), on the ground of the lot it
   // stands on, moved as that lot's envelope is when the area was read again round another centre
   let scheme = "";
@@ -764,10 +994,12 @@ function axoInner() {
   // the yards' depths are written over everything but the labels, so a tested envelope never hides them
   let chosen = "", yardNums = "";
   for (const l of order) if (V.chosen.has(l.id)) chosen += poly(l.ring_m.map(p => pr(p[0], p[1], gz(l))), "ax-lot-line");
+  // past a few lots the yards' depths are left off the drawing (the sheet lists them by district); the lines stay
+  const yardsSaid = V.chosen.size <= LABELS_EACH_MAX;
   for (const y of chosenYards()) {
     const [dx, dy] = shiftOf(y.lot, y.res), base = gz(y.lot) + 0.05;
     chosen += poly(y.ring.map(p => pr(p[0] + dx, p[1] + dy, base)), "ax-setback");
-    for (const k of ["front", "side", "rear"]) {
+    if (yardsSaid) for (const k of ["front", "side", "rear"]) {
       const m = (y.marks || {})[k], v = y[`${k}_m`];
       if (!m || !(v > 0)) continue;
       const p = pr(m[0] + dx, m[1] + dy, base);
@@ -794,6 +1026,7 @@ function compassHtml(from) {
    its envelope. The labels keep one size on screen whatever the zoom (`s` is the view box's width over the sheet's), so
    they are placed again each time the view box changes (`relabel` in wireAxo). */
 const LABEL_CHAR_W = 5.9, LABEL_H = 13, LABEL_GAP = 3;     // .ax-env-n is 600 11px: about 6 units a character, with room
+const LABELS_EACH_MAX = 6;                                   // more envelopes than this are labelled by kind (axoInner)
 function placeLabels(labels, s = 1) {
   const placed = [];
   let out = "";
@@ -820,7 +1053,9 @@ const zoomWord = () => { const s = labelScale(); return s > 0.55 ? "far" : s > 0
    (V.axoUser), it follows the lots chosen; with none chosen it is the whole area. */
 function frameOn(f) {
   const W = AXO_W, H = AXO_H, fw = f[2] - f[0], fh = f[3] - f[1];
-  const w = Math.min(W * 1.6, Math.max(W / 3.2, 3 * fw, 3 * fh * W / H)), hgt = w * H / W;
+  // three times the lots' width, but a tall building is framed with room over it, not three times its height (the
+  // planner's walk: a 15-storey scheme opened "zoomed far out… small in the middle")
+  const w = Math.min(W * 1.6, Math.max(W / 3.2, 3 * fw, 1.6 * fh * W / H)), hgt = w * H / W;
   let cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2;
   // the lots stand in the middle of the paper the bar and the sheet leave: beside the sheet on a wide screen, above it
   // on a phone (the view box is centred in the box, so the gap between the two middles is moved, at the view's scale)
@@ -1024,7 +1259,12 @@ const FIG_ROWS = [
   ["Floor area, m²", "floor_m2", v => fmtNum(v), d => signed(d)],
   ["Floor space ratio", "fsr", v => (v != null ? Number(v).toFixed(2) : ""), d => signed(d, 2)],
   ["Homes a hectare", "homes_per_ha", v => v ?? "", d => signed(d, 1)],
+  // the tallest building and the most storeys any property is given, the lowest beside where the lots differ (8 Dec
+  // 2026, the planner's walk: "not height or storeys, the first figures a planner reports")
+  ["Height, m", "height_m", (v, T) => spanOf(v, T && T.height_low_m, x => fmtNum(x)), d => signed(d, 1)],
+  ["Storeys", "storeys", (v, T) => spanOf(v, T && T.storeys_low, x => fmtNum(x)), d => signed(d)],
 ];
+const spanOf = (hi, lo, f) => (hi == null ? "–" : lo != null && lo < hi - 0.05 ? `${f(lo)}–${f(hi)}` : f(hi));
 function resultsTable(R, { busy = false } = {}) {
   const t = R && R.totals;
   if (!t) return "";
@@ -1041,7 +1281,7 @@ function resultsTable(R, { busy = false } = {}) {
   return `<table class="pl-results${busy ? " busy" : ""}" aria-busy="${busy}">
       <caption>${what} on ${n} lot${n === 1 ? "" : "s"}, ${h(fmtNum(Math.round(t.lot_area_m2)))} m² of lot, read for ${h(tenureWords())}${cols.length > 2 ? `; the change is ${last.head}'s from the zoning in force` : ""}</caption>
       <thead><tr><td></td>${cols.map(c => `<th scope="col" class="num${c.cls || ""}">${c.head}</th>`).join("")}<th scope="col" class="num">Change</th></tr></thead>
-      <tbody>${FIG_ROWS.map(([lbl, k, f, fd]) => `<tr><th scope="row">${label(lbl, k)}</th>${cols.map(c => `<td class="num${c.cls || ""}">${c === last ? `<b>${f(c.T[k])}</b>` : f(c.T[k])}</td>`).join("")}<td class="num pl-delta">${ch ? fd(ch[k]) : ""}</td></tr>`).join("")}</tbody>
+      <tbody>${FIG_ROWS.map(([lbl, k, f, fd]) => `<tr><th scope="row">${label(lbl, k)}</th>${cols.map(c => `<td class="num${c.cls || ""}">${c === last ? `<b>${f(c.T[k], c.T)}</b>` : f(c.T[k], c.T)}</td>`).join("")}<td class="num pl-delta">${ch && ch[k] != null ? fd(ch[k]) : ""}</td></tr>`).join("")}</tbody>
     </table>`;
 }
 
@@ -1103,22 +1343,40 @@ function sheetHtml() {
 
   // 1 The lots
   const inTier = new Map(((R && R.lots) || []).filter(l => l.toa).map(l => [l.id, l.toa]));
-  const lots = [...V.chosen.entries()].map(([id, c]) => `<li><span class="pl-lot-name">${h(c.address || "A lot")}</span><span class="cont">${h(c.district || "district not found")} · ${h(fmtNum(c.area_m2))} m²${inTier.has(id) ? ` · <span class="pl-toa-tag">TOA tier ${h(inTier.get(id).tier)}</span>` : ""}</span><button type="button" class="pl-drop" data-drop="${h(id)}" aria-label="Take ${h(c.address || "this lot")} off the list">Remove</button></li>`).join("");
+  // a long list (a block or a corridor) shows its first lots and counts the rest; the per-lot table has every one
+  const LOTS_LISTED = 12;
+  const lots = [...V.chosen.entries()].slice(0, LOTS_LISTED).map(([id, c]) => `<li><span class="pl-lot-name">${h(c.address || "A lot")}</span><span class="cont">${h(c.district || "district not found")} · ${h(fmtNum(c.area_m2))} m²${inTier.has(id) ? ` · <span class="pl-toa-tag">TOA tier ${h(inTier.get(id).tier)}</span>` : ""}</span><button type="button" class="pl-drop" data-drop="${h(id)}" aria-label="Take ${h(c.address || "this lot")} off the list">Remove</button></li>`).join("")
+    + (n > LOTS_LISTED ? `<li class="pl-lots-more"><span class="cont">and ${fmtNum(n - LOTS_LISTED)} more: every lot is in "What these figures are", lot by lot</span></li>` : "");
+  const D = V.draw;
+  const areaBox = `<div class="pl-area-box">
+        <p class="pl-sub" id="pl-area-h">Or a whole block or corridor</p>
+        <div class="seg pl-area-seg" role="group" aria-labelledby="pl-area-h"><button type="button" class="segbtn" data-draw="area" aria-pressed="${!!(D && D.kind === "area")}"${V.busy ? " disabled" : ""}>Draw round a block</button><button type="button" class="segbtn" data-draw="corridor" aria-pressed="${!!(D && D.kind === "corridor")}"${V.busy ? " disabled" : ""}>Draw along a street</button></div>
+        <p class="pl-fine">${V.area ? `Chosen by ${h(areaWords(V.area))}: ${fmtNum(n)} lots, read one by one (each parcel's own capacity, none merged). <button type="button" class="linkish" id="pl-area-off">Take them all off</button>`
+          : V.lotByLot && n ? "Chosen by a block or a corridor, then changed by hand: still read one by one."
+          : "Press the map at a block's corners, or along a street; every lot whose middle falls inside is chosen, up to about a kilometre across, and read one by one."}</p>
+      </div>`;
   const body1 = `<form class="pl-find" id="pl-find-form" role="search" aria-label="Find a lot by its address">
         <label class="sr-only" for="pl-find">An address</label>
         <input type="search" id="pl-find" value="${h(V.find)}" placeholder="An address, e.g. 609 Heatley Ave" autocomplete="off" aria-describedby="pl-find-help">
         <button type="submit" class="btn btn-small${n ? "" : " btn-primary"}"${V.busy ? " disabled" : ""}>Find</button>
       </form>
       <p class="pl-find-help${V.findError ? " warn-text" : ""}" id="pl-find-help" role="${V.findError ? "alert" : "note"}">${V.findError ? h(V.findError) : n ? "Each address found adds its lot; press a lot on the drawing to add or take it off." : "Each address found adds its lot. Or press lots on the drawing."}</p>
-      ${n ? `<ul class="pl-lots">${lots}</ul>` : ""}`;
-  const sum1 = n ? `${n} lot${n === 1 ? "" : "s"} · ${h(fmtNum(Math.round(area)))} m² · zoned ${h(inForce.join(", "))}` : "Find an address, or press lots on the drawing";
+      ${n ? `<ul class="pl-lots">${lots}</ul>` : ""}
+      ${areaBox}`;
+  const sum1 = n ? `${fmtNum(n)} lot${n === 1 ? "" : "s"}${V.area ? ` in ${V.area.kind === "corridor" ? "a corridor" : "a block"}` : ""} · ${h(fmtNum(Math.round(area)))} m² · zoned ${h(inForce.length > 4 ? `${inForce.slice(0, 4).join(", ")} and ${inForce.length - 4} more` : inForce.join(", "))}` : "Find an address, press lots, or draw a block";
 
   // 2 The test
   const districts = testableDistricts();
+  // grouped by family, each group named (the planner's walk: "a flat list of 52 codes with no names or grouping")
+  const fams = new Map();
+  for (const d of districts) { const f = familyOf(d), k = `${f.key}|${f.words}`; if (!fams.has(k)) fams.set(k, { f, ds: [] }); fams.get(k).ds.push(d); }
+  const groupsHtml = [...fams.values()].map(({ f, ds }) => `<optgroup label="${h(f.words ? `${f.key} · ${f.words}` : f.key)}">${ds.map(d => `<option value="${h(d)}"${d === V.tested ? " selected" : ""}>${h(d)}</option>`).join("")}</optgroup>`).join("");
   const body2 = `<div class="pl-fields">
-        <label class="field"><span class="label">To the district</span><select id="pl-tested"><option value="">Choose a district</option>${districts.map(d => `<option value="${h(d)}"${d === V.tested ? " selected" : ""}>${h(d)}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">To the district</span><select id="pl-tested"><option value="">Choose a district</option>${groupsHtml}</select></label>
         <label class="field"><span class="label">Read for</span><select id="pl-tenure">${TENURES.map(([v, w]) => `<option value="${v}"${v === V.tenure ? " selected" : ""}>${h(w.charAt(0).toUpperCase() + w.slice(1))}</option>`).join("")}</select></label>
       </div>
+      ${V.tested ? `<p class="pl-fine pl-family">${h(districtWords(V.tested))}.</p>` : ""}
+      ${siteSizeHtml(R)}
       ${limitsHtml(R, own)}
       ${r11Html(R)}
       ${ownHtml(own)}
@@ -1136,6 +1394,7 @@ function sheetHtml() {
       ${sc.lots_not_assessed || z.lots_not_assessed ? `<p class="pl-warn">${z.lots_not_assessed ? `${z.lots_not_assessed} of the lots ${z.lots_not_assessed === 1 ? "is" : "are"} not assessed as zoned: the rules hold no schedule for ${z.lots_not_assessed === 1 ? "its" : "their"} district, so ${z.lots_not_assessed === 1 ? "it is" : "they are"} left out of that column, never counted as zero.` : ""}</p>` : ""}
       ${overHtml(R)}${assemblyHtml(R)}
       ${toaNote(R)}
+      ${levyHtml(R)}
       <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}${t.existing.how ? ` (${h(t.existing.how)}; press a lot to see its own)` : ""}. ${own ? `Your envelope is your own figures, not anything a schedule allows.` : inForceTest() ? `What the written rules allow, not a forecast; ${h(testTail())}` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>
       <form class="pl-keep" id="pl-keep-form">
         <label class="field"><span class="label">Keep it as</span><input type="text" id="pl-keep-name" maxlength="80" value="${h(V.keepName)}" placeholder="${h(defaultName({ tested: V.tested, own, lots: [...V.chosen.values()], limits: V.limits }))}" autocomplete="off"></label>
@@ -1151,9 +1410,14 @@ function sheetHtml() {
     stepHtml(3, { done: false, now: n > 0 && tests, enabled: n > 0, sum: sum3, body: body3, dflt: true }),
   ].join("");
   // print the view, or copy a link to what is chosen and tested (5 Dec 2026, the wish list's piece 4)
+  // the exports a planner can file (the planner's walk: "a one-page PDF of the view, the table and the drawing… the
+  // comparison as a spreadsheet"): the one-page PDF, the spreadsheet of this test lot by lot, print, and a link
+  const off = V.busy ? " disabled" : "";
   const foot = n && t ? `<footer class="arch-foot pl-foot">
-        <button type="button" class="btn btn-small btn-quiet" id="pl-link-btn"${V.busy ? " disabled" : ""}>Copy a link</button>
-        <button type="button" class="btn btn-small" id="pl-print-btn"${V.busy ? " disabled" : ""}>Print this view</button>
+        <button type="button" class="btn btn-small" id="pl-pdf-btn"${off}>PDF, one page</button>
+        <button type="button" class="btn btn-small" id="pl-xlsx-btn"${off}>Spreadsheet</button>
+        <button type="button" class="btn btn-small btn-quiet" id="pl-print-btn"${off}>Print</button>
+        <button type="button" class="btn btn-small btn-quiet" id="pl-link-btn"${off}>Copy a link</button>
       </footer>` : "";
   // the sheet slides in once, when it opens; a redraw of what it holds does not play the entrance again
   const fresh = !V.sheetShown;
@@ -1242,6 +1506,7 @@ function headlineHtml(R) {
         <div><dt>People</dt><dd>${fmtNum(z.people)}</dd></div>
         <div><dt>Floor, m²</dt><dd>${fmtNum(z.floor_m2)}</dd></div>
         <div><dt>FSR</dt><dd>${z.fsr == null ? "—" : fmtNum(z.fsr)}</dd></div>
+        <div><dt>Height</dt><dd>${z.height_m == null ? "—" : `${spanOf(z.height_m, z.height_low_m, fmtNum)} m`}</dd></div>
       </dl>
     </div>`;
   }
@@ -1253,6 +1518,7 @@ function headlineHtml(R) {
         <div><dt>People</dt><dd>${signed(c.people)}</dd></div>
         <div><dt>Floor, m²</dt><dd>${signed(c.floor_m2)}</dd></div>
         <div><dt>FSR</dt><dd>${signed(c.fsr, 2)}</dd></div>
+        <div><dt>Height</dt><dd>${sc.height_m == null ? "—" : `${spanOf(sc.height_m, sc.height_low_m, fmtNum)} m`}<span class="pl-head-was">${sc.storeys ? `${spanOf(sc.storeys, sc.storeys_low, fmtNum)} storeys` : ""}${t.as_zoned.height_m != null ? ` · ${fmtNum(t.as_zoned.height_m)} m today` : ""}</span></dd></div>
       </dl>
     </div>`;
 }
@@ -1311,18 +1577,79 @@ function ownHtml(own) {
 /* The setbacks drawn on the chosen lots, said once: the yards of the district tested (or of the zoning in force where
    nothing is tested), each figure with where it comes from (area._yards_on). Lots that differ are counted. */
 function yardsHtml(R) {
-  const on = ((R && R.lots) || []).filter(l => V.chosen.has(l.id));
-  const ys = [...on.map(l => l.yards || l.yards_as_zoned), ...((R && R.assemblies) || []).map(a => a.yards)].filter(Boolean);
-  if (!ys.length) return "";
-  const key = y => `${y.front_m}|${y.side_m}|${y.rear_m}|${y.district || ""}`;
+  // each property's yards with where they come from: the district tested, or the zoning in force (where nothing is
+  // tested, or where the tested schedule's yards leave no room on the lot), said apart (the planner's walk: "mixes
+  // the tested and in-force schedules in one sentence")
+  const testing = !!(V.tested || ownGiven());
+  const asTested = testing && !inForceTest() ? "tested" : "force";     // the district in force chosen as the test is in force
+  const items = [];
+  for (const l of ((R && R.lots) || []).filter(x => V.chosen.has(x.id) && !x.assembly)) {
+    if (l.yards && testing) items.push({ y: l.yards, role: asTested, lot: l });
+    else if (l.yards_as_zoned) items.push({ y: l.yards_as_zoned, role: testing && l.tested && asTested === "tested" ? "fallback" : "force", lot: l });
+  }
+  for (const a of (R && R.assemblies) || []) if (a.yards) items.push({ y: a.yards, role: asTested, lot: { frontage_m: a.frontage_m } });
+  if (!items.length) return "";
+  const key = it => `${it.role}|${it.y.district || ""}|${it.y.front_m}|${it.y.side_m}|${it.y.rear_m}`;
   const groups = new Map();
-  for (const y of ys) groups.set(key(y), [...(groups.get(key(y)) || []), y]);
-  const one = y => `front ${fmtNum(y.front_m)} m, side ${fmtNum(y.side_m)} m, rear ${fmtNum(y.rear_m)} m${y.district ? ` (${h(y.district)})` : ""}`;
-  const lines = [...groups.values()].map(g => `${one(g[0])}${groups.size > 1 ? ` on ${g.length}` : ""}`).join("; ");
-  const ph = [...new Set(ys.flatMap(y => ((y.placeholder || []).length ? y.placeholder : y.from === "placeholder" ? ["front", "rear", "side"] : [])))];
-  const phWords = ph.length === 3 ? "All three yards are the tool's placeholders: the schedule, as the rules hold it, sets none."
-    : ph.length ? `The ${ph.join(" and ")} yard${ph.length === 1 ? " is" : "s are"} the tool's placeholder${ph.length === 1 ? "" : "s"}: the schedule, as the rules hold it, sets none.` : "";
-  return `<p class="pl-fine pl-yards-line"><i class="pl-yards-key" aria-hidden="true"></i>Setbacks drawn on the lot${ys.length === 1 ? "" : "s"}: ${lines}.${phWords ? ` ${phWords}` : ""}</p>`;
+  for (const it of items) groups.set(key(it), [...(groups.get(key(it)) || []), it]);
+  const ROLE = { tested: "tested", force: "in force", fallback: "in force, where the tested schedule's yards leave no room on the lot" };
+  // a side yard under the schedule's figure is its narrow-lot clause: said with the lot's width and the clause
+  const sideWhy = it => {
+    const p = ((scheduleOf(it.y.district || "").district_setbacks || {}).params) || {}, nar = p.side_yard_narrow;
+    if (!nar || !(p.min_side_yard_m > it.y.side_m + 0.01) || !it.lot.frontage_m) return "";
+    return ` (${Math.round(nar.share * 100)}% of a lot ${fmtNum(Math.round(it.lot.frontage_m * 10) / 10)} m wide, ${h(nar.clause || "the schedule")})`;
+  };
+  const lines = [...groups.values()].map(g => {
+    const it = g[0], y = it.y;
+    return `<li><b>${h(y.district || "The schedule")}</b>, ${h(ROLE[it.role])}: front ${fmtNum(y.front_m)} m, side ${fmtNum(y.side_m)} m${sideWhy(it)}, rear ${fmtNum(y.rear_m)} m${items.length > 1 ? ` <span class="cont">on ${g.length} ${g.length === 1 ? "property" : "properties"}</span>` : ""}</li>`;
+  }).join("");
+  // a yard the tool set for want of a figure: the schedule's own words where it ties the yard to something else
+  const notes = [];
+  for (const d of [...new Set(items.map(it => it.y.district).filter(Boolean))]) {
+    const p = ((scheduleOf(d).district_setbacks || {}).params) || {};
+    const ph = [...new Set(items.filter(it => it.y.district === d).flatMap(it => ((it.y.placeholder || []).length ? it.y.placeholder : it.y.from === "placeholder" ? ["front", "rear", "side"] : [])))];
+    for (const yard of ph) {
+      const k = String(yard).split(" ")[0].toLowerCase().replace(/s$/, "");
+      const note = p[`${k}_yard_note`];
+      notes.push(note ? `${h(d)}'s ${h(k)} yard: ${h(note.replace(/ No fixed minimum is entered, so the front is not tested\.?$/, ""))} The ${h(k)} yard drawn is the tool's figure.`
+        : `${h(d)}'s ${h(k)} yard is the tool's figure: the schedule, as the rules hold it, sets none.`);
+    }
+  }
+  return `<div class="pl-fine pl-yards-line"><p><i class="pl-yards-key" aria-hidden="true"></i>Setbacks drawn on the lot${items.length === 1 ? "" : "s"}:</p><ul class="pl-yards-list">${lines}</ul>${notes.length ? `<p>${notes.join(" ")}</p>` : ""}</div>`;
+}
+
+/* Whether the district tested ties its density to a lot's size (the planner's walk: "a single 567 m² lot reading FSR
+   3.0… raises no question about frontage or site-size minimums"): where the schedule, as the rules hold it, sets its
+   floor space ratio by site area, frontage or width, each lot is read by its own row; where it sets none, a small lot
+   reads the same figure as a large one, and the sheet says so. */
+function siteSizeHtml(R) {
+  if (!V.tested || ownGiven()) return "";
+  const s = scheduleOf(V.tested), p = ((s.district_outright_fsr || {}).params) || {}, sb = ((s.district_setbacks || {}).params) || {};
+  const by = p.fsr_table ? "by the lot's area, frontage or depth (its table)" : p.narrow_site ? "by the lot's width (its narrow-site clause)" : "";
+  const lots = ((R && R.lots) || []).filter(l => V.chosen.has(l.id));
+  const small = lots.filter(l => l.area_m2 < 920 || (l.frontage_m || 99) < 15.2);
+  const max = sb.max_site_frontage_m ? ` It caps a site's frontage at ${fmtNum(sb.max_site_frontage_m)} m.` : "";
+  if (by) return `<p class="pl-fine pl-site-size">${h(V.tested)} sets its density ${by}: each lot is read by the row it meets.${max}</p>`;
+  return `<p class="pl-fine pl-site-size">${h(V.tested)}, as the rules hold it, sets no minimum site area or frontage for its density, so a small lot reads the same floor space ratio as a large one${small.length ? ` (${small.length} of the lots chosen ${small.length === 1 ? "is" : "are"} under 920 m² or 15.2 m wide)` : ""}. Check the schedule's site-size clauses before quoting a small lot's figure.${max}</p>`;
+}
+
+/* The City's charges on the buildings the test gives, a first figure (ffm/levies.py): the floor area they are charged
+   on and past what the zoning in force allows, the sum by charge, and what it rests on. */
+const dollars = v => (v == null ? "–" : `$${fmtNum(Math.round(v))}`);
+function levyHtml(R) {
+  const Lv = R && R.levies;
+  if (!Lv) return "";
+  const rows = [`<tr><th scope="row">Floor area charged, m²</th><td class="num">${fmtNum(Lv.base_m2)}</td></tr>`];
+  if (Lv.added_m2 != null) rows.push(`<tr><th scope="row">Past what the zoning in force allows, m²</th><td class="num">${fmtNum(Lv.added_m2)}</td></tr>`);
+  rows.push(`<tr><th scope="row">Development cost levies (City-wide and Utilities)</th><td class="num">${Lv.exempt ? "exempt" : dollars(Lv.dcl_cad)}</td></tr>`);
+  rows.push(`<tr><th scope="row">Amenity cost charge</th><td class="num">${Lv.acc_cad == null ? "not yet in force" : Lv.exempt ? "exempt" : dollars(Lv.acc_cad)}</td></tr>`);
+  rows.push(`<tr class="pl-levy-sum"><th scope="row">${Lv.exempt ? "Would be, without the exemption" : "Together"}</th><td class="num"><b>${dollars(Lv.exempt ? Lv.would_be_cad : Lv.total_cad)}</b></td></tr>`);
+  const bands = Object.entries(Lv.by_band_m2 || {}).map(([k, m2]) => `${fmtNum(m2)} m² ${h(((Lv.bands || []).find(b => b.key === k) || {}).words || k)}`).join("; ");
+  return `<details class="pl-levies" id="pl-levies"${V.leviesOpen ? " open" : ""}><summary>Levies and amenity charges, a first figure · ${Lv.exempt ? "exempt" : dollars(Lv.total_cad)}</summary>
+      <table class="pl-results pl-levy-t"><caption>On the ${fmtNum(Lv.properties)} ${Lv.properties === 1 ? "building" : "buildings"} the test gives, by floor space ratio band; rates of ${h(Lv.rates_from)}</caption><tbody>${rows.join("")}</tbody></table>
+      <p class="pl-fine">${bands ? `By band: ${bands}. ` : ""}${(Lv.notes || []).map(h).join(" ")} Not counted: ${h((Lv.left_out || []).join(", "))}.</p>
+      <p class="pl-fine">From ${(Lv.sources || []).map(s => `<a href="${h(s.url)}" target="_blank" rel="noopener">${h(s.title)}</a>`).join("; ")}.</p>
+    </details>`;
 }
 
 /* R1-1's forms, as the architect's tool offers them (8 Dec 2026): the form, a courtyard's width and its rear building's
@@ -1534,6 +1861,7 @@ function chromeHtml() {
     axo && n ? key("k-tested", "envelope tested") : "",
     axo && n ? key("k-env", "envelope as zoned") : "",
     key("k-chosen", "chosen"),
+    !axo && (V.area || V.draw) ? key("k-area", (V.area || V.draw).kind === "corridor" ? "the corridor drawn" : "the block drawn") : "",
     n ? key("k-limit", "setback line") : "",
     key("k-building", "stands today (2009 footprints)"),
     key("k-tree", "street trees"),
@@ -1542,11 +1870,32 @@ function chromeHtml() {
     !axo && V.stations ? key("k-toa", "transit-oriented tiers, 200, 400 and 800 m from a SkyTrain station") : "",
   ].join("");
   const compass = axo && V.read && (V.read.lots || []).length ? `<span class="pl-axo-from">${compassHtml(axoFrom(V.axoAngle || 0))}</span>` : "";
+  // the zoning in view, each district's wash and its family (the planner's walk: "districts are not drawn or labelled")
+  const zones = axo ? [] : zonesInView();
+  // each district's wash and code; its family's words once, after the first of the family (CD-1 (144), CD-1 (197)…
+  // share one), so the key stays a line or two over the map
+  const ZONES_SHOWN = 10;
+  const saidFam = new Set();
+  const zkey = zones.length ? `<span class="pl-zkeys"><span class="pl-zkeys-h">Zoning</span>${zones.slice(0, ZONES_SHOWN).map(z => {
+    const f = familyOf(z.d), first = f.words && !saidFam.has(f.key);
+    saidFam.add(f.key);
+    return `<span class="pl-key" title="${h(districtWords(z.d))}"><i class="k-zone" style="background:${h(z.tone)}"></i>${h(z.d)}${first ? ` <span class="pl-zkey-w">${h(f.words)}</span>` : ""}</span>`;
+  }).join("")}${zones.length > ZONES_SHOWN ? `<span class="pl-key">and ${zones.length - ZONES_SHOWN} more, named on the map</span>` : ""}</span>` : "";
+  // drawing a block or a corridor: what to do, and Finish
+  const D = V.draw, enough = D && D.pts.length >= (D.kind === "corridor" ? 2 : 3);
+  const drawBar = D ? `<div class="pl-drawbar" role="group" aria-label="${D.kind === "corridor" ? "Drawing a corridor" : "Drawing a block"}">
+      <span class="pl-draw-say">${D.kind === "corridor" ? "Press the map along the street" : "Press the map at the block's corners"} · ${D.pts.length} point${D.pts.length === 1 ? "" : "s"}</span>
+      ${D.kind === "corridor" ? `<label class="pl-draw-w">either side <input type="number" id="pl-draw-w" min="5" max="150" step="5" value="${h(D.width_m)}" inputmode="numeric"> m</label>` : ""}
+      <button type="button" class="btn btn-small btn-primary" id="pl-draw-done"${enough ? "" : ` aria-disabled="true"`}>Finish</button>
+      <button type="button" class="btn btn-small btn-quiet" id="pl-draw-undo"${D.pts.length ? "" : " disabled"}>Undo a point</button>
+      <button type="button" class="btn btn-small btn-quiet" id="pl-draw-cancel">Cancel</button>
+    </div>` : "";
   return `<div class="pl-bar arch-bar">
       ${!V.sheetOpen ? `<button type="button" class="btn btn-small" id="pl-sheet-open">${n ? `Show the steps · ${n} lot${n === 1 ? "" : "s"}` : "Show the steps"}</button>` : ""}
       <div class="seg pl-mode" role="group" aria-label="The drawing"><button type="button" class="segbtn" data-mode="plan" aria-pressed="${V.mode === "plan"}">Plan</button><button type="button" class="segbtn" data-mode="axo" aria-pressed="${axo}">Axonometric</button></div>
     </div>
-    <p class="pl-caption" role="status">${compass}<span class="pl-hint">${V.busy ? "Reading…" : h(V.hint)}</span><span class="pl-keys">${keys}</span></p>`;
+    ${drawBar}
+    <p class="pl-caption" role="status">${compass}<span class="pl-hint">${V.busy ? "Reading…" : h(V.hint)}</span><span class="pl-keys">${keys}</span>${zkey}</p>`;
 }
 
 /* The bar, the caption and the sheet are drawn again; the map itself is kept. */
@@ -1559,6 +1908,7 @@ function chrome() {
   $("#pl-sheet-slot", root).innerHTML = sheetHtml();
   root.classList.toggle("has-sheet", !!$("#pl-sheet", root));
   root.dataset.mode = V.mode;
+  root.classList.toggle("is-drawing", !!V.draw);     // the map takes a crosshair while a block or corridor is drawn
   wire(root);
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus({ preventScroll: true }); if (caret != null) try { el.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } } }
 }
@@ -1605,7 +1955,7 @@ function wire(root) {
     if (v === "") delete V.r11[k]; else V.r11[k] = /^\d+(\.\d+)?$/.test(v) ? Number(v) : v;
     retest(r11Say);
   }));
-  $$(".pl-drop", root).forEach(b => b.addEventListener("click", () => { V.chosen.delete(b.dataset.drop); retest(); }));
+  $$(".pl-drop[data-drop]", root).forEach(b => b.addEventListener("click", () => { V.chosen.delete(b.dataset.drop); V.area = null; if (!V.chosen.size) V.lotByLot = false; retest(); }));
   // the district at its outright figures, at the most its clauses allow, or the planner's own envelope
   $$("[data-limits]", root).forEach(b => b.addEventListener("click", () => {
     if (b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-disabled") === "true") return;
@@ -1648,6 +1998,7 @@ function wire(root) {
   }));
   const ownClear = $("#pl-own-clear", root); if (ownClear) ownClear.addEventListener("click", () => { V.own = null; V.ownPick = false; retest(() => "Back to the schedule's envelope."); });
   const notes = $(".pl-notes", root); if (notes) notes.addEventListener("toggle", () => { V.notesOpen = notes.open; });
+  const levies = $("#pl-levies", root); if (levies) levies.addEventListener("toggle", () => { V.leviesOpen = levies.open; });
   // the kept scenarios: keep what is tested, put one back on the drawing, let one go, write the comparison out
   const keepForm = $("#pl-keep-form", root), keepName = $("#pl-keep-name", root);
   if (keepName) keepName.addEventListener("input", () => { V.keepName = keepName.value; });
@@ -1660,7 +2011,9 @@ function wire(root) {
     paint();
   }));
   const report = $("#pl-report", root);
-  if (report) report.addEventListener("click", () => { const list = kept(); downloadReport(list, todayISO()); setStatus(`The comparison of ${list.length} kept scenario${list.length === 1 ? "" : "s"} was written to your downloads, as a Markdown file.`, "ok"); });
+  if (report) report.addEventListener("click", () => { const list = kept(); downloadComparison(list, todayISO()); setStatus(`The comparison of ${list.length} kept scenario${list.length === 1 ? "" : "s"} was written to your downloads as a spreadsheet: a sheet of the scenarios, and one of every lot in them.`, "ok"); });
+  const reportMd = $("#pl-report-md", root);
+  if (reportMd) reportMd.addEventListener("click", () => { const list = kept(); downloadReport(list, todayISO()); setStatus(`The comparison of ${list.length} kept scenario${list.length === 1 ? "" : "s"} was written to your downloads as text (Markdown), to paste into a report.`, "ok"); });
   // a link: to a kept scenario, or to what is chosen and tested now; and the view on one printed page
   $$(".pl-kept-link", root).forEach(b => b.addEventListener("click", () => {
     const s = kept().find(x => x.id === b.dataset.link);
@@ -1669,10 +2022,22 @@ function wire(root) {
   const linkBtn = $("#pl-link-btn", root);
   if (linkBtn) linkBtn.addEventListener("click", () => {
     const lots = [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre }));
-    shareLink(scenarioLink({ lots, tested: V.tested, tenure: V.tenure, own: ownGiven(), r11: V.r11, limits: V.limits, name: V.keepName.trim() }), `these ${lots.length === 1 ? "lot" : `${lots.length} lots`}${V.tested || ownGiven() ? " and this test" : ""}`);
+    shareLink(scenarioLink({ lots, tested: V.tested, tenure: V.tenure, own: ownGiven(), r11: V.r11, limits: V.limits, name: V.keepName.trim(), area: V.area, lot_by_lot: V.lotByLot }),
+      V.area ? `${areaWords(V.area)}${V.tested || ownGiven() ? " and this test" : ""}` : `these ${lots.length === 1 ? "lot" : `${lots.length} lots`}${V.tested || ownGiven() ? " and this test" : ""}`);
   });
   const linkOut = $("#pl-link-out", root); if (linkOut) linkOut.addEventListener("focus", () => linkOut.select());
   const printBtn = $("#pl-print-btn", root); if (printBtn) printBtn.addEventListener("click", printView);
+  const pdfBtn = $("#pl-pdf-btn", root); if (pdfBtn) pdfBtn.addEventListener("click", pdfView);
+  const sheetBtn = $("#pl-xlsx-btn", root); if (sheetBtn) sheetBtn.addEventListener("click", spreadsheetView);
+  // a block or a corridor: start drawing it, its width either side, finish, a point back, or leave it
+  $$("[data-draw]", root).forEach(b => b.addEventListener("click", () => startDraw(b.dataset.draw)));
+  const drawW = $("#pl-draw-w", root);
+  if (drawW) drawW.addEventListener("change", () => { const w = Number(drawW.value); if (V.draw && w >= 5 && w <= 150) { V.draw.width_m = w; paintMap(); } });
+  const drawDone = $("#pl-draw-done", root); if (drawDone) drawDone.addEventListener("click", finishDraw);
+  const drawUndo = $("#pl-draw-undo", root); if (drawUndo) drawUndo.addEventListener("click", () => { if (V.draw) { V.draw.pts.pop(); chrome(); paintMap(); } });
+  const drawCancel = $("#pl-draw-cancel", root); if (drawCancel) drawCancel.addEventListener("click", () => { V.draw = null; setStatus("Nothing was drawn.", "info"); chrome(); paintMap(); });
+  const areaOff = $("#pl-area-off", root);
+  if (areaOff) areaOff.addEventListener("click", () => { V.area = null; V.lotByLot = false; V.chosen = new Map(); V.result = null; V.openId = ""; setStatus("The block's lots are taken off.", "info"); paint(); });
   // a scheme from an architect: a file, one from the inbox, or taken off the map
   const sBox = $("details#pl-scheme", root); if (sBox) sBox.addEventListener("toggle", () => { V.schemeBox = sBox.open; });
   const sFile = $("#pl-scheme-file", root), sOpen = $("#pl-scheme-open", root);
@@ -1701,7 +2066,7 @@ function printHtml() {
   const R = V.result, A = V.read;
   const n = V.chosen.size, own = ownGiven();
   const first = String(([...V.chosen.values()][0] || {}).address || "a lot").split(",")[0];
-  const where = n > 1 ? `${first} and ${n - 1} more lot${n === 2 ? "" : "s"}` : first;
+  const where = V.area ? `${V.area.kind === "corridor" ? "a corridor" : "a block"} of ${n} lots by ${first}` : n > 1 ? `${first} and ${n - 1} more lot${n === 2 ? "" : "s"}` : first;
   const title = !n ? "The lots in view, as zoned" : own ? `Your envelope on ${where}` : V.tested ? `${V.tested}${mostOn() ? " at the most it allows," : ""} tested on ${where}` : R && R.totals && R.totals.toa ? `${where}: as zoned and at the transit-oriented minimum` : `${where}, as zoned`;
   const asOf = (R || A || {}).as_of || todayISO();
   // the drawing as it is on screen where the planner has zoomed or moved it; else framed on the lots chosen and their
@@ -1723,19 +2088,25 @@ function printHtml() {
     fig = `<figure class="pp-fig">${sized}<svg viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The lots from the ${h(axoFrom(V.axoAngle || 0))} and above">${inner}</svg>
       <figcaption>Seen from the ${h(axoFrom(V.axoAngle || 0))} and above, on the City's 1 m contours. ${key("pp-k-b", "standing today (2009 footprints)")} ${key("pp-k-z", "envelope as zoned")}${n && (V.tested || own) ? ` ${key("pp-k-t", "envelope tested")}` : ""}. Schematic: each lot's outline shrunk to its plate, at the height allowed.</figcaption></figure>`;
   } else fig = `<p class="pp-none">The drawing is not in hand: zoom the map in until the lots are drawn, then print again.</p>`;
-  const lotsRows = n ? [...V.chosen.entries()].slice(0, 14).map(([id, c]) => { const rl = ((R && R.lots) || []).find(l => l.id === id); return `<li>${h(c.address || "A lot")} <span>${h(c.district || "district not found")} · ${h(fmtNum(Math.round(c.area_m2)))} m²${rl && rl.toa ? ` · TOA tier ${h(rl.toa.tier)}` : ""}</span></li>`; }).join("") + (n > 14 ? `<li><span>and ${n - 14} more</span></li>` : "") : "";
+  // the lots by name, up to a page's worth beside the table (with the levies, eight fit); a block's long list is counted,
+  // its every lot in the spreadsheet
+  const LOTS_PRINTED = n > 10 ? 6 : 10;
+  const lotsRows = n ? [...V.chosen.entries()].slice(0, LOTS_PRINTED).map(([id, c]) => { const rl = ((R && R.lots) || []).find(l => l.id === id); return `<li>${h(c.address || "A lot")} <span>${h(c.district || "district not found")} · ${h(fmtNum(Math.round(c.area_m2)))} m²${rl && rl.toa ? ` · TOA tier ${h(rl.toa.tier)}` : ""}</span></li>`; }).join("") + (n > LOTS_PRINTED ? `<li><span>and ${n - LOTS_PRINTED} more: every lot is in the spreadsheet</span></li>` : "") : "";
   const table = R ? resultsTable(R) : "";
   const zoned = !table && A && A.totals ? `<p class="pp-line">In view: ${h(fmtNum(A.totals.lots))} lots, ${h(fmtNum(A.totals.as_zoned.homes))} homes of capacity as zoned, a floor space ratio of ${A.totals.as_zoned.fsr != null ? Number(A.totals.as_zoned.fsr).toFixed(2) : "–"} over the lots.</p>` : "";
   const per = (R || A || {}).persons_per_home;
   const toaLine = R && R.toa && R.toa.read && R.totals.toa
     ? "Transit-oriented tiers are read from each lot's distance to the nearest SkyTrain station, to confirm on the City's TOA map; the minimum is a floor the City may not refuse, not a rezoning. Bus exchanges are not read."
     : "Transit-oriented minimums: none of these lots is within 800 m of a SkyTrain station, or the stations were not read; bus exchanges are not read.";
-  const link = n ? scenarioLink({ lots: [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre })), tested: V.tested, tenure: V.tenure, own, r11: V.r11, limits: V.limits, name: V.keepName.trim() }) : "";
+  const link = n ? scenarioLink({ lots: [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre })), tested: V.tested, tenure: V.tenure, own, r11: V.r11, limits: V.limits, name: V.keepName.trim(), area: V.area, lot_by_lot: V.lotByLot }) : "";
+  // the levies in a line: the sum, what it is charged on, and that its rates are to confirm
+  const Lv = R && R.levies;
+  const levyLine = Lv ? `<p class="pp-line pp-levy"><b>Levies and the amenity charge, a first figure:</b> ${Lv.exempt ? `exempt as social housing (would be ${dollars(Lv.would_be_cad)})` : dollars(Lv.total_cad)} on ${h(fmtNum(Lv.base_m2))} m² at the rates of ${h(Lv.rates_from)}${Lv.acc_cad == null ? ", the amenity cost charge not yet in force" : ""}. Rates read from summaries of the City's bulletins, to confirm with the City.</p>` : "";
   return `<article class="pp" aria-label="The planner's view, for printing">
       <header class="pp-head"><p class="pp-kicker">First Read · for a city planner · ${h(todayISO())}</p><h1>${h(title)}</h1>
         <p class="pp-sub">Read for ${h(tenureWords())} · rules as of ${h(asOf)}${n && V.tested && !own ? ` · ${h(inForceTest() ? `${V.tested} is the zoning in force here` : `${V.tested} is tested, not in force`)}` : ""}</p></header>
       <div class="pp-body">${fig}
-        <div class="pp-side">${table || zoned}${R ? toaNote(R) : ""}${lotsRows ? `<h2>The lot${n === 1 ? "" : "s"}</h2><ul class="pp-lots">${lotsRows}</ul>` : ""}</div>
+        <div class="pp-side">${table || zoned}${R ? toaNote(R) : ""}${levyLine}${lotsRows ? `<h2>The lot${n === 1 ? "" : "s"}</h2><ul class="pp-lots">${lotsRows}</ul>` : ""}</div>
       </div>
       <footer class="pp-foot">
         <ol>
@@ -1791,6 +2162,54 @@ function printView() {
   setStatus("The print dialog shows the view on one landscape page; choose Save as PDF there to keep it as a file.", "info");
   window.print();
 }
+/* The same page as a PDF file (8 Dec 2026, the planner's walk: "a one-page PDF of the view… attached to a staff report"):
+   the local server prints it with a headless Edge or Chrome (POST api/pdf, as the memo's PDF), from a document that
+   carries the page's own styles; where no server can print (the web build, or no browser found) the print dialog opens
+   instead, and Save as PDF there makes the same page. */
+function pageStyles() {
+  let css = "";
+  for (const sh of document.styleSheets) {
+    let rules;
+    try { rules = sh.cssRules; } catch { continue; }       // a sheet from another host (Leaflet's) is not readable
+    for (const r of rules || []) css += `${r.cssText}\n`;
+  }
+  return css;
+}
+function pdfDocument() {
+  const base = location.href.replace(/[?#].*$/, "");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="${h(base)}"><title>First Read, the planner's view</title>
+    <style>${pageStyles()}
+    @page { size: letter landscape; margin: 10mm; }</style></head>
+    <body class="pl-printing"><div id="pl-print" class="pl-print">${printHtml()}</div></body></html>`;
+}
+async function pdfView() {
+  if (STATIC) { printView(); return; }
+  setStatus("Printing the view to a PDF…", "busy");
+  try {
+    const res = await fetch("api/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ html: pdfDocument() }) });
+    if (!res.ok) throw new Error(res.status === 501 ? "no browser to print with" : `the server answered ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = `first-read-${String(V.tested || "view").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayISO()}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setStatus("The view was written to your downloads as a one-page PDF.", "ok");
+  } catch (e) {
+    setStatus(`The PDF could not be made here (${e.message}); the print dialog opens instead: choose Save as PDF there.`, "info");
+    printView();
+  }
+}
+
+/* The view as a spreadsheet: the figures, each lot as read, the levies, and what the figures are (planner-scenarios.js
+   viewSheets). */
+function spreadsheetView() {
+  const R = V.result;
+  if (!R || !R.totals) return;
+  downloadView(R, { tested: ownGiven() ? "" : V.tested, own: ownGiven(), testWords: ownGiven() ? `the planner's own envelope, ${ownWords(ownGiven())}` : V.tested ? `${V.tested}${mostOn() ? " at the most it allows" : ""}, tested, not in force` : "the zoning in force",
+    tenureWords: tenureWords(), today: todayISO(), chosen: V.chosen, areaWords: V.area ? areaWords(V.area) : "" });
+  setStatus("The view was written to your downloads as a spreadsheet: the figures, every lot, and what they are.", "ok");
+}
+
 // Ctrl+P on the planner's drawing prints the same page, not the app around it
 window.addEventListener("beforeprint", () => { if (isPlanner() && $("#planner") && (V.read || V.result) && !document.getElementById("pl-print")) buildPrint(); });
 window.addEventListener("afterprint", clearPrint);
@@ -1828,6 +2247,8 @@ async function mount() {
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · lots, zoning and buildings: City of Vancouver Open Data' }).addTo(V.map);
     V.layers = L.layerGroup().addTo(V.map);
     V.map.on("moveend", () => { clearTimeout(V.timer); V.timer = setTimeout(loadView, 350); });
+    // a press while drawing a block or a corridor is one of its points (a lot pressed passes the press on to the map)
+    V.map.on("click", e => { if (!V.draw) return; V.draw.pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); chrome(); paintMap(); });
     setTimeout(() => { V.map.invalidateSize(); loadView(); }, 60);
     if (!V.scheme) setStatus(V.link ? "Opening the scenario the link names: reading its lots…" : "Drag and zoom the map. Press a lot, or find an address, to choose it; then test a rezoning on what you chose.", "info");
     if (V.goto && !V.link && !V.scheme) goTo();

@@ -1,0 +1,108 @@
+"""The planner's walk of 8 Dec 2026, second pass: the levies estimate, height and storeys in the area's totals, and the
+pieces of the planner's page the fixes rest on (the zoning key, the block or corridor, the exports)."""
+
+import re
+import unittest
+from datetime import date
+from pathlib import Path
+
+from ffm import area, levies
+
+UI = Path(__file__).resolve().parent.parent / "ffm" / "ui"
+
+
+class Levies(unittest.TestCase):
+    def test_bands_and_sum(self):
+        L = levies.estimate([{"id": "a", "fsr": 2.5, "gfa_m2": 1500, "zoned_gfa_m2": 600},
+                             {"id": "b", "fsr": 1.0, "gfa_m2": 400, "zoned_gfa_m2": None}], "other", date(2026, 12, 8))
+        self.assertEqual(L["rates_from"], "2026-09-30")
+        self.assertFalse(L["verified"])
+        self.assertEqual(L["by_band_m2"], {"high": 1500, "low": 400})
+        self.assertEqual(L["dcl_cad"], round(1500 * 214.89 + 400 * 81.13))
+        self.assertEqual(L["acc_cad"], round(1500 * 107.64 + 400 * 24.97))
+        self.assertEqual(L["total_cad"], L["dcl_cad"] + L["acc_cad"])
+        self.assertEqual(L["base_m2"], 1900)
+        self.assertEqual(L["added_m2"], 900)          # the lot not assessed as zoned is left out of the added area
+        self.assertTrue(any("confirm" in n for n in L["notes"]))
+        self.assertTrue(all(s["url"].startswith("https://") for s in L["sources"]))
+
+    def test_band_edges(self):
+        self.assertEqual(levies.band(1.2), "low")
+        self.assertEqual(levies.band(1.21), "mid")
+        self.assertEqual(levies.band(1.5), "mid")
+        self.assertEqual(levies.band(1.51), "high")
+
+    def test_no_amenity_charge_before_it_starts(self):
+        L = levies.estimate([{"id": "a", "fsr": 1.0, "gfa_m2": 300, "zoned_gfa_m2": 200}], "other", "2026-03-01")
+        self.assertIsNone(L["acc_cad"])
+        self.assertEqual(L["total_cad"], L["dcl_cad"])
+        self.assertTrue(any("30 Sep 2026" in n for n in L["notes"]))
+
+    def test_social_housing_exempt_with_what_it_would_be(self):
+        L = levies.estimate([{"id": "a", "fsr": 3.0, "gfa_m2": 1000, "zoned_gfa_m2": 500}], "social_housing", date(2026, 12, 8))
+        self.assertTrue(L["exempt"])
+        self.assertEqual(L["total_cad"], 0)
+        self.assertGreater(L["would_be_cad"], 0)
+
+    def test_nothing_to_charge(self):
+        self.assertIsNone(levies.estimate([], "other", date(2026, 12, 8)))
+        self.assertIsNone(levies.estimate([{"id": "a", "fsr": 1, "gfa_m2": 0}], "other", date(2026, 12, 8)))
+        self.assertIsNone(levies.estimate([{"id": "a", "fsr": 1, "gfa_m2": 100}], "other", date(2025, 1, 1)))
+
+
+class HeightInTotals(unittest.TestCase):
+    def test_tallest_and_lowest(self):
+        lots = [{"area_m2": 500, "as_zoned": {"assessed": True, "homes": 4, "gfa_m2": 400, "height_m": 10.7, "storeys": 3}},
+                {"area_m2": 600, "as_zoned": {"assessed": True, "homes": 6, "gfa_m2": 700, "height_m": 21.3, "storeys": 6}},
+                {"area_m2": 600, "as_zoned": {"assessed": False, "homes": 0, "gfa_m2": None, "height_m": None, "storeys": None}}]
+        T = area._totals(lots, "as_zoned")
+        self.assertEqual((T["height_m"], T["height_low_m"], T["storeys"], T["storeys_low"]), (21.3, 10.7, 6, 3))
+        self.assertEqual(T["lots_not_assessed"], 1)
+
+
+class PlannerPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = (UI / "planner.js").read_text(encoding="utf-8")
+        cls.sc = (UI / "planner-scenarios.js").read_text(encoding="utf-8")
+
+    def test_zoning_named_and_keyed(self):
+        self.assertIn("pl-zone-n", self.js)
+        self.assertIn("pl-zkeys", self.js)
+        self.assertIn("<optgroup", self.js)
+
+    def test_height_rows(self):
+        self.assertIn('["Height, m", "height_m"', self.js)
+        self.assertIn('["Storeys", "storeys"', self.js)
+
+    def test_block_and_corridor(self):
+        for name in ("chooseArea", "startDraw", "finishDraw", "areaShape"):
+            self.assertRegex(self.js, rf"function {name}\(")
+        self.assertIn("assemble: !V.lotByLot", self.js)
+
+    def test_a_scenario_is_kept_once(self):
+        self.assertIn("sameScenario", self.js)
+        self.assertRegex(self.sc, r"export function sameScenario\(")
+
+    def test_exports(self):
+        self.assertIn('fetch("api/pdf"', self.js)
+        self.assertRegex(self.sc, r"export function downloadComparison\(")
+        self.assertRegex(self.sc, r"export function downloadView\(")
+        self.assertIn("levyHtml(R)", self.js)
+
+    def test_area_link_round_trip_shape(self):
+        # areaParam writes block~lat,lon~… or corridorNN~…; areaOfParam reads the same
+        self.assertRegex(self.sc, r'`corridor\$\{Math\.round')
+        self.assertIn('"block"', self.sc)
+
+
+class Workbook(unittest.TestCase):
+    def test_zip_layout(self):
+        src = (UI / "xlsx.js").read_text(encoding="utf-8")
+        for part in ("[Content_Types].xml", "xl/workbook.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels", "_rels/.rels"):
+            self.assertIn(part, src)
+        self.assertTrue(re.search(r"0x04034b50", src) and re.search(r"0x06054b50", src))
+
+
+if __name__ == "__main__":
+    unittest.main()

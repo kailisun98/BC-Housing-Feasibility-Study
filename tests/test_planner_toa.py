@@ -161,11 +161,12 @@ class ThePage(unittest.TestCase):
         self.assertIn("export function scenarioLink", self.sc)
         self.assertIn("export function readLink", self.sc)
         link = self.sc[self.sc.index("export function scenarioLink"):self.sc.index("export function readLink")]
-        for k in ('role: "planner"', "at:", "lots:", '"test"', '"for"', '"own"', '"name"'):
+        # the lots by id, or (8 Dec 2026) a block or a corridor drawn, its lots gathered again on opening
+        for k in ('role: "planner"', "at:", '"lots"', '"area"', '"test"', '"for"', '"own"', '"name"'):
             self.assertIn(k, link)
         self.assertNotRegex(link, r"homes|totals|fsr", "the figures are read again by whoever opens it")
         main = (UI / "main.js").read_text(encoding="utf-8")
-        self.assertIn('q.get("lots") ? plannerOpenLink(q)', main)
+        self.assertIn('(q.get("lots") || q.get("area")) ? plannerOpenLink(q)', main)
 
     def test_the_notes_no_longer_say_there_is_no_link(self):
         # home.html's planner door said it too, until the doors became a list of situations (7 Dec 2026)

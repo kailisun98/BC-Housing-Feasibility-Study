@@ -278,7 +278,7 @@ async function followLink() {
   // the city planner has no stop 01: the address goes to the map's Find, which takes the map there and chooses nothing
   // (5 Dec 2026, the planner's walk-through: the map opened on the demo block under the manager's lookup message)
   // ?lots=…&at=… (5 Dec 2026, the wish list's piece 4): a planner's scenario sent as a link opens on its lots, read again
-  const linked = state.role === "planner" && !run && q.get("lots") ? plannerOpenLink(q) : false;
+  const linked = state.role === "planner" && !run && (q.get("lots") || q.get("area")) ? plannerOpenLink(q) : false;
   if (addr && !run && !q.get("tour") && !linked) {
     if (state.role === "planner") plannerGoTo(addr);
     else { guide.address = addr; guideLookup(); }

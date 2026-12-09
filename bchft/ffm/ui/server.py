@@ -4,8 +4,7 @@ Started with `python -m ffm ui [--port 8766] [--no-browser]`. The page never cal
 this module loads inputs, calls the engine exactly as the command line does, writes the same run
 folder (ledger, memo, massing, diff) and hands the results back as JSON.
 
-    GET  /                                  the site's home page (home.html beside this file; how.html, who.html,
-                                            case.html and brand.html are its other pages, on site.css and site.js)
+    GET  /                                  the site's one page (home.html beside this file, on site.css and site.js)
     GET  /app.html                          the tool (index.html, app.css and main.js beside this file)
     GET  /<module>.js, /<dir>/<module>.js   the tool's ES modules: main.js imports the rest, kept beside it and
                                             under core/, memo/, figures/ and editors/ (MODULE_DIRS)
@@ -95,7 +94,9 @@ STATIC_PATH = re.compile(r"^(?:(?:brand|%s)/)?[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html
 # text worth compressing (the modules are about 430 KB together, a ledger up to 250 KB; gzip takes them to about a fifth)
 GZIP_TYPES = ("text/", "application/json", "image/svg+xml")
 _GZIP_CACHE: dict[str, bytes] = {}   # a static file's compressed bytes, by its ETag
-SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html")
+# one page since 8 Dec 2026 (Kai: the funding check's site as one landing page); the general tool's other pages are
+# First Read's, linked from the published build's navigation (pages.py, _with_parent)
+SITE_PAGES = ("home.html",)
 # copied by the static build as they are; the tool's modules are found from main.js by ffm/pages.py
 SITE_FILES = ("app.css", "brand.css", "site.css", "site.js")
 RUN_FILES = {

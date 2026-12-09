@@ -355,7 +355,7 @@ class SmallerWords(unittest.TestCase):
         self.assertIn('if (r.status === "not_applicable") return { proposed: r.finding', js)
 
     def test_the_site_promises_no_two_pages(self):
-        for page in ("home.html", "how.html", "who.html"):
+        for page in ("home.html",):      # BCHFT's one page since 8 Dec 2026
             self.assertNotIn("two pages", (ROOT / "ffm" / "ui" / page).read_text(encoding="utf-8").lower(), page)
 
 

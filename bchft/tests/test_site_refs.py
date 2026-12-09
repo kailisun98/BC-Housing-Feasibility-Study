@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CASE = ROOT / "ffm" / "ui" / "case.html"
+CASE = ROOT / "ffm" / "ui" / "home.html"     # BCHFT's one page carries the case since 8 Dec 2026
 R1 = ROOT / "outputs" / "998-e-19th-ave" / "as-approved" / "ledger.json"
 # the words the page uses for a rule, and the rule
 WORDS = {"Protection of Trees By-law": "cov.trees.replacement",

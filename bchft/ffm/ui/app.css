@@ -87,9 +87,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .wordmark a { color: var(--on-chrome); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; }
 .wordmark a:hover { color: #fff; }
 .wordmark .fr-mark { width: 22px; height: 22px; }
-.wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }/* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
+.wordmark em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--on-chrome-muted); margin-left: 10px; letter-spacing: 0; }
+/* one row of bar (26 Nov 2026: the subtitle and "For the" wrapped it to 119 px at 1366, and back at 1500 to 1660,
    where they need about 1,662 px) */
-@media (max-width: 1719.98px) { .wordmark em, #mode-key { display: none; } }
+@media (max-width: 1719.98px) { .wordmark em { display: none; } }
 .topbar-controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 .topbar .eyebrow { color: var(--on-chrome-muted); }
 .asof { display: flex; align-items: center; gap: 8px; }
@@ -98,19 +99,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* the one loud button: Run the rules, in the signal blue */
 .topbar .btn-primary { background: var(--b-signal-deep); color: #fff; border-radius: 999px; padding: 6px 16px; }
 .topbar .btn-primary:hover:not([disabled]) { background: var(--b-signal); color: #fff; box-shadow: 0 2px 10px rgba(60, 140, 220, .35); }
-/* who is reading: a key and a three-way pill in the top bar; the pressed segment is paper */
-.mode { display: flex; align-items: center; gap: 8px; }
-.mode .eyebrow { margin: 0; }
-.seg-mode { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid var(--chrome-line); }
-/* the pressed segment is one paper thumb that slides to the chosen reader (app.js places it); the buttons sit over it */
-.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px; background: var(--b-paper); transition: transform .22s cubic-bezier(.16, 1, .3, 1), width .22s cubic-bezier(.16, 1, .3, 1); }
-.seg-mode button { position: relative; z-index: 1; border: 0; border-radius: 999px; background: transparent; color: var(--on-chrome-muted); font: 500 12.5px/1 var(--sans); padding: 6px 12px; min-height: 26px; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
-.seg-mode button:hover { color: var(--on-chrome); background: rgba(255, 255, 255, .08); }
-.seg-mode button[aria-pressed="true"] { color: var(--b-ink); background: transparent; }
-/* before the thumb is placed, and wherever script is off, the pressed button keeps its own paper */
-.seg-mode:not(.placed) button[aria-pressed="true"] { background: var(--b-paper); }
-@media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
-.seg-mode button:focus-visible { outline: 2px solid var(--b-signal-night); outline-offset: 1px; }
 /* the memo's rules revision: a key, then R1, R2… in a small ruled box, the way a title block numbers revisions */
 .stamp { display: flex; align-items: center; gap: 6px; }
 .stamp .eyebrow { margin: 0; }
@@ -147,20 +135,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
    blue was 4.44:1 on the ok wash); on a touch screen it is a 44 px target */
 .strip .tour-link { color: var(--s-info-text); }
 @media (pointer: coarse) { .strip .tour-link { min-height: 44px; padding-inline: 12px 4px; } }
-/* the way back to the general tool (5 Dec 2026): a pill at the strip's end, after the walkthrough, in the walkthrough's
-   blue (4.5:1 or more on every wash); "General tool" on a phone, where the status needs the room */
-.strip .general-link { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 4px 12px 4px 9px; min-height: 26px; border: 1px solid currentColor; border-radius: 999px; color: var(--s-info-text); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast); }
-.strip .general-link:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-.strip .general-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.strip .general-link svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.strip .general-link .gl-short { display: none; }
-@media (max-width: 760px) {
-  .strip .general-link .gl-long { display: none; } .strip .general-link .gl-short { display: inline; }
-  /* the status keeps its row and the two links take the next, at its right */
-  .strip { flex-wrap: wrap; row-gap: 2px; }
-  .strip #status-text { flex: 1 1 calc(100% - 19px); }
-}
-@media (pointer: coarse) { .strip .general-link { min-height: 44px; } }
 
 .strip { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 12.5px; border-bottom: 1px solid var(--line); background: var(--status-info); min-width: 0; min-height: var(--strip-h); transition: background-color .25s ease-out; }
 .strip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); flex: 0 0 9px; transition: background-color .25s ease-out; }
@@ -227,7 +201,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .bars { position: static; }
   .inputs-body { grid-template-columns: 1fr; }
   .topbar { padding: 8px 12px; }
-  .wordmark em, .mode .eyebrow { display: none; }
+  .wordmark em { display: none; }
   .input-card, .memo-pane, .memo .card, .export { scroll-margin-top: 8px; }
   /* the title block wraps two cells to a row, without a rule running into the empty space */
   .memo-meta > div { border-right: 0; margin-right: 0; padding-right: 12px; flex-basis: 45%; }
@@ -277,7 +251,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tree-row .x { border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; min-height: 24px; padding: 0; }
 .tree-row .x:hover { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); box-shadow: none; }
 .tree-head { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
-.form-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
 .dirty { font-size: 12px; color: var(--s-uncertain-text); font-weight: 500; }
 
 /* ------------------------------------------------------------------ buttons: dark ink, secondary group; hover lifts, press sinks */
@@ -305,8 +279,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tool { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
 .tool .eyebrow { margin: 0; }
 .tool select { border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; max-width: min(100%, 460px); }
-/* in the card the pickers sit in a row laid on the answer table's columns: a 150px key column, then A, then B */
-.side .pick-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); margin: 0 0 8px; }
+/* in the card the pickers sit in a row laid on the tables' one column grid (`.side col` below): the key, then A, then B
+   over B and the change (8 Dec 2026, Kai: "align each column") */
+.side .pick-row { display: grid; grid-template-columns: var(--side-label) var(--side-ab) var(--side-ab) minmax(0, 1fr); margin: 0 0 8px; }
+.side .pick-row > :nth-child(3) { grid-column: span 2; }
 .side .pick { min-width: 0; padding-right: 8px; }
 .side .pick .tool .eyebrow { color: var(--ink); }
 .side .pick select { width: 100%; max-width: none; }
@@ -317,7 +293,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .side .pick-row { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
   .side .pick-key { display: none; }
   .side .pick { padding-right: 0; }
-  .side .side-head th[scope="row"], .side .side-head thead th:first-child { width: 92px; }
+  .side .pick-row > :nth-child(3) { grid-column: auto; }
   /* a long verdict wraps inside its pill rather than push past the card */
   .side .side-head .pill { white-space: normal; max-width: 100%; overflow-wrap: normal; }
 }
@@ -387,35 +363,52 @@ button, input, select, textarea { font: inherit; color: inherit; }
 html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head-disclaimer, [data-mode="reader"] .panel-disclaimer { display: none; }
 .panel-disclaimer { margin: 4px 2px 0; font-size: 12px; color: var(--muted); max-width: 72ch; }
 /* a jump lands its target below the sticky bars and the tab strip */
-.memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--bars-h) + var(--tabs-h) + 8px); }
+/* (26 Nov 2026: "The four answers" jumps to `.answers`, a column inside the grid, which had no margin and landed 128 px
+   under the bars and the strip; the ledger's rows are reached from every reference) */
+.memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure, .memo-panel .answers, .ledger tr[id^="rule-"] { scroll-margin-top: calc(var(--bars-h) + var(--tabs-h) + 8px); }
 [data-mode="reader"] { --tabs-h: 0px; }
-@media (max-width: 760px) { .memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure { scroll-margin-top: calc(var(--tabs-h) + 8px); } }
+@media (max-width: 760px) { .memo-panel, .memo-panel > *, .memo-panel .card, .memo-panel .figure, .memo-panel .answers, .ledger tr[id^="rule-"] { scroll-margin-top: calc(var(--tabs-h) + 8px); } }
 
 /* ------------------------------------------------------------------ the memo's tabs (26 Nov 2026, memo/tabs.js)
    Manager, Architect and Operator read one part at a time under a strip that sticks under the bars; it reads as a
    sheet index (a mono number, the part's name, the selected one underlined in ink as the title block is ruled), not as
    a segmented switch. The Reader has no strip: every panel shows, in the paper's order. */
-.memo-tabs { position: sticky; top: var(--bars-h); z-index: 4; display: flex; align-items: stretch; gap: 0 22px; margin: 0; padding: 0 2px;
+.memo-tabs { position: sticky; top: var(--bars-h); z-index: 4; display: flex; align-items: stretch; gap: 0 2px; margin: 0; padding: 0 2px;
   background: var(--page); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .memo-tabs::-webkit-scrollbar { display: none; }
 .memo-tabs[hidden] { display: none; }
-.memo-tab { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 0 -1px; padding: 0 1px;
-  background: none; border: 0; border-bottom: 2px solid transparent; font: 500 13px/1 var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap;
-  transition: color var(--t-fast), border-color var(--t-fast); }
+/* 8 Dec 2026 (Kai: "shade 01 summary when im in the summary"): the tab you are in is shaded with the selection tint and
+   set in 600 over its ink rule, so the strip says where you are at a glance; the others stay quiet, a faint wash on
+   hover. The label reserves its 600 width (`.mt-l`'s hidden twin), so choosing a tab never nudges its neighbours. */
+.memo-tab { appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: 0 0 -1px; padding: 0 12px;
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; font: 500 13px/1 var(--sans); color: var(--muted);
+  cursor: pointer; white-space: nowrap; transition: color var(--t-fast), border-color var(--t-fast), background-color var(--t-fast); }
 .memo-tab .mt-n { font: 500 11px/1 var(--mono); color: var(--muted); }
-.memo-tab:hover { color: var(--ink); }
-.memo-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-.memo-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 3px; }
+.memo-tab .mt-l { display: inline-grid; }
+.memo-tab .mt-l::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; user-select: none; pointer-events: none; }
+.memo-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.memo-tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.memo-tab[aria-selected="true"] .mt-n { color: var(--ink); }
+.memo-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -3px; border-radius: 6px 6px 3px 3px; }
 @media (pointer: coarse) { .memo-tab { min-height: 44px; } }
 @media (max-width: 760px) { .memo-tabs { top: 0; } }
 @media (prefers-reduced-motion: reduce) { .memo-tab { transition: none; } }
 /* the panels: one shows at a time; the others are hidden="until-found" (find in page still reaches them, and a match
    selects the tab) or plain hidden where the browser lacks it */
 .memo-panels { display: block; min-width: 0; }
+/* 8 Dec 2026 (Kai: "there is a jitter when switching around btwn tabs"): a short panel (Area schedule, 640 px) after a
+   long one (Ledger, 8,000 px) left the page shorter than the scroll it was at, the browser pulled the page down, and the
+   stuck strip came loose and jumped 80 px, then back on the next tab. The panels keep a screen's height under the strip,
+   so a panel's top can always sit just under it and the strip never moves. */
+html:not([data-mode="reader"]) .memo-panels { min-height: calc(100vh - var(--bars-h) - var(--tabs-h)); }
+@media (max-width: 760px) { html:not([data-mode="reader"]) .memo-panels { min-height: calc(100vh - var(--tabs-h)); } }
 .memo-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .memo-panel[hidden]:not([hidden="until-found"]) { display: none; }
 .memo-panel:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
-.memo-panel.panel-in { animation: land 150ms ease-out; }
+/* a tab's panel settles in from an already-visible state (8 Dec 2026: it faded in from nothing, so every switch blanked
+   the page for a frame and read as a flicker) */
+.memo-panel.panel-in { animation: panel-in 140ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes panel-in { from { opacity: .6; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .memo-panel.panel-in { animation: none; } }
 
 /* Answers: the ask beside the four answers where the tab is wide enough for both at a reading width, the summary
@@ -474,9 +467,6 @@ html:not([data-mode="reader"]) .memo-index, html:not([data-mode="reader"]) .head
 .save-inline .field { flex: 1 1 180px; margin: 0; }
 .save-inline .help { flex-basis: 100%; }
 .stale-band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: color-mix(in srgb, var(--amber) 11%, var(--panel)); font-size: 13px; }
-/* a deliberate mode, not a warning, so signal blue rather than amber: a hairline and a faint wash, the same shape
-   as .stale-band (5 Dec 2026, confidential-address mode for transition housing) */
-.confidential-band { padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--blue) 45%, var(--line)); background: color-mix(in srgb, var(--blue) 9%, var(--panel)); font-size: 13px; }
 .stage-head .resume { margin-bottom: 8px; }
 /* the pickers and the view switch wait until there is a run to open or compare */
 [data-mode="manager"] .memo-pane.no-run .memo-tools { display: none; }
@@ -531,7 +521,7 @@ details.sg-group[open] > summary.sg-head::before { content: "▾ "; }
 .op-table tr.op-result td, .op-table tr.op-result th { border-top: 1px solid var(--line-strong, var(--line)); }
 .ops-confirm label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .pf-lines code { font: 11px var(--mono); overflow-wrap: anywhere; }
-.pf-lines .ph-tag, .predev-table .ph-tag, .prop-row .conf { font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--s-uncertain-text); white-space: nowrap; }
+.pf-lines .ph-tag, .prop-row .conf { font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--s-uncertain-text); white-space: nowrap; }
 .pf-lines p.cont { color: var(--muted); font-size: 11.5px; margin: 8px 0 0; max-width: 70ch; }
 .money-next { max-width: 70ch; }
 /* the architect's money (17 Nov 2026): the verdict, then the pro-forma behind one line that carries its three figures;
@@ -570,32 +560,54 @@ table.plain td.status { white-space: nowrap; }
 .section ul { margin: 0; padding-left: 18px; }
 .section li { margin: 3px 0; }
 
-.ledger details.layer { border-top: 1px solid var(--line); }
-.ledger details.layer:first-of-type { border-top: 0; }
-.ledger details.layer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 4px; margin: 0 -4px; border-radius: 4px; font-weight: 600; user-select: none; transition: background-color .12s ease-out; }
+/* The ledger's hierarchy (8 Dec 2026, Kai: "institute hierarchy to make it easier to read"): each layer a tinted band
+   (its letter in a ruled square, its name in ink and its document in grey, the counts that ask something as pills and
+   the rules that did not apply as a quiet count); in a row the rule's title leads over its id, the finding's first
+   sentence is in ink and the rest grey, the numbers are a key and figure a line, and a failing rule's row is washed. */
+.ledger details.layer { margin: 0 0 6px; }
+.ledger details.layer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent); user-select: none; transition: background-color .12s ease-out; }
 .ledger details.layer > summary:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ledger details.layer[open] > summary { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .ledger details.layer > summary::-webkit-details-marker { display: none; }
-.ledger details.layer > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: 0 0 auto; transition: transform .15s; }
+.ledger details.layer > summary::after { content: ""; margin-left: 4px; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); flex: 0 0 auto; transition: transform .15s; }
 .ledger details.layer[open] > summary::after { transform: rotate(45deg); }
-.ledger summary .layer { font-size: 13px; }
-.ledger summary .layer-title { color: var(--muted); font-weight: 400; font-size: 12px; }
-.ledger summary .counts { display: flex; gap: 4px; flex-wrap: wrap; margin-right: 14px; }
-.ledger table.plain { font-size: 11.5px; margin: 4px 0 10px; table-layout: fixed; }
-.ledger col.c-rule { width: 22%; } .ledger col.c-status { width: 112px; } .ledger col.c-finding { width: 38%; } .ledger col.c-nums { width: 20%; } .ledger col.c-src { width: 20%; }
+.ledger summary .layer { flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 4px; font: 600 12px/1 var(--mono); color: var(--ink); }
+.ledger summary .layer-title { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.ledger summary .layer-name { font: 600 14px/1.3 var(--sans); color: var(--ink); }
+.ledger summary .layer-doc { font-size: 12px; color: var(--muted); }
+.ledger summary .counts { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.ledger summary .na-count { font-size: 12px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.ledger table.plain { font-size: 12px; margin: 2px 0 14px; table-layout: fixed; }
+.ledger table.plain > tbody > tr > td { padding: 10px 12px 10px 0; line-height: 1.45; }
+.ledger table.plain > tbody > tr > td:first-child { padding-left: 12px; }
+.ledger table.plain > thead th:first-child { padding-left: 12px; }
+.ledger table.plain > tbody > tr.st-fail > td { background: color-mix(in srgb, var(--s-fail-wash) 60%, transparent); }
+.ledger col.c-rule { width: 22%; } .ledger col.c-status { width: 112px; } .ledger col.c-finding { width: 36%; } .ledger col.c-nums { width: 22%; } .ledger col.c-src { width: 20%; }
 .ledger td { overflow-wrap: anywhere; }
-.ledger .rule-title { font-weight: 600; }
+.ledger .rule-title { font-weight: 600; font-size: 12.5px; color: var(--ink); }
 .ledger .rule-title .rev { margin-left: 4px; }
-.ledger .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
-.ledger .nums { color: var(--muted); font: 11px/1.5 var(--mono); }
+.ledger .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 3px; }
+.ledger td.finding { font-size: 12.5px; }
+.ledger .nums-list { margin: 0; display: grid; gap: 3px; }
+.ledger .nums-list > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.ledger .nums-list dt { font-size: 11.5px; color: var(--muted); }
+.ledger .nums-list dd { margin: 0; font-size: 11.5px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: normal; }
 .ledger td.src a { font-size: 11.5px; }
-@media (max-width: 1365px) { .ledger col.c-finding { width: 34%; } .ledger col.c-nums { width: 16%; } .ledger col.c-src { width: 20%; } }
+@media (max-width: 1365px) { .ledger col.c-finding { width: 33%; } .ledger col.c-nums { width: 20%; } .ledger col.c-src { width: 20%; } }
 /* on a phone each rule is a block of its own, its parts keyed (24 Nov 2026: five fixed columns in 320 px made rows up
    to 3,693 px tall, and one source link broke over 35 lines) */
 @media (max-width: 760px) {
   .ledger table.plain, .ledger table.plain > tbody, .ledger table.plain > tbody > tr, .ledger table.plain > tbody > tr > td { display: block; width: auto; }
   .ledger table.plain > colgroup, .ledger table.plain > thead { display: none; }
   .ledger table.plain > tbody > tr:not(.na-row) { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .ledger table.plain > tbody > tr > td { border: 0; padding: 2px 0; }
+  .ledger table.plain > tbody > tr > td, .ledger table.plain > tbody > tr > td:first-child { border: 0; padding: 2px 0; }
+  .ledger table.plain > tbody > tr.st-fail { padding-inline: 8px; background: color-mix(in srgb, var(--s-fail-wash) 60%, transparent); }
+  .ledger table.plain > tbody > tr.st-fail > td { background: none; }
+  .ledger table.plain > tbody > tr > td:empty { display: none; }
+  .ledger summary .layer-title { flex: 1 1 0; }
+  .ledger details.layer > summary::after { order: 2; }
+  .ledger summary .counts { order: 3; flex-basis: 100%; margin-left: 32px; }
   .ledger table.plain > tbody > tr > td[data-k]::before { content: attr(data-k); display: block; margin-top: 4px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .ledger table.plain > tbody > tr > td.status { padding: 4px 0; }
 }
@@ -654,6 +666,8 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .fig-outright { background: color-mix(in srgb, var(--c-lane) 45%, var(--c-paper)); border: 1.5px dashed var(--c-street) !important; }
 .fig-bench { background: none; border: 0 !important; border-top: 2px dashed var(--c-bench) !important; height: 0 !important; }
 .fig-env { background: none; border: 1px dashed var(--c-env) !important; }
+/* the property line in FIG 01's key: a phantom line, long and two short, as the plan draws it (8 Dec 2026) */
+.fig-lot { border: 0 !important; height: 1.5px !important; width: 22px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 9px, transparent 9px 11px, var(--c-drawink) 11px 13px, transparent 13px 15px, var(--c-drawink) 15px 17px, transparent 17px 19px); }
 /* the outright height limit in FIG 02, a dash-dot line of its own apart from the outright mass (20 Nov 2026) */
 .fig-limit { border: 0 !important; height: 1.5px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 7px, transparent 7px 9px, var(--c-drawink) 9px 10.5px, transparent 10.5px 12.5px); }
 .fig-tree { background: var(--c-tree); opacity: .55; border-radius: 50%; width: 10px !important; height: 10px !important; }
@@ -778,7 +792,6 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .fig-legend i { width: 11px; height: 11px; border: 1px solid #5f6672; border-radius: 2px; }
 /* the block editor's chrome, after a second architects' run (25 Nov 2026): groups that fold, a message line over the
    plate, a program panel that scrolls by itself, the way in from the title block */
-[data-mode="manager"] #open-editor-btn, [data-mode="reader"] #open-editor-btn, [data-mode="operator"] #open-editor-btn { display: none !important; }
 .ed-group { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; background: var(--field); }
 .ed-group > summary { cursor: pointer; }
 .ed-group[open] > summary { margin-bottom: 8px; }
@@ -938,7 +951,7 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 
 /* ------------------------------------------------------------------ touch: 44px targets on a coarse pointer */
 @media (pointer: coarse) {
-  .btn, .tri button, .segbtn, .rail-toggle, .seg-mode button { min-height: 44px; }
+  .btn, .tri button, .segbtn, .rail-toggle { min-height: 44px; }
   .field input[type="text"], .field input[type="number"], .field select, .tool select, .asof input[type="date"] { min-height: 44px; }
   .tree-row { grid-template-columns: 40px 1fr 64px 84px 44px; }
   .tree-row input, .tree-row select, .tree-row .x { min-height: 44px; }
@@ -980,13 +993,25 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .side .side-lead code { font-size: 11px; color: var(--muted); }
 .side .side-head { margin-bottom: 10px; }
 /* a verdict in the comparison is a word in its status's text colour; the pill shape stays the six statuses' own */
+/* A verdict in its own words with its status's mark before it (util.js marked; the Marked Word Rule): the pill's 14px
+   round glyph without the pill's wash, so it sits in a sentence, a list or a table cell. */
+.mw { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; color: var(--mwt, var(--s-na-text)); }
+.mw::before { content: "–"; flex: none; align-self: center; display: inline-flex; width: 14px; height: 14px; border-radius: 50%; align-items: center; justify-content: center; font: 700 9.5px/1 var(--sans); color: var(--on-signal); background: var(--mwm, var(--s-na)); }
+/* each glyph twice: the second with empty alternative text, so a screen reader reads the word and not "ballot x" (the
+   second critique); a browser without the syntax keeps the first */
+.mw-pass { --mwt: var(--s-pass-text); --mwm: var(--s-pass); } .mw-pass::before { content: "✓"; content: "✓" / ""; }
+.mw-conditional { --mwt: var(--s-conditional-text); --mwm: var(--s-conditional); } .mw-conditional::before { content: "!"; content: "!" / ""; color: var(--on-warn); }
+.mw-fail { --mwt: var(--s-fail-text); --mwm: var(--s-fail); } .mw-fail::before { content: "✗"; content: "✗" / ""; }
+.mw-uncertain { --mwt: var(--s-uncertain-text); --mwm: var(--s-uncertain); } .mw-uncertain::before { content: "?"; content: "?" / ""; color: var(--amber-ink); box-shadow: inset 0 0 0 1px var(--amber); }
+.mw-info { --mwt: var(--s-info-text); --mwm: var(--s-info); } .mw-info::before { content: "i"; content: "i" / ""; font-family: var(--mono); }
+.mw-na::before { content: "–"; content: "–" / ""; }
+@media print { .mw::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .vword { font-weight: 600; color: var(--vw, var(--ink)); }
 .vword.vw-pass { --vw: var(--s-pass-text); } .vword.vw-conditional { --vw: var(--s-conditional-text); }
 .vword.vw-fail { --vw: var(--s-fail-text); } .vword.vw-uncertain { --vw: var(--s-uncertain-text); } .vword.vw-na { --vw: var(--muted); }
 /* the answer table's header row carries the run names for a screen reader only; the pickers above head it on screen */
 .side .side-head thead th { height: 0; padding: 0; border: 0; line-height: 0; }
-.side .side-head th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); width: 150px; }
-.side .side-head thead th:first-child { width: 150px; }
+.side :is(.side-head, .side-money) th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); }
 /* each run's open items, behind a disclosure, with the person who resolves them */
 .side .side-open { margin: 0 0 8px; font-size: 12px; }
 .side .side-open summary, .side .side-same summary { cursor: pointer; color: var(--ink); font-weight: 500; padding: 3px 0; }
@@ -996,7 +1021,10 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .side .side-same { margin: 6px 0 0; font-size: 12px; }
 .side .side-same table { margin-top: 4px; }
 .side .side-note { margin: 8px 0 0; font-size: 11.5px; }
-.side col.c-rule { width: 38%; } .side col.c-ab { width: 31%; }
+/* one column grid for every table in the card: the row's name, A, B, the change (empty where a table has none) */
+.side { --side-label: 32%; --side-ab: 26%; }
+@media (max-width: 760px) { .side { --side-label: 25%; --side-ab: 28.5%; } }
+.side col.c-label { width: var(--side-label); } .side col.c-ab { width: var(--side-ab); } .side col.c-chg { width: auto; }
 .side td { vertical-align: top; overflow-wrap: anywhere; font-size: 11.5px; }
 .side .rule-title { font-weight: 600; }
 .side .rule-id { color: var(--muted); font: 11px var(--mono); display: block; margin-top: 2px; }
@@ -1018,6 +1046,11 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .found-site .cont { color: var(--muted); }
 .reading-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .reading-list li { display: flex; align-items: center; gap: 8px; }
+/* the district's uses, each status in a column of its own so the kinds line up (26 Nov 2026) */
+.lot-uses { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 12.5px; line-height: 1.45; }
+.lot-uses li { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+.lot-uses .mw { font-size: 12px; }
+@media (max-width: 520px) { .lot-uses li { grid-template-columns: minmax(0, 1fr); } }
 /* the site read before the run: a plain word for whether a rule applies, never a status pill (the verdicts are the memo's) */
 .rmark { flex: 0 0 auto; display: inline-block; min-width: 104px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; white-space: nowrap; }
 .rmark.rm-needs { border-style: dashed; color: var(--ink); }
@@ -1143,6 +1176,20 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .me-panel input { width: 100%; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
 .me-panel .help { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .me-panel .form-actions { margin-top: 8px; }
+/* below 760 px (where the bar wraps and stops sticking) the name panel and the Issue form hang from the bar's edge with
+   the page's 16 px gutters (26 Nov 2026: anchored to their buttons, the name panel stood 2 px from the screen's left edge
+   at 390 px and the Issue form ran 133 px off it, its "Mark R2 issued" unreachable) */
+@media (max-width: 759.98px) {
+  .topbar { position: relative; }
+  /* (prefixed: the Issue form's own rules come later in this file and would otherwise win) */
+  .topbar .me, .topbar .issue-top { position: static; }
+  .topbar .me-panel, .topbar .issue-pop { left: 16px; right: 16px; width: auto; top: calc(100% - 2px); }
+}
+.issue-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.45; max-width: 64ch; }
+/* the forms that drop from the bar are paper, not chrome: their one primary is Ink, as everywhere off the bar (DESIGN.md
+   Buttons; 26 Nov 2026: the Issue form's took the bar's signal blue) */
+.topbar .issue-pop .btn-primary, .topbar .me-panel .btn-primary { background: var(--ink); color: var(--panel); padding: 6px 14px; }
+.topbar .issue-pop .btn-primary:hover:not([disabled]), .topbar .me-panel .btn-primary:hover:not([disabled]) { background: var(--ink); color: var(--panel); box-shadow: none; opacity: .9; }
 @media (pointer: coarse) { .me-btn { min-height: 44px; } }
 @media print { .me { display: none; } }
 .issue-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--b-amber-night); box-shadow: 0 0 0 3px color-mix(in srgb, var(--b-amber-night) 30%, transparent); }
@@ -1172,12 +1219,37 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .board-draft { margin: 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 @media (pointer: coarse) { .issue-btn { min-height: 44px; } }
 @media print { .issue-top { display: none !important; } }
+/* Send (1 Dec 2026, send.js): three fields to a row where they fit; what it made, a link to copy and a file to save */
+.send-panel .issue-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.send-head { margin: 0; font-size: 13px; line-height: 1.45; }
+.send-head b { font-weight: 600; }
+.send-link { display: flex; gap: 8px; align-items: center; }
+.issue-pop .send-link input { flex: 1 1 auto; min-width: 0; font: 400 11.5px/1.4 var(--mono); color: var(--muted); background: var(--page); }
+.send-long { margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: 4px; background: var(--s-uncertain-wash); color: var(--s-uncertain-text); font-size: 12.5px; }
+/* A memo someone sent (send.js): a band of paper under the status line, with the bars, saying who sent which revision
+   for whom, and that it stays as sent; the note and any rules change beneath. Not chrome: the memo's own paper. */
+.arrival { padding: 8px 16px 10px; background: var(--panel); color: var(--ink); border-bottom: 2px solid var(--ink); }
+.arrival-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.arrival-who { flex: 1 1 420px; margin: 0; font-size: 13px; line-height: 1.45; }
+.arrival-who b { font-weight: 600; }
+.arrival-keep { color: var(--muted); }
+.arrival-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.arrival-note, .arrival-quiet, .arrival-warn { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; max-width: 96ch; }
+.arrival-note .eyebrow { margin-right: 6px; }
+.arrival-quiet { color: var(--muted); }
+.arrival-warn { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: 4px; background: var(--s-uncertain-wash); color: var(--s-uncertain-text); }
+.arrival-warn .mono { font: 400 11px/1 var(--mono); }
+@media (max-width: 759.98px) { .arrival { padding: 8px 16px; } .arrival-who { flex-basis: 100%; } }
+@media print { .arrival { display: none !important; } }
 [data-mode="architect"] #guide { display: none !important; }
 
 /* ------------------------------------------------------------------ who is reading: the three flows as three layouts
    manager (the default) is the page as above. architect opens the drawings beside the answers sooner and leads the export
    bar with Revit. reader takes the inputs, the run controls and the steps away and sets the memo in a reading column. */
 [data-mode="architect"] #export-actions #pdf-btn { background: var(--group); color: var(--ink); }
+/* the architect's Download PDF is the pre-application package (preapp.js, 8 Dec 2026); the memo itself is Memo PDF under
+   More formats, and the formats note's sentence about it, both for the architect's layout only */
+:root:not([data-mode="architect"]) #pdf-memo-btn, :root:not([data-mode="architect"]) .formats-note .for-architect { display: none; }
 /* the architect's Revit leads: moved first in the DOM by modes.js, so the keyboard meets it first too (24 Nov 2026: a
    CSS order put it first on screen and last in the tab order) */
 [data-mode="architect"] #export-actions #revit-btn { background: var(--ink); color: var(--panel); border-color: transparent; }
@@ -1212,6 +1284,12 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 /* a reference chip on the theme's own group fill (17 Nov 2026: `--panel-2` was never defined, so the chip kept a light
    fallback under night ink, 1.06:1) */
 .ref { font: 600 11px/1 var(--mono); color: var(--ink); background: var(--group); border-radius: 3px; padding: 2px 5px; margin-right: 4px; white-space: nowrap; }
+/* a reference that links to its ledger row: the same tag, its link shown by a rule under it on hover and focus */
+a.ref { text-decoration: none; cursor: pointer; }
+a.ref:hover { text-decoration: underline; text-underline-offset: 2px; }
+a.ref:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* the ledger row a reference lands on, marked for a moment, and clear of the bars and the tab strip */
+.ledger tr[id^="rule-"]:target, .ledger tr.is-landed { background: color-mix(in srgb, var(--blue) 10%, transparent); }
 .bnd-edges { margin: 6px 0 0; font-size: 12px; }
 .bnd-edges input { width: 90px; }
 [data-mode="reader"] .memo-head h1 { font-size: 34px; }
@@ -1313,11 +1391,29 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .ask-table tbody th .ask-why { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.4; max-width: 52ch; }
 .ask-table .ask-why a { color: var(--blue); }
 .ask-lead { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 70ch; }
+/* what City staff said about a site answer (5 Dec 2026, piece 6): the record in Who answers, the form under the row */
+.ask-table .staff-open { margin-top: 4px; }
+.ask-table .staff-rec { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; color: var(--ink); }
+.ask-table .staff-rec-h { font-weight: 500; }
+.ask-table .staff-rec q { flex-basis: 100%; color: var(--muted); font-style: italic; }
+.ask-table .staff-drop { margin-left: -6px; }
+.ask-table tr.staff-row > td { padding: 0 0 10px; }
+.staff-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr); gap: 8px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 12.5px; }
+.staff-form .staff-form-h { grid-column: 1 / -1; margin: 0; color: var(--ink); }
+.staff-form label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+.staff-form .staff-words { grid-column: 1 / -1; }
+.ask-table .staff-form select, .ask-table .staff-form input { width: 100%; max-width: none; border: 1px solid var(--line); background: var(--field); border-radius: 4px; padding: 5px 8px; font-size: 12.5px; color: var(--ink); min-height: 32px; }
+.staff-form .help { grid-column: 1 / -1; margin: 0; }
+.staff-form .staff-acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+@media (max-width: 640px) { .staff-form { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .ask-table .staff-form select, .ask-table .staff-form input { min-height: 44px; } }
 
 /* ------------------------------------------------------------------ stop 02 laid out again (26 Nov 2026, a UX
    designer's brief): the decision first, every default in words, the rest on request, Continue always in reach */
 /* the questions as two columns, who answers said after the question where it is not the manager */
 .ask-table.ask-two tbody th { width: 52%; }
+/* stacked on a phone, the question takes the row (26 Nov 2026: it kept 52% and wrapped at about 20 characters) */
+@media (max-width: 640px) { .ask-table.ask-two tbody th { width: auto; } }
 .ask-who-note { font-weight: 400; color: var(--muted); font-size: 12px; }
 /* For: one sentence that opens */
 .for-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
@@ -1329,6 +1425,9 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .lot-line { margin: 0; font-size: 12.5px; color: var(--muted); }
 .ask-fold[open] { display: flex; flex-direction: column; gap: 10px; }
 /* Continue in reach at every width: the card's foot sticks to the window's foot */
+/* a field the keyboard reaches is scrolled clear of the sticky foot (26 Nov 2026: a capital source row tabbed into at
+   1440 × 900 landed entirely behind it) */
+html:has(#stage-card .stage-foot) { scroll-padding-bottom: 84px; }
 .stage-foot { position: sticky; bottom: 0; z-index: 2; margin: 18px -20px -16px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-panel) var(--r-panel); }
 /* what the lot and the rules allow: beside the card from 1600 px, open; under it, folded, below */
 .stage-aside { padding: 12px 16px; }
@@ -1459,12 +1558,20 @@ button.fig4-v:hover::after { background: var(--ink); }
   .ask-table thead { display: none; }
   .ask-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ask-table tbody th, .ask-table td { border: 0; padding: 2px 0; }
+  /* (26 Nov 2026: `.ask-table tbody th { width: 40% }` outweighed the reset above, so at 390 px the questions wrapped at
+     about 20 characters while 60% of the row stood empty) */
+  .ask-table tbody th { width: auto; }
   .ask-table .ask-who { width: auto; }
 }
 
 /* the architect's left column: two schedules under two tabs, one row per input */
 .rail-tabs { align-self: flex-start; }
-[data-mode="manager"] #rail-tabs, [data-mode="reader"] #rail-tabs { display: none; }
+[data-mode="manager"]:not([data-rail="inputs"]) #rail-tabs, [data-mode="reader"] #rail-tabs { display: none; }
+/* the manager's column: Stops | Every input over it (1 Dec 2026); the architect's is always the schedules, and the
+   reader and the operator have no column */
+.rail-view { display: none; }
+/* a line of its own, so it never reads as two more tabs beside Site | Option */
+[data-mode="manager"] .rail-view { display: flex; width: max-content; margin: 0 0 12px; }
 .file-pick { flex-direction: row; align-items: center; gap: 8px; }
 .file-pick label { flex: 0 0 auto; }
 .file-pick select { flex: 1 1 auto; min-width: 0; }
@@ -1475,6 +1582,15 @@ button.fig4-v:hover::after { background: var(--ink); }
 .sch-group { padding: 10px 0 4px; }
 .sch-group + .sch-group { border-top: 1px solid var(--line); margin-top: 4px; }
 .sch-head { font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 2px; }
+/* the funders' terms, folded by default (5 Dec 2026): the head is the toggle, its count in plain case beside it */
+.sch-terms > summary.sch-head { cursor: pointer; list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; padding: 2px 0; }
+.sch-terms > summary::-webkit-details-marker { display: none; }
+.sch-terms > summary::before { content: ""; align-self: center; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 2px; }
+.sch-terms[open] > summary::before { transform: rotate(45deg); }
+.sch-terms[open] > summary { margin-bottom: 4px; }
+.sch-terms > summary:hover { color: var(--ink); }
+.sch-terms-n { font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .sch-terms > summary::before { transition: none; } }
 /* the Ref column is a fixed width, so the Value column's edge does not jog from row to row with the chip's (17 Nov 2026) */
 .sch-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 64px; grid-template-areas: "item val ref"; gap: 4px 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
 .sch-row.wide { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "item ref" "val val"; }
@@ -1545,6 +1661,8 @@ button.fig4-v:hover::after { background: var(--ink); }
 
 /* the top bar's Run for the manager: quiet, Run again, live only once the memo is out of date */
 .topbar .btn-primary.btn-again { background: transparent; color: var(--on-chrome); border-color: var(--chrome-line); }
+/* a date moved where no rule this memo read has changed: offered, never urged (26 Nov 2026) */
+.topbar .btn-primary.btn-again.is-quiet { color: var(--on-chrome-muted); border-style: dashed; }
 .topbar .btn-primary.btn-again:hover:not([aria-disabled="true"]) { background: rgba(255, 255, 255, .08); color: #fff; box-shadow: none; }
 
 /* the memo's actions in its title block; the export footer keeps the note and the Revit panel, and shows only
@@ -1555,6 +1673,8 @@ button.fig4-v:hover::after { background: var(--ink); }
 .memo-pane:not(.has-memo) #step-export { display: none; }
 /* Revit is the architect's: the manager's row is the PDF, issuing, Print and the other formats */
 [data-mode="manager"] #revit-btn, [data-mode="manager"] #export-panel { display: none !important; }
+/* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
+:root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
 .memo-pane.staging .memo-tools { display: none; }
 .no-memo h1 { margin-bottom: 8px; }
 .no-memo .quiet { max-width: 62ch; }
@@ -1609,7 +1729,7 @@ button.fig4-v:hover::after { background: var(--ink); }
 .clauses .na-list li { break-inside: avoid; margin: 0 0 4px; }
 .clauses .na-list .rule-id { display: inline; margin-left: 4px; }
 /* the first layout is placed, not animated (main.js adds .settled once init has opened what the link asks for) */
-html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
+html:not(.settled) .panes { transition: none; }
 /* a link on a status wash takes the card's ink, underlined in the signal colour (4.17:1 as plain blue on the fail wash) */
 .answer[data-verdict] a:not(.btn) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 2px; }
 @media (max-width: 760px) {
@@ -1675,6 +1795,24 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
    characters a line at 1366 px) */
 .memo-panels .answer p:not(.verdict), .memo-panels .answer li, .memo-panels .answer .finding { max-width: 82ch; }
 .memo-panels .answer .also-uncertain { margin-top: 10px; font-size: 12px; }
+/* answer 3 by who must be hired (5 Dec 2026, the wish list's piece 6): a trade a row, its items as short tags; what City
+   staff said, under it */
+.answer .hire, .answer .staff-said { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.answer .hire-h { margin: 0 0 6px; font-size: 12.5px; font-weight: 500; color: var(--ink); }
+.hire-list { margin: 0; display: grid; gap: 0; }
+.hire-g { display: grid; grid-template-columns: minmax(150px, 15rem) minmax(0, 1fr); gap: 4px 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.hire-g:last-child { border-bottom: 0; }
+.hire-g dt { font-size: 12.5px; color: var(--ink); }
+.hire-g[data-kind="hire"] dt { font-weight: 500; }
+.hire-g[data-kind]:not([data-kind="hire"]) dt { color: var(--muted); }
+.hire-g dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.hire-i { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 7px; font-size: 12px; line-height: 1.5; border: 1px solid var(--line); border-radius: 999px; }
+.hire-i .ref { margin: 0; }
+.hire-enq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; }
+.hire-enq .cont { font-size: 12px; max-width: 64ch; }
+.answer .staff-said ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.answer .staff-said .cont { margin: 6px 0 0; font-size: 12px; }
+@media (max-width: 640px) { .hire-g { grid-template-columns: minmax(0, 1fr); } }
 
 /* ------------------------------------------------------------------ (20 Nov 2026) the memo after the six-reviewer
    critique: the answers first, the money and the open items drawn, the words a board reader asked about */
@@ -1808,12 +1946,13 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .side-overlay figcaption { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); max-width: 80ch; }
 .side .side-cellnote { margin-top: 3px; font-size: 11.5px; white-space: normal; max-width: 40ch; }
 .side .side-head td { white-space: normal; }
-.side .side-money col.c-label { width: 34%; } .side .side-money col.c-num { width: 22%; }
-.side table.side-money th.num, .side table.side-money td.num { text-align: right; padding-left: 8px; padding-right: 0; font-variant-numeric: tabular-nums; }
+/* the figures start at their column's left edge, as the verdicts and the rules above and below them do (8 Dec 2026:
+   right-aligned figures had each run's column start at three places down the card) */
+.side table.side-money th.num, .side table.side-money td.num { text-align: left; font-variant-numeric: tabular-nums; }
 .side table.side-money td.num { white-space: nowrap; }
-.side .side-money .th-name { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.side .th-name { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .side .side-stacks { margin: 14px 0 4px; }
-@media (max-width: 760px) { .side .side-money col.c-label { width: 31%; } .side .side-money col.c-num { width: 23%; } .side table.side-money td.num { white-space: normal; } }
+@media (max-width: 760px) { .side table.side-money td.num { white-space: normal; } }
 /* clauses: the findings first, the notes that only inform folded under them; a cell across three columns keeps a measure */
 .clauses .info-fold { margin: 10px 0 0; }
 .clauses .info-fold > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
@@ -1879,11 +2018,23 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .op-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .op-checks li { padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; }
 .op-checks li[data-status="missing"] { border-color: color-mix(in srgb, var(--amber) 55%, var(--line)); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
-.pill-mini { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.op-checks li .mw { margin: 0 4px; font-size: 12.5px; }
+/* what signing vouches for (26 Nov 2026): the operator's own figures against the screen's placeholders, then what it means */
+.op-tally { margin: 10px 0 2px; font-size: 13px; line-height: 1.45; }
+.op-attest { margin: 0 0 10px; font-size: 12.5px; max-width: 60ch; }
+.op-sign-msg { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; max-width: 60ch; }
+.op-sign-msg:empty { display: none; }
+/* still pressable, so a press says why beside it (the base rule takes pointer events away) */
+#op-sign[aria-disabled="true"] { opacity: .55; cursor: not-allowed; pointer-events: auto; }
 .area-schedule h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+/* a heading with a sub-line: the sub-line goes under it, not beside it (26 Nov 2026: `.card h2` is a flex row, so at
+   390 px "The operator's figures" stood 90 px wide beside its sub-line, and "Area schedule" 72 px) */
+.operator-desk h2, .area-schedule h2 { flex-wrap: wrap; }
+.operator-desk h2 .cont, .area-schedule h2 .cont { flex-basis: 100%; }
 .area-table td.num, .area-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .area-table tr.total th, .area-table tr.total td { font-weight: 600; border-top: 1px solid var(--ink); }
 .table-scroll { overflow-x: auto; }
+.table-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (pointer: coarse) { .op-fields input, .op-sign input { min-height: 44px; } }
 
 /* The program brief's table (24 Nov 2026) */
@@ -1892,36 +2043,6 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .brief-table td { vertical-align: middle; padding: 3px 6px; }
 @media (pointer: coarse) { .brief-table input, .brief-table select { min-height: 44px; } }
 .operator-desk h2 .cont { display: block; font-size: 13px; margin-top: 2px; }
-
-/* The pre-development budget, beside the money answer (5 Dec 2026) */
-.predev-budget h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
-.predev-budget h2 .cont { display: block; font-size: 13px; margin-top: 2px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
-.predev-table th.num, .predev-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.predev-table input[type="number"] { width: 9em; text-align: right; }
-.predev-table tfoot td, .predev-table tfoot th { border-top: 1px solid var(--ink); border-bottom: 0; }
-/* a placeholder labelled on the figure: the figure and its tag over the box that takes the quote (5 Dec 2026) */
-.predev-lead { margin: 0 0 10px; max-width: 68ch; }
-.predev-table .ph-figure { display: block; margin-bottom: 4px; }
-.predev-table td.num .ph-tag { margin-left: 4px; }
-.predev-held { white-space: normal; }
-.predev-ceiling { margin-top: 10px; }
-.predev-ceiling input[type="number"] { width: 9em; }
-.predev-ceiling input[type="text"] { width: 100%; min-width: 160px; margin-top: 2px; }
-@media (pointer: coarse) { .predev-table input, .predev-ceiling input { min-height: 44px; } }
-
-/* The funder's answer and the board's decision, against a revision (5 Dec 2026) */
-.decisions-line { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; }
-.decisions-line b { font-weight: 600; color: var(--ink); margin-right: 4px; }
-.decisions-card h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
-.decisions-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
-.decisions-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
-.decisions-list li:last-child { border-bottom: 0; }
-.decision-kind { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.decision-kind button.is-active { background: var(--accent, var(--ink)); color: var(--panel); border-color: transparent; }
-.decision-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
-.decision-fields textarea { min-height: 54px; }
-.decision-form .form-actions { margin-top: 4px; }
-@media (pointer: coarse) { .decision-fields input, .decision-fields select, .decision-fields textarea { min-height: 40px; } }
 
 /* The front sheet, shaped as an ask; answer 1's three verdicts; where the money comes from; the sources at 03 (25 Nov 2026) */
 .memo-ask h2 { font: 600 12px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
@@ -1932,11 +2053,23 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .ask-dl dd { margin: 0; font-size: 14px; line-height: 1.5; max-width: 72ch; }
 .ask-verdicts, .routes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .ask-k { font-size: 12px; color: var(--muted); }
-.ask-verdicts b, .routes b { font-weight: 600; }
-[data-st="pass"] > b, b[data-st="pass"] { color: var(--s-pass-text); }
-[data-st="conditional"] > b, b[data-st="conditional"] { color: var(--s-conditional-text); }
-[data-st="fail"] > b, b[data-st="fail"] { color: var(--s-fail-text); }
-[data-st="uncertain"] > b, b[data-st="uncertain"] { color: var(--s-uncertain-text); }
+/* the decision wanted leads the ask as a verdict leads an answer (26 Nov 2026, the critique: it was row 5 of 7) */
+.ask-head { padding: 2px 0 12px; margin: 0 0 2px; border-bottom: 1px solid var(--line); }
+.ask-head-k { display: block; font: 600 11px/1.5 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.ask-wanted { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 400; color: var(--ink); max-width: 40ch; text-wrap: balance; }
+.ask-wanted.is-blank { font-size: 15px; color: var(--muted); }
+.ask-wanted:focus { outline: none; }
+.ask-wanted-form { display: grid; gap: 6px; }
+.ask-wanted-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+/* the app's own field at night as by day (26 Nov 2026: unstyled, it took the browser's grey, its placeholder 2.43:1) */
+.ask-wanted-form textarea { width: 100%; min-height: 3.2em; resize: vertical; font: 400 15px/1.4 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: var(--r-control); padding: 7px 9px; }
+.ask-wanted-form textarea::placeholder { color: var(--muted); }
+.ask-wanted-form textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.ask-wanted-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-wanted-note .linkish { margin-left: 4px; }
+.board-ask-line { margin: 0 0 4px; font-size: 13px; max-width: 72ch; }
+.ask-wanted-note { margin: 6px 0 0; font-size: 12.5px; max-width: 64ch; }
+.ask-verdicts li, .routes li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .ask-open { margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 3px; }
 .ask-open li { font-size: 13.5px; }
 .routes { margin: 2px 0 12px; flex-direction: column; gap: 3px; }
@@ -1945,9 +2078,7 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
 .src-table th[scope="row"] { text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
 .src-table th.num, .src-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .src-table tr.src-out th, .src-table tr.src-out td.num { color: var(--muted); }
-.src-st { font-weight: 600; }
-.src-st[data-st="pass"] { color: var(--s-pass-text); } .src-st[data-st="conditional"] { color: var(--s-conditional-text); }
-.src-st[data-st="uncertain"] { color: var(--s-uncertain-text); } .src-st[data-st="fail"] { color: var(--s-fail-text); }
+.src-table td .mw { font-size: 12px; }
 .src-editor { margin-top: 12px; display: grid; gap: 6px; justify-items: start; }
 .src-edit { width: 100%; }
 .src-edit input, .src-edit select { width: 100%; min-width: 0; min-height: 36px; }
@@ -1959,5 +2090,1026 @@ html:not(.settled) .seg-thumb, html:not(.settled) .panes { transition: none; }
   .src-edit thead { display: none; }
   .src-edit tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .src-edit td { width: auto !important; padding: 0; }
+  .src-edit td[data-label]::before { content: attr(data-label); display: block; margin: 0 0 2px; font: 600 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .src-edit input, .src-edit select { min-height: 44px; }
 }
 @media print { .memo-ask { break-inside: avoid; } }
+
+/* ---- Who are you? (29 Nov 2026, roles.js): the role's button in the bar and the question's dialog */
+.role-btn { margin-left: 4px; }
+.role-btn .role-pre { color: var(--on-chrome-muted); font-weight: 400; }
+/* the question as a list and a panel (roles.js, 7 Dec 2026): who you are down the left, each with its small drawing;
+   the role in hand beside it, larger, with the one button. The drawings sit on white paper like every drawing here. */
+/* one size whatever role is in hand (7 Dec 2026, Kai: "the window size should remain consistent"): tall enough for the
+   longest role, the panel scrolling inside it where a narrow window wraps the words further, the button held at its foot */
+.role-dialog { width: min(760px, calc(100vw - 32px)); height: min(476px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(20, 30, 40, .28); overflow: hidden; }
+.role-dialog[open] { display: flex; flex-direction: column; animation: role-in .22s cubic-bezier(.16, 1, .3, 1); }
+.role-dialog::backdrop { background: rgba(20, 30, 40, .45); }
+@keyframes role-in { from { opacity: 0; transform: translateY(8px); } }
+.role-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.role-head h2 { margin: 0; font: 600 18px/1.3 var(--sans); }
+.role-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 0; flex: 1; }
+.role-list { list-style: none; margin: 0; padding: 8px; border-right: 1px solid var(--line); background: var(--field); overflow-y: auto; }
+.role-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--r-control, 4px); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.role-row + .role-row, .role-list li + li { margin-top: 2px; }
+.role-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.role-row.on { background: var(--panel); border-color: var(--line); }
+.role-row:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.role-name { font: 500 13px/1.3 var(--sans); }
+.role-row.on .role-name { font-weight: 600; }
+.role-mark { flex: none; width: 48px; height: 30px; background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 2px; }
+.role-detail { display: flex; flex-direction: column; padding: 16px 18px 18px; overflow-y: auto; min-height: 0; }
+.role-detail > * { flex: none; }
+.role-detail .form-actions { margin-top: auto; padding-top: 12px; }
+.role-detail.turn > * { animation: role-turn .18s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes role-turn { from { opacity: 0; transform: translateY(4px); } }
+.role-paper { background: var(--c-paper); border: 1px solid var(--c-rule); border-radius: 2px; padding: 10px; }
+.role-sheet { display: block; width: 100%; height: 132px; }
+.role-detail h3 { margin: 14px 0 4px; font: 600 16px/1.3 var(--sans); display: flex; align-items: baseline; gap: 10px; }
+.role-line { margin: 0 0 10px; font-size: 14px; line-height: 1.45; max-width: 46ch; text-wrap: pretty; }
+.role-built { font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.role-built.is-drawn { color: var(--s-uncertain-text); }
+.role-built.is-built { color: var(--muted); }
+/* the flow in a few words, one after another, a drawn chevron between them (8 Dec 2026: six-line step lists were cut) */
+.role-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; list-style: none; margin: 0 0 12px; padding: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.role-flow li { display: flex; align-items: center; }
+.role-flow li + li::before { content: ""; width: 5px; height: 5px; margin: 0 9px 0 6px; border-top: 1.25px solid currentColor; border-right: 1.25px solid currentColor; transform: rotate(45deg); opacity: .7; }
+/* what a flow does not cover yet: there for whoever wants it, closed until they do */
+.role-more { margin: 0 0 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.role-more summary { width: fit-content; cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); list-style: none; }
+.role-more summary::-webkit-details-marker { display: none; }
+.role-more summary:hover { text-decoration-color: currentColor; }
+.role-more summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+.role-more p { margin: 6px 0 0; max-width: 60ch; }
+.role-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.role-foot .quiet { font-size: 12px; }
+.role-none { display: flex; flex-direction: column; justify-content: center; flex: 1 !important; max-width: 46ch; }
+.role-none p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.role-none .quiet { font-size: 12px; }
+.role-head h2:focus { outline: none; }
+.role-row { min-height: 44px; }
+@media (max-width: 640px) {
+  .role-dialog { height: min(560px, calc(100dvh - 24px)); }
+  .role-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .role-list { display: flex; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .role-list li + li { margin-top: 0; }
+  .role-row { flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 6px 4px; text-align: center; }
+  .role-name { font-size: 12px; }
+  .role-sheet { height: 104px; }
+}
+@media (prefers-reduced-motion: reduce) { .role-dialog[open], .role-detail.turn > * { animation: none; } }
+
+/* ---- the district's limits as one table (memo/guidelines.js), heading the Clauses tab */
+.guidelines { margin-bottom: 14px; }
+.guidelines h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.gl-basis { font: 500 11px/1 var(--sans); padding: 3px 8px; border-radius: 999px; background: var(--s-na-wash); color: var(--s-na-text); }
+.gl-basis.gl-tested { background: var(--s-conditional-wash); color: var(--s-conditional-text); }
+.gl-note { margin: 0 0 8px; }
+.gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gl-table th, .gl-table td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.gl-table thead th { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.gl-table tbody th { font-weight: 600; white-space: nowrap; }
+.gl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gl-table td.num:nth-child(2) { white-space: normal; }
+.gl-kind { color: var(--muted); font-size: 11px; }
+.gl-clause { color: var(--muted); font-size: 12px; }
+.gl-ref a { font-family: var(--mono); font-size: 11px; }
+.gl-unverified { font-size: 11px; color: var(--s-uncertain-text); }
+
+/* ---- the limits before any program (limits.js; 5 Dec 2026, wish list piece 3): the architect's pane once a site is used */
+.limits h2 { margin: 2px 0 6px; font: 600 17px/1.3 var(--sans); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.limits > .quiet { max-width: 78ch; }
+.lim-table tbody th { white-space: normal; min-width: 9em; }
+.lim-table td { min-width: 8em; }
+.lim-table td b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.lim-note { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; line-height: 1.4; color: var(--muted); max-width: 40ch; }
+.lim-table .lim-on { background: var(--s-na-wash); padding-left: 8px; }
+.lim-table thead th.lim-on { color: var(--ink); }
+.lim-table .gl-clause { white-space: nowrap; }
+.lim-clauses { margin: 10px 0 0; font-size: 12.5px; }
+.lim-clauses ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; max-width: 90ch; }
+.lim-clauses li { margin-bottom: 6px; }
+.lim-fill { margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; }
+.lim-fill:focus { outline: none; }
+.lim-fill .lim-tenures { flex-basis: 100%; }
+.lim-fill-line { margin: 0; flex-basis: 100%; font-size: 13.5px; line-height: 1.5; }
+.lim-fill .help { margin: 0; }
+.lim-fig { margin: 14px 0 0; }
+.lim-fig .fig-body, .lim-fig .fig-section { margin-top: 6px; }
+.lim-reading { margin-top: 14px; }
+@media (max-width: 640px) { .lim-table td { min-width: 6.5em; } .lim-note { max-width: 28ch; } }
+
+/* ---- more than one lot, and the district the run reads (route-stage.js lotsAndZoning) */
+.stage-lots { margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.lots-line { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.lots-warn { margin: 0 0 8px; font-size: 13px; }
+.lots-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.lots-row .field { display: flex; flex-direction: column; gap: 4px; }
+.lots-row .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.lots-add-row { display: flex; gap: 6px; }
+.lots-add-row input { flex: 1; min-width: 0; }
+.lots-row input, .lots-row select { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; min-height: 32px; }
+.lots-row .help { font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* the lots beside the site (5 Dec 2026): dashed on the map, a press adds one; the same lots as buttons under the field */
+.lots-near { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.lots-near .help { margin: 0; font-size: 12px; color: var(--muted); }
+.lots-near-h { font-size: 12px; color: var(--muted); font-weight: 500; }
+.lots-near-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.near-lot .cont { font-weight: 400; }
+.near-other { margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--s-uncertain-text); }
+.stage-map path.stage-near-lot { stroke: var(--c-drawink); stroke-width: 1.2; stroke-dasharray: 4 3; fill: var(--c-envelope); fill-opacity: 0.05; cursor: pointer; transition: fill-opacity .12s ease, stroke .12s ease; }
+.stage-map path.stage-near-lot:hover, .stage-map path.stage-near-lot.on { stroke: var(--c-envelope-line); stroke-dasharray: none; fill-opacity: 0.22; }
+.stage-map.near-busy path.stage-near-lot { cursor: progress; }
+.stage-map .leaflet-tooltip.stage-near-n { padding: 0 3px; border: 0; background: rgba(255, 255, 255, .82); box-shadow: none; font: 600 11px/1.4 var(--sans); color: var(--c-drawink); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .stage-map path.stage-near-lot { transition: none; } }
+/* stop 01's map, right under the address field (5 Dec 2026, Kai's proposal A, then "on one screen with the map"): the
+   City's lots drawn thin, the one under the pointer and the chosen one in the parcel's signal blue, the chosen one
+   named under the map */
+.pick-label { display: block; margin: 16px 0 6px; }
+.stage-map.stage-pick { height: clamp(280px, 46vh, 420px); }
+.pick-under { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pick-under .pick-hint { margin: 0; }
+.pick-under .lots-near { margin-top: 0; }
+.pick-sheet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--c-envelope-line); border-radius: 4px; background: color-mix(in srgb, var(--c-envelope) 8%, var(--panel)); }
+.pick-sheet .pick-name { margin: 0; font-size: 14px; }
+.near-lot[aria-pressed="true"] { border-color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 14%, var(--panel)); }
+/* several lots chosen (5 Dec 2026): the count and area, each lot a chip that lets it go, the button on its own line */
+.pick-many { flex-direction: column; align-items: flex-start; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-chip { font: 500 12.5px/1.2 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--c-envelope-line); border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.pick-chip:hover { background: color-mix(in srgb, var(--c-envelope) 14%, var(--panel)); }
+.pick-chip:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 2px; }
+.pick-chip:disabled { opacity: .6; cursor: default; }
+.stage-map path.stage-pick-lot { stroke: var(--c-drawink); stroke-width: 0.7; fill: var(--c-envelope); fill-opacity: 0.04; cursor: pointer; transition: fill-opacity .12s ease, stroke .12s ease; }
+.stage-map path.stage-pick-lot:hover, .stage-map path.stage-pick-lot.on { stroke: var(--c-envelope-line); stroke-width: 1.4; fill-opacity: 0.2; }
+.stage-map path.stage-pick-lot.chosen { stroke: var(--c-envelope-line); stroke-width: 2.4; fill-opacity: 0.32; }
+@media (prefers-reduced-motion: reduce) { .stage-map path.stage-pick-lot { transition: none; } }
+
+/* ---- a reader in plain words (a homeowner): the funders and the ledger wait a click away, not on the first screen */
+:root[data-plain="1"] .pill { white-space: normal; }
+
+/* ---- a package someone handed over (handoff.js) */
+.package-open { margin: 6px 0 8px; }
+.package-note { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+/* ---- fire distances, a fold in the guidelines card (memo/guidelines.js) */
+.gl-fire { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gl-fire > summary { cursor: pointer; font: 600 13px/1.4 var(--sans); }
+.gl-fire[open] > summary { margin-bottom: 8px; }
+.gl-open { margin: 10px 0 6px; font-size: 13px; line-height: 1.5; }
+.gl-who { color: var(--muted); }
+
+/* ---- the memo's front in plain words (memo/plain.js), for a homeowner */
+.plain-front h2 { margin: 2px 0 10px; font: 600 22px/1.25 var(--serif); }
+.plain-line { margin: 0 0 8px; font-size: 15px; line-height: 1.55; max-width: 68ch; }
+.plain-open { margin: 12px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.plain-open li { margin-bottom: 8px; }
+.plain-who { display: block; color: var(--muted); font-size: 13px; }
+.plain-actions { margin-top: 14px; }
+.plain-note { margin: 12px 0 0; max-width: 72ch; }
+:root[data-plain="1"] #pdf-board-btn { display: none; }   /* no board reads a homeowner's memo */
+
+/* ---- cohousing (cohousing.js): the shared spaces and the mixes at stop 02, the group's card in the memo */
+.coh-block table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.coh-block th, .coh-block td { padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.coh-block .num { text-align: right; white-space: nowrap; }
+.coh-block input[type="number"] { width: 5.5em; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 4px 6px; font-size: 13px; text-align: right; }
+.coh-new input[type="text"] { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 5px 8px; font-size: 13px; }
+.coh-add { margin-top: 8px; align-items: flex-end; }
+/* a mix over the schedule's homes on a lot (5 Dec 2026): its row muted, the route it needs said under the count */
+.coh-cap { margin: 0 0 6px; }
+.coh-block tr.coh-over th, .coh-block tr.coh-over td:not(:last-child) { color: var(--muted); }
+.coh-over-note { display: block; font-size: 11.5px; font-weight: 500; color: var(--s-uncertain-text); white-space: nowrap; }
+.cohousing-card { margin-top: 14px; }
+.cohousing-card h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); }
+
+/* ---- the city planner's home (planner.js, 1 Dec 2026): the drawing is the page. A map that drags and zooms fills
+   everything under the bars; the find bar and the caption sit on it; the sheet for a rezoning test comes in over its
+   right edge. The map and the axonometric are paper: white with the drawing's own inks in either theme. */
+/* the district washes: seven quiet tints for telling one zoning district from the next on the plan. Not statuses, and
+   never the only sign: every lot names its district in its tooltip and in the sheet. */
+.planner { --c-district-1: #c9d6e6; --c-district-2: #e2d6b8; --c-district-3: #c8dfca; --c-district-4: #e6c9c9; --c-district-5: #d6cbe6; --c-district-6: #c5dede; --c-district-7: #e0d4bd;
+  position: fixed; inset: var(--bars-h) 0 0 0; z-index: 4; background: var(--c-paper); overflow: hidden; }
+.pl-map, .pl-axo-box { position: absolute; inset: 0; }
+.pl-map { z-index: 0; isolation: isolate; }
+.pl-map .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(0.7); }
+.pl-map .leaflet-container, .pl-map.leaflet-container { font-family: var(--sans); background: var(--c-half-road); }
+.pl-map .leaflet-bar { border: 1px solid var(--c-half-line); box-shadow: var(--shadow); border-radius: 4px; }
+.pl-map .leaflet-control-zoom a { color: var(--c-drawink); background: var(--c-paper); font: 500 16px/26px var(--sans); }
+.pl-map .leaflet-control-zoom a:hover { background: var(--c-half-road); }
+.pl-map .leaflet-tooltip { font: 400 12px/1.45 var(--sans); color: var(--c-drawink); background: var(--c-paper); border: 1px solid var(--c-half-line); border-radius: 4px; box-shadow: var(--shadow); padding: 6px 8px; }
+.pl-map .leaflet-tooltip::before { display: none; }
+.pl-map .leaflet-control-attribution { font: 400 10px/1.4 var(--sans); background: color-mix(in srgb, var(--c-paper) 82%, transparent); }
+.pl-map path.pl-lot { cursor: pointer; transition: fill-opacity .12s ease-out; }
+.pl-map path.pl-lot:hover { fill-opacity: .62; }
+.planner .pl-axo-box { display: none; z-index: 1; background: var(--c-paper); padding: 132px 20px 56px; }
+.planner[data-mode="axo"] .pl-axo-box { display: block; }
+.planner[data-mode="axo"] .pl-map { visibility: hidden; }
+.pl-axo { width: 100%; height: 100%; display: block; }
+.pl-empty { margin: 40px auto; max-width: 44ch; text-align: center; color: var(--c-drawmuted); font-size: 13px; }
+.ax-lot { fill: var(--c-bldg); stroke: var(--c-half-line); stroke-width: 0.6; cursor: pointer; }
+.ax-lot:hover { fill: var(--c-half-road); }
+.ax-lot:focus-visible { outline: none; stroke: var(--c-envelope-line); stroke-width: 2; }
+.ax-lot.chosen { fill: color-mix(in srgb, var(--c-envelope) 22%, var(--c-paper)); stroke: var(--c-envelope-line); stroke-width: 1.4; }
+.ax-building.side { fill: var(--c-street); stroke: var(--c-drawmuted); stroke-width: 0.35; }
+.ax-building.top { fill: var(--c-lane); stroke: var(--c-drawmuted); stroke-width: 0.35; }
+.ax-env.side, .ax-env.top { fill: var(--c-drawink); fill-opacity: .04; stroke: var(--c-drawink); stroke-width: 0.7; stroke-dasharray: 4 3; pointer-events: none; }
+.ax-env.tested.side, .ax-env.tested.top { fill: var(--c-envelope); fill-opacity: .16; stroke: var(--c-envelope-line); stroke-width: 0.9; stroke-dasharray: none; }
+
+/* what sits on the drawing: the find bar top left, the caption along the foot */
+.pl-chrome { position: absolute; inset: 12px 12px auto 12px; z-index: 2; pointer-events: none; display: flex; flex-direction: column; gap: 8px; }
+.pl-chrome > * { pointer-events: auto; }
+.pl-bar { display: grid; grid-template-columns: minmax(220px, 340px) auto auto; align-items: center; gap: 6px 10px; width: fit-content; max-width: 100%; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel, 6px); box-shadow: var(--shadow); }
+.pl-find { display: flex; gap: 6px; }
+.pl-find input { flex: 1; min-width: 0; min-height: 32px; padding: 6px 10px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.pl-find input::placeholder { color: var(--muted); }
+.pl-find input:focus-visible, .pl-fields select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-find-help { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pl-caption { position: fixed; left: 12px; bottom: 12px; z-index: 2; margin: 0; max-width: min(760px, calc(100vw - 24px)); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12px; line-height: 1.45; color: var(--c-drawink); background: color-mix(in srgb, var(--c-paper) 94%, transparent); border: 1px solid var(--c-half-line); border-radius: 4px; }
+.pl-keys { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; color: var(--c-drawmuted); }
+.pl-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pl-key i { width: 11px; height: 11px; display: inline-block; border: 1px solid var(--c-drawmuted); }
+.pl-key i.k-building { background: var(--c-street); border-color: var(--c-street); }
+.pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 32%, transparent); border: 2px solid var(--c-envelope-line); }
+.pl-key i.k-env { background: transparent; border: 1px dashed var(--c-drawink); }
+.pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 16%, transparent); border-color: var(--c-envelope-line); }
+
+/* the sheet: a rezoning tested on the lots chosen, docked on the drawing's right edge */
+.pl-sheet { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 3; width: min(384px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); box-shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 10px 28px rgba(20, 30, 40, .14); }
+.pl-sheet.fresh { animation: pl-sheet-in .24s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pl-sheet-in { from { transform: translateX(18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-sheet.fresh { animation: none; } }
+.pl-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.pl-sheet-head h2 { margin: 0; font: 600 15px/1.3 var(--sans); }
+.pl-sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pl-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pl-fields .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-fields .label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-fields select { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
+.pl-prompt { margin: 14px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--field); border: 1px dashed var(--line); border-radius: 4px; }
+.pl-results { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-results caption { caption-side: top; text-align: left; padding-bottom: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pl-results th, .pl-results td { padding: 6px 0 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.pl-results th:first-child, .pl-results td:first-child { padding-left: 0; }
+.pl-results thead th { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-results tbody th { font-weight: 500; }
+.pl-results .num { text-align: right; white-space: nowrap; }
+.pl-results .pl-delta { font-weight: 600; }
+.pl-warn { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--s-uncertain-text, #7a5200); }
+.pl-fine { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.pl-sub { margin: 18px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-lots { list-style: none; margin: 0; padding: 0; }
+.pl-lots li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pl-lots .cont { grid-column: 1; font-size: 12px; color: var(--muted); }
+.pl-drop { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 4px 8px; font: 500 12px/1 var(--sans); color: var(--ink); background: var(--group); border: 0; border-radius: 4px; cursor: pointer; }
+.pl-drop:hover { background: color-mix(in srgb, var(--group) 80%, var(--ink)); }
+.pl-drop:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-notes { margin-top: 14px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.pl-notes summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.pl-notes ul { margin: 6px 0 0; padding-left: 16px; }
+.pl-notes li { margin-bottom: 4px; }
+.planner.has-sheet .leaflet-bottom.leaflet-right { right: 396px; }
+.planner.has-sheet .pl-caption { max-width: calc(100vw - 432px); }
+
+@media (max-width: 760px) {
+  .pl-bar { grid-template-columns: 1fr; width: 100%; }
+  .pl-sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 56vh; }
+  .pl-sheet.fresh { animation-name: pl-sheet-up; }
+  .planner.has-sheet .pl-find-help { display: none; }
+  .planner.has-sheet .leaflet-bottom.leaflet-right { right: 0; }
+  .planner.has-sheet .pl-caption { display: none; }
+  .pl-caption { left: 8px; right: 8px; bottom: 8px; max-width: none; }
+  .pl-keys { display: none; }
+  .planner .pl-axo-box { padding: 170px 8px 60px; }
+}
+@keyframes pl-sheet-up { from { transform: translateY(18px); opacity: 0; } }
+
+/* the axonometric drags and zooms; the ground, the streets and the tested envelope's name are drawn on it (1 Dec 2026) */
+.planner .pl-axo-box { padding: 0; }
+.pl-axo { cursor: grab; touch-action: none; user-select: none; }
+.pl-axo.dragging { cursor: grabbing; }
+.pl-axo:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: -3px; }
+.ax-contour { fill: none; stroke: var(--c-bench); stroke-width: 0.5; stroke-opacity: .55; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-contour.five { stroke-width: 1; stroke-opacity: .8; }
+.ax-contour-n { font: 500 8px/1 var(--sans); fill: var(--c-drawnote); pointer-events: none; }
+.ax-street { fill: none; stroke: var(--c-paper); stroke-width: 5; stroke-linecap: round; stroke-opacity: .9; pointer-events: none; }
+.ax-street.lane { stroke-width: 2.5; }
+/* the sidewalks (8 Dec 2026): a band of their placeholder width on the ground, a shade darker than the street */
+.ax-sidewalk { fill: none; stroke: color-mix(in srgb, var(--c-half-line) 88%, var(--c-paper)); stroke-linecap: butt; stroke-linejoin: round; }
+.pl-key i.k-sidewalk { height: 4px; width: 14px; border: 0; background: color-mix(in srgb, var(--c-half-line) 70%, var(--c-paper)); }
+.ax-street-n { font: 500 9px/1 var(--sans); letter-spacing: .04em; fill: var(--c-drawmuted); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2.5; pointer-events: none; }
+.ax-building.ghost.side, .ax-building.ghost.top, .ax-building.ghost.roof { fill-opacity: .28; stroke-opacity: .45; }
+.ax-env-n { font: 600 10px/1 var(--sans); fill: var(--c-envelope-line); paint-order: stroke; stroke: var(--c-paper); stroke-width: 3; pointer-events: none; }
+.ax-building, .ax-env { vector-effect: non-scaling-stroke; }
+.pl-axo-tools { position: absolute; right: 12px; bottom: 34px; z-index: 2; display: flex; flex-direction: column; border: 1px solid var(--c-half-line); border-radius: 4px; overflow: hidden; box-shadow: var(--shadow); }
+.pl-axo-tools button { min-width: 30px; min-height: 28px; padding: 0 6px; font: 500 14px/1 var(--sans); color: var(--c-drawink); background: var(--c-paper); border: 0; border-bottom: 1px solid var(--c-half-line); cursor: pointer; }
+.pl-axo-tools button:last-child { border-bottom: 0; font-size: 11px; }
+.pl-axo-tools button:hover { background: var(--c-half-road); }
+.pl-axo-tools button:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: -2px; }
+.planner.has-sheet .pl-axo-tools { right: 408px; }
+.pl-key i.k-contour { height: 0; border: 0; border-top: 1px solid var(--c-bench); width: 14px; }
+/* the planner's own height and footprint, in the sheet */
+.pl-own { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.pl-own summary { cursor: pointer; font: 600 12px/1.4 var(--sans); }
+.pl-own[open] summary { margin-bottom: 8px; }
+.pl-own input { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.pl-own input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+@media (max-width: 760px) { .planner.has-sheet .pl-axo-tools { right: 12px; display: none; } }
+.pl-results.busy { opacity: .45; }   /* the last reading, greyed while the next is on its way */
+/* the kept scenarios (planner-scenarios.js): a name and a button under the reading, then a row a scenario */
+.pl-keep { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 12px; }
+.pl-keep .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-keep .label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-keep input { min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; min-width: 0; width: 100%; box-sizing: border-box; }
+.pl-keep input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-kept-table { margin-top: 0; }
+.pl-kept-table tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.pl-kept-table .linkish { text-align: left; font-weight: 600; color: var(--ink); }
+.pl-kept-table .linkish:hover { color: var(--blue); }
+.pl-kept-table tr.open th { box-shadow: inset 2px 0 0 var(--ink); padding-left: 8px; }
+.pl-kept-d { display: block; font-size: 11px; font-weight: 400; line-height: 1.35; color: var(--muted); }
+.pl-kept-table td:last-child { padding-left: 8px; width: 1%; }
+.pl-kept-drop { grid-column: auto; grid-row: auto; }
+.pl-keep-row { margin: 10px 0 0; }
+.pl-kept-only .pl-sub { margin-top: 2px; }
+
+/* (1 Dec 2026, Kai: "add a transparency to the tab on the right") the sheet lets the drawing show through it, frosted so
+   its text keeps its contrast; where backdrop blur is missing the panel stays nearly opaque */
+.pl-sheet { background: color-mix(in srgb, var(--panel) 92%, transparent); }
+@supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+  .pl-sheet { background: color-mix(in srgb, var(--panel) var(--sheet-a, 62%), transparent); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+  .pl-sheet-head { background: color-mix(in srgb, var(--panel) 35%, transparent); }
+}
+/* at night the sheet is a dark panel over the drawing's light paper and the map's light tiles: at 62% it read mid-grey
+   and its Muted labels fell to about 2:1 (8 Dec 2026, checked at night); at 92% they hold 5:1 and the drawing still
+   shows through, blurred. The sheet is then a step lighter than the panel, so its hairlines (the stepper's line, the
+   section rules, the fields) take a line a step lighter too, or they vanish into it */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sheet-a: 92%; } :root:not([data-theme="light"]) .pl-sheet { --line: #3c4551; } }
+:root[data-theme="dark"] { --sheet-a: 92%; }
+:root[data-theme="dark"] .pl-sheet { --line: #3c4551; }
+@media (prefers-reduced-transparency: reduce) { .pl-sheet { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* the axonometric turns, and carries the street trees and a north arrow */
+.pl-axo.turning { cursor: ew-resize; }
+.ax-env-lead { stroke: var(--c-envelope-line); stroke-width: .8; stroke-opacity: .7; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-tree line { stroke: var(--c-tree-line); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-tree circle { fill: var(--c-tree); fill-opacity: .78; stroke: var(--c-tree-line); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.pl-axo-from { position: absolute; left: 16px; bottom: 76px; z-index: 2; margin: 0; display: flex; align-items: center; gap: 8px; font: 500 11px/1.3 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--c-drawmuted); pointer-events: none; }
+.pl-axo-from svg { width: 44px; height: 44px; flex: none; }
+.pl-axo-from circle { fill: color-mix(in srgb, var(--c-paper) 85%, transparent); stroke: var(--c-half-line); stroke-width: 1; }
+.pl-axo-from line { stroke: var(--c-drawink); stroke-width: 1.4; }
+.pl-axo-from path { fill: var(--c-drawink); }
+.pl-axo-from text { font: 600 8px/1 var(--sans); fill: var(--c-drawink); letter-spacing: 0; }
+@media (max-width: 760px) { .pl-axo-from { bottom: 96px; } .pl-axo-from span { display: none; } }
+.pl-key i.k-tree { border-radius: 50%; background: var(--c-tree); border-color: var(--c-tree-line); }
+
+/* the full comparison in "What these figures are": the schedules side by side, then lot by lot */
+.pl-cmp-h { margin: 14px 0 4px; font: 600 12px/1.3 var(--sans); color: var(--ink); }
+.pl-cmp { margin-top: 4px; font-size: 12px; }
+.pl-cmp th, .pl-cmp td { padding: 4px 0 4px 8px; }
+.pl-cmp thead th { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); }
+.pl-cmp-role { display: block; font-size: 10.5px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-cmp tr.pl-cmp-group th { padding-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border-bottom-color: transparent; }
+.pl-cmp tbody th { font-weight: 400; color: var(--ink); }
+.pl-cmp td.pl-diff { font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--c-envelope) 14%, transparent); }
+.pl-diff-key { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; background: color-mix(in srgb, var(--c-envelope) 28%, transparent); }
+.pl-cmp-sub { display: block; font-size: 11px; font-weight: 400; line-height: 1.35; color: var(--muted); white-space: normal; }
+.pl-cmp-lots tbody th { overflow-wrap: anywhere; }
+.pl-cmp-src { margin: 6px 0 0; padding-left: 16px; }
+.pl-cmp-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* the transit-oriented tiers (5 Dec 2026, the wish list's piece 4): the rings round each SkyTrain station on the plan,
+   and the TOA column in the sheet, in one violet that no status and no district wash uses */
+.planner { --c-toa: #6b47a8; --c-toa-text: #553688; }
+.pl-map path.pl-toa-ring { stroke: var(--c-toa); stroke-opacity: .85; }
+.pl-map path.pl-toa-ring.t3 { stroke-opacity: .7; }
+.pl-map path.pl-station { stroke: var(--c-paper); fill: var(--c-toa); fill-opacity: 1; }
+.pl-map .leaflet-tooltip.pl-station-n { padding: 2px 6px; font: 600 11px/1.3 var(--sans); color: var(--c-paper); background: var(--c-toa); border: 0; box-shadow: none; }
+.pl-map .leaflet-tooltip.pl-toa-n { padding: 0 4px; font: 600 10px/1.4 var(--sans); letter-spacing: .02em; color: var(--c-toa-text); background: color-mix(in srgb, var(--c-paper) 88%, transparent); border: 0; box-shadow: none; }
+.pl-key i.k-toa { border-radius: 50%; background: transparent; border: 1.5px dashed var(--c-toa); }
+.pl-results .pl-toa-col { color: var(--c-toa-text); }
+.pl-results thead .pl-toa-col abbr { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: help; }
+.pl-toa-tag { color: var(--c-toa-text); font-weight: 600; white-space: nowrap; }
+.pl-toa-note { position: relative; padding-left: 14px; }
+.pl-toa-dot { position: absolute; left: 0; top: .45em; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--c-toa); }
+.pl-share { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.pl-link-field { display: block; margin-top: 8px; }
+.pl-link-field input { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; font: 400 12px/1.3 var(--mono, ui-monospace, monospace); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.pl-link-field input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pl-kept-acts { white-space: nowrap; }
+.pl-kept-acts .pl-drop + .pl-drop { margin-left: 4px; }
+
+/* the view on one printed page: hidden on screen, the only thing printed while it stands (planner.js printView) */
+.pl-print { display: none; }
+@media print {
+  /* a named page, so the landscape sheet is the planner's alone: the memo and the enquiry sheet print as they did */
+  @page planner { size: landscape; margin: 10mm; }
+  body.pl-printing > *:not(#pl-print) { display: none !important; }
+  body.pl-printing { background: #fff; }
+  body.pl-printing #pl-print { display: block; page: planner; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.pp { color: #1f2933; font: 400 9pt/1.4 var(--sans); }
+.pp-head { display: grid; gap: 2px; padding-bottom: 6pt; border-bottom: 1.5pt solid #1f2933; }
+.pp-kicker { margin: 0; font-size: 7.5pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
+.pp-head h1 { margin: 0; font: 600 16pt/1.15 var(--sans); letter-spacing: -.01em; }
+.pp-sub { margin: 0; font-size: 8.5pt; color: #5f6672; }
+.pp-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12pt; padding-top: 8pt; }
+.pp-fig { margin: 0; break-inside: avoid; }
+.pp-fig svg { display: block; width: 100%; height: auto; max-height: 118mm; }
+.pp-fig figcaption { margin-top: 4pt; font-size: 7.5pt; line-height: 1.45; color: #5f6672; }
+.pp-key { white-space: nowrap; }
+.pp-k { display: inline-block; width: 8pt; height: 8pt; margin: 0 3pt 0 6pt; vertical-align: -1pt; border: .75pt solid #5f6672; }
+.pp-k-b { background: var(--c-street); border-color: var(--c-street); }
+.pp-k-z { border-style: dashed; border-color: #1f2933; }
+.pp-k-t { background: color-mix(in srgb, var(--c-envelope) 22%, #fff); border-color: var(--c-envelope-line); }
+.pp-none { margin: 0; padding: 20pt; text-align: center; color: #5f6672; border: .75pt dashed #c9c9c5; }
+.pp-side { min-width: 0; }
+.pp-side .pl-results { margin-top: 0; font-size: 8.5pt; color: #1f2933; }
+.pp-side .pl-results caption { font-size: 7.5pt; color: #5f6672; }
+.pp-side .pl-results th, .pp-side .pl-results td { padding: 3pt 0 3pt 6pt; border-bottom-color: #d9dce0; }
+.pp-side .pl-results thead th { font-size: 7pt; color: #5f6672; }
+.pp-side .pl-fine { font-size: 7.5pt; color: #5f6672; }
+.pp-side h2 { margin: 8pt 0 2pt; font: 600 7.5pt/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #5f6672; }
+.pp-lots { margin: 0; padding: 0; list-style: none; font-size: 8pt; }
+.pp-lots li { padding: 1.5pt 0; border-bottom: .5pt solid #e1e5ea; }
+.pp-lots span { color: #5f6672; }
+.pp-line { margin: 0; font-size: 8.5pt; }
+.pp-foot { margin-top: 8pt; padding-top: 5pt; border-top: .75pt solid #c9c9c5; font-size: 7.5pt; line-height: 1.45; color: #5f6672; break-inside: avoid; }
+.pp-foot ol { margin: 0 0 3pt; padding-left: 12pt; color: #1f2933; }
+.pp-foot p { margin: 0; }
+.pp-link { font-family: var(--mono, ui-monospace, monospace); font-size: 6.5pt; overflow-wrap: anywhere; color: #1f2933; }
+.pl-print .pl-toa-col, .pl-print .pl-toa-tag { color: #553688; }
+.pl-print .pl-toa-dot { border-color: #6b47a8; }
+
+/* the enquiry sheet for the City (5 Dec 2026, piece 6; memo/enquiry.js): hidden on screen, the only thing printed while
+   it stands, on a portrait page of its own */
+.enq-print { display: none; }
+@media print {
+  @page enq { size: portrait; margin: 14mm; }
+  body.enq-printing > *:not(#enq-print) { display: none !important; }
+  body.enq-printing { background: #fff; }
+  body.enq-printing #enq-print { display: block; page: enq; }
+}
+.enq { color: #1f2933; font: 400 9.5pt/1.45 var(--sans); }
+.enq-head { display: grid; gap: 2pt; padding-bottom: 6pt; border-bottom: 1.5pt solid #1f2933; }
+.enq-kicker { margin: 0; font-size: 7.5pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
+.enq-head h1 { margin: 0; font: 600 16pt/1.15 var(--sans); letter-spacing: -.01em; }
+.enq-sub { margin: 0; font-size: 9pt; color: #5f6672; }
+.enq h2 { margin: 12pt 0 4pt; font: 600 8pt/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #5f6672; }
+.enq-note { margin: 0 0 4pt; font-size: 8.5pt; color: #5f6672; }
+.enq-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14pt; }
+.enq-facts > div { display: grid; grid-template-columns: 22mm minmax(0, 1fr); gap: 6pt; padding: 2pt 0; border-bottom: .5pt solid #e1e5ea; }
+.enq-facts dt { color: #5f6672; }
+.enq-facts dd { margin: 0; }
+.enq-list { margin: 0; padding: 0; list-style: none; }
+.enq-q { padding: 6pt 0 8pt; border-bottom: .75pt solid #c9c9c5; break-inside: avoid; }
+.enq-qh { margin: 0 0 2pt; font-weight: 600; }
+.enq-ref { font-family: var(--mono, ui-monospace, monospace); font-weight: 500; font-size: 8.5pt; }
+.enq-meanwhile, .enq-who { margin: 1pt 0 0; font-size: 8.5pt; }
+.enq-k { display: inline-block; min-width: 22mm; color: #5f6672; font-size: 7.5pt; letter-spacing: .04em; text-transform: uppercase; }
+.enq-answer { display: grid; grid-template-columns: minmax(0, 1fr) 46mm 26mm; gap: 4pt 10pt; margin-top: 6pt; }
+.enq-blank { display: grid; gap: 1pt; }
+.enq-line { display: block; height: 26pt; border-bottom: .75pt solid #1f2933; }
+.enq-said { margin: 0; padding-left: 12pt; font-size: 9pt; }
+.enq-foot { margin-top: 12pt; padding-top: 5pt; border-top: .75pt solid #c9c9c5; font-size: 7.5pt; color: #5f6672; break-inside: avoid; }
+
+.pl-assembly { margin: 10px 0 0; padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--ink); background: color-mix(in srgb, var(--c-envelope) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c-envelope-line) 35%, transparent); border-radius: 4px; }
+
+/* ---- the architect's drawing and its sheet (architect.js, 7 Dec 2026): the planner's page for one site. The drawing is
+   the page (the map of lots, or the plan or section of the building asked, on paper); the planner's sheet, mirrored to
+   the left edge, holds the three steps, and after the read the same groups are the left column's Inputs. Everything a
+   .pl-* rule already says (the bar, the caption, the sheet's frost, the greyed last reading) is used as it is. */
+.arch { --arch-sheet-w: min(432px, calc(100vw - 24px)); --arch-clear: calc(var(--arch-sheet-w) + 24px); caret-color: var(--blue); accent-color: var(--blue); }
+.arch .arch-map.stage-map { position: absolute; inset: 0; height: auto; margin: 0; border: 0; border-radius: 0; }
+.arch-map path.arch-site-lot { stroke: var(--c-envelope-line); stroke-width: 2.6; fill: var(--c-envelope); fill-opacity: .22; animation: arch-lot-in .5s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-lot-in { from { fill-opacity: 0; stroke-opacity: 0; } }
+.arch[data-step="2"] .arch-map path.stage-pick-lot, .arch[data-step="3"] .arch-map path.stage-pick-lot { pointer-events: none; stroke-opacity: .45; }
+/* the paper comes over the map, and goes, as one fade: the map stays under it */
+.planner.arch .arch-paper { display: block; overflow: auto; padding: 72px 28px 56px calc(var(--arch-clear) + 16px); opacity: 0; visibility: hidden; transition: opacity .28s cubic-bezier(.16, 1, .3, 1), visibility 0s .28s; }
+.planner.arch[data-mode="axo"] .arch-paper { opacity: 1; visibility: visible; transition-delay: 0s; }
+.planner.arch[data-mode="axo"] .arch-map { visibility: visible; }
+.planner.arch:not(.sheet-open) .arch-paper { padding-left: 28px; }
+.arch-fig { min-height: 100%; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; background: transparent; transition: opacity .12s ease-out; }
+.arch-fig.busy { opacity: .45; }
+.arch-fig svg { display: block; width: 100%; max-height: calc(100vh - var(--bars-h) - 150px); }
+.arch-fig .note { margin: 0; font-size: 12px; color: var(--c-drawnote); }
+/* The plan runs to the edges of the page (8 Dec 2026, Kai: "for the site plan as we go through the workflow, crop to show
+   through the whole screen"): the lot stays framed beside the sheet, and the streets and buildings round it, which the
+   drawing already holds past its frame, show through to every edge and under the sheet, as the map did a step before. */
+.planner.arch .arch-paper[data-bleed="1"] { overflow: hidden; background: var(--c-bldg, #f4f4f2); }
+.arch-paper[data-bleed="1"] .arch-fig svg { overflow: visible; }
+.arch-paper[data-bleed="1"] .arch-fig .note { position: relative; align-self: flex-start; padding: 3px 8px; border-radius: 4px; background: color-mix(in srgb, var(--c-paper) 88%, transparent); }
+.arch-paper-note { margin: 30vh 0 0; text-align: center; font-size: 13px; color: var(--c-drawmuted); }
+.arch .arch-chrome { left: var(--arch-clear); }
+.arch:not(.sheet-open) .arch-chrome { left: 12px; }
+.arch .arch-bar { display: flex; flex-wrap: wrap; }
+.arch .arch-bar .segbtn:disabled { color: color-mix(in srgb, var(--c-drawmuted) 55%, var(--c-paper)); cursor: default; }
+.arch .arch-caption { left: var(--arch-clear); max-width: calc(100vw - var(--arch-clear) - 76px); }
+.arch:not(.sheet-open) .arch-caption { left: 12px; max-width: min(760px, calc(100vw - 88px)); }
+.pl-key i.k-limit { width: 14px; height: 0; border: 0; border-top: 2px dashed var(--c-env); }
+
+.arch .arch-sheet { left: 12px; right: auto; width: var(--arch-sheet-w); }
+.arch .arch-sheet.fresh { animation-name: arch-sheet-in; }
+@keyframes arch-sheet-in { from { transform: translateX(-18px); opacity: 0; } }
+.arch-sheet .pl-sheet-head h1 { margin: 0; font: 600 15px/1.3 var(--sans); overflow-wrap: anywhere; }
+.arch-sheet .pl-sheet-body { padding: 0 0 12px; }
+.arch-sheet ::selection, .arch-rail ::selection { background: color-mix(in srgb, var(--c-envelope) 30%, transparent); }
+.arch-steps { list-style: none; margin: 0; padding: 0; }
+/* The setup as a stepper (8 Dec 2026, Kai: "colorize and institute a visual hierarchy when moving through the setup
+   process … Everything feels a little jumbled"). A 20px badge a step: ink with a check once done, the deep signal with
+   its number on the step you are on, a grey ring ahead, and a line down the sheet joining them, ink where the steps are
+   done. A step's body stands under its title, clear of the line. Inside it three levels and no more: a section's key
+   (the Key Rule), a field's label in sentence case, the value. No wash on the open step: the badge says where you are. */
+.arch-step { position: relative; }
+.arch-step:not(:last-child)::before { content: ""; position: absolute; left: 23.25px; top: 35px; bottom: -9px; width: 1.5px; background: var(--line); }
+.arch-step.done:not(.open)::before { background: var(--ink); }
+.arch-step h2 { margin: 0; font: inherit; }
+.arch-step-h { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .12s ease-out; }
+.arch-step-h:disabled { cursor: default; color: var(--muted); }
+.arch-step-h:hover:not(:disabled):not([aria-expanded="true"]) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.arch-step-h:focus-visible, .arch-group > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.arch-step-h[aria-expanded="true"] { cursor: default; }
+.arch-n { position: relative; z-index: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--muted) 55%, var(--line)); border-radius: 50%; background: var(--panel); font: 600 11px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); transition: background-color .16s ease-out, border-color .16s ease-out, color .16s ease-out; }
+.arch-step.done .arch-n { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.arch-step.done .arch-n .route-check { width: 12px; height: 12px; margin: 0; stroke: var(--panel); stroke-width: 2.2; }
+.arch-step.open .arch-n { background: var(--step-on, #2a6fb8); border-color: var(--step-on, #2a6fb8); color: var(--step-on-ink, #fff); }
+/* at night the deep signal stood at 2.5:1 on the sheet: the night signal with dark ink, as the night's other signal
+   surfaces are (8 Dec 2026) */
+:root { --step-on: var(--b-signal-deep); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --step-on: var(--b-signal-night); --step-on-ink: var(--on-signal); } }
+:root[data-theme="dark"] { --step-on: var(--b-signal-night); --step-on-ink: var(--on-signal); }
+.arch-t { font-size: 14px; font-weight: 600; line-height: 20px; }
+.arch-s { grid-column: 2; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.arch-step-h:disabled .arch-t { font-weight: 500; }
+.arch-step.open .arch-s { display: none; }
+.arch-step-body, .arch-group-body { display: grid; gap: 12px; padding: 2px 14px 14px; min-width: 0; }
+.arch-step-body { padding: 0 14px 18px 46px; }
+.arch-step-body > *, .arch-group-body > * { min-width: 0; margin-top: 0; margin-bottom: 0; }
+.arch-step-body.fresh { animation: arch-open .28s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-open { from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 45% 0); } to { clip-path: inset(0 0 0 0); } }
+.arch-found { display: grid; gap: 10px; }
+.arch-found.fresh { animation: arch-rise .32s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arch-rise { from { opacity: 0; transform: translateY(8px); } }
+.arch-facts.found-site { margin: 0; font-size: 13px; }
+.arch-step-body .help, .arch-group-body .help { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.arch-step-body .addr-label { margin: 0; }
+.arch-step-body .addr-row input { font-size: 14px; }
+.arch-step-body .addr-alt { flex-direction: column; align-items: flex-start; }
+.arch-step-body .addr-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.arch-step-body .pick-under { margin-top: 0; }
+.arch-step-body .field-err { margin: 0; }
+.arch-then { margin: 12px 14px 0; }
+
+.arch-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+/* a field's label: sentence case, a step under a section's key (8 Dec 2026: every label in the sheet was set in the
+   key's tracked capitals, so a section, a field and a fact all read at one level) */
+.arch-label, .arch-field > label, .arch-field > legend { padding: 0; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+/* a section's key, the Key Rule, with room above it and a hairline: what a step holds reads as parts */
+:is(.arch-step-body, .arch-group-body) > .pl-sub, :is(.arch-step-body, .arch-group-body) > :is(.arch-told, .arch-qs, .arch-limits) { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.arch-yard > span:first-child { font-size: 12px; font-weight: 500; color: var(--muted); }
+:is(.arch-step-body, .arch-group-body) .pl-sub { margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
+:is(.arch-told, .arch-qs) > .pl-sub { margin-top: 0; padding-top: 0; border-top: 0; }
+.arch-facts.found-site > div { grid-template-columns: 96px minmax(0, 1fr); }
+.arch-facts.found-site dt { padding-top: 1px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.arch-sheet select, .arch-sheet input[type="number"], .arch-rail select, .arch-rail input[type="number"] { width: 100%; min-width: 0; min-height: 32px; padding: 5px 8px; font: 400 13px/1.2 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+.arch-sheet select:focus-visible, .arch-sheet input:focus-visible, .arch-rail select:focus-visible, .arch-rail input:focus-visible, .arch-pick:focus-visible, .arch-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.arch-sheet input[aria-invalid="true"], .arch-rail input[aria-invalid="true"] { border-color: var(--s-uncertain); }
+.arch-choice { display: grid; gap: 6px; }
+.arch-pick { display: grid; gap: 1px; padding: 8px 10px; text-align: left; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; transition: border-color .12s ease-out, box-shadow .12s ease-out; }
+.arch-pick b { font-size: 13px; font-weight: 600; }
+.arch-pick span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.arch-pick:hover { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.arch-pick[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.arch-yard-grid, .arch-mix { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.arch-mix { grid-template-columns: repeat(4, minmax(0, 1fr)); }      /* the four types in one row, on a phone too */
+.arch-yard { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--ink); }
+.arch-note { font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.arch-note.warn-text { color: var(--s-uncertain-text); }
+.arch-yards, .arch-derived, .arch-live { transition: opacity .12s ease-out; }
+.arch-yards.busy, .arch-derived.busy, .arch-live.busy { opacity: .45; }
+.arch-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.arch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.arch-chip { min-height: 28px; padding: 4px 11px; font: 500 12px/1.2 var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; transition: background-color .12s ease-out, color .12s ease-out, border-color .12s ease-out; }
+.arch-chip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.arch-chip:hover:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.arch-chip[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.arch-chip[aria-pressed="true"] span { color: inherit; }
+.arch-derived { margin: 0; border-top: 1px solid var(--line); }
+.arch-derived > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.arch-derived dt { padding-top: 1px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.arch-derived dd { margin: 0; font-variant-numeric: tabular-nums; }
+.arch-derived .cont { color: var(--muted); }
+.arch-why { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.arch-less { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; font-size: 12.5px; }
+.arch-less input[type="number"] { width: 110px; }
+.arch-homes { font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.arch-step-body .pl-warn { margin: 0; }
+.arch-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.arch-foot > :only-child, .arch-foot > .btn-primary { margin-left: auto; }
+/* the questions, one under another: the sheet is a column, not a table's width */
+.arch-qs .ask-table, .arch-qs .ask-table tbody, .arch-qs .ask-table tr, .arch-qs .ask-table th, .arch-qs .ask-table td { display: block; width: auto; }
+.arch-qs .ask-table thead { display: none; }
+.arch-qs .ask-table tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.arch-qs .ask-table tbody th, .arch-qs .ask-table td { border: 0; padding: 2px 0; }
+.arch-qs .ask-table .ask-who { width: auto; font-size: 11.5px; }
+.arch-qs .ask-lead { margin: 4px 0 0; font-size: 12px; }
+.arch-limits { margin-top: 0; }
+.arch-limits .lim-table { font-size: 12px; }
+
+/* after the read: the same groups in the left column, the schedules put away until Every input asks for them */
+html:not([data-mode="architect"]) #arch-rail { display: none; }
+html[data-mode="architect"][data-arch-rail="guided"] :is(#rail-tabs, #step-site, #step-option),
+html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, #step-option) { display: none; }
+.arch-rail { display: grid; gap: 10px; margin-bottom: 10px; caret-color: var(--blue); accent-color: var(--blue); }
+.arch-rail-view { justify-self: start; }
+.arch-inputs { background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); }
+.arch-inputs > h2 { margin: 0; padding: 10px 14px; font: 600 15px/1.3 var(--sans); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.arch-inputs > .pl-warn { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.arch-group { border-bottom: 1px solid var(--line); }
+.arch-group > summary { display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 0 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.arch-group > summary::-webkit-details-marker { display: none; }
+.arch-group > summary::after { content: ""; grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .16s cubic-bezier(.16, 1, .3, 1); }
+.arch-group[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.arch-group > summary .arch-s { grid-column: 1; }
+.arch-group[open] > summary .arch-s { display: none; }
+.arch-rail-foot { position: sticky; bottom: 0; display: grid; gap: 10px; padding: 12px 14px; background: var(--panel); border-radius: 0 0 var(--r-panel, 6px) var(--r-panel, 6px); }
+.arch-changed { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.arch-changed b { color: var(--ink); font-weight: 600; }
+.arch-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.memo-meta > .addr-cell { flex-basis: 220px; }
+
+@media (max-width: 760px) {
+  .arch .arch-sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 62vh; }
+  .arch .arch-sheet.fresh { animation-name: pl-sheet-up; }
+  .arch .arch-chrome, .arch:not(.sheet-open) .arch-chrome { left: 8px; right: 8px; }
+  .arch.sheet-open .arch-caption { display: none; }
+  .arch:not(.sheet-open) .arch-caption { left: 8px; right: 72px; max-width: none; }
+  .planner.arch .arch-paper, .planner.arch:not(.sheet-open) .arch-paper { padding: 64px 8px 16px; }
+  .planner.arch.sheet-open .arch-paper { padding-bottom: 64vh; }
+  .arch-fig { justify-content: flex-start; }
+  .arch-fig svg { max-height: none; }
+}
+@media (pointer: coarse) {
+  .arch-sheet select, .arch-sheet input[type="number"], .arch-rail select, .arch-rail input[type="number"], .arch-chip { min-height: 44px; }
+  .arch-step-h, .arch-group > summary { padding-top: 13px; padding-bottom: 13px; }
+  .arch-sheet .linkish, .arch-rail .linkish { display: inline-block; padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arch .arch-sheet.fresh, .arch-step-body.fresh, .arch-found.fresh, .arch-map path.arch-site-lot { animation: none; }
+  .planner.arch .arch-paper, .arch-group > summary::after, .arch-fig, .arch-yards, .arch-derived, .arch-live { transition: none; }
+}
+
+/* ---- The architect's read in five parts (8 Dec 2026; memo/architect-read.js): Summary, Site plan, Drawings, Area
+   schedule, Ledger. The title block above is the memo's own. */
+.ar-panels .memo-panel { gap: 14px; }
+#panel-summary, #panel-areas { container: arsum / inline-size; }
+.ar-build h2, .ar-units h2 { flex-wrap: wrap; }
+.ar-facts { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ar-facts > div { display: flex; align-items: baseline; gap: 6px; padding: 8px 18px 8px 0; margin-right: 18px; border-right: 1px solid var(--line); }
+.ar-facts > div:last-child { border-right: 0; margin-right: 0; }
+.ar-facts dt { order: 2; font-size: 12px; color: var(--muted); }
+.ar-facts dd { margin: 0; font-size: 19px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ar-lead { margin: 0 0 10px; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ar-table thead th { vertical-align: bottom; }
+.ar-table .ar-d { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.ar-table th.num, .ar-table td.num { padding-left: 14px; padding-right: 14px; white-space: normal; }
+.ar-table .ar-on { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+.ar-table .ar-before { color: var(--muted); }
+/* This build: the column the table is about, set off from the zoning's by a rule, its figures the larger (8 Dec 2026) */
+.ar-table .ar-this { border-left: 2px solid var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ar-table thead th.ar-this { color: var(--ink); }
+.ar-table td.ar-this { font-size: 15px; }
+.ar-table td.ar-this b { font-weight: 600; }
+.ar-table td.ar-on { color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
+.ar-table tr.ar-most th, .ar-table tr.ar-most td { border-bottom-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.ar-none { color: var(--muted); font-weight: 400; }
+.ar-table .pill { white-space: nowrap; }
+.ar-answers { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ar-siteplan { grid-template-columns: minmax(0, 1fr); }
+.ar-siteplan .figure[data-fig="plan"] .fig-body svg { max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 190px); }
+.ar-draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ar-draw { flex-wrap: wrap; }
+/* The switches that stand on the page, not on a drawing's paper (the drawing switch; what the left column shows, the
+   architect's Guided | Every input and the route's Stops | Every input), take the page's tokens at night through the
+   paper tokens a .seg reads (8 Dec 2026, checked at night: each stood as a white paper box on the dark page, beside the
+   night's Ink pill). Pressed is Ink with dark words, as Edit blocks is; the edge holds 3:1 on the page. The day is
+   unchanged: there the page's tokens and the paper's are the same white. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.ar-draw, .arch-rail-view, .rail-view) { --c-paper: var(--panel); --c-drawink: var(--ink); --c-drawmuted: var(--muted); --c-rule: color-mix(in srgb, var(--muted) 45%, var(--line)); } }
+:root[data-theme="dark"] :is(.ar-draw, .arch-rail-view, .rail-view) { --c-paper: var(--panel); --c-drawink: var(--ink); --c-drawmuted: var(--muted); --c-rule: color-mix(in srgb, var(--muted) 45%, var(--line)); }
+/* Edit blocks at the bar's right end, on every drawing (8 Dec 2026): the one way into the block editor */
+.ar-draw-bar #edit-blocks { margin-left: auto; min-width: 9.5em; }
+#panel-drawings[data-draw="layout"] .figures > :not([data-sheet="plans"]),
+#panel-drawings[data-draw="axon"] .figures > :not([data-sheet="plans"]),
+#panel-drawings[data-draw="section"] .figures > :not([data-fig="section"]),
+#panel-drawings[data-draw="more"] .figures > :not([data-sheet="stacking"]):not([data-sheet="elevations"]) { display: none; }
+/* the layout and its axonometric are chosen above: the sheet's own switch would say it twice */
+#panel-drawings[data-draw] .figure[data-sheet="plans"] .fig-tools > .seg { display: none; }
+#panel-drawings[data-draw] .figures { grid-template-columns: minmax(0, 1fr); }
+#panel-ledger .inputs-grid { margin-top: 2px; }
+@media (max-width: 640px) {
+  .ar-facts > div { flex: 1 1 40%; border-right: 0; margin-right: 0; padding-right: 10px; }
+  .ar-facts dd { font-size: 17px; }
+  .ar-table th.num, .ar-table td.num { padding-left: 8px; padding-right: 8px; }
+  .ar-draw .segbtn { min-height: 44px; }
+}
+
+/* What the site itself told, at the architect's second step (architect.js `inferredHtml`). */
+.arch-told { display: grid; gap: 4px; }
+.arch-told .arch-facts > div { align-items: baseline; }
+.arch-told .linkish { margin-left: 2px; white-space: nowrap; }
+.ar-fold { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); }
+.ar-fold > summary { display: flex; min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+.ar-fold > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: var(--r-panel); }
+.ar-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.ar-fold > :not(summary) { margin: 12px; }
+.ar-fold .card { box-shadow: none; }
+
+/* An R1-1 lot at the architect's third step and in the read (r11.js): the checks, the figures against their limits,
+   the floors of each building. Nothing new in the kit: the step's own fields, chips and derived list carry it. */
+.r11-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; }
+.r11-checks li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.r11-checks .cont, .r11-table .cont { color: var(--muted); white-space: nowrap; }
+.r11-scroll { margin-top: 10px; overflow-x: auto; }
+.r11-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.r11-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.r11-table th, .r11-table td { padding: 6px 10px 6px 0; text-align: left; vertical-align: baseline; border-bottom: 1px solid var(--line); }
+.r11-table thead th { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.r11-table tbody th { font-weight: 500; }
+.r11-floors { list-style: none; margin: 4px 0 2px; padding: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.r11-floors .cont { display: inline-block; min-width: 56px; }
+.r11-derived > div { grid-template-columns: 92px minmax(0, 1fr); }
+.r11-notes { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.r11-notes summary { cursor: pointer; color: var(--ink); min-height: 28px; }
+.r11-notes ul { margin: 6px 0 0; padding-left: 18px; max-width: 70ch; }
+.r11-notes li + li { margin-top: 5px; }
+.ar-sub { margin: 22px 0 6px; font-size: 14px; font-weight: 600; }
+#ar-r11 .r11-derived { max-width: 760px; }
+@media (pointer: coarse) { .r11-notes summary { min-height: 44px; display: flex; align-items: center; } }
+@media (max-width: 520px) { .r11-checks li { grid-template-columns: 1fr; gap: 2px; } }
+/* CMHC's catalogue on an R1-1 lot (r11.js catalogueList): a row per design that fits with its pill at the end, divided
+   by a rule, not boxed; the designs that do not fit fold under the list with the rules they fail. */
+.r11-cat { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.r11-cat > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; }
+.r11-cat .cont, .r11-cat-meta { color: var(--muted); }
+.r11-cat-meta { display: block; font-variant-numeric: tabular-nums; }
+.r11-cat-not > ul { padding-left: 0; list-style: none; }
+.r11-cat-not > ul > li { color: var(--ink); }
+.r11-cat-not .r11-checks { margin: 4px 0 0; }
+@media (max-width: 520px) { .r11-cat > li { grid-template-columns: 1fr; } .r11-cat > li .arch-chip { justify-self: start; } }
+
+/* the block editor on a form of several buildings: the plates, the storeys and the step-backs are the form's */
+.ed-multi .ed-levels, .ed-multi .ed-step, .ed-multi .ed-plate-handle, .ed-multi [data-group="options"] { display: none; }
+.ed-buildings { margin-inline-end: 12px; }
+
+/* R1-1's forms in the planner's sheet (8 Dec 2026): the architect's chips and selects, and the form's own buildings in the axon */
+.pl-r11 { margin-top: 12px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.pl-r11 .pl-sub { margin: 0 0 8px; }
+.pl-r11 .pl-fields { margin-top: 10px; }
+.pl-r11 .pl-fields > :nth-child(3) { grid-column: 1 / -1; }
+
+/* The planner's sheet as the architect's steps (8 Dec 2026, Kai: "make the UI consistent with the tool… greater
+   hierarchy on the sidebar"): the .arch-step classes, steps that open and fold one by one, the step to do in the
+   signal blue, a done one checked in ink. Inside a step: its fields, then what it found; the change in homes leads step 3. */
+.planner .pl-bar.arch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.planner .pl-steps .arch-step h3 { margin: 0; font: inherit; }
+.planner .pl-steps .arch-step-h[aria-expanded="true"] { cursor: pointer; }
+.planner .pl-steps .arch-step-h:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.planner .pl-steps .arch-step.expanded .arch-s { display: none; }
+.planner .pl-steps .arch-step.done::before { background: var(--ink); }
+.planner .pl-steps .arch-step.now .arch-n { background: var(--step-on, #2a6fb8); border-color: var(--step-on, #2a6fb8); color: var(--step-on-ink, #fff); }
+.planner .pl-steps .arch-step-body { padding-bottom: 16px; }
+.planner .pl-steps .arch-step-body > :is(.pl-r11, .pl-own, .pl-results, .pl-keep, .pl-prompt) { margin-top: 0; }
+.planner .pl-steps .pl-lots { border-top: 1px solid var(--line); }
+.planner .pl-after { margin: 6px 14px 0; }
+.planner .pl-after > :first-child { margin-top: 0; }
+.planner .pl-foot { flex-wrap: wrap; }
+.planner .pl-r11, .planner .pl-own { padding: 10px 12px 12px; background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
+.pl-own summary { font-size: 13px; color: var(--ink); }
+.pl-own[open] > * + * { margin-top: 10px; }
+.pl-own[open] summary { margin-bottom: 0; }
+.pl-own .pl-fine { margin-top: 10px; }
+.pl-own-by { display: inline-flex; }
+.pl-fields-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-fields-3 .field { justify-content: flex-end; }
+.pl-yards-line { margin: 0; }
+/* how the district tested is read: outright, the most its clauses allow, or the planner's own (8 Dec 2026) */
+.pl-limits { margin-top: 12px; }
+.pl-limits .pl-sub { margin: 0 0 6px; }
+.pl-limits-seg { display: inline-flex; flex-wrap: wrap; }
+.pl-limits-seg .segbtn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.pl-limits .pl-fine { margin: 8px 0 0; }
+.pl-yards-key { display: inline-block; width: 16px; height: 0; margin: 0 6px 0 0; vertical-align: middle; border-top: 2px dashed var(--c-env); }
+
+/* the change in homes, large; people, floor and density under it */
+.pl-headline { padding: 12px 14px 12px; background: color-mix(in srgb, var(--c-envelope) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c-envelope-line) 28%, var(--line)); border-radius: 6px; }
+.pl-head-fig { margin: 0; font: 300 30px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+.pl-head-fig b { font-weight: 600; }
+.pl-head-sub { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.pl-head-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--c-envelope-line) 20%, var(--line)); }
+.pl-head-row div { min-width: 0; }
+.pl-head-row dt { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.pl-head-row dd { margin: 2px 0 0; font: 600 15px/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+
+/* The axonometric with a hierarchy (the UX review of 8 Dec 2026): the tested envelope a solid in the signal blue,
+   shaded by the way each wall faces; the as-zoned envelope a dashed cage over it; the chosen lot a blue line with its
+   setback the architect's red dash; the context in half tone, fading with distance; trees and contours quieter. */
+.ax-lot { vector-effect: non-scaling-stroke; }
+.ax-lot.chosen { fill: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); stroke: none; }
+.ax-lot-line { fill: none; stroke: var(--c-envelope-line); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-setback { fill: none; stroke: var(--c-env); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ax-yard-n { font: 600 5px/1 var(--sans); fill: var(--c-env); paint-order: stroke; stroke: var(--c-paper); stroke-width: 1.4; stroke-linejoin: round; }
+.pl-axo[data-zoom="far"] .ax-yard-n { display: none; }
+/* text on the drawing keeps one size on screen at any zoom: --s is the view's width over the sheet's (planner.js relabel) */
+.pl-axo .ax-street-n { font-size: calc(10px * var(--s, 1)); stroke-width: calc(3px * var(--s, 1)); }
+.pl-axo .ax-contour-n { font-size: calc(9px * var(--s, 1)); stroke-width: calc(2px * var(--s, 1)); }
+.pl-axo .ax-yard-n { font-size: calc(10.5px * var(--s, 1)); stroke-width: calc(3px * var(--s, 1)); }
+.ax-env.tested.side, .ax-env.tested.top { stroke: var(--c-envelope-line); stroke-width: 1.1; stroke-linejoin: round; stroke-dasharray: none; }
+.ax-env.tested.side.l { fill: var(--c-envelope); fill-opacity: .62; }
+.ax-env.tested.side.r { fill: var(--c-envelope-line); fill-opacity: .72; }
+.ax-env.tested.top { fill: color-mix(in srgb, var(--c-envelope) 35%, var(--c-paper)); fill-opacity: .92; }
+.ax-env.zoned { pointer-events: none; }
+.ax-env.zoned .cage-top, .ax-env.zoned line { fill: none; stroke: var(--c-drawink); stroke-width: 1; stroke-dasharray: 5 3; stroke-opacity: .85; vector-effect: non-scaling-stroke; }
+.ax-building.side, .ax-building.top { stroke: var(--c-drawmuted); stroke-opacity: .28; stroke-width: .5; }
+.ax-building.top { fill: var(--c-paper); }
+.ax-building.side.l { fill: var(--c-half-building); }
+.ax-building.side.r { fill: var(--c-half-line); }
+/* a pitched roof (8 Dec 2026): lighter than the walls under it, the slope toward the light the lighter */
+.ax-building.roof { stroke: var(--c-drawmuted); stroke-opacity: .32; stroke-width: .5; stroke-linejoin: round; }
+.ax-building.roof.l { fill: color-mix(in srgb, var(--c-half-building) 45%, var(--c-paper)); }
+.ax-building.roof.r { fill: color-mix(in srgb, var(--c-half-building) 85%, var(--c-half-line)); }
+.ax-building.ghost.side, .ax-building.ghost.top, .ax-building.ghost.roof { fill: none; stroke-dasharray: 2 2; stroke-opacity: .5; }
+.ax-tree circle { fill-opacity: .38; stroke-opacity: .55; stroke-width: .5; }
+.ax-tree line { stroke-opacity: .5; }
+.pl-axo[data-zoom="near"] .ax-tree circle { fill-opacity: .5; }
+.pl-axo[data-zoom="far"] :is(.ax-tree line, .ax-contour:not(.five), .ax-contour-n) { display: none; }
+.ax-contour { stroke-opacity: .28; }
+.ax-contour.five { stroke-opacity: .5; stroke-width: .8; }
+.ax-contour-n { fill: var(--c-bench-text); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2px; stroke-linejoin: round; }
+.ax-street-n { font-size: 9.5px; fill: var(--c-street-text); stroke-width: 3; stroke-linejoin: round; }
+.ax-env-n { stroke-linejoin: round; }
+.ax-env-lead { stroke-opacity: 1; stroke-width: 1; }
+.ax-env-dot { fill: var(--c-envelope-line); pointer-events: none; }
+/* what sits on the drawing: the zoom and turn tools a pill at the top right, the compass leading the caption */
+.pl-axo-tools { top: 12px; bottom: auto; right: 12px; flex-direction: row; border-radius: var(--r-pill, 999px); }
+.pl-axo-tools button { min-width: 32px; min-height: 32px; border-bottom: 0; border-right: 1px solid var(--c-half-line); }
+.pl-axo-tools button:last-child, .pl-axo-tools button[data-axo="all"] { padding: 0 12px; font-size: 11px; }
+/* the turn and the tilt to the degree (8 Dec 2026): two dials in the same pill */
+.pl-axo-dials { display: flex; align-items: center; gap: 12px; padding: 0 14px 0 12px; background: var(--c-paper); }
+.pl-axo-dials label { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--sans); color: var(--c-drawmuted); white-space: nowrap; }
+.pl-axo-dials input[type="range"] { width: 84px; margin: 0; accent-color: var(--c-envelope-line); cursor: pointer; }
+.pl-axo-dials output { min-width: 3.2ch; font-variant-numeric: tabular-nums; color: var(--c-drawink); }
+@media (max-width: 1100px) { .pl-axo-dials input[type="range"] { width: 60px; } }
+.pl-caption .pl-axo-from { position: static; display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--c-drawmuted); }
+.pl-caption .pl-axo-from svg { width: 28px; height: 28px; }
+.pl-caption .pl-hint { color: var(--c-drawmuted); }
+.pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 62%, transparent); border-color: var(--c-envelope-line); }
+.pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }
+.pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); }
+
+/* The cohousing planner on the architect's sheet (8 Dec 2026; coop-sheet.js, homes-board.js). 04: the programs that fund
+   a co-op's homes, the questions only the group can answer; the memo's Co-op funding part; and the homes board in the
+   Drawings part, in place of the architect's block editor. */
+.coop-picks { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.coop-picks legend { margin-bottom: 6px; }
+.coop-pick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.coop-pick input { margin-top: 3px; width: 16px; height: 16px; }
+.coop-pick b { display: block; font-weight: 600; }
+.coop-pick:has(input:checked) { border-color: color-mix(in srgb, var(--ink) 55%, var(--line)); }
+.coop-q { display: grid; gap: 6px; margin: 0 0 14px; }
+.coh-dl { margin-top: 6px; }
+.coop-funding .coop-progs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.coop-prog { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.coop-prog.targeted { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
+.coop-prog h3 { margin: 0 0 4px; font-size: 15px; }
+.coop-prog .coop-word { margin: 0 0 8px; }
+.coop-list { margin: 6px 0; }
+.coop-list ul { margin: 2px 0 0; padding-left: 18px; }
+.coop-list li { margin: 2px 0; max-width: 78ch; }
+.coop-next { margin: 8px 0 4px; }
+#panel-coop .answer.money { margin-top: 16px; }
+/* the homes board shows on "The homes"; the engine's own sheets on the other two drawings */
+#panel-drawings .homes-board { display: none; }
+#panel-drawings[data-draw="layout"] .homes-board { display: block; }
+#panel-drawings.coop-draw[data-draw="layout"] .figures { display: none; }
+.homes-board h2 { margin: 0 0 4px; }
+.hb-lead { margin: 0 0 12px; color: var(--muted); max-width: 72ch; }
+.hb-floors { flex-wrap: wrap; margin-bottom: 10px; }
+.hb-floors .segbtn { position: relative; }
+.hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }
+.hb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; }
+.hb-tools .hb-sel { margin: 0 8px 0 0; }
+.hb-canvas { background: var(--c-paper, #fff); border: 1px solid var(--line); border-radius: 8px; padding: 8px; touch-action: none; }
+.hb-svg { display: block; width: 100%; height: auto; max-height: 68vh; user-select: none; -webkit-user-select: none; }
+.hb-svg text { fill: var(--c-drawink, #1f2933); font-family: var(--sans); pointer-events: none; }
+.hb-svg .hb-m2 { fill: var(--c-drawmuted, #5f6672); }
+.hb-plate { fill: none; stroke: var(--c-drawink, #1f2933); stroke-width: 2px; }
+.hb-street { stroke: var(--c-drawmuted, #5f6672); stroke-width: 1px; stroke-dasharray: 6 4; }
+.hb-street-t { fill: var(--c-drawmuted, #5f6672) !important; letter-spacing: .04em; }
+.hb-b rect { stroke: color-mix(in srgb, var(--c-drawink, #1f2933) 55%, transparent); stroke-width: 1px; }
+.hb-b:not(.fixed) { cursor: grab; }
+.hb-b:not(.fixed):active { cursor: grabbing; }
+.hb-b.fixed rect { stroke-dasharray: 3 2; }
+.hb-b:not(.fixed):hover rect { stroke: var(--c-drawink, #1f2933); stroke-width: 1.5px; }
+.hb-b.sel rect { stroke: var(--b-signal-deep, #2a6fb8); stroke-width: 3px; }
+.hb-b.prob rect { stroke: var(--s-fail-text, #b3261e); stroke-width: 2.5px; stroke-dasharray: 5 3; }
+.hb-b:focus { outline: none; }
+.hb-b:focus-visible rect { stroke: var(--b-signal-deep, #2a6fb8); stroke-width: 3px; stroke-dasharray: none; }
+.hb-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--muted); }
+.hb-key i, .hb-place i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid var(--line); vertical-align: -2px; }
+.hb-tray { margin-top: 14px; }
+.hb-tray h3 { margin: 0 0 6px; font-size: 14px; }
+.hb-tray ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.hb-say { margin: 12px 0 0; }
+.hb-actions { margin-top: 12px; }
+/* the stair: inside with the hall, or outside between two buildings (8 Dec 2026) */
+.hb-stair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.hb-stair-h { font-weight: 600; }
+.hb-stair .seg { flex-wrap: wrap; }
+.hb-out { flex-basis: 100%; margin: 0; color: var(--muted); max-width: 72ch; font-size: 13px; }
+.hb-b.out rect { stroke: var(--c-drawink, #1f2933); stroke-width: 2px; }
+.hb-b.out { cursor: ns-resize; }
+.hb-b.court rect { stroke-dasharray: 1 3; }
+@media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn, .hb-stair .segbtn { min-height: 44px; } }
+@media print { .homes-board { display: none !important; } }
+
+
+/* ============================================================ BCHFT's own (8 Dec 2026)
+   The rules above are First Read's stylesheet as of 8 Dec 2026, so the funding check wears the general tool's current
+   design. What follows styles what only BCHFT still has, copied from its own stylesheet of 5 Dec 2026: the Manager
+   · Architect · Reader · Operator switch in the bar (First Read replaced it with Who are you?), the way back to the
+   general tool at the strip's end, the funder answers and the board's decision, the pre-development budget, the
+   confidential band, and the Side by side card's column widths. */
+.mode { display: flex; align-items: center; gap: 8px; }
+.mode .eyebrow { margin: 0; }
+.seg-mode { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid var(--chrome-line); }
+.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px; background: var(--b-paper); transition: transform .22s cubic-bezier(.16, 1, .3, 1), width .22s cubic-bezier(.16, 1, .3, 1); }
+.seg-mode button { position: relative; z-index: 1; border: 0; border-radius: 999px; background: transparent; color: var(--on-chrome-muted); font: 500 12.5px/1 var(--sans); padding: 6px 12px; min-height: 26px; cursor: pointer; transition: background-color var(--t-fast), color var(--t-fast); }
+.seg-mode button:hover { color: var(--on-chrome); background: rgba(255, 255, 255, .08); }
+.seg-mode button[aria-pressed="true"] { color: var(--b-ink); background: transparent; }
+.seg-mode:not(.placed) button[aria-pressed="true"] { background: var(--b-paper); }
+.seg-mode button:focus-visible { outline: 2px solid var(--b-signal-night); outline-offset: 1px; }
+.strip .general-link { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 4px 12px 4px 9px; min-height: 26px; border: 1px solid currentColor; border-radius: 999px; color: var(--s-info-text); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--t-fast); }
+.strip .general-link:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.strip .general-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.strip .general-link svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.strip .general-link .gl-short { display: none; }
+.confidential-band { padding: 10px 14px; margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--blue) 45%, var(--line)); background: color-mix(in srgb, var(--blue) 9%, var(--panel)); font-size: 13px; }
+.ledger details.layer:first-of-type { border-top: 0; }
+.ledger .nums { color: var(--muted); font: 11px/1.5 var(--mono); }
+[data-mode="manager"] #open-editor-btn, [data-mode="reader"] #open-editor-btn, [data-mode="operator"] #open-editor-btn { display: none !important; }
+.side .side-head th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); width: 150px; }
+.side .side-head thead th:first-child { width: 150px; }
+.side col.c-rule { width: 38%; }
+.side .side-money col.c-label { width: 34%; }
+.side .side-money col.c-num { width: 22%; }
+.side .side-money .th-name { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.pill-mini { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.predev-budget h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+.predev-budget h2 .cont { display: block; font-size: 13px; margin-top: 2px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.predev-table th.num, .predev-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.predev-table input[type="number"] { width: 9em; text-align: right; }
+.predev-table tfoot td, .predev-table tfoot th { border-top: 1px solid var(--ink); border-bottom: 0; }
+.predev-lead { margin: 0 0 10px; max-width: 68ch; }
+.predev-table .ph-figure { display: block; margin-bottom: 4px; }
+.predev-table td.num .ph-tag { margin-left: 4px; }
+.predev-held { white-space: normal; }
+.predev-ceiling { margin-top: 10px; }
+.predev-ceiling input[type="number"] { width: 9em; }
+.predev-ceiling input[type="text"] { width: 100%; min-width: 160px; margin-top: 2px; }
+.decisions-line { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; }
+.decisions-line b { font-weight: 600; color: var(--ink); margin-right: 4px; }
+.decisions-card h2 { font-size: 18px; font-weight: 400; margin: 0 0 8px; }
+.decisions-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.decisions-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.decisions-list li:last-child { border-bottom: 0; }
+.decision-kind { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.decision-kind button.is-active { background: var(--accent, var(--ink)); color: var(--panel); border-color: transparent; }
+.decision-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
+.decision-fields textarea { min-height: 54px; }
+.decision-form .form-actions { margin-top: 4px; }
+.ask-verdicts b, .routes b { font-weight: 600; }
+[data-st="pass"] > b, b[data-st="pass"] { color: var(--s-pass-text); }
+[data-st="conditional"] > b, b[data-st="conditional"] { color: var(--s-conditional-text); }
+[data-st="fail"] > b, b[data-st="fail"] { color: var(--s-fail-text); }
+[data-st="uncertain"] > b, b[data-st="uncertain"] { color: var(--s-uncertain-text); }
+.src-st { font-weight: 600; }
+.src-st[data-st="pass"] { color: var(--s-pass-text); }
+.src-st[data-st="conditional"] { color: var(--s-conditional-text); }
+.src-st[data-st="uncertain"] { color: var(--s-uncertain-text); }
+.src-st[data-st="fail"] { color: var(--s-fail-text); }
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb { transition: none; }
+}
+@media (max-width: 760px) {
+  .strip .general-link .gl-long { display: none; }
+  .strip .general-link .gl-short { display: inline; }
+  .strip #status-text { flex: 1 1 calc(100% - 19px); }
+  .side .side-head th[scope="row"], .side .side-head thead th:first-child { width: 92px; }
+  .side .side-money col.c-label { width: 31%; }
+  .side .side-money col.c-num { width: 23%; }
+}
+@media (pointer: coarse) {
+  .strip .general-link { min-height: 44px; }
+  .predev-table input, .predev-ceiling input { min-height: 44px; }
+  .decision-fields input, .decision-fields select, .decision-fields textarea { min-height: 40px; }
+}

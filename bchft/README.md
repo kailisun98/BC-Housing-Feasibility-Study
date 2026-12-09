@@ -46,6 +46,23 @@ repository root), this tool is closed by the same one, and a visitor who has ent
   lands here. Run on a machine it opens First Read's own local server (http://127.0.0.1:8765/app.html); the published
   build points it at First Read's tool beside this one (`../app.html`).
 - `tests/test_bchft_apart.py` holds these.
+- First Read's current design (8 Dec 2026), below.
+
+## First Read's design, one landing page (8 Dec 2026)
+
+Kai asked for this tool's look to follow First Read's latest changes, with none of First Read's general functions:
+
+- **The tool.** `ffm/ui/app.css` is First Read's stylesheet as committed on 8 Dec 2026, whole, followed by a block
+  headed "BCHFT's own" with the 68 rules for what only this tool has (the mode switch and its thumb, the link to the
+  general tool, the confidential band, the pre-development budget, the decisions card, the ledger's and the stack's
+  column widths, the status glyphs, `#open-editor-btn` outside architect mode). `brand.css`, `site.css` and `site.js`
+  are First Read's. No JavaScript or HTML of the tool changed.
+- **The site is one page.** `ffm/ui/home.html` is First Read's case page turned into this tool's landing page: what
+  the funding check does, the 998 E 19th Ave case (page one, one row, the revisions, the problem, two more sites), how
+  it works (First Read's pipeline drawn with this tool's own 176 rules and 44 districts), and Open the tool. The
+  navigation moves through the page; the published build adds "The general tool" back to First Read. `how.html`,
+  `who.html`, `case.html` and `brand.html` were deleted, and `server.SITE_PAGES` is `("home.html",)`.
+  `tests/test_one_page.py`.
 
 ## Three funder wishes, built 5 Dec 2026
 

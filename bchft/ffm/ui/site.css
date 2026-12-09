@@ -1,4 +1,5 @@
-/* First Read, the site. The desk at night: near-black ground, white paper where the memo shows, one signal blue.
+/* First Read, the site. The desk at night: near-black ground, the memo and the captures on a raised night sheet (white
+   paper until 8 Dec 2026), one signal blue.
    Display type is IBM Plex Sans at 300, set large and tight; everything else keeps the tool's working sizes.
    Short blocks, numbered sections, diagrams drawn in HTML so they reflow. Tokens come from brand.css. */
 
@@ -13,6 +14,14 @@
   --paper: #ffffff; --paper-ink: #14181d; --paper-muted: #5f6672; --paper-line: #e1e5ea; --paper-group: #eef1f5;
   --gutter: 24px; --max: 1280px;
   --nav-h: 72px;
+  /* one page head and one rhythm on every page (8 Dec 2026, Kai: "all the heros are currently different sizes"; at 1440
+     the eleven pages had four headline sizes, three headline positions and six hero heights). The headline, the heading
+     of a section and the heading of a part of one are three steps of about 1.37; the headline starts --hero-top under the
+     bar and the head is --hero-h tall wherever it has two columns; a section has --sec-y above and below, and one that
+     carries on from the head it follows, --sec-near above */
+  --h1: clamp(36px, 4.4vw, 60px); --h2: clamp(28px, 3.3vw, 44px); --h3: clamp(24px, 2.4vw, 32px); --lede: clamp(16px, 1.3vw, 18px);
+  --hero-top: clamp(28px, 5vw, 64px); --hero-bot: clamp(32px, 4vw, 56px); --hero-h: 736px; --hero-gap: 20px;
+  --sec-y: clamp(56px, 7vw, 96px); --sec-near: clamp(28px, 3.4vw, 44px);
 }
 
 * { box-sizing: border-box; }
@@ -96,7 +105,9 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   /* the links wrap onto a second row rather than scroll out of sight (17 Nov 2026: "The case" was cut to "The c") */
   .nav-links { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; flex-wrap: wrap; max-width: 100%; border-radius: 22px; }
   .nav-cta { grid-column: 2; grid-row: 1; }
-  .nav-links a { padding: 8px 12px; white-space: nowrap; }
+  /* the four links share the pill's one row, each an even part of it (7 Dec 2026: at 375 px "Cases" wrapped alone onto
+     a second row); a window narrower than about 330 px still wraps them */
+  .nav-links a { flex: 1 1 auto; justify-content: center; text-align: center; padding: 8px clamp(6px, 2.4vw, 12px); white-space: nowrap; }
   .nav-cta { min-height: 38px; padding: 0 14px; font-size: 13px; }
 }
 @media (pointer: coarse) {
@@ -119,6 +130,7 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .hero h1 .q { display: block; }
 .hero .lede { font-size: clamp(16px, 1.4vw, 18px); line-height: 1.55; color: var(--fg-2); max-width: 46ch; }
 .hero-note { font-size: 12.5px; color: var(--fg-3); max-width: 50ch; }
+.hero-note + .hero-note { margin-top: 6px; }
 .hero-art { position: relative; min-width: 0; }
 /* the words under the drawing: what its two labels mean */
 .hero-cap { position: relative; margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--fg-2); max-width: 56ch; }
@@ -141,7 +153,7 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .hero { grid-template-columns: 1fr; min-height: 0; padding-top: calc(var(--nav-h) + 72px); padding-bottom: 80px; }
   .hero-foot { display: none; }
 }
-@media (max-width: 900px) { .hero, .hero.page { padding-top: 40px; } }
+@media (max-width: 900px) { .hero, .hero.page { padding-top: var(--hero-top); } }
 
 /* the isometric massing: the proposed mass in signal blue, the outright envelope dashed inside it */
 .iso-street { fill: rgba(255, 255, 255, .03); }
@@ -167,15 +179,17 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
   .iso-label .l2, .iso-street-name, .iso-lot-name { display: none; }
 }
 
-/* an inner page's hero: one column, shorter */
-.hero.page { min-height: 0; grid-template-columns: 1fr; padding-top: calc(var(--nav-h) + 72px); padding-bottom: 56px; }
-.hero.page .hero-text { max-width: 820px; }
-.hero.page h1 { font-size: clamp(38px, 5.6vw, 72px); }
-/* an inner page with a drawing beside its text (how, who, the case): the home page's two columns, one under the
-   other on a narrow window */
-.hero.page.two { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
-.hero.page.two .hero-text { max-width: 680px; }
-@media (max-width: 980px) { .hero.page.two { grid-template-columns: 1fr; gap: 48px; } }
+/* an inner page's hero: the page head every page shares (:root has the measures). The words start at the top of the
+   left column, so the headline stands at one place from page to page; the drawing sits in the middle of the right one */
+.hero.page { min-height: var(--hero-h); grid-template-columns: 1fr; align-items: start; padding-top: calc(var(--nav-h) + var(--hero-top)); padding-bottom: var(--hero-bot); }
+.hero.page .hero-text { max-width: 600px; gap: var(--hero-gap); }
+.hero.page h1 { font-size: var(--h1); }
+.hero.page .lede { font-size: var(--lede); max-width: 52ch; }
+/* an inner page with a drawing beside its text (how, the case, the brand): two equal columns, one under the other on a
+   narrow window, where the head is as tall as what it holds */
+.hero.page.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); }
+.hero.page.two .hero-art { align-self: center; }
+@media (max-width: 980px) { .hero.page, .hero.page.two { grid-template-columns: 1fr; gap: 40px; min-height: 0; } }
 
 /* how it works: the option over the six exploded layers, the memo beside them. Each slab is tinted by what its layer
    found on the approved case (R1), with that result beside it as a chip: the colour never without its word. The slabs
@@ -207,22 +221,31 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .hw-legend b { font-family: var(--mono); color: var(--fg); }
 .hw-legend .pill { margin-left: auto; }
 @media (max-width: 560px) { .hw-legend { display: grid; } }
-.hw-sheet, .who-sheet { filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .5)); }
-.hw-sheet .pg, .who-sheet .pg { fill: var(--paper); }
+/* the R1 sheet is the site's memo sheet, so it went dark with .paper on 8 Dec 2026: the raised night surface, a hairline
+   edge, the page's inks and the night status washes (the light set, --lt-*, before) */
+.hw-sheet, .who-sheet { filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .5)); --paper-ink: var(--fg); --paper-muted: var(--fg-2); --paper-line: var(--line); }
+.hw-sheet .pg, .who-sheet .pg { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hw-mark, .who-mark { fill: var(--paper-ink); }
 .hw-sheet .t1 { font: 600 10.5px var(--sans); fill: var(--paper-ink); }
 .hw-sheet .t2, .who-sheet .t2 { font: 400 9px var(--mono); fill: var(--paper-muted); }
 .hw-sheet .rule, .who-sheet .rule { stroke: var(--paper-line); stroke-width: 1; }
 .hw-sheet .t3 { font: 600 12.5px var(--sans); fill: var(--paper-ink); letter-spacing: -.01em; }
 .hw-sheet .t4 { font: 400 10px var(--sans); fill: var(--paper-muted); }
-.hw-sheet .row rect, .who-sheet .row rect { fill: var(--lt-na-wash); }
-.hw-sheet .row .q, .who-sheet .row .q { font: 600 8px var(--sans); letter-spacing: .08em; text-transform: uppercase; fill: var(--lt-na-text); }
+.hw-sheet .row rect, .who-sheet .row rect { fill: var(--st-na-wash); }
+.hw-sheet .row .q, .who-sheet .row .q { font: 600 8px var(--sans); letter-spacing: .08em; text-transform: uppercase; fill: var(--st-na-text); }
 .hw-sheet .row .v { font: 600 11px var(--sans); fill: var(--paper-ink); letter-spacing: -.01em; }
-.hw-sheet .row.pass rect, .who-sheet .row.pass rect { fill: var(--lt-pass-wash); } .hw-sheet .row.pass .q, .who-sheet .row.pass .q { fill: var(--lt-pass-text); }
-.hw-sheet .row.fail rect, .who-sheet .row.fail rect { fill: var(--lt-fail-wash); } .hw-sheet .row.fail .q, .who-sheet .row.fail .q { fill: var(--lt-fail-text); }
-.hw-sheet .row.uncertain rect, .hw-sheet .row.conditional rect, .who-sheet .row.uncertain rect, .who-sheet .row.conditional rect { fill: var(--lt-conditional-wash); }
-.hw-sheet .row.uncertain .q, .hw-sheet .row.conditional .q, .who-sheet .row.uncertain .q, .who-sheet .row.conditional .q { fill: var(--lt-conditional-text); }
+.hw-sheet .row.pass rect, .who-sheet .row.pass rect { fill: var(--st-pass-wash); } .hw-sheet .row.pass .q, .who-sheet .row.pass .q { fill: var(--st-pass-text); }
+.hw-sheet .row.fail rect, .who-sheet .row.fail rect { fill: var(--st-fail-wash); } .hw-sheet .row.fail .q, .who-sheet .row.fail .q { fill: var(--st-fail-text); }
+.hw-sheet .row.uncertain rect, .hw-sheet .row.conditional rect, .who-sheet .row.uncertain rect, .who-sheet .row.conditional rect { fill: var(--st-conditional-wash); }
+.hw-sheet .row.uncertain .q, .hw-sheet .row.conditional .q, .who-sheet .row.uncertain .q, .who-sheet .row.conditional .q { fill: var(--st-conditional-text); }
 .hw-sheet .hw-p { display: none; }
+/* the sheet's words at 12 units or more, 11 px and over at 1366 and wider (7 Dec 2026, the critique: its smallest were
+   7.6 px); its words were cut to fit, the questions to a word each, the revision to its number */
+.hw-sheet .t1 { font-size: 12px; }
+.hw-sheet .t2 { font-size: 12px; }
+.hw-sheet .t4 { font-size: 12px; }
+.hw-sheet .row .q { font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; }
+.hw-sheet .row .v { font-size: 12.5px; }
 
 /* who it's for: the memo three times, one sheet a reader; the names above, the timeline the mark is drawn from below */
 /* 12 units is the least that reads at 11 px in the 605 px column at 1366 (20 Nov 2026: 11 and 10 drew at 10.4 and 9.5) */
@@ -264,9 +287,10 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .hero-case .iso-proposed .face-front { fill-opacity: .5; }
 .hero-case .iso-label text { font-size: 14px; }
 .hero-case .iso-label .l2 { font-size: 13px; }
-.hero-case .iso-lot-name { font-size: 13px; }
+.hero-case .iso-lot-name { font-size: 14px; }
 @media (max-width: 560px) {
   .hero-case .iso-label text { font-size: 26px; }
+  .hero-case .iso-lot-name { display: none; }
   .hero-case .cs-h text { font-size: 24px; }
 }
 .cs-bench-wash { fill: var(--amber); fill-opacity: .14; }
@@ -298,9 +322,11 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 }
 /* where the nav scrolls with the page there is no fixed bar to clear: this comes after the rule above so it wins
    (17 Nov 2026: the earlier override lost to it and left a 144 px band under the nav on the inner pages) */
-@media (max-width: 900px) { .hero.page { padding-top: 40px; } }
+@media (max-width: 900px) { .hero.page { padding-top: var(--hero-top); } }
 
 /* ------------------------------------------------------------------ brand page devices */
+/* the brand page's head: the mark in the page's text colour, at the size the other heads' drawings stand */
+.hero-mark svg { position: relative; display: block; width: min(100%, 460px); height: auto; margin-inline: auto; fill: currentColor; color: var(--fg); }
 .mark-show { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
 /* the lockups need room for the stacked one's subtitle: two to a row (20 Nov 2026: four across clipped it) */
 .mark-show.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -356,23 +382,17 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .dl { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ------------------------------------------------------------------ sections */
-.sec { padding-block: clamp(72px, 10vw, 128px); border-top: 1px solid var(--line); }
+.sec { padding-block: var(--sec-y); border-top: 1px solid var(--line); }
 /* a heading belongs to what it introduces: more room above it than below (20 Nov 2026: 28 px above, 51 to 134 below, so
-   each read as the foot of the block before it). The heading and the line beside it share a bottom edge, and what they
-   introduce follows that edge closer than the key stands above the heading */
-/* The key stays with its heading too: the line beside them spans both rows, and a taller line opens the room above the
-   key rather than between the key and the heading */
-.sec-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto; column-gap: 64px; row-gap: 0; margin-bottom: clamp(26px, 2.6vw, 34px); }
-.sec-head .eyebrow { grid-column: 1; grid-row: 1; align-self: end; margin-bottom: 38px; }
-.sec-head h2 { grid-column: 1; grid-row: 2; align-self: end; font-size: clamp(30px, 4.2vw, 54px); line-height: 1.05; text-wrap: balance; max-width: 18ch; }
-.sec-head .sub { grid-column: 2; grid-row: 1 / span 2; align-self: end; font-size: 16px; line-height: 1.55; color: var(--fg-2); max-width: 46ch; }
-.sec-foot { margin-top: clamp(28px, 4vw, 44px); display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
-@media (max-width: 900px) {
-  .sec-head { grid-template-columns: 1fr; grid-template-rows: none; margin-bottom: 26px; }
-  .sec-head .eyebrow, .sec-head h2, .sec-head .sub { grid-column: 1; grid-row: auto; }
-  .sec-head .eyebrow { margin-bottom: 24px; }
-  .sec-head .sub { margin-top: 14px; }
-}
+   each read as the foot of the block before it). The heading, then its line under it, on one left edge and one measure
+   (8 Dec 2026, Kai: the line had stood in a column at the right, level with the heading's foot, so a long line started
+   above its own heading and the room beside a short one stood empty); what they introduce follows closer than the
+   section's edge stands above the heading */
+.sec-head { margin-bottom: clamp(28px, 3vw, 40px); }
+.sec-head h2 { font-size: var(--h2); line-height: 1.1; text-wrap: balance; max-width: 26ch; }
+.sec-head .sub { margin-top: 16px; font-size: 16px; line-height: 1.6; color: var(--fg-2); max-width: 68ch; }
+.sec-foot { margin-top: clamp(28px, 3vw, 40px); display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+@media (max-width: 900px) { .sec-head .sub { margin-top: 12px; } }
 
 /* a quieter segment: a raised slab across the window */
 .sec.slab { background: var(--bg-2); }
@@ -403,9 +423,13 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .stats.three { grid-template-columns: 1fr; } }
 
-/* ------------------------------------------------------------------ paper: the memo shows on white, whatever the desk */
-.paper { background: var(--paper); color: var(--paper-ink); border-radius: 14px; padding: clamp(18px, 2.4vw, 28px) clamp(18px, 2.6vw, 30px); box-shadow: 0 40px 90px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .5) inset; }
-.paper, .paper * { color-scheme: light; }
+/* ------------------------------------------------------------------ paper: the memo's sheet. It was white whatever the desk
+   until 8 Dec 2026, when Kai had it darkened with the captures ("the white screencaps are too bright", then "darken them"):
+   now the raised night surface the captures sit on, a hairline edge, the page's inks and the night status set. The
+   --paper-* names stay, re-pointed inside the sheet, so every rule below reads the same; in print it is white again
+   (the print block resets the night tokens) */
+.paper { --paper-ink: var(--fg); --paper-muted: var(--fg-2); --paper-line: var(--line); --paper-group: var(--bg-3);
+  background: var(--bg-2); color: var(--paper-ink); border: 1px solid var(--line-2); border-radius: 14px; padding: clamp(18px, 2.4vw, 28px) clamp(18px, 2.6vw, 30px); box-shadow: 0 10px 24px rgba(0, 0, 0, .38); }
 .paper .key { font: 600 11px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--paper-muted); }
 .paper .muted { color: var(--paper-muted); }
 /* a title block: keys over values under a 2px rule, the way a sheet's title block reads */
@@ -418,30 +442,25 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 /* four answers since 16 Nov 2026 (allowed, funders, unsure, money): two by two */
 .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 .answer { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--paper-line); }
-/* an answer card takes its verdict's wash and ink from the brand's light status set (brand.css --lt-*), which the
-   page's dark theme never flips: the paper is light whatever the desk. Prose on a wash is set in that wash's deepened
-   ink, never grey (the Marked Word Rule's cousin: colour on a wash belongs to the status). */
+/* an answer card takes its verdict's wash and ink from the brand's status set at night (brand.css --st-*; the site's
+   pages are data-theme="dark"; the light set, --lt-*, until the sheet went dark on 8 Dec 2026). The key and the verdict
+   word take that wash's own text colour; the prose under them takes the page's ink tinted 30% toward it, never grey (the
+   Marked Word Rule's cousin: colour on a wash belongs to the status). At night the full status text made whole
+   paragraphs amber, so the tint keeps the status without the shout (10:1 on the amber wash). */
 .answer[data-verdict] { border-color: transparent; --wash-ink: var(--paper-ink); }
-.answer[data-verdict="fail"] { background: var(--lt-fail-wash); --wash-ink: var(--lt-fail-text); }
-.answer[data-verdict="conditional"], .answer[data-verdict="uncertain"] { background: var(--lt-conditional-wash); --wash-ink: var(--lt-conditional-text); }
-.answer[data-verdict="pass"] { background: var(--lt-pass-wash); --wash-ink: var(--lt-pass-text); }
+.answer[data-verdict="fail"] { background: var(--st-fail-wash); --wash-ink: var(--st-fail-text); }
+.answer[data-verdict="conditional"], .answer[data-verdict="uncertain"] { background: var(--st-conditional-wash); --wash-ink: var(--st-conditional-text); }
+.answer[data-verdict="pass"] { background: var(--st-pass-wash); --wash-ink: var(--st-pass-text); }
 .answer .q { font: 600 11px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--paper-muted); }
 .answer[data-verdict] .q { color: var(--wash-ink); }
 .answer .v { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
 .answer .v em { font-style: normal; color: var(--wash-ink); }
 /* running prose holds the 52ch measure, about 68 characters (20 Nov 2026: the answers ran 82 to 96 a line) */
 .answer .f { font-size: 13px; color: var(--paper-muted); line-height: 1.45; max-width: 52ch; }
-.answer[data-verdict] .f { color: var(--wash-ink); }
+.answer[data-verdict] .f { color: color-mix(in oklab, var(--wash-ink) 30%, var(--paper-ink)); }
 .answer .f b { color: var(--paper-ink); }
-/* a status pill on paper takes the light set whatever the desk (20 Nov 2026: on the night page the paper's pills were the
-   dark washes); the marks are the brand's light status colours */
-.paper .pill { background: var(--lt-na-wash); color: var(--lt-na-text); }
-.paper .pill::before { background: #8a93a0; }
-.paper .pill-pass { background: var(--lt-pass-wash); color: var(--lt-pass-text); } .paper .pill-pass::before { background: #2f7d4a; }
-.paper .pill-conditional { background: var(--lt-conditional-wash); color: var(--lt-conditional-text); } .paper .pill-conditional::before { background: #d9a520; }
-.paper .pill-fail { background: var(--lt-fail-wash); color: var(--lt-fail-text); } .paper .pill-fail::before { background: #c81e1e; }
-.paper .pill-uncertain { background: var(--lt-uncertain-wash); color: var(--lt-uncertain-text); border-color: #c77d14; } .paper .pill-uncertain::before { background: #c77d14; }
-.paper .pill-info { background: var(--lt-info-wash); color: var(--lt-info-text); } .paper .pill-info::before { background: #2a6fb8; }
+/* a status pill on the sheet is the brand's own pill in the night set, as everywhere else on the site (from 20 Nov to 8 Dec
+   2026 the white sheet held the light set here) */
 /* open items on paper: a table with a Who column */
 .ptable-note { margin-top: 18px; max-width: 52ch; font-size: 13px; line-height: 1.45; color: var(--paper-muted); }
 /* the table holds its two text columns near the 68-character measure: fixed columns on a sheet no wider than 960 px */
@@ -453,7 +472,7 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .ptable td.who { color: var(--paper-muted); }
 .ptable td.who b { color: var(--paper-ink); }
 /* the memo's reference and the rule in words, the way a board reads it on the PDF (not the rule file's id) */
-.ptable .rid { display: block; font: 500 11.5px/1.4 var(--sans); color: var(--paper-muted); margin-top: 3px; overflow-wrap: anywhere; }
+.ptable .rid { display: block; font: 500 12px/1.4 var(--sans); color: var(--paper-muted); margin-top: 3px; overflow-wrap: anywhere; }
 /* a phone: each open item a block, its keys before its values, so the last column is never cut off the paper (17 Nov
    2026: the table was 404 px in a 309 px sheet and body overflow hid "Who resolves it") */
 @media (max-width: 640px) {
@@ -469,8 +488,8 @@ a:hover .arrow, button:hover .arrow { transform: translate(2px, -2px); }
 .memo-row > div { min-width: 0; font-size: 13px; line-height: 1.45; }
 .memo-row .key { display: block; padding-bottom: 6px; border-bottom: 1px solid var(--paper-line); margin-bottom: 8px; }
 .memo-row code { display: block; font-size: 11px; color: var(--paper-muted); margin-top: 4px; }
-.memo-row .ask { color: var(--lt-conditional-text); font-weight: 500; }
-.memo-who { margin-top: 16px; padding: 10px 14px; border-radius: 6px; background: var(--lt-conditional-wash); font-size: 13px; color: var(--lt-conditional-text); max-width: 56ch; }
+.memo-row .ask { color: var(--st-conditional-text); font-weight: 500; }
+.memo-who { margin-top: 16px; padding: 10px 14px; border-radius: 6px; background: var(--st-conditional-wash); font-size: 13px; color: color-mix(in oklab, var(--st-conditional-text) 30%, var(--paper-ink)); max-width: 56ch; }
 .memo-who b { color: var(--paper-ink); }
 @media (max-width: 900px) { .answers { grid-template-columns: 1fr; } .memo-row { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) {
@@ -643,6 +662,90 @@ svg.links path.head { stroke: var(--fg-2); }
 .flow .st b { font-weight: 600; }
 .flow .scr { display: block; font: 500 11px/1.5 var(--mono); color: var(--fg-3); margin-top: 3px; letter-spacing: .02em; }
 @media (max-width: 900px) { .flows { grid-template-columns: 1fr; } }
+/* what a role leaves with, and the honest note where its flow is not built (who, 30 Nov 2026) */
+.flow .flow-out { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; }
+.flow .flow-out b { color: var(--fg); }
+.flow .flow-note { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 8px; }
+.flow .flow-head .built-st { margin-bottom: 2px; }
+/* a drawn flow: its steps on a dashed line, its numbers hollow, so it never reads as one that runs */
+.flow.drawn li::before { background: none; border-left: 1px dashed var(--line-2); }
+.flow.drawn .sn { background: transparent; border-style: dashed; }
+
+/* ------------------------------------------------------------------ the role question (home, 30 Nov 2026)
+   Five doors, one a role: what that person gets, whether the flow works today, and two ways on. The status is a word;
+   the mark before it (filled for built, a dashed ring for drawn) only repeats it. */
+.built-st { display: inline-flex; align-items: center; gap: 8px; font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg); }
+.built-st::before { content: ""; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--signal); }
+.built-st.drawn { color: var(--fg-2); }
+.built-st.drawn::before { background: transparent; border: 1.5px dashed var(--fg-2); width: 8px; height: 8px; }
+.hero.doorway { gap: 36px; }
+.hero.doorway h1 { font-size: clamp(40px, 5vw, 68px); }
+@media (max-width: 1240px) { .lockup em { display: none; } }
+
+/* the first case's drawing on the home page, above its memo sheet */
+.case-art { margin: 0 0 clamp(28px, 4vw, 44px); max-width: 760px; }
+
+/* one case of the tool: the same engine for four people (case, 30 Nov 2026) */
+.reuse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.reuse-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 16px; border: 1px solid var(--line-2); border-radius: 14px; }
+.reuse-card.this { border-color: color-mix(in srgb, var(--signal) 60%, transparent); background: color-mix(in srgb, var(--signal-deep) 14%, transparent); }
+.reuse-card h3 { font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -.01em; }
+.reuse-card dl { margin: 0; display: grid; gap: 10px; }
+.reuse-card dt { font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); }
+.reuse-card dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); }
+.reuse + .diagram-cap { margin-top: 18px; max-width: 80ch; }
+@media (max-width: 1100px) { .reuse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .reuse { grid-template-columns: 1fr; } }
+
+/* the six statuses and their plain words (how, 30 Nov 2026) */
+.statuses { margin-top: clamp(32px, 4vw, 48px); }
+/* how.html (1 Dec 2026): a sub-block's items or grid under its heading */
+.statuses > .items, .statuses > .when { margin-top: 22px; }
+/* an item's reference after its title (how's layers: "Zoning district A · 143 rules") stays on one line */
+.item h3 .n { white-space: nowrap; }
+/* how.html's page in six lines (7 Dec 2026, the critique): an index of its sections, a line of what each says */
+.sec.how-short { padding-block: var(--sec-near) var(--sec-y); }
+.short-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
+.how-index { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(20px, 3vw, 40px); }
+.how-index li { border-top: 1px solid var(--line); min-width: 0; }
+.how-index a { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 8px; padding: 14px 8px 18px 0; min-height: 44px; color: var(--fg); border-radius: 8px; transition: background-color var(--t-fast); }
+.how-index .hi-n { grid-row: 1 / span 2; font: 500 12px/1.6 var(--mono); color: var(--fg-3); padding-top: 2px; }
+.how-index .hi-t { font-size: 17px; line-height: 1.3; font-weight: 500; }
+.how-index .hi-d { font-size: 13.5px; line-height: 1.5; color: var(--fg-2); text-wrap: pretty; }
+.how-index a:hover .hi-t, .how-index a:focus-visible .hi-t { color: var(--signal); }
+.how-index a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+@media (max-width: 1000px) { .how-index { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .how-index { grid-template-columns: 1fr; } }
+/* a diagram a reader opens: the sentence above it says what it holds, the fold is a pill with a turning chevron */
+.fold { margin-top: 8px; }
+.fold > summary { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 20px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--fg); font-weight: 500; cursor: pointer; list-style: none; transition: border-color var(--t-fast), background-color var(--t-fast); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary:hover { border-color: var(--fg-3); background: rgba(255, 255, 255, .04); }
+.fold > summary:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.fold > summary .chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-fast); }
+.fold[open] > summary .chev { transform: rotate(180deg); }
+.fold[open] > summary { margin-bottom: 28px; }
+
+/* case.html's two more sites (1 Dec 2026): each a native disclosure, its summary a title line */
+#sites details > summary { cursor: pointer; }
+#sites details > summary::marker { color: var(--fg-3); }
+#sites details > summary:hover { color: var(--signal); }
+@media (pointer: coarse) { #sites details > summary { min-height: 44px; } }
+.statuses h3 { font-size: 22px; font-weight: 400; letter-spacing: -.015em; }
+.statuses-sub { margin-top: 8px; color: var(--fg-2); font-size: 14.5px; max-width: 60ch; }
+.st-table { width: 100%; max-width: 960px; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+.st-table th { text-align: left; font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line-2); }
+.st-table td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--fg-2); line-height: 1.45; }
+.st-table td:first-child { white-space: nowrap; width: 170px; }
+.st-table td:last-child { color: var(--fg); }
+@media (max-width: 640px) {
+  .st-table, .st-table tbody, .st-table tr, .st-table td { display: block; width: auto; }
+  .st-table thead { display: none; }
+  .st-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .st-table td { border: 0; padding: 2px 0; }
+  .st-table td:first-child { width: auto; }
+  .st-table td[data-k]:not(:first-child)::before { content: attr(data-k) ": "; color: var(--fg-3); }
+}
 
 /* ------------------------------------------------------------------ a tool mock: the four steps as the tool shows them */
 .steps-strip { display: flex; align-items: center; gap: 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg-2); flex-wrap: wrap; }
@@ -686,7 +789,7 @@ svg.links path.head { stroke: var(--fg-2); }
 .words dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 28px; margin: 12px 0 0; }
 .words dl > div { min-width: 0; }
 .words dt { font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.words dd { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-2); }
+.words dd { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-2); text-wrap: pretty; }
 .words-head { font: 600 11px/1.4 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-2); }
 
 /* ------------------------------------------------------------------ a jump for the reader in a hurry (who) */
@@ -745,10 +848,269 @@ svg.links path.head { stroke: var(--fg-2); }
 .revs-key i { display: inline-block; width: 22px; height: 0; border-top: 1px dashed var(--st-fail); }
 .revs-key i.bench { height: 6px; border: 1px dashed var(--amber); border-left: 0; border-right: 0; background: color-mix(in srgb, var(--amber) 16%, transparent); }
 
+/* ------------------------------------------------------------------ the home page (30 Nov 2026, the redesign)
+   A lot First Read has already read, drawn large from the tool's own data (ffm/home_art.py: the site file's
+   OpenStreetMap context and the approved run's massing), with the tool's first step set on it, a working address
+   field. The words sit over the block's quiet edge; the page's ground fades over the drawing behind them. */
+/* the page head's own height (:root), so the situations' first row shows at the fold of a laptop and the home page's
+   head is the size of every other page's (8 Dec 2026; it had been 72svh, between 580 and 780 px) */
+.hh { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: var(--hero-h); padding-top: var(--nav-h); overflow: hidden; }
+.hh > * { min-width: 0; }
+.hh-art { position: absolute; inset: var(--nav-h) 0 0 0; z-index: -1; }
+.hh-art .ha { width: 100%; height: 100%; display: block; }
+/* the ground over the drawing: whole behind the words, gone by the lot, and again under the caption */
+.hh-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, var(--bg) 0, color-mix(in srgb, var(--bg) 88%, transparent) 26%, color-mix(in srgb, var(--bg) 30%, transparent) 46%, transparent 60%),
+              linear-gradient(0deg, var(--bg) 0, transparent 24%); }
+.hh-inner { align-self: start; padding-block: var(--hero-top) 20px; }
+.hh-copy { display: flex; flex-direction: column; gap: var(--hero-gap); max-width: 600px; }
+.hh h1 { font-size: var(--h1); line-height: 1.04; letter-spacing: -.03em; font-weight: 300; }
+.hh .lede { font-size: var(--lede); line-height: 1.55; color: var(--fg-2); max-width: 52ch; }
+/* the caption and the credit stack at the left, under the words, so the drawing's lower right stays the drawing's
+   (30 Nov 2026: on the shorter hero the credit sat under the "allowed today" label) */
+.hh-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-bottom: 20px; }
+.hh-cap { font-size: 13.5px; line-height: 1.55; color: var(--fg-2); max-width: 62ch; }
+.hh-cap b { color: var(--fg); font-weight: 600; }
+.hh-cap .text-link { display: inline-flex; min-height: 0; font-size: 13.5px; color: var(--fg); margin-left: 4px; }
+/* under a finger every small text link is 44 px tall (7 Dec 2026, the critique: the caption's link was 20 px) */
+@media (pointer: coarse) {
+  .hh-cap .text-link, .sit-after .text-link, .addr-note a { min-height: 44px; align-items: center; }
+  .addr-note a { display: inline-flex; }
+}
+.hh-credit { font-size: 12px; line-height: 1.5; color: var(--fg-3); max-width: 62ch; }
+
+/* the address, as the tool asks it: a field, who you are, one button */
+.addr { padding: 14px; border: 1px solid var(--line-2); border-radius: 14px; background: color-mix(in srgb, var(--bg-2) 96%, transparent); }
+.addr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: end; }
+.addr-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.addr-k { font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-2); }
+.addr input, .addr select { height: 46px; min-width: 0; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--fg); font: 400 15px/1 var(--sans); }
+.addr input::placeholder { color: var(--fg-3); }
+.addr select { padding-right: 34px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--fg-2) 50%), linear-gradient(135deg, var(--fg-2) 50%, transparent 50%); background-position: calc(100% - 18px) 20px, calc(100% - 13px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
+.addr input:focus-visible, .addr select:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; border-radius: 10px; }
+.addr-go { height: 46px; }
+.addr-note { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--fg-3); }
+.addr-note + .addr-note { margin-top: 4px; }
+.addr-note a { color: var(--fg-2); text-decoration: underline; text-underline-offset: 2px; }
+.addr-note a:hover { color: var(--fg); }
+
+/* the drawing: the neighbours in the night's greys, the streets as quiet bands, the lot in paper white, the building
+   allowed today dashed, the approved one in signal blue, the trees in the drawings' green */
+.ha-road { fill: rgba(255, 255, 255, .05); }
+.ha-lane { fill: rgba(255, 255, 255, .03); }
+.ha-lot { fill: rgba(255, 255, 255, .07); stroke: #e8ecf1; stroke-width: 1.4; stroke-linejoin: round; }
+.ha-yards { fill: none; stroke: var(--fg-3); stroke-width: 1; stroke-dasharray: 3 4; }
+.ha-n-wall-l { fill: #181e26; } .ha-n-wall-r { fill: #212934; } .ha-n-roof { fill: #2a333e; }
+.ha-n polygon { stroke: #3d4855; stroke-width: .8; stroke-linejoin: round; }
+.ha-tree { fill: none; stroke: var(--fg-3); stroke-width: 1; }
+.ha-p-wall-l { fill: var(--signal-deep); fill-opacity: .55; } .ha-p-wall-r { fill: var(--signal-deep); fill-opacity: .78; }
+.ha-p-roof { fill: color-mix(in srgb, var(--signal) 70%, #fff); fill-opacity: .62; }
+.ha-prop polygon { stroke: var(--signal); stroke-width: 1.2; stroke-linejoin: round; }
+.ha-floors line { stroke: var(--signal); stroke-opacity: .55; stroke-width: 1; }
+.ha-out line { stroke: #f4f6f8; stroke-width: 1.4; stroke-dasharray: 7 5; }
+.ha-label polyline { fill: none; stroke: var(--fg-2); stroke-width: 1; }
+.ha-label circle { fill: var(--fg); }
+.ha-label .l1 { font: 500 18px var(--sans); fill: var(--fg); }
+.ha-label .l2 { font: 400 16px var(--sans); fill: var(--fg-2); }
+.ha-street { font: 600 13px var(--sans); letter-spacing: .2em; fill: var(--fg-3); }
+/* the authored moment (1 Dec 2026, Kai: "change the hero image into an animation"): home-hero.js turns the block a few
+   degrees either way and the building grows and shrinks floor by floor through three readings of the lot; the words on
+   the building change with it, out quick and in slow. Without script, or with reduced motion, the still stands. */
+.ha-label { transition: opacity .42s var(--ease-out); }
+.ha-label.swap { opacity: 0; transition-duration: .18s; }
+
+/* the readings, said under the caption: one button a reading, the one up pressed with a line filling as it holds,
+   and one to stop the drawing. Shown only once the script has the drawing (`.ha-on`). */
+.ha-ctl { display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.hh.ha-on .ha-ctl { display: flex; }
+.ha-pick { position: relative; overflow: hidden; height: 32px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--fg-2); font: 500 13px/1 var(--sans); cursor: pointer; transition: color .2s, border-color .2s, background-color .2s; }
+.ha-pick:hover { color: var(--fg); border-color: var(--fg-3); }
+.ha-pick[aria-pressed="true"] { color: var(--fg); border-color: color-mix(in srgb, var(--signal) 70%, transparent); background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.ha-tick { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--signal); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; pointer-events: none; }
+.ha-pick[aria-pressed="false"] .ha-tick { display: none; }
+.ha-pause { display: grid; place-items: center; width: 32px; height: 32px; margin-left: 2px; border: 1px solid var(--line-2); border-radius: 50%; background: transparent; color: var(--fg-2); cursor: pointer; transition: color .2s, border-color .2s; }
+.ha-pause:hover { color: var(--fg); border-color: var(--fg-3); }
+.ha-pause svg { width: 12px; height: 12px; fill: currentColor; }
+.ha-pause .i-play, .ha-pause.is-paused .i-pause { display: none; }
+.ha-pause.is-paused .i-play { display: block; }
+.ha-pick:focus-visible, .ha-pause:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+@media (pointer: coarse) { .ha-pick { height: 44px; padding: 0 16px; } .ha-pause { width: 44px; height: 44px; } }
+/* a phone: the three readings and the pause on one row, the readings sharing it (7 Dec 2026: at 375 px the pause wrapped
+   alone onto a line of its own) */
+@media (max-width: 480px) {
+  .ha-ctl { flex-wrap: nowrap; gap: 4px; }
+  .ha-pick { flex: 1 1 auto; min-width: 0; padding: 0 8px; white-space: nowrap; }
+  .ha-pause { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ha-pause, .ha-tick { display: none; } .ha-label { transition: none; } }
+
+/* where the bar scrolls with the page it takes its own room, so the head does not clear it again (8 Dec 2026: between
+   761 and 900 px a 72 px band stood over the headline here and on Who it's for, and on no other page) */
+@media (max-width: 900px) { .hh { padding-top: 0; } .hh-art { inset: 0; } }
+/* a phone: the words and the field first, then the drawing below them, cropped to the lot */
+@media (max-width: 760px) {
+  .hh { min-height: 0; padding-top: 0; grid-template-rows: none; }
+  .hh-inner { order: 1; padding-block: var(--hero-top) 20px; }
+  /* the drawing cropped to the lot, so the building is the picture, not a block in a dim field (1 Dec 2026, the
+     finish review: at 390 px the tower stood about 80 px tall). The SVG is drawn 2.6 times the width and placed so the
+     lot sits in the middle; --crop-x and --crop-y are where the lot falls in each page's drawing (home_art.py `at`). */
+  .hh-art { position: relative; inset: auto; order: 2; z-index: 0; height: auto; aspect-ratio: 4 / 3; overflow: hidden; margin-top: 8px; --crop-x: -120.6%; --crop-y: -42%; }
+  .hh-who .hh-art { --crop-x: -114%; --crop-y: -16%; }
+  .hh-art .ha { position: absolute; width: 260%; height: auto; left: var(--crop-x); top: var(--crop-y); transform: none; }
+  .hh-art::after { background: linear-gradient(0deg, var(--bg) 0, transparent 30%), linear-gradient(180deg, var(--bg) 0, transparent 18%); }
+  .ha-labels, .ha-street { display: none; }
+  .hh-foot { order: 3; flex-direction: column; align-items: flex-start; padding-top: 4px; }
+  .hh-credit { text-align: left; }
+  .addr-row { grid-template-columns: 1fr; }
+  .addr-go { justify-content: center; }
+}
+
+/* a situation like yours: the six of who.html, one line each straight under the hero (7 Dec 2026, the critique: six
+   cards repeated the hero's role choice and ran about 1,400 px on a phone). The whole row is the link; the role is
+   its label, the arrow its direction. Under 600 px the role sits over the title */
+.sec.who { padding-block: var(--sec-near) var(--sec-y); }
+.who-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin: 0 0 16px; }
+.sits-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(20px, 3vw, 40px); border-bottom: 1px solid var(--line); }
+.sits-list li { border-top: 1px solid var(--line); min-width: 0; }
+.sits-list a { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; min-height: 60px; padding: 10px 8px; color: var(--fg); border-radius: 10px; transition: background-color var(--t-fast); }
+.sits-list .sl-role { font: 500 12px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-2); }
+.sits-list .sl-t { font-size: 16.5px; line-height: 1.35; text-wrap: pretty; }
+.sits-list .arrow { color: var(--fg-3); transition: transform var(--t-fast), color var(--t-fast); }
+.sits-list a:hover, .sits-list a:focus-visible { background: color-mix(in srgb, var(--signal-deep) 12%, transparent); }
+.sits-list a:hover .arrow, .sits-list a:focus-visible .arrow { color: var(--signal); transform: translateX(3px); }
+.sits-list a:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.sits-after { margin-top: 6px; }
+.sits-after .text-link { color: var(--fg-2); font-size: 14px; }
+.sits-after .text-link:hover { color: var(--fg); }
+@media (max-width: 900px) { .sits-list { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .sits-list a { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; padding: 9px 4px; }
+  .sits-list .sl-role { grid-column: 1; font-size: 11px; }
+  .sits-list .sl-t { grid-column: 1; font-size: 15.5px; }
+  .sits-list .arrow { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* the choice starts on "Not sure yet": the field's quiet grey until a role is chosen */
+.addr select:has(option[value=""]:checked) { color: var(--fg-2); }
+.addr select option { color: var(--fg); }
+/* what the form needs, said under it in the page's words (site.js; the forms carry novalidate) */
+.addr-msg { margin-top: 10px; font-size: 13.5px; line-height: 1.45; color: var(--fg); padding-left: 22px; position: relative; }
+.addr-msg::before { content: "!"; position: absolute; left: 0; top: 1px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 10.5px/1 var(--sans); color: var(--bg); background: var(--st-conditional); }
+.addr input[aria-invalid="true"] { border-color: var(--st-conditional); box-shadow: 0 0 0 1px var(--st-conditional); }
+/* one paper button in view at a time: the top bar's steps back while the hero's form is on screen (site.js) */
+.nav-cta { transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
+.nav-cta.is-quiet { background: rgba(255, 255, 255, .06); border-color: var(--line-2); color: var(--fg); }
+.nav-cta.is-quiet:hover { background: rgba(255, 255, 255, .12); }
+/* one lot, read: answer 1 as the tool shows it, beside its four answers in words */
+.read-pair { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: clamp(20px, 3vw, 40px); align-items: start; }
+/* the capture, the words on it and the way on run down the left; the sheet of answers stands beside all three, and the
+   buttons end on the sheet's own foot (8 Dec 2026: the words and the buttons had followed both columns, and the room
+   under the capture stood empty) */
+.read-pair > .shot { grid-column: 1; grid-row: 1; }
+.read-pair > .paper { grid-column: 2; grid-row: 1 / span 3; }
+.read-pair > .words { grid-column: 1; grid-row: 2; }
+/* four terms, two to a row: three across left the fourth alone on a row of its own */
+.read-pair > .words dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 520px) { .read-pair > .words dl { grid-template-columns: 1fr; } }
+.read-pair > .sec-foot { grid-column: 1; grid-row: 3; align-self: end; }
+@media (max-width: 1000px) {
+  .read-pair { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 24px; }
+  .read-pair > .shot, .read-pair > .paper, .read-pair > .words, .read-pair > .sec-foot { grid-column: 1; grid-row: auto; }
+  .read-pair > .words, .read-pair > .sec-foot { margin-top: 0; }
+}
+/* the four answers as one sheet, a row each under a hairline, each verdict its status's mark and its own words (the
+   Marked Word Rule; 30 Nov 2026, the review: four washed cards nested in a card) */
+.read-pair .paper { padding-block: 4px; }
+.answers.one { grid-template-columns: 1fr; margin-top: 0; gap: 0; }
+.answers.one .answer, .answers.one .answer[data-verdict] { background: none; border: 0; border-radius: 0; padding: 16px 0; border-top: 1px solid var(--paper-line); gap: 6px; }
+.answers.one .answer:first-child { border-top: 0; }
+/* no wash here, so the question and the sentence go back to the paper's inks and the status colour stays on the mark and the
+   verdict's own words (the Marked Word Rule; 7 Dec 2026, the critique: whole sentences were green or amber) */
+.answers.one .answer[data-verdict] .q { color: var(--paper-muted); }
+.answers.one .answer[data-verdict] .f { color: var(--paper-muted); }
+/* the mark hangs in the margin and the words run as one line of text (7 Dec 2026: as a flex row, the plain words and the
+   italic ones became two columns side by side on a narrow window, "Not outright. By rezoning:" | "approved.") */
+.answers.one .answer .v { position: relative; padding-left: 27px; }
+/* at night (8 Dec 2026) the marks are the night status colours with the ground's near-black glyph, which clears 3:1 on
+   every one of them (a white glyph on the night's pass green is 2.6:1); uncertain stays an open ring */
+.answers.one .answer .v::before { content: "–"; position: absolute; left: 0; top: calc(.65em - 9px); display: flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; font: 700 11px/1 var(--sans); color: var(--bg); background: var(--st-na); }
+.answers.one .answer[data-verdict="pass"] .v::before { content: "✓"; background: var(--st-pass); }
+.answers.one .answer[data-verdict="conditional"] .v::before { content: "!"; background: var(--st-conditional); }
+.answers.one .answer[data-verdict="uncertain"] .v::before { content: "?"; background: var(--st-uncertain-wash); color: var(--st-uncertain-text); box-shadow: inset 0 0 0 1.5px var(--st-uncertain); }
+.answers.one .answer[data-verdict="fail"] .v::before { content: "✗"; background: var(--st-fail); }
+
+/* a capture of the tool, or one of its sheets, shown at four fifths of its size or larger so its words read (30 Nov 2026,
+   the review: whole 1440 px screens at a third). Since 8 Dec 2026 the captures are night versions (Kai: "the white
+   screencaps are too bright"): their paper is the raised night surface and their ink the page's, so the frame is that
+   surface with a hairline and the night's shadow under it */
+.shot { margin: 0; min-width: 0; }
+.shot-frame { overflow: hidden; border-radius: 14px; border: 1px solid var(--line-2); background: var(--bg-2); box-shadow: 0 10px 24px rgba(0, 0, 0, .38); }
+.shot-frame picture { display: block; }
+.shot-frame img { display: block; width: 100%; height: auto; }
+/* a crop narrower than its column keeps its own size */
+.shot.fit .shot-frame { width: fit-content; max-width: 100%; }
+/* its width is the capture's own (--w, set beside the img's width attribute), so the box is held before a lazy image
+   loads (7 Dec 2026: at width auto it stood 0 px tall until it arrived, and the page jumped) */
+.shot.fit .shot-frame img { width: var(--w, auto); max-width: 100%; }
+.shot figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; }
+.shot figcaption b { color: var(--fg); font-weight: 600; }
+/* 04 what you leave with: four figures in two rows, the site plan beside one floor of the plans, then the stacking
+   beside the homeowner's column. A row's two columns are in the proportion of its two figures' shapes (width over
+   height: 575/442 and 402/297; 688/602 and 452/602), so the two stand exactly the same height and no figure is left
+   with room under it (8 Dec 2026, Kai: with three, the floor stood alone in a row with its caption as a margin note).
+   Every one shows at four fifths of its size or more: the plan at 1.06x, the floor at 1.57x of its 9.5-unit labels, the
+   stacking and the column at 1.09x, so the stacking's 10-unit level heights read at 11 px */
+.keep, .keep-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 3vw, 40px) clamp(20px, 3vw, 40px); align-items: start; }
+/* one under another, a figure stops at the size its capture holds */
+.keep .shot-frame { max-width: 760px; }
+.keep .keep-plain .shot-frame { max-width: 452px; }
+@media (min-width: 1001px) {
+  .keep-drawn { grid-template-columns: minmax(0, 575fr) minmax(0, 598fr); }
+  .keep-drawn .shot-frame { max-width: none; }
+}
+/* the stacking is 688 units wide with labels of 10 and 11, so the second row pairs only where it shows at its own size */
+@media (min-width: 1240px) {
+  .keep-read { grid-template-columns: minmax(0, 688fr) minmax(0, 452fr); }
+  .keep-read .shot-frame, .keep .keep-read .keep-plain .shot-frame { max-width: none; }
+}
+/* between the two, each of the second row's figures has its words beside it, not a strip of room */
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .keep-read .shot { display: grid; grid-template-columns: minmax(0, 760px) minmax(180px, 1fr); column-gap: 28px; align-items: start; }
+  .keep-read .keep-plain { grid-template-columns: minmax(0, 452px) minmax(180px, 1fr); }
+  .keep-read .shot figcaption { margin-top: 4px; }
+}
+/* a phone: the stacking keeps a size its labels read at and scrolls sideways inside its frame */
+@media (max-width: 720px) {
+  .keep-stack .shot-frame { overflow-x: auto; }
+  .keep-stack .shot-frame img { width: 760px; max-width: none; }
+}
+/* 03 how it works: five steps on a line, the rules' six layers inside the third */
+.pipe { margin: 0; }
+.pipe-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px; }
+.pipe-step { position: relative; display: flex; min-width: 0; }
+.pipe-step > .node { flex: 1; }
+.pipe-step + .pipe-step::before { content: ""; position: absolute; left: -24px; top: 46px; width: 18px; height: 1px; background: var(--fg-2); }
+.pipe-step + .pipe-step::after { content: ""; position: absolute; left: -12px; top: 43px; width: 6px; height: 6px; border: solid var(--fg-2); border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.pipe-layers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.pipe-layers li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fg); }
+.pipe-layers .lk { display: inline-flex; flex: none; width: 20px; height: 20px; border-radius: 50%; align-items: center; justify-content: center; background: rgba(255, 255, 255, .1); font: 600 11px/1 var(--mono); color: var(--fg); }
+@media (max-width: 1100px) {
+  .pipe-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pipe-step + .pipe-step::before, .pipe-step + .pipe-step::after { display: none; }
+}
+@media (max-width: 640px) {
+  .pipe-steps { grid-template-columns: 1fr; gap: 26px; }
+  .pipe-step + .pipe-step::before { display: block; left: 26px; top: -21px; width: 1px; height: 16px; }
+  .pipe-step + .pipe-step::after { display: block; left: 23px; top: -12px; transform: rotate(135deg); }
+}
+
 /* ------------------------------------------------------------------ the close and the footer */
 .close { text-align: left; }
-.close h2 { font-size: clamp(34px, 5.4vw, 72px); line-height: 1.02; max-width: 16ch; text-wrap: balance; }
-.close .sub { margin: 20px 0 32px; color: var(--fg-2); max-width: 48ch; font-size: 16px; }
+/* the close's heading is a section's heading, a step under the page's headline (8 Dec 2026: at 72 px it was the
+   largest type on the page) */
+.close h2 { font-size: var(--h2); line-height: 1.1; max-width: 26ch; text-wrap: balance; }
+.close .sub { margin: 16px 0 28px; color: var(--fg-2); max-width: 68ch; font-size: 16px; line-height: 1.6; }
+.close .addr { max-width: 820px; }
+.close .actions { margin-top: 24px; }
 .foot { border-top: 1px solid var(--line); padding: 36px 0 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 40px; font-size: 12.5px; color: var(--fg-3); line-height: 1.6; }
 .foot a { color: var(--fg-2); }
 .foot a:hover { color: var(--fg); }
@@ -830,6 +1192,252 @@ svg.links path.head { stroke: var(--fg-2); }
 }
 .js .mark.early.landed .dia::before { animation: ring .9s ease-out 1 both; }
 
+/* the home page's supporting motion (1 Dec 2026, after the hero became an animation), each with a job:
+   - the pipeline reads in its own order: each step arrives after the one that feeds it, its arrow drawn first, and the
+     rules' six layers tick on A to F, so the address is seen passing through the rules to the answers;
+   - the four answers land one at a time, each mark set after its row, as the tool lands them (memo/answers.js);
+   - "Read this lot" says it is reading once pressed (site.js), so the press is answered before the tool opens. */
+.js .pipe.reveal .pipe-step { opacity: 0; transform: translateY(6px); transition: opacity .45s var(--ease-out), transform .45s var(--ease-out); transition-delay: calc(var(--k, 0) * 280ms); }
+.js .pipe.reveal .pipe-step + .pipe-step::before, .js .pipe.reveal .pipe-step + .pipe-step::after { opacity: 0; transition: opacity .25s ease-out; transition-delay: calc(var(--k, 0) * 280ms - 140ms); }
+.js .pipe.reveal.in .pipe-step, .js .pipe.reveal.in .pipe-step + .pipe-step::before, .js .pipe.reveal.in .pipe-step + .pipe-step::after { opacity: 1; transform: none; }
+.pipe-step:nth-child(2) { --k: 1; } .pipe-step:nth-child(3) { --k: 2; } .pipe-step:nth-child(4) { --k: 3.9; } .pipe-step:nth-child(5) { --k: 4.9; }
+.js .pipe.reveal .pipe-layers li { opacity: .22; transition: opacity .3s ease-out; transition-delay: calc(760ms + var(--j, 0) * 110ms); }
+.js .pipe.reveal.in .pipe-layers li { opacity: 1; }
+.pipe-layers li:nth-child(2) { --j: 1; } .pipe-layers li:nth-child(3) { --j: 2; } .pipe-layers li:nth-child(4) { --j: 3; } .pipe-layers li:nth-child(5) { --j: 4; } .pipe-layers li:nth-child(6) { --j: 5; }
+.js .paper.reveal .answers.one .answer { opacity: 0; transform: translateY(6px); transition: opacity .4s var(--ease-out), transform .4s var(--ease-out); transition-delay: calc(var(--a, 0) * 170ms + 120ms); }
+.js .paper.reveal.in .answers.one .answer { opacity: 1; transform: none; }
+.js .paper.reveal .answers.one .answer .v::before { transform: scale(.5); opacity: 0; transition: transform .32s var(--ease-out), opacity .2s ease-out; transition-delay: calc(var(--a, 0) * 170ms + 330ms); }
+.js .paper.reveal.in .answers.one .answer .v::before { transform: none; opacity: 1; }
+.answers.one .answer:nth-child(2) { --a: 1; } .answers.one .answer:nth-child(3) { --a: 2; } .answers.one .answer:nth-child(4) { --a: 3; }
+.addr-go.is-reading { pointer-events: none; }
+.addr-go.is-reading .arrow { animation: addr-go 1s var(--ease-out) infinite; }
+@keyframes addr-go { 0% { transform: translateX(-3px); opacity: .4; } 60% { transform: translateX(3px); opacity: 1; } 100% { transform: translateX(3px); opacity: 0; } }
+
+/* ------------------------------------------------------------------ Who it's for, as a sheet index (1 Dec 2026)
+   One drawn lot in a shorter hero; the real case first at full width; five situations as rows on one left edge, each a
+   small drawing in the hero's line work (ffm/who_art.py), smallest to largest; the address form as the close. Each case
+   and row is one link (its heading's, stretched). A row's drawing and its page's hero share a view-transition name, so
+   opening a situation carries the drawing across. */
+/* its head is the page head, the home page's size (8 Dec 2026: it had its own height, 440 to 560 px, and headline) */
+.sec.sit { padding-block: var(--sec-near) var(--sec-y); }
+.sit-role { font: 500 13px/1.4 var(--sans); color: var(--fg-2); }
+.sit-go { display: inline-flex; align-items: center; gap: 6px; font: 500 14px/1.3 var(--sans); color: var(--signal); }
+.sit-go .arrow { width: 14px; height: 14px; }
+
+.sit-case { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(20px, 3vw, 44px); align-items: center; padding: clamp(20px, 2.4vw, 32px); border: 1px solid var(--line-2); border-radius: 14px; background: rgba(255, 255, 255, .035); transition: border-color var(--t-fast), background-color var(--t-fast); scroll-margin-top: calc(var(--nav-h) + 16px); }
+.sc-words { display: flex; flex-direction: column; gap: 12px; }
+.sit-case h2 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.12; font-weight: 300; letter-spacing: -.02em; max-width: 20ch; }
+.sit-case h2 a, .sit-row h2 a { color: inherit; }
+.sit-case h2 a::after, .sit-row h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.sit-case h2 a:focus-visible, .sit-row h2 a:focus-visible { outline: none; }
+.sc-line { font-size: 15px; line-height: 1.55; color: var(--fg-2); max-width: 52ch; }
+.sc-facts { font-size: 13.5px; line-height: 1.5; color: var(--fg); font-variant-numeric: tabular-nums; }
+.sc-art svg { display: block; width: 100%; height: auto; }
+
+.sit-rows { list-style: none; margin: clamp(20px, 2.6vw, 32px) 0 0; padding: 0; }
+.sit-row { position: relative; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: clamp(16px, 2.4vw, 32px); align-items: center; padding: 14px 12px; border-top: 1px solid var(--line); border-radius: 12px; transition: background-color var(--t-fast); scroll-margin-top: calc(var(--nav-h) + 16px); }
+.sit-row:last-child { border-bottom: 1px solid var(--line); }
+.sit-row + .sit-row { border-top-color: var(--line); }
+.sr-art { border-radius: 8px; overflow: hidden; }
+.sr-words { display: flex; flex-direction: column; gap: 4px; }
+.sit-row h2 { font-size: clamp(19px, 1.6vw, 22px); line-height: 1.25; font-weight: 400; letter-spacing: -.01em; }
+.sr-words .sit-go { margin-top: 4px; }
+.sr-words p:not(.sit-role):not(.sit-go) { font-size: 14px; line-height: 1.5; color: var(--fg-2); max-width: 62ch; }
+/* wide, a row reads as a line of a sheet index: the title and who it's for, then what it reads, then the way in, so the
+   description no longer stops at 62ch with half the row empty beside it (7 Dec 2026, the critique, at 1440) */
+@media (min-width: 1100px) {
+  .sit-row .sr-words { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; grid-template-rows: auto auto; column-gap: clamp(24px, 3vw, 44px); row-gap: 4px; align-items: center; }
+  .sit-row .sr-words h2 { grid-column: 1; grid-row: 1; align-self: end; }
+  .sit-row .sr-words .sit-role { grid-column: 1; grid-row: 2; align-self: start; }
+  .sit-row .sr-words p:not(.sit-role):not(.sit-go) { grid-column: 2; grid-row: 1 / span 2; max-width: 52ch; }
+  .sit-row .sr-words .sit-go { grid-column: 3; grid-row: 1 / span 2; margin-top: 0; }
+}
+.sit-case:hover, .sit-case:focus-within, .sit-row:hover, .sit-row:focus-within { background: color-mix(in srgb, var(--signal-deep) 10%, transparent); }
+.sit-case:hover, .sit-case:focus-within { border-color: color-mix(in srgb, var(--signal) 60%, transparent); }
+.sit-case:focus-within, .sit-row:focus-within { outline: 2px solid var(--signal); outline-offset: 2px; }
+.sit-row .sit-go .arrow, .sit-case .sit-go .arrow { transition: transform var(--t-fast); }
+.sit-row:hover .sit-go .arrow, .sit-case:hover .sit-go .arrow { transform: translateX(3px); }
+.sit-after { margin-top: clamp(24px, 3vw, 36px); font-size: 15px; line-height: 1.55; color: var(--fg-2); max-width: 70ch; }
+.sit-after .text-link { display: inline-flex; min-height: 0; color: var(--fg); }
+.sit-close h2 { font-size: var(--h2); line-height: 1.1; font-weight: 300; letter-spacing: -.02em; }
+.sit-close .sub { margin: 16px 0 28px; max-width: 68ch; }
+.sit-close .addr { max-width: 820px; }
+
+/* the small drawings: the hero's classes, strokes kept at their weight at any size, plus what only they draw */
+.wt { display: block; width: 100%; height: auto; }
+.wt * { vector-effect: non-scaling-stroke; }
+.wt .ha-n polygon { stroke-width: .8; }
+.ha-sh-wall-l { fill: #dfe4ea; } .ha-sh-wall-r { fill: #c8d0d9; } .ha-sh-roof { fill: #eef1f5; }
+.ha-shared polygon { stroke: #ffffff; stroke-width: 1; stroke-linejoin: round; }
+.ha-old { fill: none; stroke: var(--fg-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.ha-shared-line { fill: none; stroke: #e8ecf1; stroke-width: 1.4; stroke-dasharray: 5 4; }
+.ha-pick-lot { fill: color-mix(in srgb, var(--signal) 16%, transparent); stroke: var(--signal); stroke-width: 1.4; stroke-linejoin: round; }
+.ha-out.ha-out-pick line { stroke: var(--signal); }
+
+/* a situation's own page: a breadcrumb, then the situation and its drawing, what you give and get back, the steps, the
+   way in again and the other situations */
+/* the crumb stands in the band between the bar and the headline, so the headline starts where every page's does */
+.crumb { display: flex; align-items: center; height: calc(var(--nav-h) + var(--hero-top)); padding-top: var(--nav-h); }
+/* a phone's bar scrolls with the page and takes its own room, so the crumb does not clear it again (7 Dec 2026: about
+   90 px stood empty over "Who it's for") */
+@media (max-width: 900px) { .crumb { height: auto; padding-top: 4px; } }
+.crumb a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 500 14px/1 var(--sans); color: var(--fg-2); text-decoration: none; }
+.crumb a:hover { color: var(--fg); }
+.crumb .arrow.back { width: 14px; height: 14px; }
+/* the page head again: with the crumb's band over it, the bar's height and --hero-top are already spent */
+.sit-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: start; min-height: calc(var(--hero-h) - var(--nav-h) - var(--hero-top)); padding-block: 0 var(--hero-bot); }
+.sh-words { display: flex; flex-direction: column; gap: var(--hero-gap); max-width: 600px; }
+.sit-hero h1 { font-size: var(--h1); line-height: 1.04; font-weight: 300; letter-spacing: -.03em; }
+.sit-hero .lede { font-size: var(--lede); line-height: 1.55; color: var(--fg-2); max-width: 52ch; }
+.sh-facts { font-size: 14px; line-height: 1.55; color: var(--fg); max-width: 52ch; }
+.sit-hero .actions, .sit-try .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.sh-art { max-width: 620px; justify-self: end; align-self: center; width: 100%; }
+.sh-art svg { display: block; width: 100%; height: auto; }
+@media (max-width: 980px) { .sit-hero { min-height: 0; } }
+.sec.sit-gives { padding-block: var(--sec-y); border-top: 1px solid var(--line); }
+.gives { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+.gives h2, .sit-try h2 { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: 16px; }
+.give ul, .get-lines, .get-answers, .sit-memos { list-style: none; margin: 0; padding: 0; }
+.give li, .get-lines li, .get-answers li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5; color: var(--fg-2); }
+.give li:first-child, .get-lines li:first-child, .get-answers li:first-child { border-top: 0; }
+.get-answers li b, .get-lines li b { color: var(--fg); font-weight: 600; }
+.get .shot { margin-bottom: 18px; }
+.get-more { margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--fg-2); max-width: 62ch; }
+
+/* a situation's flow (1 Dec 2026, Kai: "flow diagrams … showing inputs, rules and outputs as it applies"): the home
+   page's pipeline, its rules node wider, each layer saying what it reads for this situation; a layer the situation does
+   not read or does not seek is dimmed, its letter an empty ring, and says why. What you get back follows under it. */
+.flow-h { font-size: var(--h3); line-height: 1.15; font-weight: 300; letter-spacing: -.02em; margin-bottom: clamp(20px, 2.4vw, 28px); }
+/* each step is as tall as what it holds (8 Dec 2026: on the home page four of the five stood stretched to the rules'
+   height, mostly empty) */
+.pipe-steps { align-items: start; }
+.pipe-sit .pipe-layers { gap: 8px; }
+.pipe-sit .pipe-layers li { align-items: flex-start; }
+.pipe-sit .pipe-layers .lk { margin-top: 1px; }
+.pipe-sit .pipe-layers .ln { font-size: 12.5px; line-height: 1.4; color: var(--fg-2); }
+.pipe-sit .pipe-layers .ln b { color: var(--fg); font-weight: 600; margin-right: 3px; }
+/* a layer not read or not sought: its letter an empty ring, its name in the quieter grey and weight; the reason stays
+   at full reading contrast, since it is what the reader came to learn (the finish review: at half opacity it fell to
+   about 2.9:1) */
+.pipe-layers li.off .lk { background: transparent; box-shadow: inset 0 0 0 1px var(--fg-2); color: var(--fg-2); }
+.pipe-sit .pipe-layers li.off .ln b { color: var(--fg-2); font-weight: 500; }
+.pipe .diagram-cap { margin-top: 20px; max-width: 72ch; }
+@media (min-width: 1101px) {
+  .pipe-sit .pipe-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr); }
+}
+.sit-gives .gives { display: block; margin-top: clamp(40px, 5vw, 64px); }
+.get { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); column-gap: clamp(28px, 4vw, 64px); align-items: start; }
+.get > h2 { grid-column: 1 / -1; }
+.get > figure { grid-column: 1; grid-row: 2; margin-bottom: 0; }
+/* the words beside the figure are one block, so they stack under each other however tall the figure is */
+.get > .get-text { grid-column: 2; grid-row: 2; }
+.get-text > h3:first-child { margin-top: 0; }
+.get:not(:has(> figure)) { display: block; max-width: 70ch; }
+/* a crop kept at its own size sets its column's width, so no hole opens between it and the words (7 Dec 2026: the
+   homeowner's column, 478 px, stood in a 703 px column) */
+.get:has(> figure.fit) { grid-template-columns: fit-content(60%) minmax(0, 1fr); }
+.get:has(> figure.fit) > .get-text { max-width: 64ch; }
+@media (max-width: 900px) { .get { display: block; } .get > figure { margin-bottom: 18px; } }
+
+/* the heroes build their situation once, the first time they are seen (1 Dec 2026, Kai: "animate the hero images",
+   "build once, as a story"): the ground, the neighbours, what stands or is joined today, then what you'd test rising
+   a storey at a time (steps of --n, the drawing's storeys), then the limits dashed in; about three seconds. site.js marks
+   a drawing `.to-build` (its parts wait) and `.play` when it is seen, and "Play again" runs it once more. Without
+   script, or with reduced motion, it simply stands built. */
+/* the street, the lot and the neighbours stand from the first frame, and the building starts within half a second (7 Dec
+   2026, the critique: the heroes opened on a bare lot for more than a second, read as a page still loading) */
+.to-build svg:not(.play) :is(.ha-old, .ha-shared-line, .ha-pick-lot, .ha-shared, .ha-prop, .ha-out, .ha-labels) { opacity: 0; }
+[data-build] svg.play :is(.ha-old, .ha-shared-line, .ha-pick-lot) { animation: iso-ground .35s ease-out .1s both; }
+[data-build] svg.play .ha-shared { animation: iso-rise .4s var(--ease-out) .3s both; }
+/* a storey at a time (the finish review: a horizontal clip cut the sloping floor lines into wedges): each storey's
+   walls (`.st`, --i) arrive in turn over 1.4s, and the roof steps up with them from the ground, --dy its height */
+/* each storey snaps in on its step, so the roof never rides over a half-shown storey (the finish review's second
+   round: a fade as long as the step left a dark band under the roof on the 15-storey tower) */
+[data-build] svg.play .ha-prop .st { animation: wt-storey 1ms step-start both; animation-delay: calc(.5s + var(--i, 0) * (1.4s / var(--n, 4))); }
+[data-build] svg.play .ha-prop .roof { animation: wt-roof 1.4s steps(var(--n, 4), start) .5s both, iso-ground .2s ease-out .35s both; }
+@keyframes wt-storey { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wt-roof { from { transform: translateY(var(--dy, 0px)); } to { transform: none; } }
+[data-build] svg.play .ha-out { animation: iso-ground .5s ease-out 2s both; }
+[data-build] svg.play .ha-out.ha-out-pick { animation: iso-rise .9s var(--ease-out) .5s both; }
+[data-build] svg.play .ha-labels { animation: iso-label .45s ease-out 2.2s both; }
+/* the Who hero tells it in the case's own order: what the zoning allows today, dashed, then the six storeys Council
+   approved, a storey at a time, then the words */
+.hh-who [data-build] svg.play .ha-out { animation: iso-ground .4s ease-out .1s both; }
+.hh-who [data-build] svg.play .ha-prop .st { animation-delay: calc(.5s + var(--i, 0) * (1.5s / var(--n, 6))); }
+.hh-who [data-build] svg.play .ha-prop .roof { animation: wt-roof 1.5s steps(var(--n, 6), start) .5s both, iso-ground .2s ease-out .35s both; }
+/* the cohousing situation, before and after (1 Dec 2026, Kai: "start from previous massing, combining the two sites and
+   the new massing built up"): the two houses stand on their two lots; the line between the lots gives way as the
+   joined site is outlined; the houses clear; the shared ground floor rises, then the homes above, a storey at a time.
+   At rest (a thumbnail, reduced motion, no script) the houses and the line between the lots are left out. */
+.ha-before, .ha-lotline { visibility: hidden; }
+.ha-lotline { fill: none; stroke: #e8ecf1; stroke-width: 1.4; }
+[data-build] svg.wt-households.play .ha-before { visibility: visible; animation: wt-before 1.9s ease-in-out .2s both; }
+[data-build] svg.wt-households.play .ha-lotline { visibility: visible; animation: wt-out .45s ease-out 1.05s both; }
+[data-build] svg.wt-households.play :is(.ha-pick-lot, .ha-shared-line) { animation: iso-ground .5s ease-out 1.05s both; }
+[data-build] svg.wt-households.play .ha-shared { animation: iso-rise .5s var(--ease-out) 2.2s both; }
+[data-build] svg.wt-households.play .ha-prop .st { animation-delay: calc(2.75s + var(--i, 0) * (1s / var(--n, 2))); }
+[data-build] svg.wt-households.play .ha-prop .roof { animation: wt-roof 1s steps(var(--n, 2), start) 2.75s both, iso-ground .2s ease-out 2.6s both; }
+@keyframes wt-before { 0% { opacity: 0; } 18% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes wt-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ha-before, .ha-lotline { visibility: hidden !important; } }
+@media print { .ha-before, .ha-lotline { visibility: hidden !important; } }
+.replay { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--fg-2); font: 500 13px/1 var(--sans); cursor: pointer; }
+.replay svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.replay:hover { color: var(--fg); }
+.replay:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+/* the drawings keep a margin of 12 to 27 units in their 320-unit box; "Play again" rises into the least of it, so it
+   reads as the drawing's own (7 Dec 2026: it stood about 60 px under the house). A percentage margin is of the width */
+.sh-art .replay { display: flex; margin: calc(-12 / 320 * 100%) 0 0 auto; position: relative; }
+.sh-art .replay[hidden], .hh-foot .replay[hidden] { display: none; }
+@media (pointer: coarse) { .replay { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { [data-build] svg.play * { animation: none !important; } .replay { display: none !important; } }
+/* the table sits on the same night sheet as the memo since 8 Dec 2026 (white before), its edge a hairline */
+.sit-table { margin: 0 0 18px; --paper-ink: var(--fg); --paper-muted: var(--fg-2); --paper-line: var(--line); }
+.sit-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--bg-2); color: var(--paper-ink); border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-2); }
+.sit-table caption { caption-side: top; text-align: left; padding: 0 0 10px; font-size: 13.5px; color: var(--fg-2); }
+.sit-table th, .sit-table td { padding: 10px 12px; border-top: 1px solid var(--paper-line); text-align: left; vertical-align: top; }
+.sit-table thead th { border-top: 0; font-weight: 600; font-size: 12.5px; color: var(--paper-muted); }
+.sit-table td { color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.sit-table .sum th, .sit-table .sum td { font-weight: 600; color: var(--paper-ink); }
+.sit-table figcaption { margin-top: 8px; font-size: 13px; color: var(--fg-2); }
+.sit-join { margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; }
+.join-row { display: flex; gap: 0; }
+.join-lot { flex: 0 0 140px; height: 80px; display: grid; place-items: end start; padding: 8px 10px; font-size: 12.5px; color: var(--fg-2); }
+.join-lot.is-in { border: 1.4px solid var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
+.join-lot.is-in + .join-lot.is-in { border-left: 1.4px dashed #e8ecf1; }
+.join-lot.is-out { border: 1.4px dashed var(--fg-3); }
+.join-lane { width: 280px; padding: 6px 10px; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); background: rgba(255, 255, 255, .04); }
+.join-said { font-size: 14px; line-height: 1.5; color: var(--fg-2); }
+.join-said b { color: var(--fg); }
+.sit-not { margin-top: 24px; font-size: 14px; line-height: 1.55; color: var(--fg-2); max-width: 66ch; }
+.sit-h3 { margin: 32px 0 6px; font-size: 18px; font-weight: 500; }
+.sit-memos li { padding: 4px 0; }
+.sit-memos .text-link { color: var(--fg); }
+.sec.sit-try { padding-block: var(--sec-y); }
+/* the three links stand on one foot line, so "All situations" sits level with the two titles, not between their lines */
+.sit-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 32px; margin-top: clamp(40px, 5vw, 64px); padding-top: 20px; border-top: 1px solid var(--line); }
+.sit-pager a { display: inline-flex; flex-direction: column; gap: 4px; min-height: 44px; justify-content: center; font-size: 15px; color: var(--fg); text-decoration: none; }
+.sit-pager a span { font-size: 12.5px; color: var(--fg-3); }
+.sit-pager a:hover { color: var(--signal); }
+.sit-pager a[rel="next"] { text-align: right; align-items: flex-end; }
+
+@media (max-width: 760px) {
+  .hh-who { min-height: 0; }
+  .sit-case { grid-template-columns: 1fr; }
+  .sc-art { order: 2; }
+  .sit-row { grid-template-columns: 84px minmax(0, 1fr); padding: 14px 4px; min-height: 88px; }
+  .sit-row .sit-go { display: none; }
+  .sit-row .sr-words p:not(.sit-role):not(.sit-go) { font-size: 13.5px; }
+  .sit-hero { grid-template-columns: 1fr; }
+  .sh-art { justify-self: stretch; }
+  .sit-hero .actions .btn, .sit-try .actions .btn { width: 100%; justify-content: center; }
+  .gives { grid-template-columns: 1fr; }
+  .sit-pager { flex-direction: column; align-items: stretch; }
+  .sit-pager a[rel="next"] { text-align: left; align-items: flex-start; }
+  .join-lot { flex-basis: 50%; }
+  .join-lane { width: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* the drawing is shown built; only the labels fade in, so the hero still reads as arriving */
   .hero-iso.play .iso-street, .hero-iso.play .iso-lot, .hero-iso.play .iso-env, .hero-iso.play .iso-outright, .hero-iso.play .iso-outright-edges, .hero-iso.play .iso-proposed, .hero-iso.play .iso-floors { animation: none; }
@@ -837,6 +1445,9 @@ svg.links path.head { stroke: var(--fg-2); }
   .hero-hw.play .hw-slab, .hero-hw.play .hw-shadow, .hero-hw.play .hw-sheet, .hero-who.play .who-sheet, .hero-who.play .who-line, .hero-who.play .who-tl, .hero-case.play .cs-bench-wash, .hero-case.play .cs-bench, .hero-case.play .cs-outright, .hero-case.play .cs-ground, .hero-case.play .cs-trees { animation: none; }
   .hero-hw.play .hw-label, .hero-who.play .who-name, .hero-case.play .cs-dim { animation-delay: .2s; animation-duration: .4s; }
   .js .reveal, .js .items.reveal > .item, .js .stats.reveal > li, .js .flows.reveal > .flow, .js .logic.reveal .node, .js .logic.reveal .down > i.on, .js .logic.reveal .legend, .js .logic.reveal .diagram-cap, .js .when.reveal .who, .js .when.reveal .memo-col { transform: none; transition-duration: .25s; transition-delay: 0s !important; }
+  /* the pipeline and the answers simply arrive with their section; the button still says it is reading, without the arrow's run */
+  .js .pipe.reveal .pipe-step, .js .pipe.reveal .pipe-step::before, .js .pipe.reveal .pipe-step::after, .js .pipe.reveal .pipe-layers li, .js .paper.reveal .answers.one .answer, .js .paper.reveal .answers.one .answer .v::before { opacity: 1; transform: none; transition: none; }
+  .addr-go.is-reading .arrow { animation: none; }
   .js .mark.early .dia, .js .mark.early .dia::before, .js .mark.early span { animation: none; }
   .arrow { transition: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }

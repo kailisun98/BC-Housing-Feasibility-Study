@@ -3013,6 +3013,68 @@ outside the repository: it is that office's document). What a later session must
   assembly draft (20): each prints exactly its sheet count, nothing clipped. Not checked: the in-page print dialog
   without a server, a multi-building R1-1 form's plans, a run with no massing.
 
+**Redesigned the same day as spreads, with a generation flow** (Kai: "lay it out like two 11x17 pages side by side like
+the precedent… a generation flow… somewhere to input office name… project overview should show current existing stats
+vs proposed stats"; redesigned with an AI architect who would submit it and an AI planner who would review it, role-plays
+never to be quoted or credited). This stands over the bullets above where they differ:
+- **Pages.** A 17 × 11 cover, then 34 × 11 spreads of two 17 × 11 pages (`@page { size: 34in 11in }`, `@page cover`,
+  `.pg.cover`, `.spread`); pages padded so the spreads pair. Feet: the left page "N Office", the right page "Project
+  Preliminary Project Inquiry N". Order: cover; Project Team | Letter of Intent; Letter continued | Contents; then four
+  dividers (Introduction: Site Overview | Project Overview; Site Context & Analysis: Policy Context, Site and Context,
+  Existing Site and Trees, Code Site Plan; Preliminary Proposal: Massing in Context, Section and Height, Unit
+  Composition, Homes Program and Stacking, Shadows, Elevations, the departures page, Questions for City Staff;
+  Appendices: Floor Plans, Area Schedule, Zoning and Code Clauses, Sources, About this Package with the disclaimer).
+- **Identity is the office's** (Kai's choice): the office's name, address and optional logo on the cover and the left
+  feet, its colour on the cover field and dividers (`--field`, ink by luminance); First Read is one credit line with
+  the disclaimer. Office and project details live only in localStorage (`office.js`: `ffm.office`,
+  `ffm.preapp.<site>`, `ffm.preapp.<site>.<option>`), never in options, runs or the repository. The name panel in the
+  bar (issue.js) takes the office name and address earlier in the process.
+- **The flow** (`preapp-flow.js`, `preappFlow(run, {action})`, lazy with paper.js): a dialog before the PDF or Print,
+  seven steps (office, submission with the enquiry kind, policy, issue and a CD-1's by-law and limits, team, the lot
+  today, the letter's words and a reason per variance, questions for staff at most six, check and make). Saves as
+  typed; only a missing office name or an option with no homes stops it. `paper.js` `exportPdf` and `printRun` call it;
+  closing makes nothing and says so.
+- **The facts** (`preappFacts(run, info)`): the route ("approved" | "rezoning" | "outright" | "relax"), the tested
+  district against the zoning in force, the variances (past the district read, coverage, a tested district's FSR from
+  the rule stack when the ledger has no row, the policy benchmark unless an approved CD-1's own limit is given; each
+  with its one clause, `clauseFor`), drafted questions (one per variance; a district sought asks "could staff support
+  it under RM-8, or would it call for a CD-1 instead?"; heritage, area plan and tree replacement offered unticked; the
+  applicant's own open items, a yard clause to read, are left out).
+- **The Project Overview** (`overviewTable`): Figure | Existing | Permitted (the zoning in force, or the CD-1 under an
+  approved rezoning) | Sought (a tested district only) | Proposed | As read. Existing comes from the City's data and the
+  flow; a cell with no figure says why ("Not known: survey", "Not provided", "Not given"), and a figure with no limit at
+  all stays empty. Words follow the route (`standing`): "Exceeds: rezoning sought", "Below minimum: relaxation sought",
+  "Exceeds: question for staff" against a district sought, "Set by the rezoning" under an approved CD-1; a past row is
+  shaded with its question's number.
+- The engine's sheets print without their own notes (`drawingOnly` cuts the view box above "What the plan checker
+  reads", "N of M units placed", the elevation's notes): the package says those things in its own words.
+- Checked through headless Edge on 998 E 19th Ave as approved, the Keefer RT-3 → RM-8 draft and Expo's 12-storey
+  what-if (17, 17 and 18 pages, each a cover and paired spreads), and the flow in the browser pane.
+- **The reviewers' second pass (same day; the same AI role-plays).** This stands over the bullets above where they differ:
+  - *A CD-1 lot* (zoned CD-1, no tested district, no approved rezoning) is route "cd1" (`F.cd1Lot`): "Development permit
+    enquiry under CD-1 (324)", outright "Not applicable: the CD-1 governs", "Departures from the CD-1", and no
+    departures page when nothing is past a limit (the questions page opens "Departures: none as read here").
+  - *An approved rezoning* with no by-law number or enactment date from the flow reads "…a rezoning to CD-1 Council
+    approved on D; the CD-1 by-law's enactment to be confirmed" (`F.enacted`, `F.zoning.long`), in the route and the
+    overview too; the flow warns. The by-law number comes only from the flow: the site's `cd1_bylaw_number` is the CD-1's
+    own number and had printed "By-law No. 324".
+  - *Uses:* `usesWanted` / `useIn` are the page's twin of `checks.uses_for`. A tested district that lists no use for the
+    building is a use variance and the first question; a conditional use reads "Conditional use: the Director's approval".
+  - *Questions:* two or more yard variances are one question (`yardsQuestion`, `v.ask = "yards"`); rented homes on the
+    lot today (`existing.rental`, buildings not kept) add a Tenant Relocation and Protection Policy row and a ticked
+    question; the trees question is ticked, heritage and area plan not; at most six ticked.
+  - *Family homes* are read on the homes as drawn (`familyOnDrawn`): "Meets as drawn" or "Below the policy's minimum:
+    staff to advise".
+  - *Another site's words never print:* `ownOnly` / `sectionOnly` drop a citation part that names another address
+    (`CIVIC`, with a lookbehind so "800-1100 Pacific" is a range) or an "N of M" count.
+  - *The letter* is blocks (summary, asks, departures, route, next step, signature) on one page when its longest
+    column fits about 38 lines, else two. A reason column only when some reason is given; otherwise one line says the
+    reasons will be presented at the meeting. The cover carries no statistics. Site Data adds PID and legal description
+    and Heritage (the flow has a heritage field and warns on a missing PID).
+  - *Standing* is words set in weight and colour (the glyph discs are gone); a row past a limit is ruled at its two
+    ends in amber (`tr.past`), no wash.
+  - Re-checked through headless Edge on the same three runs (17, 17 and 18 pages; the letter on one page on each).
+
 ## The stair outside, between two buildings (8 Dec 2026)
 
 Kai: "for cohousing, look at the precedent floorplan i put in allow the single exit stair be placed in between the

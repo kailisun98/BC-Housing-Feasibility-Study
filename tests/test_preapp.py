@@ -1,9 +1,13 @@
 """The architect's PDF is a pre-application package for the City (8 Dec 2026, Kai: "For the architect view, the PDF
-generated should be laid out with the information showing like a preapplication to the city").
+generated should be laid out with the information showing like a preapplication to the city"), redesigned the same day
+as the precedent's spreads with a generation flow (Kai: "lay it out like two 11x17 pages side by side like the
+precedent. also the preapplication pdf page should have a generation flow. there should be somewhere to input office
+name etc.", and "project overview should show current existing stats vs proposed stats").
 
-The package is built in the page (ffm/ui/preapp.js) from the run the page holds, so these are checks on the module's
-text: that it is wired to the architect's Download PDF and Print, that the memo itself stays reachable, that every
-plan in it is drawn to Kai's conventions, and that it says it is not the City's.
+The package is built in the page (ffm/ui/preapp.js) from the run the page holds, after its flow (preapp-flow.js), so
+these are checks on the modules' text: the page sizes, the sheets, the planner's words, that nothing the tool writes for
+its own users or any money reaches the City, that every plan is drawn to Kai's conventions, the wiring, and that the
+office's details stay in the browser.
 """
 
 import re
@@ -17,31 +21,92 @@ def read(name):
     return (UI / name).read_text(encoding="utf-8")
 
 
-class ThePackage(unittest.TestCase):
+def code(name):
+    """The module without its comments, for what it prints rather than what it says of itself."""
+    s = re.sub(r"/\*.*?\*/", "", read(name), flags=re.S)
+    return re.sub(r"(?m)^\s*//.*$|\s//\s.*$", "", s)
+
+
+class TheSpreads(unittest.TestCase):
     def setUp(self):
         self.js = read("preapp.js")
 
-    def test_it_is_a_city_inquiry_on_eleven_by_seventeen_sheets(self):
+    def test_a_cover_then_two_eleven_by_seventeen_pages_to_a_pdf_page(self):
         self.assertIn('export const PREAPP_TITLE = "Preliminary Project Inquiry"', self.js)
-        self.assertIn("export function preappDocument(run)", self.js)
-        self.assertIn("@page { size: 17in 11in; margin: 0; }", self.js)
-        # the sheets a pre-application to the City carries, each a titled sheet
-        for title in ["Project Team", "Letter of Intent", "Contents", "At a Glance", "Site Overview", "Project Overview",
-                      "Site and Context", "Existing Site", "Massing", "Homes and Program", "Stacking", "Preliminary Elevations",
-                      "Questions for City Staff", "Floor Plans", "Area Schedule", "Zoning and Code Clauses", "Sources",
-                      "About this Package"]:
-            self.assertRegex(self.js, rf'<h2 class="pt">[^<]*{re.escape(title)}', title)
-        # four numbered sections, each opened by a divider
+        self.assertIn("export function preappDocument(run, info = {})", self.js)
+        self.assertIn("@page { size: 34in 11in; margin: 0; }", self.js)
+        self.assertIn("@page cover { size: 17in 11in; margin: 0; }", self.js)
+        self.assertIn(".pg.cover { page: cover;", self.js)
+        self.assertIn(".spread { display: flex; width: 34in; height: 11in;", self.js)
+        self.assertIn(".pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in;", self.js)
+        # a page's number is its place; a left page is footed with the office, a right with the project
+        self.assertIn('s = n % 2 === 0 ? "l" : "r"', self.js)
+        self.assertIn('class="rf l"><span class="pn">${n}</span>${office', self.js)
+        self.assertIn('class="rf r"><b>${h(project)}</b> ${PREAPP_TITLE}<span class="pn">${n}</span>', self.js)
+        # a divider opens on a left page: a field of the office's colour, the section's title beside it
+        self.assertIn('kind: "field"', self.js)
+        self.assertIn('kind: "divider"', self.js)
+
+    def test_the_sheets_of_an_inquiry(self):
+        for title in ["Project Team", "Letter of Intent", "Letter of Intent, continued", "Table of Contents", "Site Overview",
+                      "Project Overview", "Policy Context", "Site and Context", "Existing Site and Trees", "Code Site Plan",
+                      "Massing in Context", "Section and Height", "Unit Composition", "Homes, Program and Stacking", "Shadows",
+                      "Preliminary Elevations", "Questions for City Staff", "Floor Plans", "Area Schedule",
+                      "Zoning and Code Clauses", "Sources", "About this Package"]:
+            self.assertRegex(self.js, rf'<h2 class="pt">{re.escape(title)}</h2>', title)
+        for title in ("Variances Sought", "Beyond the Zoning in Force", "Departures from the CD-1"):
+            self.assertIn(f'"{title}"', self.js)
         self.assertIn('{ 1: "Introduction", 2: "Site Context & Analysis", 3: "Preliminary Proposal", 4: "Appendices" }', self.js)
+
+    def test_the_overview_reads_existing_permitted_and_proposed(self):
+        body = self.js[self.js.index("function overviewTable("):self.js.index("const CSS = `")]
+        for col in ("<th>Existing</th>", "<th>Permitted, ", "<th>Proposed</th>", "<th>As read</th>", "<th>Sought, "):
+            self.assertIn(col, body)
+        for row in ("Zoning", "Site area", "Frontage × depth", "Use", "Floor area", "Floor space ratio", "Height", "Site coverage",
+                    "Front yard", "Side yards", "Rear yard", "Homes", "Homes by type", "Family homes", "Tenure", "Parking",
+                    "Bicycles", "Trees"):
+            self.assertIn(f'["{row}", ', body, row)
+        # a cell with no figure says why, never a dash or a blank
+        for words in ("Not known: survey", "Not provided", "Not checked", "Not applicable"):
+            self.assertIn(words, body)
+        # a tested district's limits in force come from the rule stack, as the planner's schedule reads them
+        self.assertIn("scheduleIn(inForce)", body)
+
+    def test_the_planners_words_not_the_tools(self):
+        js = code("preapp.js")
+        for words in ("Exceeds: variance sought", "Exceeds: rezoning sought", "Below minimum: relaxation sought", "Staff to advise",
+                      "For information", '"Meets"', "Set by the rezoning"):
+            self.assertIn(words, js)
+        self.assertNotIn("STATUS_WORD", js)
+        # the three routes, as a planner states them
+        self.assertIn("Not allowed: this proposal needs a rezoning", js)
+        self.assertIn("Not applicable: the CD-1 governs.", js)
+        self.assertIn('row("Rezoning", "Not required.")', js)
+        self.assertIn("The decision rests with the Director of Planning; this package states the request, not the outcome.", js)
+
+    def test_one_count_of_homes_the_plans_own(self):
+        self.assertIn("lay.area_schedule && lay.area_schedule.totals && lay.area_schedule.totals.homes", self.js)
+        self.assertIn("const homesTotal = drawn ||", self.js)
+
+    def test_the_letter_asks_in_our_voice_six_questions_at_most(self):
+        js = code("preapp.js")
+        self.assertIn("We Ask Staff to Advise On", js)
+        self.assertIn(".slice(0, 6)", js)
+        self.assertRegex(js, r"We propose a \$\{")
+        self.assertIn("or advise what they would?", js)
 
     def test_it_says_it_is_not_the_citys(self):
         self.assertIn("not affiliated with, reviewed by or a position of", self.js)
         self.assertIn("not legal or planning advice", self.js)
 
-    def test_it_prints_no_money(self):
-        # the developer's pro-forma stays in the memo: nothing here reads the run's pro-forma
-        self.assertNotIn("run.proforma", self.js)
-        self.assertNotIn("proforma", re.sub(r"/\*.*?\*/", "", self.js, flags=re.S))
+    def test_no_money_and_no_note_the_tool_writes_for_itself(self):
+        js = code("preapp.js")
+        self.assertNotIn("proforma", js)
+        self.assertIn("function noMoney(", js)
+        for leak in ("beside the run", "site.notes", "fingerprint", "stamp.hash", "isDraft", "roleProfile", "u.action"):
+            self.assertNotIn(leak, js, leak)
+        # another site's report is not this one's source
+        self.assertIn("elsewhere(s)", js)
 
     def test_the_floor_plans_follow_the_drawing_conventions(self):
         body = self.js[self.js.index("function floorSvg("):self.js.index("function floorGroups(")]
@@ -51,28 +116,50 @@ class ThePackage(unittest.TestCase):
         # the north arrow in the bottom right corner, beside the scale bar under the plan
         self.assertRegex(body, r"northArrow\(Math\.min\(boxW - 12, dimV \+ \d+\), foot \+ \d+")
         self.assertIn("bx = plate.x, by = foot + 32", body)
-        # every plan at one standard scale
+        # every plan at one standard scale, said as what it is
         self.assertIn("plansLayout(", self.js)
-        self.assertIn("Scale 1:", self.js)
-
-    def test_a_figure_past_the_schedule_is_named_by_the_route(self):
-        for words in ("Relaxations Sought", "Beyond the Schedule", "Set by the Rezoning", "Rezoned"):
-            self.assertIn(words, self.js)
+        self.assertIn("Program blocking · scale 1:", self.js)
 
     def test_it_never_imports_the_memo_paper(self):
         # paper.js is loaded lazily and imports this module: the other way round would be a cycle
         self.assertNotRegex(self.js, r'from "\./paper\.js"')
 
 
-class TheWiring(unittest.TestCase):
-    def test_the_architects_pdf_and_print_are_the_package(self):
+class TheFlow(unittest.TestCase):
+    def test_the_architects_pdf_and_print_go_through_the_flow(self):
         paper = read("paper.js")
         self.assertIn('import { preappDocument } from "./preapp.js";', paper)
+        self.assertIn('import { preappFlow } from "./preapp-flow.js";', paper)
         self.assertIn('const preapp = mode === false && state.mode === "architect";', paper)
-        self.assertIn("export function paperFor(run)", paper)
-        self.assertIn('state.mode === "architect" ? preappDocument(run) : paperDocument(run)', paper)
-        main = read("main.js")
-        self.assertIn("p.printPaper(p.paperFor(state.run))", main)
+        self.assertIn('await preappFlow(run, { action: "pdf" })', paper)
+        self.assertIn("export async function printRun(run)", paper)
+        self.assertIn('await preappFlow(run, { action: "print" })', paper)
+        self.assertIn("p.printRun(state.run)", read("main.js"))
+
+    def test_the_flow_asks_what_only_the_applicant_knows(self):
+        flow = read("preapp-flow.js")
+        for part in ('"The office"', '"The submission"', '"The team"', '"The lot today"', '"The letter"', '"Questions for staff"', '"Check and make"'):
+            self.assertIn(part, flow)
+        for key in ("office.name", "office.logo", "office.accent", "project.legal", "project.cd1.bylaw", "project.policy",
+                    "project.existing.homes", "project.existing.rental", "opt.why"):
+            self.assertIn(key, flow, key)
+        self.assertIn("const MAX_QUESTIONS = 6;", flow)
+        # only a missing office name or no homes stops the package
+        self.assertIn("block: true", flow)
+
+    def test_the_office_is_asked_earlier_too(self):
+        issue = read("issue.js")
+        self.assertIn('import { officeInfo, setOffice } from "./office.js";', issue)
+        self.assertIn('name="office"', issue)
+
+    def test_the_offices_details_stay_in_this_browser(self):
+        office = read("office.js")
+        self.assertIn('const OFFICE_KEY = "ffm.office";', office)
+        self.assertIn("localStorage", office)
+        for name in ("office.js", "preapp-flow.js"):
+            src = code(name)
+            for net in ("fetch(", "postJSON", "api(", "XMLHttpRequest", "sendBeacon"):
+                self.assertNotIn(net, src, f"{name} sends {net}")
 
     def test_the_memo_itself_is_memo_pdf(self):
         html = read("index.html")

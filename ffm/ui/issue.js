@@ -10,6 +10,7 @@ import { api, postJSON } from "./core/api.js";
 import { afterIssue, isDraft, nextRev, openRun, rev } from "./runs.js";
 import { renderGuide } from "./route-stage.js";
 import { dateWords } from "./memo/memo.js";
+import { officeInfo, setOffice } from "./office.js";
 import {
   copyWithFeedback, emailLine, fileNameOf, fileOf, gated, localNow, makeLink, replyRevision, replying, saveFile, TO_CHOICE, TO_WORD
 } from "./send.js";
@@ -66,18 +67,29 @@ export function wireMe() {
   const close = (focusBack = false) => { panel.hidden = true; b.setAttribute("aria-expanded", "false"); if (focusBack) b.focus(); };
   b.addEventListener("click", () => {
     if (!panel.hidden) { close(); return; }
+    // the office (8 Dec 2026, Kai: the office's name "can also be inputted earlier in the process"): the pre-application
+    // package's cover and feet carry it; the rest of the office is asked when the package is made (preapp-flow.js)
+    const O = officeInfo();
     panel.innerHTML = `<form class="me-form">
         <label class="field"><span class="label">Your name</span><input type="text" name="me" value="${h(myName())}" autocomplete="name" maxlength="80" placeholder="as your colleagues know you"></label>
-        <div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Keep it</button>${myName() ? `<button type="button" class="btn btn-quiet btn-small" data-me-clear>Forget it</button>` : ""}</div>
-        <p class="help">Kept in this browser only; it is not a login. Issues you send carry it, issues addressed to it show in this bar, and runs you make are marked with it.</p>
+        <label class="field me-office"><span class="label">Your office</span><input type="text" name="office" value="${h(O.name || "")}" autocomplete="organization" maxlength="120" placeholder="optional"></label>
+        <label class="field"><span class="label">Office address</span><textarea name="office_address" rows="2" maxlength="240" placeholder="optional">${h(O.address || "")}</textarea></label>
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Keep it</button>${myName() || O.name ? `<button type="button" class="btn btn-quiet btn-small" data-me-clear>Forget it</button>` : ""}</div>
+        <p class="help">Kept in this browser only; it is not a login. Issues you send carry your name, issues addressed to it show in this bar, and runs you make are marked with it. The office goes on the architect's pre-application package.</p>
       </form>`;
     panel.hidden = false;
     b.setAttribute("aria-expanded", "true");
     const form = $("form", panel), inp = $("input", form);
     inp.focus(); inp.select();
-    form.addEventListener("submit", e => { e.preventDefault(); setIssueName(inp.value.trim()); close(true); setStatus(myName() ? `You are ${myName()} in this browser.` : "No name is kept in this browser.", "ok"); showMine(); });
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      setIssueName(inp.value.trim());
+      setOffice({ ...officeInfo(), name: form.office.value.trim(), address: form.office_address.value.trim() });
+      close(true);
+      setStatus(myName() ? `You are ${myName()}${form.office.value.trim() ? ` of ${form.office.value.trim()}` : ""} in this browser.` : "No name is kept in this browser.", "ok"); showMine();
+    });
     const clr = $("[data-me-clear]", form);
-    if (clr) clr.addEventListener("click", () => { setIssueName(""); close(true); setStatus("No name is kept in this browser.", "info"); showMine(); });
+    if (clr) clr.addEventListener("click", () => { setIssueName(""); setOffice({}); close(true); setStatus("No name or office is kept in this browser.", "info"); showMine(); });
     form.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(true); } });
   });
 }

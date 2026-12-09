@@ -1180,7 +1180,9 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .me-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 32px)); padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
 .me-panel .field { display: flex; flex-direction: column; gap: 4px; }
 .me-panel .label { font-size: 12px; color: var(--muted); font-weight: 500; }
-.me-panel input { width: 100%; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font-size: 13px; }
+.me-panel input, .me-panel textarea { width: 100%; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 4px; padding: 6px 8px; font: 13px/1.4 var(--sans); }
+.me-panel textarea { resize: vertical; }
+.me-panel .field + .field { margin-top: 8px; }
 .me-panel .help { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .me-panel .form-actions { margin-top: 8px; }
 /* below 760 px (where the bar wraps and stops sticking) the name panel and the Issue form hang from the bar's edge with
@@ -2181,6 +2183,81 @@ html:not(.settled) .panes { transition: none; }
   .role-sheet { height: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .role-dialog[open], .role-detail.turn > * { animation: none; } }
+
+/* the pre-application package's generation flow (preapp-flow.js, 8 Dec 2026): the role question's frame, the parts of a
+   submission down the left with a mark each (done, something to look at, optional and blank), one part's form beside
+   them, and the action held at the foot whatever part is in hand */
+.pf-dialog { width: min(940px, calc(100vw - 32px)); height: min(660px, calc(100dvh - 48px)); max-height: none; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(20, 30, 40, .28); overflow: hidden; }
+.pf-dialog[open] { display: flex; flex-direction: column; animation: role-in .22s cubic-bezier(.16, 1, .3, 1); }
+.pf-dialog::backdrop { background: rgba(20, 30, 40, .45); }
+.pf-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.pf-head h2:focus { outline: none; }
+.pf-body { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 0; flex: 1; }
+.pf-steps { list-style: none; margin: 0; padding: 8px; border-right: 1px solid var(--line); background: var(--field); overflow-y: auto; }
+.pf-steps li + li { margin-top: 2px; }
+.pf-step { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid transparent; border-radius: var(--r-control); background: none; color: var(--ink); font: 500 13px/1.3 var(--sans); text-align: left; cursor: pointer; }
+.pf-step:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pf-step[aria-current="step"] { background: var(--panel); border-color: var(--line); font-weight: 600; }
+.pf-step:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pf-mark { flex: none; margin-left: auto; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.pf-mark.done { background: var(--st-pass); border-color: var(--st-pass); }
+.pf-mark.needs { background: var(--st-conditional); border-color: var(--st-conditional); }
+.pf-mark.stop { background: var(--st-fail); border-color: var(--st-fail); }
+.pf-panel { padding: 18px 22px 22px; overflow-y: auto; min-height: 0; }
+.pf-panel h3 { margin: 0 0 4px; font: 600 17px/1.3 var(--sans); }
+.pf-lead { margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 64ch; text-wrap: pretty; }
+.pf-group { margin: 22px 0 6px; font: 600 13px/1.3 var(--sans); }
+.pf-group + .pf-lead { margin-bottom: 10px; }
+.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.pf-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-field.wide { grid-column: 1 / -1; }
+.pf-panel > .pf-field.wide + .pf-field.wide { margin-top: 12px; }
+.pf-field > span { font-size: 12px; font-weight: 500; color: var(--muted); }
+.pf-field > span b { color: var(--ink); font-weight: 600; }
+.pf-field small { font-size: 11px; color: var(--muted); }
+.pf-field input, .pf-field textarea, .pf-field select, .pf-team input, .pf-qs textarea { width: 100%; min-height: 36px; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: var(--r-control); padding: 7px 9px; font: 13px/1.4 var(--sans); }
+.pf-field textarea, .pf-qs textarea { resize: vertical; }
+.pf-field input::placeholder, .pf-field textarea::placeholder { color: var(--muted); }
+.pf-field input:focus-visible, .pf-field textarea:focus-visible, .pf-field select:focus-visible, .pf-team input:focus-visible, .pf-qs textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; border-color: transparent; }
+.pf-colour { display: flex; align-items: center; gap: 10px; }
+.pf-colour input[type="color"] { width: 56px; min-height: 36px; padding: 3px; cursor: pointer; }
+.pf-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 36px; }
+.pf-logo img { max-width: 160px; max-height: 48px; padding: 4px 6px; background: #ffffff; border: 1px solid var(--line); border-radius: var(--r-control); }
+.pf-file { position: relative; overflow: hidden; }
+.pf-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pf-file:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pf-team { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.pf-team th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 6px 4px 0; }
+.pf-team td { padding: 0 6px 6px 0; }
+.pf-team td:last-child, .pf-team th:last-child { width: 84px; padding-right: 0; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pf-count { margin: 0 0 8px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-qs { list-style: none; margin: 0 0 10px; padding: 0; counter-reset: q; }
+.pf-qs li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pf-qs li:last-child { border-bottom: 1px solid var(--line); }
+.pf-qs li:not(.on) textarea { color: var(--muted); background: transparent; }
+.pf-q-on { display: flex; align-items: center; justify-content: center; min-height: 36px; cursor: pointer; }
+.pf-q-on input { width: 18px; height: 18px; accent-color: var(--blue); cursor: pointer; }
+.pf-checks { list-style: none; margin: 0 0 16px; padding: 0; }
+.pf-checks li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.pf-checks li:last-child { border-bottom: 1px solid var(--line); }
+.pf-checks .pf-mark { margin: 0; transform: translateY(1px); }
+.pf-checks li.block { font-weight: 500; }
+.pf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--panel); }
+.pf-say { margin: 0 auto 0 0; flex: 1 1 260px; font-size: 12px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+.pf-foot .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .pf-dialog { height: calc(100dvh - 24px); }
+  .pf-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .pf-steps { display: flex; gap: 4px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .pf-steps li + li { margin-top: 0; }
+  .pf-step { width: auto; white-space: nowrap; }
+  .pf-grid { grid-template-columns: 1fr; }
+  .pf-team, .pf-team tbody, .pf-team tr, .pf-team td { display: block; width: 100%; }
+  .pf-team thead { display: none; }
+  .pf-team tr { padding: 8px 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { .pf-dialog[open] { animation: none; } }
 
 /* ---- the district's limits as one table (memo/guidelines.js), heading the Clauses tab */
 .guidelines { margin-bottom: 14px; }

@@ -1,46 +1,46 @@
 /* The architect's PDF: the run laid out as a pre-application package for the City (8 Dec 2026, Kai: "For the
    architect view, the PDF generated should be laid out with the information showing like a preapplication to the
-   city", after a practice's Preliminary Project Inquiry to the City of Vancouver: an 11 x 17 landscape set with a
-   cover, the project team and a letter of intent, contents, numbered sections each opened by a divider, the site
-   and project overviews side by side, permitted against proposed, the site's context, the proposal and its
-   rationale, and the floor plans as an appendix).
+   city", after a practice's Preliminary Project Inquiry to the City of Vancouver).
 
-   The order:
-     Cover                    the project, the address, the kind of document and its date, who prepared it
-     Project team             who applies, owns, proposes and operates, who is still to be engaged, the City's contacts
-     Letter of intent         the proposal, the approval route, what is asked, the design rationale
-     Contents                 with the project at a glance beside it
-     1 Introduction           Site overview (site data, build summary) | Project overview (permitted | proposed, routes)
-     2 Site context           the site in its context (FIG 01), the existing site and the code site plan
-     3 Preliminary proposal   massing and rationale, homes and stacking, elevations, relaxations and questions for staff
-     4 Appendices             floor plans, the area schedule, the zoning and code clauses, sources, about this package
+   Redesigned the same day (Kai: "lay it out like two 11x17 pages side by side like the precedent", the office's name
+   on it, "project overview should show current existing stats vs proposed stats", with an architect who would submit
+   it and a City planner who would review it; their reviews were AI role-plays, never quoted or credited). Every page
+   is a full 11 x 17 landscape page; after a single cover they are bound two to a PDF page, 34 x 11, each numbered and
+   footed as the precedent's are: the number and the office on a left page, the project and the number on a right.
 
-   Every page is a fixed 17 x 11 in sheet (`.pg`), so the contents can give page numbers; a table longer than a sheet
-   is cut into sheets by an estimate of its rows' lines. Nothing here is worked out: every figure is the run's (the
-   ledger, the massing, the layout and its sheets, the engine's guidelines table). The money is not printed: a
-   pre-application goes to the City, and the developer's pro-forma stays in the memo (More formats, Memo PDF).
-   Loaded only through paper.js, which is itself loaded on first use; this module never imports paper.js. */
+   The order (spreads after the cover):
+     Project Team | Letter of Intent
+     Letter of Intent, continued | Table of Contents
+     1 Introduction            Site Overview | Project Overview (existing, permitted, proposed)
+     2 Site Context            Policy Context | Site and Context; Existing Site and Trees | Code Site Plan
+     3 Preliminary Proposal    Massing | Section and Height; Unit Composition | Homes, Program and Stacking; Shadows | Elevations;
+                               Variances Sought | Questions for City Staff
+     4 Appendices              Floor Plans, Area Schedule, Zoning and Code Clauses, Sources, About this Package
 
-import { cap, fmtNum, h, STATUS_WORD, todayISO } from "./core/util.js";
+   What the package says is the applicant's: written as "we", the figures against the zoning in the words a planner
+   uses (Meets; Exceeds, variance sought; Staff to advise…), one count of homes (the plans' own), no money, no note
+   the tool writes for its own users, no fingerprint. The office, the team, the lot today, the reasons for each
+   variance and the questions come from the generation flow (preapp-flow.js), kept in the browser only; without it the
+   package is drafted from the run. Loaded only through paper.js, which is itself loaded on first use; this module
+   never imports paper.js. */
+
+import { cap, fmtNum, h, todayISO } from "./core/util.js";
 import { state } from "./core/state.js";
 import { districtOf, optWord } from "./fields.js";
-import { isDraft, rev } from "./runs.js";
 import { myName } from "./issue.js";
-import { roleProfile } from "./roles.js";
 import { dateWords, memoRefs, takesRef } from "./memo/memo.js";
 import { frontOf } from "./memo/front.js";
 import { layoutOpenItems } from "./memo/answers.js";
 import { splitValues, withPlans } from "./memo/clauses.js";
-import { openSiteQuestions } from "./memo/enquiry.js";
-import { BLOCK_TONE, northArrow, paperFit, projectTurn, siteContext } from "./figures/common.js";
+import { BLOCK_TONE, BLOCK_WORD, northArrow, paperFit, projectTurn, siteContext } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { fig3d, VIEW3D } from "./figures/fig3d.js";
-import { massLine, yardWords } from "./figures/cards.js";
+import { yardWords } from "./figures/cards.js";
 
 export const PREAPP_TITLE = "Preliminary Project Inquiry";
 
-const IN = 72;                         // points to the inch: the sheets are measured in inches, drawings in points
+const IN = 72;                         // points to the inch: the pages are measured in inches, drawings in points
 const UNITS = [["studio", "Studio"], ["one_bed", "One bedroom"], ["two_bed", "Two bedroom"], ["three_bed_plus", "Three bedroom"], ["four_bed", "Four bedroom"]];
 const UNIT_WORD = Object.fromEntries(UNITS);
 const BUILDING_WORDS = { apartment: "an apartment building", ground_oriented: "ground-oriented homes", tower: "a tower" };
@@ -48,32 +48,112 @@ const ZONE_SHORT = { studio: "Studio", one_bed: "1 bed", two_bed: "2 bed", three
   services: "Services", amenity: "Amenity", non_residential: "Non-res.", design_space: "Lobby", commercial: "Commercial", void: "Open to below", spare: "" };
 const ZONE_KEY = [["four_bed", "4 bed"], ["three_bed_plus", "3 bed"], ["two_bed", "2 bed"], ["one_bed", "1 bed"], ["studio", "Studio"], ["amenity", "Amenity"],
   ["non_residential", "Non-residential"], ["commercial", "Commercial"], ["design_space", "Lobby"], ["services", "Services"], ["core", "Core"], ["corridor", "Corridor"], ["other", "Other"]];
-const KIND = { maximum: "at most", minimum: "at least" };
-// the open items the City answers, as the engine tells them (engine._CITY_WORDS), for a ledger from before `answered_by`
+// the open items the City answers (engine._CITY_WORDS), for a ledger from before `answered_by`
 const CITY_WORDS = /City of Vancouver|municipality's planning|City staff/;
 const FUNDER_WORDS = /BC Housing|BC Builds|CMHC|Build Canada Homes/;
+// the enquiry, in the words the City's own forms use
+export const ENQUIRY_KINDS = {
+  rezoning: "Rezoning enquiry",
+  dp_cd1: "Development permit enquiry under a CD-1",
+  dp_relax: "Development permit enquiry, with relaxations",
+  dp: "Development permit enquiry",
+};
 
 const num = (v, dp = null) => {
   if (v == null || v === "" || !isFinite(Number(v))) return "";
   const x = Number(v);
   return dp != null ? x.toFixed(dp) : Number.isInteger(x) ? fmtNum(x) : fmtNum(Math.round(x * 100) / 100);
 };
-const m2 = v => (v == null || !isFinite(Number(v)) ? "" : `${fmtNum(Math.round(Number(v)))} m²`);
-const ft2 = v => (v == null || !isFinite(Number(v)) ? "" : `${fmtNum(Math.round(Number(v) * 10.7639))} ft²`);
+const m2 = v => (v == null || v === "" || !isFinite(Number(v)) ? "" : `${fmtNum(Math.round(Number(v)))} m²`);
+const ft2 = v => (v == null || v === "" || !isFinite(Number(v)) ? "" : `${fmtNum(Math.round(Number(v) * 10.7639))} ft²`);
+const pct = v => (v == null || !isFinite(Number(v)) ? "" : `${Math.round(Number(v) * 100)}%`);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// a count that may open a sentence, in words up to nine
+const countWord = n => (["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][n] || String(n));
 const and = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] || "");
 const firstSentence = s => { const t = String(s || "").trim(); const m = /^(.+?[.;])(\s|$)/.exec(t); return m ? m[1].replace(/;$/, ".") : t; };
 const clauseHead = s => String(s || "").split(/\.\s+(?=[A-Z])/)[0];   // a clause's citation, before its explanation
-const clip = (s, n) =>{ const t = String(s || "").trim(); return t.length > n ? `${t.slice(0, n).replace(/[\s,;(]+[^\s,;(]*$/, "")}…` : t; };
-const mark = s =>`<span class="st st-${h(s || "na")}">${h(STATUS_WORD[s] || cap(s) || "—")}</span>`;
-const none = (w = "not recorded") => `<span class="muted">${h(w)}</span>`;
+/* The one clause of a list that sets a figure: a schedule's yards come as "s.3.1.2.4 (front yard 3.7 m), s.3.1.2.5 and
+   3.1.2.13 (side yard 1.2 m, …), …", and a question about the front yard cites s.3.1.2.4 alone (8 Dec 2026, on Keefer). */
+function clauseFor(clause, figure) {
+  const head = clauseHead(clause);
+  const parts = head.split(/\),\s*/).map(p => p.trim()).filter(Boolean);
+  if (parts.length < 2) return head;
+  const word = String(figure || "").toLowerCase().replace(/\s*\(.*$/, "");
+  const hit = word && parts.find(p => p.toLowerCase().includes(`(${word}`));
+  return hit ? hit.replace(/\s*\(.*$/, "") : head;
+}
+/* Another site's words kept out (8 Dec 2026, the finish review: a referral report for 998 E 19th Ave was printed as the
+   policy basis on Keefer St and Expo Blvd, and its count of homes beside this package's own). `own` is this site's
+   address, lower case, padded with spaces; a clause or sentence naming another civic address is dropped. */
+const CIVIC = /(?<![-–\w])(\d+[A-Za-z]?)\s+(?:[NSEW]\.?\s+)?(?:\d+(?:st|nd|rd|th)\s+|[A-Z][a-z]+\s+){1,3}(?:St|Ave|Blvd|Dr|Drive|Street|Avenue|Rd|Road|Way|Pl|Cres)\b/g;
+const foreign = (text, own) => [...String(text || "").matchAll(CIVIC)].some(mm => !own.includes(` ${mm[1].toLowerCase()} `));
+// a part naming another site is dropped, or kept after its colon where only its lead-in names it ("998 E 19th Ave
+// referral report: social housing as defined in…")
+const ownOnly = (text, own) => String(text || "").split(/(?<=;)\s+/).map(p => {
+  if (!foreign(p, own)) return p;
+  const i = p.indexOf(": ");
+  return i >= 0 && !foreign(p.slice(i + 2), own) ? p.slice(i + 2) : "";
+}).filter(Boolean).join(" ").replace(/[;,]\s*$/, "").trim();
+// a source's section, its citation only: another site's words and its counts of homes ("family units 38 of 105") left out
+const sectionOnly = (text, own) => ownOnly(text, own).split(/(?<=;)\s+/).filter(p => !/\b\d+ of \d+\b/.test(p)).join(" ").replace(/[;,]\s*$/, "").trim();
 
-/* The run's homes by type: the option's units where entered, else the layout's program. */
+/* The uses a schedule would read this building under, the engine's twin (checks.uses_for): an apartment building
+   is a Multiple Dwelling or an Apartment (a Mixed-Use Residential Building with floors that are not homes),
+   ground-oriented homes a Townhouse, Rowhouse or Multiplex, a shelter a Group Residence or the like. */
+function usesWanted(opt) {
+  const o = opt || {}, nonres = Number(o.non_residential_gfa_m2) > 0;
+  const n = UNITS.reduce((t, [k]) => t + (Number((o.units || {})[k]) || 0), 0);
+  if (o.housing_type === "shelter") return ["a shelter", ["Group Residence", "Social Service Centre", "Community Care or Assisted Living Facility - Class B"]];
+  if (o.r11 && typeof o.r11 === "object") return ["a multiplex", ["Multiple Dwelling", "Multiplex", ...(nonres ? ["Mixed-Use Residential Building"] : [])]];
+  if (String(o.building_type || "") === "ground_oriented")
+    return ["ground-oriented homes", ["Townhouse", "Freehold Rowhouse", "Rowhouse", "Multiplex", "Multiple Dwelling", "Apartment", ...(n > 0 && n <= 3 ? ["Triplex"] : []), ...(n > 0 && n <= 2 ? ["Duplex"] : []), ...(nonres ? ["Mixed-Use Residential Building"] : [])]];
+  return ["an apartment building", ["Multiple Dwelling", "Apartment", ...(nonres ? ["Mixed-Use Residential Building"] : [])]];
+}
+/* How a schedule's use table takes this building: the uses it lists for it, with their approval, or none. */
+function useIn(uses, opt) {
+  if (!uses || typeof uses !== "object") return null;
+  const [what, want] = usesWanted(opt);
+  const found = want.filter(u => uses[u] && uses[u].approval).map(u => [u, uses[u].approval]);
+  return { what, want, found, outright: found.some(([, a]) => a === "outright"),
+    words: found.length ? found.map(([u, a]) => `${u}, ${a}`).join("; ") : `No ${want.slice(0, 2).join(" or ")} listed` };
+}
+// a use's standing in a schedule, in the package's words
+const useStanding = (u, sought) => (!u ? null : u.outright ? ["pass", "Listed outright"] : u.found.length ? ["info", "Conditional use: the Director's approval"]
+  : ["conditional", sought ? "Not listed: question for staff" : "Not listed: staff to advise"]);
+
+/* The City's name in a sentence: "the City of Vancouver", never "City of Vancouver" bare. */
+const cityWords = m => { const s = String(m || "").trim(); return !s || /^vancouver$/i.test(s) ? "the City of Vancouver" : /^(city|town|district|village)\b/i.test(s) ? `the ${s}` : s; };
+const lc = s => String(s || "").replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+// what a cell says where it has no figure: never a dash, a blank or a 0 (8 Dec 2026, the planner's review)
+const unk = w => `<span class="unk">${h(w)}</span>`;
+/* No money in a submission to the City: a sentence that names a sum is left out, a sum in a short cell is named, not
+   printed (8 Dec 2026, both reviews: the tool's cash in lieu and its DCL estimate had reached the package). */
+const MONEY = /\$\s?\d[\d,.]*(\s?(million|M|K|k))?/;
+function noMoney(s) {
+  const t = String(s || "").replace(/\s*\([^()]*\$\s?\d[^()]*\)/g, "");
+  if (!MONEY.test(t)) return t;
+  const kept = t.split(/(?<=[.;])\s+/).filter(x => !MONEY.test(x));
+  return kept.length ? kept.join(" ") : t.replace(new RegExp(MONEY.source, "g"), "an amount the City sets");
+}
+
+/* The address as a planner writes it: lots on one street joined ("636 & 648 Keefer St"), the city kept apart. */
+export function addressWords(address) {
+  const [first, ...rest] = String(address || "").split(/,\s*/);
+  const parts = first.split(/\s+(?:and|&)\s+/).map(p => /^(\d+[A-Za-z]?)\s+(.+)$/.exec(p.trim()));
+  const street = parts.length > 1 && parts.every(Boolean) && parts.every(p => p[2] === parts[0][2]) ? parts[0][2] : null;
+  return { lots: street ? `${parts.map(p => p[1]).join(" & ")} ${street}` : first.trim(), rest: rest.join(", ") };
+}
+
+/* The run's homes by type, as drawn: the plans' placed homes where there are plans (8 Dec 2026, both reviews: 105
+   promised and 70 drawn), else the option's. */
 function homesOf(opt, lay) {
+  const placed = lay && lay.area_schedule && lay.area_schedule.totals && lay.area_schedule.totals.homes;
+  if (placed && Object.keys(placed).length) return UNITS.map(([k, w]) => [k, w, Number(placed[k]) || 0]).filter(r => r[2]);
   const u = opt.units || {};
   const rows = UNITS.map(([k, w]) => [k, w, Number(u[k]) || 0]).filter(r => r[2]);
   if (rows.length) return rows;
-  return ((lay && lay.program) || []).filter(b => b.net_m2_each != null && b.count).map(b => [b.key, b.label, b.count]);
+  return ((lay && lay.program) || []).filter(b => b.net_m2_each != null && b.count).map(b => [b.key, UNIT_WORD[b.key] || b.label, b.count]);
 }
 
 /* The building in a few words: the R1-1 form's buildings, else the layout's type. */
@@ -85,56 +165,19 @@ function buildingWords(run, pm) {
   return BUILDING_WORDS[type] || "a building";
 }
 
-/* What the zoning is, in the words a planner uses: the district in force, or the one this run tests by rezoning. */
-function zoningWords(site, g) {
-  const inForce = districtOf(site) || "a district not recorded";
-  if (g && g.basis === "tested") return { short: `${g.district} (proposed)`, long: `zoned ${g.in_force || inForce}, read here against ${g.district} by rezoning` };
-  return { short: inForce, long: `zoned ${inForce}` };
-}
-
-/* The approval route in one sentence, from the engine's three routes (allowed.routes). */
-function routeSentence(L, g) {
-  const ans = L.summary.answers, opt = L.inputs.option || {}, rts = ans.allowed.routes;
-  const district = (g && g.district) || districtOf(L.inputs.site || {}) || "the district";
-  if (ans.allowed.by_rezoning.verdict === "approved") return `Council approved the rezoning${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""}; the proposal is read against the limits it set.`;
-  if (g && g.basis === "tested") return `It would need a rezoning from ${g.in_force || "the zoning in force"} to ${g.district}; this package reads it against ${g.district}'s schedule as if Council had rezoned the lot, and asks whether that rezoning is supportable.`;
-  if (!rts) return `The engine read it against ${district}: outright ${ans.allowed.outright.verdict}, by rezoning ${ans.allowed.by_rezoning.verdict}.`;
-  const o = rts.outright.verdict, d = rts.discretion.verdict, r = rts.rezoning.verdict;
-  if (o === "yes") return `It is read as permitted outright under ${district}: no relaxation of the schedule's figures and no rezoning is sought.`;
-  if (o === "yes, with conditions") return `It is read as permitted outright under ${district}, with the conditions set out in this package.`;
-  if (d === "possible") return `It goes beyond ${district}'s outright figures and stays within what the Director of Planning may allow: this inquiry asks whether that discretion would be supported.`;
-  if (["needed", "yes", "not yet confirmed"].includes(r)) return `It goes beyond what ${district} allows outright, so it would need a rezoning${opt.rezoning_path ? ` (${opt.rezoning_path})` : ""}: this inquiry asks whether one would be supported.`;
-  return `Outright: ${o}. By the Director's discretion: ${d}. By rezoning: ${r}.`;
-}
-
-/* The relaxations a planner reads first: each figure the schedule limits where the build goes past it. */
-function relaxationsOf(g) {
-  return ((g && g.rows) || []).filter(r => ["fail", "conditional"].includes(r.status) && r.limit != null && r.proposed != null && r.limit_kind !== "listed")
-    .map(r => {
-      const over = r.limit_kind === "maximum" ? Number(r.proposed) > Number(r.limit) : r.limit_kind === "minimum" ? Number(r.proposed) < Number(r.limit) : true;
-      return over ? { ...r, words: `${r.figure}: ${num(r.proposed)}${r.unit ? ` ${r.unit}` : ""} proposed, against ${KIND[r.limit_kind] || ""} ${num(r.limit)}${r.unit ? ` ${r.unit}` : ""}` } : null;
-    }).filter(Boolean);
-}
-
-/* The open items the City answers (enquiry.js reads the same), and the rest a person settles: the funders' are not the
-   City's business and stay in the memo. */
+/* The open items the City answers (enquiry.js reads the same); the funders' and the operator's are not the City's. */
 function questionsOf(run) {
   const L = run.ledger, ans = L.summary.answers || {};
   const items = [...(ans.unsure || []), ...layoutOpenItems(run)];
   const by = u => u.answered_by || (CITY_WORDS.test(u.contact || "") ? "city" : FUNDER_WORDS.test(u.contact || "") ? "funder" : null);
-  const layerOf = Object.fromEntries((L.results || []).map(r => [r.rule_id, r.layer]));
   return {
     city: items.filter(u => by(u) === "city"),
-    // the operator's and the funders' own items (who runs the homes, the staffing, the parts the funders do not test)
-    // are not the City's either
-    rest: items.filter(u => by(u) !== "city" && by(u) !== "funder" && by(u) !== "operator" && !["E", "F"].includes(layerOf[u.rule_id])
-      && !/^(operator\.|coverage\.funders)/.test(String(u.rule_id || ""))),
-    site: openSiteQuestions(L.inputs.site || {}),
     said: (ans.staff_said || []).filter(s => s.current),
+    hires: items,
   };
 }
 
-/* Cut rows into sheets by an estimate of the lines each takes. */
+/* Cut rows into pages by an estimate of the lines each takes. */
 function chunk(rows, weightOf, budget) {
   const out = [[]];
   let w = 0;
@@ -159,6 +202,25 @@ function sheetAt(svg, boxW, boxH, per = 0.75) {
   return svg.replace(/<svg\b([^>]*)>/, (all, attrs) => `<svg${attrs.replace(/\s(width|height|style)="[^"]*"/g, "")} style="width:${(w * k).toFixed(1)}pt;height:${(hh * k).toFixed(1)}pt">`);
 }
 
+/* An engine sheet without the notes under its drawing (8 Dec 2026, both reviews: the code site plan's own table said
+   "fail" against the zoning before the CD-1, the stacking sheet "did not fit: studio × 29", every sheet "not a design"):
+   the package says those things in its own words on its own pages, so the sheet's view box stops above its first note. */
+const NOTES_FROM = /^(What the plan checker reads|\d+ of \d+ (units|homes) placed|[\d.]+ m high, as the section|Allowed outright|Rules as of)/;
+function drawingOnly(svg) {
+  const s = String(svg || ""), re = /<text\b([^>]*)>([^<]*)/g;
+  let m, cut = null;
+  while ((m = re.exec(s))) {
+    if (!NOTES_FROM.test(m[2].trim())) continue;
+    const y = /\sy="([\d.]+)"/.exec(m[1]), fs = /\sfont-size="([\d.]+)"/.exec(m[1]);
+    if (y) { cut = Number(y[1]) - (fs ? Number(fs[1]) : 12) - 6; break; }
+  }
+  if (cut == null) return s;
+  return s.replace(/viewBox="([^"]+)"/, (all, vb) => {
+    const [x, y0, w, hh] = vb.trim().split(/[\s,]+/).map(Number);
+    return cut > y0 + 40 && cut < y0 + hh ? `viewBox="${x} ${y0} ${w} ${(cut - y0).toFixed(1)}"` : all;
+  });
+}
+
 /* A block's name in the width it has (points, at a font size): the name, else what follows its "Shelter: " prefix, else
    cut to what fits with an ellipsis; nothing where not three letters fit. Plex Sans averages about half an em a letter. */
 function fitWords(name, room, fs) {
@@ -171,13 +233,13 @@ function fitWords(name, room, fs) {
   return n >= 3 ? `${cap(tail).slice(0, n).trimEnd()}…` : "";
 }
 
-/* The floor plans' room on a sheet (points) and the scales they are drawn at: every plan in the package at one
+/* The floor plans' room on a page (points) and the scales they are drawn at: every plan in the package at one
    standard scale, as a set of drawings is. */
-const PLANS = { w: 15.8 * IN, h: 8.4 * IN, gapX: 25, gapY: 14, head: 17, padL: 22, padT: 16, padR: 48, padB: 44 };
+const PLANS = { w: 15.8 * IN, h: 8.3 * IN, gapX: 25, gapY: 14, head: 17, padL: 22, padT: 16, padR: 48, padB: 44 };
 const SCALES = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500, 5000];
 const ptPerM = d => 2834.6 / d;                                  // 1 m at 1:d, in points (1 mm = 2.8346 pt)
 
-/* A plate's turn on the sheet: the quarter turn nearest north (project north), as the floor picker's plans are. */
+/* A plate's turn on the page: the quarter turn nearest north (project north), as the floor picker's plans are. */
 function plateTurn(Lay, bearing) {
   const p = Lay.plate || {}, Wm = Number(p.width_m) || 1, Dm = Number(p.depth_m) || 1;
   const plateBearing = bearing == null ? null : bearing - (Number(p.angle_deg) || 0);
@@ -186,8 +248,8 @@ function plateTurn(Lay, bearing) {
   return { p, Wm, Dm, plateBearing, turn, quarter, fw: quarter ? Dm : Wm, fd: quarter ? Wm : Dm };
 }
 
-/* How the plans sit on the sheets: the columns and rows of plans a sheet takes and the one scale they share. The fewest
-   sheets at a scale no more than two steps smaller than one plan to a sheet would take, then the largest scale. */
+/* How the plans sit on the pages: the columns and rows of plans a page takes and the one scale they share. The fewest
+   pages at a scale no more than two steps smaller than one plan to a page would take, then the largest scale. */
 function plansLayout(exts, count) {
   const fw = Math.max(...exts.map(e => e.fw)), fd = Math.max(...exts.map(e => e.fd));
   const fit = (c, r) => {
@@ -219,7 +281,7 @@ function floorSvg(Lay, fl, cellW, s, { bearing = null, street = "" } = {}) {
   const { padL, padT, padR, padB } = PLANS;
   const boxW = cellW, boxH = padT + fd * s + padB;
   const x0 = padL + ((boxW - padL - padR) - fw * s) / 2, y0 = padT;
-  // a point in the plate's own frame (street at the foot, x along the width) to the sheet, turned by `turn` clockwise
+  // a point in the plate's own frame (street at the foot, x along the width) to the page, turned by `turn` clockwise
   const P = (u, v) => {
     const [a, b] = turn === 90 ? [Dm - v, u] : turn === -90 ? [v, Wm - u] : turn === 180 || turn === -180 ? [Wm - u, Dm - v] : [u, v];
     return [x0 + a * s, y0 + b * s];
@@ -294,281 +356,678 @@ function floorGroups(lay) {
   });
 }
 
-/* The package. */
-export function preappDocument(run) {
+/* A district's schedule as the rule stack holds it (the rules loaded on the page, state.rules): for the zoning in force
+   when the run reads a tested district, whose own limits the ledger does not carry. Numbers only; null where the
+   schedule, as entered, does not set the figure. */
+function scheduleIn(d) {
+  if (!d) return null;
+  const rules = state.rules || [];
+  const of = check => rules.find(r => r.check === check && !(r.applies_to_cd1 || []).length
+    && (r.applies_to_districts || []).some(x => x !== "*" && String(x).toUpperCase() === String(d).toUpperCase())) || null;
+  const n = (r, k) => { const v = r && r.params ? r.params[k] : null; return typeof v === "number" ? v : null; };
+  const fsr = of("district_outright_fsr"), ht = of("district_outright_height"), sb = of("district_setbacks"), use = of("district_outright_use");
+  if (!fsr && !ht && !sb && !use) return null;
+  return {
+    fsr: n(fsr, "max_fsr") ?? n(fsr, "max_fsr_outright"), homes: n(fsr, "max_dwelling_units"), height: n(ht, "max_height_m") ?? n(ht, "max_height_m_outright"),
+    storeys: n(ht, "max_storeys"), front: n(sb, "min_front_yard_m"), side: n(sb, "min_side_yard_m"), rear: n(sb, "min_rear_yard_m"),
+    coverage: n(sb, "max_site_coverage"), uses: use && use.params ? use.params.uses || null : null,
+    fsrClause: fsr && fsr.source ? (/s\.\d+(?:\.\d+)*/.exec(String(fsr.source.section || "")) || [""])[0] : "",   // the first clause it names
+  };
+}
+
+/* The housing uses a schedule lists, as a planner reads them: those allowed outright first, then those the Director
+   may allow, and a count of the rest (a hospital or a social service centre is not this proposal's question; RT-3's
+   nine uses had filled a cell of the overview). */
+const HOUSING_USE = /dwelling|residential|apartment|multiplex|townhouse|rowhouse|duplex|triplex|infill|housing|residence/i;
+function usesWords(uses) {
+  if (!uses || typeof uses !== "object") return "";
+  const all = Object.entries(uses).filter(([, x]) => x && x.approval);
+  const homesUse = all.filter(([k]) => HOUSING_USE.test(k));
+  const of = a => homesUse.filter(([, x]) => x.approval === a).map(([k]) => k);
+  const o = of("outright"), c = of("conditional"), rest = all.length - homesUse.length;
+  return [o.length ? `Outright: ${o.join(", ")}` : "", c.length ? `Conditional: ${c.join(", ")}` : "", rest ? `${rest} other ${rest === 1 ? "use" : "uses"} listed` : ""].filter(Boolean).join(". ");
+}
+
+/* What the package says of a figure against its limit (8 Dec 2026, the planner's review: "Pass", "Fail" and
+   "Conditional" are the tool's states, not an applicant's position). The figures decide where both are known.
+   Returns [status class, words]. */
+function standing(r, route, sought = false) {
+  if (!r) return ["na", "Not checked"];
+  // against a district sought, past its limits is a question for staff (a relaxation under it, or a CD-1), never
+  // "rezoning sought": the rezoning to that district does not set its limits. On a CD-1 lot, the same: a figure past
+  // the CD-1's is a departure staff advise on, or an amendment to the CD-1.
+  sought = sought || route === "cd1";
+  if (r.limit_kind === "listed") {
+    if (r.status === "pass") return ["pass", "Listed outright"];
+    // a conditional use is the schedule's own route, not a departure from it
+    if (r.status === "conditional") return ["info", "Conditional use: the Director's approval"];
+    if (r.status === "fail") return ["conditional", sought ? "Not listed: question for staff" : route === "rezoning" ? "Not listed: rezoning sought" : "Not listed: staff to advise"];
+    return ["uncertain", "Staff to advise"];
+  }
+  if (r.limit != null && r.proposed != null && isFinite(Number(r.limit)) && isFinite(Number(r.proposed))) {
+    const over = r.limit_kind === "maximum" ? Number(r.proposed) > Number(r.limit) + 1e-9 : r.limit_kind === "minimum" ? Number(r.proposed) < Number(r.limit) - 1e-9 : false;
+    if (over && route === "approved") return ["info", "Set by the rezoning"];
+    if (over && r.limit_kind === "minimum") return ["conditional", sought ? "Below minimum: question for staff" : route === "rezoning" ? "Below minimum: rezoning sought" : "Below minimum: relaxation sought"];
+    if (over) return ["conditional", sought ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: variance sought"];
+    return r.status === "uncertain" ? ["uncertain", "Staff to advise"] : ["pass", "Meets"];
+  }
+  if (r.status === "pass") return ["pass", "Meets"];
+  if (r.status === "info") return ["info", "For information"];
+  if (r.status === "not_applicable") return ["na", "Not applicable"];
+  return ["uncertain", "Staff to advise"];
+}
+const said = ([cls, words]) => `<span class="st st-${h(cls)}">${h(words)}</span>`;
+// a rule's own status in the package's words, for the policy and clause tables
+const RULE_WORDS = { pass: ["pass", "Meets as proposed"], conditional: ["uncertain", "Staff to advise"], uncertain: ["uncertain", "Staff to advise"],
+  fail: ["conditional", "Does not meet: see the variances"], info: ["info", "For information"], not_applicable: ["na", "Not applicable"] };
+const ruleSaid = s => said(RULE_WORDS[s] || ["na", "Not checked"]);
+/* A clause as read, on the approval route: a district's outright limit the proposal passes is the rezoning's to set, or
+   the rezoning or the variance sought; never "does not meet" under a CD-1 Council approved (the planner's review). */
+function clauseState(r, route) {
+  const check = String(r.check || "");
+  if (/^district_/.test(check)) {
+    if (route === "approved" && ["fail", "conditional"].includes(r.status)) return ["info", "Set by the rezoning"];
+    if (route === "rezoning" && r.status === "fail") return ["conditional", "Exceeds: rezoning sought"];
+    if (route === "relax" && r.status === "fail") return ["conditional", "Exceeds: variance sought"];
+    if (route === "cd1" && r.status === "fail") return ["conditional", "Exceeds: question for staff"];
+  }
+  // under a rezoning Council approved, the policy it was approved under is not reopened (the finish review: A1 read
+  // "Staff to advise" on 998 E 19th Ave, asking staff to advise again on an approved rezoning)
+  if (route === "approved" && /^rezoning_policy/.test(check) && r.status !== "not_applicable") return ["info", "Settled at the rezoning"];
+  return RULE_WORDS[r.status] || ["na", "Not checked"];
+}
+const clauseSaid = (r, route) => said(clauseState(r, route));
+
+/* The family-unit policy read on the homes as drawn (the ledger reads the option's count: "48 of 120 units" beside a
+   package that draws 98). Returns [what it asks, [status, words]], or null where the run holds no minimum. */
+function familyOnDrawn(fam, homes) {
+  const v = (fam && fam.values) || {}, min2 = v.min_two_plus_bed_share, min3 = v.min_three_plus_bed_share;
+  const total = homes.reduce((t, r) => t + r[2], 0);
+  if (min2 == null || !total) return null;
+  const two = homes.filter(([k]) => ["two_bed", "three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+  const three = homes.filter(([k]) => ["three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+  const ok = two / total >= min2 - 1e-9 && (min3 == null || three / total >= min3 - 1e-9);
+  const words = `${two} of the ${total} homes as drawn (${pct(two / total)}) have two bedrooms or more${min3 != null ? `, ${three} (${pct(three / total)}) three or more` : ""}, against the policy's ${pct(min2)}${min3 != null ? ` and ${pct(min3)}` : ""}.`;
+  return [words, ok ? ["pass", "Meets as drawn"] : ["conditional", "Below the policy's minimum: staff to advise"]];
+}
+
+/* The facts the package and its generation flow share (preapp-flow.js asks for what these leave open): the approval
+   route, the zoning in force and the district read, the variances, the questions drafted for staff, the homes as drawn,
+   the lot today from the open data, and what would stop the package going out. `info` is the flow's (all optional). */
+export function preappFacts(run, info = {}) {
   const L = run.ledger, site = L.inputs.site || {}, opt = L.inputs.option || {}, ans = L.summary.answers || {};
-  const res = withPlans(L.results, run), g = run.guidelines || null, lay = run.layout || null, S = run.sheets || {}, m = run.massing || null;
+  const g = run.guidelines || null, lay = run.layout || null, m = run.massing || null;
+  const P = info.project || {};
   const pm = m ? (m.masses || []).find(x => x.name === "proposed") || null : null;
-  const address = String(site.address || site.id || "the site");
-  const project = address.split(",")[0].replace(/\s*\([^)]*\)/g, "").trim() || address;   // "1010 Expo Blvd (formerly …)" → "1010 Expo Blvd"
-  const asOf = dateWords(L.run.as_of), printed = dateWords(todayISO());
-  const revA = rev(run.run_id), draft = isDraft(run.run_id);
-  const who = myName(), role = (roleProfile() || {}).label || "Architect";
-  const city = site.municipality || "the City of Vancouver";
-  const Z = zoningWords(site, g);
-  const refOf = memoRefs(res);
-  const homes = homesOf(opt, lay), homesTotal = lay && lay.units_total ? lay.units_total : homes.reduce((t, r) => t + r[2], 0);
-  const storeys = (pm && pm.storeys) || opt.storeys, height = (pm && pm.height_m) || opt.height_m;
-  const gfa = (pm && pm.gfa_m2) || opt.gfa_m2, fsr = pm && pm.fsr != null ? pm.fsr : gfa && site.site_area_m2 ? gfa / site.site_area_m2 : null;
-  const relax = relaxationsOf(g);
+  const tested = !!(g && g.basis === "tested");
+  const inForce = (g && g.in_force) || districtOf(site) || null;
+  const district = (g && g.district) || inForce;
+  const approved = !!(ans.allowed && ans.allowed.by_rezoning && ans.allowed.by_rezoning.verdict === "approved");
   const rts = ans.allowed && ans.allowed.routes;
-  /* What a figure past the schedule is on this route: a relaxation for the Director's discretion; what a rezoning would
-     set; or, under a rezoning Council approved, a figure the rezoning already set (the guidelines table is then the
-     zoning before it: the rules hold no CD-1 by-law). */
-  const routeKind = ans.allowed && ans.allowed.by_rezoning && ans.allowed.by_rezoning.verdict === "approved" ? "approved"
-    : g && g.basis === "tested" ? "rezoning"
+  const outrightYes = rts ? /^yes/.test(rts.outright.verdict || "") : /^yes/.test((ans.allowed && ans.allowed.outright && ans.allowed.outright.verdict) || "");
+  // a lot already zoned CD-1, with no rezoning sought: a development permit under that CD-1, never "outright" (the
+  // finish review, 8 Dec 2026, on 1010 Expo Blvd: "Outright: the proposal meets the schedule's figures")
+  const cd1Lot = !approved && !tested && /^CD-1/i.test(String(inForce || ""));
+  const route = approved ? "approved" : tested ? "rezoning" : cd1Lot ? "cd1"
+    : outrightYes ? "outright"
     : rts && rts.discretion && rts.discretion.verdict === "possible" ? "relax"
-    : rts && !/^yes/.test(rts.outright.verdict || "") && ["needed", "yes", "not yet confirmed"].includes(rts.rezoning.verdict) ? "rezoning" : "relax";
-  const dName = (g && g.district) || districtOf(site) || "the schedule";
-  const PAST = {
-    relax: { head: "Relaxations Sought", short: "Past the schedule", ask: `past ${dName}'s figures, for the Director of Planning's discretion`, glance: "past the schedule", none: "No relaxation is sought: every figure the schedule sets is met." },
-    rezoning: { head: "Beyond the Schedule", short: "Beyond the schedule, for the rezoning to set", ask: `beyond what ${dName} allows outright, for the rezoning to set`, glance: "for the rezoning to set", none: "Every figure the schedule sets is met." },
-    approved: { head: "Set by the Rezoning", short: `Beyond ${dName}, set by the rezoning`, ask: `beyond ${dName}'s outright limits, set by the rezoning Council approved${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""}; no relaxation is sought on them`, glance: "set by the approved rezoning", none: "Every figure the schedule sets is met." },
-  }[routeKind];
-  const stCell = r => routeKind === "approved" && r.status === "fail" ? `<span class="st st-na">Rezoned</span>` : mark(r.status);
-  const Q = questionsOf(run);
-  const fs = frontOf(run);
+    : rts && ["needed", "yes", "not yet confirmed"].includes(rts.rezoning.verdict) ? "rezoning" : "relax";
+  // the scheme's figures: the floor area tested against the zoning, the plans' homes
+  const storeys = (pm && pm.storeys) || opt.storeys || null, height = (pm && pm.height_m) || opt.height_m || null;
+  const gfa = (pm && pm.gfa_m2) || opt.gfa_m2 || null;
+  const area = Number(site.site_area_m2) || null;
+  const fsr = pm && pm.fsr != null ? pm.fsr : gfa && area ? gfa / area : null;
+  const homes = homesOf(opt, lay);
+  const asked = lay && lay.units_total != null ? lay.units_total : UNITS.reduce((t, [k]) => t + (Number((opt.units || {})[k]) || 0), 0);
+  const drawn = lay && lay.units_placed != null ? lay.units_placed : homes.reduce((t, r) => t + r[2], 0);
+  // the figures the zoning table compares, the package's own numbers standing in where the ledger left none
+  const own = { "Floor space ratio": fsr, "Building height": height };
+  const rows = ((g && g.rows) || []).filter(r => r.figure).map(r => (r.proposed == null && own[r.figure] != null ? { ...r, proposed: Math.round(own[r.figure] * 100) / 100 } : r));
+  const cd1 = P.cd1 || {};
+  // the by-law's number is the architect's, from the flow: the site's `cd1_bylaw_number` is the CD-1's own number
+  // (324 in "CD-1 (324)"), not its by-law's (7248), and had printed as "By-law No. 324"
+  const bylaw = String(cd1.bylaw || "").trim();
+  /* The zoning in words. Council's approval of a rezoning is not the CD-1 by-law's enactment (the finish review): with
+     a by-law number or an enactment date the lot is zoned CD-1; without them it is still zoned as it was, with the
+     rezoning approved and its enactment to be confirmed. */
+  const approvedOn = opt.rezoning_approved_on ? dateWords(opt.rezoning_approved_on) : "";
+  const enactedOn = String(cd1.enacted || "").trim();
+  const enacted = approved && !!(bylaw || enactedOn);
+  const cd1Name = cd1Lot ? `${inForce}${bylaw ? ` (By-law No. ${bylaw})` : ""}` : `CD-1${bylaw ? ` (By-law No. ${bylaw})` : ""}`;
+  const zoning = approved
+    ? (enacted ? { short: cd1Name, long: `${cd1Name}${enactedOn ? `, enacted ${dateWords(enactedOn)}` : ""}, rezoned from ${inForce || "the district before it"}` }
+      : { short: `${inForce || "As found"}; CD-1 approved`, long: `${inForce || "The district as found"}, with a rezoning to CD-1 Council approved${approvedOn ? ` on ${approvedOn}` : ""}; the CD-1 by-law's enactment to be confirmed` })
+    : cd1Lot ? { short: cd1Name, long: cd1Name }
+    : tested ? { short: `${inForce || "As found"}; ${district} sought`, long: `${inForce || "As found"}, with a rezoning to ${district} sought` }
+    : { short: inForce || "", long: inForce || "Not found" };
+  // what goes past a limit, each with what it is set against
+  const variances = [];
+  const push = v => { if (!variances.some(x => x.key === v.key)) variances.push(v); };
+  if (approved) {
+    const lim = [["fsr", "Floor space ratio", fsr, Number(cd1.fsr), ""], ["height", "Building height", height, Number(cd1.height_m), "m"], ["storeys", "Storeys", storeys, Number(cd1.storeys), ""]];
+    for (const [key, figure, proposed, limit, unit] of lim) {
+      if (proposed != null && limit > 0 && Number(proposed) > limit + 1e-9) push({ key, figure, proposed, limit, unit, kind: "maximum", against: `the CD-1${bylaw ? ` (By-law ${bylaw})` : ""}`, clause: "" });
+    }
+  } else {
+    for (const r of rows) {
+      const [cls, words] = standing(r, route);
+      if (cls !== "conditional") continue;
+      if (r.limit_kind === "listed") {
+        if (r.status !== "fail") continue;
+        push({ key: "use", figure: "Use", proposed: r.proposed || r.building, limit: null, unit: "", kind: "listed", against: district, clause: clauseHead(r.clause), words });
+        continue;
+      }
+      push({ key: r.figure, figure: r.figure, proposed: r.proposed, limit: r.limit, unit: r.unit || "", kind: r.limit_kind, against: district, clause: clauseFor(r.clause, r.figure), words });
+    }
+    // site coverage, where the schedule sets a maximum and the footprint is known; its clause from the yard rule's list
+    const sch = scheduleIn(district);
+    const cov = coverageOf(pm, lay, area);
+    const covRow = rows.find(r => /\(site coverage/i.test(String(r.clause || "")));
+    if (sch && sch.coverage != null && cov != null && cov > sch.coverage + 1e-9)
+      push({ key: "coverage", figure: "Site coverage", proposed: cov, limit: sch.coverage, unit: "%", kind: "maximum", against: district, clause: covRow ? clauseFor(covRow.clause, "site coverage") : "" });
+    // the density, where the ledger holds no row for it but the schedule sets one (a tested district's FSR)
+    if (!rows.some(r => r.figure === "Floor space ratio") && sch && sch.fsr != null && fsr != null && fsr > sch.fsr + 0.005)
+      push({ key: "Floor space ratio", figure: "Floor space ratio", proposed: Math.round(fsr * 100) / 100, limit: sch.fsr, unit: "", kind: "maximum", against: district, clause: sch.fsrClause || "" });
+    // the district sought must list the building at all (the finish review: RM-8 lists no Multiple Dwelling, and the
+    // package said "Staff to advise" of an apartment building there)
+    const u = tested && sch ? useIn(sch.uses, opt) : null;
+    const useRow = rows.find(r => r.limit_kind === "listed");
+    if (u && !u.found.length) push({ key: "use", figure: "Use", proposed: u.what, limit: null, unit: "", kind: "listed", against: district, clause: useRow ? clauseHead(useRow.clause) : "" });
+  }
+  // a rezoning policy's benchmark (the Interim Rezoning Policy's height and density): what staff first read a rezoning
+  // against. Under an approved CD-1 whose own limit is given, the CD-1 governs and the benchmark is history.
+  const cd1Sets = { benchmark_height: approved && Number(cd1.height_m) > 0, benchmark_fsr: approved && Number(cd1.fsr) > 0 };
+  for (const r of L.results || []) {
+    if (!/^rezoning_policy/.test(String(r.check || "")) || r.status === "not_applicable") continue;
+    const v = r.values || {}, src = { ...(r.source || {}), section: String((r.source || {}).section || "").split(";")[0].trim() };
+    const policy = src.title ? String(src.title).split(/[,:(]/)[0].trim() : r.title;
+    const bh = Array.isArray(v.benchmark_height_m) ? v.benchmark_height_m : v.benchmark_height_m != null ? [v.benchmark_height_m] : null;
+    if (bh && v.height_m != null && Number(v.height_m) > Math.max(...bh) + 1e-9 && !cd1Sets.benchmark_height)
+      push({ key: "benchmark_height", figure: "Height above the policy's benchmark", proposed: v.height_m, limit: bh, unit: "m", kind: "maximum", against: policy, clause: src.section || "" });
+    if (v.benchmark_fsr != null && v.fsr != null && Number(v.fsr) > Number(v.benchmark_fsr) + 0.005 && !cd1Sets.benchmark_fsr)
+      push({ key: "benchmark_fsr", figure: "Density above the policy's benchmark", proposed: v.fsr, limit: v.benchmark_fsr, unit: "", kind: "maximum", against: policy, clause: src.section || "" });
+  }
+  const ORDER = ["benchmark_height", "use", "Floor space ratio", "fsr", "benchmark_fsr", "Building height", "height", "storeys", "coverage", "Site frontage", "Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard"];
+  variances.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
+  if (tested) for (const v of variances) if (v.against === district && v.kind !== "listed") v.sought = true;
+  const policy = String(P.policy || "").trim() || (["rezoning", "approved"].includes(route) ? policyOf(L, opt) : "");
+  const kind = ENQUIRY_KINDS[P.kind] ? P.kind : ["approved", "cd1"].includes(route) ? "dp_cd1" : route === "rezoning" ? "rezoning" : route === "relax" && variances.length ? "dp_relax" : "dp";
+  const kindWords = kind === "dp_cd1" ? `Development permit enquiry under ${cd1Lot || enacted ? cd1Name : "the CD-1"}` : ENQUIRY_KINDS[kind];
+  // the questions drafted for staff: one per variance (the yards together, as a planner reads them), then what only a
+  // rezoning planner can say, then the open items that are staff's to answer. The rest of the run's open items are
+  // the applicant's own work (a yard clause to read, a survey to commission) and stay out (8 Dec 2026: "Yards not
+  // checked: no RM-1 yard rule in the rules?" had reached the letter as a question).
+  const YARDS = ["Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard"];
+  const yv = variances.filter(v => YARDS.includes(v.key) && v.unit === "m");
+  const drafts = [];
+  for (const v of variances) {
+    if (yv.length > 1 && yv.includes(v)) {
+      if (v !== yv[0]) continue;
+      for (const y of yv) y.ask = "yards";
+      drafts.push({ key: "yards", text: yardsQuestion(yv, route), on: true });
+      continue;
+    }
+    drafts.push({ key: v.key, text: questionFor(v, route), on: true });
+  }
+  if (route === "rezoning" && !policy) drafts.push({ key: "policy", text: "We have identified no enabling policy for this rezoning; does one apply, and would staff support a rezoning under it?", on: true });
+  // homes rented today, and the buildings not kept: the City's Tenant Relocation and Protection Policy is a planner's
+  // first question at intake (the finish review, on Keefer St: "Homes today 3, 2 rented")
+  const existing = existingOf(site, info.existing || {});
+  if (existing.rental > 0 && existing.keep !== true)
+    drafts.push({ key: "tenants", text: `${cap(countWord(existing.rental))} ${existing.rental === 1 ? "home" : "homes"} on the lot ${existing.rental === 1 ? "is" : "are"} rented today${existing.keep === false ? ", and the buildings are to be removed" : ""}; how does the City's Tenant Relocation and Protection Policy apply, and what would staff expect with the application?`, on: true });
+  const tr = (L.results || []).find(r => r.check === "tree_replacement" && !["not_applicable", "pass", "info"].includes(r.status));
+  const tv = tr ? tr.values || {} : {};
+  if (tr && Number(tv.shortfall) > 0 && tv.schedule_c_required != null)
+    drafts.push({ key: "trees", text: `We propose ${tv.replacements_proposed ?? 0} replacement trees against the ${tv.schedule_c_required} the Protection of Trees By-law asks; would staff accept the difference, or advise where they would expect the rest?`, on: true });
+  const open = [...(ans.unsure || [])];
+  if (open.some(u => u.rule_id === "coverage.heritage")) drafts.push({ key: "heritage", text: "Is the site, or a building on it, on the Vancouver Heritage Register, or designated?", on: false });
+  if (open.some(u => /area plan/i.test(String(u.title || "")))) drafts.push({ key: "area_plan", text: "Does an area plan or policy apply to this site beyond those named in this package?", on: false });
+  // six at most go in the letter: past the sixth a draft is offered unticked
+  let onCount = 0;
+  for (const d of drafts) if (d.on && ++onCount > 6) d.on = false;
+  const problems = [];
+  if (!drawn && !asked) problems.push({ block: true, words: "The option has no homes: enter its unit mix and run the rules again before making the package." });
+  else if (lay && drawn < asked) problems.push({ block: false, words: `The first plans place ${drawn} of the ${asked} homes asked: the package describes the ${drawn} drawn. Fit the rest in the block editor, or lower the count, and run again.` });
+  return { route, tested, approved, cd1Lot, enacted, inForce, district, bylaw, zoning, cd1Name, policy, kind, kindWords, variances, drafts, problems, rows, homes, drawn, asked,
+    storeys, height, gfa, fsr, area, existing, address: addressWords(site.address || site.id || "the site") };
+}
+
+/* Two or more yards past the schedule's minimums as one question, the way a planner reads a setback envelope. */
+function yardsQuestion(yv, route) {
+  const named = yv[0].against ? (/^(the\s|[A-Z]{1,4}-\d)/i.test(String(yv[0].against)) ? yv[0].against : `the ${yv[0].against}`) : "the schedule";
+  const which = y => (y.key === "Side yard" ? "sides" : lc(y.figure).replace(/ yard.*$/, ""));
+  const props = and(yv.map(y => `${num(y.proposed)} m at the ${which(y)}`));
+  const lims = and(yv.map(y => `${num(y.limit)} m`));
+  const clauses = [...new Set(yv.map(y => y.clause).filter(Boolean))];
+  const what = `We propose yards of ${props}, against ${named}'s minimums of ${lims}${clauses.length ? ` (${clauses.join("; ")})` : ""}`;
+  if (yv[0].sought || route === "cd1") return `${what}; could staff support them under ${yv[0].against}, or would ${route === "cd1" ? "they call for an amendment to the CD-1" : "they call for a CD-1 instead"}?`;
+  const how = route === "rezoning" ? "through the rezoning" : route === "approved" ? "as departures from the CD-1" : "as relaxations by the Director of Planning";
+  return `${what}; would staff support them ${how}, or advise what they would?`;
+}
+
+/* The policy a rezoning is sought under: the option's own words, else the source of the rezoning policy the ledger read.
+   The option says the route as well ("CD-1 under the Interim Rezoning Policy…"): the package says the route itself, so
+   only the policy is kept. */
+function policyOf(L, opt) {
+  if (opt.rezoning_path && !/^none/i.test(opt.rezoning_path)) { const p = String(opt.rezoning_path); const i = p.search(/\bunder\s/i); return i >= 0 ? p.slice(i + 6).trim() : p; }
+  const r = (L.results || []).find(x => /^rezoning_policy/.test(String(x.check || "")) && x.status !== "not_applicable");
+  return r && r.source && r.source.title ? String(r.source.title).split(/[:(]/)[0].trim() : "";
+}
+
+const propWords = v => (v.unit === "%" ? pct(v.proposed) : v.kind === "listed" ? String(v.proposed || "") : `${num(v.proposed)}${v.unit ? ` ${v.unit}` : ""}`);
+const limitWords = v => (v.kind === "listed" ? `Not listed in ${v.against}` : Array.isArray(v.limit) ? `the ${v.limit.map(x => num(x)).join("–")} ${v.unit} benchmark` : v.unit === "%" ? `at most ${pct(v.limit)}` : `${v.kind === "minimum" ? "at least" : "at most"} ${num(v.limit)}${v.unit ? ` ${v.unit}` : ""}`);
+const valueWords = v => (v.kind === "listed" ? `not listed in ${v.against}` : `${propWords(v)} against ${lc(limitWords(v))}`);
+
+/* A variance as one question for staff: our position, against what and where, ending in what we ask. */
+function questionFor(v, route) {
+  const named = /^(the\s|[A-Z]{1,4}-\d)/i.test(String(v.against || "")) ? v.against : `the ${v.against}`;   // RM-1, the CD-1, the Interim…
+  const of = `${v.against ? ` of ${named}` : ""}${v.clause ? `, ${v.clause}` : ""}`;
+  const lim = Array.isArray(v.limit) ? `the ${v.limit.map(x => num(x)).join("–")} ${v.unit} benchmark` : v.unit === "%" ? `the ${pct(v.limit)} maximum`
+    : `the ${num(v.limit)}${v.unit ? ` ${v.unit}` : ""} ${v.kind === "minimum" ? "minimum" : "maximum"}`;
+  if (v.key === "use") return `${v.against} lists no use for ${v.proposed ? lc(v.proposed) : "this building"} as proposed; which district, or a CD-1, would staff consider?`;
+  if (v.key === "benchmark_height") return `We propose a height of ${propWords(v)}, above ${lim}${of}; would staff support the additional height, or advise what they would?`;
+  const what = `We propose a ${lc(v.figure).replace(/^building /, "")} of ${propWords(v)} against ${lim}${of}`;
+  if (v.sought) return `${what}; could staff support it under ${v.against}, or would it call for a CD-1 instead?`;
+  if (route === "cd1") return `${what}; could staff support it under ${v.against}, or would it call for an amendment to the CD-1?`;
+  const how = route === "rezoning" ? "through the rezoning" : route === "approved" ? "as a departure from the CD-1" : "as a relaxation by the Director of Planning";
+  return `${what}; would staff support it ${how}, or advise what they would?`;
+}
+
+/* The footprint's share of the lot: the proposed mass's outline (shoelace), else its plate. */
+function coverageOf(pm, lay, area) {
+  if (!area) return null;
+  const ring = pm && Array.isArray(pm.footprint) && pm.footprint.length > 2 ? pm.footprint : null;
+  let a = 0;
+  if (ring) { for (let i = 0; i < ring.length; i++) { const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length]; a += x1 * y2 - x2 * y1; } a = Math.abs(a) / 2; }
+  else if (lay && lay.plate && lay.plate.width_m) a = lay.plate.width_m * lay.plate.depth_m;
+  return a > 0 ? a / area : null;
+}
+
+/* The lot today: the building footprints the lookup found on it (the City's 2009 footprints, with their heights), and
+   what the architect gave in the flow (the use, the homes and the rental homes, for tenant protection). */
+function existingOf(site, E) {
+  const on = ((site.osm || {}).buildings_on_site_omitted || []);
+  const fp = on.filter(b => Number(b.footprint_m2) > 0);
+  const storeysOf = b => b.levels || (b.height_m ? Math.max(1, Math.round(b.height_m / 3)) : null);
+  const footprint = fp.length ? fp.reduce((t, b) => t + Number(b.footprint_m2), 0) : null;
+  const heights = on.map(b => Number(b.height_m)).filter(x => x > 0);
+  const st = on.map(storeysOf).filter(Boolean);
+  const entered = Number(E.floor_area_m2) || Number(site.kept_floor_area_m2) || null;
+  const est = fp.length && fp.every(storeysOf) ? fp.reduce((t, b) => t + Number(b.footprint_m2) * storeysOf(b), 0) : null;
+  const tags = [...new Set(on.map(b => b.building).filter(x => x && x !== "yes"))].map(x => cap(String(x).replace(/_/g, " ")));
+  return {
+    count: Number(E.buildings) || on.length || null, footprint, height: heights.length ? Math.max(...heights) : null, storeys: st.length ? Math.max(...st) : null,
+    floor: entered || est, floorBasis: entered ? "entered" : est ? "estimated from the footprints and storeys" : null,
+    use: String(E.use || "").trim() || tags.join(", "), homes: E.homes != null && E.homes !== "" ? Number(E.homes) : null,
+    rental: E.rental != null && E.rental !== "" ? Number(E.rental) : null, names: on.map(b => b.name).filter(Boolean),
+    trees: Array.isArray(site.existing_trees_on_site) ? site.existing_trees_on_site.length : null, keep: site.keep_existing_buildings,
+    attribution: (site.osm || {}).attribution || "",
+  };
+}
+
+/* The package. `info` is the generation flow's: {office, project, team, existing, why, rationale, questions}. */
+export function preappDocument(run, info = {}) {
+  const L = run.ledger, site = L.inputs.site || {}, opt = L.inputs.option || {}, ans = L.summary.answers || {};
+  const res = withPlans(L.results, run), lay = run.layout || null, S = run.sheets || {}, m = run.massing || null;
+  const pm = m ? (m.masses || []).find(x => x.name === "proposed") || null : null;
+  const F = preappFacts(run, info);
+  const O = info.office || {}, P = info.project || {}, team = (info.team || []).filter(t => t && (t.name || t.firm));
+  const { route, tested, approved, inForce, district, variances, homes, drawn, storeys, height, gfa, fsr, area } = F;
+  const fullAddress = String(site.address || site.id || "the site");
+  const lotsWords = String(P.address || "").trim() || F.address.lots;
+  const project = String(P.name || "").trim() || lotsWords.replace(/\s*\([^)]*\)/g, "").trim() || fullAddress;
+  const asOf = dateWords(L.run.as_of);
+  const issued = `Issue ${String(P.issue || "1").replace(/^issue\s*/i, "")}, ${dateWords(P.date || todayISO())}`;
+  const office = String(O.name || "").trim();
+  const person = String(P.contact || O.architect || myName() || "").trim();
+  const we = office || "the applicant";
+  const city = cityWords(site.municipality);
+  const own = ` ${fullAddress.toLowerCase().replace(/[,&]/g, " ")} `;
+  const refOf = memoRefs(res);
+  const homesTotal = drawn || homes.reduce((t, r) => t + r[2], 0);
   const tenure = opt.tenure ? optWord("option", "tenure", opt.tenure) : "";
   const housing = opt.housing_type && opt.housing_type !== "independent" ? optWord("option", "housing_type", opt.housing_type) : "";
+  const front = frontOf(run);
+  const operator = String(P.operator || "").trim() || (front.operator && !/^Not named/.test(front.operator) ? front.operator.split(";")[0] : "");
   const ctx = m ? siteContext(site, m) : null;
   const bearing = ctx && ctx.osm ? ctx.osm.bearing : null;
   const streetName = ((site.context || {}).street || {}).name || site.front_street || "";
   const cross = ((site.context || {}).cross_street || {}).name || "";
+  const buildW = buildingWords(run, pm);
+  const env = m && m.envelope;
+  const Q = questionsOf(run);
+  const rationale = info.rationale || {};
+  const accent = /^#[0-9a-f]{6}$/i.test(String(O.accent || "")) ? O.accent : "#2a6fb8";
+  const fieldInk = luminance(accent) > 0.42 ? "#14181d" : "#ffffff";
+  const logo = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(String(O.logo || "")) ? O.logo : "";
+  // the questions: the flow's choice where it made one, else the drafts it would offer; at most six (the planner's)
+  const qList = (Array.isArray(info.questions) ? info.questions : F.drafts).filter(q => q && q.on !== false && String(q.text || "").trim()).slice(0, 6);
+  const chosen = qList.map(q => String(q.text).trim());
+  // a variance's question: its own, or the one it is asked in with others (the yards together)
+  const qOf = key => { const v = variances.find(x => x.key === key); const k = (v && v.ask) || key; const i = qList.findIndex(q => q.key === k); return i >= 0 ? i + 1 : null; };
+  // the drawings under a CD-1: no "outright" mass of the zoning the CD-1 replaced, or of a CD-1 that has none (the
+  // finish review: a grey 29-storey "outright" tower on Expo's cover, RM-1's 3 storeys on 998's); the line drawn is the
+  // CD-1's own height where it is given
+  const noOutright = approved || route === "cd1";
+  const cd1Height = Number((P.cd1 || {}).height_m) || null;
+  const mView = m && noOutright ? { ...m, masses: (m.masses || []).filter(x => x.name !== "outright"), ...(approved ? { outright_height_limit_m: cd1Height } : {}) } : m;
+  const limitName = approved ? (cd1Height ? "the CD-1's height limit" : "") : route === "cd1" ? `${inForce}'s height limit` : `${inForce || "the zoning"}'s outright height`;
 
-  /* ---------------------------------------------------------------- the sheets, in order */
+  /* ---------------------------------------------------------------- the pages, in order */
+  // pages[0] is the cover; a page's number is its index + 1, so an even number is a left page
   const pages = [];
   const add = (sec, title, body, { toc = true, kind = "page" } = {}) => pages.push({ sec, title, body, toc, kind });
+  const divider = (sec, title) => {
+    if ((pages.length + 1) % 2 === 1) pages.push({ sec: sec - 1, kind: "blank", toc: false, title: "" });   // a divider opens on a left page
+    pages.push({ sec, kind: "field", toc: false, title }); pages.push({ sec, kind: "divider", toc: false, title });
+  };
   const SECTIONS = { 1: "Introduction", 2: "Site Context & Analysis", 3: "Preliminary Proposal", 4: "Appendices" };
 
-  // the cover: the building in its context on the left, the type on the signal field on the right
-  let coverArt = "";
-  if (m) {
-    const keep = { program: VIEW3D.program, shadows: VIEW3D.shadows };
-    VIEW3D.program = false; VIEW3D.shadows = false;
-    try { coverArt = paperFit(fs => fig3d(m, ctx, 35, 28, fs), 215, 200, 2.4).replace(/ tabindex="0"/, ""); } catch (e) { coverArt = ""; }
-    Object.assign(VIEW3D, keep);
-  }
-  add(0, "Cover", `
-    ${coverArt ? `<div class="cv-art"><div class="sv">${coverArt}</div><p class="cv-cap">${h(project)} · ${h(cap(buildingWords(run, pm)))}${storeys ? `, ${h(plural(Number(storeys), "storey"))}` : ""} · the setback envelope and the outright mass, in the block's context</p></div>` : ""}
+  // the cover: the proposed building alone in its block on the white, the type on the office's field; no statistics
+  // (the finish review: the screen's glance line is neither the precedent's nor a cover's)
+  const coverM = m ? { ...m, masses: (m.masses || []).filter(x => x.name !== "outright") } : null;
+  const coverArt = m ? drawn3d(() => paperFit(fsx => fig3d(coverM, ctx, 35, 28, fsx), 215, 200, 2.4), { program: false, shadows: false }) : "";
+  pages.push({ kind: "cover", body: `
+    ${coverArt ? `<div class="cv-art"><div class="sv">${coverArt}</div><p class="cv-cap">${h(project)}: ${h(lc(buildW))}${storeys ? ` of ${h(plural(Number(storeys), "storey"))}` : ""} in its block, the setback envelope dashed</p></div>` : ""}
     <div class="cv-field${coverArt ? "" : " full"}">
-      <div class="cv-top"><h1 class="cv-name">${h(project)}</h1><p class="cv-addr">${h(address)}</p></div>
-      <div class="cv-mid"><span class="cv-rule"></span><p class="cv-kind">${PREAPP_TITLE}</p><p class="cv-date">${h(printed)}</p>
-        <p class="cv-meta">${h(Z.short)} · ${h(revA)}${draft && !/^draft/i.test(revA) ? " (a draft)" : ""} · rules as of ${h(asOf)}</p></div>
-      <div class="cv-foot"><p class="cv-k">Prepared by</p><p class="cv-who">${who ? h(who) : "The applicant"}</p><p class="cv-sub">${h(role)} · with First Read</p></div>
-    </div>`, { toc: false, kind: "cover" });
+      <div class="cv-top"><h1 class="cv-name">${h(project)}</h1><p class="cv-addr">${h(lotsWords)}${F.address.rest ? `, ${h(F.address.rest)}` : ""}</p>
+        ${P.legal ? `<p class="cv-legal">${h(P.legal)}</p>` : ""}</div>
+      <div class="cv-mid"><span class="cv-rule"></span><p class="cv-kind">${PREAPP_TITLE}</p>
+        <p class="cv-sub">${h(F.kindWords)}</p>
+        <p class="cv-date">${h(issued)}</p></div>
+      <div class="cv-foot">${logo ? `<span class="cv-logo"><img src="${logo}" alt="${h(office || "The office")}"></span>` : ""}
+        ${office ? `<p class="cv-who">${h(office)}</p>` : ""}
+        ${O.address ? `<p class="cv-sub">${h(String(O.address).replace(/\s*\n\s*/g, ", "))}</p>` : ""}
+        ${[O.phone, O.email, O.web].filter(Boolean).length ? `<p class="cv-sub">${h([O.phone, O.email, O.web].filter(Boolean).join(" · "))}</p>` : ""}
+        <p class="cv-credit">Prepared with First Read, a feasibility screen; not affiliated with ${h(city)}.</p></div>
+    </div>` });
 
-  // the project team and the letter of intent
-  const hires = new Map();
-  for (const u of [...(ans.unsure || []), ...layoutOpenItems(run)]) {
-    const trade = u.hire;
-    if (!trade || (trade === "an architect" && role === "Architect")) continue;
-    if (!hires.has(trade)) hires.set(trade, []);
-    hires.get(trade).push(u.title);
-  }
-  const contacts = [...new Set(Q.city.map(u => String(u.contact || "").split(/;|\(/)[0].trim()).filter(Boolean))];
-  const ownerWords = site.owner || (site.owner_type ? cap(optWord("site", "owner_type", site.owner_type)) : "");
-  const team = [
-    ["Applicant", who || "Not named", [role, "Prepared with First Read, a feasibility screen"]],
-    ["Owner", ownerWords || "Not recorded", site.land_tenure_plan ? [`Land: ${site.land_tenure_plan}`] : []],
-    opt.proponent && opt.proponent !== site.owner ? ["Proponent", opt.proponent, opt.proponent_type ? [cap(optWord("option", "proponent_type", opt.proponent_type))] : []] : null,
-    fs.operator && !/^Not named/.test(fs.operator) ? ["Operator", fs.operator.split(";")[0], []] : null,
+  // ---- Project Team | Letter of Intent
+  const hires = [...new Set(Q.hires.map(u => u.hire).filter(t => t && !/architect/i.test(t)))].map(t => cap(String(t).replace(/^(an?|the)\s+/i, "")));
+  const ownerWords = String(P.owner || "").trim() || site.owner || "";
+  const ownerType = site.owner_type ? cap(optWord("site", "owner_type", site.owner_type)) : "";
+  const signer = O.architect || person;
+  const people = [...new Set([O.architect, person].filter(Boolean))];
+  const officeBlock = `<div class="tm tm-office"><p class="tm-k">Architect</p>
+      ${office ? `<p class="tm-v">${h(office)}</p>` : `<p class="tm-v">${unk("Office not given")}</p>`}
+      ${people.map(x => `<p class="tm-s">${h(x)}${O.registration && x === signer ? `, ${h(O.registration)}` : ""}</p>`).join("")}
+      ${O.address ? `<p class="tm-s">${h(O.address).replace(/\n/g, "<br>")}</p>` : ""}
+      ${[O.phone, O.email, O.web].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}
+      ${O.about ? `<p class="tm-about">${h(O.about)}</p>` : ""}
+      ${logo ? `<p class="tm-logo"><img src="${logo}" alt="${h(office || "The office")}"></p>` : ""}</div>`;
+  const parties = [
+    ownerWords || ownerType ? ["Owner", ownerWords || ownerType, [ownerWords && ownerType ? ownerType : "", P.owner_contact || ""].filter(Boolean)] : null,
+    opt.proponent && opt.proponent !== ownerWords ? ["Proponent", opt.proponent, opt.proponent_type ? [cap(optWord("option", "proponent_type", opt.proponent_type))] : []] : null,
+    operator ? ["Operator", operator, []] : null,
   ].filter(Boolean);
-  const teamHtml = `<div class="team">${team.map(([k, v, rest]) => `<div class="tm"><p class="tm-k">${h(k)}</p><p class="tm-v">${h(v)}</p>${rest.map(x => `<p class="tm-s">${h(x)}</p>`).join("")}</div>`).join("")}</div>
-    ${hires.size ? `<div class="rule-block"><p class="tm-k">To be engaged</p><div class="team three">${[...hires].map(([t, items]) => `<div class="tm"><p class="tm-v">${h(cap(t))}</p>${items.slice(0, 3).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}</div>`).join("")}</div></div>` : ""}
-    ${contacts.length ? `<div class="rule-block"><p class="tm-k">City contacts named by the open items</p><ul class="plain-list">${contacts.map(c => `<li>${h(cap(c))}</li>`).join("")}</ul></div>` : ""}`;
+  const teamHtml = `<div class="team">${officeBlock}${parties.map(([k, v, rest]) => `<div class="tm"><p class="tm-k">${h(k)}</p><p class="tm-v">${h(v)}</p>${rest.map(x => `<p class="tm-s">${h(x)}</p>`).join("")}</div>`).join("")}</div>
+    ${team.length ? `<div class="rule-block"><p class="tm-k">Consultants</p><div class="team four">${team.map(t => `<div class="tm"><p class="tm-r">${h(t.role || "Consultant")}</p><p class="tm-v sm">${h(t.firm || t.name)}</p>${t.firm && t.name ? `<p class="tm-s">${h(t.name)}</p>` : ""}${t.contact ? `<p class="tm-s">${h(t.contact).replace(/\n/g, "<br>")}</p>` : ""}</div>`).join("")}</div></div>` : ""}
+    ${hires.length ? `<div class="rule-block"><p class="tm-k">To be engaged</p><p class="tm-line">${h(hires.join(" · "))}</p></div>` : ""}`;
+  add(0, "Project Team", `<h2 class="pt">Project Team</h2><div class="body">${teamHtml}</div>`, { toc: false });
+
   const mix = homes.map(([, w, n]) => `${n} ${w.toLowerCase()}`);
-  const buildW = buildingWords(run, pm);
-  const intro = `This preliminary project inquiry sets out a proposal for ${address}, a ${m2(site.site_area_m2)} lot (${ft2(site.site_area_m2)}) ${Z.long}${streetName ? `, on ${streetName}${cross ? ` at ${cross}` : ""}` : ""}.`;
-  const what = `${who ? `${who} proposes` : "The applicant proposes"} ${buildW}${storeys ? ` of ${plural(Number(storeys), "storey")}` : ""}${height ? `, ${num(height, 1)} m high` : ""}, with ${homesTotal ? plural(homesTotal, "home") : "the homes still to be set"}${tenure ? ` (${tenure.toLowerCase()}${housing ? `, ${housing.toLowerCase()}` : ""})` : ""}${gfa ? ` in ${m2(gfa)} of floor area${fsr != null ? ` (FSR ${num(fsr, 2)})` : ""}` : ""}.`;
-  const asks = [
-    relax.length ? `${plural(relax.length, "figure")} ${PAST.ask}: ${and(relax.map(r => r.figure.toLowerCase()))}.` : PAST.none,
-    Q.city.length || Q.site.length ? `${plural(Q.city.length + Q.site.length, "question")} for City staff, each with what this package assumes until it is answered.` : "No open question waits on City staff.",
-  ];
-  const env = m && m.envelope;
-  const rationale = [
-    env ? `Setbacks: ${yardWords(env)}${relax.some(r => /yard/i.test(r.figure)) ? "; a yard under the schedule's minimum is a relaxation for the City to confirm" : ""}.` : "",
+  const lotZoned = approved ? (F.enacted ? `zoned ${F.cd1Name}, rezoned from ${inForce || "its earlier district"}` : `zoned ${inForce || "as found"}, with a rezoning to CD-1 approved`) : `zoned ${inForce || "as found"}`;
+  const intro = `This preliminary project inquiry sets out our proposal for ${fullAddress}, a ${m2(area)} lot (${ft2(area)}) ${lotZoned}${streetName ? `, on ${streetName}${cross ? ` at ${cross}` : ""}` : ""}.`;
+  const what = `${ownerWords ? `On behalf of ${/^City of\b/.test(ownerWords) ? `the ${ownerWords}` : ownerWords}, ${office || "we"} propose${office ? "s" : ""}` : `${office ? `${office} proposes` : "We propose"}`} ${buildW}${storeys ? ` of ${plural(Number(storeys), "storey")}` : ""}${height ? `, ${num(height, 1)} m high` : ""}, with ${homesTotal ? plural(homesTotal, "home") : "its homes to be set"}${mix.length ? ` (${and(mix)})` : ""}${gfa ? ` in ${m2(gfa)} of floor area${fsr != null ? `, an FSR of ${num(fsr, 2)}` : ""}` : ""}${housing || tenure ? `, as ${lc(housing || tenure)}` : ""}.`;
+  const why = String(info.why || "").trim();
+
+  // the policies the package reads, and how each stands: the letter says nothing is open only when nothing is (the
+  // finish review: "No question waits on staff" beside trees, A1 and C6 marked "Staff to advise")
+  const policies = res.filter(r => takesRef(r) && r.status !== "not_applicable" && (["B", "C"].includes(r.layer) || /^rezoning_policy/.test(String(r.check || ""))) && r.check !== "dcl_cac");
+  const famDrawn = familyOnDrawn(res.find(r => r.check === "family_unit_share" && r.status !== "not_applicable"), homes);
+  const polState = r => (r.check === "family_unit_share" && famDrawn ? famDrawn[1] : clauseState(r, route));
+  const tenants = F.existing.rental > 0 && F.existing.keep !== true;
+  const staffOpen = policies.some(r => ["uncertain", "conditional"].includes(polState(r)[0])) || tenants;
+  const noneOpen = staffOpen ? "We ask staff to advise on the items marked “Staff to advise” in the Project Overview and the Policy Context."
+    : "No question waits on staff: every figure the zoning sets is met as read here.";
+
+  const rat = [
+    env ? `Setbacks: ${yardWords(env)}.` : "",
     storeys && height ? `Height: ${plural(Number(storeys), "storey")}${opt.floor_to_floor_m ? ` at ${num(opt.floor_to_floor_m, 1)} m floor to floor` : ""}, ${num(height, 1)} m.` : "",
     opt.construction_type ? `Built in ${optWord("option", "construction_type", opt.construction_type).toLowerCase()}.` : "",
-    lay && lay.plate && lay.plate.width_m ? `Laid out as ${buildW} on a ${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m plate; the first plans place ${lay.units_placed} of the ${lay.units_total} homes.` : "",
+    lay && lay.plate && lay.plate.width_m ? `Laid out as ${buildW} on a ${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m plate.` : "",
     mix.length ? `Homes: ${and(mix)}.` : "",
     pm && pm.buildings && pm.buildings.length > 1 ? `Buildings: ${and(pm.buildings.map(b => `${b.name}${b.storeys ? `, ${plural(Number(b.storeys), "storey")}` : ""}`))}.` : "",
   ].filter(Boolean);
-  add(0, "Project Team · Letter of Intent", `
-    <section class="half l"><h2 class="pt">Project Team</h2><div class="hbody">${teamHtml}</div></section>
-    <section class="half r"><h2 class="pt">Letter of Intent</h2><div class="hbody">
+  // the letter's blocks; one page where they fit (the finish review: the letter ran to "continued" with two thirds of
+  // both pages white), else two, as the precedent's letter runs over
+  const anyReason = variances.some(v => String(rationale[v.key] || "").trim());
+  const noDeparture = route === "outright" ? "None: the proposal meets the zoning's figures as read here."
+    : route === "cd1" ? `None: the proposal meets ${inForce}'s figures as read here.` : "None of the zoning's figures is exceeded as read here.";
+  const policyWords = F.policy ? (route === "approved" ? `Council approved the rezoning${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""} under ${F.policy}.` : route === "rezoning" ? `We seek the rezoning under ${F.policy}.` : F.policy) : "";
+  const B = {
+    summary: `<h4>${F.kind === "rezoning" ? "Rezoning Enquiry Summary" : "Development Permit Enquiry Summary"}</h4>
+        <p>${h(intro)}</p><p>${h(what)}</p>${why ? why.split(/\n{2,}/).map(p => `<p>${h(p.trim())}</p>`).join("") : ""}`,
+    asks: `<h4>We Ask Staff to Advise On</h4>${chosen.length ? `<ol class="asks">${chosen.map(q => `<li>${h(q)}</li>`).join("")}</ol>` : `<p>${h(noneOpen)}</p>`}`,
+    route: `<div class="route-box"><h4>Approval Route</h4>${routeLines(F, opt)}</div>`,
+    rationale: `<h4>Design Rationale</h4><ul class="dots">${rat.map(a => `<li>${h(a)}</li>`).join("") || "<li>No massing in this run.</li>"}</ul>${policyWords ? `<h4>Policy</h4><p>${h(policyWords)}</p>` : ""}`,
+    // a reason not yet written prints once under the list, never "to follow" against each (the finish review)
+    departures: `<h4>Departures, and Why</h4>${variances.length ? `<dl class="why">${variances.map(v => `<div><dt>${h(v.figure)}: ${h(valueWords(v))}</dt>${anyReason ? `<dd>${rationale[v.key] ? h(rationale[v.key]) : unk("To be presented at the meeting")}</dd>` : ""}</div>`).join("")}</dl>
+        ${anyReason ? "" : `<p class="note">Our reasons for each will be presented at the meeting we request below.</p>`}` : `<p>${h(noDeparture)}</p>`}`,
+    next: `<h4>Next Step</h4><p>We would welcome staff's advice on the questions in this letter, and a meeting to discuss the proposal before a formal application.</p>
+        <div class="sig">${signer ? `<p class="sig-name">${h(signer)}</p>` : ""}${O.registration ? `<p class="tm-s">${h(O.registration)}</p>` : ""}${office ? `<p class="tm-s">${h(office)}</p>` : ""}
+          ${[P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}<p class="tm-s">${h(issued)}</p></div>`,
+  };
+  // the columns' length in lines of a 4.9 in column at 8.8 pt (about 78 characters), headings two lines each
+  const L78 = s => lines(s, 78), L74 = s => lines(s, 74);
+  const colA = 2 + L78(intro) + L78(what) + (why ? why.split(/\n{2,}/).reduce((t, p) => t + L78(p) + 0.6, 0) : 0) + 1 + 2 + rat.reduce((t, a) => t + L74(a), 0) + (policyWords ? 2 + L78(policyWords) : 0);
+  const colB = 2 + (chosen.length ? chosen.reduce((t, q) => t + L74(q) + 0.55, 0) : 2) + 2 + (variances.length ? variances.reduce((t, v) => t + L74(`${v.figure}: ${valueWords(v)}`) + (anyReason ? L74(rationale[v.key] || "To be presented") : 0) + 0.7, 0) + (anyReason ? 0 : 2) : 1);
+  const colC = 22 + (tested ? 2 : 0) + 9;
+  if (Math.max(colA, colB, colC) <= 38) {
+    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">
       <h3 class="sub-title">Project Summary</h3>
-      <div class="two-col">
-        <div><h4>The proposal</h4><p>${h(intro)}</p><p>${h(what)}</p><p>${h(routeSentence(L, g))}</p>
-          <h4>What this inquiry asks</h4><ul class="dots">${asks.map(a => `<li>${h(a)}</li>`).join("")}</ul></div>
-        <div><h4>Design rationale</h4><ul class="dots">${rationale.map(a => `<li>${h(a)}</li>`).join("") || "<li>No massing in this run.</li>"}</ul>
-          <h4>How it was read</h4><p>Every figure here is read from the City's open data and ${h(Z.short)}'s schedule, as the rules stood on ${h(asOf)}. The clauses, with their sources, are listed in the appendices.</p></div>
-      </div></div></section>`, { toc: true });
+      <div class="cols3"><div>${B.summary}${B.rationale}</div><div>${B.asks}${B.departures}</div><div>${B.route}${B.next}</div></div></div>`);
+  } else {
+    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">
+      <h3 class="sub-title">Project Summary</h3>
+      <div class="cols3"><div>${B.summary}</div><div>${B.asks}</div><div>${B.route}</div></div></div>`);
+    add(0, "Letter of Intent, continued", `<h2 class="pt">Letter of Intent, continued</h2><div class="body">
+      <div class="cols3"><div>${B.rationale}</div><div>${B.departures}</div><div>${B.next}</div></div></div>`, { toc: false });
+  }
 
-  // contents, with the project at a glance beside it (filled in once the sheets are counted, below)
   const contentsAt = pages.length;
-  add(0, "Contents", "", { toc: false });
+  add(0, "Table of Contents", "", { toc: false });
 
-  // 1 Introduction
-  add(1, SECTIONS[1], "", { kind: "divider" });
-  const siteData = [
-    ["Civic address", address],
-    ["Zoning", Z.short + (g && g.basis === "tested" ? ` · in force: ${g.in_force || districtOf(site)}` : "")],
-    ["Site area", site.site_area_m2 ? `${m2(site.site_area_m2)} (${ft2(site.site_area_m2)})` : ""],
-    ["Frontage × depth", site.frontage_m ? `${num(site.frontage_m, 1)} × ${num(site.depth_m, 1)} m` : ""],
-    ["Proposed use", cap(`${buildW}${tenure ? `, ${tenure.toLowerCase()}` : ""}`)],
-    ["Homes", homesTotal ? String(homesTotal) : ""],
-  ];
-  const build = [
-    ["Floor area", gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""],
-    ["Floor space ratio", fsr != null ? num(fsr, 2) : ""],
-    ["Storeys", storeys ? String(storeys) : ""],
-    ["Height", height ? `${num(height, 1)} m` : ""],
-    ...homes.map(([, w, n]) => [w, String(n)]),
-    opt.parking_spaces != null ? ["Parking spaces", String(opt.parking_spaces)] : null,
-    opt.bicycle_spaces != null ? ["Bicycle spaces", String(opt.bicycle_spaces)] : null,
-  ].filter(Boolean);
-  const facts = rows => `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v ? h(v) : none()}</dd></div>`).join("")}</dl>`;
-  const gRows = ((g && g.rows) || []).filter(r => r.figure);
-  const limitCell = r => r.limit == null ? none("not set") : r.limit_kind === "listed" ? `<span class="small">${h(r.limit)}</span>` : `${KIND[r.limit_kind] ? `<span class="muted">${KIND[r.limit_kind]}</span> ` : ""}${h(num(r.limit))}${r.unit ? ` ${h(r.unit)}` : ""}`;
-  const propCell = r => r.proposed == null ? none("not set") : `<b>${h(typeof r.proposed === "number" ? num(r.proposed) : String(r.proposed))}${typeof r.proposed === "number" && r.unit ? ` ${h(r.unit)}` : ""}</b>`;
-  const cmp = gRows.length ? `<table class="cmp"><colgroup><col style="width:30%"><col style="width:27%"><col style="width:22%"><col></colgroup>
-      <thead><tr><th>Figure</th><th>Permitted by ${h(g.district || Z.short)}</th><th>Proposed</th><th>Status</th></tr></thead>
-      <tbody>${gRows.map(r => `<tr><th scope="row">${h(r.figure)}${r.clause ? `<span class="cl" title="${h(r.clause)}">${h(clip(clauseHead(r.clause), 96))}</span>` : ""}</th><td>${limitCell(r)}</td><td>${propCell(r)}</td><td>${stCell(r)}</td></tr>`).join("")}</tbody></table>
-      ${g.note ? `<p class="note">${h(g.note)}</p>` : ""}`
-    : `<p class="note">${h((g && g.note) || "The rules hold no schedule for this zoning, so the build cannot be set against its limits.")}</p>`;
-  const routeRows = rts ? Object.values(rts) : [{ label: "Outright", verdict: ans.allowed.outright.verdict, why: "" }, { label: "By rezoning", verdict: ans.allowed.by_rezoning.verdict, why: "" }];
-  const RSTAT = { yes: "pass", "yes, with conditions": "conditional", no: "fail", "not yet confirmed": "uncertain", "not assessed": "uncertain", possible: "conditional", "not needed": "na", "none in the schedule": "na", needed: "conditional", approved: "pass" };
-  const routesHtml = `<table class="routes"><colgroup><col style="width:30%"><col style="width:22%"><col></colgroup><tbody>${routeRows.map(r => `<tr><th scope="row">${h(r.label)}</th><td><span class="st st-${h(RSTAT[r.verdict] || "na")}">${h(cap(r.verdict || "—"))}</span></td><td class="small">${h(cap(r.why || ""))}</td></tr>`).join("")}</tbody></table>`;
-  add(1, "Site Overview · Project Overview", `
-    <section class="half l"><h2 class="pt">Site Overview</h2><div class="hbody two-col">
-      <div><h3>Site Data</h3>${facts(siteData)}</div>
-      <div><h3>Build Summary</h3>${facts(build)}</div></div></section>
-    <section class="half r"><h2 class="pt">Project Overview</h2><div class="hbody">
-      <h3>Permitted by Zoning, and Proposed</h3>${cmp}
-      <h3 class="gap">Approval Route</h3>${routesHtml}</div></section>`);
-
-  // 2 Site context and analysis
-  add(2, SECTIONS[2], "", { kind: "divider" });
+  // ---- 1 Introduction: Site Overview | Project Overview
+  divider(1, SECTIONS[1]);
+  const E = F.existing;
   const tran = site.in_transit_oriented_area === true ? `Within a transit-oriented area${site.toa_tier ? `, tier ${site.toa_tier}` : ""}` : site.in_transit_oriented_area === false ? "Outside a transit-oriented area" : "";
   const station = ((site.lookup || {}).nearest_station) || null;
+  const transit = tran + (station && station.station ? `${tran ? "; " : ""}${station.station} station, ${fmtNum(Math.round(station.distance_m))} m` : "");
   const laneB = (site.context || {}).lane_behind;
   const shape = (((site.parcel || {}).shape) || {}).class;
-  const ctxFacts = [
-    ["Street", streetName], ["Cross street", cross || (laneB === undefined ? "" : "none: an interior lot")],
-    ["Lane behind", laneB === true ? "Yes" : laneB === false ? "No" : ""],
+  // what a planner looks up first: the PID and legal description, the zoning, heritage (the finish review: a blank
+  // legal description was left off the page, and heritage was not named)
+  const heritageOpen = (ans.unsure || []).some(u => u.rule_id === "coverage.heritage");
+  const siteData = [
+    ["Civic address", fullAddress], ["PID and legal description", String(P.legal || "").trim()],
+    ["Zoning", F.zoning.long],
+    ["Heritage", String(P.heritage || "").trim() || (heritageOpen ? "To be checked against the Vancouver Heritage Register" : "")],
+    ["Site area", area ? `${m2(area)} (${ft2(area)})` : ""],
+    ["Frontage × depth", site.frontage_m ? `${num(site.frontage_m, 1)} × ${num(site.depth_m, 1)} m` : ""],
+    ["Street", [streetName, cross ? `${cross} at the corner` : ""].filter(Boolean).join("; ")],
+    ["Lane", laneB === true ? "A lane behind" : laneB === false ? "No lane" : ""],
     ["Lot shape", shape ? cap(String(shape).replace(/_/g, " ")) : ""],
-    ["Transit", tran + (station && station.station ? `${tran ? "; " : ""}nearest SkyTrain: ${station.station}, ${fmtNum(Math.round(station.distance_m))} m` : "")],
-    ["Water and sewer", site.has_water_and_sewer === true ? "Serviced" : site.has_water_and_sewer === false ? "Not serviced" : ""],
+    ["Transit", transit],
   ];
+  const lotToday = [
+    ["Buildings", E.count ? `${plural(E.count, "building")}${E.names.length ? ` (${E.names.join(", ")})` : ""}` : ""],
+    ["Use today", E.use],
+    ["Ground covered", E.footprint ? `${m2(E.footprint)}${area ? `, ${pct(E.footprint / area)} of the lot` : ""}` : ""],
+    ["Tallest", E.height ? `${num(E.height, 1)} m${E.storeys ? `, ${plural(E.storeys, "storey")}` : ""}` : E.storeys ? plural(E.storeys, "storey") : ""],
+    ["Homes today", E.homes != null ? `${E.homes}${E.rental != null ? `, ${E.rental} rented` : ""}` : ""],
+    ["Trees on the lot", E.trees != null ? String(E.trees) : ""],
+    ["Kept", E.keep === true ? "The existing buildings are kept" : E.keep === false ? "The existing buildings are removed" : ""],
+  ];
+  const build = [
+    ["Proposed use", cap(`${buildW}${tenure ? `, ${tenure.toLowerCase()}` : ""}`)],
+    ["Floor area", gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""],
+    ["Floor space ratio", fsr != null ? num(fsr, 2) : ""],
+    ["Storeys and height", [storeys ? plural(Number(storeys), "storey") : "", height ? `${num(height, 1)} m` : ""].filter(Boolean).join(", ")],
+    ["Homes", homesTotal ? String(homesTotal) : ""],
+    ...homes.map(([, w, n]) => [w, `${n}${homesTotal ? ` (${pct(n / homesTotal)})` : ""}`]),
+  ];
+  const facts = (rows, miss = "Not provided", missOf = {}) => `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v ? h(v) : unk(missOf[k] || miss)}</dd></div>`).join("")}</dl>`;
+  add(1, "Site Overview", `<h2 class="pt">Site Overview</h2><div class="body"><div class="cols3">
+      <div><h3>Site Data</h3>${facts(siteData, "Not recorded", { "PID and legal description": "To be given", Heritage: "Not checked" })}</div>
+      <div><h3>The Lot Today</h3>${facts(lotToday)}${E.footprint ? `<p class="note">Footprints and heights from ${h(E.attribution || "the City's building footprints")}; the floor area today ${E.floor ? `about ${m2(E.floor)}, ${h(E.floorBasis)}` : "is not known"}.</p>` : ""}</div>
+      <div><h3>Build Summary</h3>${facts(build, "Not set")}</div></div></div>`);
+  add(1, "Project Overview", `<h2 class="pt">Project Overview</h2><div class="body">${overviewTable(F, { site, opt, run, lay, pm, info, qOf })}</div>`);
+
+  // ---- 2 Site context and analysis
+  divider(2, SECTIONS[2]);
+  const enabling = route === "approved" ? `Council approved the rezoning${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""}${F.policy ? ` under ${F.policy}` : ""}.${F.enacted ? "" : " The CD-1 by-law's enactment is to be confirmed."}`
+    : route === "rezoning" ? (F.policy ? `We seek a rezoning${tested ? ` to ${district}` : ""} under ${F.policy}.` : "We have identified no enabling policy for this rezoning, and ask staff whether one applies.")
+    : route === "cd1" ? `The proposal is read against ${inForce}'s by-law; no rezoning is sought.`
+    : `The proposal is read against ${district || "the district"}'s schedule; no rezoning is sought.`;
+  // a policy's citation is this site's: another site's report and its counts of homes stay out (the finish review); the
+  // family-unit policy is read on the homes as drawn
+  const citeOf = s => noMoney([ownOnly((s || {}).title, own), sectionOnly((s || {}).section, own)].filter(Boolean).join(", "));
+  const askOf = r => (r.check === "family_unit_share" && famDrawn ? famDrawn[0] : ownOnly(noMoney(firstSentence(r.finding)), own) || noMoney(firstSentence(r.finding)));
+  const polRows = policies.map(r => `<tr><td><b>${h(r.title)}</b><span class="cl">${h(citeOf(r.source))}</span></td><td>${h(askOf(r))}</td><td>${said(polState(r))}</td><td class="ref">${h(refOf[r.rule_id] || "")}</td></tr>`).join("")
+    // the City's Tenant Relocation and Protection Policy, not in the rules: named where homes rented today would go
+    + (tenants ? `<tr><td><b>Tenant Relocation and Protection Policy</b><span class="cl">City of Vancouver; not read by this package</span></td><td>${h(`${cap(countWord(F.existing.rental))} ${F.existing.rental === 1 ? "home" : "homes"} on the lot ${F.existing.rental === 1 ? "is" : "are"} rented today${F.existing.keep === false ? " and the buildings are to be removed" : ""}; how the policy applies is a question for staff.`)}</td><td>${said(["uncertain", "Staff to advise"])}</td><td class="ref">${qOf("tenants") ? `Q${qOf("tenants")}` : ""}</td></tr>` : "");
+  add(2, "Policy Context", `<h2 class="pt">Policy Context</h2><div class="body split">
+      <div><p class="lead">${h(enabling)}</p><p>${h(`The policies below apply to ${fullAddress} as the rules stood on ${asOf}. Each is read against the proposal as drawn; the clauses, with their sources, are in the appendices.`)}</p></div>
+      <div>${policies.length || tenants ? `<table class="list"><colgroup><col style="width:30%"><col><col style="width:17%"><col style="width:6%"></colgroup><thead><tr><th>Policy</th><th>What it asks of this proposal</th><th>As read</th><th>Ref</th></tr></thead><tbody>${polRows}</tbody></table>` : `<p>No City policy beyond the zoning applies as read here.</p>`}</div></div>`);
   let planFig = "";
   if (m) {
-    try { planFig = paperFit(fs => figPlan(m, ctx, fs), 285, 222, 2.5).replace(/ paint-order="stroke" stroke="#ffffff" stroke-linejoin="round" stroke-width="[\d.]+"/g, ""); } catch (e) { planFig = ""; }
+    try { planFig = paperFit(fsx => figPlan(mView, ctx, fsx), 282, 212, 2.5).replace(/ paint-order="stroke" stroke="#ffffff" stroke-linejoin="round" stroke-width="[\d.]+"/g, ""); } catch (e) { planFig = ""; }
   }
-  const sb = env ? env.setbacks_m || {} : {};
-  add(2, "Site and Context", `
-    <h2 class="pt">Site and Context</h2>
-    <section class="side"><p class="lead">${h(intro)}</p>
-      ${facts(ctxFacts.filter(([, v]) => v))}
-      ${m ? `<p class="note">The plan is drawn to project north. The lot ${h(num(m.lot.frontage_m, 1))} × ${h(num(m.lot.depth_m, 1))} m, ${h(m2(m.lot.area_m2))}; the setback envelope ${h(num(env.width_m, 1))} × ${h(num(env.depth_m, 1))} m (${h(env.yards_m ? yardWords(env) : `front ${sb.front}, rear ${sb.rear}, sides ${sb.side} m`)}). ${ctx && ctx.osm ? `Context in half tone from ${h(ctx.osm.attribution || "OpenStreetMap")}.` : "Context in half tone, schematic."}</p>` : ""}</section>
-    <section class="main">${planFig ? `<figure class="dwg"><div class="sv">${planFig}</div><figcaption><b>Site plan in context.</b> The property line dash-dot, the setback line dashed red, the proposed mass in blue and the outright mass dashed over it.</figcaption></figure>` : `<p class="note">No massing in this run, so no site plan is drawn.</p>`}</section>`);
-  const trees = Array.isArray(site.existing_trees_on_site) ? site.existing_trees_on_site : [];
-  const treeTable = trees.length ? `<table class="list"><thead><tr><th>Tree</th><th>Species</th><th>DBH</th><th>Status</th></tr></thead><tbody>${trees.slice(0, 14).map(t => `<tr><td>${h(t.id || "")}</td><td>${h(t.species || "")}</td><td>${t.dbh_cm != null ? `${h(t.dbh_cm)} cm` : ""}</td><td>${h(String(t.status || "").replace(/_/g, " "))}</td></tr>`).join("")}</tbody></table>${trees.length > 14 ? `<p class="note">and ${trees.length - 14} more in the site record.</p>` : ""}`
-    : `<p>No tree on the lot is in the site record.${opt.replacement_trees_proposed != null ? ` ${plural(Number(opt.replacement_trees_proposed), "replacement tree")} proposed.` : ""}</p>`;
-  add(2, "Existing Site and Code Site Plan", `
-    <h2 class="pt">Existing Site</h2>
-    <section class="side">
-      <h3>Buildings on the lot</h3><p>${site.keep_existing_buildings === true ? "The existing buildings are kept." : site.keep_existing_buildings === false ? "The existing buildings are not kept." : "Not recorded whether the existing buildings stay."}</p>
-      <h3>Existing trees</h3>${treeTable}
-      ${site.notes ? `<h3>From the site record</h3><p class="small">${h(String(site.notes).slice(0, 900))}${String(site.notes).length > 900 ? "…" : ""}</p>` : ""}</section>
-    <section class="main">${S["site-plan"] ? `<figure class="dwg"><div class="sv at">${sheetAt(S["site-plan"], 813, 640, 0.9)}</div><figcaption><b>Code site plan.</b> The yards dimensioned, the setback envelope, the footprint, the tree barriers where surveyed, and the table a plan checker reads.</figcaption></figure>` : `<p class="note">No code site plan in this run.</p>`}</section>`);
+  const ctxFacts = [["Street", streetName], ["Cross street", cross || (laneB === undefined ? "" : "None: an interior lot")], ["Lane behind", laneB === true ? "Yes" : laneB === false ? "No" : ""], ["Transit", transit]];
+  add(2, "Site and Context", `<h2 class="pt">Site and Context</h2><div class="body split">
+      <div><p class="lead">${h(intro)}</p>${facts(ctxFacts.filter(([, v]) => v))}
+        ${m ? `<p class="note">Drawn to project north. The setback envelope ${h(num(env.width_m, 1))} × ${h(num(env.depth_m, 1))} m (${h(yardWords(env))}). ${ctx && ctx.osm ? `Context from ${h(ctx.osm.attribution || "OpenStreetMap")}.` : "Context schematic."}</p>` : ""}</div>
+      ${planFig ? `<figure class="dwg"><div class="sv">${planFig}</div><figcaption><b>Site plan in context.</b> The property line dash-dot, the setback line dashed red, the proposed mass in blue.</figcaption></figure>` : `<p class="note">No massing in this run, so no site plan is drawn.</p>`}</div>`);
 
-  // 3 Preliminary proposal
-  add(3, SECTIONS[3], "", { kind: "divider" });
-  let axon = "", section = "";
+  const trees = Array.isArray(site.existing_trees_on_site) ? site.existing_trees_on_site : [];
+  const tbc = trees.some(t => !t.species || /unknown/i.test(t.species) || t.dbh_cm == null);
+  const treeRes = res.find(r => r.check === "tree_replacement" && r.status !== "not_applicable");
+  const tv = treeRes ? treeRes.values || {} : {};
+  const treeTable = trees.length ? `<table class="list"><colgroup><col style="width:12%"><col><col style="width:26%"><col style="width:18%"></colgroup><thead><tr><th>Tree</th><th>Species</th><th>DBH</th><th>Proposed</th></tr></thead><tbody>${trees.slice(0, 18).map(t => `<tr><td>${h(t.id || "")}</td><td>${t.species && !/unknown/i.test(t.species) ? h(cap(t.species)) : unk("To be confirmed")}</td><td>${t.dbh_cm != null ? `${h(t.dbh_cm)} cm` : unk("To be confirmed")}</td><td>${h(cap(String(t.status || "").replace(/_/g, " ")))}</td></tr>`).join("")}</tbody></table>${trees.length > 18 ? `<p class="note">And ${trees.length - 18} more in the site record.</p>` : ""}`
+    : `<p>No tree on the lot is in the site record.</p>`;
+  add(2, "Existing Site and Trees", `<h2 class="pt">Existing Site and Trees</h2><div class="body cols2">
+      <div><h3>The Lot Today</h3>${facts(lotToday)}</div>
+      <div><h3>Trees</h3>${treeTable}
+        ${tbc ? `<p class="note">Species and DBH to be confirmed by an arborist's survey.</p>` : ""}
+        ${treeRes && tv.schedule_c_required != null ? `<p>${h(`${plural(Number(tv.existing || trees.length), "tree")} on the lot today${tv.retained != null ? `: ${tv.retained} retained, ${tv.removed} removed` : ""}; ${tv.replacements_proposed != null ? `${tv.replacements_proposed} replacement trees proposed` : "replacement trees to be set"} against ${tv.schedule_c_required} required${tv.shortfall ? `, ${tv.shortfall} short, for staff to advise` : ""}.`)}</p>` : ""}</div></div>`);
+  add(2, "Code Site Plan", `<h2 class="pt">Code Site Plan</h2><div class="body">${S["site-plan"] ? `<figure class="dwg"><div class="sv at">${sheetAt(drawingOnly(S["site-plan"]), 15.6 * IN, 7.7 * IN, 1.15)}</div><figcaption><b>Code site plan.</b> The yards dimensioned, the setback envelope, the footprint, and the tree barriers where surveyed; the figures against the zoning are in the Project Overview.</figcaption></figure>` : `<p class="note">No code site plan in this run.</p>`}</div>`);
+
+  // ---- 3 Preliminary proposal
+  divider(3, SECTIONS[3]);
+  let axon = "", section = "", progAxon = "", shadowPlan = "";
   if (m) {
-    const keep = { program: VIEW3D.program, shadows: VIEW3D.shadows };
-    VIEW3D.program = false; VIEW3D.shadows = false;
-    try { axon = paperFit(fs => fig3d(m, ctx, 35, 28, fs), 285, 128, 2.4).replace(/ tabindex="0"/, ""); } catch (e) { axon = ""; }
-    Object.assign(VIEW3D, keep);
-    try { section = paperFit(fs => figSection(m, fs, ctx), 285, 78, 2.4); } catch (e) { section = ""; }
+    axon = drawn3d(() => paperFit(fsx => fig3d(mView, ctx, 35, 28, fsx), 282, 212, 2.4), { program: false, shadows: false });
+    try { section = paperFit(fsx => figSection(mView, fsx, ctx), 282, 150, 2.4); } catch (e) { section = ""; }
+    // the program by floor reads the layout the page holds (fig3d reads state.run), so only for the run on screen
+    if (lay && state.run === run) progAxon = drawn3d(() => paperFit(fsx => fig3d(mView, ctx, 35, 28, fsx), 240, 212, 2.4), { program: true, shadows: false });
+    if (bearing != null) shadowPlan = drawn3d(() => paperFit(fsx => figPlan(mView, ctx, fsx), 282, 212, 2.5).replace(/ paint-order="stroke" stroke="#ffffff" stroke-linejoin="round" stroke-width="[\d.]+"/g, ""), { program: false, shadows: true });
   }
-  add(3, "Massing and Design Rationale", `
-    <h2 class="pt">Massing</h2>
-    <section class="side"><h3>Design rationale</h3><ul class="dots">${rationale.map(a => `<li>${h(a)}</li>`).join("") || "<li>No massing in this run.</li>"}</ul>
-      ${m ? `<h3>The masses</h3><p class="small">${(m.masses || []).map(massLine).join("<br>")}</p>` : ""}
-      <h3>${h(PAST.short)}</h3>${relax.length ? `<ul class="dots">${relax.map(r => `<li>${h(r.words)}${r.clause ? ` <span class="muted">(${h(clip(clauseHead(r.clause), 80))})</span>` : ""}</li>`).join("")}</ul>` : `<p>Nothing: every figure the schedule sets is met.</p>`}
-      ${(m && m.warnings || []).slice(0, 3).map(w => `<p class="note">${h(String(w))}</p>`).join("")}</section>
-    <section class="main stack">${axon ? `<figure class="dwg grow"><div class="sv">${axon}</div><figcaption><b>Axonometric.</b> The proposed mass in its context, the outright mass dashed.</figcaption></figure>` : ""}
-      ${section ? `<figure class="dwg sec"><div class="sv">${section}</div><figcaption><b>Section A–A.</b> Across the frontage; the outright height and any staff benchmark drawn as lines.</figcaption></figure>` : ""}
-      ${!axon && !section ? `<p class="note">No massing in this run.</p>` : ""}</section>`);
+  const cov = coverageOf(pm, lay, area);
+  const form = [
+    ["Form", cap(buildW)],
+    ["Plate", lay && lay.plate && lay.plate.width_m ? `${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m` : ""],
+    ["Storeys and height", [storeys ? plural(Number(storeys), "storey") : "", height ? `${num(height, 1)} m` : ""].filter(Boolean).join(", ")],
+    ["Floor area", gfa ? `${m2(gfa)}, FSR ${num(fsr, 2)}` : ""],
+    ["Site coverage", cov != null ? pct(cov) : ""],
+    ["Setbacks", env ? cap(yardWords(env)) : ""],
+  ].filter(([, v]) => v);
+  add(3, "Massing in Context", `<h2 class="pt">Massing in Context</h2><div class="body split">
+      <div><h3>The Form</h3>${facts(form)}</div>
+      ${axon ? `<figure class="dwg"><div class="sv">${axon}</div><figcaption><b>Axonometric.</b> The proposed mass in its block, the neighbours at their recorded heights${noOutright ? "" : `; inside it, grey, the mass ${h(inForce || "the zoning")} allows outright`}.</figcaption></figure>` : `<p class="note">No massing in this run.</p>`}</div>`);
+  const bench = (L.results || []).find(r => /^rezoning_policy/.test(String(r.check || "")) && r.status !== "not_applicable" && (r.values || {}).benchmark_height_m != null);
+  const bh = bench ? [].concat(bench.values.benchmark_height_m).map(Number) : null;
+  const heightWords = [
+    height ? `${num(height, 1)} m to the roof over ${storeys ? plural(Number(storeys), "storey") : "the storeys set"}${opt.floor_to_floor_m ? `, ${num(opt.floor_to_floor_m, 1)} m floor to floor` : ""}${opt.ground_floor_height_m ? `, the ground floor ${num(opt.ground_floor_height_m, 1)} m` : ""}.` : "",
+    bh && height ? `The policy's benchmark is ${bh.map(x => num(x, 1)).join("–")} m; the proposal is ${height > Math.max(...bh) ? `${num(height - Math.max(...bh), 1)} m above it` : "within it"}.` : "",
+    rationale.benchmark_height || rationale["Building height"] || rationale.height || "",
+  ].filter(Boolean);
+  add(3, "Section and Height", `<h2 class="pt">Section and Height</h2><div class="body split">
+      <div><h3>Height</h3>${heightWords.map(x => `<p>${h(x)}</p>`).join("") || "<p>No height set.</p>"}
+        ${env ? `<h3 class="gap">Setbacks</h3><p>${h(cap(yardWords(env)))}.</p>` : ""}</div>
+      ${section ? `<figure class="dwg"><div class="sv">${section}</div><figcaption><b>Section A–A.</b> Across the frontage${limitName || bh ? `; ${h(and([limitName, bh ? "the policy's benchmark" : ""].filter(Boolean)))} drawn as lines` : ""}${!noOutright ? `, and the mass ${h(inForce || "the zoning")} allows outright dashed` : ""}.</figcaption></figure>` : `<p class="note">No section in this run.</p>`}</div>`);
   if (lay && (lay.program || []).length) {
-    const placed = ((lay.area_schedule || {}).totals || {}).homes || {};
+    const fam = res.find(r => r.check === "family_unit_share" && r.status !== "not_applicable");
+    const fv = fam ? fam.values || {} : {};
+    const two = homes.filter(([k]) => ["two_bed", "three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+    const three = homes.filter(([k]) => ["three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+    const netOf = Object.fromEntries((lay.program || []).map(b => [b.key, b.net_m2_each]));
+    const mixTable = `<table class="list num-r"><thead><tr><th>Type</th><th>Homes</th><th>Share</th><th>Net m² each</th></tr></thead><tbody>
+        ${homes.map(([k, w, n]) => `<tr><td>${h(w)}</td><td>${n}</td><td>${pct(homesTotal ? n / homesTotal : null)}</td><td>${netOf[k] != null ? num(netOf[k], 1) : ""}</td></tr>`).join("")}
+        <tr class="total"><td>Homes</td><td>${homesTotal}</td><td>100%</td><td></td></tr></tbody></table>
+      <p>${h(`Family homes: ${pct(homesTotal ? two / homesTotal : null)} with two bedrooms or more, ${pct(homesTotal ? three / homesTotal : null)} with three or more${fv.min_two_plus_bed_share != null ? `, against the City's ${pct(fv.min_two_plus_bed_share)} minimum of two bedrooms or more` : ""}${fv.min_three_plus_bed_share != null ? ` and ${pct(fv.min_three_plus_bed_share)} of three` : ""}.`)}</p>`;
+    const keyBlocks = [...new Set((lay.floors || []).flatMap(fl => (fl.zones || []).map(z => z.block)))].filter(k => BLOCK_TONE[k]);
+    add(3, "Unit Composition", `<h2 class="pt">Unit Composition</h2><div class="body split">
+        <div><h3>Unit Mix</h3>${mixTable}</div>
+        ${progAxon ? `<figure class="dwg"><div class="sv">${progAxon}</div><figcaption><b>The program by floor.</b> ${keyBlocks.map(k => `<span class="kk"><i style="background:${BLOCK_TONE[k]}"></i>${h(BLOCK_WORD[k] || k)}</span>`).join("")}</figcaption></figure>` : `<div></div>`}</div>`);
     const units = lay.program.filter(b => b.net_m2_each != null), rest = lay.program.filter(b => b.net_m2_each == null);
+    const placed = ((lay.area_schedule || {}).totals || {}).homes || {};
     const n1 = v => (v == null ? "" : fmtNum(Math.round(v * 10) / 10));
-    const progTable = `<table class="list num-r"><thead><tr><th>Type</th><th>Asked</th><th>Placed</th><th>Net m² each</th><th>Gross m² each</th><th>Area m²</th></tr></thead><tbody>
-      ${units.map(b => `<tr><td>${h(b.label)}</td><td>${h(b.count)}</td><td>${h(placed[b.key] ?? 0)}</td><td>${n1(b.net_m2_each)}</td><td>${n1(b.gross_m2_each)}</td><td>${n1(b.area_m2)}</td></tr>`).join("")}
-      ${units.length ? `<tr class="total"><td>Homes</td><td>${h(lay.units_total)}</td><td>${h(lay.units_placed)}</td><td></td><td></td><td>${n1(units.reduce((t, b) => t + (Number(b.area_m2) || 0), 0))}</td></tr>` : ""}
-      ${rest.map(b => `<tr><td>${h(b.label)}</td><td>${b.count > 1 ? h(b.count) : ""}</td><td></td><td></td><td></td><td>${n1(b.area_m2)}</td></tr>`).join("")}</tbody></table>`;
-    const adj = (lay.adjacencies || []).filter(c => c.status !== "info").slice(0, 8);
-    add(3, "Homes, Program and Stacking", `
-      <section class="half l"><h2 class="pt">Homes and Program</h2><div class="hbody">${progTable}
-        <p class="note">Each home at BC Housing's minimum net area and the allowance the option carries, gross with its partitions.${(lay.shortfall || []).length ? ` Not placed by the first plans: ${h(lay.shortfall.map(s => `${s.units ? `${s.units} ` : ""}${String(s.label).toLowerCase()}`).join("; "))}.` : ""}</p>
-        ${adj.length ? `<h3 class="gap">How the program sits on the floors</h3><ul class="dots small">${adj.map(c => `<li>${h(cap(String(c.block).replace(/_/g, " ")))}: ${h(c.rule)} ${mark(c.status)}</li>`).join("")}</ul>` : ""}</div></section>
-      <section class="half r"><h2 class="pt">Stacking</h2><div class="hbody">${S.stacking ? `<figure class="dwg"><div class="sv at">${sheetAt(S.stacking, 540, 580)}</div><figcaption><b>Stacking.</b> One bar per floor, top first; each segment the share of the plate a block takes.</figcaption></figure>` : `<p class="note">No stacking sheet in this run.</p>`}</div></section>`);
+    const progTable = `<table class="list num-r"><thead><tr><th>Type</th><th>Homes</th><th>Net m² each</th><th>Gross m² each</th><th>Area m²</th></tr></thead><tbody>
+      ${units.map(b => { const n = placed[b.key] ?? b.count; return `<tr><td>${h(UNIT_WORD[b.key] || b.label)}</td><td>${h(n)}</td><td>${n1(b.net_m2_each)}</td><td>${n1(b.gross_m2_each)}</td><td>${n1(b.gross_m2_each != null ? b.gross_m2_each * n : b.area_m2)}</td></tr>`; }).join("")}
+      ${rest.map(b => `<tr><td>${h(b.label)}</td><td></td><td></td><td></td><td>${n1(b.area_m2)}</td></tr>`).join("")}</tbody></table>`;
+    add(3, "Homes, Program and Stacking", `<h2 class="pt">Homes, Program and Stacking</h2><div class="body split wide">
+        <div><h3>Program</h3>${progTable}<p class="note">Each home at BC Housing's minimum net area with the design allowance, gross with its partitions.</p></div>
+        ${S.stacking ? `<figure class="dwg"><div class="sv at">${sheetAt(drawingOnly(S.stacking), 9.6 * IN, 7.6 * IN, 1)}</div><figcaption><b>Stacking.</b> One bar per floor, top first; each segment the share of the plate a block takes.</figcaption></figure>` : `<div></div>`}</div>`);
+  }
+  if (shadowPlan) {
+    add(3, "Shadows", `<h2 class="pt">Shadows</h2><div class="body split">
+        <div><p class="lead">The proposed mass's shadow at the spring and autumn equinox, at 10 am, noon and 2 pm daylight time, on flat ground.</p>
+          <p>A first reading of where the shadow falls on the street and the neighbours; the shadow study the City asks for with an application follows the City's own times and terrain.</p></div>
+        <figure class="dwg"><div class="sv">${shadowPlan}</div><figcaption><b>Shadows at the equinox.</b> 10 am, noon and 2 pm, drawn to project north.</figcaption></figure></div>`);
   }
   if (S.elevations) {
-    add(3, "Preliminary Elevations", `<h2 class="pt">Preliminary Elevations</h2>
-      <section class="full"><figure class="dwg"><div class="sv at">${sheetAt(S.elevations, 1137, 580, 1)}</div><figcaption><b>Preliminary elevations.</b> Storeys at their floor-to-floor heights, one window per home as the rhythm, the outright height dashed. A placeholder for the elevation study, not a design.</figcaption></figure></section>`);
+    add(3, "Preliminary Elevations", `<h2 class="pt">Preliminary Elevations</h2><div class="body">
+      <figure class="dwg"><div class="sv at">${sheetAt(drawingOnly(S.elevations), 15.6 * IN, 7.6 * IN, 1.25)}</div><figcaption><b>Massing elevations.</b> Storeys at their floor-to-floor heights, a window a home as a placeholder rhythm, ${h(approved ? `${inForce || "the district"}'s outright height before the rezoning` : route === "cd1" ? `${inForce}'s height limit` : `${inForce || "the zoning"}'s outright height`)} dashed grey${bh ? ", the policy's benchmark amber" : ""}.</figcaption></figure></div>`);
   }
-  // relaxations and questions for City staff: the heart of a pre-application inquiry
-  const discretion = rts && rts.discretion && (rts.discretion.rules || []).length ? rts.discretion.rules : [];
+  // the variances and the questions for staff: the heart of an inquiry
+  const discretion = route === "relax" && ans.allowed.routes && (ans.allowed.routes.discretion.rules || []).length ? ans.allowed.routes.discretion.rules : [];
   const titleOf = Object.fromEntries(res.map(r => [r.rule_id, r.title]));
-  const relaxTable = relax.length || discretion.length ? `<table class="list"><colgroup><col style="width:30%"><col style="width:46%"><col></colgroup><thead><tr><th>Figure</th><th>Proposed, against the schedule</th><th>Clause</th></tr></thead><tbody>
-      ${relax.map(r => `<tr><td><b>${h(r.figure)}</b> ${stCell(r)}</td><td>${h(r.words.split(": ").slice(1).join(": "))}</td><td class="small">${h(clip(clauseHead(r.clause), 110))}${r.ref ? ` <span class="muted">(${h(r.ref)})</span>` : ""}</td></tr>`).join("")}
-      ${discretion.map(id => `<tr><td><b>${h(titleOf[id] || id)}</b></td><td>A discretionary approval, never assumed</td><td class="small">${h(refOf[id] || "")}</td></tr>`).join("")}</tbody></table>
-      ${routeKind === "approved" && relax.length ? `<p class="note">Read against ${h(dName)}, the zoning before the rezoning: the limits Council set are not in the rules, so these figures are listed for the record, not asked for.</p>` : ""}`
-    : `<p>${h(PAST.none)}</p>`;
-  const qItems = [
-    ...Q.city.map(u => ({ title: u.title, ref: refOf[u.rule_id] || "", meanwhile: firstSentence(u.finding), who: u.contact || "" })),
-    ...Q.site.map(a => ({ title: a.q, ref: "", meanwhile: "Not yet known: the site record leaves it open.", who: "" })),
-  ];
-  const qBudget = 30;
-  const qWeight = q => lines(q.title, 70) + lines(q.meanwhile, 82) + (q.who ? lines(q.who, 82) : 0) + 0.8;
-  const qPages = qItems.length ? chunk(qItems, qWeight, qBudget) : [[]];
-  const restItems = Q.rest.slice(0, 7);
-  let qn = 0;
-  qPages.forEach((items, i) => {
-    const list = items.length ? `<ol class="qs" start="${qn + 1}">${items.map(q => `<li><p class="q-t">${q.ref ? `<span class="ref">${h(q.ref)}</span> ` : ""}${h(q.title)}</p>
-        ${q.meanwhile ? `<p class="q-m"><span class="k">Until it is answered, this package reads</span> ${h(q.meanwhile)}</p>` : ""}${q.who ? `<p class="q-m"><span class="k">Asked of</span> ${h(cap(q.who))}</p>` : ""}</li>`).join("")}</ol>`
-      : `<p>No open item in this package waits on City staff.</p>`;
-    qn += items.length;
-    const said = i === 0 && Q.said.length ? `<h3 class="gap">Already said by City staff</h3><ul class="dots small">${Q.said.map(s => `<li>${h(String(s.line || ""))}</li>`).join("")}</ul>` : "";
-    add(3, i === 0 ? (routeKind === "relax" ? "Relaxations and Questions for City Staff" : "Questions for City Staff") : "Questions for City Staff (continued)", i === 0 ? `
-      <section class="half l"><h2 class="pt">${h(PAST.head)}</h2><div class="hbody">${relaxTable}
-        ${restItems.length ? `<h3 class="gap">Other open items, and who resolves them</h3><table class="list"><colgroup><col style="width:40%"><col></colgroup><tbody>${restItems.map(u => `<tr><td><b>${h(u.title)}</b> ${mark(u.status)}</td><td class="small">${h(cap(u.hire ? u.hire : String(u.action || "").replace(/^[A-Z][a-z]+( or [a-z]+)?:\s*/, "")))}</td></tr>`).join("")}</tbody></table>${Q.rest.length > restItems.length ? `<p class="note">and ${Q.rest.length - restItems.length} more in the memo.</p>` : ""}` : ""}</div></section>
-      <section class="half r"><h2 class="pt">Questions for City Staff</h2><div class="hbody">${list}${said}</div></section>`
-      : `<section class="half l"><h2 class="pt">Questions for City Staff</h2><div class="hbody">${list}</div></section>`, { toc: i === 0 });
-  });
+  // the reason column only where a reason is written; else one line under the table (the finish review: "To follow"
+  // five times in the signed package)
+  const vTable = variances.length || discretion.length ? `<table class="list"><colgroup><col style="width:${anyReason ? 22 : 30}%"><col style="width:${anyReason ? 12 : 18}%"><col style="width:${anyReason ? 18 : 30}%"><col style="width:8%">${anyReason ? "<col>" : ""}</colgroup><thead><tr><th>Figure</th><th>Proposed</th><th>Permitted</th><th>Question</th>${anyReason ? "<th>Our reason</th>" : ""}</tr></thead><tbody>
+      ${variances.map(v => `<tr><td><b>${h(v.figure)}</b><span class="cl">${h([v.against, v.clause].filter(Boolean).join(", "))}</span></td><td>${h(propWords(v))}</td><td>${h(cap(limitWords(v)))}</td><td>${qOf(v.key) ? `Q${qOf(v.key)}` : ""}</td>${anyReason ? `<td>${rationale[v.key] ? h(rationale[v.key]) : unk("To be presented at the meeting")}</td>` : ""}</tr>`).join("")}
+      ${discretion.map(id => `<tr><td><b>${h(titleOf[id] || id)}</b></td><td colspan="2">A discretionary approval, for the Director of Planning</td><td></td>${anyReason ? "<td></td>" : ""}</tr>`).join("")}</tbody></table>
+      ${anyReason ? "" : `<p class="note">Our reasons for each will be presented at the meeting this inquiry requests.</p>`}` : "";
+  // a district sought is a standard schedule: a figure past its limits is not the rezoning's to set, but a relaxation
+  // under it or a CD-1 in its place (the planner's reading, 8 Dec 2026, on Keefer RT-3 to RM-8)
+  const vHead = route === "rezoning" ? (tested ? `Beyond ${district}, the District Sought` : "Beyond the Zoning in Force") : ["approved", "cd1"].includes(route) ? "Departures from the CD-1" : "Variances Sought";
+  // with nothing past a limit there is no departures page: the questions page says so (the finish review: a spread of
+  // one sentence a page)
+  if (vTable) add(3, vHead, `<h2 class="pt">${h(vHead)}</h2><div class="body">
+      ${route === "rezoning" ? `<p class="lead">${h(tested ? `Read against ${district}, the district sought. A figure past ${district}'s limits would need the Director of Planning's relaxation under ${district}, or a CD-1 in its place; each is a question for staff.` : `Each figure past ${district}'s limits is for the rezoning to set.`)}</p>` : ""}
+      ${route === "cd1" ? `<p class="lead">${h(`Read against ${inForce}'s by-law. A figure past its limits is a question for staff: a departure the by-law allows, or an amendment to the CD-1.`)}</p>` : ""}
+      ${route === "approved" && !Number((P.cd1 || {}).fsr) && !Number((P.cd1 || {}).height_m) ? `<p class="lead">The CD-1's own limits are not given in this package, so the figures are not read against it; the policy's benchmark is.</p>` : ""}
+      ${vTable}</div>`);
+  // what is open with staff besides the questions: the rows the overview and the policy table mark "Staff to advise"
+  const openRows = policies.filter(r => ["uncertain", "conditional"].includes(polState(r)[0])).map(r => [r.title, askOf(r)]);
+  const openList = openRows.length ? `<h3 class="gap">${chosen.length ? "Also for Staff's Advice" : "For Staff's Advice"}</h3><ul class="dots">${openRows.map(([t, a]) => `<li><b>${h(t)}.</b> ${h(a)}</li>`).join("")}</ul>` : "";
+  add(3, "Questions for City Staff", `<h2 class="pt">Questions for City Staff</h2><div class="body cols2">
+      <div>${vTable ? "" : `<p class="lead">${h(`Departures: none as read here. ${route === "cd1" ? `The proposal meets ${inForce}'s figures` : "The proposal meets the zoning's figures"}${chosen.length ? "; what we ask staff follows" : ""}.`)}</p>`}
+        ${chosen.length ? `<ol class="qs">${chosen.map(q => `<li>${h(q)}</li>`).join("")}</ol>` : openList ? "" : `<p>${h(noneOpen)}</p>`}${openList}</div>
+      <div>${Q.said.length ? `<h3>Already Said by City Staff</h3><ul class="dots">${Q.said.map(s => `<li>${h(String(s.line || ""))}</li>`).join("")}</ul>` : ""}
+        <h3${Q.said.length ? ' class="gap"' : ""}>Contact for This Inquiry</h3><p>${h([signer, office].filter(Boolean).join(", ") || "The applicant")}</p>
+        ${[P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}</div></div>`);
 
-  // 4 Appendices
-  add(4, SECTIONS[4], "", { kind: "divider" });
+  // ---- 4 Appendices
+  divider(4, SECTIONS[4]);
   if (lay && (lay.floors || []).length) {
     const groups = floorGroups(lay);
-    const street = streetName;
-    const P = plansLayout(groups.map(gr => plateTurn(gr.B, bearing)), groups.length), per = P.c * P.r;
-    const scaleWords = P.d ? `Scale 1:${fmtNum(P.d)} on an 11 × 17 sheet · project north up` : "Not to a standard scale · project north up";
+    const PL = plansLayout(groups.map(gr => plateTurn(gr.B, bearing)), groups.length), per = PL.c * PL.r;
+    const scaleWords = PL.d ? `Program blocking · scale 1:${fmtNum(PL.d)} on an 11 × 17 page · project north up` : "Program blocking · not to a standard scale · project north up";
     const keyOf = gs => { const seen = new Set(); for (const gr of gs) for (const z of gr.first.zones || []) seen.add(BLOCK_TONE[z.block] ? z.block : z.unit || z.block); return ZONE_KEY.filter(([k]) => seen.has(k)); };
+    const anyAcc = groups.some(gr => (gr.first.zones || []).some(z => z.accessible));
     for (let i = 0; i < groups.length; i += per) {
       const some = groups.slice(i, i + per);
       const key = keyOf(some);
       const one = gr => {
         const counts = UNITS.map(([k, w]) => [(gr.first.zones || []).filter(z => z.unit === k || (z.unit == null && z.block === k)).length, w.toLowerCase()]).filter(([c]) => c).map(([c, w]) => `${c} ${w}`).join(", ");
         return `<div class="pl"><h3 class="fl-h">${gr.building ? `${h(gr.building)} · ` : ""}${h(gr.name)}<span class="muted">${counts ? ` · ${h(counts)}` : ""}${gr.n > 1 ? ` · each of ${gr.n} floors` : ""}</span></h3>
-          ${floorSvg(gr.B, gr.first, P.cw, P.s, { bearing, street })}</div>`;
+          ${floorSvg(gr.B, gr.first, PL.cw, PL.s, { bearing, street: streetName })}</div>`;
       };
-      add(4, i === 0 ? "Floor Plans" : "Floor Plans (continued)", `<h2 class="pt">Floor Plans</h2><p class="scale-note">${h(scaleWords)}</p>
-        <div class="plans" style="grid-template-columns: repeat(${P.c}, 1fr)">${some.map(one).join("")}</div>
-        <div class="key">${key.map(([k, w]) => `<span><i style="background:${BLOCK_TONE[k] || "#fff"}"></i>${h(w)}</span>`).join("")}<span><i class="acc"></i>accessible home</span><span class="muted">First plans from the rules, at the program's areas; not a design.</span></div>`, { toc: i === 0 });
+      add(4, i === 0 ? "Floor Plans" : "Floor Plans, continued", `<h2 class="pt">Floor Plans</h2><p class="scale-note">${h(scaleWords)}</p>
+        <div class="plans" style="grid-template-columns: repeat(${PL.c}, 1fr)">${some.map(one).join("")}</div>
+        <div class="key">${key.map(([k, w]) => `<span><i style="background:${BLOCK_TONE[k] || "#fff"}"></i>${h(w)}</span>`).join("")}${anyAcc ? `<span><i class="acc"></i>accessible home</span>` : ""}</div>`, { toc: i === 0 });
     }
   }
   const sch = lay && lay.area_schedule;
@@ -576,260 +1035,427 @@ export function preappDocument(run) {
     const used = (sch.groups || []).map(x => x.key).filter(k => (sch.totals.m2 || {})[k]);
     const AREA_SHORT = { homes: "Homes", circulation: "Circulation", core: "Cores", program: "Program", amenity: "Amenity", services: "Services", non_residential: "Non-res.", spare: "Spare" };
     const n0 = x => fmtNum(Math.round(Number(x) || 0));
-    const pct = x => (x == null ? "" : `${Math.round(x * 100)}%`);
-    const abbr = { four_bed: "4B", three_bed_plus: "3B", two_bed: "2B", one_bed: "1B", studio: "ST" };
-    const byType = r => Object.entries(r.homes || {}).map(([k, c]) => `${c} ${abbr[k] || k}`).join(", ");
+    const abbr = { four_bed: "4 bed", three_bed_plus: "3 bed", two_bed: "2 bed", one_bed: "1 bed", studio: "studio" };
+    const byType = r => Object.entries(r.homes || {}).filter(([, c]) => c).map(([k, c]) => `${c} × ${abbr[k] || k}`).join(", ");
     const row = (r, tot) => `<tr${tot ? ' class="total"' : ""}><td>${h(r.name)}</td><td>${h(r.homes_total)}</td><td class="l">${h(byType(r))}</td>${used.map(k => `<td>${n0((r.m2 || {})[k])}</td>`).join("")}<td>${n0(r.gross_m2)}</td><td>${pct(r.efficiency)}</td></tr>`;
-    const floorsPer = chunk(sch.floors, () => 1, 26);
+    const floorsPer = chunk(sch.floors, () => 1, 24);
     floorsPer.forEach((fls, i) => {
-      add(4, i === 0 ? "Area Schedule" : "Area Schedule (continued)", `<h2 class="pt">Area Schedule</h2>
-        <section class="full"><table class="list num-r areas"><thead><tr><th>Floor</th><th>Homes</th><th class="l">By type</th>${used.map(k => `<th>${h(AREA_SHORT[k] || k)} m²</th>`).join("")}<th>Gross m²</th><th>Net to gross</th></tr></thead>
-          <tbody>${fls.map(r => row(r, false)).join("")}${i === floorsPer.length - 1 ? row({ name: "Total", homes_total: sch.totals.homes_total, homes: sch.totals.homes, m2: sch.totals.m2, gross_m2: sch.totals.gross_m2, efficiency: sch.totals.efficiency }, true) : ""}</tbody></table>
-          ${i === floorsPer.length - 1 ? `<p class="note">${h(sch.note || "")} ${sch.totals.homes_total} homes in ${n0(sch.totals.gross_m2)} m² gross, ${pct(sch.totals.efficiency)} of it homes. The same table is area-schedule.csv beside the run.</p>` : ""}</section>`, { toc: i === 0 });
+      const last = i === floorsPer.length - 1;
+      const gap = gfa && Math.abs(sch.totals.gross_m2 - gfa) > 1;
+      add(4, i === 0 ? "Area Schedule" : "Area Schedule, continued", `<h2 class="pt">Area Schedule</h2><div class="body"><table class="list num-r areas"><thead><tr><th>Floor</th><th>Homes</th><th class="l">By type</th>${used.map(k => `<th>${h(AREA_SHORT[k] || k)} m²</th>`).join("")}<th>Gross m²</th><th>Net to gross</th></tr></thead>
+          <tbody>${fls.map(r => row(r, false)).join("")}${last ? row({ name: "Total", homes_total: sch.totals.homes_total, homes: sch.totals.homes, m2: sch.totals.m2, gross_m2: sch.totals.gross_m2, efficiency: sch.totals.efficiency }, true) : ""}</tbody></table>
+          ${last ? `<p class="note">${h(`${sch.totals.homes_total} homes in ${n0(sch.totals.gross_m2)} m² gross as drawn, ${pct(sch.totals.efficiency)} of it homes.${gap ? ` The floor area read against the zoning is ${n0(gfa)} m² (FSR ${num(fsr, 2)}); the plans as drawn come to ${n0(sch.totals.gross_m2)} m², ${sch.totals.gross_m2 > gfa ? "over" : "under"} it by ${n0(Math.abs(sch.totals.gross_m2 - gfa))} m².` : ""}`)}</p>` : ""}</div>`, { toc: i === 0 });
     });
   }
   // the zoning and code clauses that apply, in reference order (the funders' layer and the money's are the memo's)
   const applied = res.filter(r => takesRef(r) && r.status !== "not_applicable" && !["E", "F"].includes(r.layer));
   const clauseRows = applied.map(r => ({ r, s: splitValues(r, L) }));
-  const cw = ({ r, s }) => Math.max(lines(r.title, 34), s.info !== undefined ? lines(s.info, 120) : Math.max(lines(s.proposed, 34), lines(s.permitted, 34), lines(s.ask, 62))) + 0.7;
-  const clausePages = chunk(clauseRows, cw, 40);
+  const cw = ({ r, s }) => Math.max(lines(r.title, 40), s.info !== undefined ? lines(noMoney(s.info), 130) : Math.max(lines(s.proposed, 46), lines(s.permitted, 46))) + 0.7;
+  const clausePages = chunk(clauseRows, cw, 36);
+  // another site's report is not this one's source (8 Dec 2026, both reviews: a referral report for 998 E 19th Ave was
+  // cited on another lot): a source whose title starts with a civic number this address does not carry is left out
+  const elsewhere = s => { const mm = /^(\d+[A-Za-z]?)\s+\S.*?\b(St|Ave|Blvd|Dr|Drive|Street|Avenue|Rd|Road|Way|Pl|Cres)\b/.exec(String(s.title || "")); return !!mm && !own.includes(` ${mm[1].toLowerCase()} `); };
   const srcNo = new Map(), sources = [];
   for (const r of applied) {
     const s = r.source || {};
-    if (!s.title && !s.url) continue;
+    if ((!s.title && !s.url) || elsewhere(s)) continue;
     const k = `${s.title || ""}|${s.url || ""}`;
     if (!srcNo.has(k)) { srcNo.set(k, sources.length + 1); sources.push({ ...s, cites: [] }); }
     sources[srcNo.get(k) - 1].cites.push(refOf[r.rule_id] || r.rule_id);
   }
   clausePages.forEach((rows, i) => {
-    add(4, i === 0 ? "Zoning and Code Clauses" : "Zoning and Code Clauses (continued)", `<h2 class="pt">Zoning and Code Clauses</h2>
-      <section class="full">${i === 0 ? `<p class="note top">${applied.length} clauses apply to this proposal. Proposed is what it puts forward; permitted or required is the clause's own limit; the ask is what stands between them. Each source is numbered on the last sheet.</p>` : ""}
-      <table class="list clauses"><colgroup><col style="width:4.5%"><col style="width:21%"><col style="width:9%"><col style="width:18%"><col style="width:18%"><col><col style="width:5%"></colgroup>
-        <thead><tr><th>Ref</th><th>Clause</th><th>Status</th><th>Proposed</th><th>Permitted or required</th><th>The ask</th><th>Source</th></tr></thead>
-        <tbody>${rows.map(({ r, s }) => { const k = srcNo.get(`${(r.source || {}).title || ""}|${(r.source || {}).url || ""}`); return `<tr><td class="ref">${h(refOf[r.rule_id] || "")}</td><td><b>${h(r.title)}</b>${(r.source || {}).section ? `<span class="cl">${h(r.source.section)}</span>` : ""}</td><td>${mark(r.status)}</td>${s.info !== undefined ? `<td colspan="3">${h(s.info || "no figures")}</td>` : `<td>${h(s.proposed || "—")}</td><td>${h(s.permitted || "—")}</td><td>${s.ask ? h(s.ask) : '<span class="muted">—</span>'}</td>`}<td class="ref">${k ? `S${k}` : ""}</td></tr>`; }).join("")}</tbody></table></section>`, { toc: i === 0 });
+    add(4, i === 0 ? "Zoning and Code Clauses" : "Zoning and Code Clauses, continued", `<h2 class="pt">Zoning and Code Clauses</h2><div class="body">
+      ${i === 0 ? `<p class="note top">${h(`${applied.length} clauses apply to this proposal as the rules stood on ${asOf}. Proposed is the scheme as read by the clause; permitted or required is the clause's own limit; each source is numbered on the Sources page.${F.asked > drawn && drawn ? ` The clauses read the option as entered, ${F.asked} homes; the plans as drawn place ${drawn}, the figure this package gives elsewhere.` : ""}`)}</p>` : ""}
+      <table class="list clauses"><colgroup><col style="width:5%"><col style="width:24%"><col style="width:13%"><col style="width:24%"><col><col style="width:5%"></colgroup>
+        <thead><tr><th>Ref</th><th>Clause</th><th>As read</th><th>Proposed</th><th>Permitted or required</th><th>Source</th></tr></thead>
+        <tbody>${rows.map(({ r, s }) => { const k = srcNo.get(`${(r.source || {}).title || ""}|${(r.source || {}).url || ""}`); return `<tr><td class="ref">${h(refOf[r.rule_id] || "")}</td><td><b>${h(r.title)}</b>${sectionOnly((r.source || {}).section, own) ? `<span class="cl">${h(sectionOnly(r.source.section, own))}</span>` : ""}</td><td>${said(polState(r))}</td>${s.info !== undefined ? `<td colspan="2">${h(noMoney(s.info || "No figures"))}</td>` : `<td>${s.proposed ? h(noMoney(s.proposed)) : unk("Not set")}</td><td>${s.permitted ? h(noMoney(s.permitted)) : unk("Not set")}</td>`}<td class="ref">${k ? `S${k}` : ""}</td></tr>`; }).join("")}</tbody></table></div>`, { toc: i === 0 });
   });
-  // sources and the colophon
-  // the sources fill halves of sheets, left then right; the colophon takes the next free half
-  const srcLine = s => `${s.title || s.url || ""}${s.section ? `, ${s.section}` : ""} · for ${s.cites.join(", ")}`;
-  const halves = sources.length ? chunk(sources, s => lines(srcLine(s), 128) + (s.url ? 1 : 0) + 0.7, 52) : [];
+  const srcPages = sources.length ? chunk(sources, s => lines(`${s.title || s.url || ""}${s.section ? `, ${s.section}` : ""}`, 110) + (s.url ? 1 : 0) + 0.7, 64) : [];
   let srcN = 0;
-  const blocks = halves.map((list, i) => {
+  srcPages.forEach((list, i) => {
     const start = srcN; srcN += list.length;
-    return side => `<section class="half ${side}"><h2 class="pt">${i === 0 ? "Sources" : "Sources, continued"}</h2><div class="hbody"><ol class="sources">${list.map((s, j) => `<li><span class="ref">S${start + j + 1}</span><span>${h(s.title || s.url)}${s.section ? `<span class="muted">, ${h(s.section)}</span>` : ""}<span class="muted"> · for ${h(s.cites.join(", "))}</span>${s.url ? `<br><span class="url">${h(s.url)}</span>` : ""}</span></li>`).join("")}</ol></div></section>`;
+    add(4, i === 0 ? "Sources" : "Sources, continued", `<h2 class="pt">Sources</h2><div class="body"><ol class="sources">${list.map((s, j) => `<li><span class="ref">S${start + j + 1}</span><span>${h(noMoney(ownOnly(s.title, own) || s.url))}${sectionOnly(s.section, own) ? `<span class="muted">, ${h(sectionOnly(s.section, own))}</span>` : ""}<span class="muted"> · for ${h(s.cites.join(", "))}</span>${s.url ? `<br><span class="url">${h(s.url)}</span>` : ""}</span></li>`).join("")}</ol></div>`, { toc: i === 0 });
   });
-  blocks.push(side => `<section class="half ${side}"><h2 class="pt">About this Package</h2><div class="hbody">
-        <dl class="facts">
-          <div><dt>Revision</dt><dd>${h(revA)}${draft ? (/^draft/i.test(revA) ? ", not issued" : " (a draft, not issued)") : ""}</dd></div>
+  add(4, "About this Package", `<h2 class="pt">About this Package</h2><div class="body cols3">
+      <div><dl class="facts">
+          <div><dt>Issue</dt><dd>${h(issued)}</dd></div>
+          <div><dt>Prepared by</dt><dd>${h([signer, office].filter(Boolean).join(", ") || "The applicant")}</dd></div>
           <div><dt>Rules as of</dt><dd>${h(asOf)}</dd></div>
-          <div><dt>Printed</dt><dd>${h(printed)}</dd></div>
-          <div><dt>Fingerprint</dt><dd class="mono">${h(((L.run || {}).stamp || {}).stamp || "")}</dd></div>
-          <div><dt>Option</dt><dd>${h(opt.name || opt.id || "")}</dd></div></dl>
-        <p class="disclaimer">Prepared with First Read, a feasibility screen. It is not legal or planning advice, and it is not affiliated with, reviewed by or a position of ${h(city)}. Every figure is read from public data and the rules as they stood on ${h(asOf)}; the City's own review decides.</p>
-        <p class="note">The memo this package is laid out from carries every rule the engine ran, with its numbers and source, and how to reproduce it: the same inputs under the same rules give the same fingerprint.</p></div></section>`);
-  for (let i = 0; i < blocks.length; i += 2) {
-    add(4, i === 0 ? (halves.length ? "Sources, and About this Package" : "About this Package") : "Sources (continued)", blocks.slice(i, i + 2).map((b, j) => b(j ? "r" : "l")).join(""), { toc: i === 0 });
-  }
+          <div><dt>Printed</dt><dd>${h(dateWords(todayISO()))}</dd></div></dl></div>
+      <div><p class="disclaimer">Prepared with First Read, a feasibility screen. It is not legal or planning advice, and it is not affiliated with, reviewed by or a position of ${h(city)}. Every figure is read from public data and the rules as they stood on ${h(asOf)}; the City's own review decides.</p>
+        <p>The drawings are indicative: program blocking and massing from the zoning's figures, to be developed by ${h(we)} with the City's advice.</p></div></div>`);
 
-  /* ---------------------------------------------------------------- contents and the sheets' frames */
+  /* ---------------------------------------------------------------- contents and the pages' frames */
+  if ((pages.length - 1) % 2 === 1) pages.push({ sec: 4, kind: "blank", toc: false, title: "" });
   const no = i => i + 1;
   const tocRows = [];
   pages.forEach((p, i) => {
     if (p.kind === "divider") tocRows.push(`<li class="toc-sec"><span>${p.sec}. ${h(p.title)}</span><b>${no(i)}</b></li>`);
     else if (p.toc && p.kind === "page") tocRows.push(`<li class="${p.sec ? "toc-p" : "toc-top"}"><span>${h(p.title)}</span><b>${no(i)}</b></li>`);
   });
-  const glance = [
-    [homesTotal ? String(homesTotal) : "—", homesTotal === 1 ? "home" : "homes"],
-    [storeys ? String(storeys) : "—", Number(storeys) === 1 ? "storey" : "storeys"],
-    [height ? `${num(height, 1)} m` : "—", "high"],
-    [gfa ? fmtNum(Math.round(gfa)) : "—", "m² floor area"],
-    [fsr != null ? num(fsr, 2) : "—", "floor space ratio"],
-    [site.site_area_m2 ? fmtNum(Math.round(site.site_area_m2)) : "—", "m² site"],
-  ];
-  pages[contentsAt].body = `
-    <section class="half l"><h2 class="pt">At a Glance</h2><div class="hbody">
-      <div class="glance">${glance.map(([v, k]) => `<div><p class="gv">${h(v)}</p><p class="gk">${h(k)}</p></div>`).join("")}</div>
-      <div class="rule-block"><p class="tm-k">${h(Z.short)} · the approval route</p>${routesHtml}</div>
-      <p class="note">${h(plural(qItems.length, "question"))} for City staff; ${h(plural(relax.length, "figure"))} ${h(PAST.glance)}.</p></div></section>
-    <section class="half r"><h2 class="pt">Contents</h2><div class="hbody"><ol class="toc">${tocRows.join("")}</ol>
-      <p class="disclaimer small">Prepared with First Read, a feasibility screen; not legal or planning advice, and not affiliated with or reviewed by ${h(city)}.</p></div></section>`;
+  pages[contentsAt].body = `<h2 class="pt">Table of Contents</h2><div class="body">
+      <ol class="toc">${tocRows.join("")}</ol>
+      <p class="credit">Prepared with First Read, a feasibility screen; not legal or planning advice, and not affiliated with or reviewed by ${h(city)}.</p></div>`;
 
-  const total = pages.length;
-  const sheet = (p, i) => {
-    if (p.kind === "cover") return `<div class="pg cover">${p.body}</div>`;
+  const footL = n => `<p class="rf l"><span class="pn">${n}</span>${office ? `<b>${h(office)}</b>` : person ? h(person) : ""}</p>`;
+  const footR = n => `<p class="rf r"><b>${h(project)}</b> ${PREAPP_TITLE}<span class="pn">${n}</span></p>`;
+  const frame = (p, i) => {
+    const n = no(i), s = n % 2 === 0 ? "l" : "r";
+    if (p.kind === "blank") return `<div class="pg ${s} blank"></div>`;
+    if (p.kind === "field") return `<div class="pg ${s} field"></div>`;
     if (p.kind === "divider") {
       const inSec = pages.filter(x => x.sec === p.sec && x.kind === "page" && x.toc).map(x => x.title);
-      return `<div class="pg divider"><div class="dv-field"></div><div class="dv-title"><p class="dv-name">${p.sec}. ${h(p.title)}</p>${inSec.length ? `<ul class="dv-list">${inSec.map(t => `<li>${h(t)}</li>`).join("")}</ul>` : ""}</div>
-        <p class="rf r"><b>${h(project)}</b> ${PREAPP_TITLE} <span class="pn">${no(i)}</span></p></div>`;
+      return `<div class="pg ${s} divider"><div class="dv-title"><p class="dv-name">${p.sec}. ${h(p.title)}</p>${inSec.length ? `<ul class="dv-list">${inSec.map(t => `<li>${h(t)}</li>`).join("")}</ul>` : ""}</div>${s === "l" ? footL(n) : footR(n)}</div>`;
     }
-    const secWords = p.sec ? `Section ${p.sec}: ${SECTIONS[p.sec]}` : p.title.split(" · ")[0];
-    return `<div class="pg">
-      <p class="rh l">${h(secWords)}</p><p class="rh r">${h(project)} · ${h(revA)} · rules as of ${h(asOf)}</p>
-      ${p.body}
-      <p class="rf l">${who ? `Prepared by <b>${h(who)}</b> · ` : ""}First Read</p>
-      <p class="rf r"><b>${h(project)}</b> ${PREAPP_TITLE} <span class="pn">${no(i)} of ${total}</span></p></div>`;
+    const head = p.sec ? `<p class="rh ${s}">Section ${p.sec}: ${h(SECTIONS[p.sec])}</p>` : "";
+    return `<div class="pg ${s}">${head}${p.body}${s === "l" ? footL(n) : footR(n)}</div>`;
   };
+  const spreads = [];
+  for (let i = 1; i < pages.length; i += 2) spreads.push(`<div class="spread">${frame(pages[i], i)}${pages[i + 1] ? frame(pages[i + 1], i + 1) : ""}</div>`);
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(`${project} · ${PREAPP_TITLE} · ${revA}`)}</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(`${project} · ${PREAPP_TITLE} · ${issued}`)}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <style>${CSS}</style></head><body>${pages.map(sheet).join("\n")}</body></html>`;
+    <style>:root { --field: ${accent}; --field-ink: ${fieldInk}; }${CSS}</style></head><body>
+    <div class="pg cover">${pages[0].body}</div>
+    ${spreads.join("\n")}</body></html>`;
 }
 
-/* The sheets: 17 x 11 in, landscape, no printer margin; each `.pg` is one sheet and lays itself out. */
+/* A 3D figure drawn with the view's switches set for it, and the screen's put back after. */
+function drawn3d(draw, set) {
+  const keep = { program: VIEW3D.program, shadows: VIEW3D.shadows };
+  Object.assign(VIEW3D, set);
+  try { return draw().replace(/ tabindex="0"/, ""); } catch (e) { return ""; } finally { Object.assign(VIEW3D, keep); }
+}
+
+/* A colour's relative luminance, to set the field's type in white or ink (an office's own colour may be light). */
+function luminance(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/* The approval route in the words a planner uses (8 Dec 2026, the planner's review): the zoning in force, then each
+   of the three routes, and what the package asks. */
+function routeLines(F, opt) {
+  const { route, tested, inForce, district } = F;
+  const row = (k, v) => `<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`;
+  const first = F.variances.find(v => v.kind !== "listed" && !/^benchmark/.test(v.key));
+  if (route === "approved") {
+    // Council's approval is not the by-law's enactment (the finish review): the zoning in force says which it is
+    return `<dl class="route">${row("Zoning in force", `${cap(F.zoning.long)}.`)}
+      ${row("Outright", F.enacted ? "Not applicable: the CD-1 governs." : `Not applicable: the proposal follows the rezoning, not ${inForce || "the district as found"}.`)}
+      ${row("Route", `A development permit under the CD-1${F.enacted ? "" : ", once its by-law is enacted"}. Departures from the by-law or the approved form of development are listed as asks.`)}</dl>`;
+  }
+  if (route === "cd1") {
+    return `<dl class="route">${row("Zoning in force", `${F.cd1Name}.`)}
+      ${row("Outright", "Not applicable: the CD-1 governs.")}
+      ${row("Route", `A development permit under ${F.cd1Name}. ${F.variances.length ? "Departures from its by-law are listed as asks." : "No departure from its by-law is sought as read here."}`)}</dl>`;
+  }
+  if (route === "rezoning") {
+    return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
+      ${row("Outright", `Not allowed: this proposal needs a rezoning${tested ? `; it is designed to ${district}'s schedule, which only a rezoning gives the lot` : ""}.`)}
+      ${row("Director of Planning's discretion", `Not sufficient: the proposal exceeds what may be approved under ${inForce || "the zoning in force"}.`)}
+      ${row("Rezoning", `Sought${inForce ? ` from ${inForce}` : ""}${tested ? ` to ${district}` : ""}${F.policy ? ` under ${F.policy}` : ""}; whether staff would support it is the question of this inquiry.`)}</dl>
+      ${tested ? `<p class="note">Figures marked "sought" apply only if Council approves the rezoning.</p>` : ""}`;
+  }
+  if (route === "relax") {
+    return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
+      ${row("Outright", first ? `Not allowed: ${lc(first.figure)} proposed at ${propWords(first)} against ${lc(limitWords(first))}.` : "Not allowed as read here.")}
+      ${row("Director of Planning's discretion", `Requested under ${inForce || "the schedule"}${first && first.clause ? `, ${first.clause}` : ""}.`)}
+      ${row("Rezoning", "Not required.")}</dl>
+      <p class="note">The decision rests with the Director of Planning; this package states the request, not the outcome.</p>`;
+  }
+  return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
+    ${row("Outright", "The proposal meets the schedule's figures as read here.")}
+    ${row("Route", "A development permit; no relaxation or rezoning is sought.")}</dl>`;
+}
+
+/* The Project Overview: the lot today, what the zoning permits, what is proposed, each figure's standing, and the
+   question each variance is asked in (8 Dec 2026, Kai: "project overview should show current existing stats vs
+   proposed stats"; the rows are the planner's). A tested district adds a column for the district sought. */
+function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
+  const { route, tested, approved, inForce, district, rows, homes, storeys, height, gfa, fsr, area } = F;
+  const E = F.existing, P = info.project || {}, cd1 = P.cd1 || {};
+  const res = run.ledger.results || [];
+  const G = fig => rows.find(r => r.figure === fig) || null;
+  const sch = scheduleIn(inForce);                          // the zoning in force, from the rule stack
+  const schD = tested ? scheduleIn(district) : sch;
+  const ex = (v, w = "Not known: survey") => (v == null || v === "" ? unk(w) : h(v));
+  const limitOf = (r, unit = "") => (r && r.limit != null && r.limit_kind !== "listed" ? `${r.limit_kind === "minimum" ? "at least " : r.limit_kind === "maximum" ? "at most " : ""}${num(r.limit)}${unit ? ` ${unit}` : r.unit ? ` ${r.unit}` : ""}` : "");
+  const atMost = (v, unit = "") => (v != null ? `at most ${num(v)}${unit}` : "");
+  const atLeast = v => (v != null ? `at least ${num(v)} m` : "");
+  const nc = "Not checked";
+  const homesTotal = F.drawn || homes.reduce((t, r) => t + r[2], 0);
+  const cov = coverageOf(pm, lay, area);
+  const fam = res.find(r => r.check === "family_unit_share" && r.status !== "not_applicable");
+  const fv = fam ? fam.values || {} : {};
+  const shd = res.find(r => r.check === "social_housing_definition" && r.status !== "not_applicable");
+  const sh = shd ? shd.values || {} : {};
+  const tr = res.find(r => r.check === "tree_replacement" && r.status !== "not_applicable");
+  const tv = tr ? tr.values || {} : {};
+  const two = homes.filter(([k]) => ["two_bed", "three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+  const three = homes.filter(([k]) => ["three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
+  const placedBy = ((lay && lay.area_schedule) || {}).totals ? lay.area_schedule.totals.homes || {} : {};
+  const nets = ((lay && lay.program) || []).filter(b => b.net_m2_each != null && placedBy[b.key] !== 0).map(b => Number(b.net_m2_each));
+  const amen = ((lay && lay.program) || []).filter(b => b.key === "amenity").reduce((t, b) => t + (Number(b.area_m2) || 0), 0);
+  const drawnParking = !!lay && (lay.floors || []).some(fl => (fl.zones || []).some(z => /park/.test(String(z.block))));
+  const useLimit = r => (r && r.limit ? String(r.limit).replace(/;\s*/g, "; ") : "");
+  // the proposed use's own standing in each schedule, not the schedule's list of uses (the finish review: RM-8's list
+  // left a planner to see for themselves that it names no Multiple Dwelling)
+  const uIn = useIn(sch && sch.uses, opt), uSought = tested ? useIn(schD && schD.uses, opt) : null;
+  // the permitted column: under an approved rezoning the CD-1's (from the flow), for a tested district the zoning in
+  // force (the rule stack's), else the district the ledger read
+  const permitted = approved ? {
+    zoning: `CD-1${F.bylaw ? ` (By-law ${F.bylaw})` : ""}`, fsr: Number(cd1.fsr) ? `at most ${num(cd1.fsr, 2)}` : "",
+    height: [Number(cd1.height_m) ? `at most ${num(cd1.height_m, 1)} m` : "", Number(cd1.storeys) ? `${cd1.storeys} storeys` : ""].filter(Boolean).join(", "),
+    use: "", coverage: "", front: "", side: "", rear: "", homes: Number(cd1.homes) ? String(cd1.homes) : "",
+  } : tested ? {
+    zoning: inForce, fsr: atMost(sch && sch.fsr), height: sch && sch.height != null ? `at most ${num(sch.height, 1)} m${sch.storeys ? `, ${sch.storeys} storeys` : ""}` : "",
+    use: uIn ? uIn.words : usesWords(sch && sch.uses), coverage: sch && sch.coverage != null ? `at most ${pct(sch.coverage)}` : "",
+    front: atLeast(sch && sch.front), side: atLeast(sch && sch.side), rear: atLeast(sch && sch.rear), homes: sch && sch.homes != null ? `at most ${sch.homes}` : "",
+  } : {
+    zoning: district, fsr: limitOf(G("Floor space ratio")), height: limitOf(G("Building height")), use: uIn ? uIn.words : useLimit(G("Use")),
+    coverage: schD && schD.coverage != null ? `at most ${pct(schD.coverage)}` : "",
+    front: limitOf(G("Front yard")), side: limitOf(G("Side yard")), rear: limitOf(G("Rear yard")), homes: "",
+  };
+  // the district sought: the ledger's rows where it has them, else the rule stack's schedule (Keefer, RM-8: the ledger
+  // held no FSR row, and the column read "Not checked" against a schedule that sets 1.2)
+  const htOf = s => (s && s.height != null ? `at most ${num(s.height, 1)} m${s.storeys ? `, ${s.storeys} storeys` : ""}` : "");
+  const sought = tested ? { zoning: `${district} (sought)`, fsr: limitOf(G("Floor space ratio")) || atMost(schD && schD.fsr), height: limitOf(G("Building height")) || htOf(schD),
+    use: uSought ? uSought.words : useLimit(G("Use")) || usesWords(schD && schD.uses),
+    coverage: schD && schD.coverage != null ? `at most ${pct(schD.coverage)}` : "", front: limitOf(G("Front yard")) || atLeast(schD && schD.front),
+    side: limitOf(G("Side yard")) || atLeast(schD && schD.side), rear: limitOf(G("Rear yard")) || atLeast(schD && schD.rear), homes: schD && schD.homes != null ? `at most ${schD.homes}` : "" } : null;
+  // the floor area each FSR gives on this lot
+  const fsrNum = s => { const m = /at most ([\d.,]+)/.exec(String(s || "")); return m ? Number(m[1].replace(/,/g, "")) : null; };
+  const floorAt = s => { const f = fsrNum(s); return f != null && area ? `at most ${m2(f * area)}` : ""; };
+  permitted.floor = floorAt(permitted.fsr);
+  if (sought) sought.floor = floorAt(sought.fsr);
+  const permittedMiss = approved ? "Not given" : nc;
+  const sb = opt.setbacks_m || {};
+  const yard = k => { const r = G(`${cap(k)} yard`); return r && r.proposed != null ? `${num(r.proposed)} m` : sb[k] != null ? `${num(sb[k])} m` : ""; };
+  const vOf = key => F.variances.find(v => v.key === key);
+  const past = tested || route === "cd1" ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: variance sought";
+  // a row's standing: against the CD-1's figures under an approved rezoning, else the district read's row
+  const st = (fig, key) => {
+    if (approved) return vOf(key) ? ["conditional", "Exceeds: departure sought"] : Number(cd1[key === "height" ? "height_m" : key]) ? ["pass", "Meets"] : null;
+    return G(fig) ? standing(G(fig), route, tested) : vOf(fig) ? ["conditional", past] : null;
+  };
+  const useSt = tested && uSought ? useStanding(uSought, true) : G("Use") ? standing(G("Use"), route, tested) : approved ? null : useStanding(uIn, false);
+  const famDrawn = familyOnDrawn(fam, homes);
+  const hKey = vOf("benchmark_height") ? "benchmark_height" : approved ? "height" : "Building height";
+  const hSt = vOf("benchmark_height") ? ["conditional", "Above the policy's benchmark"] : st("Building height", "height");
+  const R = [
+    // [figure, existing, permitted, sought, proposed, standing, question key]
+    ["Zoning", ex(approved ? `${inForce || "The district"}${F.enacted ? " before the rezoning" : ""}` : inForce, "Not found"), permitted.zoning, sought && sought.zoning, h(tested ? `${district} (sought)` : route === "rezoning" ? "Rezoning sought" : approved && !F.enacted ? "CD-1, approved; enactment to be confirmed" : "No change"), null, ""],
+    // null: no limit is set on this figure at all, so the cell stays empty; "": a limit we did not find
+    ["Site area", ex(area ? `${m2(area)} (${ft2(area)})` : ""), null, null, h("No change"), null, ""],
+    ["Frontage × depth", ex(site.frontage_m ? `${num(site.frontage_m, 1)} × ${num(site.depth_m, 1)} m` : ""), limitOf(G("Site frontage")), "", h("No change"), G("Site frontage") ? standing(G("Site frontage"), route, tested) : null, "Site frontage"],
+    ["Use", ex(E.use, "Not provided"), permitted.use, sought && sought.use, h(cap(((G("Use") || {}).proposed) || buildingWords(run, pm))), useSt, "use"],
+    ["Floor area", ex(E.floor ? `${m2(E.floor)}${E.floorBasis === "entered" ? "" : ", estimated"}` : ""), permitted.floor, sought && sought.floor, h(gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""), null, ""],
+    ["Floor space ratio", ex(E.floor && area ? num(E.floor / area, 2) : ""), permitted.fsr, sought && sought.fsr, h(fsr != null ? num(fsr, 2) : ""), st("Floor space ratio", "fsr"), approved ? "fsr" : "Floor space ratio"],
+    ["Height", ex(E.height ? `${num(E.height, 1)} m${E.storeys ? `, ${plural(E.storeys, "storey")}` : ""}` : ""), permitted.height, sought && sought.height,
+      h([height ? `${num(height, 1)} m` : "", storeys ? plural(Number(storeys), "storey") : ""].filter(Boolean).join(", ")), hSt, hKey],
+    ["Site coverage", ex(E.footprint && area ? pct(E.footprint / area) : ""), permitted.coverage, sought && sought.coverage, h(cov != null ? pct(cov) : ""), vOf("coverage") ? ["conditional", past] : null, "coverage"],
+    ["Front yard", unk("Not known: survey"), permitted.front, sought && sought.front, h(yard("front")), approved ? null : (G("Front yard") ? standing(G("Front yard"), route, tested) : null), "Front yard"],
+    ["Side yards", unk("Not known: survey"), permitted.side, sought && sought.side, h(yard("side")), approved ? null : (G("Side yard") ? standing(G("Side yard"), route, tested) : null), "Side yard"],
+    ["Rear yard", unk("Not known: survey"), permitted.rear, sought && sought.rear, h(yard("rear")), approved ? null : (G("Rear yard") ? standing(G("Rear yard"), route, tested) : null), "Rear yard"],
+    ["Homes", ex(E.homes != null ? `${E.homes}${E.rental != null ? `, ${E.rental} rented` : ""}` : "", "Not provided"), permitted.homes, sought && sought.homes, h(homesTotal ? String(homesTotal) : ""), null, ""],
+    ["Homes by type", unk("Not applicable"), null, null, h(homes.map(([, w, n]) => `${n} ${w.toLowerCase()} (${pct(homesTotal ? n / homesTotal : null)})`).join(", ")), null, ""],
+    ["Family homes", unk("Not applicable"), fv.min_two_plus_bed_share != null ? `at least ${pct(fv.min_two_plus_bed_share)} with two bedrooms or more${fv.min_three_plus_bed_share != null ? `, ${pct(fv.min_three_plus_bed_share)} three` : ""} (the City's policy)` : "", "",
+      h(homesTotal ? `${pct(two / homesTotal)} two bedrooms or more, ${pct(three / homesTotal)} three or more` : ""), famDrawn ? famDrawn[1] : fam ? (RULE_WORDS[fam.status] || null) : null, ""],
+    ["Home sizes, net", unk("Not applicable"), nets.length ? "BC Housing's minimum areas" : "", "", h(nets.length ? `${num(Math.min(...nets), 1)} to ${num(Math.max(...nets), 1)} m²` : ""), null, ""],
+    ["Tenure", ex(E.rental != null ? `${E.rental} rented homes` : "", "Not provided"), shd ? "The social housing definition" : "", "",
+      h([opt.tenure ? optWord("option", "tenure", opt.tenure) : "", sh.share_below_hils != null ? `${pct(sh.share_below_hils)} below the Housing Income Limits` : "", sh.housing_agreement_years ? `a ${sh.housing_agreement_years}-year housing agreement` : ""].filter(Boolean).join("; ")), shd ? (RULE_WORDS[shd.status] || null) : null, ""],
+    ["Amenity", unk("Not known: survey"), "", "", h(amen ? m2(amen) : ""), null, ""],
+    ["Parking", unk("Not known: survey"), "", "", h(opt.parking_spaces != null ? `${opt.parking_spaces} spaces${drawnParking ? "" : ", not yet drawn"}` : ""), null, ""],
+    ["Bicycles", unk("Not known: survey"), "", "", h(opt.bicycle_spaces != null ? `${opt.bicycle_spaces} spaces, not yet drawn` : ""), null, ""],
+    ["Trees", ex(E.trees != null ? `${E.trees} on the lot` : ""), tv.schedule_c_required != null ? `${tv.schedule_c_required} after building` : "", "",
+      h(tv.retained != null ? `${tv.retained} retained, ${tv.replacements_proposed ?? 0} planted` : ""), tr ? (RULE_WORDS[tr.status] || null) : null, ""],
+  ];
+  const cell = (v, miss) => (v === null ? "" : v ? h(v) : unk(miss));
+  const pastRow = r => r[5] && r[5][0] === "conditional";
+  return `<table class="ovw${sought ? " five" : ""}"><colgroup><col style="width:${sought ? 12 : 14}%"><col style="width:${sought ? 15 : 19}%"><col style="width:${sought ? 18 : 23}%">${sought ? `<col style="width:18%">` : ""}<col><col style="width:${sought ? 14 : 17}%"></colgroup>
+    <thead><tr><th>Figure</th><th>Existing</th><th>Permitted, ${approved ? "CD-1" : h(tested ? `${inForce || "zoning"} (in force)` : district || "zoning")}</th>${sought ? `<th>Sought, ${h(district)}</th>` : ""}<th>Proposed</th><th>As read</th></tr></thead>
+    <tbody>${R.map(r => `<tr${pastRow(r) ? ' class="past"' : ""}><th scope="row">${h(r[0])}</th><td>${r[1]}</td><td>${cell(r[2], approved ? permittedMiss : nc)}</td>${sought ? `<td>${cell(r[3], nc)}</td>` : ""}<td>${r[4] ? r[4] : unk("Not set")}</td><td>${r[5] ? said(r[5]) : ""}${pastRow(r) && r[6] && qOf(r[6]) ? ` <span class="qt">Q${qOf(r[6])}</span>` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="note">${h([
+      "Existing from the City's open data and the applicant; proposed is the scheme as drawn.",
+      tested ? `Permitted is ${inForce}, the zoning in force, as the rule stack holds it; sought is ${district}, which applies only if Council rezones the lot.` : "",
+      approved ? `The CD-1's limits are the applicant's, from its by-law; ${inForce || "the district"} before the rezoning set ${[limitOf(G("Floor space ratio")) && `a floor space ratio ${limitOf(G("Floor space ratio"))}`, limitOf(G("Building height")) && `a height ${limitOf(G("Building height"))}`].filter(Boolean).join(" and ") || "its own limits"}.` : "",
+      "A row ruled at its ends is past the zoning; its question for staff is numbered.",
+    ].filter(Boolean).join(" "))}</p>`;
+}
+
+/* The pages: 11 x 17 landscape, no printer margin. The cover is one page; the rest are bound two to a PDF page
+   (34 x 11), each `.pg` laying itself out. */
 const CSS = `
-  @page { size: 17in 11in; margin: 0; }
+  @page { size: 34in 11in; margin: 0; }
+  @page cover { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; font: 400 8.6pt/1.45 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
-  @media screen { body { background: #d9dde2; padding: 0.2in 0; } .pg { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
-  .pg { position: relative; width: 17in; height: 11in; overflow: hidden; background: #ffffff; break-after: page; page-break-after: always; }
-  .pg:last-child { break-after: auto; page-break-after: auto; }
+  body { margin: 0; font: 400 8.8pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
+  ::selection { background: #eaf0f8; color: #14181d; }
+  @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread, .pg.cover { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
+  .spread { display: flex; width: 34in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; }
+  .spread:last-child { break-after: auto; page-break-after: auto; }
+  .pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in; overflow: hidden; background: #ffffff; }
+  .pg.cover { page: cover; break-after: page; page-break-after: always; }
+  @media screen { .spread .pg.l { box-shadow: inset -1px 0 0 #e3e6ea; } }
   p { margin: 0 0 6pt; }
   .muted { color: #5f6672; }
-  .small { font-size: 7.6pt; line-height: 1.42; }
-  .mono { font-family: "IBM Plex Mono", Consolas, monospace; }
-  .note { font-size: 7.4pt; color: #3d4752; line-height: 1.42; }
+  .unk { color: #5f6672; font-style: italic; }
+  .note { font-size: 7.6pt; color: #3d4752; line-height: 1.45; max-width: 7.2in; }
   .note.top { margin-bottom: 8pt; }
-  .lead { font-size: 10pt; line-height: 1.5; margin-bottom: 12pt; }
-  .disclaimer { font-weight: 500; color: #1f2933; margin-top: 14pt; }
+  .lead { font-size: 10.5pt; line-height: 1.5; margin-bottom: 12pt; }
+  .disclaimer { font-weight: 500; color: #1f2933; }
+  .credit { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 7.2pt; color: #5f6672; max-width: 7in; }
 
-  /* the running head and foot: the section over a rule on the left, the project and revision on the right */
-  .rh { position: absolute; top: 0.42in; width: 7.5in; margin: 0; padding-bottom: 5pt; border-bottom: 0.6pt solid #1f2933;
+  /* the running head (the section over a rule, on the outer edge) and the running foot (the number and the office on a
+     left page, the project and the number on a right) */
+  .rh { position: absolute; top: 0.42in; width: 7.6in; margin: 0; padding-bottom: 5pt; border-bottom: 0.6pt solid #1f2933;
         font: 500 6.6pt/1 "IBM Plex Sans", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
-  .rh.l { left: 0.6in; } .rh.r { right: 0.6in; text-align: right; color: #5f6672; border-bottom-color: #9aa3ad; }
-  .rf { position: absolute; bottom: 0.36in; margin: 0; font-size: 6.8pt; color: #5f6672; }
+  .rh.l { left: 0.6in; } .rh.r { right: 0.6in; text-align: right; }
+  .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 7pt; color: #5f6672; }
   .rf.l { left: 0.6in; } .rf.r { right: 0.6in; text-align: right; }
-  .rf b { color: #1f2933; font-weight: 600; margin-right: 3pt; }
-  .rf .pn { color: #1f2933; margin-left: 8pt; }
+  .rf b { color: #1f2933; font-weight: 600; margin-right: 4pt; }
+  .rf.l .pn { color: #1f2933; margin-right: 10pt; }
+  .rf.r .pn { color: #1f2933; margin-left: 10pt; }
 
-  /* titles: light and large, as a presentation set's */
-  .pt { margin: 0; font: 300 26pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
-  .pg > .pt { position: absolute; left: 0.6in; top: 0.86in; }
-  h3 { font-size: 9.6pt; font-weight: 600; margin: 0 0 7pt; color: #14181d; }
-  h3.gap { margin-top: 16pt; }
-  h4 { font-size: 8.6pt; font-weight: 600; margin: 10pt 0 4pt; }
+  /* titles: light and large, as a presentation set's; the body below them on the page's margins */
+  .pt { position: absolute; left: 0.6in; top: 0.9in; margin: 0; font: 300 30pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
+  h3 { font-size: 10pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
+  h3.gap { margin-top: 18pt; }
+  h4 { font-size: 9pt; font-weight: 600; margin: 14pt 0 5pt; color: #14181d; }
   h4:first-child { margin-top: 0; }
-  .sub-title { font: 300 17pt/1.2 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 12pt; }
-
-  /* the frames a sheet is laid out in: two halves, or a text column beside a drawing, or the whole width */
-  .half { position: absolute; top: 0.86in; bottom: 0.82in; width: 7.5in; display: flex; flex-direction: column; }
-  .half.l { left: 0.6in; } .half.r { right: 0.6in; }
-  .half .hbody { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 0.42in; overflow: hidden; display: flex; flex-direction: column; }
-  .half .hbody.two-col { display: grid; }
-  .side { position: absolute; left: 0.6in; top: 1.72in; bottom: 0.82in; width: 4.1in; overflow: hidden; }
-  .main { position: absolute; left: 5.1in; right: 0.6in; top: 0.9in; bottom: 0.82in; display: flex; flex-direction: column; }
-  .main.stack { gap: 0.18in; }
-  .full { position: absolute; left: 0.6in; right: 0.6in; top: 1.72in; bottom: 0.82in; display: flex; flex-direction: column; overflow: hidden; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.4in; align-content: start; }
+  .sub-title { font: 300 18pt/1.2 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; }
+  .body { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.9in; }
+  .body.split { display: grid; grid-template-columns: 4.3in minmax(0, 1fr); column-gap: 0.55in; }
+  .body.split.wide { grid-template-columns: 5.6in minmax(0, 1fr); }
+  .body.cols2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.6in; align-content: start; }
+  .body.cols3, .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.55in; align-content: start; }
+  .body p, .body li { max-width: 5.2in; }
 
   /* a drawing fitted to the room it is given, its caption under it */
-  .dwg { margin: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .dwg.sec { flex: 0 0 34%; } .dwg.grow { flex: 1 1 66%; }
+  .dwg { margin: 0; min-height: 0; display: flex; flex-direction: column; height: 100%; }
   .dwg .sv { position: relative; flex: 1 1 auto; min-height: 0; }
   .dwg .sv > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .dwg figcaption { flex: 0 0 auto; font-size: 7.2pt; color: #3d4752; padding-top: 4pt; margin-top: 4pt; border-top: 0.4pt solid #d5dae0; }
-  .dwg figcaption b { color: #1f2933; }
-  .fl-h { font-size: 9pt; margin: 0 0 4pt; }
-  .fl-h .muted { font-weight: 400; }
-  .plans { position: absolute; left: 0.6in; right: 0.6in; top: 1.72in; bottom: 0.85in; display: grid; column-gap: 25pt; row-gap: 14pt; align-content: start; }
-  .pl svg { display: block; }
-  .scale-note { position: absolute; right: 0.6in; top: 1.2in; margin: 0; font-size: 7.4pt; color: #5f6672; }
-  /* an engine sheet at its printed size (sheetAt), centred in its room */
   .dwg .sv.at { display: flex; align-items: center; justify-content: center; }
   .dwg .sv.at > svg { position: static; }
-  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.62in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 6.8pt; color: #3d4752; }
-  .key i { display: inline-block; width: 9pt; height: 6pt; margin-right: 3pt; vertical-align: -0.5pt; border: 0.4pt solid #5f6672; }
+  .dwg figcaption { flex: 0 0 auto; font-size: 7.4pt; color: #3d4752; padding-top: 4pt; margin-top: 4pt; border-top: 0.4pt solid #d5dae0; }
+  .dwg figcaption b { color: #1f2933; }
+  .kk { display: inline-flex; align-items: center; gap: 3pt; margin-left: 9pt; }
+  .kk i, .key i { display: inline-block; width: 9pt; height: 6pt; border: 0.4pt solid #5f6672; }
+  .fl-h { font-size: 9pt; margin: 0 0 4pt; }
+  .fl-h .muted { font-weight: 400; }
+  .plans { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.95in; display: grid; column-gap: 25pt; row-gap: 14pt; align-content: start; }
+  .pl svg { display: block; }
+  .scale-note { position: absolute; right: 0.6in; top: 1.3in; margin: 0; font-size: 7.6pt; color: #5f6672; }
+  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.66in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 7pt; color: #3d4752; }
+  .key i { margin-right: 3pt; vertical-align: -0.5pt; }
   .key i.acc { width: 5pt; height: 5pt; border-radius: 50%; background: #245f9c; border: 0; }
 
   /* facts: a label over its value, as a data sheet */
   .facts { margin: 0; }
-  .facts > div { margin: 0 0 7pt; break-inside: avoid; }
-  .facts dt { font-size: 7.2pt; color: #5f6672; }
-  .facts dd { margin: 0; font-size: 9pt; }
+  .facts > div { margin: 0 0 8pt; break-inside: avoid; }
+  .facts dt { font-size: 7.4pt; color: #5f6672; }
+  .facts dd { margin: 0; font-size: 9.4pt; }
 
   /* tables: ruled rows on white */
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8pt; line-height: 1.38; margin: 0 0 6pt; }
-  th, td { text-align: left; vertical-align: top; padding: 4pt 6pt 4pt 0; border-bottom: 0.4pt solid #d5dae0; overflow-wrap: anywhere; }
-  thead th { font-size: 6.4pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.9pt solid #1f2933; padding-top: 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.4pt; line-height: 1.4; margin: 0 0 8pt; }
+  th, td { text-align: left; vertical-align: top; padding: 4pt 8pt 4pt 0; border-bottom: 0.4pt solid #d5dae0; overflow-wrap: anywhere; }
+  thead th { font-size: 6.6pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.9pt solid #1f2933; padding-top: 0; }
   tbody th { font-weight: 600; }
-  .cmp td, .cmp tbody th { font-size: 8.8pt; padding-top: 5pt; padding-bottom: 5pt; }
-  .cl { display: block; font-size: 6.8pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
-  .routes th { font-weight: 500; }
+  .cl { display: block; font-size: 7pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
   .num-r td, .num-r th { text-align: right; }
   .num-r td:first-child, .num-r th:first-child, .num-r .l { text-align: left; }
   tr.total td { font-weight: 600; border-top: 0.9pt solid #1f2933; }
-  .areas td, .areas th { font-size: 8.4pt; }
   .areas td.l, .areas th.l { padding-left: 14pt; }
-  .clauses td, .clauses th { font-size: 7.4pt; }
-  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7pt; color: #1f2933; }
+  .clauses td, .clauses th { font-size: 7.6pt; }
+  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.2pt; color: #1f2933; }
+  /* the overview: one row a figure, a row past the zoning ruled at its two ends and keyed to its question */
+  .ovw td, .ovw tbody th { font-size: 8.2pt; padding-top: 3.2pt; padding-bottom: 3.2pt; }
+  .ovw tr.past > :first-child { box-shadow: inset 1.6pt 0 0 #b8860b; }
+  .ovw tr.past > :last-child { box-shadow: inset -1.6pt 0 0 #b8860b; }
+  .ovw tbody th { padding-left: 4pt; }
+  .qt { display: inline-block; margin-left: 4pt; padding: 0 3pt; border: 0.6pt solid #7a5a00; border-radius: 2pt; font-size: 6.8pt; font-weight: 600; color: #7a5a00; }
 
   /* lists */
   ul.dots { margin: 0 0 6pt; padding-left: 11pt; }
   ul.dots li { margin: 0 0 4pt; }
-  .plain-list { list-style: none; margin: 0; padding: 0; }
-  .plain-list li { margin: 0 0 4pt; }
-  ol.qs { margin: 0; padding-left: 16pt; }
-  ol.qs li { margin: 0 0 10pt; padding-left: 2pt; break-inside: avoid; }
-  ol.qs li::marker { font-weight: 600; }
-  .q-t { font-weight: 600; font-size: 9pt; margin: 0 0 2pt; }
-  .q-m { font-size: 7.8pt; color: #3d4752; margin: 0 0 1.5pt; }
-  .q-m .k, .tm-k { font-size: 6.4pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
-  .q-m .k { margin-right: 3pt; }
-  .sources { list-style: none; margin: 0; padding: 0; font-size: 7.6pt; }
-  .sources li { display: grid; grid-template-columns: 22pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; }
-  .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 6.6pt; color: #1f4f8a; overflow-wrap: anywhere; }
+  ol.asks, ol.qs { margin: 0; padding-left: 16pt; }
+  ol.asks li { margin: 0 0 7pt; padding-left: 2pt; }
+  ol.qs li { margin: 0 0 12pt; padding-left: 3pt; font-size: 10pt; line-height: 1.45; max-width: 6.6in; }
+  ol.asks li::marker, ol.qs li::marker { font-weight: 600; }
+  .sources { list-style: none; margin: 0; padding: 0; font-size: 7.8pt; columns: 2; column-gap: 0.6in; }
+  .sources li { display: grid; grid-template-columns: 24pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; max-width: none; }
+  .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 6.8pt; color: #245f9c; overflow-wrap: anywhere; }
+  dl.why { margin: 0; }
+  dl.why > div { margin: 0 0 9pt; }
+  dl.why dt { font-weight: 600; }
+  dl.why dd { margin: 2pt 0 0; }
+  dl.route { margin: 0 0 6pt; }
+  dl.route > div { padding: 5pt 0; border-bottom: 0.4pt solid #d5dae0; }
+  dl.route dt { font-size: 7.4pt; color: #5f6672; }
+  dl.route dd { margin: 1pt 0 0; }
+  .route-box { border-top: 0.9pt solid #1f2933; padding-top: 8pt; }
+  .sig { margin-top: 18pt; padding-top: 8pt; border-top: 0.6pt solid #9aa3ad; }
+  .sig-name { font-size: 11pt; font-weight: 500; margin: 0 0 3pt; }
 
   /* the project team */
-  .team { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt 0.4in; }
-  .team.three { grid-template-columns: 1fr 1fr 1fr; margin-top: 6pt; }
-  .tm-k { margin: 0 0 5pt; }
-  .tm-v { font-size: 10pt; font-weight: 500; margin: 0 0 3pt; }
-  .tm-s { font-size: 7.8pt; color: #3d4752; margin: 0 0 2pt; }
-  .rule-block { margin-top: 18pt; padding-top: 10pt; border-top: 0.6pt solid #9aa3ad; }
+  .team { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16pt 0.5in; align-items: start; }
+  .team.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6pt; }
+  .tm-k { margin: 0 0 6pt; font-size: 6.8pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
+  .tm-r { margin: 0 0 3pt; font-size: 7.4pt; color: #5f6672; }
+  .tm-v { font-size: 11pt; font-weight: 500; margin: 0 0 3pt; }
+  .tm-v.sm { font-size: 9.6pt; }
+  .tm-s { font-size: 8.2pt; color: #3d4752; margin: 0 0 2pt; }
+  .tm-about { font-size: 8.2pt; color: #3d4752; margin: 10pt 0 0; max-width: 4.4in; }
+  .tm-logo { margin: 14pt 0 0; }
+  .tm-logo img { max-width: 2.2in; max-height: 0.8in; }
+  .tm-line { font-size: 9pt; }
+  .rule-block { margin-top: 24pt; padding-top: 12pt; border-top: 0.6pt solid #9aa3ad; }
 
-  /* at a glance, and the contents */
-  .glance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16pt 0.3in; margin-bottom: 6pt; }
-  .gv { font: 300 30pt/1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 3pt; letter-spacing: -0.01em; }
-  .gk { font-size: 7.2pt; letter-spacing: .06em; text-transform: uppercase; color: #5f6672; margin: 0; }
-  ol.toc { list-style: none; margin: 0; padding: 0; width: 5.6in; }
-  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 8.2pt; padding: 1.5pt 0; }
+  /* the contents */
+  ol.toc { list-style: none; margin: 0; padding: 0; width: 6.2in; }
+  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 8.6pt; padding: 1.6pt 0; max-width: none; }
   ol.toc li b { font-weight: 400; }
-  ol.toc .toc-sec { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: 9pt; padding-top: 4pt; }
-  ol.toc .toc-sec b { font-weight: 600; font-size: 9pt; }
+  ol.toc .toc-sec { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: 10pt; padding-top: 4pt; }
+  ol.toc .toc-sec b { font-weight: 600; font-size: 9.4pt; }
   ol.toc .toc-p { padding-left: 12pt; color: #3d4752; }
   ol.toc .toc-top { color: #3d4752; }
 
-  /* the cover and the dividers: the deep signal field, white type on it (5.0:1) */
+  /* the cover and the dividers: the office's field (the signal blue where none is given), its type in white or ink */
   .cover .cv-art { position: absolute; left: 0; top: 0; bottom: 0; width: 9.4in; padding: 0.9in 0.6in 0.75in; display: flex; flex-direction: column; }
   .cover .cv-art .sv { position: relative; flex: 1 1 auto; }
   .cover .cv-art .sv > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cover .cv-cap { font-size: 7pt; color: #5f6672; margin: 8pt 0 0; }
-  .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 9.4in; background: #2a6fb8; color: #ffffff; padding: 1.25in 0.85in 0.8in 0.6in; text-align: right; }
+  .cover .cv-cap { font-size: 7.2pt; color: #5f6672; margin: 8pt 0 0; }
+  .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 9.4in; background: var(--field); color: var(--field-ink); text-align: right; }
   .cv-field.full { left: 0; }
-  .cv-top { position: absolute; top: 1.25in; right: 0.85in; left: 0.6in; }
-  .cv-name { font: 300 46pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 10pt; letter-spacing: -0.015em; }
+  .cv-top { position: absolute; top: 1.2in; right: 0.85in; left: 0.6in; }
+  .cv-name { font: 300 44pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 10pt; letter-spacing: -0.015em; }
   .cv-addr { font-size: 12.5pt; font-weight: 500; margin: 0; }
-  .cv-mid { position: absolute; top: 5.1in; right: 0.85in; left: 0.6in; }
-  .cv-rule { display: block; width: 3.4in; margin: 0 0 20pt auto; border-top: 0.9pt solid rgba(255, 255, 255, .9); }
-  .cv-kind { font-size: 20pt; font-weight: 400; margin: 0 0 12pt; }
-  .cv-date { font-size: 10.5pt; margin: 0 0 6pt; }
-  .cv-meta { font-size: 8pt; margin: 0; color: rgba(255, 255, 255, .88); }
-  .cv-foot { position: absolute; bottom: 0.8in; right: 0.85in; left: 0.6in; }
-  .cv-k { font-size: 6.8pt; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 3pt; color: rgba(255, 255, 255, .88); }
-  .cv-who { font-size: 15pt; font-weight: 600; margin: 0 0 2pt; }
-  .cv-sub { font-size: 8pt; margin: 0; color: rgba(255, 255, 255, .88); }
-  .divider .dv-field { position: absolute; left: 0; top: 0; bottom: 0; width: 8.5in; background: #2a6fb8; }
-  .divider .dv-title { position: absolute; left: 9.1in; right: 0.6in; top: 4.1in; text-align: right; }
+  .cv-legal { font-size: 8.4pt; margin: 6pt 0 0; opacity: .9; }
+  .cv-mid { position: absolute; top: 4.6in; right: 0.85in; left: 0.6in; }
+  .cv-rule { display: block; width: 3.4in; margin: 0 0 20pt auto; border-top: 0.9pt solid currentColor; opacity: .9; }
+  .cv-kind { font-size: 20pt; font-weight: 400; margin: 0 0 4pt; }
+  .cv-sub { font-size: 9pt; margin: 0 0 3pt; }
+  .cv-date { font-size: 10.5pt; margin: 10pt 0 8pt; }
+  .cv-foot { position: absolute; bottom: 0.6in; right: 0.85in; left: 0.6in; }
+  .cv-logo { display: inline-block; margin: 0 0 10pt; padding: 8pt 10pt; background: #ffffff; border-radius: 2pt; }
+  .cv-logo img { display: block; max-width: 2.2in; max-height: 0.7in; }
+  .cv-who { font-size: 15pt; font-weight: 600; margin: 0 0 3pt; }
+  .cv-credit { font-size: 6.8pt; margin: 12pt 0 0; opacity: .85; }
+  .field { background: var(--field); }
+  .divider .dv-title { position: absolute; right: 0.6in; left: 3in; top: 4.6in; text-align: right; }
   .dv-name { font: 300 34pt/1.1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 14pt; color: #14181d; }
-  .dv-list { list-style: none; margin: 0; padding: 0; font-size: 8.4pt; color: #5f6672; }
+  .dv-list { list-style: none; margin: 0; padding: 0; font-size: 8.6pt; color: #5f6672; }
   .dv-list li { margin: 0 0 2pt; }
 
-  /* a status: its mark and its word, readable in grey on paper */
-  .st { display: inline-flex; align-items: center; gap: 3pt; font-weight: 600; font-size: 7.4pt; white-space: nowrap; }
-  .st::before { content: "–"; display: inline-flex; align-items: center; justify-content: center; width: 9pt; height: 9pt; border-radius: 50%; font-size: 6.4pt; font-weight: 700; color: #fff; background: #8a93a0; }
-  .st-pass { color: #246a3d; } .st-pass::before { content: "✓"; background: #2f7d4a; }
-  .st-conditional { color: #7a5a00; } .st-conditional::before { content: "!"; background: #d9a520; color: #1f2933; }
-  .st-uncertain { color: #8f5a0e; } .st-uncertain::before { content: "?"; background: #fff; color: #8f5a0e; border: 0.8pt dashed #c77d14; }
-  .st-fail { color: #a81a1a; } .st-fail::before { content: "✗"; background: #c81e1e; }
-  .st-info { color: #245f9c; } .st-info::before { content: "i"; background: #2a6fb8; }
-  .st-na { color: #5f6672; }`;
+  /* a standing: its mark and its words, readable in grey on paper */
+  /* a figure's standing is words set in weight, never a glyph in a coloured disc: a City submission, not the screen's
+     status board (the finish review). What meets reads plain; what goes past a limit, or waits on staff, is heavier */
+  .st { font-size: 7.8pt; font-weight: 500; color: #1f2933; }
+  .st-pass { font-weight: 400; }
+  .st-conditional { font-weight: 600; color: #6b4a00; }
+  .st-uncertain { font-weight: 600; }
+  .st-info { color: #3e4752; }
+  .st-na { color: #5f6672; font-weight: 400; }`;

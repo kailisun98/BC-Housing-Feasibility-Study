@@ -23,6 +23,7 @@ import { massLine, yardWords } from "./figures/cards.js";
 import { envelopeFigure } from "./figures/envelope.js";
 // the architect's own paper: the pre-application package for the City, on 11 x 17 sheets (8 Dec 2026)
 import { preappDocument } from "./preapp.js";
+import { preappFlow } from "./preapp-flow.js";
 
 /* The memo laid out for paper, for whoever reviews it: a title block; the three answers with the rules that decide
    them; the open items and who resolves each; the comparison when there is one; every clause with its numbers; the
@@ -662,7 +663,10 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
   if (!run) return;
   const board = mode === "board", short = mode === true;
   const preapp = mode === false && state.mode === "architect";
-  const html = preapp ? preappDocument(run) : paperDocument(run, { short, board, decision });
+  // the package goes through its generation flow first (preapp-flow.js): closed, nothing is made
+  const info = preapp ? await preappFlow(run, { action: "pdf" }) : null;
+  if (preapp && !info) { setStatus("The pre-application package was not made; what you typed is kept in this browser.", "info"); return; }
+  const html = preapp ? preappDocument(run, info) : paperDocument(run, { short, board, decision });
   const name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_${preapp ? "pre-application" : board ? "board-memo" : `memo${short ? "-short" : ""}`}.pdf`;
   if (!STATIC) {
     setStatus("Laying out the PDF…", "busy");
@@ -682,9 +686,13 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
   printPaper(html, "In the print dialog, choose Save as PDF.");
 }
 
-/* What Print prints: the architect's pre-application package in the architect's layout, the memo everywhere else. */
-export function paperFor(run) {
-  return state.mode === "architect" ? preappDocument(run) : paperDocument(run);
+/* What Print prints: the architect's pre-application package in the architect's layout (after its generation flow),
+   the memo everywhere else. */
+export async function printRun(run) {
+  if (state.mode !== "architect") { printPaper(paperDocument(run)); return; }
+  const info = await preappFlow(run, { action: "print" });
+  if (!info) { setStatus("The pre-application package was not printed; what you typed is kept in this browser.", "info"); return; }
+  printPaper(preappDocument(run, info), "The package is 34 × 11 inches after an 11 × 17 cover: print it at actual size, or choose Save as PDF.");
 }
 
 /* The paper memo in the browser's print dialog, from a hidden frame, once its fonts have loaded. */

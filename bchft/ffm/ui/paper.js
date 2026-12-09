@@ -22,6 +22,9 @@ import { figSection } from "./figures/section.js";
 import { massLine } from "./figures/cards.js";
 // the small drawing of outright against proposed that answer 1 carries on screen, on the first page (20 Nov 2026)
 import { envelopeFigure } from "./figures/envelope.js";
+// the architect's pre-application package for the City (8 Dec 2026), loaded with this module on first use
+import { preappDocument } from "./preapp.js";
+import { preappFlow } from "./preapp-flow.js";
 
 /* A drawing's labels at a printed size: the font size, in the drawing's metres, that prints `mm` tall when the
    drawing is fitted into a box `boxW` by `boxH` millimetres. The label room in a figure grows with the label size,
@@ -708,6 +711,34 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
     } catch (e) { /* no server answer: print instead */ }
   }
   printPaper(html, "In the print dialog, choose Save as PDF.");
+}
+
+/* Pre-application package (8 Dec 2026, Kai: BCHFT's architect mode gets First Read's package as a button of its own
+   beside Download PDF, which stays the memo). The generation flow first (preapp-flow.js): closed, nothing is made.
+   Then the package (preapp.js) is printed as exportPdf prints the memo: by the server's headless Edge or Chrome, else
+   in the print dialog. */
+export async function exportPreapp() {
+  const run = state.run;
+  if (!run) return;
+  const info = await preappFlow(run, { action: "pdf" });
+  if (!info) { setStatus("The pre-application package was not made; what you typed is kept in this browser.", "info"); return; }
+  const html = preappDocument(run, info);
+  const confidential = (run.ledger && run.ledger.inputs && run.ledger.inputs.site || {}).confidential;
+  const name = `${confidential ? "confidential" : run.run_id.replace("/", "_")}_${rev(run.run_id)}_pre-application.pdf`;
+  if (!STATIC) {
+    setStatus("Laying out the package…", "busy");
+    try {
+      const r = await fetch("api/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ html }) });
+      if (r.ok) {
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setStatus(`Saved ${name}: the pre-application package for the City on 11 × 17 sheets, the site, the proposal, the relaxations and the questions for staff. The memo is Download PDF.`, "ok");
+        return;
+      }
+    } catch (e) { /* no server answer: print instead */ }
+  }
+  printPaper(html, "The package is 34 × 11 inches after an 11 × 17 cover: print it at actual size, or choose Save as PDF.");
 }
 
 /* The paper memo in the browser's print dialog, from a hidden frame, once its fonts have loaded. */

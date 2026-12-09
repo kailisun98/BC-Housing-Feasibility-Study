@@ -258,15 +258,29 @@ export function massLine(x) {
 /* FIG 01's caption and FIG 02's, two or three short lines each with the figures that matter in ink (20 Nov 2026: four
    to six grey lines with the numbers buried, and two near-identical notes about the lot's area on 375 Glen Drive). */
 const yd = v => (Number(v) || 0).toFixed(1);
-const yardWords = sb => sb.front === sb.rear && sb.rear === sb.side ? `yards of ${yd(sb.front)} m all round` : `yards front ${yd(sb.front)}, rear ${yd(sb.rear)}, sides ${yd(sb.side)} m`;
+/* The yards in a few words, from massing's envelope (exported 8 Dec 2026 for the pre-application package, preapp.js,
+   as First Read's is). First Read's twin also reads the lot's edges (envelope.yards_m); BCHFT's massing never writes
+   them, so that branch is kept for the twin's sake only. */
+export function yardWords(env) {
+  const sb = env.setbacks_m || {}, ym = env.yards_m, sides = env.sides || {};
+  if (!ym) return sb.front === sb.rear && sb.rear === sb.side ? `yards of ${yd(sb.front)} m all round` : `yards front ${yd(sb.front)}, rear ${yd(sb.rear)}, sides ${yd(sb.side)} m`;
+  const streets = ["front", "left", "right", "rear"].filter(s => s === "front" || sides[s] === "street");
+  const lane = ["rear", "left", "right"].find(s => sides[s] === "lane");
+  const rest = ["left", "right", "rear"].filter(s => !streets.includes(s) && s !== lane);
+  const and = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+  const parts = [streets.length > 1 ? `streets on the ${and(streets)} ${yd(ym.front)}` : `front ${yd(ym.front)}`];
+  if (lane) parts.push(`the lane ${lane === "rear" ? "behind" : `on the ${lane}`} ${yd(ym[lane])}`);
+  for (const s of rest) parts.push(`${s === "rear" ? "rear" : `${s} side`} ${yd(ym[s])}`);
+  return `yards ${parts.join(", ")} m`;
+}
 
 function planCaption(m, ctx) {
   const sb = m.envelope.setbacks_m || {}, lot = m.lot;
   const plate = m.envelope.width_m > 0 && m.envelope.depth_m > 0;
   const room = plate ? `<b>${h(m.envelope.width_m)} × ${h(m.envelope.depth_m)} m</b> ${lot.bbox ? "of plate box, dotted" : "to build on, dashed red"}` : "<b>no plate on the lot as fronted</b>";
   const first = lot.bbox
-    ? `<b>Lot ${fmtNum(Math.round(lot.polygon_area_m2 || lot.area_m2))} m²</b>, ${lot.source === "drawn" ? "drawn in the tool" : "the City's parcel"} (${h(String((lot.shape || {}).class || "polygon").replace(/_/g, " "))}, ${h(cornerCount(lot))} corners; equivalent rectangle ${h(lot.frontage_m)} × ${h(lot.depth_m)} m); ${yardWords(sb)} leave ${room}.`
-    : `<b>Lot ${h(lot.frontage_m)} × ${h(lot.depth_m)} m, ${fmtNum(lot.area_m2)} m²</b>; ${yardWords(sb)} leave ${room}.`;
+    ? `<b>Lot ${fmtNum(Math.round(lot.polygon_area_m2 || lot.area_m2))} m²</b>, ${lot.source === "drawn" ? "drawn in the tool" : "the City's parcel"} (${h(String((lot.shape || {}).class || "polygon").replace(/_/g, " "))}, ${h(cornerCount(lot))} corners; equivalent rectangle ${h(lot.frontage_m)} × ${h(lot.depth_m)} m); ${yardWords(m.envelope)} leave ${room}.`
+    : `<b>Lot ${h(lot.frontage_m)} × ${h(lot.depth_m)} m, ${fmtNum(lot.area_m2)} m²</b>; ${yardWords(m.envelope)} leave ${room}.`;
   const up = ctx.osm && ctx.osm.bearing != null ? "North up" : "The street at the bottom";
   let context;
   if (ctx.osm) {

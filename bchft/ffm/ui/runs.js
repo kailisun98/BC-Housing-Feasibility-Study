@@ -58,6 +58,18 @@ function runRefused() {
 /* Whether the next run would read the rules on another date than the memo on screen. */
 export const dateMovedFrom = run => !!run && ($("#as-of").value || todayISO()) !== run.as_of;
 
+/* The rules this memo read that have another version on the next run's date, from the versions its fingerprint holds:
+   one that ends before a later date, or begins after an earlier one. First Read's (26 Nov 2026), brought over on 8 Dec
+   2026 for the pre-application package's last step (preapp-flow.js), which warns when the rules have moved. */
+export function rulesChangedBy(run, next = $("#as-of").value || todayISO()) {
+  const L = run && run.ledger;
+  if (!L || !next || next === run.as_of) return [];
+  const st = (L.run || {}).stamp || {};
+  const applying = new Set((L.results || []).filter(r => r.status !== "not_applicable").map(r => r.rule_id));
+  return (Array.isArray(st.rule_versions) ? st.rule_versions : []).filter(v => applying.has(v.rule_id) && (next > run.as_of
+    ? (v.version_effective_to && v.version_effective_to < next) : (v.version_effective_from && v.version_effective_from > next))).map(v => v.rule_id);
+}
+
 export async function loadRuns(siteId = null) {
   const sid = siteId || state.siteId || (state.site && state.site.id);
   state.runs = sid ? await api(`/api/runs?site=${encodeURIComponent(sid)}`) : [];
@@ -206,6 +218,7 @@ function enableExports(run) {
   $("#pdf-board-btn").disabled = !on;
   if (!on || !$("#board-panel").hidden) { $("#board-panel").hidden = true; $("#board-panel").innerHTML = ""; $("#pdf-board-btn").setAttribute("aria-expanded", "false"); }
   $("#pdf-short-btn").disabled = !on;
+  $("#preapp-btn").disabled = !on;
   $("#revit-btn").disabled = !(on && run.massing);
   syncIssueButton();
   renderGuide();

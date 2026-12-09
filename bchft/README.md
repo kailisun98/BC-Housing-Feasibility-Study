@@ -47,6 +47,28 @@ repository root), this tool is closed by the same one, and a visitor who has ent
   build points it at First Read's tool beside this one (`../app.html`).
 - `tests/test_bchft_apart.py` holds these.
 - First Read's current design (8 Dec 2026), below.
+- First Read's pre-application package, as the architect's own button (8 Dec 2026), below.
+
+## The pre-application package, in the architect's layout (8 Dec 2026)
+
+Kai asked that this tool's architect mode also have First Read's pre-application package for the City. Chosen: a
+separate **Pre-application package** button beside Download PDF, shown in the architect's layout only. Download PDF
+stays the memo; the board PDF, the short PDF, Print and the other layouts are unchanged.
+
+- **The modules** are First Read's as committed in `a4623ac`: `ffm/ui/preapp.js` (the package: an 11 × 17 cover, then
+  11 × 17 pages bound two to a 34 × 11 PDF page), `preapp-flow.js` (the seven-step dialog asked before it is made:
+  the office, the submission, the team, the lot today, the letter, the questions for staff, a check) and `office.js`
+  (what the flow keeps, in this browser only, under `bchft.office` and `bchft.preapp.<site>[.<option>]`, never
+  First Read's `ffm.*` keys). They load with `paper.js` on first use (`exportPreapp`), never from the first page load.
+- **What First Read had and this tool did not.** `paperFit` (now exported from `figures/common.js`), `yardWords`
+  (exported from `figures/cards.js`, reading massing's envelope; FIG 01's caption reads the same as before) and
+  `rulesChangedBy` (in `runs.js`) were brought over. First Read's engine sends the district's limits with every run
+  (`package.guidelines`); this engine does not, so `preapp-limits.js` reads the same table from the ledger in the
+  page. No roles, no tested district (`preapp.js` sets `tested` false) and no lot assembly came across.
+- **The CSS** of the button and the dialog is at the end of the "BCHFT's own" block in `app.css`.
+- `tests/test_preapp.py`. Printed on 998 E 19th Ave as approved through the server's headless Edge (`python -m ffm ui`
+  from a shell): a 17-page PDF, the 11 × 17 cover and 16 spreads at 34 × 11 in. No page's text or table runs off its
+  sheet; the engine's code site plan, stacking and elevation sheets stop above their own notes, as First Read's do.
 
 ## First Read's design, one landing page (8 Dec 2026)
 

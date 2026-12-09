@@ -137,6 +137,18 @@ export function syncTitle() {
   if (MODES[state.mode]) document.title = `First Read · for ${titleWho(state.mode)}`;
 }
 
+/* What Download PDF gives, on its label: the architect's is the pre-application package for the City (preapp.js, 8 Dec
+   2026); a homeowner's is the summary with its checklist and who to consult (memo/plain.js, 9 Dec 2026). setMode and
+   setRole (roles.js) both call it, since a page opened by a link sets its layout before its role. */
+export function syncPdfLabel(mode = state.mode) {
+  const pdfBtn = $("#pdf-btn");
+  if (!pdfBtn) return;
+  const home = state.role === "homeowner";
+  pdfBtn.textContent = home ? "Download the summary" : mode === "architect" ? "Pre-application PDF" : "Download PDF";
+  pdfBtn.title = home ? "A summary of what was read about your lot, a checklist of what is still open, and who to consult, as a PDF"
+    : mode === "architect" ? "The run laid out for the City as a preliminary project inquiry, on 11 × 17 sheets: the site, the proposal against the zoning, the relaxations, the questions for staff and the floor plans" : "";
+}
+
 export function setMode(mode, remember = true, announce = true) {
   if (!MODES[mode]) mode = "manager";
   state.mode = mode;
@@ -164,12 +176,7 @@ export function setMode(mode, remember = true, announce = true) {
   // it after Print (24 Nov 2026: a CSS order moved it on screen only)
   const bar = $("#export-actions"), revitBtn = $("#revit-btn");
   if (bar && revitBtn) { if (mode === "architect") bar.prepend(revitBtn); else { const pr = $("#print-btn", bar); if (pr) pr.after(revitBtn); } }
-  // the architect's PDF is the pre-application package for the City (preapp.js, 8 Dec 2026), and says so
-  const pdfBtn = $("#pdf-btn");
-  if (pdfBtn) {
-    pdfBtn.textContent = mode === "architect" ? "Pre-application PDF" : "Download PDF";
-    pdfBtn.title = mode === "architect" ? "The run laid out for the City as a preliminary project inquiry, on 11 × 17 sheets: the site, the proposal against the zoning, the relaxations, the questions for staff and the floor plans" : "";
-  }
+  syncPdfLabel(mode);
   if (remember) { try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* storage off: the choice lasts this visit */ } }
   // a link that names the layout names the one on screen, so Back and a reload come back to it (20 Nov 2026: Back
   // restores each entry's layout, and an entry still saying ?mode=manager would have undone the switch)

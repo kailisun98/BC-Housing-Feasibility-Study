@@ -5720,7 +5720,9 @@
               "Multiple Dwelling": {
                 "approval": "conditional",
                 "as": "Multiple Dwelling",
-                "page": 2
+                "page": 2,
+                "min_site_area_m2": 510,
+                "site_area_clause": "s.3.1.2.1(a)"
               },
               "Mixed-Use Residential Building": {
                 "approval": "conditional",
@@ -5730,12 +5732,51 @@
               "Duplex": {
                 "approval": "conditional",
                 "as": "Duplex",
-                "page": 2
+                "page": 2,
+                "min_site_area_m2": 260,
+                "site_area_clause": "s.3.1.2.1(b)",
+                "site_area_varied_by": "s.3.1.2.9 (a lot on record in the Land Title Office before 3 November 1992)"
               },
               "Infill": {
                 "approval": "conditional",
                 "as": "Infill",
-                "page": 2
+                "page": 2,
+                "min_site_area_m2": 418,
+                "site_area_clause": "s.3.1.2.1(d)"
+              },
+              "Single Detached House": {
+                "approval": "conditional",
+                "as": "Single Detached House",
+                "page": 3,
+                "min_site_area_m2": 260,
+                "site_area_clause": "s.3.1.2.1(c)",
+                "site_area_varied_by": "s.3.1.2.9 (a lot on record in the Land Title Office before 3 November 1992)"
+              },
+              "Single Detached House, in combination with another principal building": {
+                "approval": "conditional",
+                "as": "Single Detached House, in combination with another principal building",
+                "page": 3,
+                "regulated_by": "s.2.2.2",
+                "min_site_area_m2": 260,
+                "site_area_clause": "s.3.1.2.1(c)",
+                "site_area_varied_by": "s.3.1.2.9 (a lot on record in the Land Title Office before 3 November 1992)"
+              },
+              "Duplex, in combination with another principal building": {
+                "approval": "conditional",
+                "as": "Duplex, in combination with another principal building",
+                "page": 2,
+                "regulated_by": "s.2.2.2",
+                "min_site_area_m2": 260,
+                "site_area_clause": "s.3.1.2.1(b)",
+                "site_area_varied_by": "s.3.1.2.9 (a lot on record in the Land Title Office before 3 November 1992)"
+              },
+              "Multiple Dwelling, in combination with another principal building": {
+                "approval": "conditional",
+                "as": "Multiple Dwelling, in combination with another principal building",
+                "page": 3,
+                "regulated_by": "s.2.2.2",
+                "min_site_area_m2": 510,
+                "site_area_clause": "s.3.1.2.1(a)"
               },
               "Seniors Supportive or Independent Living Housing": {
                 "approval": "conditional",
@@ -5774,6 +5815,10 @@
               "Triplex",
               "Duplex",
               "Infill",
+              "Single Detached House",
+              "Single Detached House, in combination with another principal building",
+              "Duplex, in combination with another principal building",
+              "Multiple Dwelling, in combination with another principal building",
               "Seniors Supportive or Independent Living Housing",
               "Group Residence",
               "Social Service Centre",
@@ -5782,15 +5827,15 @@
               "Health Enhancement Centre",
               "Hospital"
             ],
-            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take."
+            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take. The rows \"in combination with another principal building\" are read for a laneway house behind a house kept (ffm/laneway.py)."
           },
           "source": {
             "title": "City of Vancouver Zoning and Development By-law, RT-3 District Schedule (consolidation dated June 2026)",
             "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-rt-3.pdf",
-            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. A use not in the table is not a use the district allows. Which use a building is (a shelter as a group residence or a social service centre) is the City's to say from Section 2's definitions.",
+            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. A use not in the table is not a use the district allows. Which use a building is (a shelter as a group residence or a social service centre) is the City's to say from Section 2's definitions. Every dwelling use is conditional. A house kept with a laneway house behind it is a use \"in combination with another principal building\" (s.2.2.2, the Director of Planning may permit more than 1 principal building on a site). Minimum site areas, s.1.2 and s.3.1.2.1: multiple dwelling 510 m², infill 418 m², duplex and single detached house 260 m²; s.3.1.2.9 lets the Director of Planning decrease only the duplex and single detached house minimums, for a lot on record before 3 November 1992.",
             "verified": true,
-            "read_on": "2026-11-25",
-            "read_from": "inbox/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 2, 3 (the use table, read by a script that quotes each row in params.rows)"
+            "read_on": "2026-12-09",
+            "read_from": "02 A2/00 Research/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 1 to 3 (the use table and the overview of minimum site areas) and 7 to 8 (s.3.1.2.1, s.3.1.2.9); first read 25 Nov 2026 from inbox/"
           }
         }
       ]

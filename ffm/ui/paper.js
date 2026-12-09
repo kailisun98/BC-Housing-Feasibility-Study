@@ -2,7 +2,9 @@
    Print. Every rule is referred to as A1…E4. */
 
 import { cap, fmtNum, h, setStatus, STATUS_WORD, todayISO, verdictStatus } from "./core/util.js";
-import { archMoney, state, STATIC } from "./core/state.js";
+import { archHome, archMoney, state, STATIC } from "./core/state.js";
+// the homeowner's paper: the summary, a checklist of what is open and who to consult (9 Dec 2026)
+import { plainDocument } from "./memo/plain.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
 import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
@@ -12,7 +14,7 @@ import { splitValues, withPlans } from "./memo/clauses.js";
 import { sidesOf, tradeOff } from "./memo/side-by-side.js";
 import { changeWord, naChange } from "./memo/changes.js";
 import { stackable, stackFigure, stackOf } from "./memo/stack.js";
-import { fewWords, lanesHtml } from "./memo/lanes.js";
+import { actionOf, fewWords, lanesHtml } from "./memo/lanes.js";
 import { wordsFor } from "./memo/words.js";
 import { numberWords, valuesWords } from "./memo/ledger.js";
 import { paperFit, siteContext } from "./figures/common.js";
@@ -226,7 +228,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   const open = unsure.length ? `${lanesHtml(unsure, id => refOf[id] || "")}<table class="open">
       <colgroup><col style="width:5%"><col style="width:27%"><col style="width:13%"><col></colgroup>
       <thead><tr><th>Ref</th><th>Item</th><th>Status</th><th>Who resolves it, and what to do</th></tr></thead>
-      <tbody>${unsure.map(u => `<tr><td>${refCell(u.rule_id)}</td><td><b>${h(u.title)}</b><div class="muted">${h(u.finding || "")}</div></td><td>${mark(u.status)}</td><td>${h(u.action || "—")}</td></tr>`).join("")}</tbody></table>`
+      <tbody>${unsure.map(u => `<tr><td>${refCell(u.rule_id)}</td><td><b>${h(u.title)}</b><div class="muted">${h(u.finding || "")}</div></td><td>${mark(u.status)}</td><td>${h(actionOf(u) || "—")}</td></tr>`).join("")}</tbody></table>`
     : `<p>Nothing is open: every rule that applies is settled for this option.</p>`;
 
   // 3. the comparison, when there is one
@@ -658,9 +660,33 @@ export function paperDocument(run, { short = false, board = false, decision = nu
 /* `mode`: false the full memo, true the short one, "board" the two-page board memo (with `decision` where one was
    typed at the download), "memo" the full memo whatever the layout. In the architect's layout (8 Dec 2026, Kai) false
    is the pre-application package for the City (preapp.js), and the memo is "memo" (More formats, Memo PDF). */
+/* A reader in plain words (the homeowner, 9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a
+   checklist of open items and who to consult"): Download PDF and Print give the summary (memo/plain.js), not the memo
+   or the pre-application package. Memo PDF, under More formats where it shows, is still the memo. */
+const plainReader = () => archHome() || document.documentElement.dataset.plain === "1";
+
+async function exportSummary(run) {
+  const html = plainDocument(run), name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_summary.pdf`;
+  if (!STATIC) {
+    setStatus("Laying out the summary…", "busy");
+    try {
+      const r = await fetch("api/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ html }) });
+      if (r.ok) {
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        setStatus(`Saved ${name}: what was read about your lot, a checklist of what is still open, and who to consult.`, "ok");
+        return;
+      }
+    } catch (e) { /* no server answer: print instead */ }
+  }
+  printPaper(html, "In the print dialog, choose Save as PDF.");
+}
+
 export async function exportPdf(mode = false, { decision = null } = {}) {
   const run = state.run;
   if (!run) return;
+  if (mode === false && plainReader()) return exportSummary(run);
   const board = mode === "board", short = mode === true;
   const preapp = mode === false && state.mode === "architect";
   // the package goes through its generation flow first (preapp-flow.js): closed, nothing is made
@@ -689,6 +715,7 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
 /* What Print prints: the architect's pre-application package in the architect's layout (after its generation flow),
    the memo everywhere else. */
 export async function printRun(run) {
+  if (plainReader()) { printPaper(plainDocument(run)); return; }
   if (state.mode !== "architect") { printPaper(paperDocument(run)); return; }
   const info = await preappFlow(run, { action: "print" });
   if (!info) { setStatus("The pre-application package was not printed; what you typed is kept in this browser.", "info"); return; }

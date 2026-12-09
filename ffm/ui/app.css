@@ -1686,6 +1686,10 @@ button.fig4-v:hover::after { background: var(--ink); }
 :root:not([data-mode="architect"]) #to-planner-btn, :root[data-role="homeowner"] #to-planner-btn { display: none !important; }
 /* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
 :root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
+/* the homeowner's export is the summary (9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a checklist
+   of open items and who to consult"): Download PDF and Print give it (paper.js); no board paper, no other formats (the
+   file for an architect is on the summary card) */
+:root[data-role="homeowner"] #pdf-board-btn, :root[data-role="homeowner"] #board-panel, :root[data-role="homeowner"] #export-actions .more-formats { display: none !important; }
 .memo-pane.staging .memo-tools { display: none; }
 .no-memo h1 { margin-bottom: 8px; }
 .no-memo .quiet { max-width: 62ch; }

@@ -1855,11 +1855,22 @@ GROUND_USES = ("Townhouse", "Freehold Rowhouse", "Rowhouse", "Multiplex", "Multi
 SHELTER_USES = ("Group Residence", "Social Service Centre", "Community Care or Assisted Living Facility - Class B")
 CLINIC_USES = ("Health Care Office", "Health Enhancement Centre")
 APPROVAL_WORDS = {"outright": "an outright approval use", "conditional": "a conditional approval use, which the Director of Planning may approve"}
+# a laneway house behind a house kept (ffm/laneway.py; 9 Dec 2026, Kai: "shouldn't this be allowed as multidwelling?"):
+# two principal buildings on one site, which RT-3's use table lists as a use "in combination with another principal
+# building" (s.2.2.2), the house's own use first. A 283 m² lot is under multiple dwelling's 510 m² (s.3.1.2.1(a)).
+LANEWAY_USES = ("Single Detached House, in combination with another principal building",
+                "Duplex, in combination with another principal building",
+                "Multiple Dwelling, in combination with another principal building")
 
 
-def uses_for(option: Option) -> tuple[str, tuple[str, ...]]:
+def uses_for(option: Option, site: dict | None = None) -> tuple[str, tuple[str, ...]]:
     """What the option is, in a few words, and the uses in a schedule's table it can be read under. Pure."""
     o = option or {}
+    rb = o.get("rear_building")
+    if isinstance(rb, dict) and rb.get("kind") == "laneway_house":
+        if str((site or {}).get("intent") or "") == "both":
+            return "a house divided into homes with a laneway house behind it", LANEWAY_USES[1:] + LANEWAY_USES[:1]
+        return "a house kept with a laneway house behind it", LANEWAY_USES
     kind = housing_kind(o)
     if kind == "shelter":
         return "a shelter", SHELTER_USES
@@ -1883,13 +1894,23 @@ def district_outright_use(site, option, p) -> Result:
     conditional where it is a conditional approval use (the Director of Planning's discretion, values
     `conditional_use`), fail where an apartment building's uses are not in the table at all, uncertain where a shelter
     or ground-oriented homes may be read under a use the table lacks. A rezoning sets the uses, so an option that
-    proposes one reads info. Every row is quoted with its page."""
+    proposes one reads info. Every row is quoted with its page. A row with a minimum site area (`min_site_area_m2`, RT-3
+    s.3.1.2.1) the lot is under is not a use the lot can take, unless the schedule lets the Director of Planning
+    decrease it (`site_area_varied_by`, said in the finding); where that leaves none, the finding says so."""
     uses = p.get("uses") or {}
-    what, want = uses_for(option)
-    found = [(u, uses[u]) for u in want if u in uses]
+    what, want = uses_for(option, site)
+    listed = [(u, uses[u]) for u in want if u in uses]
+    area = float((site or {}).get("site_area_m2") or 0)
+    under = lambda v: bool(area and v.get("min_site_area_m2") and area + 1e-9 < float(v["min_site_area_m2"]))
+    small = [(u, v) for u, v in listed if under(v)]
+    found = [(u, v) for u, v in listed if not under(v) or v.get("site_area_varied_by")]
     best = next((x for x in found if x[1]["approval"] == "outright"), found[0] if found else None)
     rows = "; ".join(f"{v['as']}: {v['approval']} (p. {v['page']})" for _, v in found)
     vals = {"building": what, "uses_tried": list(want), "uses_listed": {u: v["approval"] for u, v in found}}
+    if small:
+        vals["site_too_small"] = {u: v["min_site_area_m2"] for u, v in small}
+    small_words = "; ".join(f"{v['as']} needs a site of at least {v['min_site_area_m2']:g} m² ({v.get('site_area_clause') or 'the schedule'})" for _, v in small
+                            if not v.get("site_area_varied_by"))
     parts = housing_parts(option or {})
     if "shelter" in parts and housing_kind(option or {}) != "shelter":
         sh = [(u, uses[u]) for u in SHELTER_USES if u in uses]
@@ -1901,6 +1922,10 @@ def district_outright_use(site, option, p) -> Result:
         vals["conditional_use"] = bool(found) and all(v["approval"] == "conditional" for _, v in found)
         return _r(UNSURE, f"Which use a shelter is, the City says from the by-law's definitions; the schedule lists " + (rows if rows else f"none of {', '.join(want)}") + ".",
                   vals, action="Manager: ask a City planner which use the shelter is (a group residence, a social service centre or a care facility) and whether this district allows it.")
+    if not best and small:
+        return _r(FAIL, f"The lot is {area:,.0f} m²: {small_words}, and the schedule lets no one decrease it. So {what} is not a use this lot allows, "
+                        "outright or conditionally.", vals,
+                  action="Manager: a larger site (an adjoining lot added) or a rezoning is the path; ask a City planner before any offer on the land.")
     if not best:
         listed_mu = "Mixed-Use Residential Building" in uses and "Mixed-Use Residential Building" not in want
         if listed_mu:
@@ -1914,11 +1939,22 @@ def district_outright_use(site, option, p) -> Result:
                   vals, action="Manager: a rezoning (or another site) is the path; ask a City planner before any offer on the land.")
     u, v = best
     vals["use"] = v["as"]
+    # the lot under this use's own minimum, which the Director of Planning may decrease (RT-3 s.3.1.2.9), and the uses
+    # the lot is too small for, said after the reading
+    varied = (f" The lot is {area:,.0f} m², under the {v['min_site_area_m2']:g} m² {v['as'].split(',')[0].lower()} needs ({v.get('site_area_clause') or 'the schedule'}): "
+              f"the Director of Planning may decrease it ({v['site_area_varied_by']}).") if under(v) else ""
+    other = f" Not this lot: {small_words}, and the lot is {area:,.0f} m²." if small_words else ""
     if v["approval"] == "outright":
-        return _r(PASS, f"{v['as']} is {APPROVAL_WORDS['outright']} here (p. {v['page']}).", vals)
+        return _r(PASS, f"{v['as']} is {APPROVAL_WORDS['outright']} here (p. {v['page']}).{varied}{other}", vals)
     vals["conditional_use"] = True
+    if v.get("regulated_by"):
+        vals["regulated_by"] = v["regulated_by"]
+        return _r(COND, f"{what[0].upper()}{what[1:]} is two principal buildings on one site, which the schedule lists as \"{v['as']}\": "
+                        f"{APPROVAL_WORDS['conditional']} (p. {v['page']}; {v['regulated_by']}, the Director of Planning may permit more than 1 principal "
+                        f"building on a site). No dwelling use is outright here.{varied}{other}",
+                  vals, action=f"Owner: ask the City for an enquiry on a second principal building ({v['regulated_by']}) before any drawing is paid for.")
     are = "are" if what.endswith("homes") and not what.startswith(("a ", "an ")) else "is"   # "a multiplex of 6 homes" is one building
-    return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}): {what} here {are} not allowed outright; {'they are' if are == 'are' else 'it is'} approved at the Director's discretion.",
+    return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}): {what} here {are} not allowed outright; {'they are' if are == 'are' else 'it is'} approved at the Director's discretion.{varied}{other}",
               vals, action="Architect: make the case for the conditional use with the development permit application.")
 
 

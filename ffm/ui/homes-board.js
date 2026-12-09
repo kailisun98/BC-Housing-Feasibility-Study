@@ -28,7 +28,7 @@ import { archCoop, state } from "./core/state.js";
 import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
-import { BLOCK_TONE, HALF, northArrow, siteContext } from "./figures/common.js";
+import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
 
 const UNITS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const FIXED = new Set(["core", "corridor", "void"]);
@@ -48,7 +48,7 @@ const COURT_TONE = "#e2ecd9";
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
   out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0,
-  between: null, bearing: null, site: null };
+  between: null, bearing: null, turn: 0, site: null };
 /* A form of several buildings (an R1-1 courtyard or side-by-side form, 8 Dec 2026, the cohousing walk-through: the board
    drew one building's plate beside a memo of two, "3 of 6 homes on the floors"): each building keeps its own plate,
    floors, tray and edits in B.list, and the one in hand is swapped into B. Since 9 Dec 2026 the canvas draws them all
@@ -110,6 +110,9 @@ function load(run) {
   let ctx = null;
   try { ctx = ms && ms.lot ? siteContext(site, ms) : null; } catch (e) { ctx = null; }
   B.bearing = ctx && ctx.osm && ctx.osm.bearing != null ? ctx.osm.bearing - (Number((L.plate || {}).angle_deg) || 0) : null;
+  // project north (9 Dec 2026, Kai: "homes and drawings should be oriented up as north like the site plan"): the board is
+  // turned by the quarter turn nearest north, as FIG 01's plan is (figures/common.js projectTurn); 0 with no bearing
+  B.turn = B.bearing != null ? projectTurn(B.bearing) : 0;
   // the lot and what is round it, drawn under the plates (9 Dec 2026): only where the plates stand in the lot's own frame
   // (a turned mass's plate is in its own)
   B.site = ctx && ms && ms.lot && !(Number((L.plate || {}).angle_deg) || 0) ? { ctx, lot: ms.lot, site } : null;
@@ -326,7 +329,8 @@ function canvasHtml(keys = null) {
     fd = r2(Math.max(0.6, Math.min(1.0, H / 55)));
     frame = { lx0, lx1, ly0, ly1, side, rear, front };
   } else {
-    const ML = B.many ? 1.8 : 0.8, MT = 1.0, MR = 3.6, MB = 4.6;
+    // turned, the dimensions may fall on any side of the plates: room for them all round
+    const ML = B.turn ? 3.6 : B.many ? 1.8 : 0.8, MT = B.turn ? 4.6 : 1.0, MR = 3.6, MB = 4.6;
     x0 = r2(minX - ML); W = r2(maxX - minX + ML + MR);
     py = y => r2(MT + maxY - y);            // the lot's y runs up the page, away from the street
     yb = py(minY); H = r2(yb + MB);
@@ -363,41 +367,49 @@ function canvasHtml(keys = null) {
   // the dimensions, thin: the depths up the right, the widths along the bottom; with the lot drawn, each chain runs
   // from lot line to lot line, so the yards are measured too. A span too short for its figure has it further out.
   const edges = vs => vs.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 0.05);
-  const dx = r2((frame ? frame.lx1 : maxX) + (frame ? 1.2 : 1.0)), dy = r2(yb + (frame ? 1.2 : 1.0));
+  // turned to project north, each chain goes on the side of the lot that ends up at the page's right or bottom (Kai's
+  // conventions): a half turn puts the depths on the lot's left and the widths along its rear, a quarter turn swaps them
+  const T = B.turn || 0, vRight = T === 0 || T === 90, hBottom = T === 0 || T === -90;
+  const off = frame ? 1.2 : 1.0, sv = vRight ? 1 : -1, sh = hBottom ? 1 : -1;
+  const dx = r2(vRight ? (frame ? frame.lx1 : maxX) + off : (frame ? frame.lx0 : minX) - off);
+  const dy = r2(hBottom ? yb + off : py(frame ? frame.ly1 : maxY) - off);
   const tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
   const ys = edges([...Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]), ...(bb ? [r2(bb[1]), r2(bb[3])] : [])]);
   let d = `<line class="hb-dim" x1="${dx}" x2="${dx}" y1="${py(ys[ys.length - 1])}" y2="${py(ys[0])}" vector-effect="non-scaling-stroke"/>`;
   for (const y of ys) {
     const on = Ps.filter(p => Math.abs(p.y - y) < 0.06 || Math.abs(p.y + p.d - y) < 0.06);
-    const from = on.length ? Math.max(...on.map(p => p.x + p.w)) : bb[2];
-    d += `<line class="hb-dim" x1="${r2(from + 0.25)}" x2="${r2(dx + 0.3)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
+    const from = vRight ? (on.length ? Math.max(...on.map(p => p.x + p.w)) : bb[2]) : (on.length ? Math.min(...on.map(p => p.x)) : bb[0]);
+    d += `<line class="hb-dim" x1="${r2(from + 0.25 * sv)}" x2="${r2(dx + 0.3 * sv)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
   }
   for (let i = 1; i < ys.length; i++) {
-    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + fd * (len >= 2.2 ? 0.85 : 2.1));
+    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + sv * fd * (len >= 2.2 ? 0.85 : 2.1));
     if (len >= 0.3) d += `<text class="hb-dim-t" x="${tx}" y="${cy}" font-size="${fd}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${metres(len)}</text>`;
   }
   const xe = edges([...Ps.flatMap(p => [r2(p.x), r2(p.x + p.w)]), ...(bb ? [r2(bb[0]), r2(bb[2])] : [])]);
   d += `<line class="hb-dim" x1="${xe[0]}" x2="${xe[xe.length - 1]}" y1="${dy}" y2="${dy}" vector-effect="non-scaling-stroke"/>`;
   for (const x of xe) {
     const on = Ps.filter(p => Math.abs(p.x - x) < 0.06 || Math.abs(p.x + p.w - x) < 0.06);
-    const from = on.length ? py(Math.min(...on.map(p => p.y))) : py(bb[1]);
-    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(from + 0.25)}" y2="${r2(dy + 0.3)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
+    const from = hBottom ? (on.length ? py(Math.min(...on.map(p => p.y))) : py(bb[1])) : (on.length ? py(Math.max(...on.map(p => p.y + p.d))) : py(bb[3]));
+    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(from + 0.25 * sh)}" y2="${r2(dy + 0.3 * sh)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
   }
   for (let i = 1; i < xe.length; i++) {
     const len = xe[i] - xe[i - 1];
-    if (len >= 0.3) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + fd * (len >= 2.2 ? 1 : 2.2))}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
+    if (len >= 0.3) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + sh * fd * (len >= 2.2 ? 1 : 2.2))}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
   }
   s += `<g class="hb-dims" aria-hidden="true">${d}</g>`;
+  // the north arrow at the bottom right (Kai's conventions): in the lot's frame unturned; turned, at the page's own
+  // bottom right, level, pointing to true north (what the quarter turn leaves)
+  let arrow = "";
   if (frame) {
-    // the street named in it, the north arrow at the bottom right (Kai's conventions)
+    // the street named in it
     const st = B.site.ctx, name = (st.osm && st.osm.frontStreet) || (st.street && st.street.name !== "street" ? st.street.name : "") || "The street";
     s += `<text class="hb-street-t" x="${r2((frame.lx0 + frame.lx1) / 2)}" y="${r2(yb + frame.front * 0.66)}" font-size="${r2(fd * 1.35)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>`;
-    if (B.bearing != null) s += northArrow(frame.lx1 + Math.min(frame.side, 6) * 0.55, yb + frame.front * 0.62, B.bearing, fd * 0.95);
+    if (B.bearing != null && !T) arrow = northArrow(frame.lx1 + Math.min(frame.side, 6) * 0.55, yb + frame.front * 0.62, B.bearing, fd * 0.95);
   } else {
     const MR = 3.6;
     s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${r2(yb + 2.7)}" y2="${r2(yb + 2.7)}" vector-effect="non-scaling-stroke"/>
       <text class="hb-street-t" x="${r2((minX + maxX) / 2)}" y="${r2(yb + 3.6)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>`;
-    if (B.bearing != null) s += northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
+    if (B.bearing != null && !T) arrow = northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
   }
   if (keys) {
     if (court) keys.set("Courtyard", COURT_TONE);
@@ -405,10 +417,17 @@ function canvasHtml(keys = null) {
   }
   const names = B.list.map(b => String(b.name || "the building").toLowerCase());
   const round = frame ? ", inside the lot line with the neighbours and the street round it" : "";
+  const street = { 0: "the street at the bottom", 180: "north up, the street at the top", 90: "north up, the street on the left", [-90]: "north up, the street on the right" }[T];
   const what = B.many
-    ? `${floorWord({ level: lv })} floor of the ${names.join(" and the ")}, at their places on the lot${court ? ", the courtyard between them" : ""}${xs.some(x => x.kind === "stair") ? ", the exit stair in it" : ""}${round}, the street at the bottom`
-    : `${floorWord({ level: lv })} floor of the building, ${fmtNum(Ps[0].w)} by ${fmtNum(Ps[0].d)} metres${round}, the street at the bottom`;
-  return `<svg class="hb-svg${frame ? " has-site" : ""}" id="hb-svg" viewBox="${x0} 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(what)}">${s}</svg>`;
+    ? `${floorWord({ level: lv })} floor of the ${names.join(" and the ")}, at their places on the lot${court ? ", the courtyard between them" : ""}${xs.some(x => x.kind === "stair") ? ", the exit stair in it" : ""}${round}, ${street}`
+    : `${floorWord({ level: lv })} floor of the building, ${fmtNum(Ps[0].w)} by ${fmtNum(Ps[0].d)} metres${round}, ${street}`;
+  const open = `<svg class="hb-svg${frame ? " has-site" : ""}" id="hb-svg"`, rest = `preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(what)}">`;
+  if (!T) return `${open} viewBox="${x0} 0 ${W} ${H}" ${rest}${s}${arrow}</svg>`;
+  // turned: the drawing in its own frame (`hb-turn-in`, where the pointer is read), in the group that turns it, every
+  // label kept readable; the arrow level, at the page's bottom right
+  const TF = turnFrame(W, H, T), fs = Math.max(0.8, fd * 0.95);
+  const north = B.bearing != null ? northArrow(TF.W - fs * 3.2, TF.H - fs * 3.2, B.bearing - T, fs) : "";
+  return `${open} viewBox="0 0 ${r2(TF.W)} ${r2(TF.H)}" ${rest}${TF.open}${upright(`<g class="hb-turn-in" transform="translate(${r2(-x0)} 0)">${s}</g>`, T)}</g>${north}</svg>`;
 }
 
 /* Whether a lane runs behind the lot: the architect's lot edges, else the lookup's (checks.lane_behind_of's twin). */
@@ -853,7 +872,16 @@ function wire(body) {
   on("#hb-use", () => { if ($("#hb-use", body).getAttribute("aria-disabled") === "true") { setStatus($("#hb-use", body).title, "info"); return; } useThem(); });
   const svg = $("#hb-svg", body);
   if (!svg) return;
-  const toSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  // read in the drawing's own frame: the turned group's where the board is drawn north up
+  const toSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(($(".hb-turn-in", svg) || svg).getScreenCTM().inverse()); };
+  // an arrow key moves a block the way it points on the page, whatever the board's turn: the page's step into the lot's
+  // metres (x across the lot, y away from the street)
+  const keyVec = (k, step) => {
+    const v = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (!v) return null;
+    const t = -(B.turn || 0) * Math.PI / 180;
+    return [Math.round(v[0] * Math.cos(t) - v[1] * Math.sin(t)) * step, -Math.round(v[0] * Math.sin(t) + v[1] * Math.cos(t)) * step];
+  };
   svg.addEventListener("pointerdown", e => {
     const g = e.target.closest(".hb-b");
     const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
@@ -890,12 +918,12 @@ function wire(body) {
     const step = e.shiftKey ? 2 : SNAP;
     if (isOut(s.z)) {
       // the stair outside: up and down the courtyard; it is not turned or put aside
-      const dy = { ArrowUp: step, ArrowDown: -step }[e.key];
+      const kv = keyVec(e.key, step), dy = kv && kv[1] ? kv[1] : null;
       // a step that would land within END_SNAP_M of the end it left snaps back: take it off the end in one step
       if (dy) { e.preventDefault(); B.sel = s.z._id; if (moveStair(B.out.y + dy) || moveStair(B.out.y + Math.sign(dy) * (END_SNAP_M + SNAP))) render(s.z._id); return; }
-      if (["ArrowLeft", "ArrowRight", "r", "R", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); setStatus("The stair stays in the courtyard: it moves along it, with the up and down arrows.", "info"); return; }
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "r", "R", "Delete", "Backspace"].includes(e.key)) { e.preventDefault(); setStatus(`The stair stays in the courtyard: it moves along it, with the ${Math.abs(B.turn || 0) === 90 ? "left and right" : "up and down"} arrows.`, "info"); return; }
     }
-    const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+    const mv = keyVec(e.key, step);
     if (mv) { e.preventDefault(); B.sel = s.z._id; moveBy(s.z, mv[0], mv[1]); render(s.z._id); return; }
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); B.sel = B.sel === s.z._id ? null : s.z._id; render(s.z._id); return; }
     if (e.key === "r" || e.key === "R") { e.preventDefault(); if (turn(s.z)) render(s.z._id); return; }

@@ -10,8 +10,25 @@ import { cap, h } from "../core/util.js";
    with no name is the manager's, who carries the memo. */
 // "Group" (8 Dec 2026): a cohousing group's items, engine.for_the_group; "Group and architect" sits in the group's lane
 export const WHO = /^(Manager and owner|Manager and architect|Manager or architect|Manager|Group and architect|Group or architect|Group|Architect|Operator|Owner|Planner|City|Funder|Developer|Both)\b(?: \([^)]*\))?:?\s*/i;
-export const whoOf = u => { const m = WHO.exec((u && u.action) || ""); return m ? cap(m[1].toLowerCase()) : "Manager"; };
-export const todoOf = u => cap(((u && u.action) || "").replace(WHO, "")) || "";
+/* A homeowner has no development manager (9 Dec 2026, Kai: "as a homeowner without a development manager, put open tasks
+   for development manager under architect"): for a role in NO_MANAGER, what the engine gives the manager is the
+   architect's they hire, "Manager and owner" is the architect's with the owner, and "the manager" in the words is the
+   architect. The role is the page's (roles.js sets it on <html>), or the one passed. */
+const NO_MANAGER = new Set(["homeowner"]);
+const roleNow = () => (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset.role) || "";
+const MANAGER_WORDS = /\b([Tt])he (?:development manager|manager)\b/g;
+export const whoOf = (u, role = roleNow()) => {
+  const m = WHO.exec((u && u.action) || "");
+  const who = m ? cap(m[1].toLowerCase()) : "Manager";
+  if (!NO_MANAGER.has(role)) return who;
+  return /^(manager( (and|or) architect)?|both)$/i.test(who) ? "Architect" : who.replace(/^Manager\b/i, "Architect");
+};
+export const todoOf = (u, role = roleNow()) => {
+  const t = cap(((u && u.action) || "").replace(WHO, "")) || "";
+  return NO_MANAGER.has(role) ? t.replace(MANAGER_WORDS, (x, T) => `${T}he architect`) : t;
+};
+/* The action as a person reads it: the engine's own, unless the role re-addresses it (a homeowner's). */
+export const actionOf = (u, role = roleNow()) => (NO_MANAGER.has(role) && (u && u.action) ? `${whoOf(u, role)}: ${todoOf(u, role)}` : (u && u.action) || "");
 
 /* The lanes, in the order a reader meets the people: the one who carries the memo, the one who draws, then the
    others. A joint action sits in the first person's lane and names the second. */

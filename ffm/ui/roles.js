@@ -11,7 +11,7 @@
 
 import { $, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
-import { setMode, syncTitle } from "./modes.js";
+import { setMode, syncPdfLabel, syncTitle } from "./modes.js";
 import { chosenAddresses, openPlanner } from "./planner.js";
 import { clearPreloadedSite } from "./files.js";
 import { guideLookup } from "./guide.js";
@@ -250,6 +250,7 @@ export function setRole(id, { remember = true, announce = true, layout = true, c
   }
   if (layout) setMode(r.mode, true, false);
   else syncTitle();
+  syncPdfLabel();     // what Download PDF gives follows the role too (a homeowner's summary)
   if (r.planner) openPlanner({ leaveMemo: chosen });      // the planner's view takes the memo pane (planner.js)
   if (fresh) clearPreloadedSite().then(() => offerLots(lots, r.who)).catch(() => { /* the stage says what it could not load */ });
   else offerLots(lots, r.who);

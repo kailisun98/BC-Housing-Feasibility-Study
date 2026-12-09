@@ -67,6 +67,7 @@ const A = {
   preset: "starting", shares: null, factor: null, S: null, sKey: "", sBusy: false, sSeq: 0, sErr: "",
   under: null, letter: 0, ran: null, forRun: null, touched: false, open: { building: true, homes: true, money: true },
   money: {},          // the developer's money figures, by the option's own paths; blank is absent
+  lane: null,         // a laneway house's rooms and parking (`laneSpaces`); null until one is chosen
 };
 
 const shortName = site => String((site && (site.address || site.id)) || "").split(",")[0].trim() || "A site";
@@ -85,6 +86,7 @@ function resetDesign() {
   A.preset = "starting"; A.shares = null; A.factor = null; A.S = null; A.sKey = ""; A.sErr = ""; A.sSeq++; A.sBusy = false;
   A.letter = 0; A.ran = null; A.touched = false;
   A.money = {};       // a land price is the site's: another site starts blank
+  A.lane = null;      // as are a laneway house's rooms
   coopReset();        // and the co-op's answers are the site's too
 }
 
@@ -144,7 +146,8 @@ function homesAsk() {
   return body;
 }
 
-const needHomes = () => !!(A.D && A.D.storeys) && !isR11(A.D) && A.sKey !== JSON.stringify([A.dKey, homesAsk()]);
+// a laneway house is one home whose rooms are asked (`laneBody`): no mix is derived for it
+const needHomes = () => !!(A.D && A.D.storeys) && !isR11(A.D) && !laneway() && A.sKey !== JSON.stringify([A.dKey, homesAsk()]);
 
 async function readHomes() {
   const site = state.site;
@@ -489,6 +492,8 @@ function buildingBody() {
    the case of mid and high rises"): levels under the ground floor's plate, what they hold, and the stalls asked. The
    engine lays them out at the run; nothing here is a rule. */
 function belowBody() {
+  // a laneway house: a basement is a storey for a building behind the house (RT-3 s.3.1.2.13(b)), so none is offered
+  if (laneway()) return `<p class="help">No basement: for a building behind the house a basement counts as one of its ${h((A.D.laneway || {}).storeys || 2)} storeys (${h((A.D.laneway || {}).clause || "the schedule")}(b)).</p>`;
   const b = A.d.below || {};
   const n = Number(b.levels) || 0;
   const chip = (k, word, why) => `<button type="button" class="arch-chip" data-below="${k}" aria-pressed="${b[k] !== false}" title="${h(why)}">${h(word)}</button>`;
@@ -502,10 +507,49 @@ function belowBody() {
       <p class="help">Under the ground floor's plate, ${n * 3} m deep; the cores run down. Not counted in the floor area the FSR reads, and not costed. The run lays them out.</p>` : ""}`;
 }
 
+/* 03, a laneway house's rooms (9 Dec 2026, Kai: "when doing laneway house, the homes and sizes tab should not ask for
+   unit mix or "laid out" as... instead ask for spaces to include in the laneway house. and keep the parking? etc."). It is
+   one home, so the bedrooms say what home it is (option.units); the bathrooms, a den, laundry, storage and where the car
+   goes are the brief the option carries (option.laneway_spaces) and the summary says. The first plans draw the home at
+   its kind's size; the rooms inside it are the architect's. */
+const LANE_BEDS = [["studio", "Studio"], ["one_bed", "1 bedroom"], ["two_bed", "2 bedrooms"], ["three_bed_plus", "3 bedrooms"]];
+const LANE_EXTRA = [["den", "A den or office"], ["laundry", "Laundry"], ["storage", "Storage"]];
+const LANE_PARK = [["pad", "A parking pad by the lane"], ["garage", "A garage in it"], ["none", "No parking"]];
+const GARAGE_M2 = 18;       // a one-car garage, about 3 × 6 m inside: a placeholder
+const laneBedsFor = g => (g >= 75 ? "two_bed" : g >= 50 ? "one_bed" : "studio");     // a first guess from the floor area
+function laneSpaces() {
+  if (A.lane) return A.lane;
+  return { bedrooms: laneBedsFor(Number((A.D || {}).gfa_m2) || 0), bathrooms: 1, den: false, laundry: true, storage: true, parking: "pad" };
+}
+function laneWords(L = laneSpaces()) {
+  const beds = L.bedrooms === "studio" ? "a studio" : (LANE_BEDS.find(([k]) => k === L.bedrooms) || [, "a home"])[1];
+  const rooms = [beds, `${L.bathrooms} bathroom${L.bathrooms === 1 ? "" : "s"}`,
+    ...LANE_EXTRA.filter(([k]) => L[k]).map(([, w]) => w.toLowerCase())];
+  const park = (LANE_PARK.find(([k]) => k === L.parking) || [, ""])[1].toLowerCase();
+  return `${rooms.join(", ")}; ${park}`;
+}
+function laneBody() {
+  const D = A.D, L = laneSpaces();
+  const seg = (key, list, now, label) => `<div class="arch-chips" role="group" aria-label="${h(label)}">${list.map(([k, w]) => `<button type="button" class="arch-chip" data-lane="${key}" data-v="${h(k)}" aria-pressed="${String(now) === String(k)}">${h(w)}</button>`).join("")}</div>`;
+  const extras = `<div class="arch-chips" role="group" aria-label="Also in it">${LANE_EXTRA.map(([k, w]) => `<button type="button" class="arch-chip" data-lane="${k}" data-v="toggle" aria-pressed="${!!L[k]}">${h(w)}</button>`).join("")}</div>`;
+  const g = Number(D.gfa_m2) || 0, garage = L.parking === "garage";
+  const left = Math.max(0, g - (garage ? GARAGE_M2 : 0));
+  return `<h3 class="pl-sub" id="arch-homes-h">What goes in it</h3>
+    <p class="help">One home of ${h(fmtNum(g))} m² over ${h(D.storeys)} ${D.storeys === 1 ? "storey" : "storeys"}. Choose its rooms and where the car goes; the summary carries them, and the first plans draw the home, not the rooms in it.</p>
+    <p class="arch-label">Bedrooms</p>${seg("bedrooms", LANE_BEDS, L.bedrooms, "Bedrooms")}
+    <p class="arch-label">Bathrooms</p>${seg("bathrooms", [[1, "1"], [2, "2"]], L.bathrooms, "Bathrooms")}
+    <p class="arch-label">Also in it</p>${extras}
+    <p class="arch-label">Parking</p>${seg("parking", LANE_PARK, L.parking, "Parking")}
+    <div class="arch-live" aria-live="polite"><p class="arch-homes"><b>1 home</b>: ${h(laneWords(L))}.${garage ? ` About ${h(fmtNum(left))} m² is left for the rooms.` : ""}</p></div>
+    ${garage ? `<p class="help">A garage inside the laneway house is counted in its floor area here, and takes about ${GARAGE_M2} m² of the ground floor (a placeholder). RT-3 leaves parking out of the floor area only at or below the base surface, or in an accessory building in the rear yard (s.4.1.2(c)): whether a garage in the laneway house counts is the City's to say.</p>` : ""}
+    ${L.parking !== "none" ? `<p class="help">How many spaces the City asks for, if any, is the Parking By-law's, which is not read here.</p>` : `<p class="help">Whether the City asks for a space is the Parking By-law's, which is not read here.</p>`}`;
+}
+
 /* 03, the homes: a mix by share, how generous the homes are over the minimums, and what that places. */
 function homesBody() {
   const D = A.D, S = A.S;
   if (!D || !D.storeys || isR11(D)) return "";
+  if (laneway()) return laneBody();
   const mix = (S && S.mix) || {};
   const presets = mix.presets || {};
   const shares = A.shares || (presets[A.preset] || {}).shares || mix.shares || null;
@@ -544,7 +588,7 @@ function buildingSum() {
   if (!siteNow()) return "Storeys, floor to floor, the homes";
   if (isR11(D)) return A.dBusy && !D.storeys ? "Reading the limits…" : r11Sum(D);
   if (!D || !D.storeys) return A.dBusy ? "Reading the limits…" : "Storeys, floor to floor, the homes";
-  const n = A.S ? homesOf((A.S.option || {}).units) : 0;
+  const n = laneway() ? 1 : A.S ? homesOf((A.S.option || {}).units) : 0;
   return [`${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, m(D.height_m), `${fmtNum(D.gfa_m2)} m²`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
 }
 
@@ -925,6 +969,16 @@ function wireGroups(el) {
     A.touched = true; redraw();
     const again = $(`[data-below="${k}"]`); if (again) again.focus();
   }));
+  // a laneway house's rooms and parking: nothing for the engine to read again; after a run they go into the option at
+  // once and the memo is out of date
+  $$("[data-lane]", el).forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.lane, v = b.dataset.v, L = { ...laneSpaces() };
+    L[k] = v === "toggle" ? !L[k] : k === "bathrooms" ? Number(v) : v;
+    A.lane = L; A.touched = true;
+    if (state.run && state.option) { writeLane(state.option); state.optionDirty = true; markStale("the laneway house's rooms"); }
+    redraw();
+    const again = $(`[data-lane="${k}"][data-v="${v}"]`); if (again) again.focus();
+  }));
   on("#arch-less", () => { A.less = true; redraw(); const i = $("#arch-gfa"); if (i) i.focus(); });
   on("#arch-most", () => setAsked(() => { A.less = false; A.d.gfa = null; }));
   const g = $("#arch-gfa", el);
@@ -1041,8 +1095,20 @@ export function renderArchitect() {
 function optionName() {
   const D = A.D, S = A.S;
   if (isR11(D)) return `${LETTERS[A.letter % LETTERS.length]} · ${r11Sum(D)}`;
+  if (laneway()) return [LETTERS[A.letter % LETTERS.length], "A laneway house", `${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`].join(" · ");
   const n = S ? homesOf((S.option || {}).units) : homesOf((state.option || {}).units);
   return [LETTERS[A.letter % LETTERS.length], `${D.storeys} ${D.storeys === 1 ? "storey" : "storeys"}`, n ? `${n} ${n === 1 ? "home" : "homes"}` : ""].filter(Boolean).join(" · ");
+}
+
+/* A laneway house's one home and its rooms into the option: the bedrooms are the home (units), laid out as a home with
+   its own door at grade; the rest is the brief (laneway_spaces). It has no basement (s.3.1.2.13(b) counts one as a
+   storey), and no stalls are laid out for it. */
+function writeLane(o) {
+  const L = laneSpaces();
+  o.units = { [L.bedrooms]: 1 };
+  o.laneway_spaces = clone(L);
+  o.building_type = "ground_oriented";
+  delete o.basement; delete o.parking_spaces; delete o.unit_area_allowance;
 }
 
 /* The building asked becomes the option the rules run: the suggestion's homes and answers, the engine's figures over
@@ -1077,6 +1143,7 @@ function writeOption(fresh) {
   }
   if (!r11 && A.d.btype) o.building_type = A.d.btype;
   else if (!r11 && A.autoType && A.autoType.key === A.dKey) o.building_type = A.autoType.value;
+  if (laneway()) writeLane(o); else delete o.laneway_spaces;
   if (D.tenure && D.tenure !== "social_housing") { o.proponent_type = o.proponent_type && o.proponent_type !== "non_profit_society" ? o.proponent_type : "private"; o.public_funding = false; }
   // the developer's money (04), over the option's own figures, a blank taking one away; and no public funding sought,
   // whatever the tenure, so no funder's criteria are read (roles.js `no_funders`)
@@ -1099,7 +1166,7 @@ function writeOption(fresh) {
 /* Run the rules from the sheet (and Ctrl+Enter while it is up, runs.js): the homes are waited for, the option written. */
 export async function architectRun() {
   if (state.running || !state.site || !A.D || !A.D.storeys) { if (!A.D || !A.D.storeys) setStatus("Nothing to run yet: the site is still being read, or the limits give no building. Every input, as schedules, takes your own figures.", "info"); return; }
-  if (!isR11(A.D) && (needHomes() || A.sBusy)) { A.step = 3; await readHomes(); }
+  if (!isR11(A.D) && !laneway() && (needHomes() || A.sBusy)) { A.step = 3; await readHomes(); }
   if (!writeOption(true)) return;
   A.touched = false;
   await runRules({ sheet: true });
@@ -1114,7 +1181,7 @@ function snap() {
   return { r11: isR11(D) && D.option ? JSON.stringify(D.option.r11 || {}) : "", tenure: D.tenure, storeys: D.storeys, f2f: D.floor_to_floor_m, gfa: D.gfa_m2, homes: homesOf(units), yards: (D.yards || []).map(y => fmtNum(y.value)).join(" / "),
     mix: A.preset === "mine" ? JSON.stringify(A.shares) : A.preset, size: A.factor, type: A.d.btype, district: (state.site || {}).tested_district || "",
     money: JSON.stringify(MONEY_ALL.filter(k => A.money[k] != null).map(k => [k, A.money[k]])), coop: archCoop() ? coopSnap() : "",
-    below: belowSnap() };
+    below: belowSnap(), lane: laneway() ? JSON.stringify(laneSpaces()) : "" };
 }
 
 /* What is asked below grade, as one string, so a change since the memo is said. */
@@ -1141,6 +1208,7 @@ function changes() {
   if ((was.money || "") !== (now.money || "")) out.push(archHome() ? "the cost" : "the money");
   if ((was.coop || "") !== (now.coop || "")) out.push("the co-op funding or the cost");
   if ((was.below || "") !== (now.below || "")) out.push(now.below ? "the levels below grade" : "no levels below grade");
+  if ((was.lane || "") !== (now.lane || "") && now.lane) out.push("the laneway house's rooms or parking");
   return out;
 }
 
@@ -1167,6 +1235,7 @@ function adopt(o) {
   A.money = {};
   for (const k of MONEY_ALL) { const v = getPath(o, k); if (v != null && v !== "" && Number.isFinite(Number(v))) A.money[k] = Number(v); }
   coopAdopt(o);      // the co-op's programs and answers (04)
+  A.lane = o.laneway_spaces && typeof o.laneway_spaces === "object" ? clone(o.laneway_spaces) : null;    // a laneway house's rooms
   if (o.tenure) guide.limitsTenure = o.tenure;
   A.d.mixed = o.mixed_use === true;      // homes over shops, as chosen at 02 (the shops' floor is read again)
   const mark = /^([A-Z]) · /.exec(String(o.name || ""));
@@ -1220,7 +1289,7 @@ function railHtml() {
       ${groupHtml("lot", archHome() ? "What your zoning allows" : "Zoning and setbacks", lotSum(), lotBody())}
       ${groupHtml("building", laneway() ? (archHome() ? "Your laneway house" : "The laneway house") : archHome() ? "Your building" : "The building", buildingSum(), buildingBody())}
       ${archCoop() ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
-      ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
+      ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", laneway() ? "What goes in it" : "Homes and sizes", laneway() ? cap1(laneWords()) : (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       ${archMoney() ? groupHtml("money", archHome() ? "A rough cost" : "The money", moneySum(), moneyBody()) : ""}
       ${archCoop() ? groupHtml("coop", coopTitle(), coopSum(), coopBody()) : ""}
       <div class="arch-rail-foot" aria-live="polite">${foot}</div>

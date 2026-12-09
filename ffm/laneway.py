@@ -296,20 +296,29 @@ def read_into(results: list[dict], rules: list, on: date, site: dict, option: di
     lim = f"{hm:g} m and {int(sm)} storeys" if (hm is not None and sm) else (f"{hm:g} m" if hm is not None else "its own limit")
     share = _num(rb.get("upper_partial_share"))
     upper = f", the upper a partial storey of at most {share:.0%} of the one below" if share else ""
-    approval = (f"; a second principal building on the site is the Director of Planning's to permit ({rb['permitted_by']}, a conditional approval)"
-                if rb.get("permitted_by") else "")
-    r["values"] = {**(r.get("values") or {}), "rear_building": {"height_m": h, "storeys": int(st) if st else None, "max_height_m": hm,
-                                                                 "max_storeys": int(sm) if sm else None, "clause": clause, "over": over}}
+    vals = dict(r.get("values") or {})
+    # the limit every table shows is the laneway house's own (9 Dec 2026, Kai: "building height should be within the
+    # rules"; the table read 6.6 m against the house's 10.7 m and "needs an approval"): the house's stays beside it
+    if hm is not None:
+        vals["max_height_m_principal"] = vals.get("max_height_m_outright")
+        vals["max_height_m_outright"] = hm
+        if sm:
+            vals["max_storeys_outright"] = int(sm)
+    vals["rear_building"] = {"height_m": h, "storeys": int(st) if st else None, "max_height_m": hm,
+                             "max_storeys": int(sm) if sm else None, "clause": clause, "over": over}
+    r["values"] = vals
+    # the second principal building's approval (s.2.2.2) is the use's, read by the use rule (checks.LANEWAY_USES); the
+    # height is a limit the laneway house meets or does not
     if over:
         r["status"] = "fail"
         r["finding"] = (f"The laneway house stands behind the house kept, closer to the rear property line than the rear yard, where a building "
-                        f"is held to {lim}{upper} ({clause}): " + " and ".join(over) + f"{approval}.")
+                        f"is held to {lim}{upper} ({clause}): " + " and ".join(over) + ".")
         r["action"] = f"Owner: lower the laneway house to {lim}{upper}, or ask the City whether the height can be varied."
     else:
-        r["status"] = "conditional"
+        r["status"] = "pass"
         r["finding"] = (f"The laneway house, {h:g} m" + (f" and {int(st)} storeys" if st else "")
-                        + f", is within the {lim}{upper} a building behind the house may have ({clause}){approval}.")
-        r["action"] = "Owner: ask the City for an enquiry on a second principal building behind the house before any drawing is paid for."
+                        + f", is within the {lim}{upper} a building behind the house may have ({clause}).")
+        r.pop("action", None)
 
 
 def open_items(results: list[dict], site: dict, option: dict) -> list[dict]:

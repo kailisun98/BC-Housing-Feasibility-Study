@@ -3837,6 +3837,49 @@ for inside the principal building's own yards. A laneway house stands in the rea
   address. Not done: what RT-3's use table calls a house with a laneway house (the uses check still reads the option as
   a multiple dwelling), a basement counted as a storey under s.3.1.2.13(b), and the section does not draw the house kept.
 
+### The laneway house, second pass (9 Dec 2026)
+
+Kai, on the homeowner's run at 856 Keefer St, asked for seven things. What was done, and what a later session must know:
+- **The use.** RT-3's use table (June 2026 consolidation) was re-read: every dwelling use is conditional, with minimum
+  site areas (s.3.1.2.1: multiple dwelling 510 m², infill 418, duplex and single detached house 260; s.3.1.2.9 lets the
+  Director decrease only the last two, for lots on record before 3 Nov 1992). `cov.rt3.uses` rows now carry
+  `min_site_area_m2`, `site_area_clause` and `site_area_varied_by`, plus four rows: Single Detached House, and the
+  "in combination with another principal building" rows (s.2.2.2) for a single detached house, a duplex and a multiple
+  dwelling. `checks.uses_for(option, site)` reads a laneway house as a house with another principal building
+  (`LANEWAY_USES`; intent both puts the duplex first). `district_outright_use` fails a use the lot is too small for
+  where no clause varies it (`values.site_too_small`), and a `regulated_by` row is conditional, naming s.2.2.2, with
+  the Owner's enquiry as its action. So Kai's "shouldn't this be allowed as multidwelling?" is no on a 283 m² lot: a
+  multiple dwelling needs 510 m².
+- **Height.** `laneway.read_into` now reads the laneway house against its own limit (8.5 m, 2 storeys): pass when
+  within, fail when over, no approval wording. `values.max_height_m_outright` is the rear building's limit, the house's
+  kept as `max_height_m_principal`.
+- **Rooms, not a mix** (architect.js): for a laneway house step 3's group is "What goes in it" (`laneBody`, `LANE_BEDS`,
+  `LANE_EXTRA`, `LANE_PARK`, `laneSpaces`, `laneWords`): bedrooms, bathrooms, a den, laundry, storage, and parking
+  (a pad by the lane, a garage in it, none). No mix or "laid out as" is asked and no basement is offered (s.3.1.2.13(b)).
+  `writeLane` writes one home (`units`), `laneway_spaces` and `building_type: ground_oriented`. A garage is counted at
+  `GARAGE_M2` 18 m², a placeholder; the note cites s.4.1.2(c) and leaves whether it counts to the City. The plans draw
+  the home, not its rooms. The summary's sentences say the rooms (`plain.js` `laneRooms`).
+- **No manager for a homeowner** (`memo/lanes.js`): `whoOf`, `todoOf` and the new `actionOf` read the role
+  (`NO_MANAGER`); for a homeowner a Manager's item is the Architect's, and "the development manager" in its words is "the
+  architect". The paper's open items print `actionOf`. Other roles are unchanged.
+- **North up** (`homes-board.js`): the homes board turns by `projectTurn(bearing)` like FIG 01 (`B.turn`, `turnFrame`,
+  `upright`, the drawing in `.hb-turn-in` where the pointer is read). The dimension chains move to whichever lot side
+  lands at the page's right and bottom, and the north arrow sits level at the page's bottom right. Arrow keys move a
+  block the way they point on the page (`keyVec`). A site with no bearing stays street-down.
+- **The homeowner's export** (`plain.js` `plainDocument`, `consultList`): the summary, a checklist of the open items
+  (a box, the plain status, what to do, who does it and whom to ask), and "Who to consult" (each person or office once,
+  with its item numbers; an office named with a note counts once). `paper.js` `exportSummary`/`plainReader`: a homeowner's
+  Download PDF and Print give it (PDF through `/api/pdf`, else the print dialog). The bar's button reads "Download the
+  summary" (`modes.js` `syncPdfLabel`, called by setMode and setRole). The board PDF and More formats are hidden for the
+  homeowner (app.css); "Get the file for an architect" stays on the summary card.
+- **Not done.** The cost: Kai asked for a lower laneway rate, but the Province's Class D figures for its garden suites
+  are higher, not lower, than the catalogue rate in use; no rate was invented, and the PDF was not read (a download needs
+  Kai's permission). The FSR still fails on the lookup's estimate of the house kept (226 m², the City's footprint × its
+  storeys): enter the house's own floor area. The memo's plate (gfa ÷ storeys, 4.48 × 11.05 m) differs from step 3's
+  ground floor (5.99 × 11.04 m, the upper a partial storey), so the board draws the narrower home. Committed runs were
+  not regenerated; the rules change moves every fingerprint. Browser-checked on the lot (port 8831); the test run's
+  folder was deleted.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -120,10 +120,33 @@ class TheRun(unittest.TestCase):
         cls.L = run(site, cls.opt)
 
     def test_the_height_rule_reads_the_rear_building_limits(self):
+        # within the laneway house's own limit, the height passes and every table shows that limit (9 Dec 2026, Kai:
+        # "building height should be within the rules"); the second building's approval is the use's
         r = next(x for x in self.L["results"] if x["rule_id"] == "cov.rt3.outright_height")
-        self.assertEqual(r["status"], "conditional")
+        self.assertEqual(r["status"], "pass")
         self.assertIn("s.3.1.2.13", r["finding"])
-        self.assertIn("s.2.2.2", r["finding"])
+        self.assertEqual(r["values"]["max_height_m_outright"], 8.5)
+        self.assertEqual(r["values"]["max_storeys_outright"], 2)
+        self.assertEqual(r["values"]["max_height_m_principal"], 10.7)
+
+    def test_the_use_is_a_house_in_combination_with_another_principal_building(self):
+        # Kai: "shouldn't this be allowed as multidwelling?" A 283.5 m² lot is under multiple dwelling's 510 m²
+        # (s.3.1.2.1(a)); RT-3 lists a house with a second principal building as its own conditional use (s.2.2.2)
+        r = next(x for x in self.L["results"] if x["rule_id"] == "cov.rt3.uses")
+        self.assertEqual(r["status"], "conditional")
+        self.assertEqual(r["values"]["use"], "Single Detached House, in combination with another principal building")
+        self.assertEqual(r["values"]["regulated_by"], "s.2.2.2")
+        self.assertIn("Multiple Dwelling, in combination with another principal building", r["values"]["site_too_small"])
+        self.assertIn("510 m²", r["finding"])
+
+    def test_an_apartment_building_on_a_lot_under_510_m2_is_not_a_use_it_allows(self):
+        p = next(x for x in RULES if x.id == "cov.rt3.uses").version_on(ON).params
+        r = checks.district_outright_use(dict(SITE, intent="rebuild"), {"storeys": 3, "units": {"one_bed": 4}}, p)
+        self.assertEqual(r["status"], "fail")
+        self.assertIn("s.3.1.2.1(a)", r["finding"])
+        r2 = checks.district_outright_use(dict(SITE, site_area_m2=560.0, intent="rebuild"), {"storeys": 3, "units": {"one_bed": 4}}, p)
+        self.assertEqual(r2["status"], "conditional")
+        self.assertEqual(r2["values"]["use"], "Multiple Dwelling")
 
     def test_over_the_rear_building_height_fails(self):
         L = run(self.site, dict(self.opt, height_m=9.6, storeys=3))

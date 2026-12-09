@@ -1983,6 +1983,12 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   176 rules); its how, who, case and brand pages were deleted (`SITE_PAGES = ("home.html",)`,
   `bchft/tests/test_one_page.py`). This stands over "BCHFT's site pages ? are the old ones" above. To follow a later
   restyle of First Read, copy the root's committed stylesheets again and keep the BCHFT block at the end of app.css.
+- **The pre-application package** (8 Dec 2026, Kai; chosen: a separate button beside Download PDF in architect mode,
+  everything else unchanged; commit `1bc0f34`). `bchft/ffm/ui/preapp.js`, `preapp-flow.js` and `office.js` are the root's
+  as of `a4623ac` (storage keys `bchft.office` / `bchft.preapp.*`), loaded through `paper.js` `exportPreapp`;
+  `preapp-limits.js` reads the district's limits from the ledger, since BCHFT's engine has no `package.guidelines`. No
+  roles, tested district or assembly. A later change to the root's package is copied by hand. `bchft/README.md` has the
+  detail; `bchft/tests/test_preapp.py`.
 
 ## Four role walk-throughs and the nine small fixes (5 Dec 2026)
 

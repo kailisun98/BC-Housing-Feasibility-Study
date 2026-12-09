@@ -39,7 +39,10 @@ class TheSpreads(unittest.TestCase):
         # every sheet the first one's size, and a 17 x 11 cover squeezed each spread to half its width (Kai, 8 Dec 2026)
         self.assertNotIn("@page cover", self.js)
         self.assertNotIn("page: cover", self.js)
-        self.assertIn('<div class="spread cover"><div class="pg l cv-left">${pages[0].art}</div><div class="pg r cv-front">${pages[0].body}</div></div>', self.js)
+        # the cover alone on the first sheet's right page, its left page white (9 Dec 2026, Kai's markup: "first spread
+        # should be single page, just this page"), with no drawing and no statistics
+        self.assertIn('<div class="spread cover"><div class="pg l cv-left"></div><div class="pg r cv-front">${pages[0].body}</div></div>', self.js)
+        self.assertNotIn("cv-art", self.js)
         self.assertIn(".spread { display: flex; width: 34in; height: 11in;", self.js)
         self.assertIn(".pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in;", self.js)
         # a page's number is its place; a left page is footed with the office, a right with the project
@@ -61,19 +64,108 @@ class TheSpreads(unittest.TestCase):
             self.assertIn(f'"{title}"', self.js)
         self.assertIn('{ 1: "Introduction", 2: "Site Context & Analysis", 3: "Preliminary Proposal", 4: "Appendices" }', self.js)
 
-    def test_the_overview_reads_existing_permitted_and_proposed(self):
+    def test_the_overview_reads_the_lot_and_its_zoning_against_the_proposal(self):
         body = self.js[self.js.index("function overviewTable("):self.js.index("const CSS = `")]
-        for col in ("<th>Existing</th>", "<th>Permitted, ", "<th>Proposed</th>", "<th>As read</th>", "<th>Sought, "):
+        # one column for the lot and the zoning in force (9 Dec 2026, Kai's markup: "omit this column, fill in site
+        # information as Existing and permitted"); what stands on the lot today is on the Site Overview
+        self.assertNotIn("<th>Existing</th>", body)
+        self.assertIn('"Permitted, CD-1" : `Existing and permitted, ', body)
+        for col in ("<th>Proposed</th>", "<th>As read</th>", "<th>Sought, "):
             self.assertIn(col, body)
         for row in ("Zoning", "Site area", "Frontage × depth", "Use", "Floor area", "Floor space ratio", "Height", "Site coverage",
-                    "Front yard", "Side yards", "Rear yard", "Homes", "Homes by type", "Family homes", "Tenure", "Parking",
-                    "Bicycles", "Trees"):
+                    "Front yard", "Side yards", "Exterior side yard", "Rear yard", "Homes", "Homes by type", "Family homes", "Tenure",
+                    "Parking", "Bicycles", "Trees"):
             self.assertIn(f'["{row}", ', body, row)
         # a cell with no figure says why, never a dash or a blank
-        for words in ("Not known: survey", "Not provided", "Not checked", "Not applicable"):
+        for words in ("Not checked", "Not given", "Not set"):
             self.assertIn(words, body)
-        # a tested district's limits in force come from the rule stack, as the planner's schedule reads them
-        self.assertIn("scheduleIn(inForce)", body)
+        # the site the zoning asks for, checked ("should be checked and added"); parking and bicycles to the Parking By-law
+        self.assertIn("permitted.siteMin", body)
+        self.assertIn("permitted.frontage", body)
+        self.assertIn("parkingRule()", body)
+        self.assertIn("Set by the Parking By-law", body)
+        # no funder's guideline as the zoning's ("this is inaccurate")
+        self.assertNotIn('? "BC Housing\'s minimum areas"', body)
+        # the zoning in force from the rule stack, as the planner's schedule reads it
+        self.assertIn("scheduleIn(inForce)", self.js[self.js.index("function zoningSides("):self.js.index("function overviewTable(")])
+
+    def test_the_schedules_set_their_least_site(self):
+        import json
+        rules = json.loads((UI.parent.parent / "rules" / "a_zoning_district.json").read_text(encoding="utf-8"))
+        rules = rules["rules"] if isinstance(rules, dict) else rules
+        def params(rid):
+            vs = [v for r in rules if r.get("id") == rid for v in (r.get("versions") or [r])]
+            return (vs[-1].get("params") or {}) if vs else {}
+        rt3, r31 = params("cov.rt3.setbacks"), params("cov.r3.setbacks")
+        self.assertEqual(rt3["site_area_min"]["m2"], 510)
+        self.assertEqual(rt3["site_frontage_max"]["m"], 15.3)
+        self.assertEqual(r31["site_area_min"]["m2"], 460)
+        self.assertIn("site_frontage_none", r31)
+
+    def test_the_letter_summarizes_the_rezoning(self):
+        # Kai's markup on the summary: "should summarize the rezoning changes"
+        self.assertIn("<h4>What the Rezoning Changes</h4>", self.js)
+        self.assertIn("${changesHtml}", self.js)
+
+    def test_the_contents_on_a_right_page_and_dividers_alone(self):
+        # "move to right spread": a white left page before it where it would fall on a left
+        self.assertIn('if ((pages.length + 1) % 2 === 0) pages.push({ sec: 0, kind: "blank"', self.js)
+        # "delete, not necessary": a divider is its section's title alone
+        self.assertNotIn("dv-list", self.js)
+
+    def test_a_policy_that_asks_nothing_of_the_rezoning_is_left_out(self):
+        # "this does not apply in this specific rezoning?": SSMUH asks nothing of a rezoning; the below-market policy
+        # only where the floor area sought calls for below-market homes
+        self.assertIn('r.check === "ssmuh_minimum_units" && ["rezoning", "approved"].includes(route)', self.js)
+        self.assertIn('r.check === "below_market_rental_policy" && !asksBmr', self.js)
+        self.assertIn("/below-market/i.test(String(fsrRow.finding", self.js)
+
+    def test_the_form_against_the_rezoning_and_the_grey_mass_named_rightly(self):
+        # "show vs the rezoning path allowances"
+        self.assertIn('class="list form-cmp"', self.js)
+        self.assertIn("[`${district}, sought`, ZF.sought], [`${inForce || \"In force\"}, today`, ZF.permitted]", self.js)
+        # the grey mass is the tested district's, not the zoning in force's
+        self.assertIn("const greyName = tested ? `${district} would allow`", self.js)
+        self.assertNotIn("the mass ${h(inForce || \"the zoning\")} allows outright", self.js)
+
+    def test_the_program_lists_what_the_plans_place(self):
+        self.assertIn("function placedProgram(lay)", self.js)
+        self.assertNotIn("placed[b.key] ?? b.count", self.js)
+        self.assertIn('<h3 class="gap">Floor by Floor</h3>', self.js)
+
+    def test_a_corner_is_never_called_interior(self):
+        self.assertIn("const corner = !!(cross || site.corner_lot", self.js)
+        # "Expo Blvd" and the frame's "Expo Boulevard" are one street, never the lot's cross street
+        self.assertIn("const sameStreet = (a, b) =>", self.js)
+        self.assertIn('boulevard: "blvd"', self.js)
+
+    def test_a_tested_districts_mass_and_limit_are_named_for_it(self):
+        # the grey mass and the line drawn under a tested district are R3-1's, not "outright" RT-3's
+        self.assertIn("tested ? `${district}'s height limit`", self.js)
+        self.assertIn("const greyLabel = s =>", self.js)
+        for fig in ("axon = greyLabel(", "section = greyLabel(", "progAxon = greyLabel(", "${greyLabel(sheetAt(drawingOnly(S.elevations)"):
+            self.assertIn(fig, self.js)
+
+    def test_a_licence_line_reads_as_its_own_sentence(self):
+        self.assertIn("const creditOf = (a, what) =>", self.js)
+        self.assertNotIn("Context from ${h(ctx.osm.attribution", self.js)
+
+    def test_the_site_plan_has_a_legend_sidewalks_and_one_ground(self):
+        # "always show a legend", "why are there two tones? also show the sidewalks.", "existing footprint can be removed"
+        self.assertIn("const keyOf = items =>", self.js)
+        # its own class: the floor plans' .key is placed absolutely at the page's foot, and a legend that took it sat
+        # over the drawing's scale bar
+        self.assertIn('const keyOf = items => `<span class="lgd">', self.js)
+        self.assertIn("  .lgd { display: flex;", self.js)
+        self.assertIn("${keyOf(planKey)}<b>Site plan in context.</b>", self.js)
+        self.assertIn('masses: (mView.masses || []).filter(x => x.name !== "outright")', self.js)
+        self.assertIn("{ aspect: PLAN_BOX[0] / PLAN_BOX[1], paper: true, sidewalks: true }", self.js)
+        plan = read("figures/plan.js")
+        self.assertIn("export function figPlan(m, ctx, fsIn = null, opts = {})", plan)
+        self.assertIn("export const SIDEWALK_M = 1.8;", plan)
+        self.assertIn('clip-path="url(#${clipId})"', plan)
+        # FIG 01 in the tool passes no options and keeps its own ground
+        self.assertIn("fill=\"${ctx.osm && !opts.paper ? HALF.parcel : FIG.paper}\"", plan)
 
     def test_the_planners_words_not_the_tools(self):
         js = code("preapp.js")
@@ -154,6 +246,20 @@ class TheFlow(unittest.TestCase):
         issue = read("issue.js")
         self.assertIn('import { officeInfo, setOffice } from "./office.js";', issue)
         self.assertIn('name="office"', issue)
+
+    def test_the_pid_is_found_in_the_citys_records(self):
+        # Kai: "for PID I meant that you should locate and find the PID/legal description"
+        flow = read("preapp-flow.js")
+        self.assertIn('import { cityLegal } from "./core/api.js";', flow)
+        self.assertIn("if (!String(D.project.legal || \"\").trim()) lookLegal();", flow)
+        self.assertIn('legal_from = { source: "city"', flow)
+        api = read("core/api.js")
+        fields = re.search(r'const LEGAL_FIELDS = "([^"]+)"', api).group(1).split(",")
+        self.assertIn("pid", fields)
+        # the tax report's values are never asked for, so never printed
+        for money in ("current_land_value", "current_improvement_value", "previous_land_value", "tax_levy"):
+            self.assertNotIn(money, fields)
+            self.assertNotIn(money, api)
 
     def test_the_offices_details_stay_in_this_browser(self):
         office = read("office.js")

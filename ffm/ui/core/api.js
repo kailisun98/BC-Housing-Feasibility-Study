@@ -154,6 +154,61 @@ async function staticLookup(q, siteId = null) {
    zoning and building footprints around it itself, as ffm.area.fetch does on the local server. */
 const COV = ds => `https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/${ds}/records`;
 
+/* The lot's PID and legal description from the City's open data, for the pre-application package (9 Dec 2026, Kai:
+   "you should locate and find the PID/legal description"): each parcel of the site (an assembly's every lot) by its
+   parcel id to its tax coordinate in `property-parcel-polygons`, then the latest year's land titles at that coordinate
+   in `property-tax-report`. Only the parcel ids and coordinates are sent, and only the title fields are asked for: the
+   report also holds assessed values, which the package never prints. Resolves with {text, year, lots}, or null where the
+   records give none; throws where the City could not be reached. */
+const LEGAL_FIELDS = "pid,legal_type,land_coordinate,lot,block,plan,district_lot,narrative_legal_line1,narrative_legal_line2,narrative_legal_line3,narrative_legal_line4,narrative_legal_line5,report_year";
+export async function cityLegal(site) {
+  const ids = [...new Set([((site.parcel || {}).site_id), ...(((site.assembly || {}).lots) || []).map(l => l && (l.site_id || (l.parcel || {}).site_id))]
+    .filter(Boolean).map(String).filter(x => /^[\w-]{1,24}$/.test(x)))];
+  if (!ids.length) return null;
+  const ask = async (ds, where, select, extra = {}) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(`${COV(ds)}?${new URLSearchParams({ where, select, limit: "100", ...extra })}`, { signal: ctl.signal });
+      if (!r.ok) throw new Error(`the City's ${ds} answered ${r.status}`);
+      return (await r.json()).results || [];
+    } finally { clearTimeout(t); }
+  };
+  const quoted = xs => xs.map(x => `"${x}"`).join(",");
+  const parcels = await ask("property-parcel-polygons", `site_id in (${quoted(ids)})`, "site_id,tax_coord");
+  const coords = [...new Set(parcels.map(p => String(p.tax_coord || "")).filter(x => /^\w{1,16}$/.test(x)))];
+  if (!coords.length) return null;
+  const rows = await ask("property-tax-report", `land_coordinate in (${quoted(coords)})`, LEGAL_FIELDS, { order_by: "report_year desc" });
+  const lots = [];
+  let year = "";
+  for (const c of coords) {
+    const here = rows.filter(r => String(r.land_coordinate) === c);
+    if (!here.length) continue;
+    const latest = here.reduce((y, r) => (String(r.report_year) > y ? String(r.report_year) : y), "");
+    const now = here.filter(r => String(r.report_year) === latest);
+    year = latest > year ? latest : year;
+    const land = now.filter(r => r.legal_type === "LAND" && r.pid);
+    const seen = new Set();
+    for (const r of land) { if (seen.has(r.pid)) continue; seen.add(r.pid); lots.push(`PID ${r.pid}: ${legalWords(r)}`); }
+    // a strata building: one title a home, so the strata plan names the lot
+    const strata = now.filter(r => r.legal_type === "STRATA");
+    if (!land.length && strata.length) {
+      const plans = [...new Set(strata.map(r => r.plan).filter(Boolean))];
+      lots.push(`${plans.length ? `Strata Plan ${plans.join(", ")}` : "A strata plan"} (${strata.length} strata lots, each with its own PID)`);
+    }
+  }
+  return lots.length ? { text: lots.join("; "), year, lots: lots.length } : null;
+}
+
+/* A land title's legal description in the usual order (Lot, Block, District Lot, Group, District, Plan), from the
+   report's own fields; its narrative lines (fixed-width pieces of one sentence) only where the fields are empty. */
+export function legalWords(r) {
+  const nar = [1, 2, 3, 4, 5].map(i => r[`narrative_legal_line${i}`] || "").join("");
+  const grp = /GROUP\s*(\d+)/i.exec(nar);
+  const parts = [r.lot && `Lot ${r.lot}`, r.block && `Block ${r.block}`, r.district_lot && `District Lot ${r.district_lot}`,
+    grp && `Group ${grp[1]}`, /NWD/.test(nar) && "New Westminster District", r.plan && `Plan ${r.plan}`].filter(Boolean);
+  return parts.length ? parts.join(", ") : nar.replace(/\s+/g, " ").trim();
+}
+
 /* Where an address is: the City's address list first, Nominatim within Metro Vancouver otherwise. */
 async function staticGeocode(q) {
   if (!q || q.trim().length < 4) throw new Error("Give an address: a number and a street.");

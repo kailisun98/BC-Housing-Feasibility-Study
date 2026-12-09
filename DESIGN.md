@@ -1463,17 +1463,19 @@ Vancouver, and the package says so on the cover and the contents page.
   margin. One sheet size throughout, because a browser's print dialog (the web build's only way to a PDF) gives every
   sheet the first one's size: a 17 × 11 cover squeezed each spread to half its width. The cover's right page is page 1
   (its left page is unnumbered), and the rest count on from it (even is left, odd is right). A section
-  divider opens on a left page: the office's colour field on the left, the section's title and its pages' names on
-  the right. A blank page is added where parity needs one, before a divider and at the end.
-- **Order:** cover; Project Team | Letter of Intent; the letter's second page (only when it does not fit one) |
-  Contents; 1 Site Overview | Project Overview; 2 Policy Context | Site and Context, Existing Site and Trees |
+  divider opens on a left page: the office's colour field on the left, the section's number and title alone on the
+  right (no list of its pages). A blank page is added where parity needs one, before a divider and at the end.
+- **Order:** cover; Project Team | Letter of Intent; the letter's second page (only when it does not fit one); the
+  Contents, always on a right page (a white left page before it where it would fall on a left); 1 Site Overview |
+  Project Overview; 2 Policy Context | Site and Context, Existing Site and Trees |
   Code Site Plan; 3 Massing in Context | Section and Height, Unit Composition | Homes, Program and Stacking,
   Shadows | Elevations,
   the departures page | Questions for City Staff; 4 Floor Plans, Area Schedule, Clauses, Sources, About this Package.
-- **Cover:** a spread. The left page is the proposed mass alone in its block on white, across the page. The right
-  page is the office's colour field, signal blue (#2a6fb8) where none is given, its type white or ink by the colour's
-  luminance: the project name in 58pt light, then the inquiry's title, its kind and the issue, and the office and its
-  logo (on a white chip) at the foot. No statistics.
+- **Cover:** the cover alone, on the first sheet's right page; the left page is white (Kai's markup, 9 Dec 2026: no
+  drawing on the first spread). The right page is the office's colour field, signal blue (#2a6fb8) where none is given,
+  its type white or ink by the colour's luminance: the project name in 58pt light, the address and the PID and legal
+  description, then the inquiry's title, its kind and the issue, and the office and its logo (on a white chip) at the
+  foot. No statistics.
 - **Running heads and feet:** the head is "Section n: name" in 7.2pt tracked caps over a 0.6pt ink rule, on the
   outer edge. The foot is 7.6pt: on a left page the number, then the office in bold; on a right page the project in
   bold, the inquiry's title, then the number. Dividers and the cover carry no head.
@@ -1481,11 +1483,27 @@ Vancouver, and the package says so on the cover and the contents page.
   labels. Page titles 34pt light, divider titles 40pt light, group heads 11pt 600. Ink #1f2933 on white, secondary
   #5f6672. Mono is only for rule references (7.6pt).
 - **Tables:** ruled rows on white, 9.2pt (the overview 9pt), row rules 0.4pt #d5dae0; the head's keys are 7.2pt 600 tracked caps in the
-  secondary grey over a 0.9pt ink rule. A cell with no figure says why in italics ("Not checked", "Not known: survey",
+  secondary grey over a 0.9pt ink rule. A cell with no figure says why in italics ("Not checked", "Not given",
   "Not set"), never a dash or a blank.
-- **Project Overview:** one row a figure, five columns: Existing | Permitted (the zoning in force, or the CD-1) |
-  Sought | Proposed | As read, and a numbered question where staff are asked. Sought is there only when a district is
-  tested. A note under it says where each column comes from.
+- **Project Overview:** one row a figure: Existing and permitted (the lot's own figures beside what the zoning in
+  force asks of them, the ask in small grey under the figure; "Permitted, CD-1" under an approved rezoning) | Sought |
+  Proposed | As read, and a numbered question where staff are asked. Sought is there only when a district is tested.
+  The site's least area and greatest frontage come from the schedule, parking and bicycles from the Parking By-law,
+  never a funder's guideline as the zoning's. What stands on the lot today is on the Site Overview.
+- **The letter's summary** carries "What the Rezoning Changes": the figures that differ between the zoning in force
+  and the district sought, with the proposal's beside them.
+- **Policy Context** lists only what asks something of this proposal: the Province's small-scale multi-unit housing
+  law is a sentence on what the zoning in force allows without the rezoning, and the below-market rental policy shows
+  only where the floor area sought calls for below-market homes.
+- **Drawings' legends:** every drawing of the site carries a legend in its caption (`keyOf`, `.lgd`): a swatch drawn
+  as the drawing draws it, then its words. The floor plans' own key (`.key`) stays at that page's foot.
+- **Site plan in context:** white ground, drawn to fill its box (the frame grows to the box's proportions and is
+  clipped, so the context never runs past it in a second tone), project north, the north arrow bottom right. The
+  sidewalks are drawn on walked streets as the outer 1.8 m of the right-of-way at the property line, light grey with
+  a grey edge, and called assumed in the legend and the caption. The lot as it stands today is not drawn.
+- **Massing in Context:** the form beside a table of the proposal against the allowances: the district sought and the
+  zoning in force under a rezoning, else the zoning or the CD-1; a row past an allowance is ruled at its ends. The
+  grey mass is named for the schedule it was drawn from (R3-1's under a tested R3-1, never "outright").
 - **Standing:** words set in weight, never glyphs in coloured discs. A figure that meets reads at 400; one past a limit,
   conditional or waiting on staff reads at 600 (conditional in #6b4a00). A row past a limit is ruled at its two ends
   with a 1.6pt amber line (#b8860b), no wash, and carries its question as a boxed Q number.
@@ -1504,7 +1522,9 @@ Vancouver, and the package says so on the cover and the contents page.
   the tool writes for its own users.
 - **The flow:** seven steps (the office, the submission, the team, the lot today, the letter, questions for staff,
   check and make). The office's name, logo, colour and contacts are kept in this browser only, one office per browser.
-  A package is made whatever is left blank, except the office's name and an option with no homes.
+  A package is made whatever is left blank, except the office's name and an option with no homes. The PID and legal
+  description is looked up in the City's property tax report when the flow opens with it blank, and the field says
+  where it came from and to check it against the title.
 
 ## Do's and Don'ts
 

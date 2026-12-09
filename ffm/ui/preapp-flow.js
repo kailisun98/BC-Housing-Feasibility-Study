@@ -8,6 +8,7 @@
    the run says, or says what is not provided. Loaded with paper.js, on first use. */
 
 import { $, $$, h, setStatus, todayISO } from "./core/util.js";
+import { cityLegal } from "./core/api.js";
 import { myName } from "./issue.js";
 import { rulesChangedBy } from "./runs.js";
 import { frontOf } from "./memo/front.js";
@@ -69,7 +70,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
       const blank = F.variances.filter(v => !String(D.opt.rationale[v.key] || "").trim());
       if (blank.length) out.push({ step: "letter", words: `${blank.length === 1 ? "One variance has" : `${blank.length} variances have`} no reason given (${blank.map(v => lc(v.figure)).join(", ")}): the package says once, under the list, that the reasons will be presented at the meeting.` });
       if (F.route === "rezoning" && !F.policy) out.push({ step: "submission", words: "No enabling policy is named for the rezoning: the package asks staff whether one applies." });
-      if (!String(D.project.legal || "").trim()) out.push({ step: "submission", words: "No PID or legal description: the Site Data says \"To be given\", and a planner looks for it first." });
+      if (!String(D.project.legal || "").trim()) out.push({ step: "submission", words: legalLook === "busy" ? "The PID and legal description are being looked up in the City's records." : "No PID or legal description: the City's records gave none here, so the Site Data says \"To be given\", and a planner looks for it first." });
       if (F.approved && !F.enacted) out.push({ step: "submission", words: "No CD-1 by-law number or enactment date: the package says the rezoning was approved and its enactment is to be confirmed." });
       if (F.approved && !Number((D.project.cd1 || {}).fsr) && !Number((D.project.cd1 || {}).height_m)) out.push({ step: "submission", words: "The CD-1's limits are not given: the overview cannot read the proposal against them, only against the policy's benchmark." });
       const on = (D.opt.questions || []).filter(q => q.on && String(q.text || "").trim()).length;
@@ -136,7 +137,9 @@ export function preappFlow(run, { action = "pdf" } = {}) {
           <div class="pf-grid">
             ${field("project.name", "Project name", { ph: F.address.lots })}
             ${field("project.address", "Address as printed", { ph: F.address.lots })}
-            ${field("project.legal", "PID and legal description", { rows: 2, wide: true, ph: "PID 000-000-000, Lot 1, Block 2, District Lot 196, Plan 1234" })}
+            ${field("project.legal", "PID and legal description", { rows: 2, wide: true, ph: legalLook === "busy" ? "Looking it up…" : "PID 000-000-000: Lot 1, Block 2, District Lot 196, Plan 1234" })}
+            <div class="pf-field wide pf-legal"><small data-legal-hint aria-live="polite">${h(legalHint())}</small>
+              <button type="button" class="btn btn-quiet btn-small" data-legal-look${legalLook === "busy" || String(P.legal || "").trim() ? " hidden" : ""}>Find it in the City's records</button></div>
             ${field("project.heritage", "Heritage status", { wide: true, ph: "e.g. not on the Vancouver Heritage Register, no designation" })}
             <label class="pf-field" for="pf-kind"><span>The enquiry</span><select id="pf-kind" data-k="project.kind">${kinds}</select></label>
             ${field("project.policy", F.route === "rezoning" ? "Enabling policy for the rezoning" : "Policy", { ph: F.policy || (F.route === "rezoning" ? "e.g. the Secured Rental Policy, s.3.2" : "None needed") })}
@@ -165,7 +168,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
             <button type="button" class="btn btn-quiet btn-small" data-team-add="">+ Another</button></div>`;
       } else if (step === "lot") {
         const seen = [E.count ? `${E.count} building${E.count === 1 ? "" : "s"} on the lot` : "", E.footprint ? `${Math.round(E.footprint)} m² of ground covered` : "", E.height ? `the tallest ${E.height.toFixed(1)} m` : ""].filter(Boolean);
-        html = `<h3>The lot today</h3><p class="pf-lead">The Existing column of the overview. ${seen.length ? `The City's open data shows ${h(seen.join(", "))}; what it cannot say is what the buildings hold.` : "The open data shows no building on the lot."} Staff read tenant protection from the homes and those rented.</p>
+        html = `<h3>The lot today</h3><p class="pf-lead">The Lot Today on the Site Overview. ${seen.length ? `The City's open data shows ${h(seen.join(", "))}; what it cannot say is what the buildings hold.` : "The open data shows no building on the lot."} Staff read tenant protection from the homes and those rented.</p>
           <div class="pf-grid">
             ${field("project.existing.use", "Use today", { ph: E.use || "e.g. two single-family houses", wide: true })}
             ${field("project.existing.buildings", "Buildings", { type: "number", ph: E.count ? String(E.count) : "", attrs: ' min="0" step="1"' })}
@@ -236,7 +239,46 @@ export function preappFlow(run, { action = "pdf" } = {}) {
         const all = $$("[data-q]", panel); all[all.length - 1].focus();
       });
       $$("[data-pf-step-go]", panel).forEach(b => b.addEventListener("click", () => go(b.dataset.pfStepGo)));
+      const look = $("[data-legal-look]", panel);
+      if (look) look.addEventListener("click", lookLegal);
+      const legal = $('[data-k="project.legal"]', panel);
+      if (legal) legal.addEventListener("input", refreshLegal);
     };
+
+    // the PID and legal description, found in the City's records when the package has none (the architect checks it
+    // against the title; a description typed or edited is theirs and is never replaced)
+    let legalLook = "idle";
+    function legalHint() {
+      const P = D.project, lf = P.legal_from;
+      if (legalLook === "busy") return "Looking it up in the City's property tax report…";
+      if (lf && lf.source === "city" && String(P.legal || "").trim() === lf.text) return `From the City's property tax report, ${lf.year}; check it against the title before the package goes out.`;
+      if (String(P.legal || "").trim()) return "";
+      if (legalLook === "none") return "The City's records give no PID for this lot: type it from the title.";
+      if (legalLook === "error") return "The City's records could not be reached: type it from the title, or try again.";
+      return "";
+    }
+    function refreshLegal() {
+      const ta = $('[data-k="project.legal"]', panel);
+      if (ta && document.activeElement !== ta) ta.value = D.project.legal || "";
+      const hint = $("[data-legal-hint]", panel);
+      if (hint) hint.textContent = legalHint();
+      const again = $("[data-legal-look]", panel);
+      if (again) again.hidden = legalLook === "busy" || !!String(D.project.legal || "").trim();
+    }
+    async function lookLegal() {
+      legalLook = "busy"; refreshLegal();
+      try {
+        const got = await cityLegal(site);
+        if (got && !String(D.project.legal || "").trim()) {
+          D.project.legal = got.text;
+          D.project.legal_from = { source: "city", year: got.year, text: got.text, on: todayISO() };
+          save();
+        }
+        legalLook = got ? "done" : "none";
+      } catch (e) { legalLook = "error"; }
+      if (done) return;
+      refreshLegal(); drawSteps();
+    }
 
     $("[data-pf-close]", dlg).addEventListener("click", () => finish(null));
     dlg.addEventListener("cancel", e => { e.preventDefault(); finish(null); });
@@ -251,6 +293,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
     drawPanel(); drawSteps();
     dlg.showModal();
     $("#pf-title", dlg).focus();
+    if (!String(D.project.legal || "").trim()) lookLegal();
   });
 }
 

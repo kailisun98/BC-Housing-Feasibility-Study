@@ -130,14 +130,25 @@
               "max_width_m": 15.0,
               "share": 0.1,
               "clause": "s.3.1.2.6"
+            },
+            "site_area_min": {
+              "m2": 510,
+              "use": "a multiple dwelling",
+              "clause": "s.3.1.2.1(a)"
+            },
+            "site_frontage_max": {
+              "m": 15.3,
+              "use": "a multiple dwelling",
+              "clause": "s.3.1.2.2, s.3.1.2.10",
+              "note": "a single lot, or 2 adjoining lots on record before 3 November 1992, of at most 15.3 m combined"
             }
           },
           "source": {
             "title": "City of Vancouver Zoning and Development By-law, RT-3 District Schedule (consolidation dated June 2026)",
             "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-rt-3.pdf",
-            "section": "s.3.1.2.4 and 3.1.2.5 (front yard: average of the adjacent sites, at most 3.7 m), s.3.1.2.6 (side yard: 10% of the site width up to 15.0 m wide, else 1.5 m), s.3.1.2.7 and 3.1.2.17 (rear yard 20.0 m, reduced by the distance to the lane's ultimate centre line), s.3.1.2.8 (site coverage 45%); s.3.1.2.21 lets the Director of Planning vary them for affordable housing meeting s.3.1.1.2.",
+            "section": "s.3.1.2.1(a) (site area at least 510 m² for a multiple dwelling), s.3.1.2.2 and 3.1.2.10 (a multiple dwelling's site: a single lot or 2 adjoining lots on record before 3 November 1992, at most 15.3 m of frontage combined), s.3.1.2.4 and 3.1.2.5 (front yard: average of the adjacent sites, at most 3.7 m), s.3.1.2.6 (side yard: 10% of the site width up to 15.0 m wide, else 1.5 m), s.3.1.2.7 and 3.1.2.17 (rear yard 20.0 m, reduced by the distance to the lane's ultimate centre line), s.3.1.2.8 (site coverage 45%); s.3.1.2.21 lets the Director of Planning vary them for affordable housing meeting s.3.1.1.2.",
             "verified": true,
-            "read_from": "inbox/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 8 to 11"
+            "read_from": "inbox/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 8 to 11; s.3.1.2.1, 3.1.2.2 and 3.1.2.10 read 9 Dec 2026 from 00 Research/zoning-by-law-district-schedule-rt-3.pdf, pages 8 and 9"
           }
         }
       ]
@@ -6613,7 +6624,15 @@
               "clause": "s.3.1.2.4(a)"
             },
             "side_yard_note": "1.8 m, and 3.7 m for an exterior side yard (s.3.1.2.4); the Director of Planning may vary the front and side yards (s.3.1.2.10).",
-            "separation_note": "Principal buildings on one site stand at least 7.3 m apart, townhouse buildings 3.1 m (s.3.1.2.6), not tested here."
+            "separation_note": "Principal buildings on one site stand at least 7.3 m apart, townhouse buildings 3.1 m (s.3.1.2.6), not tested here.",
+            "site_area_min": {
+              "m2": 460,
+              "clause": "s.3.1.2.1"
+            },
+            "site_frontage_none": {
+              "clause": "s.3.1.2",
+              "note": "no minimum frontage; s.3.1.1.2 asks a corner site for 40.2 m of frontage for its larger floor areas"
+            }
           },
           "source": {
             "title": "City of Vancouver Zoning and Development By-law, R3 Districts Schedule (consolidation dated October 2026)",

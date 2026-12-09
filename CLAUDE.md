@@ -3091,6 +3091,40 @@ never to be quoted or credited). This stands over the bullets above where they d
   clauses 33, the sources 58, the area schedule 21 floors. Checked: no element past a page's margin on the three
   runs (measured in the page), every sheet 34 × 11 (998 18 sheets, Keefer 17, Expo 18; Keefer's letter now two
   pages). Not checked: the print dialog itself, which a script cannot drive.
+- **Kai's markups on the Keefer package (9 Dec 2026; `602 Keefer markups.pdf`, outside the repository: 602 Keefer St and
+  616 Princess Ave, RT-3 tested as R3-1).** What a later session must know:
+  - *Cover alone:* `pages[0]` has no `art`; the left page of the first sheet is white. *Contents on a right page:* a
+    blank is pushed before it where it would fall on a left. *Dividers* are the title alone (no `dv-list`).
+  - *The letter* has "What the Rezoning Changes" (`changes`, `changesHtml`), from `zoningSides`.
+  - *Project Overview* (`overviewTable`): no Existing column; "Existing and permitted, <district> (in force)" holds the
+    lot's figure with the zoning's ask under it (`both`). `scheduleIn` reads `site_area_min`, `site_frontage_max` /
+    `site_frontage_none` and `exterior_side_yard` from the setbacks rule (RT-3 510 m², 15.3 m; R3-1 460 m², no
+    minimum, added to `rules/a_zoning_district.json` in place, read from the schedules in `00 Research`). Parking from
+    the rule stack's `parking_minimums` (`parkingRule`), bicycles "Set by the Parking By-law; not read here". Home
+    sizes "Not checked" (Kai: BC Housing's minimum areas as the zoning's "is inaccurate"). An Exterior side yard row
+    where the ledger read one.
+  - *PID and legal description:* `cityLegal(site)` in `core/api.js` (preapp-flow.js may not `fetch`): the site's
+    `site_id`s (the parcel's, an assembly's lots) → `property-parcel-polygons` `tax_coord` → `property-tax-report` by
+    `land_coordinate`, latest year, LAND titles as "PID …: Lot, Block, District Lot, …, Plan …", a strata plan as one
+    line. It asks only for `LEGAL_FIELDS` (never an assessed value; a test keeps the money fields out). The flow looks it
+    up on open when the field is blank, keeps `legal_from {source: "city", year, text}`, and the Site Overview says "(the
+    City's property tax report, <year>)" while the text is unchanged. Checked on 602 Keefer + 616 Princess: both PIDs.
+  - *Policy Context:* `asksOf` drops SSMUH under a rezoning or an approved one (it sets what the zoning in force must
+    allow and asks nothing of a rezoning; printed as a "Without the rezoning…" sentence) and the below-market rental
+    policy unless the FSR row's finding names below-market homes (Kai chose: leave it out at 1.6).
+  - *Site plan in context:* `figPlan(m, ctx, fs, {aspect, paper, sidewalks})` (plan.js; FIG 01 passes no options and
+    is unchanged): the frame grown to the box's aspect and clipped (the "two tones" were context drawn past the
+    viewBox), a white ground, sidewalks offset from walked roads' centre lines at `rowHalf(w) - 0.9` (`SIDEWALK_M` 1.8,
+    assumed, said so). `mPlan` leaves out the outright mass; the lot as it stands is not drawn. Every drawing's caption
+    has a legend (`keyOf`, `KEY_SWATCH`, class `lgd`: `.key` is the floor plans' own, absolutely placed, and a legend
+    that took it sat over the scale bar).
+  - *Massing in Context:* the Form beside "Against the Rezoning" (`formCmp`: proposed | sought | in force). Under a
+    tested district the grey mass and the line drawn are that district's: `greyName`, `limitName`, and `greyLabel`
+    rewrites the drawings' own "outright" labels (axon, section, program axon, elevations) in the package only.
+  - *Also:* the program lists the homes the plans place (`placedProgram`) with a Floor by Floor list; a corner is never
+    "an interior lot" (`cornerNames` mirrors `checks.corner_streets`, names compared by `sameStreet`); the City's
+    licence line is a sentence of its own (`creditOf`). The variance yards drawn red on the code site plan are the
+    Architect view session's (3cb2a52). Checked on Keefer (17 sheets), 998 (18) and Expo (18): no element past a page.
 
 ## The stair outside, between two buildings (8 Dec 2026)
 

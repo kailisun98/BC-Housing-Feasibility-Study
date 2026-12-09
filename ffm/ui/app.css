@@ -1682,10 +1682,10 @@ button.fig4-v:hover::after { background: var(--ink); }
 .memo-pane:not(.has-memo) #step-export { display: none; }
 /* Revit is the architect's: the manager's row is the PDF, issuing, Print and the other formats */
 [data-mode="manager"] #revit-btn, [data-mode="manager"] #export-panel { display: none !important; }
-/* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
-:root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
 /* the scheme to the city planner is the architect's to send (8 Dec 2026) */
 :root:not([data-mode="architect"]) #to-planner-btn, :root[data-role="homeowner"] #to-planner-btn { display: none !important; }
+/* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
+:root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
 .memo-pane.staging .memo-tools { display: none; }
 .no-memo h1 { margin-bottom: 8px; }
 .no-memo .quiet { max-width: 62ch; }
@@ -3095,6 +3095,29 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }
 .pl-key i.k-chosen { background: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); }
 
+/* an architect's scheme stood on the planner's map (8 Dec 2026): a solid in its own violet, between the tested envelope's
+   blue and the setbacks' red, shaded as the buildings are */
+.ax-scheme.side, .ax-scheme.top { stroke: var(--c-scheme-deep); stroke-width: .9; stroke-linejoin: round; }
+.ax-scheme.side.l { fill: var(--c-scheme); fill-opacity: .78; }
+.ax-scheme.side.r { fill: var(--c-scheme-deep); fill-opacity: .86; }
+.ax-scheme.top { fill: color-mix(in srgb, var(--c-scheme) 45%, var(--c-paper)); }
+.pl-key i.k-scheme { background: color-mix(in srgb, var(--c-scheme) 70%, transparent); border-color: var(--c-scheme-deep); }
+.pl-scheme { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.pl-scheme.is-open { border-color: color-mix(in srgb, var(--c-scheme) 55%, var(--line)); }
+details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); color: var(--ink); min-height: 24px; }
+.pl-scheme-h { margin: 0 0 4px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--c-scheme-deep); }
+.pl-scheme-from { margin: 0; font-size: 13px; line-height: 1.4; }
+.pl-scheme-from .cont { display: block; font-size: 12px; color: var(--muted); }
+.pl-scheme-figs { margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-scheme-t { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-scheme-t caption { text-align: left; font: 600 12px/1.3 var(--sans); color: var(--ink); padding-bottom: 4px; }
+.pl-scheme-t th, .pl-scheme-t td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pl-scheme-t thead th { font-size: 11px; font-weight: 500; color: var(--muted); }
+.pl-scheme-t tbody th { font-weight: 400; white-space: nowrap; }
+.pl-scheme-t td:nth-child(2), .pl-scheme-t td:nth-child(3) { white-space: nowrap; }
+.pl-scheme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.pl-inbox li { grid-template-columns: 1fr auto; }
+.pl-inbox li .btn { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
 /* The cohousing planner on the architect's sheet (8 Dec 2026; coop-sheet.js, homes-board.js). 04: the programs that fund
    a co-op's homes, the questions only the group can answer; the memo's Co-op funding part; and the homes board in the
    Drawings part, in place of the architect's block editor. */
@@ -3160,26 +3183,3 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .hb-b.court rect { stroke-dasharray: 1 3; }
 @media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn, .hb-stair .segbtn { min-height: 44px; } }
 @media print { .homes-board { display: none !important; } }
-/* an architect's scheme stood on the planner's map (8 Dec 2026): a solid in its own violet, between the tested envelope's
-   blue and the setbacks' red, shaded as the buildings are */
-.ax-scheme.side, .ax-scheme.top { stroke: var(--c-scheme-deep); stroke-width: .9; stroke-linejoin: round; }
-.ax-scheme.side.l { fill: var(--c-scheme); fill-opacity: .78; }
-.ax-scheme.side.r { fill: var(--c-scheme-deep); fill-opacity: .86; }
-.ax-scheme.top { fill: color-mix(in srgb, var(--c-scheme) 45%, var(--c-paper)); }
-.pl-key i.k-scheme { background: color-mix(in srgb, var(--c-scheme) 70%, transparent); border-color: var(--c-scheme-deep); }
-.pl-scheme { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.pl-scheme.is-open { border-color: color-mix(in srgb, var(--c-scheme) 55%, var(--line)); }
-details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); color: var(--ink); min-height: 24px; }
-.pl-scheme-h { margin: 0 0 4px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--c-scheme-deep); }
-.pl-scheme-from { margin: 0; font-size: 13px; line-height: 1.4; }
-.pl-scheme-from .cont { display: block; font-size: 12px; color: var(--muted); }
-.pl-scheme-figs { margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.pl-scheme-t { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.pl-scheme-t caption { text-align: left; font: 600 12px/1.3 var(--sans); color: var(--ink); padding-bottom: 4px; }
-.pl-scheme-t th, .pl-scheme-t td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.pl-scheme-t thead th { font-size: 11px; font-weight: 500; color: var(--muted); }
-.pl-scheme-t tbody th { font-weight: 400; white-space: nowrap; }
-.pl-scheme-t td:nth-child(2), .pl-scheme-t td:nth-child(3) { white-space: nowrap; }
-.pl-scheme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
-.pl-inbox li { grid-template-columns: 1fr auto; }
-.pl-inbox li .btn { grid-row: 1 / span 2; grid-column: 2; align-self: center; }

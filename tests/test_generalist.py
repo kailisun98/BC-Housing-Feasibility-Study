@@ -614,13 +614,6 @@ class AnAreaLotByLot(unittest.TestCase):
         """8 Dec 2026, Kai: "show the roofs on the houses" and "also sidewalks"."""
         self.assertEqual(self.area._roof_of({"rooftype": "Pitched", "med_slope": 31}), {"pitch_deg": 31.0, "form": "gable"})
         self.assertIsNone(self.area._roof_of({"rooftype": "Pitched", "med_slope": 4}))       # too low a slope to be a pitch
-        data = dict(self.data, buildings=[dict(self.buildings[0], rooftype="Pitched", med_slope=30), self.buildings[1]])
-        walk = {"hundred_block": "900 E 19TH AV S", "sidewalk_condition_index_rating": "Good",
-                "geom": {"geometry": {"type": "MultiLineString", "coordinates": [_lonlat([(-10, -3), (40, -3)]), _lonlat([(45, -3), (60, -3)])]}}}
-        sw = self.area.sidewalks_from([walk])
-        self.assertEqual([(s["block"], s["rating"], len(s["points"])) for s in sw], [("900 E 19TH AV S", "Good", 2)] * 2)
-        r = self.area.read(dict(data, sidewalks=sw), self.on, rules=RULES)
-        roofs = [b.get("roof") for l in r["lots"] for b in l["buildings_m"]]
         # the same day, "the roofs are currently not shown for all buildings": a house the City records as complex, or as
         # flat but still sloping, is drawn hipped; a flat roof, or a large building, stays flat
         self.assertEqual(self.area._roof_of({"rooftype": "Complex", "med_slope": 16, "area_m2": 95}), {"pitch_deg": 16.0, "form": "hip"})
@@ -628,6 +621,13 @@ class AnAreaLotByLot(unittest.TestCase):
         self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 7, "area_m2": 140}))
         self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 31}))         # no area: not known to be a house
         self.assertIsNone(self.area._roof_of({"rooftype": "Complex", "med_slope": 16, "area_m2": 1400}))
+        data = dict(self.data, buildings=[dict(self.buildings[0], rooftype="Pitched", med_slope=30), self.buildings[1]])
+        walk = {"hundred_block": "900 E 19TH AV S", "sidewalk_condition_index_rating": "Good",
+                "geom": {"geometry": {"type": "MultiLineString", "coordinates": [_lonlat([(-10, -3), (40, -3)]), _lonlat([(45, -3), (60, -3)])]}}}
+        sw = self.area.sidewalks_from([walk])
+        self.assertEqual([(s["block"], s["rating"], len(s["points"])) for s in sw], [("900 E 19TH AV S", "Good", 2)] * 2)
+        r = self.area.read(dict(data, sidewalks=sw), self.on, rules=RULES)
+        roofs = [b.get("roof") for l in r["lots"] for b in l["buildings_m"]]
         self.assertIn({"pitch_deg": 30.0, "form": "gable"}, roofs)
         self.assertIn(None, roofs)
         self.assertEqual(len(r["sidewalks"]), 2)

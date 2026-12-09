@@ -398,6 +398,8 @@ function showIssueChip(issue, count) {
   chip.onclick = async () => {
     markIssueSeen(issue.id);
     chip.hidden = true;
+    // a scheme opens on the planner's map (planner.js listens), not as a memo
+    if (issue.scheme) { document.dispatchEvent(new CustomEvent("ffm:open-scheme", { detail: issue })); pollIssues(); return; }
     try { await openRun(issue.run_id); setStatus(`Opened ${rev(issue.run_id)}, issued by ${senderWords(issue)}${issue.note ? `: "${issue.note}"` : ""}.`, "ok"); }
     catch (e) { toast(e.message, true); }
     pollIssues();
@@ -410,8 +412,6 @@ export function startIssuePolling() {
   clearInterval(issueTimer);
   if (STATIC) return;
   pollIssues();
-    // a scheme opens on the planner's map (planner.js listens), not as a memo
-    if (issue.scheme) { document.dispatchEvent(new CustomEvent("ffm:open-scheme", { detail: issue })); pollIssues(); return; }
   issueTimer = setInterval(() => { if (!document.hidden) pollIssues(); }, 15000);
   if (!startIssuePolling.wired) {
     startIssuePolling.wired = true;

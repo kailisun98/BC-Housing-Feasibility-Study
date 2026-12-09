@@ -73,7 +73,7 @@ export const ROLES = {
     line: "What your own lot can hold, in plain words, a rough building cost, and who to ask about the rest.",
     steps: ["Enter your address, or press your lot on the map", "See what your zoning allows, and say what you want to do", "Set the storeys and the homes, or pick a form", "Add a builder's rate, if you have one", "Run the rules", "Download the summary, and ask an architect"],
     depth: { site: "plain", zoning: "plain", envelope: "plain", program: "plain", massing: "plain", checks: "plain", money: "plain", area: "plain", handoff: "download" },
-    note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows and gives a rough building cost, not a quote; a laneway house, or converting the house you have, isn't covered yet, and the memo tells you who to ask.",
+    note: "Read for homes you'd own, with no public funding. It tests the multiplex your zoning allows, or a laneway house behind your house where your zoning's rules hold one, and gives a rough building cost, not a quote; converting the house you have isn't covered yet, and the memo tells you who to ask.",
   },
   planner: {
     label: "City planner", who: "a city planner", mode: "reader", built: true, hands_to: null, planner: true,

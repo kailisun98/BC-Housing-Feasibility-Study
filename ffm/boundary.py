@@ -216,6 +216,72 @@ def lot_plans(site: dict) -> dict[str, str]:
     return {str(k): v for k, v in plans.items() if str(k) in keys and v in LOT_PLANS}
 
 
+def _convex(ring: list[Point]) -> bool:
+    """Whether a ring turns one way only (a convex lot), collinear corners allowed."""
+    n, sign = len(ring), 0
+    for i in range(n):
+        (x0, y0), (x1, y1), (x2, y2) = ring[i], ring[(i + 1) % n], ring[(i + 2) % n]
+        c = (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1)
+        if abs(c) > 1e-6:
+            if sign and (c > 0) != (sign > 0):
+                return False
+            sign = 1 if c > 0 else -1
+    return True
+
+
+def clip_convex(poly: list[Point], clip: list[Point]) -> list[Point]:
+    """`poly` cut to the inside of a convex, counter-clockwise ring `clip` (Sutherland-Hodgman); [] where nothing is
+    inside. Pure."""
+    out = [(float(p[0]), float(p[1])) for p in poly]
+    n = len(clip)
+    for i in range(n):
+        if not out:
+            break
+        (ax, ay), (bx, by) = clip[i], clip[(i + 1) % n]
+        side = lambda p: (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax)  # noqa: E731 (>= 0 inside a ccw ring)
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j], src[(j + 1) % len(src)]
+            sp, sq = side(p), side(q)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                t = sp / (sp - sq)
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+    return out if len(out) >= 3 else []
+
+
+def _on_this_lot(site: dict, found: list[dict]) -> list[dict]:
+    """The buildings found on the lot, each cut to the lot's outline where it runs past it (9 Dec 2026, 856 Keefer St:
+    the City's 2009 footprint kept as "the house" took in the house next door too, 172.7 m² and 12.3 m wide on a lot
+    7.6 m wide). The footprint is the City's figure times the share of the outline left on the lot, and `clipped`
+    {whole_m2, share} says so. Only where the lot ring is convex (the cut is exact there); else as found. Pure."""
+    lr = lot_ring(site)
+    ring = _ccw([(float(p[0]), float(p[1])) for p in (lr or {}).get("ring") or []])
+    if len(ring) < 3 or not _convex(ring):
+        return found
+    out = []
+    for b in found:
+        pg = b.get("polygon") if isinstance(b.get("polygon"), list) and len(b["polygon"]) >= 3 else None
+        if not pg:
+            out.append(b)
+            continue
+        whole = area(pg)
+        cut = clip_convex(pg, ring)
+        kept = area(cut) if cut else 0.0
+        if not whole or kept >= whole - 0.5:
+            out.append(b)
+            continue
+        if kept < 1.0:
+            continue        # a building only touching the lot is not on it
+        share = kept / whole
+        fp = b.get("footprint_m2")
+        out.append({**b, "polygon": [[round(x, 2), round(y, 2)] for x, y in cut],
+                    "footprint_m2": round(float(fp) * share, 1) if isinstance(fp, (int, float)) and not isinstance(fp, bool) else round(kept, 1),
+                    "clipped": {"whole_m2": fp if isinstance(fp, (int, float)) else round(whole, 1), "share": round(share, 3)}})
+    return out
+
+
 def buildings_staying(site: dict) -> list[dict]:
     """The buildings the lookup found standing on the lot (`osm.buildings_on_site_omitted`) that stay, in the frame they
     were found in: none unless `site.keep_existing_buildings` is true; then every one, or, on an assembly whose lots have
@@ -225,6 +291,7 @@ def buildings_staying(site: dict) -> list[dict]:
     if site.get("keep_existing_buildings") is not True:
         return []
     found = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b, dict)]
+    found = _on_this_lot(site, found)
     plans = lot_plans(site)
     if not plans:
         whole = "common_house" if site.get("kept_as") == "common_house" else None

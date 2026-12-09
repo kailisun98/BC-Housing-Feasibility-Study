@@ -1433,8 +1433,12 @@ def read_design(site: dict, on: date, design: dict | None, rules: list[Rule] | N
     lot = lot_reading(site, on, rules, fit_plans=False)
     run = {"as_of": on.isoformat(), "stamp": stamp(rules, on, rules_dir)}
     sheet_ = limits.sheet(site, on, rules, lot)
-    # an R1-1 lot is read as Lotwise reads one (ffm/r11.py): the by-law forms and the homes in them
-    return {"as_of": on.isoformat(), "design": limits.r11_design(site, lot, sheet_, run, design) or limits.design(site, lot, sheet_, run, design)}
+    # an R1-1 lot is read as Lotwise reads one (ffm/r11.py): the by-law forms and the homes in them; a laneway house behind
+    # a house kept, where the schedule holds a rear building's clauses, behind the house (ffm/laneway.py, 9 Dec 2026)
+    from .laneway import design as laneway_design
+    return {"as_of": on.isoformat(), "design": (limits.r11_design(site, lot, sheet_, run, design)
+                                                or laneway_design(site, lot, sheet_, run, design, rules, on)
+                                                or limits.design(site, lot, sheet_, run, design))}
 
 
 def ssmuh_homes(site: dict, rules: list[Rule], on: date) -> dict[str, Any]:

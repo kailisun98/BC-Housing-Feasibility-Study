@@ -285,6 +285,12 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     D = float(site.get("depth_m") or 0)
     area = float(site.get("site_area_m2") or (W * D))
     sb = option.get("setbacks_m") or {"front": 0, "rear": 0, "side": 0}
+    # a laneway house behind a house kept (ffm/laneway.py, 9 Dec 2026): the mass stands in its own place behind the house,
+    # the option's setbacks staying the house's yards, which the yards check reads
+    from .laneway import rear_setbacks
+    rear_bldg = rear_setbacks(site, option)
+    if rear_bldg:
+        sb = rear_bldg
     # the floor to floor: the option's own, else its construction type's (5 Dec 2026, the wish list's building model;
     # bc.code_basis's values carry the type the option names), else 3 m
     ctype = construction_values(results)
@@ -315,7 +321,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     # 2026 (wish list piece 2) the plate box stands clear of it by KEPT_GAP_M all round, and its floor counts toward the
     # FSR (checks.kept_floor); the open item asks the City to confirm both.
     kept = kept_on_lot(site, oriented)
-    clear = kept_clear(kept)
+    # the laneway house's place already stands clear of the house (laneway.place)
+    clear = [] if rear_bldg else kept_clear(kept)
     from .checks import kept_floor_m2
     kept_m2 = kept_floor_m2(site)       # counted in each mass's FSR, as the FSR check counts it
     if kept:
@@ -414,6 +421,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                 env_w, env_d, plate_cap = 0.0, 0.0, 0.0
     if clear:
         env["clear_of_kept_m"] = KEPT_GAP_M
+    if rear_bldg:
+        env["rear_building"] = True       # the envelope is the laneway house's place, not the house's yards
     if roles:
         env["yards_m"] = yards      # the yard on each side of the lot as fronted, for the drawings' dimensions
         env["sides"] = roles["sides"]
@@ -773,7 +782,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
 
     # Outright mass: what the schedule allows with no rezoning.
     max_fsr, max_h, used = _outright_params(results)
-    if max_fsr and max_h:
+    # a laneway house's place holds no outright building of the district's (its own limits are the rear building's)
+    if max_fsr and max_h and not rear_bldg:
         o_storeys = max(1, int(math.floor(max_h / f2f)))
         # a CD-1 by-law can fix the site area its FSR is computed on (the check records it in its values)
         fixed = next((r["values"]["site_area_m2"] for r in results if r.get("check") == "district_outright_fsr"

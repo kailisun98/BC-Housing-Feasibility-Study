@@ -191,10 +191,14 @@ def kept_floor(site: Site) -> dict | None:
         storeys.append(round(f / b["footprint_m2"]))
         total += f
     st_words = f"{storeys[0]} storey{'s' if storeys[0] != 1 else ''}" if len(set(storeys)) == 1 else "their storeys"
+    # an outline on file that ran past the lot line is counted for the part on this lot (boundary._on_this_lot, 9 Dec 2026)
+    cut = [b for b in on if b.get("clipped")]
+    cut_words = (f"; the City's outline runs past the lot line ({sum(float(b['clipped']['whole_m2']) for b in cut):,.0f} m² in all, "
+                 "a neighbour's house drawn with this one), so only the part on this lot is counted") if cut else ""
     return {**base, "floor_m2": round(total, 1), "storeys": max(storeys), "basis": "footprint",
             "common_floor_m2": common_by_footprint if split else (round(total, 1) if kept_as else None),
             "words": f"about {total:,.0f} m² of floor: a footprint of {footprint:,.0f} m² × {st_words}, from the City's footprint and "
-                     f"height on file (a storey taken as {KEPT_STOREY_M:g} m, a placeholder)"}
+                     f"height on file (a storey taken as {KEPT_STOREY_M:g} m, a placeholder){cut_words}"}
 
 
 def kept_floor_m2(site: Site) -> float:

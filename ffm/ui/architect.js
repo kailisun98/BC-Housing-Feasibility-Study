@@ -407,6 +407,18 @@ function lotSum() {
   return [word, yards].filter(Boolean).join(" · ");
 }
 
+const cap1 = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
+/* A laneway house behind the house kept (9 Dec 2026, Kai on 856 Keefer St: "it should be allowed in this case";
+   ffm/laneway.py): where it stands and the clauses it is read under, as the engine gives them. */
+function laneLead(D) {
+  const L = D.laneway || {}, P = L.place || {};
+  const district = (limitsNow() || {}).district || (state.site || {}).zoning_district || "The district";
+  const limit = L.height_m != null ? `${fmtNum(L.height_m)} m${L.storeys ? ` and ${L.storeys} storeys` : ""}` : "its own limits";
+  const upper = L.upper_partial_share ? `, the upper a partial storey of at most ${Math.round(L.upper_partial_share * 100)}% of the one below` : "";
+  return `<p class="help arch-lane">A laneway house ${h(P.words || "behind the house")}. ${h(district)} holds a building behind the house to ${h(limit)}${h(upper)} (${h(L.clause || "the schedule")})${L.permitted_by ? `, and a second building on the lot is the Director of Planning's to permit (${h(L.permitted_by)})` : ""}. The house's floor counts toward the floor space ratio with it.</p>`;
+}
+
 /* 03, the building: two figures asked, the rest derived and said with what governs. */
 function buildingBody() {
   const D = A.D;
@@ -426,6 +438,8 @@ function buildingBody() {
     const toYards = `<button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button>`;
     if (D.reason === "no_limit") return `<p class="pl-warn">The rules hold no height or density for ${h(district)}, so nothing here caps the building. Enter the storeys you are testing: the floor area is those storeys on the ${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m ` : ""}plate the setbacks leave, and the run says what the rules cannot read.</p>
       ${asks}<p class="help">Or propose a zoning the rules hold, at zoning and setbacks. ${toYards}</p>`;
+    // a laneway house that finds no room behind the house (ffm/laneway.py): the engine says why
+    if (D.reason === "no_plate" && D.laneway) return `${laneLead(D)}<p class="pl-warn">${h(cap1(D.words || "no laneway house fits behind the house"))}. Narrower side setbacks, or the house's own outline, may leave room.</p><p>${toYards}</p>`;
     if (D.reason === "no_plate") {
       const alt = otherFrontBtn(state.site);
       return `<p class="pl-warn">The setbacks leave no plate on this lot as it is fronted, so there is no building to size yet. ${alt ? "Front the lot on its other street, or set" : "Set"} the setbacks you are testing.</p><p>${alt} ${toYards}</p>`;
@@ -435,14 +449,15 @@ function buildingBody() {
   }
   const lim = D.limit || {};
   const less = A.less || D.gfa_yours;
-  return `${asks}
+  const LW = D.laneway;
+  return `${LW ? laneLead(D) : ""}${asks}
     <dl class="arch-derived${A.dBusy ? " busy" : ""}" aria-live="polite">
-      <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · outright limit ${h(m(lim.height_m))}` : ""}</span></dd></div>
+      <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · ${LW ? "limit behind the house" : "outright limit"} ${h(m(lim.height_m))}` : ""}</span></dd></div>
       <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : ""}
         <span class="arch-why">${h(D.words || "")}</span>
         ${less ? `<label class="arch-less" for="arch-gfa"><span>Your floor area (m²)</span><input type="number" id="arch-gfa" min="1" max="${h(D.gfa_most_m2)}" step="1" inputmode="numeric" value="${h(D.gfa_yours ? D.gfa_m2 : "")}" placeholder="${h(D.gfa_most_m2)}"> <button type="button" class="linkish" id="arch-most">Use the most allowed</button></label>`
           : `<button type="button" class="linkish" id="arch-less">Use less</button>`}</dd></div>
-      <div><dt>Plate</dt><dd>${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m <span class="cont">· what the setbacks leave</span>` : "none"}</dd></div>
+      <div><dt>Plate</dt><dd>${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m <span class="cont">· ${LW ? "behind the house, by the lane" : "what the setbacks leave"}</span>` : "none"}</dd></div>
     </dl>
     ${belowBody()}
     ${(D.over || []).map(w => `<p class="pl-warn">${h(w.charAt(0).toUpperCase() + w.slice(1))}. Not refused here: the run says what that needs.</p>`).join("")}
@@ -569,8 +584,10 @@ function moneySum() {
 // ---- the sheet
 
 // the homeowner's in plain words (8 Dec 2026, archHome): their lot, what its zoning allows, their building, a rough cost
+// a laneway house behind the house kept is sized at 03 where the district's rules hold its clauses (ffm/laneway.py)
+const laneway = () => !!(A.D && A.D.laneway);
 const STEP_TITLE = () => archHome()
-  ? [guide.lookup ? "Is this your lot?" : siteNow() && !guide.changing ? "Your lot" : "Where is your lot?", "What your zoning allows", "Your building and its homes", "A rough cost"]
+  ? [guide.lookup ? "Is this your lot?" : siteNow() && !guide.changing ? "Your lot" : "Where is your lot?", "What your zoning allows", laneway() ? "Your laneway house" : "Your building and its homes", "A rough cost"]
   : [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and setbacks",
     archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? "Co-op funding and cost" : "The money"];
 const stepList = () => (archMoney() || archCoop() ? [1, 2, 3, 4] : [1, 2, 3]);
@@ -1010,10 +1027,13 @@ function writeOption(fresh) {
   const r11 = isR11(D);
   const o = Object.assign(keep || blankOption(site.id), S && S.option && !r11 ? clone(S.option) : {}, clone(D.option));
   if (keep && !S && !r11) o.units = keep.units;
+  // a laneway house's own place (ffm/laneway.py) leaves with it: the next building is drawn in the house's yards
+  if (!D.option.rear_building) delete o.rear_building;
   // a building that is not an R1-1 form carries none of one: the form and its buildings leave the option
   if (!r11) { delete o.r11; if (o.massing) { delete o.massing.form; delete o.massing.buildings; if (!Object.keys(o.massing).length) delete o.massing; } }
   else { delete o.unit_area_allowance; delete o.building_type; }
   if (S && !A.factor) delete o.unit_area_allowance;   // the size factor taken back: the plans return to the tool's own
+  if (!r11 && D.mixed_use) o.mixed_use = true; else delete o.mixed_use;
   o.id = `${site.id || "site"}-option-${LETTERS[A.letter % LETTERS.length].toLowerCase()}`;
   o.site = site.id || o.site || null;
   o.name = optionName();
@@ -1119,6 +1139,7 @@ function adopt(o) {
   for (const k of MONEY_ALL) { const v = getPath(o, k); if (v != null && v !== "" && Number.isFinite(Number(v))) A.money[k] = Number(v); }
   coopAdopt(o);      // the co-op's programs and answers (04)
   if (o.tenure) guide.limitsTenure = o.tenure;
+  A.d.mixed = o.mixed_use === true;      // homes over shops, as chosen at 02 (the shops' floor is read again)
   const mark = /^([A-Z]) · /.exec(String(o.name || ""));
   A.letter = mark ? Math.max(0, LETTERS.indexOf(mark[1])) : 0;
 }
@@ -1168,7 +1189,7 @@ function railHtml() {
       ${over}
       ${groupHtml("parcel", archHome() ? "Your lot" : "The site", siteSum(), `${parcelFacts(site, false)}<p><button type="button" class="btn btn-quiet btn-small" id="arch-another">${archHome() ? "Another lot" : "Another site"}</button></p>`)}
       ${groupHtml("lot", archHome() ? "What your zoning allows" : "Zoning and setbacks", lotSum(), lotBody())}
-      ${groupHtml("building", archHome() ? "Your building" : "The building", buildingSum(), buildingBody())}
+      ${groupHtml("building", laneway() ? (archHome() ? "Your laneway house" : "The laneway house") : archHome() ? "Your building" : "The building", buildingSum(), buildingBody())}
       ${archCoop() ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
       ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       ${archMoney() ? groupHtml("money", archHome() ? "A rough cost" : "The money", moneySum(), moneyBody()) : ""}

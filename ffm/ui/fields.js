@@ -174,8 +174,8 @@ const FIELDS = [
       // the two choices lot by lot only where there are lots to choose among
       optionsFor: site => (manyLots(site) ? INTENTS_ALL : INTENTS),
       when: site => ["homeowner", "cohousing"].includes(document.documentElement.dataset.role || "") || !!site.intent,
-      why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits, but the rules here hold nothing on laneway houses or on what converting a house takes: the memo says so and names who to ask." },
-    info: "Convert, laneway or both add an open item each for what the rules do not hold (the laneway house clauses; the building by-law's demands on a converted house). Rebuild reads the lot as a clear one." },
+      why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits. Where your zoning's rules hold a building behind the house (RT-3 does), the laneway house is sized behind yours; elsewhere, and for what converting a house takes, the memo says what is not read and names who to ask." },
+    info: "Laneway or both: where the district's rules hold a rear building's clauses (RT-3 s.3.1.2.13), the laneway house is placed behind the house kept and sized under them, the house's floor counted toward the FSR; elsewhere an open item says the rules hold none. Convert or both add an open item for the building by-law's demands on a converted house. Rebuild reads the lot as a clear one." },
   { on: "site", key: "lot_plans", group: "Owner", label: "The house on each lot", type: "lots", need: "", only: manyLots,
     ask: { stop: 1, q: "Which house stays?", who: "you", kind: "lots",
       when: site => manyLots(site) && ["keep_one", "mix"].includes(site.intent),

@@ -90,14 +90,28 @@
           "effective_from": "2026-06-01",
           "params": {
             "max_height_m": 10.7,
-            "max_storeys": 3
+            "max_storeys": 3,
+            "rear_building": {
+              "max_height_m": 8.5,
+              "max_storeys": 2,
+              "upper_partial_share": 0.5,
+              "clause": "s.3.1.2.13",
+              "reading": "the lesser of s.3.1.2.13(a) (8.5 m and 3 storeys not counting a basement, the third a partial storey) and (b) (8.5 m and 2 storeys counting a basement, the second a partial storey of at most 50% of the one below): read here as 8.5 m and 2 storeys, the upper a partial storey of at most 50%",
+              "permitted_by": "s.2.2.2",
+              "approval": "conditional",
+              "max_site_coverage": 0.5,
+              "coverage_clause": "s.3.1.2.20",
+              "yards_varied_by": "s.3.1.2.16 (side yard), s.3.1.2.19 (rear yard)",
+              "fsr_clause": "s.3.1.1.1(a)",
+              "retained_house_relaxation": "s.3.1.1.3, s.5.1"
+            }
           },
           "source": {
             "title": "City of Vancouver Zoning and Development By-law, RT-3 District Schedule (consolidation dated June 2026)",
             "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-rt-3.pdf",
-            "section": "s.3.1.2.3: maximum building height 10.7 m and 3 storeys; s.3.1.2.11: the third storey must be a partial storey not exceeding 50% of the storey below; s.3.1.2.12: the Director of Planning may increase it (to at most 11.9 m on a site below street grade).",
+            "section": "s.3.1.2.3: maximum building height 10.7 m and 3 storeys; s.3.1.2.11: the third storey must be a partial storey not exceeding 50% of the storey below; s.3.1.2.12: the Director of Planning may increase it (to at most 11.9 m on a site below street grade). A second principal building (a laneway house behind the house): s.2.2.2, the Director of Planning may permit more than 1 principal building on a site (a conditional approval); s.3.1.2.13, a building closer to the rear property line than the rear yard is at most the lesser of 8.5 m and 3 storeys (not counting a basement, the third a partial storey) and 8.5 m and 2 storeys (counting a basement, the second a partial storey of at most 50%); s.3.1.1.1(a), the Director of Planning may increase the FSR to 0.75 for a development with more than 1 principal building; s.3.1.2.20, site coverage up to 50%; s.3.1.2.16 and s.3.1.2.19, its side and rear yards the Director of Planning's to vary.",
             "verified": true,
-            "read_from": "inbox/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 8 and 9"
+            "read_from": "inbox/zoning-by-law-district-schedule-rt-3.pdf (saved by hand from the by-law site), pages 2 to 11"
           }
         }
       ]

@@ -83,7 +83,7 @@ class TheSheet(unittest.TestCase):
     a = read("architect.js")
 
     def test_four_steps_in_plain_words(self):
-        self.assertIn('"Is this your lot?" : siteNow() && !guide.changing ? "Your lot" : "Where is your lot?", "What your zoning allows", "Your building and its homes", "A rough cost"]', self.a)
+        self.assertIn('"Is this your lot?" : siteNow() && !guide.changing ? "Your lot" : "Where is your lot?", "What your zoning allows", laneway() ? "Your laneway house" : "Your building and its homes", "A rough cost"]', self.a)
         self.assertIn('data-go="4">Continue to the cost</button>', self.a)
         self.assertIn("A first read of your lot", self.a)
         self.assertIn("if (say && archHome()) { setStatus(HOME_SAYS[n - 1], \"info\"); return; }", self.a)

@@ -84,6 +84,10 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
         out = fn(site, option, params)
         results.append({**base, **out})
 
+    # a laneway house behind a house kept, where the district's height rule holds a rear building's clauses (ffm/laneway.py)
+    from .laneway import read_into as read_laneway
+    read_laneway(results, rules, on, site, option)
+
     # a district tested in place of the zoning in force (29 Nov 2026): its schedule's results say so, and a pass
     # against it is a condition, never a permission, because only Council rezones a lot
     tested = tested_district(site)
@@ -340,10 +344,10 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     # limits are read as for any building; what the rules here do not hold for that intent is said, with who to ask
     intent = str(site.get("intent") or "")
     if intent in ("laneway", "both") and not outside:
-        extra_open.append({"rule_id": "coverage.laneway", "title": "A laneway house: not in the rules read here", "status": "uncertain",
-                           "finding": "A laneway house is wanted. The rules read here hold no laneway house clauses, so nothing about it is tested: whether one is allowed "
-                                      "beside the homes proposed, its floor area, its height or where it may stand on the lot.",
-                           "action": "Owner: ask whether a laneway house is allowed on this lot with what is proposed, and its size limits, before any drawing is paid for."})
+        # where the district's schedule holds a rear building's clauses (RT-3 s.3.1.2.13, 9 Dec 2026) the laneway house is
+        # read (laneway.read_into) and the open item says what is left to the City; elsewhere, that none of it is tested
+        from .laneway import open_items as laneway_items
+        extra_open.extend(laneway_items(results, site, option))
     if intent in ("convert", "both") and not outside:
         extra_open.append({"rule_id": "coverage.conversion", "title": "Converting the house: the building by-law is not read", "status": "uncertain",
                            "finding": "The house is kept and divided into homes. The zoning limits are read on the lot as for any building; what converting an existing house "

@@ -3774,6 +3774,52 @@ both places: asked once at 01, and every form at 03 can hold it). `tests/test_de
   courtyard (a throwaway run, deleted).
 - Not checked in the browser: the per-lot control on a real assembly and the catalogue chip (lots.js was run in node).
 
+## A laneway house behind the house kept (9 Dec 2026)
+
+Kai, testing a homeowner's laneway house on an RT-3 lot 7.6 × 37.3 m with a lane: "I tried to test a laneway house in
+this example and it wont let me ... it should be allowed in this case". Step 3 said the setbacks leave no plate. There
+were two causes. (a) The City's 2009 footprint kept as "the house" took in the house next door too: 172.7 m², 12.3 m wide
+on a 7.6 m lot. With 3 m round it, no plate was left inside the house's yards. (b) The new building was only ever looked
+for inside the principal building's own yards. A laneway house stands in the rear yard. What a later session must know:
+- **The rules.** `cov.rt3.outright_height`'s params carry `rear_building` {max_height_m 8.5, max_storeys 2,
+  upper_partial_share 0.5, clause s.3.1.2.13, `reading` (the "lesser of" (a) and (b) read as 8.5 m and 2 storeys, the
+  upper a partial storey of at most 50%), permitted_by s.2.2.2 (conditional), max_site_coverage 0.5 (s.3.1.2.20),
+  fsr_clause s.3.1.1.1(a), yards_varied_by, retained_house_relaxation s.3.1.1.3 / s.5.1}. They were read from the June
+  2026 consolidation in `02 A2\00 Research`. Only RT-3 has them. Another district keeps the old open item ("not in the
+  rules read here") and the old sizing.
+- **`ffm/laneway.py`** (in `pages.ENGINE_FILES`):
+  - `wanted(site)` is true for intent laneway or both with the house kept.
+  - `place(site, sb, coverage)`: the laneway house stands between the side yards, from the back of the kept outline +
+    `KEPT_GAP_M` to `REAR_LANE_M` (0.9 m, a declared placeholder; `setbacks_m.lane` overrides it) off the rear lot line.
+    It is shortened from the house's side to the site coverage the house leaves. On a lot with its outline on file it is
+    the box massing will find (`_ring_box`, `front_offset`).
+  - `design(...)` is limits.design read on that place under the rear building's height and storeys. The floor area is
+    capped by the FSR left after the house (0.75 less the kept floor) and by a partial upper storey. Where the FSR leaves
+    less, the ground floor shrinks from the house's side so the upper stays at most 50%. Nothing is refused: a house
+    that uses the whole FSR still gets its laneway house drawn, with an `over` line (enter the house's own floor area,
+    or ask for the relaxation for a house kept).
+  - The option keeps the house's yards in `setbacks_m` (the yards check reads them) and carries
+    `rear_building` {kind, setbacks_m, width_m, depth_m}. `rear_setbacks` gives the latter to `massing.build`, which
+    then lays the plate from them, skips the kept clearance and the outright mass, and marks `envelope.rear_building`.
+  - `read_into` (engine.evaluate) makes the district height rule's result read the option against 8.5 m and 2 storeys:
+    conditional, citing s.3.1.2.13 and s.2.2.2, or fail when it is over.
+  - `open_items` (engine.summarise) replaces the old `coverage.laneway` item where the rules read it: a conditional item
+    naming the two placeholders, the 3 m between the buildings and the 0.9 m to the lane.
+- **Read design**: `suggest.read_design` tries R1-1, then `laneway.design`, then `limits.design`.
+- **The outline on this lot**: `boundary._on_this_lot` (called by `buildings_staying`) cuts each kept outline to the lot
+  ring when the ring is convex (`clip_convex`, Sutherland–Hodgman; `_convex`). The footprint becomes the City's figure ×
+  the share left, with `clipped` {whole_m2, share}, and `kept_floor`'s words say the outline ran past the lot line. On
+  the test lot: 172.7 → 75.5 m².
+- **The page**: architect.js `laneLead(D)` (where it stands and the clauses), "limit behind the house", "behind the
+  house, by the lane", a `no_plate` message for a laneway house. Step 3 and its group read "Your laneway house" /
+  "The laneway house" (`laneway()`). `writeOption` drops a stale `rear_building`. The words in fields.js (the intent's
+  why and info), roles.js (the homeowner's note) and who-house.html no longer say a laneway house isn't covered.
+- `tests/test_laneway.py` (20 tests); `test_homeowner_flow` follows the step title. Checked in the browser on the test
+  lot (port 8825): a 6.0 × 11.0 m laneway house behind the house, 99 m² over two storeys (the upper 32 m²), drawn in plan
+  and section, and the FSR note with the City's estimate of the house. No run was made, so no run folder holds the
+  address. Not done: what RT-3's use table calls a house with a laneway house (the uses check still reads the option as
+  a multiple dwelling), a basement counted as a storey under s.3.1.2.13(b), and the section does not draw the house kept.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

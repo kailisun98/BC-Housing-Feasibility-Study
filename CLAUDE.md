@@ -1975,6 +1975,14 @@ rules that can be changed there, and the general tool keeps its non-profit role 
   in). The pre-development placeholders are dollar figures with no source (surveyor $8,000, geotechnical $15,000, …);
   Kai chose to keep them, labelled as placeholders wherever they print: on each figure, in the total ("including
   $59,500 in placeholders (5 of 6 figures)") and on the ceiling reading (`bchft/README.md` has the detail). 535 tests.
+- **First Read's design, one landing page** (8 Dec 2026, Kai: "update BCHFT UI design to match with lates changes made";
+  chosen: the tool and site restyled, the site as one page, no general functions; commit `81a20e3`). `bchft/ffm/ui/app.css`
+  is the root's committed app.css whole plus a "BCHFT's own" block of 68 rules for what only BCHFT has (mode switch,
+  general link, confidential band, predev, decisions, ledger widths); `brand.css`, `site.css`, `site.js` are the root's.
+  The site is `home.html` alone (First Read's case page made the funding check's page, with the home page's pipeline at
+  176 rules); its how, who, case and brand pages were deleted (`SITE_PAGES = ("home.html",)`,
+  `bchft/tests/test_one_page.py`). This stands over "BCHFT's site pages ? are the old ones" above. To follow a later
+  restyle of First Read, copy the root's committed stylesheets again and keep the BCHFT block at the end of app.css.
 
 ## Four role walk-throughs and the nine small fixes (5 Dec 2026)
 

@@ -3570,6 +3570,52 @@ draws the run's `site-plan.svg` as it comes, so this is all in the engine:
   against 3.7 m red, the interior side not). Not done: only the code site plan marks a variance; FIG 01 and the
   package's own drawings do not.
 
+## The stepped top on the stair below, two end stairs, and the start's count (9 Dec 2026)
+
+Kai, of the Plans by program overview of a three-storey stepped building on 609 Heatley Ave: "there are some things
+overlayed. Also why are there four stairs... this is not needed or correct. There is also so much unutilized space on
+level 4 which is not laying out the 14 homes that is shown on the starting size." Three defects, each fixed in the engine:
+- **The overlay.** The block editor's check sends the plan's zones, and `massing.build` dropped the step-back for an
+  option with `layout.zones` or `layout.cores`. The plate then shrank to the floor area over the storeys (25.6 m) under
+  blocks drawn on the 33.8 m the setbacks leave. The step-back now stays with blocks; this stands over "no layout zones
+  or cores" in the 8 Dec section above.
+  - `place_zones` reads a stepped top's exits on the top's own plate (the mass's `upper`), as `_solve_tower` does. It had
+    read a 128 m² top as the 389 m² floor below and asked for two exits.
+  - `svg_plans` gives blocks drawn past the plate room of their own on the sheet (`past`, `over`). `_plan(..., lift,
+    inset)` keeps the title and the exits line clear of them, so nothing sits under the key or the next plan. A sheet
+    with nothing past the plate is drawn as before.
+- **Four stairs.** `_solve` puts no core between the corridor's two end stairs where the building wants no elevator.
+  `any_lift` reads `lifts_needed` by the building's own storeys; the core's growth for lifts still reads the plate's
+  (`want_lifts`), since a stepped mid-rise's lower floors are laid out as a plate of fewer storeys.
+  - A stepped top is laid out round the stair below it (`_landing_geometries`, B3 in `_solve_tower`) where all of these
+    hold: one exit may serve its floor (bcbc.exits, at most 150 m²); exactly one lower core meets it; that core stands
+    inside it on its street or lane face. It is kept only where it places as many homes with exits no worse.
+  - Two ways are tried. `through`: a home the top's full depth on each side of a 1.2 m landing. `split`: a street-side
+    and a lane-side home on each side, meeting at a landing as wide as the corridor. A tie keeps the first.
+  - The plate record says `upper.cores` "through" and `upper.arrangement` "walkup". The warning says the stair runs up
+    into the top and the other stairs stop at the roof below. These homes are held to the minimum widths and take a
+    strip's leftover, unlike a walk-up's.
+  - This replaces the 8 Dec section's "the top keeps its own core and its exits fail separation" on such a top.
+- **The start's count.** `suggest` takes `setbacks_m` and `top_steps_back` in `fixed` (`PLATE_ASKS`, not figures to
+  check). A yard within 5 mm of the schedule's is not the architect's; the others' notes say "yours, the setback the
+  architect set".
+  - With `top_steps_back` on an apartment of 2 to 6 storeys, `fit_to_plans` lays the homes out on the stepped building:
+    `plans_for(..., step, core_bay_m)` gives the bare mass its `upper`.
+  - The under-half fallback is off there, so the count is what the plans place. The type offer stays "apartment"
+    however few the homes, and the units' note says "the top stepped back" and what takes the rest.
+  - `architect.js` `homesAsk` sends the design's yards and its top step with `fixed`.
+- **Checked in the browser** on 609 Heatley Ave, R3-1 tested, yards 1.9 / 1.7 / 1.51 m, 906 m², 3 storeys of mass timber:
+  - The start says 8 homes, and the plans place 8 of 8.
+  - The ground floor and level 2 have a stair at each end and no core between.
+  - The 11 × 11.6 m top holds two studios on the stair from below.
+  - Exits pass on every floor, in the plans and in the block editor's check.
+  - The 14 the start promised before were fitted on a plate with no step-back. The floor area alone holds that many at
+    these sizes; the corridor, the stairs and the ground floor's amenity and services take the rest.
+- All 27 committed runs are unchanged (massing, layout and sheets compared with HEAD). `tests/test_stepped_plans.py`,
+  9 tests.
+- Not done: a lift-only core for 4 to 6 storeys, with the end stairs as the exits. It would change the committed 998 and
+  Glen Drive runs and their money, so it waits until after the review.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -492,6 +492,49 @@ def _walkup_geometries(option: dict, massing: dict, prog: dict, one_exit_m2: flo
     return out
 
 
+def _landing_geometries(top: dict, stair: dict) -> list[dict]:
+    """The stepped top of a mid-rise laid out round the one stair that comes up through it from the floors below (9 Dec
+    2026, Kai, of a top floor drawn with a core of its own over the stairs of the floors below: "why are there four
+    stairs... this is not needed or correct"): the stair where it stands, its landing on the plate's side of it, and the
+    homes beside the two with their doors on the landing, no corridor; the width in front of the landing left as a room.
+    Two ways: `through`, a home the top's full depth on each side, lit at the street and the lane as a walk-up's homes
+    are; `split`, a home on the street side and one on the lane side on each side, meeting at the middle of a landing as
+    wide as a corridor, so each has a door's width of it. `walkup` geometries for `_solve`, which holds these homes to
+    their types' least widths. Only where the stair stands against the top's street or lane face and inside it; none
+    otherwise. Pure."""
+    x0, y0, W, D = (float(top[k]) for k in ("x", "y", "w", "d"))
+    sx, sy, sw, sl = (float(stair[k]) for k in ("x", "y", "w", "d"))
+    at_rear, at_front = abs(sy + sl - (y0 + D)) < 0.05, abs(sy - y0) < 0.05
+    if not (at_rear or at_front) or sx < x0 - 0.05 or sx + sw > x0 + W + 0.05:
+        return []
+    r2 = lambda v: round(v, 2)
+    run = lambda side, end, edge, d, at, depth, length, most=None: {"side": side, "end": end, "axis": "x", "edge": edge, "dir": d, "at": at, "depth": depth,
+                                                                     "len": length, "left": length, **({"max_units": most} if most else {})}
+    walk_land, _ = WALKUP_ASSUMPTIONS["walkup_landing_m"]
+    corr, _ = LAYOUT_ASSUMPTIONS["corridor_width_m"]
+    out = []
+    for kind, land in (("through", walk_land), ("split", corr)):
+        if D < sl + land + 0.5:
+            continue
+        ly = sy - land if at_rear else sy + sl
+        zones = [{"block": "core", "label": "Stair", "x": r2(sx), "y": r2(sy), "w": r2(sw), "d": r2(sl), "area_m2": round(sw * sl, 1), "stairs": "single"},
+                 {"block": "corridor", "label": "Landing", "x": r2(sx), "y": r2(ly), "w": r2(sw), "d": land, "area_m2": round(sw * land, 1), "through": "core"}]
+        mid = ly + land / 2
+        runs = []
+        for end, edge, d, length in (("left", sx, -1, sx - x0), ("right", sx + sw, 1, x0 + W - sx - sw)):
+            if length <= 0.5:
+                continue
+            if kind == "through":
+                runs.append(run("front", end, edge, d, y0, D, length, 1))
+            else:
+                runs += [run("front", end, edge, d, y0, mid - y0, length, 1), run("rear", end, edge, d, mid, y0 + D - mid, length, 1)]
+        if D - sl - land > 0.5:
+            runs.append(run("rear" if at_front else "front", "mid", sx, 1, y0 if at_rear else ly + land, D - sl - land, sw))
+        out.append({"kind": "walkup", "layout": "through", "landing": kind, "zones": zones, "runs": runs, "stair_m": [r2(sw), r2(sl)],
+                    "homes_per_floor": sum(1 for r in runs if r.get("max_units"))})
+    return out
+
+
 def ground_extra(option: dict, f2f: float) -> float:
     """How much taller the ground floor is than the floors above (`option.ground_floor_height_m`, 23 Nov 2026: a 4.5 m
     shop floor was drawn at the 3.3 m of the floors over it). 0 where none is given, or where it is not taller; a
@@ -1027,7 +1070,7 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     prog_b = {**prog, "units_total": sum(owed.values()), "no_lobby": True, "accessible_units": 0,
               "blocks": [{**b, "count": owed[b["key"]], "area_m2": round(owed[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed.get(b["key"])]}
     B = _solve_plate(site, option, ledger, sub(tw, S - P), prog_b) if prog_b["units_total"] else None
-    aligned = False
+    aligned = landed = False
     if upper and B:
         # the stairs run through: the top floors take the lower floors' cores that reach into the top's plate, where every
         # one of them stands wholly inside it (a stair cut by the step line runs nowhere), kept where that places as many
@@ -1038,12 +1081,21 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
         cores = [c for c in cores if meets(c)]
         inside = cores and all(c["x"] >= tw["x"] - 0.05 and c["y"] >= tw["y"] - 0.05 and c["x"] + c["w"] <= tw["x"] + tw["w"] + 0.05
                                and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05 for c in cores)
+        rank = lambda x: _STATUS_RANK.get((x.get("egress") or {}).get("status"), 0)
         if inside:
             opt_b = {**option, "layout": {**(option.get("layout") if isinstance(option.get("layout"), dict) else {}), "cores": cores}}
             B2 = _solve_plate(site, opt_b, ledger, sub(tw, S - P), copy.deepcopy(prog_b))
-            rank = lambda x: _STATUS_RANK.get((x.get("egress") or {}).get("status"), 0)
             if B2["units_placed"] >= B["units_placed"] and rank(B2) <= rank(B):
                 B, aligned = B2, True
+        # one stair coming up into a top that one exit may serve (bcbc.exits: at most 150 m²): its homes open onto that
+        # stair's landing, with no corridor of their own to run past it (`_landing_geometries`), kept where that places as many
+        # homes with exits no worse than a core of the top's own, which would stand on no stair below
+        one_exit = float(((_find(ledger["results"], rule_id=EGRESS_RULE) or {}).get("values") or {}).get("two_exits_over_floor_area_m2") or 150.0)
+        if not aligned and inside and len(cores) == 1 and tw["w"] * tw["d"] <= one_exit + 1e-6:
+            for geo in _landing_geometries(tw, cores[0]):
+                B3 = _solve(site, option, ledger, sub(tw, S - P), copy.deepcopy(prog_b), geo)
+                if B3["units_placed"] >= B["units_placed"] and rank(B3) <= rank(B) and not (landed and B3["units_placed"] == B["units_placed"]):
+                    B, aligned, landed = B3, True, True
     f2f = float(pm["floor_to_floor_m"])
     top = A["floors"][-1]["z"] + f2f
     floors = [dict(fl) for fl in A["floors"]]
@@ -1069,13 +1121,18 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     plate = (dict(A["plate"], storeys=S, upper={**rect, "cores": "through" if aligned else "own"}) if upper else
              dict(A["plate"], storeys=S, arrangement="tower", tower=rect))
     shortfall = [s for s in A["shortfall"] if not s.get("units")] + (list(B["shortfall"]) if B else [{**s} for s in A["shortfall"] if s.get("units")])
-    warnings = [w for w in A["warnings"] + (B["warnings"] if B else []) if w not in (massing.get("warnings") or [])]
+    # the top round a stair from below is a walk-up's plan, not a walk-up building: its own walk-up note is not said
+    warnings = [w for w in A["warnings"] + ([w for w in B["warnings"] if not (landed and w.startswith("A walk-up:"))] if B else [])
+                if w not in (massing.get("warnings") or [])]
     warnings = list(dict.fromkeys(warnings))
     k = S - P
     if upper:
         warnings.insert(0, f"The top {'storey' if k == 1 else f'{k} storeys'} step{'s' if k == 1 else ''} back: {P} floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, "
                            f"and {'the top one' if k == 1 else f'the top {k}'} of {tw['w']:g} × {tw['d']:g} m ({tw['w'] * tw['d']:,.0f} m²) over them, the roof of the floor below round it. "
-                           + ("The stairs and the elevator run through: the top floor keeps the cores of the floors below." if aligned else
+                           + (f"The stair under the top runs up into it, and its homes open onto that stair's landing: one exit serves a floor of at most {one_exit:,.0f} m² "
+                              "(bcbc.exits, 3.4.2.1)" + ("; the other stairs stop at the roof below." if sum(1 for z in A["floors"][-1]["zones"] if z["block"] == "core") > 1 else ".")
+                              if landed else
+                              "The stairs and the elevator run through: the top floor keeps the cores of the floors below." if aligned else
                               "The top is laid out with its own core here; one core running through both is the architect's to draw."))
     else:
         warnings.insert(0, f"A tower: {P} podium floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, and {S - P} tower floors of {tw['w']:g} × {tw['d']:g} m ({tw['w'] * tw['d']:,.0f} m²) over them. "
@@ -1800,6 +1857,16 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     if strip < 1.0:          # no strip to stand in (a plate barely deeper than a corridor): across it, as before
         core_y, core_d = y0, D
     lobby = corr if strip >= 1.0 else 0.0
+    # the elevators the homes want (lifts_needed: none for a walk-up of at most three storeys), by this plate's storeys as
+    # the core is grown for them below; and whether the building wants one at all, by its own storeys (the lower floors of
+    # a stepped mid-rise or a podium are laid out as a plate of fewer)
+    beds_in = option.get("beds") if isinstance(option.get("beds"), (int, float)) and not isinstance(option.get("beds"), bool) else 0
+    want_lifts = lifts_needed(int(prog.get("units_total") or 0), storeys, beds=int(beds_in or 0))["lifts"]
+    try:
+        tall = max(storeys, int(option.get("storeys") or 0))
+    except (TypeError, ValueError):
+        tall = storeys
+    any_lift = want_lifts or lifts_needed(int(prog.get("units_total") or 0), tall, beds=int(beds_in or 0))["lifts"]
     if given:
         cores = given
     else:
@@ -1810,6 +1877,10 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         if W > cw + 2 * dead_lim + 2 * sw:
             # on a grid the far stair stands on the last module line it fits behind, so its walls are on the module
             rx = x0 + (math.floor((W - sw) / mod + 1e-6) * mod if grid else W - sw)
+            # the stairs at the corridor's two ends are the floor's two exits: a building that wants no elevator has no
+            # core between them (9 Dec 2026, Kai, of a three-storey plan with a stair at each end and the core's two
+            # between: "why are there four stairs... this is not needed or correct")
+            cores = ([] if not any_lift else cores)
             cores = [{"x": x0, "y": core_y, "w": sw, "d": core_d}] + cores + [{"x": rx, "y": core_y, "w": sw, "d": core_d}]
         else:
             # too short a corridor for a stair at each end (17 Nov 2026, a 19 × 21 m tower plate: the 7 m core's
@@ -1830,8 +1901,6 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
                 cores = [{"x": cx, "y": core_y, "w": cw, "d": core_d, **({"stairs": "scissor"} if scissor else {})}]
         # the elevators the homes want, in the core (26 Nov 2026): where its size holds fewer (`lift_room`), it runs a
         # shaft longer along the corridor for each one short, as far as the plate allows
-        beds_in = option.get("beds") if isinstance(option.get("beds"), (int, float)) and not isinstance(option.get("beds"), bool) else 0
-        want_lifts = lifts_needed(int(prog.get("units_total") or 0), storeys, beds=int(beds_in or 0))["lifts"]
         main = max(cores, key=lambda c: c["w"] * c["d"])
         with_lobby = lambda c: {**c, "d": c["d"] + lobby}
         short = want_lifts - sum(lift_room(with_lobby(c)) for c in cores)
@@ -2036,10 +2105,11 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         width = b["gross_m2_each"] / depth
         # never narrower than the home's minimum width, nor so narrow that it is more than UNIT_DEPTH_RATIO_MAX times
         # as deep as it is wide (declared placeholders; 23 Nov 2026: on a 12 m strip a studio came out 3.2 m wide)
-        # A walk-up's homes run the plate's full depth, lit at both ends: a different home, not held to these.
+        # A walk-up's homes run the plate's full depth, lit at both ends: a different home, not held to these. A stepped
+        # top's homes round the stair from below (`_landing_geometries`) are the building's homes, and are held to them.
         window = max(0.0, float(b.get("window_m") or 0) - side) / max(1, faces)
         base = float(b.get("base_width_m") if b.get("base_width_m") is not None else (b.get("min_width_m") or 0))
-        least = max(window, 0.0 if walkup else max(base, depth / UNIT_DEPTH_RATIO_MAX))
+        least = max(window, 0.0 if (walkup and point.get("layout") != "through") else max(base, depth / UNIT_DEPTH_RATIO_MAX))
         if mod:
             near = max(1, round(width / mod)) * mod
             width = near if near * depth + 0.5 >= b["min_gross_m2_each"] and near + 1e-6 >= least else q(max(width, least))
@@ -2331,7 +2401,9 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             us = [z for z in fl["zones"] if z.get("_run") == i and not z.get("bay") and not z.get("_far")]
             ax, sz = ("x", "w") if r["axis"] == "x" else ("y", "d")
             span = sum(z[sz] for z in us)
-            if not us or r.get("max_units") is not None or not (0.05 < r["left"] < narrowest(r["depth"])) or r["left"] > SLACK_SHARE_MAX * span:
+            # (a walk-up's one home a run keeps its size; a stepped top's home round the stair from below takes the rest)
+            capped = r.get("max_units") is not None and not (walkup and point.get("layout") == "through")
+            if not us or capped or not (0.05 < r["left"] < narrowest(r["depth"])) or r["left"] > SLACK_SHARE_MAX * span:
                 continue
             off = lambda z: (z[ax] - r["edge"]) if r["dir"] > 0 else (r["edge"] - z[ax] - z[sz])
             f, moved = r["left"] / span, 0.0
@@ -3271,6 +3343,26 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
             where = "the ground floor" if s["level"] == 0 else f"level {s['level'] + 1}"
             L["geometry"].append({"kind": "window", "level": s["level"], "block": s["unit"], "x": s["x"], "y": s["y"],
                                   "note": f"{_window_words(s['unit'], s['window_m'])}, on {where}"})
+    # a mid-rise whose top storeys step back (massing's `upper`), kept through the block editor: the top floors' exits
+    # are read on the top's own plate, as the solver reads them (`_solve_tower`), not on the larger floor below (9 Dec
+    # 2026: the editor's check read a 128 m² top as a 389 m² floor needing two exits, where the solver's plan passed)
+    up = None if pm.get("tower") else pm.get("upper")
+    exits_rule = _find(ledger["results"], rule_id=EGRESS_RULE)
+    if not go and isinstance(up, dict) and L.get("egress") and 0 < int(up.get("from_level") or 0) < storeys and exits_rule and exits_rule.get("values"):
+        P = int(up["from_level"])
+        sprk = option.get("sprinklered")
+        if sprk is None:
+            sprk = (option.get("layout") or {}).get("sprinklered")
+        sprk_ = SPRINKLERED_DEFAULT if sprk is None else bool(sprk)
+        top = {**plate, "x": float(up["x"]), "y": float(up["y"]), "width_m": float(up["w"]), "depth_m": float(up["d"]), "storeys": storeys - P}
+        top.pop("corridor", None)
+        ea = egress(L["floors"][:P], plate, prog, exits_rule["values"], sprk_)
+        eb = egress(L["floors"][P:], top, prog, exits_rule["values"], sprk_)
+        per = list(ea.get("floors") or []) + list(eb.get("floors") or [])
+        overall = max((f["status"] for f in per), key=lambda s: _STATUS_RANK.get(s, 0)) if per else "pass"
+        hi = "The top floor" if storeys - P == 1 else "The top floors"
+        L["egress"] = {**ea, "floors": per, "status": overall, "sprinklered_is_placeholder": sprk is None,
+                       "summary": f"The lower floors: {ea.get('summary') or ''} {hi}: {eb.get('summary') or ''}"}
     if go:
         # an R1-1 form's own access to its upper flats (r11.ACCESS, kept as option.r11.access by limits.r11_design)
         r11_ = option.get("r11") if isinstance(option.get("r11"), dict) else {}
@@ -3740,24 +3832,26 @@ def _plan_room(street: tuple) -> tuple[float, float, float]:
 
 
 def _plan(out: list[str], L: dict, fl: dict, ox: float, oy: float, scale: float, title: str, eg: dict | None = None,
-          street: str | None = None, room: float | None = None, bare: bool = False, entry: bool = True, turn: int = 0) -> None:
+          street: str | None = None, room: float | None = None, bare: bool = False, entry: bool = True, turn: int = 0,
+          lift: float = 0.0, inset: float = 0.0) -> None:
     """One floor of a plate, its top-left corner as drawn at (ox, oy). `bare`: the plate and its blocks only, for a plan
     of several buildings (`svg_plans_together`), which draws the title, the dimensions and the street once for all of
     them. `turn`: the quarter turn the sheet stands at (`_plan_frame`; 8 Dec 2026, Kai: "Orient the plans so that up is
-    always north"), the labels kept level and the street named on its own side."""
+    always north"), the labels kept level and the street named on its own side. `lift` and `inset`: the px blocks
+    drawn past the plate reach above and left of it, which the title and the exits line stand clear of."""
     p = L["plate"]
     room = room or 10_000.0
     tf = _plan_frame(p, turn)
     sx, sy = tf["street"]
     top_x, left_x, _ = _plan_room(tf["street"])
     if not bare:
-        out.append(f'<text x="{ox - left_x:.1f}" y="{oy - top_x - (22 if eg else 8):.1f}" font-size="13" font-weight="600">{_esc(title)}</text>')
+        out.append(f'<text x="{ox - left_x - inset:.1f}" y="{oy - top_x - lift - (22 if eg else 8):.1f}" font-size="13" font-weight="600">{_esc(title)}</text>')
     if eg and not bare:
         colour = STATUS_TONE.get(eg["status"], TONES["muted"])
         parts = egress_line(eg).split(" · ")
         # the line as long as the sheet allows: the trailing figures go first, the status stays
         words = next((" · ".join(parts[:k] + parts[-1:]) for k in range(len(parts) - 1, 0, -1) if _tw("Egress: " + " · ".join(parts[:k] + parts[-1:]), 10.5) <= room), parts[-1])
-        out.append(f'<text x="{ox - left_x:.1f}" y="{oy - top_x - 7:.1f}" font-size="10.5" fill="{colour}">Egress: {_esc(words)}</text>')
+        out.append(f'<text x="{ox - left_x - inset:.1f}" y="{oy - top_x - lift - 7:.1f}" font-size="10.5" fill="{colour}">Egress: {_esc(words)}</text>')
     pw, pd = tf["w_m"] * scale, tf["d_m"] * scale
     out.append(f'<rect x="{ox:.1f}" y="{oy:.1f}" width="{pw:.1f}" height="{pd:.1f}" fill="{TONES["lot"]}" stroke="{TONES["ink"]}" stroke-width="1.2"/>')
     # the plate's y runs from the street side; turned 0 the street is at the bottom, so a zone is drawn from the far edge
@@ -3958,10 +4052,23 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     else:
         scale = max(3.0, min((sheet_w - 2 * pad - left_x - right_x) / max(tf["w_m"], 1.0), 260 / max(tf["d_m"], 1.0)))
     pw, pd = tf["w_m"] * scale, tf["d_m"] * scale
+    # blocks drawn past the plate (placed by hand on a plate that has since changed: 9 Dec 2026, Kai, "there are some
+    # things overlayed") get room of their own on the sheet, so they stand outside the plate's outline, not under the
+    # key, a title or the next plan: how far past it they reach on each side of the sheet, in metres
+    def past(fl: dict) -> list[float]:
+        out = [0.0, 0.0, 0.0, 0.0]                      # left, top, right, bottom
+        for z in fl.get("zones") or []:
+            for x, y in ((z["x"], z["y"]), (z["x"] + z["w"], z["y"] + z["d"])):
+                u, v = tf["rot"](x - p["x"], y - p["y"])
+                u, v = u - tf["u0"], v - tf["v0"]
+                out = [max(out[0], -u), max(out[1], -v), max(out[2], u - tf["w_m"]), max(out[3], v - tf["d_m"])]
+        return out
+    over = [max(o) for o in zip(*[past(L["floors"][lv]) for lv in levels])] if levels else [0.0] * 4
+    over = [o * scale if o > 0.05 else 0.0 for o in over]
     eg = L.get("egress")
     head = 14 if eg else 0
-    row = top_x + pd + 84 + head
-    col = left_x + pw + right_x          # one plan with its street's name and its dimensions
+    row = top_x + pd + 84 + head + over[1] + over[3]
+    col = left_x + pw + right_x + over[0] + over[2]          # one plan with its street's name and its dimensions
     width = max(pad + (len(levels) * col + (len(levels) - 1) * gap if side else col) + pad, 640)
     inner = width - 2 * pad
     room = col + gap - 8 if side else inner      # what a plan's title and exits line may take
@@ -4029,9 +4136,10 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
         names[lv] = name
         spare = f' · {fl["spare_m2"]:,.0f} m² spare' if fl["spare_m2"] > 5 else ""
         title = _fit([f"{name}: {homes}{spare}" if homes else f"{name}{spare}", f"{name}: {homes}" if homes else name, name], room - 30, 13) or name
-        ox = pad + (i * (col + gap) if side else 0) + left_x
-        oy = pad + 24 + (0 if side else i * row) + 14 + head + top_x
-        _plan(out, L, fl, ox, oy, scale, title, eg["floors"][lv] if eg and lv < len(eg["floors"]) else None, street=street, room=room, turn=q)
+        ox = pad + (i * (col + gap) if side else 0) + left_x + over[0]
+        oy = pad + 24 + (0 if side else i * row) + 14 + head + top_x + over[1]
+        _plan(out, L, fl, ox, oy, scale, title, eg["floors"][lv] if eg and lv < len(eg["floors"]) else None, street=street, room=room, turn=q,
+              lift=over[1], inset=over[0])
     out += _shift(legend, 0, ly)
     out.append(f'<circle cx="{pad + 6}" cy="{ly + leg_h + 2:.1f}" r="3.2" fill="{TONES["accessible"]}"/><text x="{pad + 16}" y="{ly + leg_h + 6:.1f}" font-size="11" fill="{TONES["muted"]}">accessible unit</text>')
     bar, bw = _scale_bar(pad, bar_y, scale)

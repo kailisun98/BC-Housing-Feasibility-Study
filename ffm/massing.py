@@ -453,13 +453,15 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     # every storey was the floor area over the storeys: 906 m² in three storeys on an 11.4 × 30.9 m box was drawn
     # 11.4 × 26.5 m a floor, short of the rear yard just set. For an option that asks it (`top_steps_back`: the architect's
     # building, limits.design, and the envelope filled, limits.fill_option, so the options already made keep their
-    # plates) and shapes neither the mass nor its plans.
+    # plates) and does not shape the mass itself. Blocks placed on the plan (`layout.zones`, `layout.cores`) keep it
+    # (9 Dec 2026, Kai: "there are some things overlayed": the block editor's check sent the stepped plan's zones, the
+    # step-back was dropped for them, and the plate shrank to the floor area over the storeys, 25.6 m, under blocks drawn
+    # on the 33.8 m the setbacks leave).
     from .layout import building_type
     from .limits import step_back
-    lay_ = option.get("layout") if isinstance(option.get("layout"), dict) else {}
     stepped = (step_back(gfa, plate_cap, storeys)
                if (option.get("top_steps_back") is True and storeys_given and 2 <= storeys <= MIDRISE_MAX_STOREYS and gfa and not wing and plate_cap > 0 and not turn
-                   and not option.get("massing") and not lay_.get("zones") and not lay_.get("cores") and building_type(option) == "apartment")
+                   and not option.get("massing") and building_type(option) == "apartment")
                else None)
     if stepped:
         plate = plate_cap

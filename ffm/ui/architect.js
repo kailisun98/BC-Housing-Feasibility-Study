@@ -131,6 +131,11 @@ function homesAsk() {
   // (Kai: "should be selected automatically ... don't need to ask again"), taken once for each building asked
   const type = A.d.btype || (A.autoType && A.autoType.key === A.dKey ? A.autoType.value : null);
   if (type) fixed.building_type = type;
+  // the building asked (read-design): its yards and its top stepped back, so the homes counted here are the ones its
+  // plans place (9 Dec 2026, Kai: the start said 14 homes and the plans laid out 7)
+  const sb = (D.option && D.option.setbacks_m) || A.d.sb;
+  if (sb && Object.keys(sb).length) fixed.setbacks_m = sb;
+  if (D.option && D.option.top_steps_back === true) fixed.top_steps_back = true;
   const body = { programs: [], candidate: "outright", fixed };
   if (A.shares) body.mix_shares = A.shares;
   return body;

@@ -1637,6 +1637,48 @@ def _short_yards(sb: dict, mins: dict, roles: dict | None, ext: dict | None = No
     return out
 
 
+def short_yard_sides(sb: dict, mins: dict, sides: dict | None, ext: dict | None = None, flank: str | None = None) -> dict[str, tuple[float, float]]:
+    """The sides of the lot as fronted (front, rear, left, right) whose yard `_short_yards` finds under the schedule's
+    minimum, each with its figure and that minimum, for a drawing to mark (9 Dec 2026, Kai on a pre-application
+    package's code site plan: "if asking for a variance, highlight in red"). The same tests as `_short_yards`, side by
+    side: `sides` the lot edges' sides (`lot_edge_roles(...)["sides"]`, the yards rule's `lot_edges`), `ext` the
+    schedule's exterior side yard. Where the lot's edges do not say which side is the flanking street, `flank` names the
+    side a drawing reads it on (the massing's street corner), else that yard marks no side. Pure."""
+    from .boundary import yard_for
+    out: dict[str, tuple[float, float]] = {}
+
+    def add(side: str, v, m) -> None:
+        if m is not None and v is not None and float(v) + 1e-9 < float(m):
+            was = out.get(side)
+            out[side] = (float(v), max(float(m), was[1]) if was else float(m))
+    sides = sides or {}
+    if ext:
+        if ext.get("known"):
+            for s in ext.get("sides") or []:
+                if sb.get("front") is not None or sb.get("exterior_side") is not None:
+                    add(s, yard_for("side", "street", sb), ext["min_m"])
+        elif flank in ("left", "right") and sb.get("side") is not None:
+            add(flank, sb["side"], ext["min_m"])
+    if not sides:
+        add("front", sb.get("front"), mins.get("front"))
+        add("rear", sb.get("rear"), mins.get("rear"))
+        add("left", sb.get("side"), mins.get("side"))
+        add("right", sb.get("side"), mins.get("side"))
+        return out
+    on_lane = sb.get("lane") if sb.get("lane") is not None else sb.get("rear")
+    add("front", sb.get("front"), mins.get("front"))
+    if sides.get("rear") == "lane":
+        add("rear", on_lane, mins.get("rear"))
+    elif sides.get("rear") != "street":
+        add("rear", sb.get("rear"), mins.get("rear"))
+    for s in ("left", "right"):
+        if sides.get(s) == "lane":
+            add(s, on_lane, mins.get("side"))
+        elif sides.get(s) != "street":
+            add(s, sb.get("side"), mins.get("side"))
+    return out
+
+
 def edges_words(roles: dict | None, sb: dict | None = None) -> str:
     """The lot edges the architect set, in a sentence for a finding: "" where none is set."""
     if not roles:

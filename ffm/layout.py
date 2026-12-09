@@ -3593,6 +3593,8 @@ def _shift(elements: list[str], dx: float, dy: float) -> list[str]:
 
 
 STATUS_TONE = {"pass": "#2f7d4a", "conditional": "#9a6b00", "fail": "#c81e1e", "uncertain": "#a3640c", "info": "#5f6672"}
+# a yard drawn under the schedule's minimum on the code site plan, a variance asked (9 Dec 2026, Kai: "highlight in red")
+VARIANCE_TONE = "#c81e1e"
 TREAD_M = 0.28        # a tread's going, for drawing the stairs only
 DOOR_M = 0.9          # a door leaf, for drawing only
 
@@ -4507,6 +4509,24 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     if lane_at:
         mn = (yards or {}).get("values", {}).get(f"min_{'rear' if lane_at == 'rear' else 'side'}_yard_m") if yards else None
         rows.append(yard_row("Lane yard" + ("" if lane_at == "rear" else f", {lane_at} side"), boundary.yard_for("rear", "lane", sb), mn))
+    # a corner's exterior side yard, where the schedule sets one: its own row, as the ledger's table has it (9 Dec 2026:
+    # the sheet had none, so a yard drawn in red below had no row to read against)
+    yv = (yards or {}).get("values") or {}
+    ext_yard = yv.get("exterior_side_yard") if isinstance(yv.get("exterior_side_yard"), dict) else None
+    if ext_yard and yv.get("setback_exterior_side_m") is not None:
+        rows.append(yard_row("Exterior side yard, corner", yv["setback_exterior_side_m"], ext_yard.get("min_m")))
+    # the yards under the schedule's minimum, by the side of the lot they are on: drawn in red, a variance asked (9 Dec
+    # 2026, Kai's markup of a pre-application package's code site plan: "if asking for a variance, highlight in red").
+    # The same tests as the yards rule's finding (checks.short_yard_sides); a corner's flanking street the lot's edges do
+    # not name is read on the side the massing stood the block at, where the context recorded the cross street's side
+    short_sides: dict = {}
+    if yards:
+        from .checks import short_yard_sides
+        cross = (((site.get("osm") or {}).get("frame") or {}).get("snapped_m") or {}).get("cross_street") or {}
+        turned = round(float(((lot.get("orientation") or {}).get("rotate_deg")) or 0)) % 360 in (90, 270)
+        flank = pm.get("at_street_corner") if (cross.get("side") in ("left", "right") or turned) else None
+        opt_sb = ((ledger.get("inputs") or {}).get("option") or {}).get("setbacks_m") or sb
+        short_sides = short_yard_sides(opt_sb, {k: yv.get(f"min_{k}_yard_m") for k in ("front", "rear", "side")}, yv.get("lot_edges"), ext_yard, flank)
     trees = massing.get("trees") or {}
     rows.append(("Trees", f'{trees.get("after", "?")} after development', f'Schedule C requires {trees.get("required", "?")}', "pass" if trees and (trees.get("shortfall") or 0) == 0 else "conditional") if trees else ("Trees", "no survey on file", "", "uncertain"))
     ans = ledger["summary"]["answers"]["allowed"]
@@ -4564,6 +4584,13 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
            ("setback line", f'stroke="{TONES["envelope"]}" stroke-width="1.3" stroke-dasharray="6 4"')]
     if polygon_lot and env.get("box"):
         key.append(("plate box", f'stroke="{TONES["envelope"]}" stroke-width="0.8" stroke-dasharray="2 2"'))
+    if short_sides and env_ring:
+        # the yard's dimension in red, ticked as on the drawing: said once, in words a checker reads
+        red_dim = f'stroke="{VARIANCE_TONE}" stroke-width="0.9" marker-start="url(#tick-red)" marker-end="url(#tick-red)"'
+        words_v = "red: below the zoning's minimum, a variance asked"
+        if sum(30 + _tw(k, 10) + 18 for k, _ in key) + 30 + _tw(words_v, 10) > inner:
+            words_v = "red: under the minimum, a variance"
+        key.append((words_v, red_dim))
     key_w = sum(30 + _tw(k, 10) + 18 for k, _ in key)
     bar, bwid = _scale_bar(pad, bar_y, scale)
     # the north arrow at the sheet's bottom right (8 Dec 2026, Kai), the key after the scale bar
@@ -4696,7 +4723,9 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         ink = f'stroke="{TONES["ink"]}" stroke-width="0.45" fill="none"'
         ext = f'stroke="{TONES["muted"]}" stroke-width="0.35"'
         words = f'font-size="9.5" fill="{TONES["ink"]}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke"'
-        jobs = []                                     # (order, text, candidates, turned)
+        red_ink = f'stroke="{VARIANCE_TONE}" stroke-width="0.9" fill="none"'
+        red_words = f'font-size="9.5" font-weight="600" fill="{VARIANCE_TONE}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke"'
+        jobs = []                                     # (order, text, candidates, turned, red)
         for where, ts in chains:
             foot = where == "foot"
             o0 = ox if foot else oy                   # the sheet's coordinate along the chain
@@ -4713,8 +4742,11 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
                 pa, pb = o0 + ts[a] * scale, o0 + ts[b] * scale
                 if pb - pa < 1.5:
                     continue
-                dims_out.append(f'<path d="M{pa:.1f} {line:.1f}H{pb:.1f}" {ink} marker-start="url(#tick)" marker-end="url(#tick)"/>' if foot else
-                                f'<path d="M{line:.1f} {pa:.1f}V{pb:.1f}" {ink} marker-start="url(#tick)" marker-end="url(#tick)"/>')
+                # a yard under the schedule's minimum: its line, ticks and words in red
+                red = (a, b) in ((0, 1), (2, 3)) and (sides_at[0] if a == 0 else sides_at[1]) in short_sides
+                pen, tk = (red_ink, "tick-red") if red else (ink, "tick")
+                dims_out.append(f'<path d="M{pa:.1f} {line:.1f}H{pb:.1f}" {pen} marker-start="url(#{tk})" marker-end="url(#{tk})"/>' if foot else
+                                f'<path d="M{line:.1f} {pa:.1f}V{pb:.1f}" {pen} marker-start="url(#{tk})" marker-end="url(#{tk})"/>')
                 metres = abs(ts[b] - ts[a])
                 text = (f"lot {_metres(metres)} m" if (a, b) == (0, 3) else f"{_metres(metres)} m" if (a, b) == (1, 2) else
                         yard_words(sides_at[0] if a == 0 else sides_at[1]))
@@ -4736,7 +4768,7 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
                     cands, order = ([near, far] if fits else []) + [before, back_a, far], 2
                 else:
                     cands, order = ([near, far] if fits else []) + [after, back_b, far], 3
-                jobs.append((order, text, cands, not foot))
+                jobs.append((order, text, cands, not foot, red))
 
         def box(x: float, y: float, anchor: str, text: str, turned: bool) -> tuple:
             w = _tw(text, 9.5)
@@ -4749,13 +4781,14 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         def clear(bx: tuple) -> bool:
             return (bx[0] >= 2 and bx[2] <= width - 2 and bx[1] >= pad and bx[3] <= chains_foot
                     and not any(bx[0] < o[2] and o[0] < bx[2] and bx[1] < o[3] and o[1] < bx[3] for o in taken))
-        for _, text, cands, turned in sorted(jobs, key=lambda j: j[0]):
+        for _, text, cands, turned, red in sorted(jobs, key=lambda j: j[0]):
             x, y, anchor = next((c for c in cands if clear(box(*c, text, turned))), cands[-1])
             taken.append(box(x, y, anchor, text, turned))
             spin = f' transform="rotate(-90 {x:.1f} {y:.1f})"' if turned else ""
-            dims_out.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}"{spin} {words}>{_esc(text)}</text>')
-        out.insert(2, f'<defs><marker id="tick" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">'
-                      f'<path d="M1.5 6.5L6.5 1.5" stroke="{TONES["ink"]}" stroke-width="0.8"/></marker></defs>')
+            dims_out.append(f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}"{spin} {red_words if red else words}>{_esc(text)}</text>')
+        tick = lambda id_, tone: (f'<marker id="{id_}" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">'
+                                  f'<path d="M1.5 6.5L6.5 1.5" stroke="{tone}" stroke-width="0.8"/></marker>')
+        out.insert(2, f'<defs>{tick("tick", TONES["ink"])}' + (tick("tick-red", VARIANCE_TONE) if short_sides else "") + '</defs>')
     # the extension lines go under the street's words, which knock them out; the dimensions' own words on top
     out += [d for d in dims_out if d.startswith("<path")] + street_out + [d for d in dims_out if not d.startswith("<path")]
     # trees with a position and a barrier

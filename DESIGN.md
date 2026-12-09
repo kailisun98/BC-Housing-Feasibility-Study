@@ -657,6 +657,9 @@ rows keep rule order so the refs read A1, A2…
 the property line (Drawing Ink, long and two short) and the setback line (red, dashed) are drawn over the buildings,
 so a mass past its yards shows past them; both are in the key. The code site plan's dimension chains run outside the
 lot along its foot and its right side (the yards, then the lot overall), with slash ticks, as a drawing set does.
+A yard under the zoning's minimum, a variance asked, draws its dimension line, ticks and figure in the setback line's
+red, the figure semibold, and the key says so (9 Dec 2026, Kai: "if asking for a variance, highlight in red"). Yards
+that meet stay in Drawing Ink.
 
 **Edit Blocks Is the Drawings' One Ink Pill (8 Dec 2026, Kai: "Edit blocks is too hidden").** The drawing switch reads
 Plans, Axonometric, Section, Stacking and elevations; at the bar's right end, on every drawing, Edit blocks is the

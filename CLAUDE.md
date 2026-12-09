@@ -3517,6 +3517,25 @@ chose **"Top storey steps back"**: the lower storeys fill what the setbacks leav
 - Not done: the title block's Plate cell gives the lower plate only. The section and elevations draw the tiers through
   the existing tier code, which was not looked at again for this.
 
+## A yard asking a variance, drawn in red (9 Dec 2026)
+
+Kai's markup of a pre-application package's code site plan: "if asking for a variance, highlight in red". The package
+draws the run's `site-plan.svg` as it comes, so this is all in the engine:
+- `checks.short_yard_sides(sb, mins, sides, ext, flank)` gives the sides of the lot as fronted (front, rear, left,
+  right) whose yard is under the minimum, each with its figure and the minimum. It runs the same tests as
+  `_short_yards`, side by side; the yards rule's finding does not use it, so ledgers and fingerprints are unchanged.
+  Where the lot's edges do not name a corner's flanking street, `flank` is the side the massing stood the block at
+  (`at_street_corner`), used only where the context recorded the cross street's side or the lot was turned a quarter.
+  With neither, the exterior side yard marks no side; its table row still reads conditional.
+- `layout.svg_site_plan`: a short yard's dimension line, ticks (`#tick-red`) and figure are drawn in `VARIANCE_TONE`,
+  the figure in semibold. The key gains "red: below the zoning's minimum, a variance asked" (shortened where the key
+  would not fit). The table gains an "Exterior side yard, corner" row where the schedule sets one. A plan with no short
+  yard is drawn byte for byte as before; every committed run's site plan renders the same, except
+  `375-glen-drive/first-run`, which was frozen as first made and already differed.
+- `tests/test_yards_in_red.py` (invented R3-1 corner lot: the rear 1.8 m against 3.1 m and the flanking side 1.8 m
+  against 3.7 m red, the interior side not). Not done: only the code site plan marks a variance; FIG 01 and the
+  package's own drawings do not.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -3959,8 +3959,8 @@ what the tool does after the 8 and 9 Dec work; the captures were not retaken (th
 ## The package printed on 11 × 17 sheets (9 Dec 2026)
 
 Kai: "when i print as PDF. it should publish as 11x17 sheets i can print out on paper". This stands over the 34 × 11
-sheets in "The architect's PDF is a pre-application package for the City" above (First Read only; `bchft/` still prints
-34 × 11 spreads).
+sheets in "The architect's PDF is a pre-application package for the City" above. BCHFT's copy prints the same since
+the same evening (Kai: "BCHFT too"; `bchft/README.md` has it).
 - `preapp.js` CSS: `@page { size: 17in 11in }`. On the screen the pages still stand two to a `.spread` (34 × 11, flex).
   Under `@media print` a spread is a 17 in block and every `.pg` breaks after itself. The cover's white left page
   (`.cv-left`) is not printed, nor is a blank that only fills the last spread (`.pg.blank:last-child`; the page before

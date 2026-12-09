@@ -55,8 +55,9 @@ Kai asked that this tool's architect mode also have First Read's pre-application
 separate **Pre-application package** button beside Download PDF, shown in the architect's layout only. Download PDF
 stays the memo; the board PDF, the short PDF, Print and the other layouts are unchanged.
 
-- **The modules** are First Read's as committed in `a4623ac`: `ffm/ui/preapp.js` (the package: an 11 × 17 cover, then
-  11 × 17 pages bound two to a 34 × 11 PDF page), `preapp-flow.js` (the seven-step dialog asked before it is made:
+- **The modules** are First Read's as committed in `a4623ac`: `ffm/ui/preapp.js` (the package: 11 × 17 landscape
+  pages, the cover alone and the rest two to a spread on the screen; printed, every page its own 17 × 11 sheet, since
+  9 Dec 2026: below), `preapp-flow.js` (the seven-step dialog asked before it is made:
   the office, the submission, the team, the lot today, the letter, the questions for staff, a check) and `office.js`
   (what the flow keeps, in this browser only, under `bchft.office` and `bchft.preapp.<site>[.<option>]`, never
   First Read's `ffm.*` keys). They load with `paper.js` on first use (`exportPreapp`), never from the first page load.
@@ -69,6 +70,15 @@ stays the memo; the board PDF, the short PDF, Print and the other layouts are un
 - `tests/test_preapp.py`. Printed on 998 E 19th Ave as approved through the server's headless Edge (`python -m ffm ui`
   from a shell): a 17-page PDF, the 11 × 17 cover and 16 spreads at 34 × 11 in. No page's text or table runs off its
   sheet; the engine's code site plan, stacking and elevation sheets stop above their own notes, as First Read's do.
+- **Printed on 11 × 17 sheets (9 Dec 2026, Kai: "when i print as PDF. it should publish as 11x17 sheets i can print
+  out on paper", made in First Read, then "BCHFT too").** `@page` is 17 × 11 in and `@page cover` is gone: a browser's
+  print dialog gives every sheet the first one's size, so the 17 × 11 cover had squeezed the 34 × 11 spreads to half
+  their width there. Under `@media print` a spread is a 17 in block and every `.pg` breaks after itself; a blank that
+  only fills the last spread is not printed. The blanks and colour fields before the dividers stay, so page n of the
+  PDF is the page numbered n and the sheets printed double-sided, flipped on the short edge, face each other as the
+  spreads do. Checked through headless Edge: every page 17 × 11 in; 998 E 19th Ave as approved 33 sheets, 375 Glen
+  Drive as proposed 35, 1010 Expo Blvd's 12-storey what-if 34 (its filler blank left off). `tests/test_preapp.py`
+  `PreappSheets`.
 
 ## First Read's design, one landing page (8 Dec 2026)
 

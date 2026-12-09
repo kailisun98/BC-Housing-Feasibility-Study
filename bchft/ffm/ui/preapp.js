@@ -1291,21 +1291,29 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
     ].filter(Boolean).join(" "))}</p>`;
 }
 
-/* The pages: 11 x 17 landscape, no printer margin. The cover is one page; the rest are bound two to a PDF page
-   (34 x 11), each `.pg` laying itself out. */
+/* The pages: 11 x 17 landscape, no printer margin, each `.pg` laying itself out. On the screen the cover stands alone
+   and the rest two to a spread; printed, and so in the PDF, every page is its own 17 x 11 sheet, to print on 11 x 17
+   paper (9 Dec 2026, Kai: "when i print as PDF. it should publish as 11x17 sheets i can print out on paper", for
+   First Read's package and then "BCHFT too"). One sheet size throughout: a browser's print dialog (the web build's
+   only way to a PDF) gives every sheet the first one's size, so a 17 x 11 cover had squeezed each 34 x 11 spread to
+   half its width. A blank page that only filled the last spread is left off; the blank and the coloured pages before a
+   divider stay, so the pages printed double-sided face each other as the spreads do. */
 const CSS = `
-  @page { size: 34in 11in; margin: 0; }
-  @page cover { size: 17in 11in; margin: 0; }
+  @page { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; font: 400 8.8pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
   ::selection { background: #eaf0f8; color: #14181d; }
   @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread, .pg.cover { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
-  .spread { display: flex; width: 34in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; }
-  .spread:last-child { break-after: auto; page-break-after: auto; }
+  .spread { display: flex; width: 34in; height: 11in; overflow: hidden; }
   .pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in; overflow: hidden; background: #ffffff; }
-  .pg.cover { page: cover; break-after: page; page-break-after: always; }
   @media screen { .spread .pg.l { box-shadow: inset -1px 0 0 #e3e6ea; } }
+  @media print {
+    .spread { display: block; width: 17in; height: auto; overflow: visible; }
+    .pg { break-after: page; page-break-after: always; }
+    .spread:last-child .pg.blank:last-child { display: none; }
+    .spread:last-child .pg:last-child, .spread:last-child .pg:has(+ .pg.blank:last-child) { break-after: auto; page-break-after: auto; }
+  }
   p { margin: 0 0 6pt; }
   .muted { color: #5f6672; }
   .unk { color: #5f6672; font-style: italic; }

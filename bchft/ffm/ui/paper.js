@@ -738,7 +738,7 @@ export async function exportPreapp() {
       }
     } catch (e) { /* no server answer: print instead */ }
   }
-  printPaper(html, "The package is 34 × 11 inches after an 11 × 17 cover: print it at actual size, or choose Save as PDF.");
+  printPaper(html, "Every page is an 11 × 17 sheet, landscape: choose 11 × 17 (tabloid) paper at actual size, double-sided and flipped on the short edge so the pages face each other, or Save as PDF with the scale at 100.");
 }
 
 /* The paper memo in the browser's print dialog, from a hidden frame, once its fonts have loaded. */

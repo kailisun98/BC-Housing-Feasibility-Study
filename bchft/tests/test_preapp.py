@@ -87,5 +87,31 @@ class PreappModules(unittest.TestCase):
         self.assertIn("district_outright_use", twin)
 
 
+class PreappSheets(unittest.TestCase):
+    """Printed, every page is its own 11 x 17 sheet (9 Dec 2026, Kai: "when i print as PDF. it should publish as 11x17
+    sheets i can print out on paper", then "BCHFT too"); on the screen the pages still stand two to a spread."""
+
+    def setUp(self):
+        self.js = _read("preapp.js")
+
+    def test_one_sheet_size_and_every_page_its_own_sheet(self):
+        self.assertIn("@page { size: 17in 11in; margin: 0; }", self.js)
+        self.assertNotIn("size: 34in", self.js)
+        # a browser's print dialog gives every sheet the first one's size: a 17 x 11 cover beside 34 x 11 spreads
+        # printed the spreads squeezed to half their width
+        self.assertNotIn("@page cover", self.js)
+        self.assertNotIn("page: cover", self.js)
+        self.assertIn(".spread { display: flex; width: 34in; height: 11in; overflow: hidden; }", self.js)
+        self.assertIn(".spread { display: block; width: 17in; height: auto; overflow: visible; }", self.js)
+        self.assertIn(".pg { break-after: page; page-break-after: always; }", self.js)
+        self.assertIn(".spread:last-child .pg.blank:last-child { display: none; }", self.js)
+
+    def test_the_words_say_eleven_by_seventeen_sheets(self):
+        paper = _read("paper.js")
+        self.assertNotIn("34 × 11", paper)
+        self.assertIn("Every page is an 11 × 17 sheet", paper)
+        self.assertIn("every page an 11 × 17 sheet", _read("preapp-flow.js"))
+
+
 if __name__ == "__main__":
     unittest.main()

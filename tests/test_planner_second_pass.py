@@ -104,5 +104,42 @@ class Workbook(unittest.TestCase):
         self.assertTrue(re.search(r"0x04034b50", src) and re.search(r"0x06054b50", src))
 
 
+class SchemeInOneColumn(unittest.TestCase):
+    """9 Dec 2026, Kai, on a scheme sent to the planner (703-721 Heatley Ave): the drawing's title ran across the view,
+    the dimensions belong to the plan, and the sheet wants the scheme summed up, a list to resolve, and the steps folded
+    (Kai chose the one-column wireframe)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+
+    def test_the_drawings_label_is_short(self):
+        self.assertIn('(V.scheme.from || {}).revision || "The scheme"} · ${fmtNum(g.height_m)} m', self.pl)
+        self.assertIn('label: `${made.revision || "A scheme"} · ${shortAddress(', self.pl)
+        # a range on one street, else the first and how many more
+        self.assertIn("return `${ns[0]}–${ns[ns.length - 1]} ${m[0][2]}`;", self.pl)
+
+    def test_the_yards_depths_are_the_plans(self):
+        self.assertNotIn('class="ax-yard-n"', self.pl)
+        self.assertIn('className: "pl-yard-n"', self.pl)
+
+    def test_the_sheet_sums_it_up_and_lists_what_to_resolve(self):
+        self.assertIn('${V.scheme ? "A scheme from an architect" : "Test a rezoning"}', self.pl)
+        self.assertIn('<div class="pl-tiles">', self.pl)
+        self.assertIn("For you to resolve", self.pl)
+        self.assertIn("/City of Vancouver/i.test(i.contact) ? mine : others", self.pl)
+        self.assertIn('const RESOLVED_KEY = "ffm.planner.resolved";', self.pl)
+        self.assertIn('<details class="pl-steps-fold"', self.pl)
+
+    def test_the_architects_district_and_tenure_are_read_from_the_start(self):
+        open_ = self.pl.split("function openScheme(")[1].split("\n}\n")[0]
+        self.assertIn('z.basis === "tested" && z.district && testableDistricts().includes(z.district)', open_)
+        self.assertIn("V.tenure = V.scheme.tenure", open_)
+
+    def test_open_items_travel_with_the_scheme_but_not_to_the_engine(self):
+        self.assertIn("open_items: (pkg.open_items || [])", self.pl)
+        self.assertIn("const { from, address, zoning, option_name, route, open_items, ...asked } = V.scheme;", self.pl)
+
+
 if __name__ == "__main__":
     unittest.main()

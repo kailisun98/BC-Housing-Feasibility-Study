@@ -85,21 +85,37 @@ function schemeOf(pkg) {
   const homes = Object.values(units).reduce((s, v) => s + (typeof v === "number" ? v : 0), 0);
   return {
     scheme: {
-      label: `${made.revision || "A scheme"} · ${String(site.address || site.id || "the site").split(",")[0]}`,
+      label: `${made.revision || "A scheme"} · ${shortAddress(site.address || site.id || "the site")}`,
       lot_lonlat: g.lot_lonlat || null, site_area_m2: lot.area_m2 || null, frontage_m: lot.frontage_m || null, depth_m: lot.depth_m || null,
       homes: homes || null, tenure: (pkg.option || {}).tenure || null, frame: g.frame || null,
       masses: g.masses.map(m => ({ footprint_lonlat: m.footprint_lonlat, base_z: m.base_z || 0, height_m: m.height_m, storeys: m.storeys, gfa_m2: m.gfa_m2, tiers: m.tiers || undefined })),
       // what the sheet says of it, not sent to the engine
       from: { by: made.by || null, role: made.role || "architect", on: made.on || null, revision: made.revision || null, note: made.note || null },
       address: site.address || null, zoning: pkg.zoning || null, option_name: (pkg.option || {}).name || null,
+      route: (pkg.option || {}).rezoning_path || null,
+      // what the architect's own run left open (package.open_items): the planner's to resolve where the City is asked
+      open_items: (pkg.open_items || []).filter(i => i && i.rule_id).map(i => ({ rule_id: i.rule_id, title: i.title || i.rule_id, status: i.status || "uncertain", action: i.action || "", contact: i.contact || "" })),
     },
   };
 }
 const schemeAsked = () => {
   if (!V.scheme) return null;
-  const { from, address, zoning, option_name, ...asked } = V.scheme;
+  const { from, address, zoning, option_name, route, open_items, ...asked } = V.scheme;
   return asked;
 };
+
+/* "703 Heatley Ave and 709 Heatley Ave and 721 Heatley Ave" → "703–721 Heatley Ave": an assembly's addresses on one
+   street as a range, else the first and how many more (9 Dec 2026, Kai: the title ran across the sheet). */
+function shortAddress(text) {
+  const parts = String(text || "").split(/\s+and\s+|,\s*(?=\d)/).map(s => s.split(",")[0].trim()).filter(Boolean);
+  if (parts.length < 2) return parts[0] || "";
+  const m = parts.map(p => /^(\d+)\s+(.+)$/.exec(p));
+  if (m.every(x => x && x[2].toLowerCase() === m[0][2].toLowerCase())) {
+    const ns = m.map(x => Number(x[1])).sort((a, b) => a - b);
+    return `${ns[0]}–${ns[ns.length - 1]} ${m[0][2]}`;
+  }
+  return `${parts[0]} and ${parts.length - 1} more`;
+}
 const schemeMid = S => {
   const ring = (S.lot_lonlat && S.lot_lonlat.length >= 3) ? S.lot_lonlat : S.masses[0].footprint_lonlat;
   return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
@@ -109,10 +125,17 @@ const schemeMid = S => {
 function openScheme(pkg, how = "file") {
   const got = schemeOf(pkg);
   if (got.problem) { setStatus(got.problem, "error"); toast(got.problem, true); return false; }
-  V.scheme = got.scheme; V.schemeWant = true; V.sheetOpen = true; V.openId = "";
+  V.scheme = got.scheme; V.schemeWant = true; V.sheetOpen = true; V.openId = ""; V.stepsOpen = false;
+  // the district the architect tested is read beside the zoning in force from the start (9 Dec 2026, Kai: the sheet read
+  // a rezoning scheme against RT-3 only, until a district was chosen in step 2); a district already chosen stays
+  const z = V.scheme.zoning || {};
+  const theirs = !V.tested && !ownGiven() && z.basis === "tested" && z.district && testableDistricts().includes(z.district) ? z.district : "";
+  if (theirs) V.tested = theirs;
+  // and the test reads for the scheme's own tenure, as the scheme itself is read (area._scheme_read)
+  if (V.scheme.tenure && TENURES.some(x => x[0] === V.scheme.tenure)) V.tenure = V.scheme.tenure;
   const [lon, lat] = schemeMid(V.scheme);
   const f = V.scheme.from, who = f.by ? `${f.by} (the ${f.role})` : `the ${f.role}`;
-  setStatus(`Standing ${V.scheme.label}, sent by ${who}${how === "inbox" ? " to your inbox" : ""}, on the map: reading the lots there…`, "info");
+  setStatus(`Standing ${V.scheme.label}, sent by ${who}${how === "inbox" ? " to your inbox" : ""}, on the map: reading the lots there${theirs ? ` under the zoning in force and under ${theirs}, the district the architect tested` : ""}…`, "info");
   if (!V.map) { V.schemeStart = { lat, lon }; if (isPlanner()) mount(); return true; }
   V.busy = true; chrome();
   const moved = V.map.getZoom() < LOTS_ZOOM || V.map.getCenter().distanceTo([lat, lon]) > 5;
@@ -617,8 +640,20 @@ function paintMap() {
     // the setbacks on the chosen lots (8 Dec 2026): the line the yards leave, red and dashed as the architect's setback
     // envelope is drawn, under the district tested where one is, else the zoning in force; an assembly's once
     const red = tok("--c-env", "#c0392b");
+    // each yard's depth written in it (9 Dec 2026, Kai: the dimensions belong to a clean plan, not the axonometric), on a
+    // few lots and close enough in to read; the marks are in the area's metres, placed from the ring's first corner
+    const yardsSaid = V.chosen.size <= LABELS_EACH_MAX && map.getZoom() >= 17;
     for (const y of chosenYards()) {
       L.polygon(y.ring_lonlat.map(p => [p[1], p[0]]), { color: red, weight: 1.4, dashArray: "5 4", fill: false, interactive: false, className: "pl-yards" }).addTo(V.layers);
+      const r0 = (y.ring || [])[0], g0 = (y.ring_lonlat || [])[0];
+      if (!yardsSaid || !r0 || !g0) continue;
+      const M = metresAt(g0[1]);
+      for (const k of ["front", "side", "rear"]) {
+        const m = (y.marks || {})[k], v = y[`${k}_m`];
+        if (!m || !(v > 0)) continue;
+        const at = [g0[1] + M.lat(m[1] - r0[1]), g0[0] + M.lon(m[0] - r0[0])];
+        L.marker(at, { icon: L.divIcon({ className: "pl-yard-n", html: `<span title="${k} yard">${h(fmtNum(v))} m</span>`, iconSize: null }), interactive: false, keyboard: false }).addTo(V.layers);
+      }
     }
     // each district in view named once, on the lot nearest the middle of its lots there
     const by = new Map();
@@ -626,7 +661,13 @@ function paintMap() {
     for (const [d, ls] of by) {
       if (d === "not found") continue;
       const mx = ls.reduce((s, l) => s + l.centre_lonlat[0], 0) / ls.length, my = ls.reduce((s, l) => s + l.centre_lonlat[1], 0) / ls.length;
-      const at = ls.reduce((a, l) => (Math.hypot(l.centre_lonlat[0] - mx, l.centre_lonlat[1] - my) < Math.hypot(a.centre_lonlat[0] - mx, a.centre_lonlat[1] - my) ? l : a), ls[0]);
+      // on a lot clear of the chosen ones where the district has one (not chosen, and its middle 25 m from any chosen
+      // lot's), so the name never covers a chosen lot's yard depths (9 Dec 2026)
+      const picked = ls.filter(l => V.chosen.has(l.id)).map(l => l.centre_lonlat), M = metresAt(my);
+      const clear = l => picked.every(c => Math.hypot(M.x(l.centre_lonlat[0] - c[0]), M.y(l.centre_lonlat[1] - c[1])) > 25);
+      const far = ls.filter(l => !V.chosen.has(l.id) && clear(l)), free = ls.filter(l => !V.chosen.has(l.id));
+      const pool = far.length ? far : free.length ? free : ls;
+      const at = pool.reduce((a, l) => (Math.hypot(l.centre_lonlat[0] - mx, l.centre_lonlat[1] - my) < Math.hypot(a.centre_lonlat[0] - mx, a.centre_lonlat[1] - my) ? l : a), pool[0]);
       zoneLabel(L, at.centre_lonlat, d);
     }
   }
@@ -984,7 +1025,9 @@ function axoInner() {
     for (const p of parts) reach(p.ring, p.base, p.base + p.hgt);
     const topPart = parts.reduce((a, b) => (b.base + b.hgt > a.base + a.hgt ? b : a), parts[0]);
     if (topPart) {
-      const g = SR.figures, said = `${V.scheme.label} · ${fmtNum(g.height_m)} m${g.storeys ? ` · ${g.storeys} storeys` : ""}`;
+      // the drawing's label is short (9 Dec 2026, Kai: four lots' addresses ran across the view): what it is and how tall;
+      // the sheet carries the addresses
+      const g = SR.figures, said = `${(V.scheme.from || {}).revision || "The scheme"} · ${fmtNum(g.height_m)} m${g.storeys ? ` · ${g.storeys} storeys` : ""}`;
       label(topPart.ring, topPart.base, { height_m: topPart.hgt }, h(said), said.length);
     }
   }
@@ -995,17 +1038,11 @@ function axoInner() {
   // the yards' depths are written over everything but the labels, so a tested envelope never hides them
   let chosen = "", yardNums = "";
   for (const l of order) if (V.chosen.has(l.id)) chosen += poly(l.ring_m.map(p => pr(p[0], p[1], gz(l))), "ax-lot-line");
-  // past a few lots the yards' depths are left off the drawing (the sheet lists them by district); the lines stay
-  const yardsSaid = V.chosen.size <= LABELS_EACH_MAX;
+  // the yards' depths are the plan's (9 Dec 2026, Kai: "dimensions can be hidden in this view and shown in a clean plan
+  // view"; paintMap writes them there); the axonometric keeps the setback lines only
   for (const y of chosenYards()) {
     const [dx, dy] = shiftOf(y.lot, y.res), base = gz(y.lot) + 0.05;
     chosen += poly(y.ring.map(p => pr(p[0] + dx, p[1] + dy, base)), "ax-setback");
-    if (yardsSaid) for (const k of ["front", "side", "rear"]) {
-      const m = (y.marks || {})[k], v = y[`${k}_m`];
-      if (!m || !(v > 0)) continue;
-      const p = pr(m[0] + dx, m[1] + dy, base);
-      yardNums += `<text class="ax-yard-n" x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" dy=".35em" text-anchor="middle"><title>${k} yard</title>${h(fmtNum(v))} m</text>`;
-    }
   }
   const labelsG = `<g class="ax-labels">${placeLabels(labels, labelScale())}</g>`;
   // which way north points on screen, for the compass beside the drawing (it stays put while the drawing pans)
@@ -1424,10 +1461,13 @@ function sheetHtml() {
   const fresh = !V.sheetShown;
   V.sheetShown = true;
   return `<aside class="pl-sheet arch-sheet${fresh ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
-      <header class="pl-sheet-head"><h2 id="pl-sheet-h">Test a rezoning</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Hide</button></header>
+      <header class="pl-sheet-head"><h2 id="pl-sheet-h">${V.scheme ? "A scheme from an architect" : "Test a rezoning"}</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Hide</button></header>
       <div class="pl-sheet-body">
         ${V.scheme ? schemeHtml(R) : ""}
-        <ol class="arch-steps pl-steps">${steps}</ol>
+        ${V.scheme
+          // with a scheme open the steps are the planner's own test, folded under it until wanted (9 Dec 2026, Kai)
+          ? `<details class="pl-steps-fold"${V.stepsOpen ? " open" : ""}><summary>Test it yourself <span class="cont">· ${h(V.tested ? `${V.tested}${own ? ", your envelope" : ""}` : own ? "your envelope" : "the lots, a district, what changes")}</span></summary><ol class="arch-steps pl-steps">${steps}</ol></details>`
+          : `<ol class="arch-steps pl-steps">${steps}</ol>`}
         ${V.scheme ? "" : schemeHtml(R)}
         ${linkField() ? `<div class="pl-after">${linkField()}</div>` : ""}
         ${list.length ? `<div class="pl-after">${keptHtml(list, V.openId)}</div>` : ""}
@@ -1461,25 +1501,108 @@ function schemeHtml(R) {
         ${list.length ? `<ul class="pl-lots pl-inbox">${rows}</ul>${list.length > 6 ? `<p class="pl-fine">and ${list.length - 6} older.</p>` : ""}` : `<p class="pl-fine">${STATIC ? "An architect sends a scheme as a file, from Send to the city planner in their memo." : "None sent to this machine yet. An architect sends a scheme from Send to the city planner in their memo; a file they email opens here too."}</p>`}
         <p class="pl-scheme-actions">${file}</p></details>`;
   }
+  // one column (9 Dec 2026, Kai chose it from two wireframes): who sent it and what it is, three figures against the
+  // district it asks for, what is left for the planner to resolve, then each figure schedule by schedule, folded
   const f = S.from, SR = R && R.scheme;
-  const head = `<p class="pl-scheme-from"><b>${h(S.label)}</b> <span class="cont">from ${h(f.by ? `${f.by}, the ${f.role}` : `the ${f.role}`)}${f.on ? `, ${h(f.on)}` : ""}${S.option_name ? ` · ${h(S.option_name)}` : ""}</span></p>${f.note ? `<p class="pl-fine">"${h(f.note)}"</p>` : ""}`;
+  const nLots = SR && SR.lots ? SR.lots.length : 0;
+  const head = `<p class="pl-scheme-who">From ${h(f.by ? `${f.by}, the ${f.role}` : `the ${f.role}`)}${f.on ? ` · ${h(dateWords(f.on))}` : ""}</p>
+      <p class="pl-scheme-name">${h(S.label)}</p>${f.note ? `<p class="pl-fine">"${h(f.note)}"</p>` : ""}`;
   let body;
   if (!SR) body = `<p class="pl-prompt">${V.busy || V.schemeWant ? "Reading it against the zoning…" : "It is read once the lots under it are chosen."}</p>`;
   else {
     const g = SR.figures;
+    // the reading the figures are set against: the district tested (the rezoning asked) where there is one
+    const rd = SR.readings.find(r => r.basis === "tested") || SR.readings[0] || { rows: [] };
+    const row = k => rd.rows.find(x => x.figure === k) || {};
+    const tile = (k, big, small, st) => `<div class="pl-tile${st ? ` is-${st}` : ""}"><span class="pl-tile-k">${h(k)}</span><span class="pl-tile-v">${h(big)}</span><span class="pl-tile-s">${h(small)}</span></div>`;
+    const lim = (x, unit = "") => (x.limit == null ? "no limit read" : `limit ${fmtNum(x.limit)}${unit}`);
+    const H = row("Height"), F = row("FSR"), N = row("Homes");
+    const tiles = `<div class="pl-tiles">
+        ${tile("Height", `${fmtNum(g.height_m)} m`, `${g.storeys ? `${fmtNum(g.storeys)} storeys · ` : ""}${lim(H, " m")}`, H.status)}
+        ${tile("FSR", g.fsr == null ? "not given" : fmtNum(g.fsr), lim(F), F.status)}
+        ${tile("Homes", g.homes ? fmtNum(g.homes) : "not given", N.limit == null ? "" : `about ${fmtNum(N.limit)} as zoned`, "")}
+      </div>`;
+    const tenure = (TENURES.find(x => x[0] === SR.tenure) || [0, ""])[1];
+    const against = rd.basis === "tested" ? `Against ${rd.district}, the district asked · ${SR.readings.filter(r => r.basis !== "tested").map(r => r.district || "the zoning").join(", ")} in force` : `Against ${rd.district || "the zoning"}, in force`;
+    const facts = `<p class="pl-scheme-facts">${[S.route, tenure ? tenure.charAt(0).toUpperCase() + tenure.slice(1) : "", nLots ? `${nLots} lot${nLots === 1 ? "" : "s"}, ${fmtNum(Math.round(g.site_area_m2))} m²` : ""].filter(Boolean).map(h).join(" · ")}</p>
+      <p class="pl-fine">${h(against)}.${V.tested ? "" : " Choose a district in the test below to read it against a rezoning too."}</p>`;
     const val = (k, v) => (v == null ? "—" : k === "Height" ? `${fmtNum(v)} m` : fmtNum(v));
     const tables = SR.readings.map(r => `<table class="pl-scheme-t"><caption>${r.basis === "tested" ? `Against ${h(r.district)}, tested here, not in force` : `Against ${h(r.district || "the zoning in force")}, in force`}</caption>
         <thead><tr><th scope="col">Figure</th><th scope="col">Scheme</th><th scope="col">Limit</th><th scope="col">Reads</th></tr></thead>
         <tbody>${r.rows.map(x => `<tr><th scope="row">${h(x.figure)}</th><td>${h(val(x.figure, x.scheme))}</td><td>${h(val(x.figure, x.limit))}</td><td>${x.status === "info" ? h(x.words) : marked(x.status, x.words)}</td></tr>`).join("")}</tbody></table>`).join("");
-    body = `<p class="pl-scheme-figs">${g.storeys ? `${fmtNum(g.storeys)} storeys · ` : ""}${fmtNum(g.height_m)} m · FSR ${g.fsr == null ? "not given" : fmtNum(g.fsr)}${g.homes ? ` · ${fmtNum(g.homes)} homes` : ""} · ${fmtNum(Math.round(g.footprint_m2))} m² on the ground of a ${fmtNum(Math.round(g.site_area_m2))} m² lot</p>
-      <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h((TENURES.find(x => x[0] === SR.tenure) || [0, "the tenure in step 2"])[1])}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}.</p>
-      ${tables}
-      ${V.tested ? "" : `<p class="pl-fine">Choose a district in step 2 to read it against a rezoning too.</p>`}
-      <p class="pl-fine">The schedule's limits and the yards the tool reads, as for any lot here; the architect's own checks are in their memo. Rules as of ${h(R.as_of)}.</p>`;
+    body = `${tiles}${facts}
+      ${resolveHtml(S, SR, rd)}
+      <details class="pl-scheme-more"${V.schemeTablesOpen ? " open" : ""}><summary>Each figure, schedule by schedule</summary>
+        <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h(tenure || "the tenure in the test")}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}. ${h(fmtNum(g.storeys || 0))} storeys, ${h(fmtNum(Math.round(g.footprint_m2)))} m² on the ground.</p>
+        ${tables}
+        <p class="pl-fine">The schedule's limits and the yards the tool reads, as for any lot here; the architect's own checks are in their memo. Rules as of ${h(R.as_of)}.</p>
+      </details>`;
   }
-  return `<section class="pl-scheme pl-after is-open" id="pl-scheme" aria-labelledby="pl-scheme-h"><h3 class="pl-scheme-h" id="pl-scheme-h">A scheme from an architect</h3>
+  return `<section class="pl-scheme pl-after is-open" id="pl-scheme" aria-labelledby="pl-sheet-h">
       ${head}${body}
       <p class="pl-scheme-actions"><button type="button" class="btn btn-small btn-quiet" id="pl-scheme-drop">Take it off the map</button>${file}</p></section>`;
+}
+
+/* "2026-12-09" → "9 Dec 2026"; anything else as it came. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dateWords = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || ""); };
+
+/* What is left for the planner to resolve on a scheme: where it breaks the district it asks for (the engine's reading of
+   it), and what the architect's own run left for the City to answer (their package's open items asking the City of
+   Vancouver). The rest (an arborist, a surveyor alone) folds under them. Each can be ticked off as resolved, kept in this
+   browser for this scheme. */
+const RESOLVED_KEY = "ffm.planner.resolved";
+const schemeKey = S => `${S.from.by || ""}|${S.from.on || ""}|${S.label}`;
+function resolvedSet(S) {
+  try { return new Set((JSON.parse(localStorage.getItem(RESOLVED_KEY) || "{}") || {})[schemeKey(S)] || []); } catch (e) { return new Set(); }
+}
+function setResolved(S, id, on) {
+  try {
+    const all = JSON.parse(localStorage.getItem(RESOLVED_KEY) || "{}") || {};
+    const s = new Set(all[schemeKey(S)] || []);
+    if (on) s.add(id); else s.delete(id);
+    all[schemeKey(S)] = [...s];
+    localStorage.setItem(RESOLVED_KEY, JSON.stringify(all));
+  } catch (e) { /* storage off: the tick lasts until the sheet is drawn again */ }
+}
+/* An open item's action in the planner's words: no "Developer:" before it, no "Ask: …" after it (the who is said apart). */
+const itemWords = a => String(a || "").replace(/^[A-Z][A-Za-z ,]{0,40}:\s+/, "").replace(/\s*Ask:.*$/, "").trim();
+const whoWords = c => String(c || "").replace(/^the City of Vancouver's\s+/i, "").replace(/\s*\(.*\)\s*$/, "");
+const STATUS_ORDER = { fail: 0, conditional: 1, uncertain: 2 };
+function resolveHtml(S, SR, rd) {
+  const done = resolvedSet(S);
+  const mine = [], others = [];
+  // the scheme against the district it asks for (the zoning in force where it asks for none): what breaks it
+  for (const x of rd.rows || []) {
+    if (!["fail", "conditional"].includes(x.status)) continue;
+    mine.push({ id: `read:${rd.district || "zoned"}:${x.figure}`, status: x.status, title: `${x.figure} against ${rd.district || "the zoning"}`, words: x.words, who: "" });
+  }
+  // the architect's items, less those the list already says: a figure that holds "only if Council rezones" belongs to
+  // the rezoning's own item, and the setbacks item to the yards read here (its who is kept)
+  const yardsRead = mine.find(it => /^Yards /.test(it.title));
+  const onlyIfRezoned = [];
+  for (const i of S.open_items || []) {
+    const it = { id: `rule:${i.rule_id}`, status: i.status, title: i.title, words: itemWords(i.action), who: whoWords(i.contact) };
+    if (/holds only if Council rezones/i.test(i.action)) { onlyIfRezoned.push(i.title); continue; }
+    if (yardsRead && /\.setbacks$/.test(i.rule_id)) { if (!yardsRead.who) yardsRead.who = it.who; continue; }
+    (/City of Vancouver/i.test(i.contact) ? mine : others).push(it);
+  }
+  if (onlyIfRezoned.length) {
+    const rz = mine.find(it => it.id === "rule:coverage.tested_district");
+    const said = `${onlyIfRezoned.join(" and ")} hold${onlyIfRezoned.length === 1 ? "s" : ""} only if it is rezoned.`;
+    if (rz) rz.words = `${rz.words} ${said}`;
+    else mine.push({ id: "rule:rezoned-only", status: "conditional", title: "Only if rezoned", words: said, who: "" });
+  }
+  mine.sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3));
+  const li = it => `<li class="pl-res${done.has(it.id) ? " is-done" : ""}">
+      <label><input type="checkbox" data-resolve="${h(it.id)}"${done.has(it.id) ? " checked" : ""}><span class="pl-res-dot is-${h(it.status)}" aria-hidden="true"></span>
+      <span class="pl-res-t"><b>${h(it.title)}</b><span class="pl-res-w">${h(it.words.charAt(0).toUpperCase() + it.words.slice(1))}</span>${it.who ? `<span class="pl-res-who">Asks: ${h(it.who)}</span>` : ""}</span></label></li>`;
+  const open = mine.filter(it => !done.has(it.id)).length;
+  return `<div class="pl-resolve" id="pl-resolve">
+      <h3 class="pl-resolve-h">For you to resolve <span class="cont">· ${mine.length ? `${open} of ${mine.length} open` : "nothing asked of the City"}</span></h3>
+      ${mine.length ? `<ul class="pl-res-list">${mine.map(li).join("")}</ul>` : ""}
+      ${others.length ? `<details class="pl-res-others"${V.othersOpen ? " open" : ""}><summary>${others.length} more for the architect or others</summary><ul class="pl-res-list">${others.map(li).join("")}</ul></details>` : ""}
+    </div>`;
 }
 
 /* The district chosen is the zoning in force on every lot chosen, read at its outright figures (the planner's test,
@@ -2042,6 +2165,18 @@ function wire(root) {
   if (areaOff) areaOff.addEventListener("click", () => { V.area = null; V.lotByLot = false; V.chosen = new Map(); V.result = null; V.openId = ""; setStatus("The block's lots are taken off.", "info"); paint(); });
   // a scheme from an architect: a file, one from the inbox, or taken off the map
   const sBox = $("details#pl-scheme", root); if (sBox) sBox.addEventListener("toggle", () => { V.schemeBox = sBox.open; });
+  // with a scheme open: the test folded under it, the tables, the others' items, and a tick for each item resolved
+  const folds = [["details.pl-steps-fold", "stepsOpen"], ["details.pl-scheme-more", "schemeTablesOpen"], ["details.pl-res-others", "othersOpen"]];
+  for (const [sel, key] of folds) { const d = $(sel, root); if (d) d.addEventListener("toggle", () => { V[key] = d.open; }); }
+  $$("[data-resolve]", root).forEach(c => c.addEventListener("change", () => {
+    if (!V.scheme) return;
+    setResolved(V.scheme, c.dataset.resolve, c.checked);
+    const row = c.closest(".pl-res"); if (row) row.classList.toggle("is-done", c.checked);
+    // the count in the heading follows without drawing the sheet again (focus stays on the box)
+    const list = $("#pl-resolve", root), mineBoxes = list ? $$(":scope > .pl-res-list [data-resolve]", list) : [];
+    const cnt = list && $(".pl-resolve-h .cont", list);
+    if (cnt && mineBoxes.length) cnt.textContent = `· ${mineBoxes.filter(b => !b.checked).length} of ${mineBoxes.length} open`;
+  }));
   const sFile = $("#pl-scheme-file", root), sOpen = $("#pl-scheme-open", root);
   if (sOpen && sFile) sOpen.addEventListener("click", () => { sFile.value = ""; sFile.click(); });
   if (sFile) sFile.addEventListener("change", async () => {

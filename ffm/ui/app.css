@@ -3082,6 +3082,8 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-lot.chosen { fill: color-mix(in srgb, var(--c-envelope) 18%, var(--c-paper)); stroke: none; }
 .ax-lot-line { fill: none; stroke: var(--c-envelope-line); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
 .ax-setback { fill: none; stroke: var(--c-env); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.pl-map .pl-yard-n { width: auto !important; height: auto !important; margin: 0 !important; background: none; border: 0; pointer-events: none; }
+.pl-map .pl-yard-n span { display: inline-block; transform: translate(-50%, -50%); font: 600 11px/1 var(--sans); white-space: nowrap; color: var(--c-env); text-shadow: 0 0 2px var(--c-paper), 0 0 2px var(--c-paper), 0 0 3px var(--c-paper); }
 .ax-yard-n { font: 600 5px/1 var(--sans); fill: var(--c-env); paint-order: stroke; stroke: var(--c-paper); stroke-width: 1.4; stroke-linejoin: round; }
 .pl-axo[data-zoom="far"] .ax-yard-n { display: none; }
 /* text on the drawing keeps one size on screen at any zoom: --s is the view's width over the sheet's (planner.js relabel) */
@@ -3149,6 +3151,41 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-scheme-t tbody th { font-weight: 400; white-space: nowrap; }
 .pl-scheme-t td:nth-child(2), .pl-scheme-t td:nth-child(3) { white-space: nowrap; }
 .pl-scheme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+/* 9 Dec 2026, the scheme in one column (Kai chose B): who and what, three figures, the facts, what is left to resolve, the
+   tables folded, and the planner's own test folded under it all */
+.pl-scheme-who { margin: 0; font-size: 12px; color: var(--muted); }
+.pl-scheme-name { margin: 2px 0 0; font: 600 15px/1.3 var(--sans); color: var(--ink); }
+.pl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 6px; }
+.pl-tile { display: flex; flex-direction: column; gap: 1px; padding: 7px 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 5%, var(--panel)); font-variant-numeric: tabular-nums; }
+.pl-tile-k { font-size: 11px; color: var(--muted); }
+.pl-tile-v { font: 600 16px/1.2 var(--sans); color: var(--ink); }
+.pl-tile-s { font-size: 11px; line-height: 1.3; color: var(--muted); }
+.pl-tile.is-fail .pl-tile-v { color: var(--st-fail-text); }
+.pl-tile.is-conditional .pl-tile-v { color: var(--st-conditional-text); }
+.pl-tile.is-pass .pl-tile-v { color: var(--st-pass-text); }
+.pl-scheme-facts { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
+.pl-resolve { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-resolve-h { margin: 0 0 4px; font: 600 13px/1.3 var(--sans); color: var(--ink); }
+.pl-resolve-h .cont { font-weight: 400; color: var(--muted); }
+.pl-res-list { list-style: none; margin: 0; padding: 0; }
+.pl-res { border-bottom: 1px solid var(--line); }
+.pl-res label { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
+.pl-res input { margin: 2px 0 0; flex: none; width: 15px; height: 15px; accent-color: var(--c-scheme-deep); }
+.pl-res-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--muted); }
+.pl-res-dot.is-fail { background: var(--st-fail); }
+.pl-res-dot.is-conditional { background: var(--st-conditional); }
+.pl-res-dot.is-uncertain { background: var(--st-uncertain); }
+.pl-res-t b { display: block; font-weight: 600; }
+.pl-res-w { display: block; }
+.pl-res-who { display: block; font-size: 11.5px; color: var(--muted); }
+.pl-res.is-done .pl-res-t { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.pl-res.is-done .pl-res-dot { opacity: .35; }
+.pl-res-others, .pl-scheme-more { margin-top: 8px; }
+.pl-res-others > summary, .pl-scheme-more > summary, .pl-steps-fold > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; color: var(--ink); }
+.pl-steps-fold { margin: 4px 0 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.pl-steps-fold > summary { font: 600 13px/1.3 var(--sans); gap: 4px; }
+.pl-steps-fold > summary .cont { font-weight: 400; color: var(--muted); }
+.pl-steps-fold[open] > summary { margin-bottom: 6px; }
 .pl-inbox li { grid-template-columns: 1fr auto; }
 .pl-inbox li .btn { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
 .pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }

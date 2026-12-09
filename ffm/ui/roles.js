@@ -214,7 +214,9 @@ function offerLots(lots, who) {
   return true;
 }
 
-export function setRole(id, { remember = true, announce = true, layout = true } = {}) {
+/* `chosen`: the person took the role in the question (not a kept role or a link's): the link's own `role=` follows it, so
+   a reload does not turn them back into the role the link named, and the planner's map takes the pane from an open memo. */
+export function setRole(id, { remember = true, announce = true, layout = true, chosen = false } = {}) {
   if (!ROLES[id]) return;
   if (leaveForSpecialist(id, false)) return;
   const r = ROLES[id];
@@ -228,6 +230,12 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   document.documentElement.dataset.role = id;
   document.documentElement.dataset.plain = r.plain ? "1" : "";
   if (remember) { try { localStorage.setItem(ROLE_KEY, id); } catch (e) { /* the choice lasts this visit */ } }
+  if (chosen) {
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.has("role") && q.get("role") !== id) { q.set("role", id); history.replaceState(history.state, "", `${location.pathname}?${q}${location.hash}`); }
+    } catch (e) { /* a page without history */ }
+  }
   syncRoleButton();
   // a role that seeks no public funding starts from what the district allows outright, with no program in view; the
   // site, once there is one, is read for an owner, not for a non-profit, until the person says otherwise at 01
@@ -242,7 +250,7 @@ export function setRole(id, { remember = true, announce = true, layout = true } 
   }
   if (layout) setMode(r.mode, true, false);
   else syncTitle();
-  if (r.planner) openPlanner();      // the planner's view takes the memo pane (planner.js)
+  if (r.planner) openPlanner({ leaveMemo: chosen });      // the planner's view takes the memo pane (planner.js)
   if (fresh) clearPreloadedSite().then(() => offerLots(lots, r.who)).catch(() => { /* the stage says what it could not load */ });
   else offerLots(lots, r.who);
   if (announce && works && !state.site && !lots.length) {
@@ -322,7 +330,7 @@ export function openRoleDialog() {
   if (close) { close.textContent = pick ? "Close" : "Skip for now"; close.setAttribute("aria-label", pick ? "Close without changing who you are" : "Skip for now: the page opens without a role, and the top bar asks again"); }
   if (!dlg.dataset.wired) {
     dlg.dataset.wired = "1";
-    const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout }); };
+    const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout, chosen: true }); };
     dlg.addEventListener("click", e => {
       const row = e.target.closest(".role-row");
       if (row) { held = true; clearTimeout(aim); show(dlg, row.dataset.role); const go = $("#role-go", dlg); if (go) go.focus(); return; }

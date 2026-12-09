@@ -14,6 +14,7 @@ import { $, $$, fmtNum, h, marked, setStatus, toast, todayISO } from "./core/uti
 import { state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
+import { syncRunButton } from "./runs.js";
 import { tok } from "./figures/common.js";
 import { KEPT_MAX, defaultName, downloadComparison, downloadReport, downloadView, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, sameScenario, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
@@ -2261,9 +2262,24 @@ async function mount() {
 /* The addresses of the lots chosen on the map, in the order chosen: what another role takes over as its site (roles.js). */
 export const chosenAddresses = () => [...V.chosen.values()].map(c => c.address).filter(Boolean);
 
-/* Takes the memo pane for the planner; called when the role is taken and when the page has finished opening. */
-export function openPlanner() {
-  if (!isPlanner() || state.run) return false;
+/* Takes the memo pane for the planner; called when the role is taken and when the page has finished opening. A memo on
+   the page keeps the pane (a planner who opens a memo's link reads the memo), unless the person has just chosen to be
+   the city planner: then the memo is put away and the map opens (9 Dec 2026, Kai: after an architect's run, choosing
+   City planner left the memo on screen, laid out for a reader, and the map never came). The memo stays a run on this
+   machine; any other role opens it again from its pickers. */
+export function openPlanner({ leaveMemo = false } = {}) {
+  if (!isPlanner()) return false;
+  if (state.run) {
+    if (!leaveMemo) return false;
+    state.run = null; state.runStale = null; state.compareRun = null;
+    const stamp = $("#stamp-box"); if (stamp) stamp.hidden = true;
+    try {
+      const q = new URLSearchParams(location.search);
+      for (const k of ["run", "compare", "tab"]) q.delete(k);
+      history.replaceState(history.state, "", `${location.pathname}${q.toString() ? `?${q}` : ""}${location.hash}`);
+    } catch (e) { /* a page without history */ }
+    syncRunButton();      // and the Send button with it (issue.js syncIssueButton): no memo, nothing to send
+  }
   mount();
   return true;
 }

@@ -24,7 +24,25 @@ class EveryFirstVisitIsAsked(unittest.TestCase):
 
     def test_a_layout_the_link_named_is_kept_by_the_first_answer(self):
         roles = read("roles.js")
-        self.assertIn("const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout }); };", roles)
+        self.assertIn("const take = id => { dlg.close(); const layout = !keepLayout; keepLayout = false; setRole(id, { layout, chosen: true }); };", roles)
+
+
+class ChoosingThePlannerOpensTheMap(unittest.TestCase):
+    """9 Dec 2026, Kai: after an architect's run, choosing City planner left the memo on screen (laid out for a reader)
+    and the map never opened; the link still said role=architect, so a reload turned them back."""
+
+    def test_a_role_chosen_in_the_question_puts_the_memo_away_for_the_map(self):
+        roles = read("roles.js")
+        self.assertIn("if (r.planner) openPlanner({ leaveMemo: chosen });", roles)
+        body = read("planner.js").split("export function openPlanner(")[1].split("\n}\n")[0]
+        self.assertIn("if (!leaveMemo) return false;", body)       # a memo's link opened as a planner still reads the memo
+        self.assertIn("state.run = null;", body)
+        self.assertIn('for (const k of ["run", "compare", "tab"]) q.delete(k);', body)
+        self.assertLess(body.index("state.run = null;"), body.index("mount();"))
+
+    def test_the_links_role_follows_the_choice(self):
+        set_role = read("roles.js").split("export function setRole(")[1].split("\n}\n")[0]
+        self.assertIn('if (q.has("role") && q.get("role") !== id) { q.set("role", id);', set_role)
 
 
 class EachRoleHasItsDrawing(unittest.TestCase):

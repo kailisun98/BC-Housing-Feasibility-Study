@@ -66,6 +66,13 @@ export function coopReset() {
 export const coopForm = () => C.form;
 export function setCoopForm(v) { C.form = LEGAL_FORMS.some(([k]) => k === v) ? v : ""; }
 
+/* A group that builds as a strata (9 Dec 2026, the Strathcona group's walk: strata chosen at 02, and 04 still read the
+   co-op programs "for a housing co-operative"): the programs are for homes a co-op or a non-profit holds, so none is read
+   (ffm/coop.py for_a_strata is the engine's twin), and step 04 is the cost alone. */
+export const isStrata = () => C.form === "strata";
+export const coopTitle = () => (isStrata() ? "Funding and cost" : "Co-op funding and cost");
+const STRATA_NOTE = "In a strata each household owns its home and may sell it. The programs that fund a co-op's homes (Build Canada Homes, BC Builds, the Community Housing Fund, the City's grant) are for homes a co-operative or a non-profit holds, so none is read for this option. A co-op form at 02 has them read.";
+
 /* The memo's own option into what the group has said, so the column opens on the answers the memo was run with. */
 export function coopAdopt(o) {
   o = o || {};
@@ -86,9 +93,10 @@ export function coopWrite(o) {
   applyCohousing(o);
   o.cohousing = true;
   o.funding_focus = "cooperative";
-  o.proponent_type = "housing_cooperative";
+  // a strata is not a housing co-operative, and no co-op program is read for it (isStrata)
+  if (isStrata()) delete o.proponent_type; else o.proponent_type = "housing_cooperative";
   o.public_funding = true;
-  o.target_programs = C.programs.filter(id => COOP_PROGRAMS[id]);
+  o.target_programs = isStrata() ? [] : C.programs.filter(id => COOP_PROGRAMS[id]);
   o.coop = { ...C.answers };
   o.site_control = C.land || null;
   if (C.form) o.legal_form = C.form; else delete o.legal_form;
@@ -150,6 +158,9 @@ export function coopBody() {
   const money = Object.entries(MONEY).filter(e => !month(e)).map(moneyRow).join("")
     + `<h3 class="pl-sub">A household's month</h3><p class="help">Each household carries its home's own floor and an equal share of the rest; the memo turns that into a month, set against 30% of an income.</p>`
     + Object.entries(MONEY).filter(month).map(moneyRow).join("");
+  if (isStrata()) return `<p class="help" id="coop-strata-note">${h(STRATA_NOTE)}</p>
+    <h3 class="pl-sub">The cost</h3>${money}
+    <p class="help">Only the group knows these. A blank is a fine answer: the memo says what it counts in its place.</p>`;
   return `<p class="help">Read for a housing co-operative: only the programs that fund a co-op's homes. Every other program is set aside.</p>
     <fieldset class="coop-picks"><legend class="arch-label">The programs to read</legend>${picks}
       ${C.programs.length ? "" : `<p class="arch-note">None ticked: Build Canada Homes is read.</p>`}</fieldset>
@@ -159,7 +170,7 @@ export function coopBody() {
 }
 
 export function coopSum() {
-  const names = (C.programs.length ? C.programs : TARGET_DEFAULT).map(id => (COOP_PROGRAMS[id] || [id])[0]);
+  const names = isStrata() ? ["no co-op program read"] : (C.programs.length ? C.programs : TARGET_DEFAULT).map(id => (COOP_PROGRAMS[id] || [id])[0]);
   const said = [];
   if (C.answers.non_market === true) said.push("non-market");
   if (C.answers.non_market === false) said.push("not non-market");
@@ -204,6 +215,13 @@ export function coopFundingHtml(run) {
   const L = (run && run.ledger) || {};
   const f = (((L.summary || {}).answers || {}).funded) || {};
   if (f.focus !== "cooperative") return "";
+  // a group that builds as a strata (9 Dec 2026, ffm/engine.py): no co-op program is read, and the part says why
+  if (f.strata) return `<section class="card coop-funding" id="coop-funding" aria-labelledby="coop-funding-h">
+      <h2 id="coop-funding-h"><span class="badge">2</span> Which funding fits?</h2>
+      <p class="coop-word">${marked("not_applicable", f.words || "Not read for a strata")}</p>
+      <p class="finding">${h(f.scope || "")}</p>
+      <p class="quiet">The programs stay in the ledger, marked not applicable. Building as a co-op is a choice at 02, under the tenure.</p>
+    </section>`;
   const results = L.results || [];
   const progs = (f.coop_programs || []).map(p => {
     const r = results.find(x => x.rule_id === p.rule_id) || {};

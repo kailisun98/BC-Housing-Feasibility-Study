@@ -105,9 +105,11 @@ export function answerAllowed(L, run = null, head = null) {
    screen's eligibility checks for the Community Housing Fund and BC Builds"); a cell or a mark takes the short form
    below, which keeps the same verb, so the funders' answer has one wording everywhere (24 Nov 2026). */
 export const FUNDED_WORD = { yes: "Passes the screen", "yes, with conditions": "Passes the screen, with conditions", no: "Does not pass the screen", "not yet confirmed": "Not yet confirmed", "not assessed": "Not assessed" };
+// a cohousing group that builds as a strata (9 Dec 2026; ffm/coop.py STRATA_WORD is the twin): no co-op program is read
+export const STRATA_WORD = "Not read for a strata";
 export function fundedWord(f, long = false) {
   const own = long && f && typeof f.words === "string" && f.words ? f.words : null;
-  return own ? cap(own) : FUNDED_WORD[f && f.verdict] || cap((f && f.verdict) || "");
+  return own ? cap(own) : f && f.strata ? STRATA_WORD : FUNDED_WORD[f && f.verdict] || cap((f && f.verdict) || "");
 }
 /* Whether the programs targeted are taking proposals (summary.answers.funded.intake, engine.funders_words: one entry per
    program whose rule records it, {program, open, note}): a closed or unknown intake is said beside the verdict, in the
@@ -478,7 +480,7 @@ function householdTable(hh) {
   return `<table class="plain hh-split"><caption>What each household carries: its home's own floor${hh.basis === "drawn" ? " as the plans draw it" : ""}, and an equal share of the rest</caption>
       <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th>${month ? `<th scope="col" class="num">A month</th><th scope="col" class="num">30% of an income of</th>` : ""}</tr></thead>
       <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td>${month ? `<td class="num"><b>${h(money(x.monthly_cad))}</b></td><td class="num">${h(money(x.income_cad))} a year</td>` : ""}</tr>`).join("")}</tbody></table>
-    ${month ? `<p class="cont">A month: the share less a ${h(fmtNum(t.down_pct))}% down payment, repaid at ${h(t.rate_pct)}% over ${h(t.years)} years, compounded half-yearly as Canadian mortgages are. ${own.length ? `Placeholders until the group gives its own: ${h(own.join(", "))} (04, Co-op funding and cost).` : "The group's own figures."} Property tax, insurance and the building's running costs are not in it.</p>` : ""}`;
+    ${month ? `<p class="cont">A month: the share less a ${h(fmtNum(t.down_pct))}% down payment, repaid at ${h(t.rate_pct)}% over ${h(t.years)} years, compounded half-yearly as Canadian mortgages are. ${own.length ? `Placeholders until the group gives its own: ${h(own.join(", "))} (04, the cost).` : "The group's own figures."} Property tax, insurance and the building's running costs are not in it.</p>` : ""}`;
 }
 
 export function answerMoney(run) {

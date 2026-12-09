@@ -17,6 +17,20 @@ import { pickClear, pickFollow } from "./site-map.js";
 
 // ---- the stops' work: the lookup, the site, the reading, the suggestion, the option
 
+/* A lot pressed on the map while a lookup is under way (9 Dec 2026, the Strathcona group's walk: the address typed was
+   on another block, the lookup took about 40 s, and presses on the right lots did nothing, with no word why). The press
+   wins: the lookup is set aside, its answer dropped when it comes (`guide.lookupSeq`), and the lots pressed are read
+   instead. Each lookup takes a number; one whose number is no longer the latest changes nothing. */
+const nextLookup = () => (guide.lookupSeq = (guide.lookupSeq || 0) + 1);
+const stillLatest = seq => seq === guide.lookupSeq;
+export function setAsideLookup() {
+  if (!guide.busy.lookup) return false;
+  nextLookup();
+  guide.busy.lookup = false; guide.picking = false;
+  setStatus("The lookup under way is set aside: the lots pressed on the map are read instead.", "info");
+  return true;
+}
+
 export async function guideLookup() {
   const q = (guide.address || "").trim();
   // a problem with the lookup is said under the field too (route-stage.js reads guide.lookupError), where a phone
@@ -24,19 +38,25 @@ export async function guideLookup() {
   if (q.length < 4) { guide.lookupError = "Type an address first: a number and a street, such as 609 Heatley Ave."; toast(guide.lookupError, true); renderGuide(); const a = $("#guide-address"); if (a) a.focus(); return; }
   guide.lookupError = null; guide.pickError = null;
   guide.busy.lookup = true; renderGuide();
-  setStatus(`Looking up ${q}: the point, the district, the parcel, and the streets, buildings and trees around it…`, "busy");
+  const seq = nextLookup();
+  setStatus(`Looking up ${q}: the point, the district, the parcel, and the streets, buildings and trees around it… A lot pressed on the map meanwhile is read instead.`, "busy");
   try {
-    guide.lookup = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
+    const found = await api(`/api/lookup?q=${encodeURIComponent(q)}`);
+    if (!stillLatest(seq)) return;
+    guide.lookup = found;
     const s = guide.lookup.site;
     pickFollow((s.lookup || {}).center, s);    // the map under the field goes to the address's block, its lot chosen
     setStatus(`Found ${s.address}: ${s.zoning_district || "district not found"}, ${s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "no parcel"}. Check the parcel on the map, then use it.`, "ok");
   } catch (e) {
+    if (!stillLatest(seq)) return;
     guide.lookup = null;
     guide.lookupError = `The lookup failed: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")} Or choose a saved site below.`;
     toast(`Lookup failed: ${e.message}`, true);
   } finally {
-    guide.busy.lookup = false; renderGuide();
-    const b = $("#guide-use-site") || $("#guide-address"); if (b) b.focus({ preventScroll: true });
+    if (stillLatest(seq)) {
+      guide.busy.lookup = false; renderGuide();
+      const b = $("#guide-use-site") || $("#guide-address"); if (b) b.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -48,19 +68,25 @@ export async function guidePickLot(lot) {
   const name = String(lot.address || "the lot").replace(/,\s*Vancouver.*$/i, "");
   guide.pickError = null; guide.lookupError = null;
   guide.busy.lookup = true; guide.picking = true; renderGuide();
+  const seq = nextLookup();
   setStatus(`Reading ${name}: its district, its parcel, and the streets, buildings and trees around it…`, "busy");
   try {
-    guide.lookup = await api(`/api/lookup?site_id=${encodeURIComponent(lot.site_id)}`);
+    const found = await api(`/api/lookup?site_id=${encodeURIComponent(lot.site_id)}`);
+    if (!stillLatest(seq)) return;
+    guide.lookup = found;
     const s = guide.lookup.site;
     guide.address = String(s.address || "").replace(/,\s*Vancouver.*$/i, "");
     setStatus(`Found ${s.address}: ${s.zoning_district || "district not found"}, ${s.site_area_m2 ? `${fmtNum(s.site_area_m2)} m²` : "no parcel"}. Check the parcel on the map, then use it.`, "ok");
   } catch (e) {
+    if (!stillLatest(seq)) return;
     guide.lookup = null;
     guide.pickError = `${name} could not be read: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")} Press it again, or look it up by its address.`;
     toast(guide.pickError, true);
   } finally {
-    guide.busy.lookup = false; guide.picking = false; renderGuide();
-    const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+    if (stillLatest(seq)) {
+      guide.busy.lookup = false; guide.picking = false; renderGuide();
+      const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -77,12 +103,16 @@ export async function guidePickLots(lots) {
   if (guide.busy.lookup) return;
   guide.pickError = null; guide.lookupError = null;
   guide.busy.lookup = true; guide.picking = true; renderGuide();
+  const seq = nextLookup();
   setStatus(`Reading ${list.length} lots: whether they share lot lines, then each one's district, parcel and surroundings…`, "busy");
   try {
     await postJSON("/api/assemble", { sites: list.map(l => ({ address: l.address || null, zoning_district: l.district || null,
       parcel: { polygon_lonlat: l.polygon_lonlat, site_id: l.site_id } })) });
+    if (!stillLatest(seq)) return;
     const found = await inTurns(list, 4, l => api(`/api/lookup?site_id=${encodeURIComponent(l.site_id)}`));
+    if (!stillLatest(seq)) return;
     const s = (await postJSON("/api/assemble", { sites: found.map(f => f.site) })).site;
+    if (!stillLatest(seq)) return;
     // read as chosen on the map (the card's words and "Choose another lot" go by it), centred on the whole outline
     const first = found[0].site.lookup || {};
     s.lookup = { ...first, center: (s.osm && s.osm.center) || first.center };
@@ -90,12 +120,15 @@ export async function guidePickLots(lots) {
     guide.address = String(found[0].site.address || "").replace(/,\s*Vancouver.*$/i, "");
     setStatus(`Found ${list.length} lots as one site: ${fmtNum(s.site_area_m2)} m²${s.zoning_district ? `, ${s.zoning_district}` : ", in different districts"}. Check the outline on the map, then use it.`, "ok");
   } catch (e) {
+    if (!stillLatest(seq)) return;
     guide.lookup = null;
     guide.pickError = `Not read as one site: ${String(e.message || "no answer").replace(/[.\s]*$/, ".")} Let go of a lot that does not touch the others, or read them one at a time.`;
     toast(guide.pickError, true);
   } finally {
-    guide.busy.lookup = false; guide.picking = false; renderGuide();
-    const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+    if (stillLatest(seq)) {
+      guide.busy.lookup = false; guide.picking = false; renderGuide();
+      const b = $("#guide-use-site") || $("#stage-pick-read"); if (b) b.focus({ preventScroll: true });
+    }
   }
 }
 

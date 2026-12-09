@@ -18,6 +18,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .coop import STRATA_WORD
 from .engine import counts_outright, sentence, takes_ref
 from .rules_loader import district_of
 
@@ -235,6 +236,9 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     if opt.get("public_funding") is False:
         # an owner, a group or a market developer (5 Dec 2026, the role pass): no program is listed as theirs
         programs = "None: no public funding is sought"
+    elif fd.get("strata"):
+        # a cohousing group that builds as a strata (9 Dec 2026, ffm/coop.py for_a_strata): the co-op programs are not read
+        programs = "None read: the group builds as a strata, and the co-op programs are for homes a co-op or a non-profit holds"
     elif named:
         programs = ", ".join(named)   # whether the option meets them is the answers row's (26 Nov 2026)
     else:
@@ -266,7 +270,8 @@ def front_sheet(ledger: dict, proforma: dict | None = None, layout: dict | None 
     verdicts = [{"label": v["label"], "verdict": v["verdict"]} for v in routes.values()] or [
         {"label": "Outright", "verdict": ans["allowed"]["outright"]["verdict"]}, {"label": "By rezoning", "verdict": ans["allowed"]["by_rezoning"]["verdict"]}]
     # answer 2's short word, as the page's fundedWord gives it (26 Nov 2026: the engine's long sentence stood here)
-    verdicts.append({"label": "The funders' criteria", "verdict": "Not sought" if fd.get("not_sought") else FUNDED_WORD.get(fd.get("verdict"), fd.get("verdict"))})
+    verdicts.append({"label": "The funders' criteria", "verdict": "Not sought" if fd.get("not_sought") else STRATA_WORD if fd.get("strata")
+                     else FUNDED_WORD.get(fd.get("verdict"), fd.get("verdict"))})
     if money:
         from .proforma import VERDICT_WORDS
         verdicts.append({"label": "The money", "verdict": VERDICT_WORDS.get(money["verdict"], money["verdict"])})

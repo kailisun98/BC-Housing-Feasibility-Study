@@ -3774,6 +3774,23 @@ both places: asked once at 01, and every form at 03 can hold it). `tests/test_de
   courtyard (a throwaway run, deleted).
 - Not checked in the browser: the per-lot control on a real assembly and the catalogue chip (lots.js was run in node).
 
+## Three defects from the Strathcona cohousing walk (9 Dec 2026)
+
+`docs/user-tests-2026-12-09/cohousing-strathcona.md` (an AI role-play: never quote or credit it). Kai said yes to fixing:
+- **A strata reads no co-op program.** `coop.for_a_strata(option)` (a co-op-focused option with `legal_form` "strata"):
+  every layer E rule is not applicable (`not_for_a_strata`, `elsewhere: "focus"`, no reference, no open item);
+  `funded` carries `strata`, `form`, `set_aside` and its own `words` / `scope`; `STRATA_WORD` "Not read for a strata" is
+  answer 2's short word (memo.py `front_sheet`, answers.js `fundedWord` / `STRATA_WORD`, front.js). The page:
+  coop-sheet.js `isStrata` / `coopTitle` ("Funding and cost"), 04 holds the cost alone, `coopWrite` names no proponent
+  type and no target for a strata, `coopFundingHtml` says why, the memo's part is labelled "Funding and cost"
+  (memo.js `strataRun`). A co-op form, or none, reads the programs as before. `tests/test_coop_focus.py` `AStrataGroup`.
+- **The shared spaces in the sheet's column.** `.coh-dl > div` puts each label over its value; `.coh-block` is an
+  inline-size container and below 380 px a space is its name over its area and Remove (app.css).
+- **A map press during a lookup.** guide.js `setAsideLookup`, `guide.lookupSeq`: every lookup takes a number, and a
+  press on the map (site-map.js `choose`) sets the one under way aside, so its answer is dropped when it comes; a press
+  on a lot already being read lets the reading go on. Checked in the browser: a typed lookup set aside by a press, its
+  answer arriving 20 s later and changing nothing.
+
 ## A laneway house behind the house kept (9 Dec 2026)
 
 Kai, testing a homeowner's laneway house on an RT-3 lot 7.6 × 37.3 m with a lane: "I tried to test a laneway house in

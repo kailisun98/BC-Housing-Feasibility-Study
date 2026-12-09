@@ -82,7 +82,8 @@ class TheSheet(unittest.TestCase):
 
     def test_a_fourth_step_for_the_money(self):
         # the cohousing group's fourth step stands beside it (8 Dec 2026, test_coop_focus.py)
-        self.assertIn('archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? "Co-op funding and cost" : "The money"]', self.a)
+        # named "Funding and cost" for a group that builds as a strata (9 Dec 2026, coop-sheet.js coopTitle)
+        self.assertIn('archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? coopTitle() : "The money"]', self.a)
         self.assertIn("const stepList = () => (archMoney() || archCoop() ? [1, 2, 3, 4] : [1, 2, 3]);", self.a)
         self.assertIn('data-go="4">Continue to the money</button>', self.a)
         self.assertIn("A.step = Math.min(A.step, stepList().length);", self.a)

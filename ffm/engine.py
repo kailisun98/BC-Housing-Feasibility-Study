@@ -23,7 +23,7 @@ from typing import Any
 
 from . import __version__
 from .checks import CHECKS, COND, FAIL, INFO, NA, PASS, UNSURE, edges_words, lot_edge_roles
-from .coop import COOP_PROGRAMS, TARGET_DEFAULT, coop_focus, in_focus as coop_in_focus, not_for_a_coop
+from .coop import COOP_PROGRAMS, STRATA_WORD, TARGET_DEFAULT, coop_focus, for_a_strata, in_focus as coop_in_focus, not_for_a_coop, not_for_a_strata
 from .rules_loader import RULES_DIR, Rule, cd1_number, district_of, in_force_district_of, load_rules, stamp, tested_district
 
 LAYER_ORDER = ["A", "B", "C", "D", "E", "F"]
@@ -72,6 +72,11 @@ def evaluate(site: dict, option: dict, on: date, rules: list[Rule] | None = None
         # fund a co-op's homes are not applicable to it and take no reference, so answer 2 reads only the co-op programs
         if rule.layer == "E" and coop_focus(option) and not coop_in_focus(rule.id):
             results.append({**base, **not_for_a_coop(rule.title)})
+            continue
+        # a group that builds as a strata (9 Dec 2026, ffm/coop.py): the co-op programs are for homes a co-op or a
+        # non-profit holds, so none is read either
+        if rule.layer == "E" and for_a_strata(option):
+            results.append({**base, **not_for_a_strata(rule.title)})
             continue
         fn = CHECKS.get(rule.check)
         if fn is None:
@@ -468,10 +473,16 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     sure = [m["program"] for m in matches if not m["if"] and not m["ended"]]
     maybe = [m["program"] for m in matches if m["if"] and not m["ended"]]
     tested_e = [r for r in e if r["status"] in (PASS, COND, UNSURE, FAIL)]
+    strata = for_a_strata(option) and not not_sought
     if not_sought:
         funded.update({"verdict": "not assessed", "fail": [], "conditional": [], "uncertain": [], "not_sought": True,
                        "words": "Not sought: the option asks for no public funding, so no program's criteria are read against it",
                        "why": "the option asks for no public funding"})
+    elif strata:
+        funded.update({"verdict": "not assessed", "fail": [], "conditional": [], "uncertain": [], "strata": True,
+                       "words": f"{STRATA_WORD}: the programs that fund a co-op's homes are for homes a co-operative or a non-profit holds, "
+                                "and in a strata each household owns its home",
+                       "why": "the group builds as a strata"})
     elif kind != "independent" and not tested_e:
         what = HOUSING_WORDS[kind]
         named = sure or maybe
@@ -523,7 +534,15 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     # a co-operative's funding (8 Dec 2026, ffm/coop.py): the answer names the co-op programs and nothing else; the ones
     # the option does not target are listed with whether each takes co-ops, as doors to knock on
     coop = coop_focus(option) and not not_sought
-    if coop:
+    if strata:
+        names = [program_name(r) for r in results if r["layer"] == "E" and coop_in_focus(r["rule_id"]) and r.get("elsewhere") == "focus"]
+        funded.update({"focus": "cooperative", "form": "strata", "coop_programs": [], "set_aside": names})
+        funded["scope"] = ("Read for a cohousing group that builds as a strata. "
+                           + (f"The programs that fund a co-op's homes ({_and(names)}) are for homes a co-operative or a non-profit holds, as their pages describe them; "
+                              if names else "The programs that fund a co-op's homes are for homes a co-operative or a non-profit holds; ")
+                           + "in a strata each household owns its home and may sell it, so none is read against this option. "
+                           "A co-op form, chosen at 02, has them read. A program not in the rules may fit a strata.")
+    elif coop:
         taken = {x["rule_id"] for x in e}
         ours = [r for r in results if r["layer"] == "E" and coop_in_focus(r["rule_id"]) and r["status"] != NA]
         others = [program_name(r) for r in ours if r["rule_id"] not in taken]

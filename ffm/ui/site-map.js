@@ -20,7 +20,7 @@ import { $, $$, fmtNum, h, setStatus } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { api } from "./core/api.js";
 import { loadLeaflet, renderGuide } from "./route-stage.js";
-import { guidePickLot, guidePickLots } from "./guide.js";
+import { guidePickLot, guidePickLots, setAsideLookup } from "./guide.js";
 
 const VIEW_KEY = "ffm.stage.pick";
 const CITY = { lat: 49.2490, lon: -123.1160, zoom: 12.5 };     // the City of Vancouver, Burrard Inlet to the Fraser
@@ -226,7 +226,11 @@ function refresh() {
 /* A press: the lot joins the ones chosen, or, chosen already, is let go. A pressed list button keeps the keyboard on
    itself, so the next lot is one Tab away and the sheet's button a few more. */
 function choose(l) {
-  if (!l || guide.busy.lookup) return;
+  if (!l) return;
+  // a press while a lookup is under way sets it aside and counts (9 Dec 2026, guide.js setAsideLookup): it did nothing,
+  // with no word why, for the 40 s a lookup can take. A press on a lot being read already lets the reading go on.
+  if (guide.busy.lookup && guide.picking && isPicked(l)) { setStatus(`${lotName(l)} is being read: a moment.`, "busy"); return; }
+  const setAside = setAsideLookup();
   guide.pickError = null; P.error = "";
   // a lot pressed while a found parcel is shown (the architect's map stays on the page beside it): the lot is added to
   // it, the found parcel set aside, and the sheet goes back to the lots chosen, "Read these 2 lots as one site" (8 Dec
@@ -248,6 +252,8 @@ function choose(l) {
   else if (P.picked.length >= PICK_MAX) P.error = `At most ${PICK_MAX} lots are read as one site. Let one go first.`;
   else P.picked = [...P.picked, l];
   paint($("#stage-pick"));
+  // the lookup set aside: the address card's "Looking up…" and the sheet's "Reading…" are drawn again as they stand now
+  if (setAside) { renderGuide(); setStatus(`The lookup under way is set aside: ${P.picked.length === 1 ? `${lotName(P.picked[0])} is chosen` : `${P.picked.length} lots are chosen`}. Read ${P.picked.length === 1 ? "it" : "them"} when ready.`, "info"); }
   refresh();
 }
 

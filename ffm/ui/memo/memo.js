@@ -236,8 +236,10 @@ export function renderMemo(run) {
   // homes fits (coop-sheet.js), and what each household carries (answer 4, the cost per household, open). Its Drawings
   // part draws the homes as blocks to move about (homes-board.js) in place of the architect's block editor
   const coop = archFirst && archCoop();
+  // a group that builds as a strata reads no co-op program (9 Dec 2026, ffm/coop.py for_a_strata): its part is named so
+  const strataRun = !!((((L.summary || {}).answers || {}).funded || {}).strata);
   const coopPart = coop
-    ? `<section class="memo-panel" id="panel-coop" data-tab="coop">${coopFundingHtml(run) || `<section class="card"><p class="quiet">This memo was not read for a housing co-operative: run the rules again from the sheet.</p></section>`}${answerMoney(run)}</section>` : "";
+    ? `<section class="memo-panel" id="panel-coop" data-tab="coop"${strataRun ? ` data-label="Funding and cost"` : ""}>${coopFundingHtml(run) || `<section class="card"><p class="quiet">This memo was not read for a housing co-operative: run the rules again from the sheet.</p></section>`}${answerMoney(run)}</section>` : "";
   // the homes board in place of the block editor for the everyday people (core/state.js archBoard)
   const board = archFirst && archBoard();
   if (archFirst) parts.push(`<div class="memo-panels ar-panels">

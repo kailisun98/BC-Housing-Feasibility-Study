@@ -137,6 +137,61 @@ class TheFundersAnswer(unittest.TestCase):
         self.assertNotIn("coop_programs", f)
 
 
+class AStrataGroup(unittest.TestCase):
+    """A cohousing group that builds as a strata (9 Dec 2026, the Strathcona group's walk: strata chosen at 02, and the
+    funding still read "for a housing co-operative", with Build Canada Homes asking for non-market housing charges)."""
+
+    def strata(self, **over):
+        return evaluate(SITE, coop(legal_form="strata", **over), ON)
+
+    def test_no_coop_program_is_read_and_none_takes_a_ref(self):
+        L = self.strata()
+        for r in (x for x in L["results"] if x["layer"] == "E"):
+            self.assertEqual(r["status"], "not_applicable", r["rule_id"])
+            self.assertFalse(takes_ref(r), r["rule_id"])
+            if r["rule_id"] in COOP_PROGRAMS:
+                self.assertTrue(r["finding"].startswith("Not read for a strata"), r["finding"])
+
+    def test_the_answer_says_why_and_opens_no_funding_item(self):
+        L = self.strata()
+        f = L["summary"]["answers"]["funded"]
+        self.assertTrue(f.get("strata"))
+        self.assertEqual(f["verdict"], "not assessed")
+        self.assertEqual(f["coop_programs"], [])
+        self.assertTrue(f["words"].startswith("Not read for a strata"))
+        self.assertIn("each household owns its home", f["scope"])
+        self.assertIn("Build Canada Homes", f["scope"])
+        items = [x["rule_id"] for x in L["summary"]["answers"]["unsure"]]
+        self.assertNotIn("canada.bch.coop_fit", items)
+        self.assertFalse([i for i in items if i in COOP_PROGRAMS])
+        # the legal form's own item stays
+        self.assertIn("coverage.cohousing_tenure", items)
+
+    def test_the_front_sheet_names_no_program_and_the_short_word(self):
+        from ffm.memo import front_sheet
+        fr = front_sheet(self.strata(), None)
+        self.assertTrue(fr["programs"].startswith("None read: the group builds as a strata"), fr["programs"])
+        row = next(v for v in fr["verdicts"] if v["label"] == "The funders' criteria")
+        self.assertEqual(row["verdict"], "Not read for a strata")
+
+    def test_a_coop_form_still_reads_the_programs(self):
+        for form in ("co_op_equity", "co_op_non_equity", None):
+            f = evaluate(SITE, coop(legal_form=form), ON)["summary"]["answers"]["funded"]
+            self.assertFalse(f.get("strata"), form)
+            self.assertTrue(f["coop_programs"], form)
+
+    def test_the_page_twins(self):
+        js = (UI / "coop-sheet.js").read_text(encoding="utf-8")
+        self.assertIn('export const isStrata = () => C.form === "strata";', js)
+        self.assertIn('if (isStrata()) delete o.proponent_type; else o.proponent_type = "housing_cooperative";', js)
+        self.assertIn("o.target_programs = isStrata() ? [] :", js)
+        self.assertIn("if (f.strata) return", js)
+        ans = (UI / "memo" / "answers.js").read_text(encoding="utf-8")
+        from ffm.coop import STRATA_WORD
+        self.assertIn(f'export const STRATA_WORD = "{STRATA_WORD}";', ans)
+        self.assertIn("fd.strata", (UI / "memo" / "front.js").read_text(encoding="utf-8"))
+
+
 UI = ROOT / "ffm" / "ui"
 
 

@@ -49,7 +49,7 @@ import { showInputs } from "./modes.js";
 import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
 // the cohousing planner's households at 03 and co-op funding at 04 (8 Dec 2026; core/state.js archCoop)
-import { coopAdopt, coopBody, coopForm, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopWrite, setCoopForm, wireCoop } from "./coop-sheet.js";
+import { coopAdopt, coopBody, coopForm, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopTitle, coopWrite, isStrata, setCoopForm, wireCoop } from "./coop-sheet.js";
 
 const CHECK = `<svg class="route-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9"/></svg>`;
 const MIX_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus"];
@@ -589,7 +589,7 @@ const laneway = () => !!(A.D && A.D.laneway);
 const STEP_TITLE = () => archHome()
   ? [guide.lookup ? "Is this your lot?" : siteNow() && !guide.changing ? "Your lot" : "Where is your lot?", "What your zoning allows", laneway() ? "Your laneway house" : "Your building and its homes", "A rough cost"]
   : [guide.lookup ? "Is this the parcel?" : siteNow() && !guide.changing ? "The site" : "Where is the site?", "Zoning and setbacks",
-    archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? "Co-op funding and cost" : "The money"];
+    archCoop() ? "The building and its households" : "The building and its homes", archCoop() ? coopTitle() : "The money"];
 const stepList = () => (archMoney() || archCoop() ? [1, 2, 3, 4] : [1, 2, 3]);
 
 /* The cohousing planner (archCoop): the option the sheet would write, for the households at 03 (coop-sheet.js); after a
@@ -806,6 +806,7 @@ function goStep(n, say = true) {
   // the homeowner's in plain words (8 Dec 2026, archHome)
   if (say && archHome()) { setStatus(HOME_SAYS[n - 1], "info"); return; }
   if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and setbacks: the zoning proposed, the tenure, and the setbacks that zoning asks. What the site told is shown; not sure is a fine answer to the rest."
+    : n === 4 && archCoop() && isStrata() ? "Funding and cost: a strata's homes are its households' own, so no co-op program is read; the land, the building's cost and a household's month. Blank is a fine answer; then run the rules."
     : n === 4 && archCoop() ? "Co-op funding and cost: the programs that fund a co-op's homes, what Build Canada Homes looks for, the land and the cost. Not sure is a fine answer; then run the rules."
     : n === 4 ? "The money: the land, the building's cost, and a sale price or the rents. Blank is a fine answer; then run the rules."
     : archCoop() ? "The building: storeys and floor to floor; then the households and the spaces they share. Then the co-op funding."
@@ -1193,7 +1194,7 @@ function railHtml() {
       ${archCoop() ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
       ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       ${archMoney() ? groupHtml("money", archHome() ? "A rough cost" : "The money", moneySum(), moneyBody()) : ""}
-      ${archCoop() ? groupHtml("coop", "Co-op funding and cost", coopSum(), coopBody()) : ""}
+      ${archCoop() ? groupHtml("coop", coopTitle(), coopSum(), coopBody()) : ""}
       <div class="arch-rail-foot" aria-live="polite">${foot}</div>
     </section>`;
 }

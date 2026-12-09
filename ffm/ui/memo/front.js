@@ -4,7 +4,7 @@
 
 import { $, cap, h, marked, pill, verdictStatus } from "../core/util.js";
 import { state } from "../core/state.js";
-import { fundedWord, layoutOpenItems, moneyWord, MONEY_STATUS } from "./answers.js";
+import { fundedWord, layoutOpenItems, moneyWord, MONEY_STATUS, STRATA_WORD } from "./answers.js";
 import { rev } from "../runs.js";
 
 const HOUSING = { supportive: "supportive housing", transitional: "transitional housing", shelter: "a shelter" };
@@ -82,6 +82,8 @@ export function frontOf(run) {
   // here repeated answer 2 a third time)
   // an owner, a group or a market developer (5 Dec 2026, the role pass; twin of memo.front_sheet)
   if (o.public_funding === false) programs = "None: no public funding is sought";
+  // a cohousing group that builds as a strata (9 Dec 2026; twin of memo.front_sheet, ffm/coop.py for_a_strata)
+  else if (fd.strata) programs = "None read: the group builds as a strata, and the co-op programs are for homes a co-op or a non-profit holds";
   else if (named.length) programs = named.join(", ");
   else {
     const doors = (fd.matches || []).filter(m => !m.ended && !(m.if || []).length).map(m => m.program);
@@ -109,7 +111,7 @@ export function frontOf(run) {
   const verdicts = (rts ? Object.values(rts).map(v => ({ label: v.label, verdict: v.verdict }))
     : [{ label: "Outright", verdict: ans.allowed.outright.verdict }, { label: "By rezoning", verdict: ans.allowed.by_rezoning.verdict }])
     .map(v => ({ ...v, status: routeStatus(v.verdict) }));
-  verdicts.push(fd.not_sought ? { label: "The funders' criteria", verdict: "Not sought", status: "na" }
+  verdicts.push(fd.not_sought || fd.strata ? { label: "The funders' criteria", verdict: fd.strata ? STRATA_WORD : "Not sought", status: "na" }
     : { label: "The funders' criteria", verdict: fundedWord(fd), status: verdictStatus(fd.verdict) || "uncertain" });
   if (money) verdicts.push({ label: "The money", verdict: moneyWord(pf.verdict), status: MONEY_STATUS[(pf.verdict || {}).word] || "uncertain" });
   const items = [...(ans.unsure || []), ...layoutOpenItems(run)];

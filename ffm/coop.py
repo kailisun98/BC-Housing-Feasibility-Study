@@ -53,6 +53,29 @@ def not_for_a_coop(rule_title: str) -> dict[str, Any]:
             "values": {"focus": FOCUS}, "action": "", "elsewhere": "focus"}
 
 
+# A cohousing group that builds as a strata (9 Dec 2026, the Strathcona group's walk: strata chosen at 02, and the funding
+# step still read the co-op programs "for a housing co-operative" and asked for non-market housing charges). Each of the
+# programs above is for homes a co-operative or a non-profit holds (their reasons say so: non-market homes, rental homes,
+# buildings co-ops and non-profits own and run); in a strata each household owns its home and may sell it. So on a strata's
+# option none of them is read: not applicable, no reference, no open item, and answer 2 says why. The page's twin is
+# coop-sheet.js `isStrata`.
+STRATA = "strata"
+STRATA_WORD = "Not read for a strata"
+
+
+def for_a_strata(option: dict | None) -> bool:
+    """Whether the option is a co-op-focused cohousing group's that builds as a strata (option.legal_form "strata")."""
+    return coop_focus(option) and str((option or {}).get("legal_form") or "") == STRATA
+
+
+def not_for_a_strata(rule_title: str) -> dict[str, Any]:
+    """The result a co-op program gets on a strata's option: not applicable, no reference, the reason said."""
+    return {"status": "not_applicable",
+            "finding": ("Not read for a strata: this program is for homes a co-operative or a non-profit holds, as its page describes it; "
+                        "in a strata each household owns its home and may sell it. A co-op form, chosen at 02, has it read."),
+            "values": {"focus": FOCUS, "form": STRATA}, "action": "", "elsewhere": "focus"}
+
+
 def answers_of(option: dict | None) -> dict[str, Any]:
     """The co-op's answers (option.coop) as true, false or None (not said)."""
     c = (option or {}).get("coop")

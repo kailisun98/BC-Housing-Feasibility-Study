@@ -79,11 +79,17 @@ eat together a few times a week in a room big enough for everyone, and keep a gu
 
 - **The (i) card was cut off** by the guided panel's right edge (it hung from the icon). Fixed the same day: beside a
   field's label the card hangs from the field and spans it (`.arch-label-row .info-pop` in app.css).
-- **The funding step ignores the legal form.** Strata is chosen at 02, but 04 and the Co-op funding tab read the co-op
-  programs "for a housing co-operative" and E3's open item asks for non-market charges. Not fixed.
-- **The shared spaces table is cramped** in the guided panel: "m²" runs under "Remove" and the row scrolls sideways.
-  Not fixed.
-- **A press on the map does nothing while a lookup runs** (about 40 s here), with no word why. Not fixed.
+- **The funding step ignored the legal form.** Strata was chosen at 02, but 04 and the Co-op funding tab read the co-op
+  programs "for a housing co-operative" and E3's open item asked for non-market charges. Fixed the same day: for a
+  strata no co-op program is read (`coop.for_a_strata`; not applicable, no reference, no open item), answer 2 reads
+  "Not read for a strata" and says why, 04 is "Funding and cost" with the cost alone, the memo's part is named the same,
+  and the option no longer names a housing co-operative as its proponent. A co-op form reads the programs as before.
+- **The shared spaces table was cramped** in the guided panel: "m²" ran under "Remove" and the row scrolled sideways.
+  Fixed the same day: the households' rows put the label over the value, and below 380 px each space is its name over
+  its area and Remove, in the page's own case.
+- **A press on the map did nothing while a lookup ran** (about 40 s here), with no word why. Fixed the same day: the
+  press sets the lookup aside (its answer is dropped when it comes) and the lots pressed are chosen; the status line
+  says so, and the lookup's own line says a press meanwhile is read instead.
 
 ## What worked for them
 

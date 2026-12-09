@@ -3910,6 +3910,31 @@ in `ffm/layout.py`; `tests/test_core_and_corridor.py`.
   end stairs leave two corners a floor and the family homes go to the lowest floors first. Committed runs were not
   regenerated (their plans differ from a fresh run). BCHFT's own `bchft/ffm/layout.py` is not changed.
 
+## The site brought up to the tool of 9 Dec 2026
+
+Kai: "there's been some changes to the tool, update the site". The words of the site pages (`ffm/ui/*.html`) now say
+what the tool does after the 8 and 9 Dec work; the captures were not retaken (they were current, 5d278a1).
+- **who-block.html** (planner): a scheme an architect sends (read against its district, siting rows, an outcome and a note
+  per item drafted into a pre-application letter, a resubmission beside its earlier revision), what else to weigh
+  (heritage and pre-1940 houses, park shadows, the Secured Rental Policy's facts), the levies, a block or a corridor
+  drawn (up to 300 lots), the spreadsheet and the one-page PDF; layer C lit for a scheme (`cov.below_market_rental`).
+- **who-households.html** (cohousing): layer E lit (the programs that fund a co-op's homes, Build Canada Homes first;
+  none for a strata), a co-op or a strata asked, the group's table as the memo's `householdTable` (Home, Floor carried,
+  Its share, A month; its count and income columns left out, empty without a run), shared rooms, what the month leaves
+  out, the legal forms named and not compared.
+- **who-house.html** (homeowner): layer F lit (a catalogue rate until a builder's), the rough cost, the downloaded
+  summary with its checklist and who to consult; conversion still not read.
+- **who-two-lots.html** (developer): layer E dimmed (`no_funders`), the money by tenure (`MONEY_LEAD`'s sale, rental,
+  social). **who-supportive-housing.html** (architect): the pre-application package and Send to the city planner.
+- **who.html** blurbs for the four; **how.html** #roles (the non-profit's three stops, the architect's three steps, the
+  architect's sheet with a fourth for the money; the cohousing group's co-op programs) and the layer counts.
+- **Counts on 9 Dec 2026**: A 161, B 2, C 7, E 14, D 4, F 8 = 196 rules (25 Nov: 176); new since are the R3, R4-1 and R5
+  schedules (eight districts), `cov.design_guidelines.towers` and `canada.bch.coop_fit`. Districts: home.html's count
+  52 (25 Nov's 44, `applies_to_districts` less `*` and `CD-1`), how.html's 50 (its 42 and the eight). Unverified: six,
+  `bc.code_basis` (its 5 Dec version's construction types) joining the five.
+- site.css: `.sit-table` under 520px (cells 8px, row labels on one line). Checked at 1440 and at 375 px (CDP, mobile):
+  no page wider than the screen.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

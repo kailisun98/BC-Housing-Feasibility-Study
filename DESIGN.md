@@ -1375,12 +1375,14 @@ situation; it refuses five equal role cards with their flows open.
     what the reader came for. A caption on the section's left edge, at most 72ch, says what the dimmed layers mean for
     this situation.
     Each reading is checked against the committed ledgers, `roles.js` and `ffm/area.py`: a block reads only the
-    district's schedule (A) and the Province's small-scale minimum (B); the church lot reads all six;
+    district's schedule (A) and the Province's small-scale minimum (B), and an architect's scheme the City's rental asks
+    (C) too; the church lot reads all six; a developer and a homeowner dim E, a cohousing group lights it for a co-op;
   - **What you get back** (`.get`), under the flow: a two-column grid, the figure on the left (1.15fr) and the lines
     on the right (0.85fr), the h2 across both; a single 70ch column when there is no figure; stacked below 900px. The
     figure is a capture in its frame (`.shot`) or an HTML diagram: `.sit-table`, a table on the raised night surface
     (`--bg-2` with a `--line-2` hairline; white paper until 8 Dec 2026) with a 12px corner, `--paper-line` rows and a
-    bold sum row; `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
+    bold sum row; under 520px its cells close to 8px and a row's label keeps one line, so four columns fit 375px;
+    `.sit-join`, lots as boxes (joined: a 1.4px Signal line on a 14%
     Signal wash, their shared side dashed; refused: dashed Night Fg 3) with the lane between them as a tracked strip;
   - the words of What you get back are one block (`.get-text`) in the right column, so they stack however tall the
     figure is; under them, one "not yet" line `.sit-not` (14px, Night Fg 2, 66ch) where the flow has something it does

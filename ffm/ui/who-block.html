@@ -32,13 +32,15 @@
 <main id="main">
 <nav class="crumb wrap" aria-label="Breadcrumb"><a href="who.html#planner"><svg class="arrow back" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"/></svg>Who it's for</a></nav>
 
-<!-- one of the six situations of who.html (1 Dec 2026); the steps and the "not yet" line are ffm/ui/roles.js's city
-     planner. The planner reads the City's data live (ffm/area.py), so no committed run gives figures here: the drawing is
-     a schematic block, as who_art.py says. -->
+<!-- one of the six situations of who.html (1 Dec 2026); the steps and the "not yet" line were ffm/ui/roles.js's city
+     planner, and since 9 Dec 2026 follow the planner's walks of 8 and 9 Dec (CLAUDE.md, "An architect's scheme sent to
+     the city planner" and "The planner's walk and its fixes"; docs/user-tests-2026-12-09/planner.md). The planner reads
+     the City's data live (ffm/area.py), so no committed run gives figures here: the drawing is a schematic block, as
+     who_art.py says. -->
 <section class="sit-hero wrap" aria-labelledby="sit-h">
   <div class="sh-words">
     <h1 id="sit-h">A block you've been asked to look at for a rezoning.</h1>
-    <p class="lede">Someone asks what a different district would mean here. You want every lot read the same way: what it holds now, what it could hold, and the change in homes and people.</p>
+    <p class="lede">Someone asks what a different district would mean here. You want every lot read the same way: what it holds now, what it could hold, and the change in homes and people. Or an architect sends you a scheme, and you want to see where it meets the zoning before you write back.</p>
     <p class="actions">
       <a class="btn btn-paper" href="app.html?role=planner">Open the tool as a city planner <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
     </p>
@@ -54,17 +56,17 @@
     <figure class="pipe pipe-sit reveal" aria-labelledby="flow-cap">
       <ol class="pipe-steps">
         <li class="pipe-step">
-          <div class="node person"><b>You, a city planner</b><span>a place on the map; the lots to test; the district to test on them</span></div>
+          <div class="node person"><b>You, a city planner</b><span>a place on the map, or a block or a corridor you draw; the lots to test; the district to test on them; a scheme an architect sent</span></div>
         </li>
         <li class="pipe-step">
-          <div class="node"><b>Every lot around it, read</b><span>its district, size and the buildings on it, within 200 m</span></div>
+          <div class="node"><b>Every lot around it, read</b><span>its district, size and the buildings on it, 200 m at a time</span></div>
         </li>
         <li class="pipe-step pipe-rules">
           <div class="node check"><b>The rules, in six layers</b>
             <ul class="pipe-layers" aria-label="The six layers, as this situation reads them">
               <li><span class="lk">A</span><span class="ln"><b>Zoning district</b> each lot's district, and the one you test</span></li>
               <li><span class="lk">B</span><span class="ln"><b>Province</b> the Province's small-scale minimum</span></li>
-              <li class="off"><span class="lk">C</span><span class="ln"><b>City policy</b> not read for a block</span></li>
+              <li><span class="lk">C</span><span class="ln"><b>City policy</b> for a scheme, the below-market rental asks; not read for a block</span></li>
               <li class="off"><span class="lk">D</span><span class="ln"><b>Design standards</b> not read for a block</span></li>
               <li class="off"><span class="lk">E</span><span class="ln"><b>Funders</b> not read for a block</span></li>
               <li class="off"><span class="lk">F</span><span class="ln"><b>Assumptions</b> not read for a block</span></li>
@@ -72,13 +74,13 @@
           </div>
         </li>
         <li class="pipe-step">
-          <div class="node signal"><b>The change</b><span>homes, people, floor area and density, as zoned and with the district tested</span></div>
+          <div class="node signal"><b>The change</b><span>homes, people, floor area, height and density, as zoned and with the district tested; a scheme read against its district</span></div>
         </li>
         <li class="pipe-step">
-          <div class="node"><b>Yours to keep</b><span>the area's figures lot by lot, and the envelopes in 3D</span></div>
+          <div class="node"><b>Yours to keep</b><span>the figures lot by lot in a spreadsheet, a one-page PDF, the envelopes in 3D, and a letter back on a scheme</span></div>
         </li>
       </ol>
-      <figcaption class="diagram-cap" id="flow-cap">A block is read with the two layers that set what each lot can hold; one lot's memo reads all six. The people count is the homes times a rough figure per home, not a forecast.</figcaption>
+      <figcaption class="diagram-cap" id="flow-cap">A block is read with the two layers that set what each lot can hold, and a scheme with the City's rental asks too; one lot's memo reads all six. The people count is the homes times a rough figure per home, not a forecast.</figcaption>
     </figure>
   </div>
   <div class="wrap gives">
@@ -86,12 +88,15 @@
       <h2>What you get back</h2>
       <div class="get-text">
         <ul class="get-lines">
-          <li>Homes, people, floor area and density, as zoned and with the district tested.</li>
+          <li>Homes, people, floor area, height and density, as zoned and with the district tested, and the levies a rezoning would bring.</li>
           <li>Each lot read with the same rules one lot is read with.</li>
           <li>The envelope each district allows, drawn in 3D over the buildings there now.</li>
+          <li>A scheme an architect sends, stood on the map among its neighbours and read against the district it asks for: height, floor area, yards, coverage, depth, separation and frontage.</li>
+          <li>An outcome and a note for each item it raises, drafted into a pre-application letter. A resubmission sits beside its earlier revision.</li>
+          <li>What else to weigh: the heritage register and the houses built before 1940, park shadows at the equinox, and the facts the Secured Rental Policy turns on.</li>
         </ul>
         <p class="get-more">The block in the drawing above is schematic: grey for what stands, blue for the lots you'd test, dashed for what the tested district would allow.</p>
-        <p class="sit-not">The figures are what the written rules allow, not a forecast of what gets built. The map reads the lots within 200 m of its centre at a time. Scenarios you keep stay in this browser and can be written out as one comparison; a link opens one in another browser, read again under that day's rules. The view prints on one page. Transit-oriented tiers are read from the SkyTrain stations only, not from bus exchanges.</p>
+        <p class="sit-not">The figures are what the written rules allow, not a forecast of what gets built. The map reads 200 m at a time, and a block or a corridor you draw takes up to 300 lots. Scenarios you keep stay in this browser and download as one spreadsheet; a link opens one in another browser, read again under that day's rules. The levies are an estimate, their rates taken from secondary summaries, and what else to weigh passes or fails nothing. Transit-oriented tiers are read from the SkyTrain stations only, not from bus exchanges.</p>
       </div>
     </div>
   </div>

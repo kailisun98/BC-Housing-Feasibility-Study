@@ -219,13 +219,14 @@
       <p class="sub">Each layer comes from a different body and changes on its own schedule. Where two layers conflict on geometry, the stricter one governs, and where the Province sets a minimum, it overrides a lower local limit.</p>
     </div>
     <!-- each layer's letter and count follow its name: the letter is the memo's reference (A1, C5), the count the rule ids
-         in rules/a_ to f_*.json on 25 Nov 2026 -->
+         in rules/a_ to f_*.json on 9 Dec 2026 (since 25 Nov: the R3, R4-1 and R5 schedules in A, the tower standards in C,
+         Build Canada Homes in E); the districts are 25 Nov's forty-two and the eight R3-1 to R5-4 -->
     <ol class="items reveal">
-      <li class="item"><h3>Zoning district&ensp;<span class="n">A · 143 rules</span></h3><p>The shape a building may take: height, yards, floor space ratio and the uses a district allows, from Vancouver's Zoning and Development By-law. Forty-two districts are read from the City's own PDFs, and a CD-1 site matches the rules keyed to its own by-law's number.</p></li>
+      <li class="item"><h3>Zoning district&ensp;<span class="n">A · 161 rules</span></h3><p>The shape a building may take: height, yards, floor space ratio and the uses a district allows, from Vancouver's Zoning and Development By-law. Fifty districts are read from the City's own PDFs, and a CD-1 site matches the rules keyed to its own by-law's number.</p></li>
       <li class="item"><h3>Province&ensp;<span class="n">B · 2 rules</span></h3><p>Minimums a city cannot go below: the least number of homes on a small lot, set by its size and its distance to a bus stop, and minimum heights near transit stations. Bills 44 and 47, in force since 2024.</p></li>
-      <li class="item"><h3>City policy&ensp;<span class="n">C · 6 rules</span></h3><p>What attaches to a rezoning: family-sized units, the definition of social housing, below-market rents, the tree by-law, development charges, and the Downtown Eastside Plan's own family target. The family-unit rule changed on 27 Oct 2026.</p></li>
+      <li class="item"><h3>City policy&ensp;<span class="n">C · 7 rules</span></h3><p>What attaches to a rezoning: family-sized units, the definition of social housing, below-market rents, the tree by-law, development charges, and the Downtown Eastside Plan's own family target. A tower is read against the tower standards of the City-wide design guidelines. The family-unit rule changed on 27 Oct 2026.</p></li>
       <li class="item"><h3>Design standards&ensp;<span class="n">D · 4 rules</span></h3><p>What shapes the option itself: BC Housing's minimum unit areas and floor area for a shelter bed, the code basis under the 2025 Vancouver Building By-law, and the code's exit clauses. The exits are read on every floor of the plans; the rest are flagged for the architect.</p></li>
-      <li class="item"><h3>Funders&ensp;<span class="n">E · 13 rules</span></h3><p>Whether the money comes: the published criteria of the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, applied as written. Nine more programs, for supportive housing, shelters, Indigenous-led housing and women leaving violence among them, are named without testing their criteria.</p></li>
+      <li class="item"><h3>Funders&ensp;<span class="n">E · 14 rules</span></h3><p>Whether the money comes: the published criteria of the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, applied as written. A housing co&#8209;operative is also read against the priorities Build Canada Homes publishes. Nine more programs, for supportive housing, shelters, Indigenous-led housing and women leaving violence among them, are named without testing their criteria.</p></li>
       <li class="item"><h3>Assumptions&ensp;<span class="n">F · 8 assumptions</span></h3><p>What the pro&#8209;forma counts with: an early-stage (Class D) construction cost, the Statistics Canada price index, the Bank of Canada rate, CMHC rents, BC Housing's income limits and CMHC's coverage ratio. Each is dated and cited, and a placeholder says it is one.</p></li>
     </ol>
 
@@ -281,12 +282,13 @@
       <p class="diagram-cap">Pre&#8209;development costs $200,000 to $500,000 a project, by Future of Good's and WC Studio's figures, and today that is where the answer arrives. First Read moves it one stage earlier, where a wrong answer costs the few hours it took to gather the inputs.</p>
     </div>
 
-    <!-- the five are the rules whose newest version says source.verified false in rules/*.json on 25 Nov 2026:
-         cov.cd1_819.outright_fsr, cov.cd1_819.outright_height, bc.toa.minimum_density, cov.dtes.family_units, bcbc.exits -->
+    <!-- the six are the rules whose newest version says source.verified false in rules/*.json on 9 Dec 2026:
+         cov.cd1_819.outright_fsr, cov.cd1_819.outright_height, bc.toa.minimum_density, cov.dtes.family_units, bcbc.exits,
+         and bc.code_basis, whose 5 Dec 2026 version's construction types were entered from general practice -->
     <div class="unknowns reveal">
       <h3>What it does not know yet</h3>
       <ul>
-        <li>Five of the 176 rules are entered but not yet checked against their documents: CD-1 (819), read from a referral report's draft; the building code's exit clauses; the transit-oriented tiers 4 and 5; and the Downtown Eastside family target. A district schedule like that becomes an open item in the memo of any site it is used on.</li>
+        <li>Six of the 196 rules are entered but not yet checked against their documents: CD-1 (819), read from a referral report's draft; the building code's exit clauses, and the construction types its code basis assumes; the transit-oriented tiers 4 and 5; and the Downtown Eastside family target. A district schedule like that becomes an open item in the memo of any site it is used on.</li>
         <li>The figures for RM-1, the approved case's own district, come from the City's referral report rather than the district schedule.</li>
         <li>A district with no schedule in the rules reads "not assessed".</li>
         <li>In the costs, the soft costs, the contingency and the operating figures are placeholders until a project gives its own, and the construction cost is a figure for two- to four-unit buildings.</li>
@@ -307,9 +309,9 @@
     </div>
     <ol class="items four reveal">
       <li class="item"><h3>One engine and one stamp for all.</h3><p>Every role runs every layer through the same engine. A run opened under two roles keeps its stamp, and no number differs. A city planner's map reads each lot with the same rules.</p></li>
-      <li class="item"><h3>The layout follows the role.</h3><p>A non&#8209;profit, a developer, a homeowner and a cohousing planner get three stops: the site, the option, the run. An architect gets the schedules and the drawings, a city planner a map, and a reader the memo alone, as on paper.</p></li>
+      <li class="item"><h3>The layout follows the role.</h3><p>A non&#8209;profit gets three stops: the site, the option, the run. An architect answers three steps beside the drawing: the site, the zoning, the building. A developer, a homeowner and a cohousing planner get the architect's sheet in their own words, with a fourth step for the money. A city planner gets a map, and a reader the memo alone, as on paper.</p></li>
       <li class="item"><h3>Plain words for a homeowner.</h3><p>A homeowner reads each status in the plain words of the table below. The status's own word stays one hover away.</p></li>
-      <li class="item"><h3>The funders, tested only when sought.</h3><p>A non&#8209;profit seeks public funding, from the Community Housing Fund or BC Builds, and gets a two-page PDF for its board. A developer, a homeowner or a cohousing planner can say they seek none; the funders' rules then stay in the ledger and raise no open item.</p></li>
+      <li class="item"><h3>The funders, tested only when sought.</h3><p>A non&#8209;profit seeks public funding, from the Community Housing Fund or BC Builds, and gets a two-page PDF for its board. A cohousing group building as a co&#8209;op is read against the programs that fund a co&#8209;op's homes. A developer and a homeowner seek none: the funders' rules stay in the ledger and raise no open item.</p></li>
     </ol>
     <!-- the six statuses and the homeowner's words for them: core/util.js STATUS_WORD and PLAIN_STATUS_WORD -->
     <div class="statuses reveal">

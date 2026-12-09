@@ -339,6 +339,9 @@ function sectionCaption(m) {
   if (pm) parts.push(pm.plate_area_m2 > 0
     ? `<b>Proposed: ${head}</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}${kept}.`
     : `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>; ${m.envelope && m.envelope.clear_of_kept_m ? "no plate fits clear of the building kept" : "no plate fits on the lot as fronted"}.`);
+  // levels below grade (9 Dec 2026, ffm/basement.py): said here, as the section's text is too large to name a 3 m level
+  const bs = pm && pm.basement && pm.basement.levels > 0 ? pm.basement : null;
+  if (bs) parts.push(`${h(bs.levels)} ${bs.levels === 1 ? "level" : "levels"} below grade, ${hm(bs.depth_m)} m deep, not counted in the FSR.`);
   if (om) parts.push(`<b>Outright: ${h(om.storeys)} storeys, ${hm(om.height_m)} m</b>${lim ? (Math.abs(lim - om.height_m) > 0.05 ? `, whole storeys under the ${hm(lim)} m limit` : `, at the ${hm(lim)} m limit`) : ""}, FSR ${h(om.fsr)}${kept}${om.plate_area_m2 > 0 ? "" : "; no plate fits"}.`);
   if (b && b.height_m) parts.push(`Staff benchmark ${hm(b.height_m[0])} to ${hm(b.height_m[1])} m, about FSR ${h(b.fsr)} (<code>${h(b.rule_id)}</code>).`);
   return parts.join(" ");

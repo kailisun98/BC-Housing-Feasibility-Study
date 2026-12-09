@@ -101,7 +101,10 @@ export function figSection(m, fsIn = null, ctx = null) {
   const colX = X(s1) + fs * 0.8;
   const top = zTop + fs * 1.6;
   const Yz = z => top - z;
-  const hb = fs * 0.7, chainZ = -hb - fs * 1.35;
+  // the levels below grade under the plate (9 Dec 2026, ffm/basement.py: massing's `basement`), and the yards' chain
+  // under them
+  const bsm = p && pS && p.basement && p.basement.depth_m > 0 ? p.basement : null;
+  const hb = fs * 0.7, chainZ = -Math.max(hb, bsm ? bsm.depth_m + fs * 0.4 : 0) - fs * 1.35;
   const step = fs * 1.35;
   for (const t of tags) t.y = Yz(t.z) + fs * 0.35;
   tags.sort((u, v) => u.y - v.y);
@@ -114,7 +117,7 @@ export function figSection(m, fsIn = null, ctx = null) {
   const yMin = Math.min(0, ...tags.map(t => t.y - fs * 1.1));
   const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55;
 
-  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}">`;
+  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}">`;
   s += `<rect x="0" y="${f2(yMin)}" width="${f2(vbW)}" height="${f2(yMax - yMin)}" fill="${FIG.paper}"/>`;
   const line = (xa, ya, xb, yb, attrs) => `<line x1="${f2(xa)}" y1="${f2(ya)}" x2="${f2(xb)}" y2="${f2(yb)}" ${attrs} ${NS}/>`;
 
@@ -158,9 +161,16 @@ export function figSection(m, fsIn = null, ctx = null) {
   let hatch = "";
   for (let x = s0; x < s1; x += fs * 0.45) {
     if (cutRoads.some(r => x + hb >= r.a && x <= r.z)) continue;
+    if (bsm && x + hb >= pS[0] && x <= pS[1]) continue;      // the basement stands in the ground there
     hatch += `<line x1="${f2(X(x))}" y1="${f2(gy + hb)}" x2="${f2(X(x) + hb)}" y2="${f2(gy)}"/>`;
   }
   s += `<g stroke="${FIG.grey}" stroke-width="0.5" ${NS}>${hatch}</g>`;
+  // below grade: the basement cut under the plate, a step lighter than the floors above, its levels drawn and named
+  if (bsm) {
+    const [a, z] = pS, d = bsm.depth_m, f = bsm.floor_to_floor_m || d / bsm.levels;
+    s += `<rect x="${f2(X(a))}" y="${f2(gy)}" width="${f2(z - a)}" height="${f2(d)}" fill="${FIG.proposedFill}" fill-opacity="0.22" stroke="${FIG.proposedStroke}" stroke-width="1.4" ${NS}/>`;
+    for (let k = 1; k < bsm.levels; k++) s += line(X(a), Yz(-k * f), X(z), Yz(-k * f), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
+  }
   s += line(X(s0), gy, X(s1), gy, `stroke="${FIG.lot}" stroke-width="1.4"`);
   for (const L of [L0, L1]) s += line(X(L), gy + hb, X(L), gy - fs * 1.2, `stroke="${FIG.grey}" stroke-width="0.8" stroke-dasharray="5 2 1.5 2"`);
   for (const r of cutRoads) {
@@ -197,19 +207,36 @@ export function figSection(m, fsIn = null, ctx = null) {
     const own = Array.isArray(p.storey_heights_m) && p.storey_heights_m.length === n;
     const every = Math.max(1, Math.ceil(fs * 1.15 / f));
     const levels = [];
+    // the basement's floors first, labelled inside the cut over each floor line (−3.0, −6.0), clear of the street's name
+    // under the ground, where the drawing leaves room
+    // (the drawing is in metres and its text about fs tall: on a street-wide section a 3 m level holds no label, and the
+    // caption says the levels instead)
+    const bf = bsm ? bsm.floor_to_floor_m || bsm.depth_m / bsm.levels : 0;
+    if (bsm) for (let k = bsm.levels; k >= 1; k--) levels.push({ z: -k * bf, below: true, label: Math.abs(Yz(-bf) - Yz(0)) >= fs * 0.95 && Math.abs(X(z) - X(a)) > fs * 2.2 });
     for (let k = 0; k <= n && zs[k] <= H + 0.01; k++) levels.push({ z: zs[k], label: k % every === 0 });
     const extra = H - zs[n];
     if (extra > 0.05) levels.push({ z: H, label: true });
     else levels[levels.length - 1].label = true;
-    // a labelled level too near the one above it gives way, the roof never
+    // a labelled level too near the one above it gives way, the roof never (the basement's labels sit inside the cut,
+    // one to a level, so they give way to nothing)
     for (let k = levels.length - 2; k >= 0; k--) {
+      if (levels[k].below) continue;
       const next = levels.slice(k + 1).find(l => l.label);
       if (levels[k].label && next && next.z - levels[k].z < fs * 1.05 && k > 0) levels[k].label = false;
     }
     let lv = "";
+    const tw = (w) => w.length * fs * 0.85 * 0.55;
     for (const l of levels) {
       lv += line(X(a) - fs * 0.4, Yz(l.z), X(a), Yz(l.z), "");
-      if (l.label) s += `<text x="${f2(X(a) - fs * 0.55)}" y="${f2(Yz(l.z) + fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="end" fill="${FIG.lot}" ${halo(fs)}>${lvl(l.z)}</text>`;
+      if (l.below) {
+        // inside the cut over its floor line; the first level below grade also says how many there are, after its level
+        const t = l.label ? lvl(l.z).replace("-", "−") : "";
+        if (t) s += `<text x="${f2(X(a) + fs * 0.3)}" y="${f2(Yz(l.z) - fs * 0.25)}" font-size="${f2(fs * 0.85)}" fill="${FIG.lot}" ${halo(fs)}>${t}</text>`;
+        const first = Math.abs(l.z + bf) < 0.01;
+        const words = `${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade`, at = fs * 0.3 + (t ? tw(t) + fs * 0.6 : 0);
+        if (first && l.label && at + tw(words) < Math.abs(X(z) - X(a)) - fs * 0.3)
+          s += `<text x="${f2(X(a) + at)}" y="${f2(Yz(l.z) - fs * 0.25)}" font-size="${f2(fs * 0.85)}" fill="${FIG.lot}" ${halo(fs)}>${h(words)}</text>`;
+      } else if (l.label) s += `<text x="${f2(X(a) - fs * 0.55)}" y="${f2(Yz(l.z) + fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="end" fill="${FIG.lot}" ${halo(fs)}>${lvl(l.z)}</text>`;
     }
     s += `<g stroke="${FIG.lot}" stroke-width="0.8">${lv}</g>`;
     const hx = X(z) + fs * 0.6, body = zs[n];

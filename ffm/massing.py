@@ -529,6 +529,14 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     })
     if own_heights:
         masses[-1]["storey_heights_m"] = heights
+    # the levels below grade the option asks for (9 Dec 2026, `ffm/basement.py`): under the mass's own footprint, down
+    # from the ground (base_z) by `depth_m`; not in the mass's height, its floor area or the FSR
+    from .basement import spec as basement_spec
+    below = basement_spec(option)
+    if below:
+        masses[-1]["basement"] = {"levels": below["levels"], "floor_to_floor_m": below["floor_to_floor_m"], "depth_m": below["depth_m"],
+                                  "level_z_m": [round(-k * below["floor_to_floor_m"], 2) for k in range(1, below["levels"] + 1)]}
+        masses[-1]["derived_from"] = masses[-1]["derived_from"] + ["option.basement"]
     if ctype.get("construction_type"):
         # the type the option is built in, and the core bay it lays out (placeholders of bc.code_basis)
         masses[-1].update({"construction_type": ctype["construction_type"], "core_bay_m": ctype.get("core_bay_m")})

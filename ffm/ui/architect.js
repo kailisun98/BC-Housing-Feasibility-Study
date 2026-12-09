@@ -442,8 +442,26 @@ function buildingBody() {
           : `<button type="button" class="linkish" id="arch-less">Use less</button>`}</dd></div>
       <div><dt>Plate</dt><dd>${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m <span class="cont">· what the setbacks leave</span>` : "none"}</dd></div>
     </dl>
+    ${belowBody()}
     ${(D.over || []).map(w => `<p class="pl-warn">${h(w.charAt(0).toUpperCase() + w.slice(1))}. Not refused here: the run says what that needs.</p>`).join("")}
     ${A.dErr ? `<p class="field-err" role="alert">${h(A.dErr)}</p>` : ""}`;
+}
+
+/* 03, below grade (9 Dec 2026, ffm/basement.py; Kai: "allow creation of basement levels for storage etc or for parking in
+   the case of mid and high rises"): levels under the ground floor's plate, what they hold, and the stalls asked. The
+   engine lays them out at the run; nothing here is a rule. */
+function belowBody() {
+  const b = A.d.below || {};
+  const n = Number(b.levels) || 0;
+  const chip = (k, word, why) => `<button type="button" class="arch-chip" data-below="${k}" aria-pressed="${b[k] !== false}" title="${h(why)}">${h(word)}</button>`;
+  return `<div class="arch-pair">
+      <label class="arch-field" for="arch-basement"><span class="arch-label">Basement levels</span>
+        <input type="number" id="arch-basement" min="0" max="4" step="1" inputmode="numeric" value="${n ? h(n) : ""}" placeholder="none"></label>
+      ${n && b.parking !== false ? `<label class="arch-field" for="arch-stalls"><span class="arch-label">Parking stalls</span>
+        <input type="number" id="arch-stalls" min="0" max="2000" step="1" inputmode="numeric" value="${b.stalls != null ? h(b.stalls) : ""}" placeholder="as many as fit"></label>` : ""}
+    </div>
+    ${n ? `<div class="arch-chips" role="group" aria-label="What the basement levels hold">${chip("parking", "Parking", "A ramp, a drive aisle and stalls at right angles to it, where the plate is deep enough (placeholders)")}${chip("storage", "Storage lockers", "A locker for each home, about 2 m² with its aisle (a placeholder)")}</div>
+      <p class="help">Under the ground floor's plate, ${n * 3} m deep; the cores run down. Not counted in the floor area the FSR reads, and not costed. The run lays them out.</p>` : ""}`;
 }
 
 /* 03, the homes: a mix by share, how generous the homes are over the minimums, and what that places. */
@@ -841,6 +859,26 @@ function wireGroups(el) {
     const t = CONSTRUCTION_TYPES.find(([k]) => k === b.dataset.ctype);
     if (t) { A.d.ctype = t[0]; A.d.f2f = t[3]; }
   })));
+  // below grade: what is asked changes and the next run lays it out; the limits are not read again for it
+  const bl = $("#arch-basement", el);
+  if (bl) bl.addEventListener("change", () => {
+    const v = num(bl.value);
+    A.d.below = { ...(A.d.below || {}), levels: v != null && v >= 1 ? Math.min(4, Math.round(v)) : 0 };
+    A.touched = true; redraw();
+    const again = $("#arch-basement"); if (again) again.focus();
+  });
+  const bs = $("#arch-stalls", el);
+  if (bs) bs.addEventListener("change", () => {
+    const v = num(bs.value);
+    A.d.below = { ...(A.d.below || {}), stalls: v != null && v >= 0 ? Math.round(v) : null };
+    A.touched = true; redraw();
+  });
+  $$("[data-below]", el).forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.below, cur = A.d.below || {};
+    A.d.below = { ...cur, [k]: cur[k] === false };
+    A.touched = true; redraw();
+    const again = $(`[data-below="${k}"]`); if (again) again.focus();
+  }));
   on("#arch-less", () => { A.less = true; redraw(); const i = $("#arch-gfa"); if (i) i.focus(); });
   on("#arch-most", () => setAsked(() => { A.less = false; A.d.gfa = null; }));
   const g = $("#arch-gfa", el);
@@ -979,6 +1017,13 @@ function writeOption(fresh) {
   o.name = optionName();
   o.target_programs = [];
   if (A.d.ctype) o.construction_type = A.d.ctype;
+  // below grade (ffm/basement.py): the levels and what they hold, and the stalls asked where they were set here
+  const below = A.d.below;
+  if (below && !r11) {
+    if (below.levels >= 1) o.basement = { levels: below.levels, parking: below.parking !== false, storage: below.storage !== false };
+    else delete o.basement;
+    if ("stalls" in below) { if (below.stalls != null) o.parking_spaces = below.stalls; else delete o.parking_spaces; }
+  }
   if (!r11 && A.d.btype) o.building_type = A.d.btype;
   else if (!r11 && A.autoType && A.autoType.key === A.dKey) o.building_type = A.autoType.value;
   if (D.tenure && D.tenure !== "social_housing") { o.proponent_type = o.proponent_type && o.proponent_type !== "non_profit_society" ? o.proponent_type : "private"; o.public_funding = false; }
@@ -1017,7 +1062,14 @@ function snap() {
   const units = isR11(D) && D.option ? D.option.units : A.touched && A.S ? (A.S.option || {}).units : (state.option || {}).units;
   return { r11: isR11(D) && D.option ? JSON.stringify(D.option.r11 || {}) : "", tenure: D.tenure, storeys: D.storeys, f2f: D.floor_to_floor_m, gfa: D.gfa_m2, homes: homesOf(units), yards: (D.yards || []).map(y => fmtNum(y.value)).join(" / "),
     mix: A.preset === "mine" ? JSON.stringify(A.shares) : A.preset, size: A.factor, type: A.d.btype, district: (state.site || {}).tested_district || "",
-    money: JSON.stringify(MONEY_ALL.filter(k => A.money[k] != null).map(k => [k, A.money[k]])), coop: archCoop() ? coopSnap() : "" };
+    money: JSON.stringify(MONEY_ALL.filter(k => A.money[k] != null).map(k => [k, A.money[k]])), coop: archCoop() ? coopSnap() : "",
+    below: belowSnap() };
+}
+
+/* What is asked below grade, as one string, so a change since the memo is said. */
+function belowSnap() {
+  const b = A.d.below || {};
+  return b.levels >= 1 ? JSON.stringify([b.levels, b.parking !== false, b.storage !== false, b.stalls ?? null]) : "";
 }
 
 function changes() {
@@ -1037,6 +1089,7 @@ function changes() {
   if ((was.r11 || "") !== (now.r11 || "") && was.homes === now.homes) out.push("the R1-1 form or its homes");
   if ((was.money || "") !== (now.money || "")) out.push(archHome() ? "the cost" : "the money");
   if ((was.coop || "") !== (now.coop || "")) out.push("the co-op funding or the cost");
+  if ((was.below || "") !== (now.below || "")) out.push(now.below ? "the levels below grade" : "no levels below grade");
   return out;
 }
 
@@ -1046,6 +1099,10 @@ function adopt(o) {
   const sb = {};
   for (const [k, v] of Object.entries(o.setbacks_m || {})) if (Number(v) > 0) sb[k] = Number(v);
   A.d = { storeys: Number(o.storeys) || null, f2f: Number(o.floor_to_floor_m) || null, sb, gfa: Number(o.gfa_m2) || null, ctype: o.construction_type || null, btype: o.building_type || null, r11: {} };
+  // the levels below grade the memo was run with (a bare number is a count of levels, as ffm/basement.py reads it)
+  const bm = typeof o.basement === "number" ? { levels: o.basement } : (o.basement && typeof o.basement === "object" ? o.basement : {});
+  A.d.below = { levels: Math.min(4, Math.max(0, Math.round(Number(bm.levels) || 0))), parking: bm.parking !== false, storage: bm.storage !== false,
+                stalls: Number.isFinite(Number(o.parking_spaces)) && o.parking_spaces !== null && o.parking_spaces !== "" ? Number(o.parking_spaces) : null };
   // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
   if (o.r11 && typeof o.r11 === "object") {
     for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue", "homes_as", "common"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);

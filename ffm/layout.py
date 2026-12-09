@@ -144,10 +144,13 @@ TONES = {
     # the architect's own blocks (17 Nov 2026): design space (a lobby, an atrium), commercial space, and a cut-out
     # (open to below, a notch, a courtyard: not floor area), which is how a plate takes a shape other than a rectangle
     "design_space": "#d9e6d2", "commercial": "#f3c9b5", "void": "#ffffff",
+    # below grade (9 Dec 2026, `ffm/basement.py`): the parking in the cool greys of the paper, the drive aisle as a corridor,
+    # the lockers a warm grey
+    "stall": "#e4e7eb", "aisle": "#f4f4f2", "ramp": "#cfd3d8", "storage": "#ece6da",
 }
 BLOCK_LABEL = {"corridor": "Corridor", "core": "Core (stairs, elevator)", "services": "Services, bicycles", "amenity": "Amenity", "non_residential": "Non-residential", "spare": "Spare",
                "design_space": "Design space", "commercial": "Commercial", "void": "Cut-out",
-               "other": "A space from the brief", **UNIT_LABEL}
+               "other": "A space from the brief", "stall": "Parking stall", "aisle": "Drive aisle", "ramp": "Ramp down", "storage": "Storage lockers", **UNIT_LABEL}
 
 
 def _find(results: list[dict], check: str | None = None, rule_id: str | None = None) -> dict | None:
@@ -1260,6 +1263,12 @@ def area_schedule_csv(sched: dict) -> str:
         cells = [f'"{r["name"]}"', str(r["homes_total"])] + [str(r["homes"].get(k, 0)) for k in UNIT_KEYS] + [f"{r['m2'][k]:.1f}" for k in keys]
         cells += [f"{r['partitions_m2']:.1f}", f"{r['gross_m2']:.1f}", f"{r['efficiency']:.3f}" if r["efficiency"] is not None else ""]
         lines.append(",".join(cells))
+    # the levels below grade, a table of their own under the floors (9 Dec 2026), not in the total above
+    b = sched.get("below_grade")
+    if b and b.get("floors"):
+        lines += ["", '"Below grade, not in the total above"', ",".join(f'"{h}"' for h in ["Level", "Parking stalls"] + [g["label"] for g in b["groups"]] + ["Gross"])]
+        for r in b["floors"] + [{"name": "Below grade", "stalls": b["totals"]["stalls"], "m2": b["totals"]["m2"], "gross_m2": b["totals"]["gross_m2"]}]:
+            lines.append(",".join([f'"{r["name"]}"', str(r["stalls"])] + [f"{r['m2'][g['key']]:.1f}" for g in b["groups"]] + [f"{r['gross_m2']:.1f}"]))
     return "\n".join(lines) + "\n"
 
 
@@ -1583,7 +1592,47 @@ def _solve_one(site: dict, option: dict, ledger: dict, massing: dict) -> dict[st
             plate.update({"construction_type": pm["construction_type"], "core_bay_m": core_bay(pm)})
         if pm.get("storey_heights_m"):
             plate["storey_heights_m"] = list(pm["storey_heights_m"])
+    _below_grade(L, option, ledger, massing)
     return L
+
+
+def _below_grade(L: dict, option: dict, ledger: dict, massing: dict) -> None:
+    """Basement levels where the option asks for them (`option.basement`, 9 Dec 2026; `ffm/basement.py`): under the
+    ground floor's plate, its cores running down, the parking, the lockers and the services the ground floor could not
+    hold. Kept apart from `floors` (`L["basement"]`), so the floors above, their checks and the floor area the FSR
+    reads are as they were; an option without a basement is unchanged."""
+    from . import basement as bsm
+    sp = bsm.spec(option)
+    plate = L.get("plate")
+    if not sp or not isinstance(plate, dict) or not L.get("floors") or not plate.get("width_m") or not plate.get("depth_m"):
+        return
+    ground = next((fl for fl in L["floors"] if fl.get("level") == 0), L["floors"][0])
+    zones = ground.get("zones") or []
+    cores = [z for z in zones if z.get("block") == "core"]
+    stairs = sum(2 if b["kind"] == "scissor" else 1 for z in cores for b in _stair_boxes(z, zones) if b["kind"] in ("switchback", "scissor"))
+    serv = next((b for b in L.get("program") or [] if b.get("key") == "services"), None)
+    placed = sum(z["area_m2"] for fl in L["floors"] for z in fl["zones"] if z.get("block") == "services")
+    over = max(0.0, float((serv or {}).get("area_m2") or 0) - placed)
+    exits = (_find(ledger["results"], rule_id=EGRESS_RULE) or {}).get("values") or {}
+    lane = lane_side(massing)
+    # each core as it stands on the ground floor, its stairs and elevator where they are there (a basement has no corridor
+    # to place them by, and a stair stands where it stands on every floor)
+    through = [{k: c[k] for k in ("x", "y", "w", "d", "area_m2", "label") if k in c} | {"stairs": c.get("stairs"), "through": True, "stair_boxes": _stair_boxes(c, zones)}
+               for c in cores]
+    B = bsm.lay_out({"x": plate.get("x", 0.0), "y": plate.get("y", 0.0), "width_m": plate["width_m"], "depth_m": plate["depth_m"]},
+                    through, sp, stairs, lane=lane, homes=int(L.get("units_placed") or 0), services_m2=over if over > 0.05 else 0.0,
+                    stalls_asked=option.get("parking_spaces"), one_exit_m2=exits.get("two_exits_over_floor_area_m2"))
+    L["basement"] = B
+    if over > 0.05 and B["services_m2"] >= over - 0.5:
+        # the services the ground floor could not hold now have a place below grade, which the warning said they would
+        L["warnings"] = [w for w in L["warnings"] if "services and bicycle storage" not in w or "below grade" not in w]
+    L["warnings"] = L["warnings"] + B["warnings"]
+    if sp["parking"]:
+        L["parking"] = {**L["parking"], "placed": B["parking"]["stalls"],
+                        "where": f"below grade, {B['parking']['stalls']} placed on the basement levels drawn" + (f" ({B['parking']['why']})" if B["parking"]["why"] else "")}
+    if isinstance(L.get("area_schedule"), dict):
+        L["area_schedule"]["below_grade"] = bsm.schedule(B)
+    L["derived_from"] = L.get("derived_from", []) + ["option.basement"]
 
 
 def _solve_any(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, Any]:
@@ -3544,7 +3593,8 @@ EM_PER_CHAR = 0.6
 
 # Short names for the blocks where the full name does not fit its box, and the key that spells them out
 BLOCK_SHORT = {"four_bed": "4B", "three_bed_plus": "3B", "two_bed": "2B", "one_bed": "1B", "studio": "ST", "core": "C", "corridor": "CR", "services": "SV",
-               "amenity": "AM", "non_residential": "NR", "spare": "SP", "design_space": "DS", "commercial": "CM", "void": "V", "other": "OT"}
+               "amenity": "AM", "non_residential": "NR", "spare": "SP", "design_space": "DS", "commercial": "CM", "void": "V", "other": "OT",
+               "stall": "P", "aisle": "DA", "ramp": "RP", "storage": "LK"}
 
 
 def _metres(x: float) -> str:
@@ -3902,7 +3952,8 @@ def _plan(out: list[str], L: dict, fl: dict, ox: float, oy: float, scale: float,
     normal = {"y0": (0, -1), "y1": (0, 1), "x0": (-1, 0), "x1": (1, 0)}
     for z in fl["zones"]:
         if z["block"] == "core":
-            for s in _stair_boxes(z, fl["zones"]):
+            # a core below grade carries its stairs as they stand on the ground floor (`_below_grade`)
+            for s in z.get("stair_boxes") or _stair_boxes(z, fl["zones"]):
                 X, Y, Wd, Hd = R(s)
                 # a door's leaf runs from its hinge along +x (a y face) or +y (an x face) of the plate; `_draw_stair` draws
                 # it rightward or up the sheet, so the hinge it is handed is the leaf's end that keeps it where it was
@@ -4031,6 +4082,31 @@ def _typical_levels(L: dict) -> list[int]:
     return levels
 
 
+def _below_drawn(L: dict) -> list[tuple[dict, str]]:
+    """The basement levels the plans sheet draws, with their names: each level laid out differently from those above it,
+    standing for every level laid out as it is ("Basements 1 and 2"). At most `basement.MAX_LEVELS`. Pure."""
+    fls = (L.get("basement") or {}).get("floors") or []
+    sig = lambda fl: tuple(sorted((z["block"], round(z["area_m2"])) for z in fl["zones"]))
+    groups: list[list[dict]] = []
+    for fl in fls:
+        g = next((g for g in groups if sig(g[0]) == sig(fl)), None)
+        if g is None:
+            groups.append([fl])
+        else:
+            g.append(fl)
+    return [(g[0], _basements_words([-fl["level"] for fl in g])) for g in groups]
+
+
+def _basements_words(ns: list[int]) -> str:
+    """Basement levels by number: "Basement 1", "Basements 1 and 2", "Basements 1 to 3". Pure."""
+    ns = sorted(ns)
+    if len(ns) == 1:
+        return f"Basement {ns[0]}"
+    if len(ns) == 2:
+        return f"Basements {ns[0]} and {ns[1]}"
+    return f"Basements {ns[0]} to {ns[-1]}" if ns == list(range(ns[0], ns[-1] + 1)) else "Basements " + ", ".join(map(str, ns[:-1])) + f" and {ns[-1]}"
+
+
 def typical_floor(L: dict) -> dict | None:
     """What the overview's typical floor stands for (20 Nov 2026): the levels above the ground floor with the same homes
     as it (`levels`, 0-based), and those that differ, grouped by their homes (`differ`: [{levels, homes}]), the top
@@ -4058,8 +4134,12 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     """Floor plans by program: the ground floor, a typical residential floor, the top floor where it differs; the
     stairs, exit doors and the entry drawn, a scale bar, the street named at its edge, and a north arrow where the
     bearing of the plate's x axis is known (`bearing`, clockwise from north)."""
+    from .basement import BASEMENT_ASSUMPTIONS as BA
     p = L["plate"]
     levels = _typical_levels(L)
+    # the levels below grade (9 Dec 2026), drawn after the floors above: the first and, where it differs, the deepest
+    below = _below_drawn(L)
+    n_plans = len(levels) + len(below)
     pad = 48
     # project north up (8 Dec 2026, Kai: "Orient the plans so that up is always north"): the plate turned by the quarter
     # turn nearest north, as the code site plan and the page's own floor plans are, the north arrow showing what is left
@@ -4070,9 +4150,9 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     # this small": a deep plate stood 74 px wide, one plan a row, on a 640 px sheet): plans taller than wide stand side by
     # side, the others one a row (a plate the yards left no width or depth, 16 Nov 2026, is scaled as if it were a metre)
     sheet_w, gap = 960.0, 28.0
-    side = len(levels) > 1 and tf["w_m"] < tf["d_m"]
+    side = 1 < n_plans <= 3 and tf["w_m"] < tf["d_m"]
     if side:
-        col_room = (sheet_w - 2 * pad - (len(levels) - 1) * gap) / len(levels)
+        col_room = (sheet_w - 2 * pad - (n_plans - 1) * gap) / n_plans
         scale = max(3.0, min((col_room - left_x - right_x) / max(tf["w_m"], 1.0), 400 / max(tf["d_m"], 1.0)))
     else:
         scale = max(3.0, min((sheet_w - 2 * pad - left_x - right_x) / max(tf["w_m"], 1.0), 260 / max(tf["d_m"], 1.0)))
@@ -4088,13 +4168,13 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
                 u, v = u - tf["u0"], v - tf["v0"]
                 out = [max(out[0], -u), max(out[1], -v), max(out[2], u - tf["w_m"]), max(out[3], v - tf["d_m"])]
         return out
-    over = [max(o) for o in zip(*[past(L["floors"][lv]) for lv in levels])] if levels else [0.0] * 4
+    over = [max(o) for o in zip(*[past(L["floors"][lv]) for lv in levels] + [past(fl) for fl, _ in below])] if levels else [0.0] * 4
     over = [o * scale if o > 0.05 else 0.0 for o in over]
     eg = L.get("egress")
     head = 14 if eg else 0
     row = top_x + pd + 84 + head + over[1] + over[3]
     col = left_x + pw + right_x + over[0] + over[2]          # one plan with its street's name and its dimensions
-    width = max(pad + (len(levels) * col + (len(levels) - 1) * gap if side else col) + pad, 640)
+    width = max(pad + (n_plans * col + (n_plans - 1) * gap if side else col) + pad, 640)
     inner = width - 2 * pad
     room = col + gap - 8 if side else inner      # what a plan's title and exits line may take
     point = p.get("arrangement") == "point"
@@ -4133,14 +4213,17 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
                   if eg.get("scissor_stair") else []),
                 *(["One stair serves each floor as the Part 3 figure allows a floor of 150 m² or less; Part 9's own exit clauses are not in the rules, a placeholder to confirm."] if walkup else [])]
                if eg and not gor else []),
+             *([f'Below grade (declared placeholders, not counted in the floor area the FSR reads): {(L.get("basement") or {}).get("words", "")} '
+                f'Stalls {" × ".join(f"{v:g}" for v in BA["stall_m"][0])} m at right angles to the aisle, the ramp at {BA["ramp_slope"][0] * 100:g}% under the one above; '
+                'the cores run down with their stairs and elevator.'] if below else []),
              _stamp_line(L)]
     keys = ["non_residential", "amenity", "services", "core", "corridor", "four_bed", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
     # and every other kind the sheet draws, so no short name on a plan goes unexplained (26 Nov 2026, an architect's
     # session: "DS" on 998's ground floor and thirteen "OT" blocks on Glen Drive's were in no key)
-    drawn = {z["block"] for fl in L.get("floors") or [] for z in fl.get("zones") or []}
-    keys += [k for k in ("design_space", "commercial", "other", "void") if k in drawn and k in TONES and k not in keys]
+    drawn = {z["block"] for fl in (L.get("floors") or []) + [fl for fl, _ in below] for z in fl.get("zones") or []}
+    keys += [k for k in ("design_space", "commercial", "other", "void", "stall", "aisle", "ramp", "storage") if k in drawn and k in TONES and k not in keys]
     legend, leg_h = _legend(pad, 0, keys, inner, short=True)
-    ly = pad + 24 + (1 if side else len(levels)) * row + 14
+    ly = pad + 24 + (1 if side else n_plans) * row + 14
     bar_y = ly + leg_h + 22
     foot_y = bar_y + 44
     height = foot_y + 16 * _foot_lines(lines, inner) + 16
@@ -4165,6 +4248,15 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
         oy = pad + 24 + (0 if side else i * row) + 14 + head + top_x + over[1]
         _plan(out, L, fl, ox, oy, scale, title, eg["floors"][lv] if eg and lv < len(eg["floors"]) else None, street=street, room=room, turn=q,
               lift=over[1], inset=over[0])
+    for j, (fl, name) in enumerate(below):
+        i = len(levels) + j
+        n = fl.get("stalls") or 0
+        what = f"{n} parking stall{'s' if n != 1 else ''}" if n else ""
+        spare = f'{fl["spare_m2"]:,.0f} m² no use yet' if fl.get("spare_m2", 0) > 5 else ""
+        title = _fit([f"{name}: " + " · ".join(x for x in (what, spare) if x) if what or spare else name, f"{name}: {what}" if what else name, name], room - 30, 13) or name
+        ox = pad + (i * (col + gap) if side else 0) + left_x + over[0]
+        oy = pad + 24 + (0 if side else i * row) + 14 + head + top_x + over[1]
+        _plan(out, L, fl, ox, oy, scale, title, None, street=street, room=room, turn=q, lift=over[1], inset=over[0])
     out += _shift(legend, 0, ly)
     out.append(f'<circle cx="{pad + 6}" cy="{ly + leg_h + 2:.1f}" r="3.2" fill="{TONES["accessible"]}"/><text x="{pad + 16}" y="{ly + leg_h + 6:.1f}" font-size="11" fill="{TONES["muted"]}">accessible unit</text>')
     bar, bw = _scale_bar(pad, bar_y, scale)
@@ -5080,8 +5172,9 @@ def markdown(L: dict) -> list[str]:
     M.append("|---|---|---|---|")
     for b in L["program"]:
         M.append(f"| {b['label']} | {b['count']} | {b['area_m2']:,.0f} m² | {'`' + b['source'] + '`' if b['source'] != 'placeholder' else 'placeholder'}: {b['note']} |")
-    if L["parking"]["spaces"]:
-        M.append(f"| Parking | {L['parking']['spaces']} | {L['parking']['area_m2']:,.0f} m² | placeholder: {L['parking']['where']} |")
+    if L["parking"]["spaces"] or L["parking"].get("placed"):
+        n = L["parking"]["spaces"] or L["parking"]["placed"]
+        M.append(f"| Parking | {n} | {L['parking']['area_m2'] or n * LAYOUT_ASSUMPTIONS['parking_m2_per_space'][0]:,.0f} m² | placeholder: {L['parking']['where']} |")
     M.append("")
     if L.get("edited"):
         M.append("Placed by hand in the block editor and re-checked by the engine; the option file carries the placement under `layout.zones`, so this run reproduces it.")
@@ -5144,4 +5237,12 @@ def area_schedule_markdown(L: dict) -> list[str]:
     M.append("")
     M.append(s["note"] + (" **Flagged.**" if s["flag"] else "") + " The same table is `area-schedule.csv` beside this memo.")
     M.append("")
+    b = s.get("below_grade")
+    if b and b.get("floors"):
+        bk = [g["key"] for g in b["groups"] if b["totals"]["m2"][g["key"]]]
+        M += ["Below grade:", "", "| Level | Stalls | " + " | ".join(g["label"] + " m²" for g in b["groups"] if g["key"] in bk) + " | Gross m² |",
+              "|---|---:|" + "---:|" * len(bk) + "---:|"]
+        for r in b["floors"] + [{"name": "**Below grade**", "stalls": b["totals"]["stalls"], "m2": b["totals"]["m2"], "gross_m2": b["totals"]["gross_m2"]}]:
+            M.append(f"| {r['name']} | {r['stalls']} | " + " | ".join(f"{r['m2'][k]:,.0f}" for k in bk) + f" | {r['gross_m2']:,.0f} |")
+        M += ["", b["note"], ""]
     return M

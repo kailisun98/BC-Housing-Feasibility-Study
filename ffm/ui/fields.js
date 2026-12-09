@@ -487,9 +487,19 @@ const FIELDS = [
     info: "Blank means the option must fit outright. Name a path (CD-1 under the Interim Rezoning Policy for Social Housing, an ODP amendment) and the memo answers 'by rezoning' through that policy; the outright rules then read as the ask, not as a fail." },
   { on: "option", key: "notes", group: "Notes", label: "Notes", type: "textarea", need: "", ref: "note",
     info: "Placeholders, assumptions and what still needs checking. The memo prints them." },
-  // read by a rule, not shown in the schedule
-  { on: "option", key: "parking_spaces", label: "Parking spaces", type: "number", need: "", reads: ["parking_minimums"],
-    info: "No minimum off-street parking applies in Vancouver since June 2024; the count is reported as information. Bicycle spaces are set by the Parking By-law at the development permit stage." },
+  // levels below grade (9 Dec 2026, ffm/basement.py; Kai: "allow creation of basement levels for storage etc or for parking
+  // in the case of mid and high rises"): under the ground floor's plate, its cores running down; not floor area the FSR reads
+  { on: "option", key: "basement.levels", group: "Below grade", label: "Basement levels", type: "number", int: true, need: "figure", ref: "drawings",
+    help: "0 to 4; blank = none",
+    info: "Levels below grade under the building's ground floor, 3.0 m floor to floor (a placeholder). The cores run down with their stairs and elevator; each level takes a ramp, a drive aisle and stalls where the plate is deep enough, storage lockers for the homes, and the services the ground floor could not hold. Not counted in the floor area the FSR reads, and not costed: the memo says both." },
+  { on: "option", key: "basement.parking", group: "Below grade", label: "Parking on them", type: TRI, need: "figure", ref: "drawings", only: o => hasBasement(o),
+    info: "Blank or yes lays out parking: stalls 2.6 × 5.5 m at right angles to a 6.7 m aisle, a ramp 24 m long at 12.5% (placeholders, not the Parking By-law's sizes). A plate under 12.2 m deep holds no row of stalls, and the memo says why. No lays out storage and services only." },
+  { on: "option", key: "basement.storage", group: "Below grade", label: "Storage lockers", type: TRI, need: "figure", ref: "drawings", only: o => hasBasement(o),
+    info: "Blank or yes gives each home a locker, about 2 m² with its share of the aisle (a placeholder), in the floor the parking leaves." },
+  // read by a rule; in the schedule only with levels below grade to put the stalls on
+  { on: "option", key: "parking_spaces", group: "Below grade", label: "Parking stalls asked", type: "number", int: true, need: "", reads: ["parking_minimums"], only: o => hasBasement(o),
+    help: "blank = as many as fit",
+    info: "No minimum off-street parking applies in Vancouver since June 2024; the count is reported as information. With basement levels, the plans lay out this many stalls (blank: as many as fit) and say how many fit. Bicycle spaces are set by the Parking By-law at the development permit stage." },
   { on: "option", key: "bicycle_spaces", label: "Bicycle spaces", type: "number", need: "", reads: ["parking_minimums"],
     info: "Reported as information; the Parking By-law sets the minimum at the development permit stage." },
 ];
@@ -562,6 +572,13 @@ export const GUIDE_FIELDS = FIELDS.filter(f => f.figure).sort((a, b) => a.figure
 /* The three money figures only the manager knows: [key, label]. */
 export const FINANCE_FIELDS = FIELDS.filter(f => f.money).map(f => [f.key, f.label]);
 export const OPERATING_FIELDS = FIELDS.filter(f => f.ops).map(f => [f.key, f.label, f.type, f.part || null]);
+
+/* Whether the option asks for levels below grade (ffm/basement.py `spec`: a count, or {levels}). Pure. */
+export function hasBasement(option) {
+  const b = (option || {}).basement;
+  const n = typeof b === "number" ? b : b && typeof b === "object" ? Number(b.levels) : 0;
+  return Number.isFinite(n) && n >= 1;
+}
 
 /* Whether an option has a part of a mixed building beside its homes (26 Nov 2026): supportive homes among independent
    ones, or shelter beds beside homes. The per-part operating figures show only then (proforma's `split`). Pure. */

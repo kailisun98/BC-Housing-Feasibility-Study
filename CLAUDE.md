@@ -3080,6 +3080,17 @@ never to be quoted or credited). This stands over the bullets above where they d
   - *Standing* is words set in weight and colour (the glyph discs are gone); a row past a limit is ruled at its two
     ends in amber (`tr.past`), no wash.
   - Re-checked through headless Edge on the same three runs (17, 17 and 18 pages; the letter on one page on each).
+- **One sheet size, the cover too (same evening; Kai on the web site: "everything feels stretched and squished").** The
+  web build has no server, so its PDF comes from the browser's print dialog (`printPaper`), and the dialog gives every
+  sheet the first sheet's size: the 17 × 11 cover made every 34 × 11 spread print squeezed to half its width (Kai's
+  screenshot: condensed titles, a lot drawn as a strip, an oval north arrow). The server's headless print sizes each
+  sheet on its own, which is why the check through `/api/pdf` missed it. Now `@page cover` is gone and the cover is a
+  spread (`.spread.cover`: `.pg.l.cv-left` the massing across the page, `.pg.r.cv-front` the field and title;
+  `pages[0].art` and `.body`). The type went up a step for a whole sheet read on a screen (body 9.6pt, facts 10.4pt,
+  tables 9.2pt), and the estimates that page with it moved: the letter's columns 71/67 characters and 35 lines, the
+  clauses 33, the sources 58, the area schedule 21 floors. Checked: no element past a page's margin on the three
+  runs (measured in the page), every sheet 34 × 11 (998 18 sheets, Keefer 17, Expo 18; Keefer's letter now two
+  pages). Not checked: the print dialog itself, which a script cannot drive.
 
 ## The stair outside, between two buildings (8 Dec 2026)
 

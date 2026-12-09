@@ -683,7 +683,7 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
       }
     } catch (e) { /* no server answer: print instead */ }
   }
-  printPaper(html, "In the print dialog, choose Save as PDF.");
+  printPaper(html, preapp ? "In the print dialog, choose Save as PDF and keep the scale at 100: every sheet is 34 × 11 inches, two 11 × 17 pages." : "In the print dialog, choose Save as PDF.");
 }
 
 /* What Print prints: the architect's pre-application package in the architect's layout (after its generation flow),
@@ -692,7 +692,7 @@ export async function printRun(run) {
   if (state.mode !== "architect") { printPaper(paperDocument(run)); return; }
   const info = await preappFlow(run, { action: "print" });
   if (!info) { setStatus("The pre-application package was not printed; what you typed is kept in this browser.", "info"); return; }
-  printPaper(preappDocument(run, info), "The package is 34 × 11 inches after an 11 × 17 cover: print it at actual size, or choose Save as PDF.");
+  printPaper(preappDocument(run, info), "Every sheet is 34 × 11 inches, two 11 × 17 pages: choose Save as PDF, or print at actual size.");
 }
 
 /* The paper memo in the browser's print dialog, from a hidden frame, once its fonts have loaded. */

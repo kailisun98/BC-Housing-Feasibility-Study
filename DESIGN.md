@@ -1453,8 +1453,10 @@ The architect's PDF and Print lay the run out as a pre-application package for t
 `ffm/ui/preapp.js`, details from `ffm/ui/preapp-flow.js`). It is a print document for a planner, not the memo: it
 reads as the applicant's own ("we"), in the words a planner uses. The tool is not affiliated with the City of
 Vancouver, and the package says so on the cover and the contents page.
-- **Format:** the cover is one 17 × 11 in page. Every later PDF page is a 34 × 11 in spread of two 11 × 17 in
-  landscape pages, no printer margin, numbered from the cover as page 1 (even is left, odd is right). A section
+- **Format:** every PDF page, the cover's too, is a 34 × 11 in spread of two 11 × 17 in landscape pages, no printer
+  margin. One sheet size throughout, because a browser's print dialog (the web build's only way to a PDF) gives every
+  sheet the first one's size: a 17 × 11 cover squeezed each spread to half its width. The cover's right page is page 1
+  (its left page is unnumbered), and the rest count on from it (even is left, odd is right). A section
   divider opens on a left page: the office's colour field on the left, the section's title and its pages' names on
   the right. A blank page is added where parity needs one, before a divider and at the end.
 - **Order:** cover; Project Team | Letter of Intent; the letter's second page (only when it does not fit one) |
@@ -1462,16 +1464,17 @@ Vancouver, and the package says so on the cover and the contents page.
   Code Site Plan; 3 Massing in Context | Section and Height, Unit Composition | Homes, Program and Stacking,
   Shadows | Elevations,
   the departures page | Questions for City Staff; 4 Floor Plans, Area Schedule, Clauses, Sources, About this Package.
-- **Cover:** the proposed mass alone in its block on white, on the left 9.4 in; the office's colour field on the
-  right, signal blue (#2a6fb8) where none is given, its type white or ink by the colour's luminance. Project name in
-  44pt light, then the inquiry's title, its kind and the issue. The office and its logo (on a white chip) stand at the
-  foot. No statistics.
-- **Running heads and feet:** the head is "Section n: name" in 6.6pt tracked caps over a 0.6pt ink rule, on the
-  outer edge. The foot is 7pt: on a left page the number, then the office in bold; on a right page the project in
+- **Cover:** a spread. The left page is the proposed mass alone in its block on white, across the page. The right
+  page is the office's colour field, signal blue (#2a6fb8) where none is given, its type white or ink by the colour's
+  luminance: the project name in 58pt light, then the inquiry's title, its kind and the issue, and the office and its
+  logo (on a white chip) at the foot. No statistics.
+- **Running heads and feet:** the head is "Section n: name" in 7.2pt tracked caps over a 0.6pt ink rule, on the
+  outer edge. The foot is 7.6pt: on a left page the number, then the office in bold; on a right page the project in
   bold, the inquiry's title, then the number. Dividers and the cover carry no head.
-- **Type:** IBM Plex Sans, body 8.8pt on 1.5. Page titles 30pt light, divider titles 34pt light, group heads 10pt
-  600. Ink #1f2933 on white, secondary #5f6672. Mono is only for rule references (7.2pt).
-- **Tables:** ruled rows on white, 8.4pt, row rules 0.4pt #d5dae0; the head's keys are 6.6pt 600 tracked caps in the
+- **Type:** IBM Plex Sans, sized to read with a whole sheet on a screen: body 9.6pt on 1.5, facts 10.4pt under 8pt
+  labels. Page titles 34pt light, divider titles 40pt light, group heads 11pt 600. Ink #1f2933 on white, secondary
+  #5f6672. Mono is only for rule references (7.6pt).
+- **Tables:** ruled rows on white, 9.2pt (the overview 9pt), row rules 0.4pt #d5dae0; the head's keys are 7.2pt 600 tracked caps in the
   secondary grey over a 0.9pt ink rule. A cell with no figure says why in italics ("Not checked", "Not known: survey",
   "Not set"), never a dash or a blank.
 - **Project Overview:** one row a figure, five columns: Existing | Permitted (the zoning in force, or the CD-1) |
@@ -1480,7 +1483,7 @@ Vancouver, and the package says so on the cover and the contents page.
 - **Standing:** words set in weight, never glyphs in coloured discs. A figure that meets reads at 400; one past a limit,
   conditional or waiting on staff reads at 600 (conditional in #6b4a00). A row past a limit is ruled at its two ends
   with a 1.6pt amber line (#b8860b), no wash, and carries its question as a boxed Q number.
-- **The letter:** one page when its longest column fits 38 lines, else two. Three columns: summary and rationale;
+- **The letter:** one page when its longest column fits 35 lines, else two. Three columns: summary and rationale;
   questions and departures; approval route and next step, signed by the architect (at most six questions).
 - **Departures and reasons:** each departure is a figure and its limit. A reason the flow lacks is printed once under
   the list ("presented at the meeting"), never once per row. When nothing is past a limit there is no departures

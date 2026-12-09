@@ -730,12 +730,14 @@ export function preappDocument(run, info = {}) {
   const SECTIONS = { 1: "Introduction", 2: "Site Context & Analysis", 3: "Preliminary Proposal", 4: "Appendices" };
 
   // the cover: the proposed building alone in its block on the white, the type on the office's field; no statistics
-  // (the finish review: the screen's glance line is neither the precedent's nor a cover's)
+  // (the finish review: the screen's glance line is neither the precedent's nor a cover's). The cover is a spread like
+  // every other sheet, the building on its left page and the field on its right, the front (8 Dec 2026, Kai's web
+  // print: a browser's print dialog gives every sheet the first sheet's size, so a 17 x 11 cover squeezed each 34 x 11
+  // spread to half its width; one sheet size throughout prints the same from the dialog as from the server)
   const coverM = m ? { ...m, masses: (m.masses || []).filter(x => x.name !== "outright") } : null;
-  const coverArt = m ? drawn3d(() => paperFit(fsx => fig3d(coverM, ctx, 35, 28, fsx), 215, 200, 2.4), { program: false, shadows: false }) : "";
-  pages.push({ kind: "cover", body: `
-    ${coverArt ? `<div class="cv-art"><div class="sv">${coverArt}</div><p class="cv-cap">${h(project)}: ${h(lc(buildW))}${storeys ? ` of ${h(plural(Number(storeys), "storey"))}` : ""} in its block, the setback envelope dashed</p></div>` : ""}
-    <div class="cv-field${coverArt ? "" : " full"}">
+  const coverArt = m ? drawn3d(() => paperFit(fsx => fig3d(coverM, ctx, 35, 28, fsx), 386, 222, 3.0), { program: false, shadows: false }) : "";
+  pages.push({ kind: "cover", art: coverArt ? `<div class="cv-art"><div class="sv">${coverArt}</div><p class="cv-cap">${h(project)}: ${h(lc(buildW))}${storeys ? ` of ${h(plural(Number(storeys), "storey"))}` : ""} in its block, the setback envelope dashed</p></div>` : "", body: `
+    <div class="cv-field full">
       <div class="cv-top"><h1 class="cv-name">${h(project)}</h1><p class="cv-addr">${h(lotsWords)}${F.address.rest ? `, ${h(F.address.rest)}` : ""}</p>
         ${P.legal ? `<p class="cv-legal">${h(P.legal)}</p>` : ""}</div>
       <div class="cv-mid"><span class="cv-rule"></span><p class="cv-kind">${PREAPP_TITLE}</p>
@@ -815,12 +817,13 @@ export function preappDocument(run, info = {}) {
         <div class="sig">${signer ? `<p class="sig-name">${h(signer)}</p>` : ""}${O.registration ? `<p class="tm-s">${h(O.registration)}</p>` : ""}${office ? `<p class="tm-s">${h(office)}</p>` : ""}
           ${[P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}<p class="tm-s">${h(issued)}</p></div>`,
   };
-  // the columns' length in lines of a 4.9 in column at 8.8 pt (about 78 characters), headings two lines each
-  const L78 = s => lines(s, 78), L74 = s => lines(s, 74);
+  // the columns' length in lines of a 4.9 in column at 9.6 pt (about 71 characters), headings two lines each; a
+  // column holds about 35 such lines
+  const L78 = s => lines(s, 71), L74 = s => lines(s, 67);
   const colA = 2 + L78(intro) + L78(what) + (why ? why.split(/\n{2,}/).reduce((t, p) => t + L78(p) + 0.6, 0) : 0) + 1 + 2 + rat.reduce((t, a) => t + L74(a), 0) + (policyWords ? 2 + L78(policyWords) : 0);
   const colB = 2 + (chosen.length ? chosen.reduce((t, q) => t + L74(q) + 0.55, 0) : 2) + 2 + (variances.length ? variances.reduce((t, v) => t + L74(`${v.figure}: ${valueWords(v)}`) + (anyReason ? L74(rationale[v.key] || "To be presented") : 0) + 0.7, 0) + (anyReason ? 0 : 2) : 1);
   const colC = 22 + (tested ? 2 : 0) + 9;
-  if (Math.max(colA, colB, colC) <= 38) {
+  if (Math.max(colA, colB, colC) <= 35) {
     add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">
       <h3 class="sub-title">Project Summary</h3>
       <div class="cols3"><div>${B.summary}${B.rationale}</div><div>${B.asks}${B.departures}</div><div>${B.route}${B.next}</div></div></div>`);
@@ -1046,7 +1049,7 @@ export function preappDocument(run, info = {}) {
     const abbr = { four_bed: "4 bed", three_bed_plus: "3 bed", two_bed: "2 bed", one_bed: "1 bed", studio: "studio" };
     const byType = r => Object.entries(r.homes || {}).filter(([, c]) => c).map(([k, c]) => `${c} × ${abbr[k] || k}`).join(", ");
     const row = (r, tot) => `<tr${tot ? ' class="total"' : ""}><td>${h(r.name)}</td><td>${h(r.homes_total)}</td><td class="l">${h(byType(r))}</td>${used.map(k => `<td>${n0((r.m2 || {})[k])}</td>`).join("")}<td>${n0(r.gross_m2)}</td><td>${pct(r.efficiency)}</td></tr>`;
-    const floorsPer = chunk(sch.floors, () => 1, 24);
+    const floorsPer = chunk(sch.floors, () => 1, 21);
     floorsPer.forEach((fls, i) => {
       const last = i === floorsPer.length - 1;
       const gap = gfa && Math.abs(sch.totals.gross_m2 - gfa) > 1;
@@ -1058,8 +1061,8 @@ export function preappDocument(run, info = {}) {
   // the zoning and code clauses that apply, in reference order (the funders' layer and the money's are the memo's)
   const applied = res.filter(r => takesRef(r) && r.status !== "not_applicable" && !["E", "F"].includes(r.layer));
   const clauseRows = applied.map(r => ({ r, s: splitValues(r, L) }));
-  const cw = ({ r, s }) => Math.max(lines(r.title, 40), s.info !== undefined ? lines(noMoney(s.info), 130) : Math.max(lines(s.proposed, 46), lines(s.permitted, 46))) + 0.7;
-  const clausePages = chunk(clauseRows, cw, 36);
+  const cw = ({ r, s }) => Math.max(lines(r.title, 37), s.info !== undefined ? lines(noMoney(s.info), 120) : Math.max(lines(s.proposed, 42), lines(s.permitted, 42))) + 0.7;
+  const clausePages = chunk(clauseRows, cw, 33);
   // another site's report is not this one's source (8 Dec 2026, both reviews: a referral report for 998 E 19th Ave was
   // cited on another lot): a source whose title starts with a civic number this address does not carry is left out
   const elsewhere = s => { const mm = /^(\d+[A-Za-z]?)\s+\S.*?\b(St|Ave|Blvd|Dr|Drive|Street|Avenue|Rd|Road|Way|Pl|Cres)\b/.exec(String(s.title || "")); return !!mm && !own.includes(` ${mm[1].toLowerCase()} `); };
@@ -1078,7 +1081,7 @@ export function preappDocument(run, info = {}) {
         <thead><tr><th>Ref</th><th>Clause</th><th>As read</th><th>Proposed</th><th>Permitted or required</th><th>Source</th></tr></thead>
         <tbody>${rows.map(({ r, s }) => { const k = srcNo.get(`${(r.source || {}).title || ""}|${(r.source || {}).url || ""}`); return `<tr><td class="ref">${h(refOf[r.rule_id] || "")}</td><td><b>${h(r.title)}</b>${sectionOnly((r.source || {}).section, own) ? `<span class="cl">${h(sectionOnly(r.source.section, own))}</span>` : ""}</td><td>${said(polState(r))}</td>${s.info !== undefined ? `<td colspan="2">${h(noMoney(s.info || "No figures"))}</td>` : `<td>${s.proposed ? h(noMoney(s.proposed)) : unk("Not set")}</td><td>${s.permitted ? h(noMoney(s.permitted)) : unk("Not set")}</td>`}<td class="ref">${k ? `S${k}` : ""}</td></tr>`; }).join("")}</tbody></table></div>`, { toc: i === 0 });
   });
-  const srcPages = sources.length ? chunk(sources, s => lines(`${s.title || s.url || ""}${s.section ? `, ${s.section}` : ""}`, 110) + (s.url ? 1 : 0) + 0.7, 64) : [];
+  const srcPages = sources.length ? chunk(sources, s => lines(`${s.title || s.url || ""}${s.section ? `, ${s.section}` : ""}`, 100) + (s.url ? 1 : 0) + 0.7, 58) : [];
   let srcN = 0;
   srcPages.forEach((list, i) => {
     const start = srcN; srcN += list.length;
@@ -1125,7 +1128,7 @@ export function preappDocument(run, info = {}) {
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>:root { --field: ${accent}; --field-ink: ${fieldInk}; }${CSS}</style></head><body>
-    <div class="pg cover">${pages[0].body}</div>
+    <div class="spread cover"><div class="pg l cv-left">${pages[0].art}</div><div class="pg r cv-front">${pages[0].body}</div></div>
     ${spreads.join("\n")}</body></html>`;
 }
 
@@ -1295,48 +1298,47 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
     ].filter(Boolean).join(" "))}</p>`;
 }
 
-/* The pages: 11 x 17 landscape, no printer margin. The cover is one page; the rest are bound two to a PDF page
-   (34 x 11), each `.pg` laying itself out. */
+/* The pages: 11 x 17 landscape, no printer margin, bound two to a PDF sheet of 34 x 11, the cover too (one sheet size:
+   a browser's print dialog gives every sheet the first one's size), each `.pg` laying itself out. The type is sized to
+   read on the screen a PDF is mostly read on, a whole sheet in view: body 9.6 pt, facts 10.4 pt. */
 const CSS = `
   @page { size: 34in 11in; margin: 0; }
-  @page cover { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; font: 400 8.8pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
+  body { margin: 0; font: 400 9.6pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
   ::selection { background: #eaf0f8; color: #14181d; }
-  @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread, .pg.cover { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
+  @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
   .spread { display: flex; width: 34in; height: 11in; overflow: hidden; break-after: page; page-break-after: always; }
   .spread:last-child { break-after: auto; page-break-after: auto; }
   .pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in; overflow: hidden; background: #ffffff; }
-  .pg.cover { page: cover; break-after: page; page-break-after: always; }
   @media screen { .spread .pg.l { box-shadow: inset -1px 0 0 #e3e6ea; } }
   p { margin: 0 0 6pt; }
   .muted { color: #5f6672; }
   .unk { color: #5f6672; font-style: italic; }
-  .note { font-size: 7.6pt; color: #3d4752; line-height: 1.45; max-width: 7.2in; }
+  .note { font-size: 8.2pt; color: #3d4752; line-height: 1.45; max-width: 7.6in; }
   .note.top { margin-bottom: 8pt; }
-  .lead { font-size: 10.5pt; line-height: 1.5; margin-bottom: 12pt; }
+  .lead { font-size: 11.5pt; line-height: 1.5; margin-bottom: 12pt; }
   .disclaimer { font-weight: 500; color: #1f2933; }
-  .credit { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 7.2pt; color: #5f6672; max-width: 7in; }
+  .credit { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 7.8pt; color: #5f6672; max-width: 7.6in; }
 
   /* the running head (the section over a rule, on the outer edge) and the running foot (the number and the office on a
      left page, the project and the number on a right) */
   .rh { position: absolute; top: 0.42in; width: 7.6in; margin: 0; padding-bottom: 5pt; border-bottom: 0.6pt solid #1f2933;
-        font: 500 6.6pt/1 "IBM Plex Sans", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+        font: 500 7.2pt/1 "IBM Plex Sans", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
   .rh.l { left: 0.6in; } .rh.r { right: 0.6in; text-align: right; }
-  .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 7pt; color: #5f6672; }
+  .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 7.6pt; color: #5f6672; }
   .rf.l { left: 0.6in; } .rf.r { right: 0.6in; text-align: right; }
   .rf b { color: #1f2933; font-weight: 600; margin-right: 4pt; }
   .rf.l .pn { color: #1f2933; margin-right: 10pt; }
   .rf.r .pn { color: #1f2933; margin-left: 10pt; }
 
   /* titles: light and large, as a presentation set's; the body below them on the page's margins */
-  .pt { position: absolute; left: 0.6in; top: 0.9in; margin: 0; font: 300 30pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
-  h3 { font-size: 10pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
+  .pt { position: absolute; left: 0.6in; top: 0.86in; margin: 0; font: 300 34pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
+  h3 { font-size: 11pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
   h3.gap { margin-top: 18pt; }
-  h4 { font-size: 9pt; font-weight: 600; margin: 14pt 0 5pt; color: #14181d; }
+  h4 { font-size: 10pt; font-weight: 600; margin: 14pt 0 5pt; color: #14181d; }
   h4:first-child { margin-top: 0; }
-  .sub-title { font: 300 18pt/1.2 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; }
+  .sub-title { font: 300 20pt/1.2 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; }
   .body { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.9in; }
   .body.split { display: grid; grid-template-columns: 4.3in minmax(0, 1fr); column-gap: 0.55in; }
   .body.split.wide { grid-template-columns: 5.6in minmax(0, 1fr); }
@@ -1350,120 +1352,120 @@ const CSS = `
   .dwg .sv > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .dwg .sv.at { display: flex; align-items: center; justify-content: center; }
   .dwg .sv.at > svg { position: static; }
-  .dwg figcaption { flex: 0 0 auto; font-size: 7.4pt; color: #3d4752; padding-top: 4pt; margin-top: 4pt; border-top: 0.4pt solid #d5dae0; }
+  .dwg figcaption { flex: 0 0 auto; font-size: 8pt; color: #3d4752; padding-top: 4pt; margin-top: 4pt; border-top: 0.4pt solid #d5dae0; }
   .dwg figcaption b { color: #1f2933; }
   .kk { display: inline-flex; align-items: center; gap: 3pt; margin-left: 9pt; }
   .kk i, .key i { display: inline-block; width: 9pt; height: 6pt; border: 0.4pt solid #5f6672; }
-  .fl-h { font-size: 9pt; margin: 0 0 4pt; }
+  .fl-h { font-size: 9.6pt; margin: 0 0 4pt; }
   .fl-h .muted { font-weight: 400; }
   .plans { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.95in; display: grid; column-gap: 25pt; row-gap: 14pt; align-content: start; }
   .pl svg { display: block; }
-  .scale-note { position: absolute; right: 0.6in; top: 1.3in; margin: 0; font-size: 7.6pt; color: #5f6672; }
-  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.66in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 7pt; color: #3d4752; }
+  .scale-note { position: absolute; right: 0.6in; top: 1.3in; margin: 0; font-size: 8.2pt; color: #5f6672; }
+  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.66in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 7.6pt; color: #3d4752; }
   .key i { margin-right: 3pt; vertical-align: -0.5pt; }
   .key i.acc { width: 5pt; height: 5pt; border-radius: 50%; background: #245f9c; border: 0; }
 
   /* facts: a label over its value, as a data sheet */
   .facts { margin: 0; }
   .facts > div { margin: 0 0 8pt; break-inside: avoid; }
-  .facts dt { font-size: 7.4pt; color: #5f6672; }
-  .facts dd { margin: 0; font-size: 9.4pt; }
+  .facts dt { font-size: 8pt; color: #5f6672; }
+  .facts dd { margin: 0; font-size: 10.4pt; }
 
   /* tables: ruled rows on white */
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.4pt; line-height: 1.4; margin: 0 0 8pt; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.2pt; line-height: 1.4; margin: 0 0 8pt; }
   th, td { text-align: left; vertical-align: top; padding: 4pt 8pt 4pt 0; border-bottom: 0.4pt solid #d5dae0; overflow-wrap: anywhere; }
-  thead th { font-size: 6.6pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.9pt solid #1f2933; padding-top: 0; }
+  thead th { font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.9pt solid #1f2933; padding-top: 0; }
   tbody th { font-weight: 600; }
-  .cl { display: block; font-size: 7pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
+  .cl { display: block; font-size: 7.6pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
   .num-r td, .num-r th { text-align: right; }
   .num-r td:first-child, .num-r th:first-child, .num-r .l { text-align: left; }
   tr.total td { font-weight: 600; border-top: 0.9pt solid #1f2933; }
   .areas td.l, .areas th.l { padding-left: 14pt; }
-  .clauses td, .clauses th { font-size: 7.6pt; }
-  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.2pt; color: #1f2933; }
+  .clauses td, .clauses th { font-size: 8.2pt; }
+  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.6pt; color: #1f2933; }
   /* the overview: one row a figure, a row past the zoning ruled at its two ends and keyed to its question */
-  .ovw td, .ovw tbody th { font-size: 8.2pt; padding-top: 3.2pt; padding-bottom: 3.2pt; }
+  .ovw td, .ovw tbody th { font-size: 9pt; padding-top: 3.4pt; padding-bottom: 3.4pt; }
   .ovw tr.past > :first-child { box-shadow: inset 1.6pt 0 0 #b8860b; }
   .ovw tr.past > :last-child { box-shadow: inset -1.6pt 0 0 #b8860b; }
   .ovw tbody th { padding-left: 4pt; }
-  .qt { display: inline-block; margin-left: 4pt; padding: 0 3pt; border: 0.6pt solid #7a5a00; border-radius: 2pt; font-size: 6.8pt; font-weight: 600; color: #7a5a00; }
+  .qt { display: inline-block; margin-left: 4pt; padding: 0 3pt; border: 0.6pt solid #7a5a00; border-radius: 2pt; font-size: 7.2pt; font-weight: 600; color: #7a5a00; }
 
   /* lists */
   ul.dots { margin: 0 0 6pt; padding-left: 11pt; }
   ul.dots li { margin: 0 0 4pt; }
   ol.asks, ol.qs { margin: 0; padding-left: 16pt; }
   ol.asks li { margin: 0 0 7pt; padding-left: 2pt; }
-  ol.qs li { margin: 0 0 12pt; padding-left: 3pt; font-size: 10pt; line-height: 1.45; max-width: 6.6in; }
+  ol.qs li { margin: 0 0 12pt; padding-left: 3pt; font-size: 11pt; line-height: 1.45; max-width: 7in; }
   ol.asks li::marker, ol.qs li::marker { font-weight: 600; }
-  .sources { list-style: none; margin: 0; padding: 0; font-size: 7.8pt; columns: 2; column-gap: 0.6in; }
-  .sources li { display: grid; grid-template-columns: 24pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; max-width: none; }
-  .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 6.8pt; color: #245f9c; overflow-wrap: anywhere; }
+  .sources { list-style: none; margin: 0; padding: 0; font-size: 8.4pt; columns: 2; column-gap: 0.6in; }
+  .sources li { display: grid; grid-template-columns: 26pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; max-width: none; }
+  .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 7.2pt; color: #245f9c; overflow-wrap: anywhere; }
   dl.why { margin: 0; }
   dl.why > div { margin: 0 0 9pt; }
   dl.why dt { font-weight: 600; }
   dl.why dd { margin: 2pt 0 0; }
   dl.route { margin: 0 0 6pt; }
   dl.route > div { padding: 5pt 0; border-bottom: 0.4pt solid #d5dae0; }
-  dl.route dt { font-size: 7.4pt; color: #5f6672; }
+  dl.route dt { font-size: 8pt; color: #5f6672; }
   dl.route dd { margin: 1pt 0 0; }
   .route-box { border-top: 0.9pt solid #1f2933; padding-top: 8pt; }
   .sig { margin-top: 18pt; padding-top: 8pt; border-top: 0.6pt solid #9aa3ad; }
-  .sig-name { font-size: 11pt; font-weight: 500; margin: 0 0 3pt; }
+  .sig-name { font-size: 12pt; font-weight: 500; margin: 0 0 3pt; }
 
   /* the project team */
   .team { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16pt 0.5in; align-items: start; }
   .team.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6pt; }
-  .tm-k { margin: 0 0 6pt; font-size: 6.8pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
-  .tm-r { margin: 0 0 3pt; font-size: 7.4pt; color: #5f6672; }
-  .tm-v { font-size: 11pt; font-weight: 500; margin: 0 0 3pt; }
-  .tm-v.sm { font-size: 9.6pt; }
-  .tm-s { font-size: 8.2pt; color: #3d4752; margin: 0 0 2pt; }
-  .tm-about { font-size: 8.2pt; color: #3d4752; margin: 10pt 0 0; max-width: 4.4in; }
+  .tm-k { margin: 0 0 6pt; font-size: 7.4pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
+  .tm-r { margin: 0 0 3pt; font-size: 8pt; color: #5f6672; }
+  .tm-v { font-size: 12.5pt; font-weight: 500; margin: 0 0 3pt; }
+  .tm-v.sm { font-size: 10.6pt; }
+  .tm-s { font-size: 9pt; color: #3d4752; margin: 0 0 2pt; }
+  .tm-about { font-size: 9pt; color: #3d4752; margin: 10pt 0 0; max-width: 4.6in; }
   .tm-logo { margin: 14pt 0 0; }
   .tm-logo img { max-width: 2.2in; max-height: 0.8in; }
-  .tm-line { font-size: 9pt; }
+  .tm-line { font-size: 9.8pt; }
   .rule-block { margin-top: 24pt; padding-top: 12pt; border-top: 0.6pt solid #9aa3ad; }
 
   /* the contents */
-  ol.toc { list-style: none; margin: 0; padding: 0; width: 6.2in; }
-  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 8.6pt; padding: 1.6pt 0; max-width: none; }
+  ol.toc { list-style: none; margin: 0; padding: 0; width: 6.6in; }
+  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 9.4pt; padding: 1.6pt 0; max-width: none; }
   ol.toc li b { font-weight: 400; }
   ol.toc .toc-sec { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: 10pt; padding-top: 4pt; }
-  ol.toc .toc-sec b { font-weight: 600; font-size: 9.4pt; }
+  ol.toc .toc-sec b { font-weight: 600; font-size: 10.2pt; }
   ol.toc .toc-p { padding-left: 12pt; color: #3d4752; }
   ol.toc .toc-top { color: #3d4752; }
 
   /* the cover and the dividers: the office's field (the signal blue where none is given), its type in white or ink */
-  .cover .cv-art { position: absolute; left: 0; top: 0; bottom: 0; width: 9.4in; padding: 0.9in 0.6in 0.75in; display: flex; flex-direction: column; }
+  /* the cover spread: the building alone on the left page, the field with the title on the right (the front) */
+  .cover .cv-art { position: absolute; inset: 0; padding: 0.9in 0.9in 0.75in; display: flex; flex-direction: column; }
   .cover .cv-art .sv { position: relative; flex: 1 1 auto; }
   .cover .cv-art .sv > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cover .cv-cap { font-size: 7.2pt; color: #5f6672; margin: 8pt 0 0; }
-  .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 9.4in; background: var(--field); color: var(--field-ink); text-align: right; }
-  .cv-field.full { left: 0; }
-  .cv-top { position: absolute; top: 1.2in; right: 0.85in; left: 0.6in; }
-  .cv-name { font: 300 44pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 10pt; letter-spacing: -0.015em; }
-  .cv-addr { font-size: 12.5pt; font-weight: 500; margin: 0; }
-  .cv-legal { font-size: 8.4pt; margin: 6pt 0 0; opacity: .9; }
-  .cv-mid { position: absolute; top: 4.6in; right: 0.85in; left: 0.6in; }
-  .cv-rule { display: block; width: 3.4in; margin: 0 0 20pt auto; border-top: 0.9pt solid currentColor; opacity: .9; }
-  .cv-kind { font-size: 20pt; font-weight: 400; margin: 0 0 4pt; }
-  .cv-sub { font-size: 9pt; margin: 0 0 3pt; }
-  .cv-date { font-size: 10.5pt; margin: 10pt 0 8pt; }
-  .cv-foot { position: absolute; bottom: 0.6in; right: 0.85in; left: 0.6in; }
+  .cover .cv-cap { font-size: 8pt; color: #5f6672; margin: 8pt 0 0; }
+  .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 0; background: var(--field); color: var(--field-ink); text-align: right; }
+  .cv-top { position: absolute; top: 1.2in; right: 0.9in; left: 3.6in; }
+  .cv-name { font: 300 58pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 12pt; letter-spacing: -0.015em; }
+  .cv-addr { font-size: 15pt; font-weight: 500; margin: 0; }
+  .cv-legal { font-size: 9.4pt; margin: 6pt 0 0; opacity: .9; }
+  .cv-mid { position: absolute; top: 5in; right: 0.9in; left: 3.6in; }
+  .cv-rule { display: block; width: 4.6in; margin: 0 0 22pt auto; border-top: 0.9pt solid currentColor; opacity: .9; }
+  .cv-kind { font-size: 26pt; font-weight: 400; margin: 0 0 5pt; }
+  .cv-sub { font-size: 10.4pt; margin: 0 0 3pt; }
+  .cv-date { font-size: 12pt; margin: 12pt 0 8pt; }
+  .cv-foot { position: absolute; bottom: 0.65in; right: 0.9in; left: 3.6in; }
   .cv-logo { display: inline-block; margin: 0 0 10pt; padding: 8pt 10pt; background: #ffffff; border-radius: 2pt; }
-  .cv-logo img { display: block; max-width: 2.2in; max-height: 0.7in; }
-  .cv-who { font-size: 15pt; font-weight: 600; margin: 0 0 3pt; }
-  .cv-credit { font-size: 6.8pt; margin: 12pt 0 0; opacity: .85; }
+  .cv-logo img { display: block; max-width: 2.6in; max-height: 0.85in; }
+  .cv-who { font-size: 18pt; font-weight: 600; margin: 0 0 4pt; }
+  .cv-credit { font-size: 7.6pt; margin: 14pt 0 0; opacity: .85; }
   .field { background: var(--field); }
   .divider .dv-title { position: absolute; right: 0.6in; left: 3in; top: 4.6in; text-align: right; }
-  .dv-name { font: 300 34pt/1.1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 14pt; color: #14181d; }
-  .dv-list { list-style: none; margin: 0; padding: 0; font-size: 8.6pt; color: #5f6672; }
+  .dv-name { font: 300 40pt/1.1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; color: #14181d; }
+  .dv-list { list-style: none; margin: 0; padding: 0; font-size: 9.6pt; color: #5f6672; }
   .dv-list li { margin: 0 0 2pt; }
 
   /* a standing: its mark and its words, readable in grey on paper */
   /* a figure's standing is words set in weight, never a glyph in a coloured disc: a City submission, not the screen's
      status board (the finish review). What meets reads plain; what goes past a limit, or waits on staff, is heavier */
-  .st { font-size: 7.8pt; font-weight: 500; color: #1f2933; }
+  .st { font-size: 8.6pt; font-weight: 500; color: #1f2933; }
   .st-pass { font-weight: 400; }
   .st-conditional { font-weight: 600; color: #6b4a00; }
   .st-uncertain { font-weight: 600; }

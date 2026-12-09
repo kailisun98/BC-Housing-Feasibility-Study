@@ -31,12 +31,15 @@ class TheSpreads(unittest.TestCase):
     def setUp(self):
         self.js = read("preapp.js")
 
-    def test_a_cover_then_two_eleven_by_seventeen_pages_to_a_pdf_page(self):
+    def test_two_eleven_by_seventeen_pages_to_every_pdf_page(self):
         self.assertIn('export const PREAPP_TITLE = "Preliminary Project Inquiry"', self.js)
         self.assertIn("export function preappDocument(run, info = {})", self.js)
         self.assertIn("@page { size: 34in 11in; margin: 0; }", self.js)
-        self.assertIn("@page cover { size: 17in 11in; margin: 0; }", self.js)
-        self.assertIn(".pg.cover { page: cover;", self.js)
+        # one sheet size throughout, the cover too: a browser's print dialog (the web build's only way to a PDF) gives
+        # every sheet the first one's size, and a 17 x 11 cover squeezed each spread to half its width (Kai, 8 Dec 2026)
+        self.assertNotIn("@page cover", self.js)
+        self.assertNotIn("page: cover", self.js)
+        self.assertIn('<div class="spread cover"><div class="pg l cv-left">${pages[0].art}</div><div class="pg r cv-front">${pages[0].body}</div></div>', self.js)
         self.assertIn(".spread { display: flex; width: 34in; height: 11in;", self.js)
         self.assertIn(".pg { position: relative; flex: 0 0 17in; width: 17in; height: 11in;", self.js)
         # a page's number is its place; a left page is footed with the office, a right with the project

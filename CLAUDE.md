@@ -3472,6 +3472,51 @@ Kai: "Yes, fix 1". What a later session must know:
 - Not done: the R1-1 panel's own FSR (`r11.py`'s `gfa / area`, and `r11.js`) does not count a kept house. Those files
   were another session's uncommitted work.
 
+## The plates meet the setbacks, the plans north up and larger (8 Dec 2026)
+
+Kai, from screenshots of a three-storey apartment on a 15.2 × 37.2 m lot: "when I manually change setback line, the
+floorplates should also change to meet the setbacks for a midrise. Orient the plans so that up is always north. also
+fix the layouts of the overview here. it should not be this small." Asked how to keep the FSR when the plate grows, Kai
+chose **"Top storey steps back"**: the lower storeys fill what the setbacks leave, and the top one takes the rest.
+- **The step-back.** `limits.step_back(gfa, plate, storeys)` → {whole, upper_m2} or None. It is None under two storeys,
+  where the floor area fills every storey, and where the top would be within `SPARE_MAX` (5%) of the plate or under
+  `PART_FLOOR_MIN` (25%) of it. `limits.stepped_words` gives the sentence: "2 of the whole 352 m² plate and the top one
+  stepped back to 199 m²". `massing.build` applies it only where the option sets `top_steps_back: true`. `limits.design`
+  (the architect's building) and `limits.fill_option` (the envelope filled) set it. It applies only to an apartment of
+  2 to `MIDRISE_MAX_STOREYS` (6) storeys, with storeys and floor area given, no wing, no turn, no `option.massing` and
+  no layout zones or cores. The committed options do not set it, so their runs are unchanged.
+  - A deep plate keeps its width and steps back from the rear. A wide one keeps its depth and steps back from the side
+    away from the street corner.
+  - The proposed mass gains `upper` {x, y, w, d, area_m2, from_level} and two `tiers` (the second with `inset_m`).
+    `plates_m2` is plate × storeys and `gfa_m2` the tiers' sum.
+  - A warning says how the floor area is split between the floors.
+- **The plans.** `layout._solve_any` sends a mass with `upper` to `_solve_tower`, with P = `from_level`. The roof round
+  the top is voids named "Roof" with `step: true`. The top keeps the lower floors' cores where every core it meets
+  stands wholly inside it. Otherwise it is laid out with its own core, and the warning says one core through both is
+  the architect's to draw. The plate record carries `upper` {…, cores: "through" | "own"}.
+  - `_step_insets` reads a full-width step void as a front or rear step only. A deep rear void had read as a left step
+    of the whole width.
+  - `memo.markdown` prints a stepped mass by its tiers ("352 m² × 2 + 200 m² × 1 storeys").
+  - On the invented lot the top keeps its own core and its exits fail separation (4.8 m against 9 m). That is said in
+    the plans, not fixed.
+- **North up.** `layout._plan_frame(plate, turn)` turns a plate by a quarter turn (`rot`, the turned extents, the
+  street's side on the sheet). `_plan(..., turn=q)` draws every zone, stair, door swing, travel path and entry through
+  it. The labels stay level, the street is named on its own side (rotated on the left or right), and the dimensions
+  stay to the right and bottom. `svg_plans` and `svg_plans_together` turn by `project_turn(plate_bearing)`, as the code
+  site plan and the page's floor picker already did. Their north arrows show `bearing - q`, and their titles say
+  "project north up" where the site has a bearing. A site with no context frame stays street-down.
+- **Larger.** The overview is laid out for a 960 px sheet. Plans taller than wide stand side by side, scaled to 400 px
+  tall; others go one a row, up to 260 px tall. The probe's plate went from 74 to 148 px wide, and 998's from 560 to 800.
+  The travel figure has four more places to go, past a short path's ends, so it no longer sits on a corridor's label.
+- The eight committed runs' `plans.svg`, and the copy inlined in each `memo.html`, are redrawn from their own
+  `layout.json`, `massing.json` and ledger, with nothing else in them changed. That is a separate commit, made after the
+  window-wall session's re-run of those runs, which was made from the code before this change.
+- `tests/test_setbacks_north_up.py` (13 tests). Checked in the browser on 998 E 19th Ave at 2 storeys: the ground fills
+  69.6 × 27.5 m, Level 2 steps back with its roof at the left end, and exits pass. The plans sheet is 818 px in the
+  column; at phone width it fits without sideways scroll.
+- Not done: the title block's Plate cell gives the lower plate only. The section and elevations draw the tiers through
+  the existing tier code, which was not looked at again for this.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

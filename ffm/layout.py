@@ -1001,15 +1001,18 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     """A tower: the podium's floors on the podium plate and the tower's floors on the tower plate over it (massing's
     `tower`), each laid out as a plate of its own and joined, the ground around the tower plate on its floors a cut-out
     (the podium's roof). The podium takes the ground floor's uses and the homes it holds, the tower the rest. Without a
-    podium the tower plate runs from the ground."""
+    podium the tower plate runs from the ground. A mid-rise whose top storeys step back (massing's `upper`, 8 Dec 2026)
+    is laid out the same way: the lower storeys on the whole plate, the top ones on theirs, the roof round it a cut-out;
+    the top takes the lower floors' cores where they stand inside it, so the stairs run through."""
     import copy
     pm = next(x for x in massing["masses"] if x["name"] == "proposed")
-    tw = pm["tower"]
-    P = int(pm.get("podium_storeys") or 0)
+    upper = None if pm.get("tower") else pm.get("upper")
+    tw = upper or pm["tower"]
+    P = int(upper["from_level"]) if upper else int(pm.get("podium_storeys") or 0)
     S = int(pm["storeys"])
 
     def sub(r: dict, storeys: int) -> dict:
-        mass = {k: v for k, v in pm.items() if k not in ("parts", "plate_origin", "angle_deg", "tower", "tiers")}
+        mass = {k: v for k, v in pm.items() if k not in ("parts", "plate_origin", "angle_deg", "tower", "tiers", "upper", "plates_m2")}
         mass.update(footprint=[[r["x"], r["y"]], [r["x"] + r["w"], r["y"]], [r["x"] + r["w"], r["y"] + r["d"]], [r["x"], r["y"] + r["d"]]],
                     plate_width_m=r["w"], plate_depth_m=r["d"], storeys=storeys)
         return {**massing, "masses": [mass] + [m for m in massing["masses"] if m["name"] != "proposed"]}
@@ -1024,16 +1027,35 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     prog_b = {**prog, "units_total": sum(owed.values()), "no_lobby": True, "accessible_units": 0,
               "blocks": [{**b, "count": owed[b["key"]], "area_m2": round(owed[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed.get(b["key"])]}
     B = _solve_plate(site, option, ledger, sub(tw, S - P), prog_b) if prog_b["units_total"] else None
+    aligned = False
+    if upper and B:
+        # the stairs run through: the top floors take the lower floors' cores that reach into the top's plate, where every
+        # one of them stands wholly inside it (a stair cut by the step line runs nowhere), kept where that places as many
+        # homes with exits no worse; a core wholly on the roof stops under it
+        def meets(c: dict) -> bool:
+            return c["x"] < tw["x"] + tw["w"] - 0.05 and tw["x"] < c["x"] + c["w"] - 0.05 and c["y"] < tw["y"] + tw["d"] - 0.05 and tw["y"] < c["y"] + c["d"] - 0.05
+        cores = [{k: z[k] for k in ("x", "y", "w", "d")} for z in A["floors"][-1]["zones"] if z["block"] == "core"]
+        cores = [c for c in cores if meets(c)]
+        inside = cores and all(c["x"] >= tw["x"] - 0.05 and c["y"] >= tw["y"] - 0.05 and c["x"] + c["w"] <= tw["x"] + tw["w"] + 0.05
+                               and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05 for c in cores)
+        if inside:
+            opt_b = {**option, "layout": {**(option.get("layout") if isinstance(option.get("layout"), dict) else {}), "cores": cores}}
+            B2 = _solve_plate(site, opt_b, ledger, sub(tw, S - P), copy.deepcopy(prog_b))
+            rank = lambda x: _STATUS_RANK.get((x.get("egress") or {}).get("status"), 0)
+            if B2["units_placed"] >= B["units_placed"] and rank(B2) <= rank(B):
+                B, aligned = B2, True
     f2f = float(pm["floor_to_floor_m"])
     top = A["floors"][-1]["z"] + f2f
     floors = [dict(fl) for fl in A["floors"]]
     r2 = lambda v: round(v, 2)
-    # the podium roof round the tower plate, on each tower floor: cut-outs, not floor area
+    # the podium roof round the tower plate, on each tower floor: cut-outs, not floor area; over a stepped mid-rise, the
+    # roof of the floor below, marked `step` so the elevations draw the top floor stepped in
     ring_voids = []
     for x, y, w, d in ((pod["x"], pod["y"], pod["w"], tw["y"] - pod["y"]), (pod["x"], tw["y"] + tw["d"], pod["w"], pod["y"] + pod["d"] - tw["y"] - tw["d"]),
                        (pod["x"], tw["y"], tw["x"] - pod["x"], tw["d"]), (tw["x"] + tw["w"], tw["y"], pod["x"] + pod["w"] - tw["x"] - tw["w"], tw["d"])):
         if w > 0.05 and d > 0.05:
-            ring_voids.append({"block": "void", "label": "Podium roof", "x": r2(x), "y": r2(y), "w": r2(w), "d": r2(d), "area_m2": round(w * d, 1), "side": "front"})
+            ring_voids.append({"block": "void", "label": "Roof" if upper else "Podium roof", "x": r2(x), "y": r2(y), "w": r2(w), "d": r2(d), "area_m2": round(w * d, 1), "side": "front",
+                               **({"name": "Roof", "step": True} if upper else {})})
     for i in range(S - P):
         lv = P + i
         zones = [dict(z) for z in (B["floors"][i]["zones"] if B else [])] + [dict(v) for v in ring_voids]
@@ -1041,20 +1063,31 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
             zones.append({"block": "spare", "label": "Spare", "x": r2(tw["x"]), "y": r2(tw["y"]), "w": r2(tw["w"]), "d": r2(tw["d"]), "area_m2": round(tw["w"] * tw["d"], 1), "side": "front"})
         floors.append({"level": lv, "name": f"Level {lv + 1}", "z": _floor_z(option, lv, f2f) if own_storey_heights(option, S) else round(top + i * f2f, 2), "zones": zones,
                        "spare_m2": (B["floors"][i]["spare_m2"] if B else round(tw["w"] * tw["d"], 1))})
-    plate = dict(A["plate"], storeys=S, arrangement="tower",
-                 tower={**{k: r2(tw[k]) for k in ("x", "y", "w", "d")}, "from_level": P, "arrangement": (B["plate"]["arrangement"] if B else None)})
+    rect = {**{k: r2(tw[k]) for k in ("x", "y", "w", "d")}, "from_level": P, "arrangement": (B["plate"]["arrangement"] if B else None)}
+    # a stepped mid-rise keeps the lower floors' arrangement (the plans, the homes board and the memo read a tower by
+    # `arrangement` "tower") and says its top in `upper`
+    plate = (dict(A["plate"], storeys=S, upper={**rect, "cores": "through" if aligned else "own"}) if upper else
+             dict(A["plate"], storeys=S, arrangement="tower", tower=rect))
     shortfall = [s for s in A["shortfall"] if not s.get("units")] + (list(B["shortfall"]) if B else [{**s} for s in A["shortfall"] if s.get("units")])
     warnings = [w for w in A["warnings"] + (B["warnings"] if B else []) if w not in (massing.get("warnings") or [])]
     warnings = list(dict.fromkeys(warnings))
-    warnings.insert(0, f"A tower: {P} podium floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, and {S - P} tower floors of {tw['w']:g} × {tw['d']:g} m ({tw['w'] * tw['d']:,.0f} m²) over them. "
-                       "Each is laid out with its own core here; where the tower's core lands in the podium is the architect's to draw (one core runs through both).")
+    k = S - P
+    if upper:
+        warnings.insert(0, f"The top {'storey' if k == 1 else f'{k} storeys'} step{'s' if k == 1 else ''} back: {P} floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, "
+                           f"and {'the top one' if k == 1 else f'the top {k}'} of {tw['w']:g} × {tw['d']:g} m ({tw['w'] * tw['d']:,.0f} m²) over them, the roof of the floor below round it. "
+                           + ("The stairs and the elevator run through: the top floor keeps the cores of the floors below." if aligned else
+                              "The top is laid out with its own core here; one core running through both is the architect's to draw."))
+    else:
+        warnings.insert(0, f"A tower: {P} podium floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, and {S - P} tower floors of {tw['w']:g} × {tw['d']:g} m ({tw['w'] * tw['d']:,.0f} m²) over them. "
+                           "Each is laid out with its own core here; where the tower's core lands in the podium is the architect's to draw (one core runs through both).")
     L = _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited=False, geometry=[])
     ea, eb = A.get("egress"), (B or {}).get("egress")
     if ea:
         per = list(ea["floors"]) + [dict(f, level=f["level"] + P, name=f"Level {f['level'] + P + 1}") for f in ((eb or {}).get("floors") or [])]
         overall = max((f["status"] for f in per), key=lambda s: _STATUS_RANK.get(s, 0)) if per else "pass"
+        lo, hi = ("The lower floors", "The top floor" if k == 1 else "The top floors") if upper else ("The podium", "The tower")
         L["egress"] = {**ea, "floors": per, "status": overall,
-                       "summary": f"The podium: {ea.get('summary') or ''}" + (f" The tower: {eb.get('summary') or ''}" if eb else "")}
+                       "summary": f"{lo}: {ea.get('summary') or ''}" + (f" {hi}: {eb.get('summary') or ''}" if eb else "")}
     return L
 
 
@@ -1480,7 +1513,8 @@ def _solve_any(site: dict, option: dict, ledger: dict, massing: dict) -> dict[st
     pm_ = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
     if building_type(option) == "ground_oriented":
         return _solve_ground_oriented(site, option, ledger, massing, prog)
-    if pm_.get("tower"):
+    # a tower, and a mid-rise whose top storeys step back (massing's `upper`, 8 Dec 2026): two plates, one over the other
+    if pm_.get("tower") or pm_.get("upper"):
         return _solve_tower(site, option, ledger, massing, prog)
     # a plate in two parts (massing: the plate box and a wing beside it) is laid out part by part and joined
     parts = pm_.get("parts")
@@ -3683,39 +3717,85 @@ def _entry_x(L: dict, fl: dict) -> float:
     return core["x"] + core["w"] / 2 if core else p["x"] + p["width_m"] / 2
 
 
+def _plan_frame(p: dict, turn: int = 0) -> dict:
+    """A plate as a plan sheet draws it, turned clockwise on the sheet by `turn` (0, 90, 180 or -90: project_turn,
+    project north up; 0 the street at the bottom): `rot` gives a plate vector's direction on the sheet (y down), `u0` and
+    `v0` the turned plate's least corner, `w_m` × `d_m` its extent across and down the sheet, and `street` the side the
+    street is on, (0, 1) the bottom, (0, -1) the top, (-1, 0) the left, (1, 0) the right. Pure."""
+    q = int(turn or 0) % 360
+    cq, sq = round(math.cos(math.radians(q))), round(math.sin(math.radians(q)))
+    rot = lambda x, y: (cq * x + sq * y, sq * x - cq * y)
+    W, D = float(p["width_m"]), float(p["depth_m"])
+    cs = [rot(0, 0), rot(W, 0), rot(W, D), rot(0, D)]
+    return {"q": q, "rot": rot, "u0": min(c[0] for c in cs), "v0": min(c[1] for c in cs),
+            "w_m": W if q in (0, 180) else D, "d_m": D if q in (0, 180) else W, "street": rot(0, -1)}
+
+
+def _plan_room(street: tuple) -> tuple[float, float, float]:
+    """The room a plan wants above, left of and right of its plate for the street's name, the entry and the dimensions,
+    on whichever side the turn put the street (the width dimensioned under the plate, the depth at its right). Pure."""
+    return (44.0 if street == (0, -1) else 0.0), (44.0 if street == (-1, 0) else 0.0), (112.0 if street == (1, 0) else 64.0)
+
+
 def _plan(out: list[str], L: dict, fl: dict, ox: float, oy: float, scale: float, title: str, eg: dict | None = None,
-          street: str | None = None, room: float | None = None, bare: bool = False, entry: bool = True) -> None:
-    """One floor of a plate at (ox, oy). `bare`: the plate and its blocks only, for a plan of several buildings
-    (`svg_plans_together`), which draws the title, the dimensions and the street once for all of them."""
+          street: str | None = None, room: float | None = None, bare: bool = False, entry: bool = True, turn: int = 0) -> None:
+    """One floor of a plate, its top-left corner as drawn at (ox, oy). `bare`: the plate and its blocks only, for a plan
+    of several buildings (`svg_plans_together`), which draws the title, the dimensions and the street once for all of
+    them. `turn`: the quarter turn the sheet stands at (`_plan_frame`; 8 Dec 2026, Kai: "Orient the plans so that up is
+    always north"), the labels kept level and the street named on its own side."""
     p = L["plate"]
     room = room or 10_000.0
+    tf = _plan_frame(p, turn)
+    sx, sy = tf["street"]
+    top_x, left_x, _ = _plan_room(tf["street"])
     if not bare:
-        out.append(f'<text x="{ox:.1f}" y="{oy - (22 if eg else 8):.1f}" font-size="13" font-weight="600">{_esc(title)}</text>')
+        out.append(f'<text x="{ox - left_x:.1f}" y="{oy - top_x - (22 if eg else 8):.1f}" font-size="13" font-weight="600">{_esc(title)}</text>')
     if eg and not bare:
         colour = STATUS_TONE.get(eg["status"], TONES["muted"])
         parts = egress_line(eg).split(" · ")
         # the line as long as the sheet allows: the trailing figures go first, the status stays
         words = next((" · ".join(parts[:k] + parts[-1:]) for k in range(len(parts) - 1, 0, -1) if _tw("Egress: " + " · ".join(parts[:k] + parts[-1:]), 10.5) <= room), parts[-1])
-        out.append(f'<text x="{ox:.1f}" y="{oy - 7:.1f}" font-size="10.5" fill="{colour}">Egress: {_esc(words)}</text>')
-    pw, pd = p["width_m"] * scale, p["depth_m"] * scale
+        out.append(f'<text x="{ox - left_x:.1f}" y="{oy - top_x - 7:.1f}" font-size="10.5" fill="{colour}">Egress: {_esc(words)}</text>')
+    pw, pd = tf["w_m"] * scale, tf["d_m"] * scale
     out.append(f'<rect x="{ox:.1f}" y="{oy:.1f}" width="{pw:.1f}" height="{pd:.1f}" fill="{TONES["lot"]}" stroke="{TONES["ink"]}" stroke-width="1.2"/>')
-    # the street is at the bottom of every plan in the set, as on FIG 01 (15 Nov 2026): the plate's y runs from the
-    # street side, so a zone is drawn from the far edge down
-    P = lambda x, y: (ox + (x - p["x"]) * scale, oy + (p["depth_m"] - (y - p["y"])) * scale)
+    # the plate's y runs from the street side; turned 0 the street is at the bottom, so a zone is drawn from the far edge
+    # down (15 Nov 2026), and the turn takes the plate round with it
+    rot, u0, v0 = tf["rot"], tf["u0"], tf["v0"]
+
+    def P(x: float, y: float) -> tuple[float, float]:
+        u, v = rot(x - p["x"], y - p["y"])
+        return ox + (u - u0) * scale, oy + (v - v0) * scale
+
+    def R(z: dict) -> tuple[float, float, float, float]:
+        (ax, ay), (bx, by) = P(z["x"], z["y"]), P(z["x"] + z["w"], z["y"] + z["d"])
+        return min(ax, bx), min(ay, by), abs(bx - ax), abs(by - ay)
+
     for z in fl["zones"]:
-        x, y = P(z["x"], z["y"] + z["d"])
-        w, d = z["w"] * scale, z["d"] * scale
+        x, y, w, d = R(z)
         dash = ' stroke-dasharray="3 2"' if z["block"] == "spare" else ""
         out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{TONES.get(z["block"], TONES["other"])}" stroke="{TONES["muted"]}" stroke-width="0.8"{dash}/>')
-    # the stairs in the cores and their exit doors (20 Nov 2026: the plans showed no stair, door or entry)
+    # the stairs in the cores and their exit doors (20 Nov 2026: the plans showed no stair, door or entry), each handed to
+    # `_draw_stair` as it stands on the sheet: a box square to the page and its doors on the page's faces
+    P0 = lambda x, y: (x * scale, -y * scale)
+    face_on_sheet = {(0, 1): "y0", (0, -1): "y1", (-1, 0): "x0", (1, 0): "x1"}
+    normal = {"y0": (0, -1), "y1": (0, 1), "x0": (-1, 0), "x1": (1, 0)}
     for z in fl["zones"]:
         if z["block"] == "core":
             for s in _stair_boxes(z, fl["zones"]):
-                _draw_stair(out, s, P, scale)
+                X, Y, Wd, Hd = R(s)
+                # a door's leaf runs from its hinge along +x (a y face) or +y (an x face) of the plate; `_draw_stair` draws
+                # it rightward or up the sheet, so the hinge it is handed is the leaf's end that keeps it where it was
+                r_m = min(DOOR_M, (s["w"] if s["d"] >= s["w"] else s["d"]) * 0.45)
+                doors = []
+                for hx, hy, face in s["doors"]:
+                    a, b = P(hx, hy), P(*((hx + r_m, hy) if face in ("y0", "y1") else (hx, hy + r_m)))
+                    f2 = face_on_sheet[rot(*normal[face])]
+                    hinge = (a if a[0] <= b[0] else b) if f2 in ("y0", "y1") else (a if a[1] >= b[1] else b)
+                    doors.append((hinge[0] / scale, -hinge[1] / scale, f2))
+                _draw_stair(out, {"x": X / scale, "y": -(Y + Hd) / scale, "w": Wd / scale, "d": Hd / scale, "kind": s["kind"], "doors": doors}, P0, scale)
     labels: list[tuple[float, float, float, float]] = []     # the zone labels' boxes, so the travel figure keeps clear
     for z in fl["zones"]:
-        x, y = P(z["x"], z["y"] + z["d"])
-        w, d = z["w"] * scale, z["d"] * scale
+        x, y, w, d = R(z)
         if z.get("accessible"):
             out.append(f'<circle cx="{x + 7:.1f}" cy="{y + 7:.1f}" r="3.2" fill="{TONES["accessible"]}"/>')
         if d < 13 or z["block"] == "core":
@@ -3731,37 +3811,54 @@ def _plan(out: list[str], L: dict, fl: dict, ox: float, oy: float, scale: float,
     # the farthest travel path: the unit's door, across to the corridor's axis, along it to the exit
     fu = (eg or {}).get("farthest_unit")
     if fu:
-        px = lambda x: ox + (x - p["x"]) * scale
-        py = lambda y: oy + (p["depth_m"] - (y - p["y"])) * scale
         (dx, dy), (ex, ey) = fu["door"], fu["exit"]
         corner = (dx, ey) if abs(dy - ey) <= abs(dx - ex) else (ex, dy)
+        (ax, ay), (cx_, cy_), (bx, by) = P(dx, dy), P(*corner), P(ex, ey)
         over = eg["farthest_travel_m"] > eg["travel_limit_m"] + 1e-6
         tone = TONES["envelope"] if over else TONES["ink"]
-        out.append(f'<polyline points="{px(dx):.1f},{py(dy):.1f} {px(corner[0]):.1f},{py(corner[1]):.1f} {px(ex):.1f},{py(ey):.1f}" fill="none" stroke="{tone}" stroke-width="1.4" stroke-dasharray="4 2"/>')
-        out.append(f'<circle cx="{px(dx):.1f}" cy="{py(dy):.1f}" r="2.4" fill="{tone}"/>')
-        out.append(f'<path d="M {px(ex) - 3:.1f} {py(ey) - 3:.1f} L {px(ex) + 3:.1f} {py(ey) + 3:.1f} M {px(ex) - 3:.1f} {py(ey) + 3:.1f} L {px(ex) + 3:.1f} {py(ey) - 3:.1f}" stroke="{tone}" stroke-width="1.4"/>')
-        mx, my = (px(corner[0]) + px(ex)) / 2, (py(corner[1]) + py(ey)) / 2
+        out.append(f'<polyline points="{ax:.1f},{ay:.1f} {cx_:.1f},{cy_:.1f} {bx:.1f},{by:.1f}" fill="none" stroke="{tone}" stroke-width="1.4" stroke-dasharray="4 2"/>')
+        out.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="2.4" fill="{tone}"/>')
+        out.append(f'<path d="M {bx - 3:.1f} {by - 3:.1f} L {bx + 3:.1f} {by + 3:.1f} M {bx - 3:.1f} {by + 3:.1f} L {bx + 3:.1f} {by - 3:.1f}" stroke="{tone}" stroke-width="1.4"/>')
+        mx, my = (cx_ + bx) / 2, (cy_ + by) / 2
         fig = f'{eg["farthest_travel_m"]:.1f} m'
         half = _tw(fig, 10) / 2
         clear = lambda cx, cy: not any(a < cx + half and cx - half < c and b < cy + 2 and cy - 9 < e for a, b, c, e in labels)
-        # beside the path where a zone's name is not; above it, below it, then by the door
-        lx, ly = next(((cx, cy) for cx, cy in ((mx, my - 4), (mx, my + 13), (px(dx), py(dy) - 6), (px(dx), py(dy) + 13)) if clear(cx, cy)), (mx, my - 4))
+        # beside the path where a zone's name is not; above it, below it, by the door, then past either end of a short
+        # path (a corridor standing down a turned sheet, 8 Dec 2026, carries its name where the figure would go)
+        spots = ((mx, my - 4), (mx, my + 13), (ax, ay - 6), (ax, ay + 13), (max(ax, bx) + half + 6, by + 4), (min(ax, bx) - half - 6, ay + 4),
+                 (mx, my - 16), (mx, my + 25))
+        lx, ly = next(((cx, cy) for cx, cy in spots if clear(cx, cy)), (mx, my - 4))
         out.append(f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="10" text-anchor="middle" fill="{tone}" stroke="{TONES["paper"]}" stroke-width="2.5" paint-order="stroke">{fig}</text>')
     bottom = oy + pd
-    # the entry, on the ground floor's street side
+    # the entry, on the ground floor's street side, wherever the turn put it
     if fl["level"] == 0 and entry:
-        ex = P(_entry_x(L, fl), 0)[0]
-        out.append(f'<path d="M{ex:.1f} {bottom + 20:.1f}V{bottom + 3:.1f}M{ex - 4:.1f} {bottom + 9:.1f}L{ex:.1f} {bottom + 3:.1f}L{ex + 4:.1f} {bottom + 9:.1f}" stroke="{TONES["ink"]}" stroke-width="1.4" fill="none"/>')
-        out.append(f'<text x="{ex + 6:.1f}" y="{bottom + 19:.1f}" font-size="9.5" fill="{TONES["ink"]}">entry</text>')
+        fx, fy = P(_entry_x(L, fl), p["y"])
+        tx, ty = sy, -sx         # along the street face
+        tip = (fx + 3 * sx, fy + 3 * sy)
+        out.append(f'<path d="M{fx + 20 * sx:.1f} {fy + 20 * sy:.1f}L{tip[0]:.1f} {tip[1]:.1f}M{fx + 9 * sx - 4 * tx:.1f} {fy + 9 * sy - 4 * ty:.1f}L{tip[0]:.1f} {tip[1]:.1f}'
+                   f'L{fx + 9 * sx + 4 * tx:.1f} {fy + 9 * sy + 4 * ty:.1f}" stroke="{TONES["ink"]}" stroke-width="1.4" fill="none"/>')
+        ex_, ey_ = ((fx + 6, fy + 19) if (sx, sy) == (0, 1) else (fx + 6, fy - 11) if (sx, sy) == (0, -1) else
+                    (fx + 6, fy - 7) if (sx, sy) == (1, 0) else (fx - 6, fy - 7))
+        anchor = ' text-anchor="end"' if (sx, sy) == (-1, 0) else ""
+        out.append(f'<text x="{ex_:.1f}" y="{ey_:.1f}" font-size="9.5"{anchor} fill="{TONES["ink"]}">entry</text>')
     if bare:
         return
-    # the width dimensioned at the bottom with the street named under it, the depth at the right (8 Dec 2026, Kai:
-    # "always pull dimension lines to right and bottom, dimension lines should be thinner")
+    # the extent across the sheet dimensioned at the bottom, the extent down it at the right (8 Dec 2026, Kai: "always
+    # pull dimension lines to right and bottom, dimension lines should be thinner"); the street named on its own side
+    across, down = (p["width_m"], p["depth_m"]) if tf["q"] in (0, 180) else (p["depth_m"], p["width_m"])
     dy = bottom + 27
-    out += _dim_line(ox, dy, ox + pw, dy, f'{p["width_m"]} m')
-    st = f"{street} · street side" if street else "street side"
-    out.append(f'<text x="{ox + pw / 2:.1f}" y="{dy + 25:.1f}" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}">{_esc(st.upper())}</text>')
-    out += _dim_line(ox + pw + 12, oy, ox + pw + 12, bottom, f'{p["depth_m"]} m')
+    out += _dim_line(ox, dy, ox + pw, dy, f'{across} m')
+    rx = ox + pw + (38 if (sx, sy) == (1, 0) else 12)
+    out += _dim_line(rx, oy, rx, bottom, f'{down} m')
+    st = _esc((f"{street} · street side" if street else "street side").upper())
+    look = f'font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}"'
+    if (sx, sy) == (0, 1):
+        out.append(f'<text x="{ox + pw / 2:.1f}" y="{dy + 25:.1f}" {look}>{st}</text>')
+    elif (sx, sy) == (0, -1):
+        out.append(f'<text x="{ox + pw / 2:.1f}" y="{oy - 30:.1f}" {look}>{st}</text>')
+    else:
+        x_ = ox - 34 if sx < 0 else rx + 12 + _tw(f'{down} m', 10)     # past the depth's figure
+        out.append(f'<text x="{x_:.1f}" y="{oy + pd / 2:.1f}" transform="rotate({-90 if sx < 0 else 90} {x_:.1f} {oy + pd / 2:.1f})" {look}>{st}</text>')
 
 
 def _dim_line(x0: float, y0: float, x1: float, y1: float, label: str | None, fs: float = 10.0) -> list[str]:
@@ -3843,16 +3940,29 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     p = L["plate"]
     levels = _typical_levels(L)
     pad = 48
-    # one plan per row, each as wide as the sheet allows, so the drawing stays legible in a 400 px column
-    # (a plate the yards left no width or depth, 16 Nov 2026, is scaled as if it were a metre: nothing divides by zero)
-    scale = max(3.0, min(560 / max(p["width_m"], 1.0), 200 / max(p["depth_m"], 1.0)))
-    pw, pd = p["width_m"] * scale, p["depth_m"] * scale
+    # project north up (8 Dec 2026, Kai: "Orient the plans so that up is always north"): the plate turned by the quarter
+    # turn nearest north, as the code site plan and the page's own floor plans are, the north arrow showing what is left
+    q = project_turn(bearing)
+    tf = _plan_frame(p, q)
+    top_x, left_x, right_x = _plan_room(tf["street"])
+    # the plans as large as a 960 px sheet allows (8 Dec 2026, Kai: "fix the layouts of the overview here. it should not be
+    # this small": a deep plate stood 74 px wide, one plan a row, on a 640 px sheet): plans taller than wide stand side by
+    # side, the others one a row (a plate the yards left no width or depth, 16 Nov 2026, is scaled as if it were a metre)
+    sheet_w, gap = 960.0, 28.0
+    side = len(levels) > 1 and tf["w_m"] < tf["d_m"]
+    if side:
+        col_room = (sheet_w - 2 * pad - (len(levels) - 1) * gap) / len(levels)
+        scale = max(3.0, min((col_room - left_x - right_x) / max(tf["w_m"], 1.0), 400 / max(tf["d_m"], 1.0)))
+    else:
+        scale = max(3.0, min((sheet_w - 2 * pad - left_x - right_x) / max(tf["w_m"], 1.0), 260 / max(tf["d_m"], 1.0)))
+    pw, pd = tf["w_m"] * scale, tf["d_m"] * scale
     eg = L.get("egress")
     head = 14 if eg else 0
-    row = pd + 84 + head
-    # the plans from the left margin, the depth dimensioned at their right (8 Dec 2026)
-    width = max(pad + pw + 64 + pad, 640)
+    row = top_x + pd + 84 + head
+    col = left_x + pw + right_x          # one plan with its street's name and its dimensions
+    width = max(pad + (len(levels) * col + (len(levels) - 1) * gap if side else col) + pad, 640)
     inner = width - 2 * pad
+    room = col + gap - 8 if side else inner      # what a plan's title and exits line may take
     point = p.get("arrangement") == "point"
     walkup = p.get("arrangement") == "walkup"
     gor = p.get("arrangement") == "ground_oriented"
@@ -3896,12 +4006,12 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     drawn = {z["block"] for fl in L.get("floors") or [] for z in fl.get("zones") or []}
     keys += [k for k in ("design_space", "commercial", "other", "void") if k in drawn and k in TONES and k not in keys]
     legend, leg_h = _legend(pad, 0, keys, inner, short=True)
-    ly = pad + 24 + len(levels) * row + 14
+    ly = pad + 24 + (1 if side else len(levels)) * row + 14
     bar_y = ly + leg_h + 22
     foot_y = bar_y + 44
     height = foot_y + 16 * _foot_lines(lines, inner) + 16
     out = _svg_open(width, height, "Floor plans by program")
-    out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">Plans by program · metres, street at the bottom</text>')
+    out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">Plans by program · metres, {"project north up" if bearing is not None else "street at the bottom"}</text>')
     names = {0: "Ground floor"}
     for i, lv in enumerate(levels):
         fl = L["floors"][lv]
@@ -3916,16 +4026,17 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
             name = fl["name"]
         names[lv] = name
         spare = f' · {fl["spare_m2"]:,.0f} m² spare' if fl["spare_m2"] > 5 else ""
-        title = _fit([f"{name}: {homes}{spare}" if homes else f"{name}{spare}", f"{name}: {homes}" if homes else name, name], inner - 30, 13) or name
-        _plan(out, L, fl, pad, pad + 24 + i * row + 14 + head, scale, title,
-              eg["floors"][lv] if eg and lv < len(eg["floors"]) else None, street=street, room=inner)
+        title = _fit([f"{name}: {homes}{spare}" if homes else f"{name}{spare}", f"{name}: {homes}" if homes else name, name], room - 30, 13) or name
+        ox = pad + (i * (col + gap) if side else 0) + left_x
+        oy = pad + 24 + (0 if side else i * row) + 14 + head + top_x
+        _plan(out, L, fl, ox, oy, scale, title, eg["floors"][lv] if eg and lv < len(eg["floors"]) else None, street=street, room=room, turn=q)
     out += _shift(legend, 0, ly)
     out.append(f'<circle cx="{pad + 6}" cy="{ly + leg_h + 2:.1f}" r="3.2" fill="{TONES["accessible"]}"/><text x="{pad + 16}" y="{ly + leg_h + 6:.1f}" font-size="11" fill="{TONES["muted"]}">accessible unit</text>')
     bar, bw = _scale_bar(pad, bar_y, scale)
     out += bar
     if bearing is not None:
-        # the north arrow at the sheet's bottom right (8 Dec 2026, Kai)
-        out += _north(width - pad - 14, bar_y + 2, bearing)
+        # the north arrow at the sheet's bottom right (8 Dec 2026, Kai), true north on the turned sheet
+        out += _north(width - pad - 14, bar_y + 2, bearing - q)
     out += _foot(lines, pad, foot_y, inner)
     out.append("</svg>")
     return "\n".join(out)
@@ -3938,28 +4049,41 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
     buildings' faces and the gaps between them dimensioned along the right and the bottom, the scale bar, the key and
     the north arrow at the bottom right. `every` is each building's layout (its plate in the lot's metres). Pure."""
     plates = [x["plate"] for x in every]
-    X0 = min(p["x"] for p in plates)
-    X1 = max(p["x"] + p["width_m"] for p in plates)
-    Y0 = min(p["y"] for p in plates)
-    Y1 = max(p["y"] + p["depth_m"] for p in plates)
-    Wm, Dm = max(X1 - X0, 1.0), max(Y1 - Y0, 1.0)
+    # project north up (8 Dec 2026, Kai: "Orient the plans so that up is always north"): the lot turned by the quarter
+    # turn nearest north, as `svg_plans` turns a plate, each building keeping its place on the turned lot; a rectangle
+    # of the lot is (u0, v0, across, down) in metres on the turned sheet, v down the page
+    q = project_turn(bearing)
+    tf = _plan_frame({"width_m": 0.0, "depth_m": 0.0}, q)
+    rot, sdir = tf["rot"], tf["street"]
+
+    def box(x: float, y: float, w: float, d: float) -> tuple[float, float, float, float]:
+        cs = [rot(x, y), rot(x + w, y), rot(x + w, y + d), rot(x, y + d)]
+        u0, v0 = min(c[0] for c in cs), min(c[1] for c in cs)
+        return u0, v0, max(c[0] for c in cs) - u0, max(c[1] for c in cs) - v0
+
+    boxes = [box(p["x"], p["y"], p["width_m"], p["depth_m"]) for p in plates]
+    U0, V0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    U1, V1 = max(b[0] + b[2] for b in boxes), max(b[1] + b[3] for b in boxes)
+    Wm, Dm = max(U1 - U0, 1.0), max(V1 - V0, 1.0)
+    top_x, left_x, _ = _plan_room(sdir)
     pad = 48
     n = max(len(x["floors"]) for x in every)
     scale = max(3.0, min(520 / Wm, 300 / Dm))
     pw, pd = Wm * scale, Dm * scale
-    chain_r = 120 if len({(round(p["y"], 2), round(p["y"] + p["depth_m"], 2)) for p in plates}) > 1 else 64
+    chain_r = (120 if len({(round(b[1], 2), round(b[1] + b[3], 2)) for b in boxes}) > 1 else 64) + (48 if sdir == (1, 0) else 0) + left_x
     # the floors side by side where the sheet holds them (a courtyard pair is tall and narrow), else in rows
     gap_c = 28
     col_w = pw + chain_r + gap_c
     cols = max(1, min(n, int((1000 - 2 * pad + gap_c) // col_w)))
     width = max(2 * pad + cols * col_w - gap_c, 640)
     inner = width - 2 * pad
-    row = pd + 96 + 40
+    row = top_x + pd + 96 + 40
     names = [str((x.get("building") or {}).get("name") or f"Building {i + 1}") for i, x in enumerate(every)]
     short = [nm.replace(" building", "").split(" (")[0] for nm in names]
     # one exit stair between the buildings, in the courtyard (stair_between.courtyard), where the option asks for it
     bw_rec = next((x["between"] for x in every if isinstance(x.get("between"), dict)), None)
-    lines = ["Every building at its place on the lot, floor by floor, the street at the bottom; a building that stops lower is drawn as its roof, dashed.",
+    lines = ["Every building at its place on the lot, floor by floor, " + ("project north up" if bearing is not None else "the street at the bottom")
+             + "; a building that stops lower is drawn as its roof, dashed.",
              ("Each home at grade has its own door; the upper homes open onto an open walkway (dashed) along each building's courtyard face that leads, "
               + ("across a bridge where the stair stands back, " if bw_rec and bw_rec.get("bridges") else "")
               + "to one exit stair outside in the courtyard: the Vancouver Building By-law's external single egress stair, its conditions to confirm."
@@ -3979,7 +4103,8 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
     height = foot_y + 16 * _foot_lines(lines, inner) + 16
     # the buildings by their whole names for a screen reader, in the sheet's order (the plans write them short)
     out = _svg_open(width, height, "Floor plans by program, every building on one plan a floor: " + ", ".join(names))
-    out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">{_esc(_fit(["Plans by program · every building on one plan a floor · metres, street at the bottom", "Plans by program · every building, one plan a floor", "Plans by program"], inner, 14))}</text>')
+    up = "project north up" if bearing is not None else "street at the bottom"
+    out.append(f'<text x="{pad}" y="{pad - 4}" font-size="14" font-weight="600">{_esc(_fit([f"Plans by program · every building on one plan a floor · metres, {up}", "Plans by program · every building on one plan a floor", "Plans by program · every building, one plan a floor", "Plans by program"], inner, 14))}</text>')
 
     def homes_at(fl: dict) -> str:
         # the homes entered on this floor; a floor of two-level homes entered below says so
@@ -3997,43 +4122,55 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
         for j, i in enumerate(here[:2]):
             words = _fit([f"{short[i]}: {homes_at(every[i]['floors'][lv])}", short[i]], col_w - gap_c, 10.5) or ""
             out.append(f'<text x="{ox0:.1f}" y="{oy - 9 + 13 * j:.1f}" font-size="10.5" fill="{TONES["muted"]}">{_esc(words)}</text>')
-        oy0 = oy + 16 + 13 * max(0, min(2, len(here)) - 1)
+        oy0 = oy + 16 + 13 * max(0, min(2, len(here)) - 1) + top_x
+        ox_ = ox0 + left_x                   # the plates' left edge, past a street named on the left
+
+        def P(x: float, y: float) -> tuple[float, float]:   # a lot point on the sheet
+            u, v = rot(x, y)
+            return ox_ + (u - U0) * scale, oy0 + (v - V0) * scale
+
+        def RR(x: float, y: float, w: float, d: float) -> tuple[float, float, float, float]:   # a lot rectangle on the sheet
+            u0, v0, a_, d_ = box(x, y, w, d)
+            return ox_ + (u0 - U0) * scale, oy0 + (v0 - V0) * scale, a_ * scale, d_ * scale
+
         front = min(range(len(every)), key=lambda i: plates[i]["y"])
         for i, x in enumerate(every):
             p = plates[i]
-            bx, by = ox0 + (p["x"] - X0) * scale, oy0 + (Y1 - (p["y"] + p["depth_m"])) * scale
+            bx, by, bw_, bd_ = RR(p["x"], p["y"], p["width_m"], p["depth_m"])
             if lv < len(x["floors"]):
-                _plan(out, x, x["floors"][lv], bx, by, scale, "", street=street, bare=True, entry=i == front)
+                _plan(out, x, x["floors"][lv], bx, by, scale, "", street=street, bare=True, entry=i == front, turn=q)
             else:
-                out.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{p["width_m"] * scale:.1f}" height="{p["depth_m"] * scale:.1f}" fill="none" stroke="{TONES["muted"]}" stroke-width="0.8" stroke-dasharray="4 3"/>')
-                out.append(f'<text x="{bx + p["width_m"] * scale / 2:.1f}" y="{by + p["depth_m"] * scale / 2 + 3.5:.1f}" font-size="10" text-anchor="middle" fill="{TONES["muted"]}">{_esc(short[i])}: roof, {len(x["floors"])} storeys</text>')
-            out.append(f'<text x="{bx + 3:.1f}" y="{by - 3:.1f}" font-size="9.5" font-weight="600" fill="{TONES["ink"]}">{_esc(short[i])}</text>')
+                out.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw_:.1f}" height="{bd_:.1f}" fill="none" stroke="{TONES["muted"]}" stroke-width="0.8" stroke-dasharray="4 3"/>')
+                out.append(f'<text x="{bx + bw_ / 2:.1f}" y="{by + bd_ / 2 + 3.5:.1f}" font-size="10" text-anchor="middle" fill="{TONES["muted"]}">{_esc(short[i])}: roof, {len(x["floors"])} storeys</text>')
+            # the building's name over its plate, under it where the street (and the entry) is over it
+            ny = by + bd_ + 11 if sdir == (0, -1) else by - 3
+            out.append(f'<text x="{bx + 3:.1f}" y="{ny:.1f}" font-size="9.5" font-weight="600" fill="{TONES["ink"]}">{_esc(short[i])}</text>')
         # one exit stair in the courtyard, between the two buildings (stair_between.courtyard): the stair on every floor
         # it rises through, the open walkways on the floors homes are entered from, a bridge where it stands back
-        free_x0 = None
+        free = None
         if bw_rec and bw_rec.get("drawn"):
-            P = lambda x, y: (ox0 + (x - X0) * scale, oy0 + (Y1 - y) * scale)
             for r in [w for w in bw_rec["walks"] if lv in w["levels"]] + [b for b in bw_rec["bridges"] if lv in b["levels"]]:
-                rx, ry = P(r["x"], r["y"] + r["d"])
-                out.append(f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{r["w"] * scale:.1f}" height="{r["d"] * scale:.1f}" fill="{TONES["corridor"]}" stroke="{TONES["muted"]}" stroke-width="0.7" stroke-dasharray="3 2"/>')
+                rx, ry, rw, rd = RR(r["x"], r["y"], r["w"], r["d"])
+                out.append(f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{rw:.1f}" height="{rd:.1f}" fill="{TONES["corridor"]}" stroke="{TONES["muted"]}" stroke-width="0.7" stroke-dasharray="3 2"/>')
                 long_x = r["w"] >= r["d"]
                 lab = _fit(["open walkway", "walkway"] if long_x else ["bridge"], (r["w"] if long_x else r["d"]) * scale - 4, 8)
-                if lab and min(r["w"], r["d"]) * scale >= 9:
-                    cx, cy_ = rx + r["w"] * scale / 2, ry + r["d"] * scale / 2
-                    turn = "" if long_x else f' transform="rotate(-90 {cx:.1f} {cy_:.1f})"'
+                if lab and min(rw, rd) >= 9:
+                    cx, cy_ = rx + rw / 2, ry + rd / 2
+                    turn = "" if rw >= rd else f' transform="rotate(-90 {cx:.1f} {cy_:.1f})"'
                     out.append(f'<text x="{cx:.1f}" y="{cy_ + 2.8:.1f}" font-size="8" text-anchor="middle" fill="{TONES["muted"]}"{turn}>{_esc(lab)}</text>')
             s = bw_rec["stair"]
             if s["levels"][0] <= lv <= s["levels"][1]:
-                _draw_stair(out, {"x": s["x"], "y": s["y"], "w": s["w"], "d": s["d"], "kind": "switchback", "doors": []}, P, scale)
-                # named on the side with more room beside it (the bridge leaves the stair's left end)
-                room_r = (max(p["x"] + p["width_m"] for p in plates) - (s["x"] + s["w"])) * scale
-                room_l = (s["x"] - min(p["x"] for p in plates)) * scale
+                sx_, sy_, sw_, sd_ = RR(s["x"], s["y"], s["w"], s["d"])
+                _draw_stair(out, {"x": sx_ / scale, "y": -(sy_ + sd_) / scale, "w": sw_ / scale, "d": sd_ / scale, "kind": "switchback", "doors": []},
+                            lambda x, y: (x * scale, -y * scale), scale)
+                # named on the side with more room beside it (the bridge leaves the stair's left end), across the sheet
+                room_r = ox_ + pw - (sx_ + sw_)
+                room_l = sx_ - ox_
                 lab = _fit(["stair, outside", "stair"], max(room_r, room_l), 9)
                 if lab:
                     right = room_r >= room_l
-                    tx, ty = P(s["x"] + s["w"] if right else s["x"], s["y"] + s["d"] / 2)
-                    out.append(f'<text x="{tx + (3 if right else -3):.1f}" y="{ty + 3:.1f}" font-size="9" text-anchor="{"start" if right else "end"}" fill="{TONES["ink"]}">{_esc(lab)}</text>')
-            free_x0 = max([s["x"] + s["w"] * 0.5] + [b["x"] + b["w"] for b in bw_rec["bridges"]])
+                    out.append(f'<text x="{(sx_ + sw_ + 3) if right else (sx_ - 3):.1f}" y="{sy_ + sd_ / 2 + 3:.1f}" font-size="9" text-anchor="{"start" if right else "end"}" fill="{TONES["ink"]}">{_esc(lab)}</text>')
+            free = max([s["x"] + s["w"] * 0.5] + [b["x"] + b["w"] for b in bw_rec["bridges"]])
         # a courtyard between two buildings one behind the other, named in it (clear of a bridge across it)
         rows = sorted(range(len(every)), key=lambda i: plates[i]["y"])
         for a, b in zip(rows, rows[1:]):
@@ -4041,30 +4178,41 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
             gap = pb["y"] - (pa["y"] + pa["depth_m"])
             x0, x1 = max(pa["x"], pb["x"]), min(pa["x"] + pa["width_m"], pb["x"] + pb["width_m"])
             if gap > 0.5 and x1 > x0:
-                if free_x0 is not None and x1 - free_x0 > 4:
-                    x0 = free_x0
-                cy = oy0 + (Y1 - (pa["y"] + pa["depth_m"] + gap / 2)) * scale
-                out.append(f'<text x="{ox0 + ((x0 + x1) / 2 - X0) * scale:.1f}" y="{cy + 3.5:.1f}" font-size="9.5" letter-spacing="0.6" text-anchor="middle" fill="{TONES["muted"]}">COURTYARD</text>')
-        # the dimensions: every face across along the bottom, then the whole; every face back to front along the right
-        xs = sorted({round(v, 2) for p in plates for v in (p["x"], p["x"] + p["width_m"])})
-        ys = sorted({round(v, 2) for p in plates for v in (p["y"], p["y"] + p["depth_m"])})
+                if free is not None and x1 - free > 4:
+                    x0 = free
+                cx, cy = P((x0 + x1) / 2, pa["y"] + pa["depth_m"] + gap / 2)
+                along = abs(rot(1, 0)[0]) == 1          # the courtyard's long side across the sheet
+                turn = "" if along else f' transform="rotate(-90 {cx:.1f} {cy:.1f})"'
+                out.append(f'<text x="{cx:.1f}" y="{cy + 3.5:.1f}" font-size="9.5" letter-spacing="0.6" text-anchor="middle" fill="{TONES["muted"]}"{turn}>COURTYARD</text>')
+        # the dimensions: every face across along the bottom, then the whole; every face down the sheet along the right
+        xs = sorted({round(v, 2) for b in boxes for v in (b[0], b[0] + b[2])})
+        ys = sorted({round(v, 2) for b in boxes for v in (b[1], b[1] + b[3])})
         foot = oy0 + pd + 26
         for a, b in zip(xs, xs[1:]):
-            out += _dim_line(ox0 + (a - X0) * scale, foot, ox0 + (b - X0) * scale, foot, f"{_metres(b - a)} m" if (b - a) * scale > 34 else None)
+            out += _dim_line(ox_ + (a - U0) * scale, foot, ox_ + (b - U0) * scale, foot, f"{_metres(b - a)} m" if (b - a) * scale > 34 else None)
         if len(xs) > 2:
-            out += _dim_line(ox0, foot + 24, ox0 + pw, foot + 24, f"{_metres(Wm)} m")
-        st = f"{street} · street side" if street else "street side"
-        out.append(f'<text x="{ox0 + pw / 2:.1f}" y="{foot + (50 if len(xs) > 2 else 26):.1f}" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}">{_esc(st.upper())}</text>')
-        rx = ox0 + pw + 12
+            out += _dim_line(ox_, foot + 24, ox_ + pw, foot + 24, f"{_metres(Wm)} m")
+        rx = ox_ + pw + (38 if sdir == (1, 0) else 12)
         for a, b in zip(ys, ys[1:]):
-            out += _dim_line(rx, oy0 + (Y1 - b) * scale, rx, oy0 + (Y1 - a) * scale, f"{_metres(b - a)} m" if (b - a) * scale > 14 else None)
+            out += _dim_line(rx, oy0 + (a - V0) * scale, rx, oy0 + (b - V0) * scale, f"{_metres(b - a)} m" if (b - a) * scale > 14 else None)
         if len(ys) > 2:
             out += _dim_line(rx + 58, oy0, rx + 58, oy0 + pd, f"{_metres(Dm)} m")
+        # the street named on its own side
+        st = _esc((f"{street} · street side" if street else "street side").upper())
+        look = f'font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="{TONES["muted"]}"'
+        if sdir == (0, 1):
+            out.append(f'<text x="{ox_ + pw / 2:.1f}" y="{foot + (50 if len(xs) > 2 else 26):.1f}" {look}>{st}</text>')
+        elif sdir == (0, -1):
+            out.append(f'<text x="{ox_ + pw / 2:.1f}" y="{oy0 - 30:.1f}" {look}>{st}</text>')
+        else:
+            figs = [f"{_metres(b - a)} m" for a, b in zip(ys, ys[1:])] + ([f"{_metres(Dm)} m"] if len(ys) > 2 else [])
+            x_ = ox_ - 34 if sdir[0] < 0 else rx + (58 if len(ys) > 2 else 0) + 12 + max(_tw(f, 10) for f in figs)   # past the figures
+            out.append(f'<text x="{x_:.1f}" y="{oy0 + pd / 2:.1f}" transform="rotate({-90 if sdir[0] < 0 else 90} {x_:.1f} {oy0 + pd / 2:.1f})" {look}>{st}</text>')
     out += _shift(legend, 0, ly)
     bar, bw = _scale_bar(pad, bar_y, scale)
     out += bar
     if bearing is not None:
-        out += _north(width - pad - 14, bar_y + 2, bearing)
+        out += _north(width - pad - 14, bar_y + 2, bearing - q)
     out += _foot(lines, pad, foot_y, inner)
     out.append("</svg>")
     return "\n".join(out)
@@ -4076,6 +4224,15 @@ def _step_insets(fl: dict, p: dict) -> tuple[float, float, float, float]:
     f = r = l = rt = 0.0
     for z in fl["zones"]:
         if z["block"] != "void" or not z.get("step"):
+            continue
+        # a cut-out across the whole width is a step from the street or the lane side, however deep (8 Dec 2026: a
+        # top floor stepped 13 m back from the rear of an 11.4 m plate read as a step of its whole width from the left)
+        across = z["w"] >= p["width_m"] - 0.06
+        if across:
+            if abs(z["y"] - p["y"]) < 0.06:
+                f = max(f, z["d"])
+            elif abs(z["y"] + z["d"] - p["y"] - p["depth_m"]) < 0.06:
+                r = max(r, z["d"])
             continue
         if z["w"] >= z["d"]:
             if abs(z["y"] - p["y"]) < 0.06:

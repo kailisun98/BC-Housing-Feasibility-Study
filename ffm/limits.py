@@ -245,6 +245,36 @@ def fill_for(plate_m2: float | None, height: dict, fsr_cell: dict, floor_cell: d
             "governs": governs, "top_floor_m2": top_floor, "non_residential_gfa_m2": fsr_cell.get("non_dwelling_m2"), "floor_to_floor_m": f2f, "words": words}
 
 
+def step_back(gfa_m2: Any, plate_m2: Any, storeys: Any) -> dict[str, Any] | None:
+    """The top stepped back (8 Dec 2026, Kai: "when I manually change setback line, the floorplates should also change
+    to meet the setbacks for a midrise"; asked, "Top storey steps back"): where a floor area is short of `storeys` of the
+    whole plate, the lower storeys take the whole plate and the top storeys share the rest. {"whole": the storeys of the
+    whole plate, "upper_m2": the floor of each storey above them}, or None, where the storeys share the floor evenly as
+    before: under two storeys, a floor area under one plate or filling every storey, a top within SPARE_MAX of the whole
+    plate, or a top under PART_FLOOR_MIN of it (the line fill_for draws for a part-built top). Pure; massing.build draws
+    it for a mid-rise and design() says it."""
+    try:
+        g, p, n = float(gfa_m2 or 0), float(plate_m2 or 0), int(storeys or 0)
+    except (TypeError, ValueError):
+        return None
+    if p <= 0 or g <= 0 or n < 2:
+        return None
+    whole = int(math.floor(g / p + 1e-9))
+    if whole < 1 or whole >= n:
+        return None
+    upper = (g - whole * p) / (n - whole)
+    if upper >= (1 - SPARE_MAX) * p or upper < PART_FLOOR_MIN * p:
+        return None
+    return {"whole": whole, "upper_m2": round(upper, 2)}
+
+
+def stepped_words(st: dict, plate_m2: float, storeys: int) -> str:
+    """The step-back in words: "2 of the whole 352 m² plate and the top one stepped back to 202 m²". Pure."""
+    k = int(storeys) - int(st["whole"])
+    return (f"{st['whole']} of the whole {_m2(plate_m2)} plate and the top " + ("one" if k == 1 else str(k))
+            + f" stepped back to {_m2(st['upper_m2'])}" + (" each" if k > 1 else ""))
+
+
 def _placeholder_words(plate: dict) -> str:
     """Which of the plate's yards are the tool's placeholders, not the schedule's (suggest.lot_reading)."""
     ph = plate.get("placeholder_yards") or (["front", "rear", "side"] if plate.get("yards_from") == "placeholder" else [])
@@ -388,8 +418,9 @@ def fill_option(site: dict, lot: dict, sheet_: dict, tenure: str) -> dict | None
     if not f.get("storeys"):
         return None
     sb = ((lot or {}).get("plate") or {}).get("setbacks_m") or None
+    # the plates fill the yards and a part-built top steps back, as the fill's words say (massing.build, 8 Dec 2026)
     opt = {"id": f"{site.get('id') or 'site'}-filled", "name": "The envelope filled", "tenure": tenure,
-           "storeys": f["storeys"], "height_m": f["height_m"], "gfa_m2": f["gfa_m2"], "floor_to_floor_m": f["floor_to_floor_m"]}
+           "storeys": f["storeys"], "height_m": f["height_m"], "gfa_m2": f["gfa_m2"], "floor_to_floor_m": f["floor_to_floor_m"], "top_steps_back": True}
     if sb:
         opt["setbacks_m"] = dict(sb)
     if f.get("non_residential_gfa_m2"):
@@ -496,8 +527,12 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
         gfa, governs, words = most["gfa_m2"], most["governs"], most["words"]
     elif cap is not None and cap < box - 0.5:
         gfa, governs = math.floor(cap + 1e-6), "fsr"
-        words = (f"FSR {fsr_cell.get('text')} governs: {_m2(gfa)} over {s_}, {_m2(gfa / storeys)} a storey on a plate of {_m2(pm2)}; "
-                 f"{s_} of the whole plate would be {_m2(box)}")
+        # a mid-rise's top stepped back, as massing.build draws it (8 Dec 2026); else the storeys share the floor evenly
+        from .massing import MIDRISE_MAX_STOREYS
+        st = step_back(gfa, pm2, storeys) if storeys <= MIDRISE_MAX_STOREYS else None
+        words = (f"FSR {fsr_cell.get('text')} governs: {_m2(gfa)} over {s_}, "
+                 + (stepped_words(st, pm2, storeys) if st else f"{_m2(gfa / storeys)} a storey on a plate of {_m2(pm2)}")
+                 + f"; {s_} of the whole plate would be {_m2(box)}")
     else:
         gfa, governs = math.floor(box), "storeys"
         words = (f"the storeys govern: {s_} of the {_m2(pm2)} plate, {_m2(gfa)}"
@@ -516,8 +551,9 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
         gfa = math.floor(less)
         words = f"{_m2(gfa)}, yours, under the {_m2(gfa_most)} the limits allow ({words})"
     area = float(site.get("site_area_m2") or 0)
+    # the plates meet the yards the architect sets, the top stepped back to the floor area (massing.build, 8 Dec 2026)
     opt = {"id": f"{site.get('id') or 'site'}-design", "name": "The building asked", "tenure": tenure, "storeys": storeys,
-           "height_m": height, "gfa_m2": gfa, "floor_to_floor_m": f2f}
+           "height_m": height, "gfa_m2": gfa, "floor_to_floor_m": f2f, "top_steps_back": True}
     if sb:
         opt["setbacks_m"] = dict(sb)
     if fsr_cell.get("non_dwelling_m2"):
@@ -526,6 +562,10 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
     if m:
         for x in m["masses"]:
             x["label"] = f"{x['storeys']} storeys, {x['gfa_m2']:,.0f} m²"
+            # a floor area of the architect's own drawn with its top stepped back: the words say the floors drawn
+            if yours and x.get("upper"):
+                u = x["upper"]
+                words += "; drawn as " + stepped_words({"whole": u["from_level"], "upper_m2": u["area_m2"]}, x["plate_area_m2"], storeys)
     return {**out, "storeys": storeys, "height_m": height, "gfa_m2": gfa, "gfa_most_m2": gfa_most, "gfa_yours": yours,
             "fsr": round(gfa / area, 2) if area else None, "governs": governs, "over": over,
             "height_words": f"{height:g} m = {storeys} × {f2f:g} m", "words": words, "option": opt, "massing": m}

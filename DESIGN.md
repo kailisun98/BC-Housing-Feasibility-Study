@@ -1119,9 +1119,12 @@ zero. The engine's sheets (plans by program, stacking, elevations, code site pla
 bar, the street named at its edge, a north arrow where the frame gives the bearing, stairs with treads
 (scissor stairs and lifts), exit doors and an entry arrow; their text is measured so nothing overprints. Since 24
 Nov 2026 the code site plan (FIG 06) is turned to project north as FIG 01 is (`layout.project_turn`, the page's
-`projectTurn`), the street named on whichever side it then falls; the plans by program stay in the plate's own
-frame. Plans by program and stacking show in every layout, stamped "First layout from the rules · not yet checked by
-the architect" until the architect marks the memo issued back to the manager. A drawing's foot line gives its rules
+`projectTurn`), the street named on whichever side it then falls. Since 8 Dec 2026 the plans by program are turned
+too (Kai: "Orient the plans so that up is always north"), the overview and the courtyard's plan alike. The labels stay
+level, the street's name runs along its side, and the dimensions stay to the right and bottom. The overview is
+laid out for a 960 px sheet: plans taller than wide stand side by side, the others one a row, so a narrow plate is
+drawn about twice the size it was. Plans by program and stacking show in every layout, stamped "First layout from
+the rules · not yet checked by the architect" until the architect marks the memo issued back to the manager. A drawing's foot line gives its rules
 date in words. Text on a drawing is at least the street-name grey (tree ids, the elevations' outright and benchmark
 labels); a removed tree's mark is at least 3:1.
 

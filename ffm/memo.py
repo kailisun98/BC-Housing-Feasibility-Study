@@ -491,8 +491,12 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append("## Massing derived from the rules")
         for mm in massing["masses"]:
             # a tower's podium and tower plates each times their storeys (25 Nov 2026: "1,750 m² × 18 = 15,000 m²")
+            # a stepped mass by its tiers (8 Dec 2026: "plate 352 m² × 3 storeys = 906 m²" for a top stepped back)
+            tiers = mm.get("tiers") if isinstance(mm.get("tiers"), list) and len(mm["tiers"]) > 1 and mm.get("plates_m2") is not None else None
             made = (f"podium {mm['plate_area_m2']:,.0f} m² × {mm['podium_storeys']} + tower {mm['tower']['area_m2']:,.0f} m² × {mm['storeys'] - mm['podium_storeys']} storeys"
-                    if mm.get("tower") and mm.get("podium_storeys") else f"plate {mm['plate_area_m2']:,.0f} m² × {mm['storeys']} storeys")
+                    if mm.get("tower") and mm.get("podium_storeys") else
+                    " + ".join(f"{t['width_m'] * t['depth_m']:,.0f} m² × {t['storeys']}" for t in tiers) + " storeys" if tiers else
+                    f"plate {mm['plate_area_m2']:,.0f} m² × {mm['storeys']} storeys")
             L.append(f"- **{mm['label']}** — {made} = {mm['gfa_m2']:,.0f} m² "
                      f"(FSR {mm['fsr']:.2f}), {mm['height_m']} m high, inside a {massing['envelope']['width_m']} × {massing['envelope']['depth_m']} m setback envelope. "
                      f"Derived from: {', '.join(mm['derived_from'])}.")

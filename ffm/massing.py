@@ -446,6 +446,23 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         else:
             warnings.append(f"Proposed plate of {plate:,.0f} m² exceeds {where}; the mass fills it and the shortfall must go into more storeys, smaller setbacks or a plate that follows the lot line.")
         plate = plate_cap
+    # A mid-rise whose floor area is short of its storeys of the whole plate (8 Dec 2026, Kai: "when I manually change
+    # setback line, the floorplates should also change to meet the setbacks for a midrise"; asked, "Top storey steps
+    # back"): the lower storeys fill the plate box the yards leave, and the top storeys share what is left, stepped back
+    # from the rear at the street front and its corner (`upper` below, laid out apart by layout._solve_tower). Before,
+    # every storey was the floor area over the storeys: 906 m² in three storeys on an 11.4 × 30.9 m box was drawn
+    # 11.4 × 26.5 m a floor, short of the rear yard just set. For an option that asks it (`top_steps_back`: the architect's
+    # building, limits.design, and the envelope filled, limits.fill_option, so the options already made keep their
+    # plates) and shapes neither the mass nor its plans.
+    from .layout import building_type
+    from .limits import step_back
+    lay_ = option.get("layout") if isinstance(option.get("layout"), dict) else {}
+    stepped = (step_back(gfa, plate_cap, storeys)
+               if (option.get("top_steps_back") is True and storeys_given and 2 <= storeys <= MIDRISE_MAX_STOREYS and gfa and not wing and plate_cap > 0 and not turn
+                   and not option.get("massing") and not lay_.get("zones") and not lay_.get("cores") and building_type(option) == "apartment")
+               else None)
+    if stepped:
+        plate = plate_cap
     p_ring, p_w, depth = footprint(plate, storeys)
     # the plate's own dimensions, where the architect set them in the block editor (`option.massing.width_m`,
     # `depth_m`): the plate is that rectangle, kept inside the plate box, and its area no longer follows the GFA
@@ -505,6 +522,38 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         masses[-1].update({"construction_type": ctype["construction_type"], "core_bay_m": ctype.get("core_bay_m")})
     if placement:
         masses[-1]["placement"] = placement
+    if stepped:
+        # the top stepped back (above): `upper` is the top storeys' plate in the plate's frame, which the layout lays out
+        # apart; `tiers` the boxes the 3D view, the section and Revit stack; `gfa_m2` the tiers' floor and `plates_m2` the
+        # whole plate times the storeys, as for a step-back the architect draws
+        n = int(stepped["whole"])
+        # the top keeps the plate's section and gives up length along its longer side, where the corridor runs: a deep
+        # plate steps back from the rear, at the street front; a wide one from the side away from the street corner
+        px, py = float(p_ring[0][0]), float(p_ring[0][1])
+        if p_w >= depth:
+            u_w, u_d = stepped["upper_m2"] / depth, depth
+            ux, uy = px + (p_w - u_w if at_right else 0.0), py
+        else:
+            u_w, u_d = p_w, stepped["upper_m2"] / p_w
+            ux, uy = px, py
+        u_ring = lot_rect(ux, uy, u_w, u_d)
+        u_area = u_w * u_d
+        top_z = _floor_z(option, n, f2f)
+        total = plate * n + u_area * (storeys - n)
+        ins = {"front": round(uy - py, 2), "rear": round(py + depth - uy - u_d, 2), "left": round(ux - px, 2), "right": round(px + p_w - ux - u_w, 2)}
+        k = storeys - n
+        masses[-1].update({
+            "upper": {"x": round(ux, 2), "y": round(uy, 2), "w": round(u_w, 2), "d": round(u_d, 2), "area_m2": round(u_area, 1), "from_level": n},
+            "tiers": [{"from_level": 0, "storeys": n, "base_z": 0.0, "width_m": round(p_w, 2), "depth_m": round(depth, 2), "footprint": p_ring, "height_m": round(top_z, 2)},
+                      {"from_level": n, "storeys": k, "base_z": top_z, "width_m": round(u_w, 2), "depth_m": round(u_d, 2), "inset_m": ins, "footprint": u_ring,
+                       "height_m": round(h - top_z, 2)}],
+            "plates_m2": round(plate * storeys, 1), "gfa_m2": round(total, 1), "fsr": round((total + kept_m2) / area, 3) if area else None,
+            "label": f"Proposed: {storeys} storeys, the top " + ("one" if k == 1 else str(k)) + " stepped back" + (f", FSR {(total + kept_m2) / area:.2f}" if area else "")})
+        masses[-1]["derived_from"].append("the plate box the setbacks leave, the top stepped back to the floor area left")
+        back = " and ".join(f"{v:g} m from the {s}" for s, v in (("rear", ins["rear"]), ("left side", ins["left"]), ("right side", ins["right"])) if v > 0.05)
+        warnings.append(f"The floor area, {gfa:,.0f} m², is less than {storeys} storeys of the {plate:,.0f} m² plate the setbacks leave: the lower {n} fill it "
+                        f"({p_w:.1f} × {depth:.1f} m) and the top " + ("storey" if k == 1 else f"{k} storeys") + f" take{'s' if k == 1 else ''} the rest, "
+                        f"{u_w:.1f} × {u_d:.1f} m ({u_area:,.0f} m²" + (" each" if k > 1 else "") + f"), stepped back {back}.")
     # the plate in two parts: the box and its wing. The footprint is their outline, the plate's width and depth the
     # rectangle round both (`plate_origin` its front-left corner), and the layout reads `parts` to lay each out.
     if wing:

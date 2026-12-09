@@ -6,7 +6,7 @@
    package's own stamp is shown beside it so a rule change since is visible. */
 
 import { $, h, setStatus, toast, todayISO } from "./core/util.js";
-import { guide, state } from "./core/state.js";
+import { guide, state, STATIC } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { OPTION_FIELDS, SITE_FIELDS } from "./fields.js";
 import { refreshSummary, renderForm, setRailTab } from "./schedule.js";
@@ -16,7 +16,7 @@ import { dateWords } from "./memo/memo.js";
 import { renderGuide } from "./route-stage.js";
 import { myName } from "./issue.js";
 import { currentRole, ROLES } from "./roles.js";
-import { openSent, sentFromFile } from "./send.js";
+import { openSent, saveFile, sentFromFile } from "./send.js";
 
 const SCHEMA = "first-read.package/1";
 
@@ -47,6 +47,35 @@ export async function downloadPackage() {
   } catch (e) {
     toast(`The package was not written: ${e.message}`, true);
   }
+}
+
+/* The scheme on screen sent to the city planner (8 Dec 2026, Kai: "allow architects to send files for testing to the
+   city planner"; his choices, "stand it on the map" and "a file, and an inbox"). The package, with the lot and the masses
+   placed on the map (`geo`), is downloaded for the architect to send however they like; on the local server it also
+   goes to the planner's inbox beside the run, with an issue note naming who sent it. The planner's map opens either. */
+export async function sendToPlanner() {
+  const run = state.run;
+  if (!run || !run.ledger) { toast("Run the rules first: the planner reads the scheme's massing.", true); return; }
+  if (!run.massing) { toast("This run has no massing to send: the planner stands the masses on the map.", true); return; }
+  const made = { by: myName() || null, role: "architect", to: "planner", on: todayISO(), revision: rev(run.run_id), note: null };
+  let pkg;
+  try {
+    pkg = await postJSON("/api/package", { ledger: run.ledger, massing: run.massing, layout: run.layout || null, proforma: run.proforma || null, made });
+  } catch (e) { toast(`The scheme was not written: ${e.message}`, true); return; }
+  if (!pkg.geo) {
+    const msg = "Nothing places this scheme on the map: its site has neither the City's parcel nor a context frame. Find the site by its address, then run the rules again.";
+    setStatus(msg, "error"); toast(msg, true); return;
+  }
+  const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  saveFile(pkg, `${slug(run.run_id.split("/")[0]) || "scheme"}-${slug(made.revision) || "scheme"}.for-planner.json`);
+  let inbox = "";
+  if (!STATIC && !run.in_browser) {
+    try {
+      await postJSON(`/api/runs/${run.run_id}/scheme`, { package: pkg, by: "architect", name: made.by });
+      inbox = " It is also in the city planner's inbox on this machine.";
+    } catch (e) { inbox = ` It did not reach the planner's inbox here (${e.message}); send the file.`; }
+  }
+  setStatus(`${made.revision} is downloaded for the city planner: the lot and ${pkg.geo.masses.length === 1 ? "its mass" : `its ${pkg.geo.masses.length} masses`} placed on the map, with the site, the option and the program. The planner opens it on their map with Open a scheme file, in the sheet beside the drawing.${inbox}`, "ok");
 }
 
 /* What stops a file from being opened as a package, in words; "" for one that can be (as package.check). */
@@ -115,4 +144,6 @@ export function wireHandoff() {
   });
   const dl = $("#dl-package");
   if (dl) dl.addEventListener("click", downloadPackage);
+  const tp = $("#to-planner-btn");
+  if (tp) tp.addEventListener("click", sendToPlanner);
 }

@@ -206,8 +206,43 @@ def build(ledger: dict, massing: dict | None = None, layout: dict | None = None,
                     "funders": (answers.get("funded") or {}).get("verdict")},
         "open_items": [{k: u.get(k) for k in ("rule_id", "title", "status", "action", "contact")} for u in answers.get("unsure") or []],
         "money": ({"available": True, "verdict": (proforma.get("verdict") or {}).get("word")} if proforma and proforma.get("available") else {"available": False}),
+        "geo": geo(site, massing),
     }
     return pkg
+
+
+def geo(site: dict, massing: dict | None) -> dict[str, Any] | None:
+    """The lot and the masses on the map, [lon, lat], so a city planner can stand the scheme among its neighbours
+    (8 Dec 2026, Kai: "allow architects to send files for testing to the city planner"). The outright mass is the
+    schedule's, not the architect's, and is left out. None where the site carries nothing that places it."""
+    from .boundary import lot_to_lonlat
+    lot = (massing or {}).get("lot") or {}
+    back = lot_to_lonlat(site, lot.get("orientation"))
+    if not back or not massing:
+        return None
+    ring = lambda pts: [back(p) for p in pts or []]
+    masses = []
+    for m in massing.get("masses") or []:
+        if m.get("name") == "outright" or not m.get("footprint"):
+            continue
+        rec = {k: m.get(k) for k in ("name", "label", "base_z", "height_m", "storeys", "floor_to_floor_m", "gfa_m2", "fsr")}
+        rec["footprint_lonlat"] = ring(m["footprint"])
+        if m.get("tiers"):
+            rec["tiers"] = [{"base_z": t.get("base_z"), "height_m": t.get("height_m"), "storeys": t.get("storeys"), "footprint_lonlat": ring(t.get("footprint"))}
+                            for t in m["tiers"] if t.get("footprint")]
+        masses.append(rec)
+    if not masses:
+        return None
+    W, D = float(lot.get("frontage_m") or site.get("frontage_m") or 0), float(lot.get("depth_m") or site.get("depth_m") or 0)
+    outline = lot.get("polygon") or ([[0, 0], [W, 0], [W, D], [0, D]] if W and D else None)
+    xs, ys = [float(p[0]) for p in outline or []], [float(p[1]) for p in outline or []]
+    return {"lot_lonlat": ring(outline) if outline else None, "masses": masses,
+            # the lot frame on the map (the street along x at y = 0, y into the lot): where its origin and a point
+            # `step_m` along each axis fall (far enough that rounding to 7 decimals of a degree costs nothing), so the
+            # planner's reading can set the yards off the lot's own front, not a guess at it
+            "frame": {"origin": back((0, 0)), "x": back((100, 0)), "y": back((0, 100)), "step_m": 100,
+                      "box_m": [min(xs), min(ys), max(xs), max(ys)] if xs else None},
+            "note": "placed from the site's context frame" if (site.get("osm") or {}).get("frame") else "placed from the parcel, turned to its frontage"}
 
 
 def check(pkg: Any) -> list[str]:

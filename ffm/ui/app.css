@@ -1682,6 +1682,8 @@ button.fig4-v:hover::after { background: var(--ink); }
 [data-mode="manager"] #revit-btn, [data-mode="manager"] #export-panel { display: none !important; }
 /* nor the homeowner's on the architect's sheet (8 Dec 2026): the plain-words summary hands the file to an architect */
 :root[data-mode="architect"][data-role="homeowner"] #revit-btn, :root[data-mode="architect"][data-role="homeowner"] #export-panel { display: none !important; }
+/* the scheme to the city planner is the architect's to send (8 Dec 2026) */
+:root:not([data-mode="architect"]) #to-planner-btn, :root[data-role="homeowner"] #to-planner-btn { display: none !important; }
 .memo-pane.staging .memo-tools { display: none; }
 .no-memo h1 { margin-bottom: 8px; }
 .no-memo .quiet { max-width: 62ch; }
@@ -2309,7 +2311,7 @@ html:not(.settled) .panes { transition: none; }
    right edge. The map and the axonometric are paper: white with the drawing's own inks in either theme. */
 /* the district washes: seven quiet tints for telling one zoning district from the next on the plan. Not statuses, and
    never the only sign: every lot names its district in its tooltip and in the sheet. */
-.planner { --c-district-1: #c9d6e6; --c-district-2: #e2d6b8; --c-district-3: #c8dfca; --c-district-4: #e6c9c9; --c-district-5: #d6cbe6; --c-district-6: #c5dede; --c-district-7: #e0d4bd;
+.planner { --c-scheme: #7a4fa3; --c-scheme-deep: #553688; --c-district-1: #c9d6e6; --c-district-2: #e2d6b8; --c-district-3: #c8dfca; --c-district-4: #e6c9c9; --c-district-5: #d6cbe6; --c-district-6: #c5dede; --c-district-7: #e0d4bd;
   position: fixed; inset: var(--bars-h) 0 0 0; z-index: 4; background: var(--c-paper); overflow: hidden; }
 .pl-map, .pl-axo-box { position: absolute; inset: 0; }
 .pl-map { z-index: 0; isolation: isolate; }
@@ -2355,10 +2357,11 @@ html:not(.settled) .panes { transition: none; }
 .pl-key i.k-env { background: transparent; border: 1px dashed var(--c-drawink); }
 .pl-key i.k-tested { background: color-mix(in srgb, var(--c-envelope) 16%, transparent); border-color: var(--c-envelope-line); }
 
-/* the sheet: a rezoning tested on the lots chosen, docked on the drawing's right edge */
-.pl-sheet { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 3; width: min(384px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); box-shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 10px 28px rgba(20, 30, 40, .14); }
+/* the sheet: a rezoning tested on the lots chosen, docked on the drawing's left edge, where the rest of the tool keeps
+   its inputs (8 Dec 2026, Kai: "move the tab to the left to be consistent with the rest of the tool") */
+.pl-sheet { position: absolute; top: 12px; left: 12px; bottom: 12px; z-index: 3; width: min(384px, calc(100vw - 24px)); display: flex; flex-direction: column; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: var(--r-panel, 6px); box-shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 10px 28px rgba(20, 30, 40, .14); }
 .pl-sheet.fresh { animation: pl-sheet-in .24s cubic-bezier(.16, 1, .3, 1); }
-@keyframes pl-sheet-in { from { transform: translateX(18px); opacity: 0; } }
+@keyframes pl-sheet-in { from { transform: translateX(-18px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pl-sheet.fresh { animation: none; } }
 .pl-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .pl-sheet-head h2 { margin: 0; font: 600 15px/1.3 var(--sans); }
@@ -2389,15 +2392,18 @@ html:not(.settled) .panes { transition: none; }
 .pl-notes summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .pl-notes ul { margin: 6px 0 0; padding-left: 16px; }
 .pl-notes li { margin-bottom: 4px; }
-.planner.has-sheet .leaflet-bottom.leaflet-right { right: 396px; }
-.planner.has-sheet .pl-caption { max-width: calc(100vw - 432px); }
+/* with the sheet on the left, what sits on the drawing's left moves past it */
+.planner.has-sheet .pl-chrome { left: 408px; }
+.planner.has-sheet .leaflet-bottom.leaflet-left { left: 396px; }
+.planner.has-sheet .pl-caption { left: 408px; max-width: calc(100vw - 472px); }      /* clear of the zoom at the bottom right */
 
 @media (max-width: 760px) {
   .pl-bar { grid-template-columns: 1fr; width: 100%; }
   .pl-sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 56vh; }
   .pl-sheet.fresh { animation-name: pl-sheet-up; }
   .planner.has-sheet .pl-find-help { display: none; }
-  .planner.has-sheet .leaflet-bottom.leaflet-right { right: 0; }
+  .planner.has-sheet .pl-chrome { left: 8px; }
+  .planner.has-sheet .leaflet-bottom.leaflet-left { left: 0; }
   .planner.has-sheet .pl-caption { display: none; }
   .pl-caption { left: 8px; right: 8px; bottom: 8px; max-width: none; }
   .pl-keys { display: none; }
@@ -2427,7 +2433,7 @@ html:not(.settled) .panes { transition: none; }
 .pl-axo-tools button:last-child { border-bottom: 0; font-size: 11px; }
 .pl-axo-tools button:hover { background: var(--c-half-road); }
 .pl-axo-tools button:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: -2px; }
-.planner.has-sheet .pl-axo-tools { right: 408px; }
+.planner.has-sheet .pl-axo-tools { right: 12px; }
 .pl-key i.k-contour { height: 0; border: 0; border-top: 1px solid var(--c-bench); width: 14px; }
 /* the planner's own height and footprint, in the sheet */
 .pl-own { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
@@ -3077,3 +3083,26 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .hb-b.court rect { stroke-dasharray: 1 3; }
 @media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn, .hb-stair .segbtn { min-height: 44px; } }
 @media print { .homes-board { display: none !important; } }
+/* an architect's scheme stood on the planner's map (8 Dec 2026): a solid in its own violet, between the tested envelope's
+   blue and the setbacks' red, shaded as the buildings are */
+.ax-scheme.side, .ax-scheme.top { stroke: var(--c-scheme-deep); stroke-width: .9; stroke-linejoin: round; }
+.ax-scheme.side.l { fill: var(--c-scheme); fill-opacity: .78; }
+.ax-scheme.side.r { fill: var(--c-scheme-deep); fill-opacity: .86; }
+.ax-scheme.top { fill: color-mix(in srgb, var(--c-scheme) 45%, var(--c-paper)); }
+.pl-key i.k-scheme { background: color-mix(in srgb, var(--c-scheme) 70%, transparent); border-color: var(--c-scheme-deep); }
+.pl-scheme { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.pl-scheme.is-open { border-color: color-mix(in srgb, var(--c-scheme) 55%, var(--line)); }
+details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); color: var(--ink); min-height: 24px; }
+.pl-scheme-h { margin: 0 0 4px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--c-scheme-deep); }
+.pl-scheme-from { margin: 0; font-size: 13px; line-height: 1.4; }
+.pl-scheme-from .cont { display: block; font-size: 12px; color: var(--muted); }
+.pl-scheme-figs { margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-scheme-t { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-scheme-t caption { text-align: left; font: 600 12px/1.3 var(--sans); color: var(--ink); padding-bottom: 4px; }
+.pl-scheme-t th, .pl-scheme-t td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pl-scheme-t thead th { font-size: 11px; font-weight: 500; color: var(--muted); }
+.pl-scheme-t tbody th { font-weight: 400; white-space: nowrap; }
+.pl-scheme-t td:nth-child(2), .pl-scheme-t td:nth-child(3) { white-space: nowrap; }
+.pl-scheme-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.pl-inbox li { grid-template-columns: 1fr auto; }
+.pl-inbox li .btn { grid-row: 1 / span 2; grid-column: 2; align-self: center; }

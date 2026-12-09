@@ -3123,6 +3123,42 @@ is inaccurate. Multiple Dwelling. Also add hierarchy by distinguishing 'This Bui
   in the file name, not the query) would make a mix impossible even for a tab whose app.html came from the cache.
 - `tests/test_build_use_and_stale_parts.py`.
 
+## An architect's scheme sent to the city planner (8 Dec 2026)
+
+Kai: "allow architects to send files for testing to the city planner"; his choices: **stand it on the map** (the masses
+among the neighbours, read against the zoning) and **a file, and an inbox** (a file to send any way, plus the inbox on
+the local server).
+- **Engine.** `boundary.lot_to_lonlat(site, orientation)` is the inverse of the lot frame: the context frame where the
+  site has one (a drawn boundary too), else the parcel turned to its frontage; a turned lot's `lot.orientation` is undone
+  first. On 375 Glen Drive (turned 91°) the lot lands on the City's parcel within centimetres. `package.geo(site, massing)`
+  is the package's new `geo` key: `lot_lonlat`, the masses other than the outright one with `footprint_lonlat` (and
+  `tiers`), and `frame` {origin, x, y at `step_m` 100 m along each axis, `box_m`}; the 100 m step matters, as 1 m points
+  rounded to 7 decimals put a 75 m lot 0.4 m off. `area.read(..., scheme=…)` → `_scheme_read`: the masses in the area's
+  metres, the lots under the scheme's lot, the lot read as one site for the scheme's own tenure (`scheme.tenure`, else the
+  planner's), and per schedule (in force, and the tested district where one is) rows for Height, Storeys, FSR (pass, the
+  Director's discretion as conditional, fail; `_scheme_limits`, `_against`), Yards (the footprint against the yards set off
+  the lot's own front by `_yards_framed`, naming which yard and by how much; placeholder yards make a pass uncertain) and
+  Homes (info). The result is `scheme` in the read; `server.do_area_read` and the Pyodide shim pass it.
+- **Server.** `ROLES` gains "planner". `POST /api/runs/<site>/<folder>/scheme` (`send_scheme`) keeps the package as
+  `scheme.json` in the run folder and adds an issue note to the planner; `GET` the same path (`load_scheme`) returns it;
+  `list_issues` marks those notes `scheme: true`.
+- **Architect.** "Send to the city planner" (`#to-planner-btn` in the export actions, architect layout only;
+  `handoff.js` `sendToPlanner`) builds the package with `made.to` "planner", downloads `<site>-<rev>.for-planner.json`, and
+  on the local server posts it to the inbox. A site with no parcel and no context frame is refused with the reason.
+- **Planner** (`planner.js`): `schemeOf(pkg)`, `openScheme`, `openFromInbox`, `chooseSchemeLots`. The sheet has "Schemes
+  from architects" (the inbox, from the issue notes, and "Open a scheme file…") under the steps; with a scheme open, "A
+  scheme from an architect" heads the sheet: who sent it, its figures, a table per schedule, "Take it off the map". The
+  map draws the footprints in violet (`--c-scheme`), the axonometric the masses as solids (`.ax-scheme`), the scheme's
+  lot's buildings ghosted, its framed yards in place of the area's. The planner's issue chip offers a scheme to the
+  planner role (`issue.js`, the `ffm:open-scheme` event planner.js listens for).
+- Checked in the browser on a fresh 998 E 19th Ave run (deleted after): sent from the architect's memo, shown in the
+  planner's chip and inbox, stood on the map; against RM-1 it fails height and FSR, inside the (placeholder) yards;
+  against RM-4 for social housing FSR 2.95 is within 3.0, 22.3 m is past the 19.9 m the Director may allow, and it stands
+  2.4 m into the 6.1 m front yard. `tests/test_generalist.py` `SchemeToThePlanner`.
+- Not done: the scheme is read against the schedule's limits and yards only (not uses, frontage, fire or the architect's
+  own checks); a corner lot's exterior side yard is read as a side yard; nothing goes back from the planner to the
+  architect yet.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

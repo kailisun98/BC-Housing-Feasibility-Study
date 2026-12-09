@@ -52,6 +52,9 @@ folder (ledger, memo, massing, diff) and hands the results back as JSON.
                                             rules/a_zoning_district.json
     GET  /api/issues?site=<id>              the issue notes on the site's runs, newest first
     POST /api/runs/<site>/<folder>/issue    body {by, to, note}: hand the run from one reader to another
+    POST /api/runs/<site>/<folder>/scheme   body {package, by?, name?, note?}: an architect's scheme sent to the city
+                                            planner (kept as scheme.json, with an issue note to the planner)
+    GET  /api/runs/<site>/<folder>/scheme   that scheme, for the planner's map
     POST /api/pdf                           body {html}: the page's paper memo, printed to PDF by a headless Edge
                                             or Chrome found on this machine (FFM_BROWSER names another); 501 when
                                             there is none, and the page falls back to its print dialog
@@ -682,7 +685,7 @@ def do_area_read(body: Any) -> dict:
         return area.read(body["data"], on, tested=body.get("tested") or None, selected=sel if isinstance(sel, list) else None,
                          tenure=body.get("tenure") or "other", own=body.get("own") if isinstance(body.get("own"), dict) else None,
                          assemble=body.get("assemble") is True, r11=body.get("r11") if isinstance(body.get("r11"), dict) else None,
-                         limits=body.get("limits") or "outright")
+                         limits=body.get("limits") or "outright", scheme=body.get("scheme") if isinstance(body.get("scheme"), dict) else None)
     except ValueError as e:
         raise ApiError(422, str(e))
 
@@ -820,7 +823,34 @@ def do_suggest(body: Any) -> dict:
 
 # ---------------------------------------------------------------- issues: a run handed from one reader to the next
 
-ROLES = ("manager", "architect", "reader", "operator")
+ROLES = ("manager", "architect", "reader", "operator", "planner")
+
+
+def send_scheme(site_id: str, folder: str, body: Any) -> dict:
+    """An architect's scheme sent to the city planner (8 Dec 2026, Kai: "allow architects to send files for testing to
+    the city planner"; his choice, "a file, and an inbox"): the package is kept beside the run as `scheme.json` and an
+    issue note to the planner says who sent it, so the planner's map lists it. The architect downloads the same file to
+    send however they like; this is the copy on this machine."""
+    if not isinstance(body, dict) or not isinstance(body.get("package"), dict):
+        raise ApiError(400, "Send {package, by?, name?, note?}.")
+    from .. import package as pk
+    problems = pk.check(body["package"])
+    if problems:
+        raise ApiError(422, " ".join(problems))
+    if not body["package"].get("geo"):
+        raise ApiError(422, "The scheme carries nothing that places it on the map: its site has neither a parcel nor a context frame.")
+    out = _run_folder(site_id, folder)
+    (out / "scheme.json").write_text(json.dumps(body["package"], ensure_ascii=False), encoding="utf-8")
+    by = body.get("by") if body.get("by") in ROLES else "architect"
+    item = add_issue(site_id, folder, {"by": by, "to": "planner", "name": body.get("name"), "to_name": body.get("to_name"), "note": body.get("note")})
+    return {**item, "scheme": True}
+
+
+def load_scheme(site_id: str, folder: str) -> dict:
+    f = _run_folder(site_id, folder) / "scheme.json"
+    if not f.exists():
+        raise ApiError(404, "No scheme was sent from this run.")
+    return _read(f)
 
 
 def list_issues(site_id: str | None) -> list[dict]:
@@ -838,7 +868,8 @@ def list_issues(site_id: str | None) -> list[dict]:
             if p.is_dir() and f.exists():
                 try:
                     for it in _read(f):
-                        out.append({**it, "run_id": f"{base.name}/{p.name}", "folder": p.name, "site": base.name})
+                        out.append({**it, "run_id": f"{base.name}/{p.name}", "folder": p.name, "site": base.name,
+                                    "scheme": it.get("to") == "planner" and (p / "scheme.json").exists()})
                 except Exception:
                     continue
     out.sort(key=lambda i: i.get("issued_at", ""), reverse=True)
@@ -1047,6 +1078,9 @@ class Handler(BaseHTTPRequestHandler):
                 mm = re.match(r"^/api/runs/([^/]+)/([^/]+)$", path)
                 if mm:
                     return self._json(load_run(mm.group(1), mm.group(2)))
+                mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/scheme$", path)
+                if mm:
+                    return self._json(load_scheme(mm.group(1), mm.group(2)))
                 mm = re.match(r"^/(?:api|data)/runs/([^/]+)/([^/]+)/([^/]+)$", path)
                 if mm:
                     return self._run_file(mm.group(1), mm.group(2), mm.group(3), first("download") is not None)
@@ -1083,6 +1117,9 @@ class Handler(BaseHTTPRequestHandler):
             mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/issue$", path)
             if mm:
                 return self._json(add_issue(mm.group(1), mm.group(2), body), 201)
+            mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/scheme$", path)
+            if mm:
+                return self._json(send_scheme(mm.group(1), mm.group(2), body), 201)
             if path == "/api/options":
                 return self._json(save_new(OPTIONS_DIR, body, "option"), 201)
             if path == "/api/sites":

@@ -291,19 +291,30 @@ def _rings(record: dict) -> list[list]:
 
 
 ROOF_SLOPE_DEG = (10.0, 60.0)     # a pitch outside this is read as flat: the City's median slope over a roof part
+HOUSE_ROOF_MAX_M2 = 300.0         # a Complex or Flat record this small that still slopes is a house's roof, drawn hipped
 
 
 def _roof_of(record: dict) -> dict[str, Any] | None:
-    """A pitched roof from the City's 2009 footprints (8 Dec 2026, Kai: "show the roofs on the houses"): {"pitch_deg"},
-    the roof part's median slope, where the record says Pitched; the record's hgt_agl (its top above its base) is the
-    ridge. None for a flat or complex roof, which is drawn flat at its height as before."""
-    if str(record.get("rooftype") or "").strip().lower() != "pitched":
-        return None
+    """A sloped roof from the City's 2009 footprints (8 Dec 2026, Kai: "show the roofs on the houses"; widened the same
+    day: "the roofs are currently not shown for all buildings"): {"pitch_deg", "form"}, the roof part's median slope,
+    and the record's hgt_agl (its top above its base) is the ridge. A Pitched record is a gable ("gable"); a Complex
+    record, or a Flat one whose median slope is still 10° or more, on a footprint of a house's size
+    (HOUSE_ROOF_MAX_M2) is drawn hipped ("hip"), the nearest plain roof to a house's several slopes. None otherwise: a
+    flat roof, or a large building, drawn flat at its height as before."""
     try:
         s = float(record.get("med_slope"))
     except (TypeError, ValueError):
         return None
-    return {"pitch_deg": round(s, 1)} if ROOF_SLOPE_DEG[0] <= s <= ROOF_SLOPE_DEG[1] else None
+    if not ROOF_SLOPE_DEG[0] <= s <= ROOF_SLOPE_DEG[1]:
+        return None
+    kind = str(record.get("rooftype") or "").strip().lower()
+    if kind == "pitched":
+        return {"pitch_deg": round(s, 1), "form": "gable"}
+    try:
+        small = float(record.get("area_m2")) <= HOUSE_ROOF_MAX_M2
+    except (TypeError, ValueError):
+        small = False
+    return {"pitch_deg": round(s, 1), "form": "hip"} if kind in ("complex", "flat") and small else None
 
 
 def _inside(pt: tuple[float, float], ring: list) -> bool:
@@ -454,6 +465,197 @@ def _own_figures(own: dict, f2f_default: float) -> tuple[float, int, float, floa
     if not height:
         return f2f, 0, 0.0, cover
     return f2f, max(1, int(height // f2f + 1e-9)), height, cover
+
+
+# ---------------------------------------------------------------- an architect's scheme, stood on the planner's map
+
+SCHEME_STATUS_ORDER = ("fail", "conditional", "uncertain", "pass")
+
+
+def _scheme_limits(site: dict, on: date, rules: list[Rule]) -> dict[str, Any] | None:
+    """A schedule's limits for a lot, as `checks` reads them: the FSR and height allowed outright (and in storeys),
+    and what the Director of Planning may allow above each, with the clause. None where the rules hold no schedule."""
+    from . import suggest
+    from .checks import fsr_limit, height_limit
+    district = suggest.district_of(site)
+    if not district:
+        return None
+    r_fsr = suggest._district_rule(rules, on, "district_outright_fsr", district)
+    r_h = suggest._district_rule(rules, on, "district_outright_height", district)
+    if not (r_fsr or r_h):
+        return None
+    probe = suggest._probe(site, r_fsr[1] if r_fsr else None)
+    fl = fsr_limit(site, probe, r_fsr[1]) if r_fsr else {}
+    hl = height_limit(site, probe, r_h[1]) if r_h else {}
+    return {"fsr": fl.get("max"), "fsr_more": fl.get("discretionary"), "fsr_clause": fl.get("discretionary_clause"), "fsr_short": fl.get("short"),
+            "height_m": hl.get("max"), "storeys": hl.get("storeys"), "height_more": hl.get("discretionary"), "height_clause": hl.get("discretionary_clause"),
+            "rule_ids": [r[0] for r in (r_fsr, r_h) if r]}
+
+
+def _against(value: float | None, limit: float | None, more: float | None, clause: str | None, unit: str, tol: float) -> tuple[str, str]:
+    """A scheme's figure against a limit and what may be allowed above it: (status, words)."""
+    fmt = lambda v: f"{v:g}{unit}"
+    if value is None:
+        return "uncertain", "the scheme does not say"
+    if limit is None and more is None:
+        return "uncertain", "the schedule sets no figure the rules hold"
+    if limit is not None and value <= limit + tol:
+        return "pass", f"within {fmt(limit)}"
+    if more is not None and value <= more + tol:
+        return "conditional", f"over {fmt(limit)} outright; up to {fmt(more)} is the Director of Planning's to allow ({clause or 'the schedule'})"
+    return "fail", f"over {fmt(limit if limit is not None else more)}" + (f", and over the {fmt(more)} the Director may allow" if more is not None and limit is not None else "")
+
+
+def _yards_framed(frame: dict, P, U, y: dict | None, district: str | None) -> dict[str, Any] | None:
+    """A reading's yards set off a scheme's own lot, in its own frame (`package.geo.frame`: the street along x at y = 0):
+    the front yard off the street, the rear off the far side, a side yard each end, as a box on the lot's extent; in the
+    shape `_yards_on` gives, in the area's metres. None where the reading carries no yards or they leave no box."""
+    sb = (y or {}).get("setbacks_m")
+    box = frame.get("box_m")
+    if not isinstance(sb, dict) or not box or not all(isinstance(frame.get(k), list) for k in ("origin", "x", "y")):
+        return None
+    o = P(float(frame["origin"][0]), float(frame["origin"][1]))
+    step = float(frame.get("step_m") or 1.0)
+    ex = [(a - b) / step for a, b in zip(P(float(frame["x"][0]), float(frame["x"][1])), o)]
+    ey = [(a - b) / step for a, b in zip(P(float(frame["y"][0]), float(frame["y"][1])), o)]
+    to_m = lambda a, b: [round(o[0] + a * ex[0] + b * ey[0], 2), round(o[1] + a * ex[1] + b * ey[1], 2)]
+    x0, y0, x1, y1 = (float(v) for v in box)
+    f, r, s = (float(sb.get(k) or 0) for k in ("front", "rear", "side"))
+    if (x1 - x0) - 2 * s < 1.0 or (y1 - y0) - f - r < 1.0:
+        return None
+    ring = [to_m(x0 + s, y0 + f), to_m(x1 - s, y0 + f), to_m(x1 - s, y1 - r), to_m(x0 + s, y1 - r)]
+    mx = (x0 + x1) / 2
+    return {"ring": ring, "ring_lonlat": [[round(c, 7) for c in U(px, py)] for px, py in ring], "area_m2": round(((x1 - x0) - 2 * s) * ((y1 - y0) - f - r), 1),
+            "front_m": f, "rear_m": r, "side_m": s, "district": district, "from": (y or {}).get("yards_from"),
+            "placeholder": list((y or {}).get("placeholder_yards") or []), "framed": True,
+            "marks": {"front": to_m(mx, y0 + f / 2), "rear": to_m(mx, y1 - r / 2), "side": to_m(x0 + s / 2, (y0 + y1) / 2)}}
+
+
+def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], tested: str | None, tenure: str, on: date,
+                 rules: list[Rule], cache: dict, ground_at) -> dict[str, Any] | None:
+    """An architect's scheme stood on the planner's area (8 Dec 2026, Kai: "allow architects to send files for testing
+    to the city planner"; his choice, "stand it on the map"). `scheme` is what the planner's page takes from the
+    architect's package: {label, lot_lonlat, site_area_m2, frontage_m, depth_m, homes, masses: [{footprint_lonlat,
+    base_z, height_m, storeys, gfa_m2, tiers?}]}. The masses are turned into the area's metres; the lot is read as one
+    site, under the zoning in force on the lots it stands on and, where a district is tested, under that one too; each
+    reading sets the scheme's height, storeys, FSR and footprint against the schedule's limits and its yards. Nothing
+    here is a design check of the architect's own: the schedule's figures and the yards the tool reads, as the area's
+    lots are read. None where the scheme carries no mass on the map."""
+    def m_of(ring):
+        return [[round(x, 2), round(y, 2)] for x, y in (P(float(q[0]), float(q[1])) for q in ring or [])]
+    masses = []
+    for m in scheme.get("masses") or []:
+        ring = m_of(m.get("footprint_lonlat"))
+        if len(ring) < 3:
+            continue
+        rec = {"ring": ring, "base_z": float(m.get("base_z") or 0), "height_m": float(m.get("height_m") or 0), "storeys": m.get("storeys"), "gfa_m2": m.get("gfa_m2")}
+        tiers = [{"ring": m_of(t.get("footprint_lonlat")), "base_z": float(t.get("base_z") or 0), "height_m": float(t.get("height_m") or 0)}
+                 for t in m.get("tiers") or [] if len(t.get("footprint_lonlat") or []) >= 3]
+        if tiers:
+            rec["tiers"] = tiers
+        masses.append(rec)
+    if not masses:
+        return None
+    lot_ll = scheme.get("lot_lonlat") if len(scheme.get("lot_lonlat") or []) >= 3 else None
+    lot_m = m_of(lot_ll) if lot_ll else None
+    # the lots it stands on: those whose centre falls inside the scheme's lot, else the one under the mass's middle
+    under = [x for x in lots if lot_ll and _inside(tuple(x["centre_lonlat"]), lot_ll)]
+    if not under:
+        mid = _centroid(scheme["masses"][0]["footprint_lonlat"])
+        under = [x for x in lots if _inside(mid, x["ring_lonlat"])]
+    districts = sorted({x["district"] for x in under if x["district"]})
+    district = districts[0] if len(districts) == 1 else None
+    area = float(scheme.get("site_area_m2") or 0) or (ring_area(lot_m) if lot_m else sum(x["area_m2"] for x in under))
+    if lot_ll and not (scheme.get("frontage_m") and scheme.get("depth_m")):
+        try:
+            pm = parcel_metrics(lot_ll if lot_ll[0] == lot_ll[-1] else lot_ll + [lot_ll[0]])
+            short, long_ = sorted((pm["frontage_m"], pm["depth_m"]))
+        except (ValueError, ZeroDivisionError):
+            short = long_ = math.sqrt(area) if area else 0.0
+    else:
+        short, long_ = float(scheme.get("frontage_m") or 0), float(scheme.get("depth_m") or 0)
+    cd1 = next((x["cd1"] for x in under if x.get("cd1") is not None), None)
+    # read for the scheme's own tenure where it says one (its limits are its own), else the planner's
+    from .suggest import READ_TENURES
+    tenure = scheme.get("tenure") if scheme.get("tenure") in READ_TENURES else tenure
+    site = {"id": "scheme", "municipality": "City of Vancouver", "zoning_district": district, "site_area_m2": area,
+            "frontage_m": short or 1.0, "depth_m": long_ or 1.0, "reading_as": {"tenure": tenure}}
+    if cd1 is not None and district and district.upper().startswith("CD-1"):
+        site["cd1_bylaw_number"] = cd1
+    ring_m = lot_m or (under[0]["ring_m"] if len(under) == 1 else None)
+    # the scheme's own figures: the tallest top of any mass, the most storeys, the floor area over the lot
+    top = max(t["base_z"] + t["height_m"] for m in masses for t in (m.get("tiers") or [m]))
+    storeys = max((int(m["storeys"]) for m in masses if isinstance(m.get("storeys"), (int, float))), default=None)
+    gfa = sum(float(m["gfa_m2"]) for m in masses if isinstance(m.get("gfa_m2"), (int, float))) or None
+    ground_ring = [m["tiers"][0]["ring"] if m.get("tiers") else m["ring"] for m in masses]
+    cover = sum(ring_area(r) for r in ground_ring)
+    homes = scheme.get("homes") if isinstance(scheme.get("homes"), (int, float)) else None
+    figures = {"height_m": round(top, 1), "storeys": storeys, "gfa_m2": round(gfa) if gfa else None, "fsr": round(gfa / area, 2) if gfa and area else None,
+               "homes": homes, "footprint_m2": round(cover, 1), "coverage": round(cover / area, 3) if area else None, "site_area_m2": round(area, 1)}
+
+    def reading(basis: str, d: str | None, s: dict) -> dict[str, Any]:
+        out: dict[str, Any] = {"basis": basis, "district": d, "rows": [], "yards": None}
+        if not d:
+            out["rows"].append({"figure": "Zoning", "scheme": None, "limit": None, "status": "uncertain",
+                                "words": "the lots under the scheme are in more than one district, or none was found" if basis == "as_zoned" else "no district"})
+            out["status"] = "uncertain"
+            return out
+        lim = _scheme_limits(s, on, rules)
+        y = _yield(s, on, rules, cache)
+        if not lim:
+            out["rows"].append({"figure": "Zoning", "scheme": None, "limit": None, "status": "uncertain",
+                                "words": f"the rules hold no {d} schedule, so its limits are not assessed"})
+        else:
+            st, w = _against(figures["height_m"], lim["height_m"], lim["height_more"], lim["height_clause"], " m", 0.05)
+            out["rows"].append({"figure": "Height", "scheme": figures["height_m"], "limit": lim["height_m"], "status": st, "words": w})
+            if lim["storeys"] and storeys:
+                st, w = _against(storeys, lim["storeys"], None, None, "", 0)
+                out["rows"].append({"figure": "Storeys", "scheme": storeys, "limit": lim["storeys"], "status": st, "words": w})
+            st, w = _against(figures["fsr"], lim["fsr"], lim["fsr_more"], lim["fsr_clause"], "", 0.005)
+            if lim["fsr"] is None and lim.get("fsr_short"):
+                w = lim["fsr_short"]
+            out["rows"].append({"figure": "FSR", "scheme": figures["fsr"], "limit": lim["fsr"], "status": st, "words": w})
+            out["rule_ids"] = lim["rule_ids"]
+        frame = scheme.get("frame") if isinstance(scheme.get("frame"), dict) else None
+        ys = (_yards_framed(frame, P, U, y, d) if frame else None) or (_yards_on(ring_m, streets, y, d, U) if (ring_m and y) else None)
+        out["yards"] = ys
+        if ys:
+            # each corner of the footprint outside the box, by how far and into which yard: the box's edges run front,
+            # side, rear, side (as both `_yards_framed` and `_yards_on` draw it)
+            pts = [p for r in ground_ring for p in r]
+            ring_y, into = ys["ring"], {}
+            for p in pts:
+                if _inside(tuple(p), ring_y):
+                    continue
+                d, i = min((_seg_dist(p, ring_y[i], ring_y[(i + 1) % 4]), i) for i in range(4))
+                k = ("front", "side", "rear", "side")[i]
+                into[k] = max(into.get(k, 0.0), d)
+            into = {k: v for k, v in into.items() if v > 0.3}
+            yards = f"front {ys['front_m']:g} m, rear {ys['rear_m']:g} m, sides {ys['side_m']:g} m"
+            st = "fail" if into else "pass"
+            words = (f"inside the yards ({yards})" if st == "pass"
+                     else "stands " + " and ".join(f"{v:.1f} m into the {k} yard{'s' if k == 'side' else ''}" for k, v in sorted(into.items(), key=lambda kv: -kv[1])) + f" ({yards})")
+            if ys.get("placeholder"):
+                st = "uncertain" if st == "pass" else st
+                words += f"; the {', '.join(ys['placeholder'])} yards are the tool's placeholders, not the schedule's"
+            out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": st, "words": words})
+        else:
+            out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": "uncertain", "words": "no yards were read for this lot"})
+        if y and y.get("assessed"):
+            out["schedule_building"] = {k: y.get(k) for k in ("storeys", "height_m", "gfa_m2", "fsr", "homes")}
+            if homes is not None:
+                out["rows"].append({"figure": "Homes", "scheme": homes, "limit": y.get("homes"), "status": "info",
+                                    "words": f"the schedule's own building here holds about {y.get('homes')}, at the tool's starting mix"})
+        out["status"] = next((s_ for s_ in SCHEME_STATUS_ORDER if any(r["status"] == s_ for r in out["rows"])), "pass")
+        return out
+
+    readings = [reading("as_zoned", district, site)]
+    if tested:
+        readings.append(reading("tested", tested, dict(site, tested_district=tested)))
+    c = _centroid(ring_m) if ring_m else _centroid(masses[0]["ring"])
+    return {"label": scheme.get("label"), "lots": [x["id"] for x in under], "addresses": [x["address"] for x in under if x.get("address")],
+            "district": district, "districts": districts, "tenure": tenure, "lot_ring_m": lot_m, "masses": masses, "ground_m": ground_at(c[0], c[1]),
+            "figures": figures, "readings": readings}
 
 
 def _shrunk(ring_m: list, share: float) -> list[list[float]]:
@@ -723,8 +925,8 @@ def _assemblies(lots: list[dict], P, tested: str | None, own: dict | None, tenur
 
 def read(data: dict, on: date, tested: str | None = None, selected: list | None = None, tenure: str = "other",
          rules: list[Rule] | None = None, own: dict | None = None, assemble: bool = False, r11: dict | None = None,
-         limits: str = "outright") -> dict[str, Any]:
-    """The area lot by lot. `limits`: a tested district read at its outright figures, or at "most", the most its clauses
+         limits: str = "outright", scheme: dict | None = None) -> dict[str, Any]:
+    """The area lot by lot. `scheme`: an architect's scheme to stand among the lots and read (`_scheme_read`). `limits`: a tested district read at its outright figures, or at "most", the most its clauses
     allow for the tenure (`_most_yield`); the result's `limits` says which and whether any lot reads higher.
     `selected` is the ids of the lots the tested district is applied to (None: every lot);
     the others keep their own zoning in the scenario. `tenure` is who the lots are read for (suggest.reading_as).
@@ -883,6 +1085,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         lots.append(lot)
     if not lots:
         raise ValueError("None of the parcels found there could be read.")
+    scheme_read = _scheme_read(scheme, P, U, lots, streets, tested, tenure, on, rules, cache, ground_at) if isinstance(scheme, dict) else None
     groups = _assemblies([x for x in lots if x["selected"]], P, tested, own, tenure, on, rules, cache, r11o, streets, U, limits, most_seen) if (assemble and (tested or own)) else []
     # what the tested schedule allows past its outright figures, for the planner's choice between the two
     limits_read = None
@@ -911,6 +1114,8 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
                     "scheme_names": {s["key"]: s["name"] for s in (withr[0]["schemes"] if withr else [])},
                     "homes_most": max((max(r["dwellings"]) for r in withr if r["dwellings"]), default=None),
                     "core_offered": sum(1 for r in withr if r["access_offered"].get("core")),
+                    # one stair between a courtyard form's buildings (r11 access "between"): the lots read in that form where it fits
+                    "between_offered": sum(1 for r in withr if r["access_offered"].get("between")),
                     "failing": sum(1 for r in withr if not r["ok"]),
                     "checks_failed": sorted({c["name"] for r in withr for c in r["checks"] if not c["ok"]})}
     # in the scenario an assembly is one property: its members' own readings give way to the assembly's
@@ -944,7 +1149,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "as_of": on.isoformat(), "stamp": stamp(rules, on)["stamp"], "persons_per_home": PERSONS_PER_HOME,
         "center": {"lat": lat0, "lon": lon0}, "radius_m": data.get("radius_m"),
         "tested": tested or None, "own": ({k: own.get(k) for k in ("height_m", "storeys", "floor_to_floor_m", "coverage") if own.get(k)} if own else None), "tenure": tenure, "lots": lots,
-        "assemblies": groups, "r11": r11_read, "limits": limits_read,
+        "assemblies": groups, "r11": r11_read, "limits": limits_read, "scheme": scheme_read,
         "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "toa": toa_totals,
@@ -979,7 +1184,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
             *(["Chosen lots that share a lot line are read as one site in the tested column: their outlines merged, the frontage the shorter side of the merged outline's equivalent rectangle, and one building on it. As zoned, each stays a parcel of its own. A consolidation is a proposal: the parcels are separate until the City approves one. Chosen lots that touch no other are read by themselves."] if groups else []),
             f"The trees are the City's public-trees inventory (street and park trees; trees on private lots are not in it), drawn at the height it records with a crown {TREE_CROWN_SHARE:g} of that height across, a placeholder; a tree with no recorded height is drawn at {TREE_HEIGHT_UNKNOWN_M:g} m.",
             *([f"The sidewalks are the City's sidewalk inventory, a line for each side of a block, drawn {SIDEWALK_WIDTH_M:g} m wide: the inventory gives no width, so the width is a placeholder."] if sidewalks else []),
-            *(["A pitched roof is drawn from the City's 2009 footprints: the record's height is the ridge, along the building's longest side, and the eaves are lower by the rise its median roof slope gives over half the building's width (at least 2.2 m above the ground). A flat or complex roof is drawn flat at the record's height."] if any(f.get("roof") for f in footprints) else []),
+            *(["Roofs are drawn from the City's 2009 footprints: the record's height is the ridge, along the building's longest side, and the eaves are lower by the rise its median roof slope gives over half the building's width (at least 2.2 m above the ground). A roof the City records as pitched is drawn as a gable; one recorded as complex, or as flat but still sloping 10° or more, on a building of a house's size (up to 300 m²) is drawn hipped at its slope, the nearest plain roof to a house's several slopes. Other roofs are drawn flat at the record's height."] if any(f.get("roof") for f in footprints) else []),
             *(["Read at the most the tested schedule allows: the higher of its outright figure and what the Director of Planning may allow, for the tenure read, each clause named. Discretion is not a right: the Director decides, often with conditions on design, and the floor area is held to the plate the yards leave times the storeys the height holds."] if (tested and limits == "most" and most_seen) else []),
         ],
         "sources": ["City of Vancouver Open Data: property parcel polygons, zoning districts and labels, building footprints 2009, public streets, elevation contour lines 1 metre, public trees (Open Government Licence, Vancouver)"],

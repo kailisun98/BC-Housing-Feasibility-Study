@@ -66,6 +66,48 @@ def _to_lot(fr: dict, lon: float, lat: float) -> Point:
     return (vx * fr["x_axis"][0] + vy * fr["x_axis"][1], vx * fr["y_axis"][0] + vy * fr["y_axis"][1])
 
 
+def lot_to_lonlat(site: dict, orientation: dict | None = None):
+    """The way back from the lot frame to the map (8 Dec 2026, an architect's scheme stood on the city planner's map): a
+    function taking a point in the frame the massing draws in to [lon, lat], or None where the site carries nothing that
+    places it. `orientation` is the massing's `lot.orientation` (a lot turned to its chosen front), undone first. The
+    frame is `lot_ring`'s: the context frame where the site has one (a drawn boundary is in it too), else the parcel
+    turned to its frontage."""
+    undo = (lambda p: unapply_orientation(orientation, p)) if orientation else (lambda p: (float(p[0]), float(p[1])))
+    fr = _context_frame(site)
+    if fr:
+        def back(p):
+            x, y = undo(p)
+            e = fr["origin"][0] + x * fr["x_axis"][0] + y * fr["y_axis"][0]
+            n = fr["origin"][1] + x * fr["x_axis"][1] + y * fr["y_axis"][1]
+            return [round(fr["lon0"] + e / fr["k_lon"], 7), round(fr["lat0"] + n / fr["k_lat"], 7)]
+        return back
+    poly = (site.get("parcel") or {}).get("polygon_lonlat")
+    if not poly or len(poly) < 3 or (isinstance(site.get("boundary_m"), list) and len(site["boundary_m"]) >= 3):
+        return None      # a boundary drawn with no context frame has nothing to stand on
+    ll = _open(poly)
+    lat0, lon0 = sum(p[1] for p in ll) / len(ll), sum(p[0] for p in ll) / len(ll)
+    P = project(lat0, lon0)
+    m_lon, m_lat = P(lon0 + 1.0, lat0)[0], P(lon0, lat0 + 1.0)[1]
+    en = [P(lon, lat) for lon, lat in ll]
+    metrics = (site.get("parcel") or {}).get("metrics") or {}
+    bearing = metrics.get("frontage_bearing_deg")
+    if bearing is None:
+        from .lookup import bounding_rectangle
+        box = bounding_rectangle(en)
+        bearing = box["bearing_deg"] if box["side_a_m"] >= box["side_b_m"] else (box["bearing_deg"] + 90) % 180
+    th = -math.radians(float(bearing))
+    c, s = math.cos(th), math.sin(th)
+    rot = [(x * c - y * s, x * s + y * c) for x, y in en]
+    x0, y0 = min(p[0] for p in rot), min(p[1] for p in rot)
+
+    def back_b(p):
+        x, y = undo(p)
+        x, y = x + x0, y + y0
+        e, n = x * c + y * s, -x * s + y * c          # the turn undone: R(−θ)
+        return [round(lon0 + e / m_lon, 7), round(lat0 + n / m_lat, 7)]
+    return back_b
+
+
 def lot_ring(site: dict) -> dict[str, Any] | None:
     """The lot's outline in the lot frame, with where it came from, or None for a site that has only the
     equivalent rectangle. `ring` is a list of [x, y] (metres), counter-clockwise, not closed."""

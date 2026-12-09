@@ -10,8 +10,8 @@
 
    The engine reads every lot (ffm/area.py): this page fetches, draws, asks and prints. Nothing here is a forecast. */
 
-import { $, $$, fmtNum, h, setStatus, toast, todayISO } from "./core/util.js";
-import { state } from "./core/state.js";
+import { $, $$, fmtNum, h, marked, setStatus, toast, todayISO } from "./core/util.js";
+import { state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { tok } from "./figures/common.js";
@@ -38,7 +38,71 @@ const V = {
   goto: "",                     // an address a link brought, waiting for the map (plannerGoTo)
   link: null, linkShown: "",    // a scenario a link brought, waiting for its lots to be read (plannerOpenLink); the last link copied
   stations: null, stationRecords: null,       // the City's SkyTrain stations: rings on the map, and the records the engine reads tiers from
+  scheme: null, schemeWant: false,            // an architect's scheme stood on the map (schemeOf), and whether its lots wait to be chosen
 };
+
+/* ---- an architect's scheme on the map (8 Dec 2026, Kai: "allow architects to send files for testing to the city
+   planner"; his choices, "stand it on the map" and "a file, and an inbox"). The architect's package (handoff.js
+   sendToPlanner) carries the lot and the masses placed on the map (package.geo); the planner opens the file, or a
+   scheme from the inbox on this machine. The map goes to it, the lots it stands on are chosen, the masses stand in the
+   axonometric among the neighbours, and the engine reads it against the zoning in force and any district tested
+   (area._scheme_read). */
+const PACKAGE_SCHEMA = "first-read.package/1";
+
+/* The scheme the engine is asked to read, from a package; a sentence where the file cannot be stood on the map. */
+function schemeOf(pkg) {
+  if (!pkg || typeof pkg !== "object" || pkg.schema !== PACKAGE_SCHEMA) return { problem: `That file is not a scheme from First Read: a scheme an architect sends says "${PACKAGE_SCHEMA}".` };
+  const g = pkg.geo;
+  if (!g || !(g.masses || []).length) return { problem: "That package carries nothing that places it on the map: the architect's site has neither the City's parcel nor a context frame. Ask them to find the site by its address, run it again and send it again." };
+  const made = pkg.made || {}, site = pkg.site || {}, lot = pkg.lot || {}, units = (pkg.option || {}).units || {};
+  const homes = Object.values(units).reduce((s, v) => s + (typeof v === "number" ? v : 0), 0);
+  return {
+    scheme: {
+      label: `${made.revision || "A scheme"} · ${String(site.address || site.id || "the site").split(",")[0]}`,
+      lot_lonlat: g.lot_lonlat || null, site_area_m2: lot.area_m2 || null, frontage_m: lot.frontage_m || null, depth_m: lot.depth_m || null,
+      homes: homes || null, tenure: (pkg.option || {}).tenure || null, frame: g.frame || null,
+      masses: g.masses.map(m => ({ footprint_lonlat: m.footprint_lonlat, base_z: m.base_z || 0, height_m: m.height_m, storeys: m.storeys, gfa_m2: m.gfa_m2, tiers: m.tiers || undefined })),
+      // what the sheet says of it, not sent to the engine
+      from: { by: made.by || null, role: made.role || "architect", on: made.on || null, revision: made.revision || null, note: made.note || null },
+      address: site.address || null, zoning: pkg.zoning || null, option_name: (pkg.option || {}).name || null,
+    },
+  };
+}
+const schemeAsked = () => {
+  if (!V.scheme) return null;
+  const { from, address, zoning, option_name, ...asked } = V.scheme;
+  return asked;
+};
+const schemeMid = S => {
+  const ring = (S.lot_lonlat && S.lot_lonlat.length >= 3) ? S.lot_lonlat : S.masses[0].footprint_lonlat;
+  return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+};
+
+/* Stands a scheme on the map: the map goes to it and, once the lots there are read, those under it are chosen. */
+function openScheme(pkg, how = "file") {
+  const got = schemeOf(pkg);
+  if (got.problem) { setStatus(got.problem, "error"); toast(got.problem, true); return false; }
+  V.scheme = got.scheme; V.schemeWant = true; V.sheetOpen = true; V.openId = "";
+  const [lon, lat] = schemeMid(V.scheme);
+  const f = V.scheme.from, who = f.by ? `${f.by} (the ${f.role})` : `the ${f.role}`;
+  setStatus(`Standing ${V.scheme.label}, sent by ${who}${how === "inbox" ? " to your inbox" : ""}, on the map: reading the lots there…`, "info");
+  if (!V.map) { V.schemeStart = { lat, lon }; if (isPlanner()) mount(); return true; }
+  V.busy = true; chrome();
+  const moved = V.map.getZoom() < LOTS_ZOOM || V.map.getCenter().distanceTo([lat, lon]) > 5;
+  if (moved) V.map.setView([lat, lon], Math.max(18, V.map.getZoom()));
+  else loadView();
+  return true;
+}
+
+/* A scheme from the inbox on this machine (server.send_scheme), by its run. */
+async function openFromInbox(issue) {
+  try { openScheme(await api(`/api/runs/${issue.run_id}/scheme`), "inbox"); }
+  catch (e) { toast(`The scheme could not be opened: ${e.message}`, true); }
+}
+document.addEventListener("ffm:open-scheme", e => { if (e.detail) openFromInbox(e.detail); });
+
+/* The schemes sent to the planner on this machine, newest first (the issue notes the page already polls). */
+const inbox = () => (state.issues || []).filter(i => i.to === "planner" && i.scheme);
 
 /* The transit-oriented rings (5 Dec 2026): the radii the engine reads a lot's tier by (lookup.TOA_SKYTRAIN_BANDS). */
 const TOA_RINGS = [[200, "1"], [400, "2"], [800, "3"]];
@@ -83,7 +147,20 @@ async function readSelection() {
   V.result = await postJSON("/api/area/read", { data: { center, radius_m: null, parcels, zoning: [...V.zoning.values()], buildings: [...V.buildings.values()], stations: V.stationRecords },
     as_of: ($("#as-of") || {}).value || todayISO(), tested: V.tested || null, tenure: V.tenure, own: ownGiven(), limits: V.limits,
     assemble: true,       // chosen lots that adjoin are one property for the new development (area._assemblies)
-    r11: r11Asked() });    // R1-1 tested: the form the architect's tool would draw, as chosen in the sheet
+    r11: r11Asked(),       // R1-1 tested: the form the architect's tool would draw, as chosen in the sheet
+    scheme: schemeAsked() });     // an architect's scheme stood on these lots, read against the zoning
+}
+
+/* The lots a scheme stands on, chosen from those just read: each whose centre falls inside the scheme's lot, else the
+   one under the middle of its first mass. */
+function chooseSchemeLots(data) {
+  const S = V.scheme, R = V.read;
+  if (!S || !R) return 0;
+  const ring = S.lot_lonlat && S.lot_lonlat.length >= 3 ? S.lot_lonlat : null;
+  let lots = ring ? R.lots.filter(l => inRing(l.centre_lonlat, ring)) : [];
+  if (!lots.length) { const mid = schemeMid({ masses: S.masses }); lots = R.lots.filter(l => inRing(mid, l.ring_lonlat)); }
+  V.chosen = new Map(lots.map(l => [l.id, { parcel: data.parcels[l.index], address: l.address, district: l.district, area_m2: l.area_m2, centre: l.centre_lonlat }]));
+  return lots.length;
 }
 
 /* The R1-1 form asked, when R1-1 is the district tested (8 Dec 2026, Kai: "If selecting R1-1 massing, like in the
@@ -121,6 +198,15 @@ async function loadView() {
       if (seq !== V.seq) return;
       // a kept scenario put back on the drawing: its lots are read again now that the zoning and buildings there are in hand
       if (V.reopen) { V.reopen = false; await readSelection(); if (seq !== V.seq) return; }
+      // a scheme an architect sent: the lots it stands on are chosen and read with it
+      if (V.schemeWant && V.read) {
+        V.schemeWant = false;
+        const n = chooseSchemeLots(data);
+        if (n) { await readSelection(); if (seq !== V.seq) return; }
+        const S = V.result && V.result.scheme;
+        if (!n) setStatus(`${V.scheme.label} is on the map, but no lot read here lies under it: the City's parcels may have changed since it was drawn.`, "error");
+        else if (S) setStatus(`${V.scheme.label} stands on ${n === 1 ? "its lot" : `its ${n} lots`}: ${schemeVerdictWords(S)}. The sheet has each figure.`, "ok");
+      }
       // a scenario a link brought: the lots it names are chosen from those just read, and its test read on them
       let linked = "";
       if (V.link && V.read) {
@@ -276,8 +362,15 @@ function chosenYards() {
   const res = new Map(((V.result || {}).lots || []).map(l => [l.id, l]));
   const groups = new Map(((V.result || {}).assemblies || []).map(a => [a.id, a]));
   const out = [], seen = new Set();
+  // a scheme's lots carry the yards its reading set off its own front (the tested schedule's where one is), once
+  const SR = V.scheme && V.result && V.result.scheme;
+  if (SR) {
+    const rd = SR.readings[SR.readings.length - 1], anchor = R.lots.find(l => SR.lots.includes(l.id));
+    if (rd && rd.yards && anchor) out.push({ ...rd.yards, lot: anchor, res: res.get(anchor.id) || anchor });
+    for (const id of SR.lots) seen.add(`lot:${id}`);
+  }
   for (const l of R.lots) {
-    if (!V.chosen.has(l.id)) continue;
+    if (!V.chosen.has(l.id) || seen.has(`lot:${l.id}`)) continue;
     const r = res.get(l.id);
     if (r && r.assembly) {
       const a = groups.get(r.assembly);
@@ -343,6 +436,16 @@ function paintMap() {
     const red = tok("--c-env", "#c0392b");
     for (const y of chosenYards()) {
       L.polygon(y.ring_lonlat.map(p => [p[1], p[0]]), { color: red, weight: 1.4, dashArray: "5 4", fill: false, interactive: false, className: "pl-yards" }).addTo(V.layers);
+    }
+  }
+  // an architect's scheme: its masses' footprints (a stepped one's ground tier) over the lots, in the scheme's own tone
+  if (V.scheme) {
+    const tone = tok("--c-scheme", "#7a4fa3"), S = V.scheme;
+    for (const m of S.masses) {
+      const ring = (m.tiers && m.tiers.length ? m.tiers[0].footprint_lonlat : m.footprint_lonlat) || [];
+      if (ring.length < 3) continue;
+      L.polygon(ring.map(p => [p[1], p[0]]), { color: tone, weight: 2, fillColor: tone, fillOpacity: 0.42, className: "pl-scheme-mass" })
+        .bindTooltip(`${h(S.label)}: ${m.storeys ? `${h(m.storeys)} storeys, ` : ""}${h(fmtNum(m.height_m))} m${m.gfa_m2 ? `, ${h(fmtNum(Math.round(m.gfa_m2)))} m² of floor` : ""}`, { sticky: true }).addTo(V.layers);
     }
   }
   // the transit-oriented tiers (5 Dec 2026, the wish list's piece 4): 200, 400 and 800 m round each SkyTrain station's
@@ -429,7 +532,12 @@ function axoInner() {
   const byId = new Map(R.lots.map(l => [l.id, l]));
   const gz = l => l.ground_m || 0;
   const tallest = l => Math.max(...(l.buildings_m || []).map(b => b.height_m || 3), (l.envelope_as_zoned || {}).height_m || 0, ((tested.get(l.id) || {}).envelope_scenario || {}).height_m || 0, 0);
-  const zmax = Math.max(12, ...R.lots.map(l => gz(l) + tallest(l)), ...[...groups.values()].map(a => ((a.envelope_scenario || {}).height_m || 0) + 2));
+  // an architect's scheme stood here (schemeOf): its masses in the read's metres, on the lots it stands on
+  const SR = V.scheme && res.scheme ? res.scheme : null;
+  const schemeLots = new Set(SR ? SR.lots : []);
+  const schemeTop = m => Math.max((m.base_z || 0) + (m.height_m || 0), ...(m.tiers || []).map(t => (t.base_z || 0) + (t.height_m || 0)));
+  const zmax = Math.max(12, ...R.lots.map(l => gz(l) + tallest(l)), ...[...groups.values()].map(a => ((a.envelope_scenario || {}).height_m || 0) + 2),
+    ...(SR ? SR.masses.map(m => (SR.ground_m || 0) + schemeTop(m) + 2) : []));
   const low = (R.ground && R.ground.lowest_m) || 0;
   const zTop = Math.max(zmax, ...(R.contours || []).map(k => k.elevation_m - low));
   const G = axoGeom(R, zTop);
@@ -464,7 +572,9 @@ function axoInner() {
   // record's height, the eaves the ridge less the rise the pitch gives over half the width (a gable over a rectangle,
   // a tent over anything else). Each face is drawn where it faces the viewer, far to near; a roof is shaded by the way
   // it faces as the walls are.
-  const pitched = (ring0, base, ridgeH, pitch, cls) => {
+  // A hipped roof (`hip`, for a house the City records as complex or flat but sloping) stops the ridge half the width
+  // short of each end, so the ends slope too; a house as wide as it is long comes to a point.
+  const pitched = (ring0, base, ridgeH, pitch, cls, hip = false) => {
     const shut = ring0.length > 3 && ring0[0][0] === ring0[ring0.length - 1][0] && ring0[0][1] === ring0[ring0.length - 1][1];
     const ring = shut ? ring0.slice(0, -1) : ring0, n = ring.length;
     let best = 0, ux = 1, uy = 0;
@@ -474,7 +584,9 @@ function axoInner() {
     const eave = Math.max(2.2, ridgeH - Math.min(half * Math.tan(pitch * Math.PI / 180), ridgeH * 0.55));
     if (n < 3 || half < 1 || ridgeH - eave < 0.4) return prism(ring0, base, ridgeH, cls);
     const cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n;
-    const top = i => [us[i] * ux + vmid * vx, us[i] * uy + vmid * vy];
+    const u0 = Math.min(...us), u1 = Math.max(...us), umid = (u0 + u1) / 2;
+    const along = u => (!hip ? u : u1 - u0 <= 2 * half ? umid : Math.max(u0 + half, Math.min(u1 - half, u)));
+    const top = i => [along(us[i]) * ux + vmid * vx, along(us[i]) * uy + vmid * vy];
     const faces = [];
     const face = (pts, kind) => {
       // the face's normal (Newell's), turned outward: up, or away from the middle for an upright face
@@ -566,12 +678,12 @@ function axoInner() {
     return d > 140 ? ` opacity=".4"` : d > 80 ? ` opacity=".6"` : "";
   };
   for (const l of R.lots) {
-    const ghost = showsTest(l);
+    const ghost = showsTest(l) || schemeLots.has(l.id);
     for (const b of l.buildings_m || []) {
       const [mx, my] = ringMid(b.ring);
       // a building on a lot with a tested envelope is ghosted, so the envelope reads through it
       const cls = `ax-building${ghost ? " ghost" : ""}`;
-      things.push({ d: depth(mx, my), svg: `<g${fade(mx, my)}>${b.roof && b.height_m ? pitched(b.ring, gz(l), b.height_m, b.roof.pitch_deg, cls) : prism(b.ring, gz(l), b.height_m || 3, cls)}</g>` });
+      things.push({ d: depth(mx, my), svg: `<g${fade(mx, my)}>${b.roof && b.height_m ? pitched(b.ring, gz(l), b.height_m, b.roof.pitch_deg, cls, b.roof.form === "hip") : prism(b.ring, gz(l), b.height_m || 3, cls)}</g>` });
     }
   }
   for (const tr of R.trees || []) {
@@ -627,6 +739,24 @@ function axoInner() {
     const said = `${r.own ? "Your envelope" : `${V.tested}${y.most ? " at most" : ""}`}${formWord(y)} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
     label(e.ring, gz(l), e, h(said), said.length);
   }
+  // the scheme, solid in its own tone: each mass (a stepped one tier by tier, lowest first), on the ground of the lot it
+  // stands on, moved as that lot's envelope is when the area was read again round another centre
+  let scheme = "";
+  if (SR) {
+    const anchor = SR.lots.map(id => byId.get(id)).find(Boolean);
+    const [dx, dy] = anchor ? shiftOf(anchor, tested.get(anchor.id)) : [0, 0];
+    const base0 = anchor ? gz(anchor) : (SR.ground_m || 0);
+    const parts = [];
+    for (const m of SR.masses) for (const t of (m.tiers && m.tiers.length ? m.tiers : [m])) parts.push({ ring: t.ring.map(p => [p[0] + dx, p[1] + dy]), base: base0 + (t.base_z || 0), hgt: t.height_m || 0 });
+    parts.sort((a, b) => (depth(...ringMid(b.ring)) - depth(...ringMid(a.ring))) || (a.base - b.base));
+    scheme = parts.map(p => prism(p.ring, p.base, p.hgt, "ax-scheme")).join("");
+    for (const p of parts) reach(p.ring, p.base, p.base + p.hgt);
+    const topPart = parts.reduce((a, b) => (b.base + b.hgt > a.base + a.hgt ? b : a), parts[0]);
+    if (topPart) {
+      const g = SR.figures, said = `${V.scheme.label} · ${fmtNum(g.height_m)} m${g.storeys ? ` · ${g.storeys} storeys` : ""}`;
+      label(topPart.ring, topPart.base, { height_m: topPart.hgt }, h(said), said.length);
+    }
+  }
   V.axoLabels = labels;
   V.axoFocus = fx.length ? [Math.min(...fx), Math.min(...fy), Math.max(...fx), Math.max(...fy)] : null;
   // the chosen lots' lines and their setbacks, over the buildings and under the envelopes (P1): the lot as a blue line,
@@ -650,7 +780,7 @@ function axoInner() {
   V.axoNorthDeg = Math.atan2(n1[1] - n0[1], n1[0] - n0[0]) * 180 / Math.PI;
   // from the ground up, and what matters last (the UX review of 8 Dec 2026): the street names over the buildings, the
   // chosen lots over those, the tested envelopes, the as-zoned cage over them so the difference always shows, the labels
-  return `${ground}${lots}${streets}${mass}${streetNames}<g class="ax-chosen">${chosen}</g>${test}${zoned}<g class="ax-yards">${yardNums}</g>${labelsG}`;
+  return `${ground}${lots}${streets}${mass}${streetNames}<g class="ax-chosen">${chosen}</g>${test}${scheme}${zoned}<g class="ax-yards">${yardNums}</g>${labelsG}`;
 }
 
 /* The compass beside the drawing: an arrow to north, turned with the drawing, with N at its tip, and where the viewer stands. */
@@ -699,7 +829,7 @@ function frameOn(f) {
     const B = box.getBoundingClientRect(), S = sheet && sheet.getBoundingClientRect(), T = bar ? bar.getBoundingClientRect().bottom - B.top : 0;
     const upp = Math.max(w / B.width, hgt / B.height);
     let x0 = 0, x1 = B.width, y0 = Math.max(0, T), y1 = B.height;
-    if (S && B.width > 760) x1 = S.left - B.left;
+    if (S && B.width > 760) x0 = S.right - B.left;      // the sheet is docked on the left (8 Dec 2026), as the tool's inputs are
     else if (S) y1 = S.top - B.top;
     cx -= ((x0 + x1) / 2 - B.width / 2) * upp;
     cy -= ((y0 + y1) / 2 - B.height / 2) * upp;
@@ -1031,7 +1161,9 @@ function sheetHtml() {
   return `<aside class="pl-sheet arch-sheet${fresh ? " fresh" : ""}" id="pl-sheet" aria-labelledby="pl-sheet-h">
       <header class="pl-sheet-head"><h2 id="pl-sheet-h">Test a rezoning</h2><button type="button" class="btn btn-quiet btn-small" id="pl-sheet-close">Hide</button></header>
       <div class="pl-sheet-body">
+        ${V.scheme ? schemeHtml(R) : ""}
         <ol class="arch-steps pl-steps">${steps}</ol>
+        ${V.scheme ? "" : schemeHtml(R)}
         ${linkField() ? `<div class="pl-after">${linkField()}</div>` : ""}
         ${list.length ? `<div class="pl-after">${keptHtml(list, V.openId)}</div>` : ""}
         ${n ? `<details class="pl-notes pl-after"${V.notesOpen ? " open" : ""}><summary>What these figures are, and are not</summary>
@@ -1042,6 +1174,47 @@ function sheetHtml() {
       </div>
       ${foot}
     </aside>`;
+}
+
+/* How a scheme reads under each schedule, in a few words (the status line). */
+const SCHEME_READ_WORD = { pass: "within its limits", conditional: "past its outright limits, within what the Director of Planning may allow", fail: "past its limits", uncertain: "not fully read" };
+function schemeVerdictWords(S) {
+  return (S.readings || []).map(r => `${r.basis === "tested" ? `under ${r.district}, ${SCHEME_READ_WORD[r.status] || r.status}` : `${r.district ? `under ${r.district}` : "as zoned"}, ${SCHEME_READ_WORD[r.status] || r.status}`}`).join("; ");
+}
+
+/* The scheme in the sheet: with none open, the inbox and a way to open a file; with one, who sent it, its figures, and
+   a table for each schedule it is read under. */
+const schemeSite = i => { const s = (state.sites || []).find(x => x.id === i.site); return String((s && s.address) || String(i.site || "a site").replace(/-/g, " ")).split(",")[0]; };
+function schemeHtml(R) {
+  const S = V.scheme;
+  const file = `<button type="button" class="btn btn-small btn-quiet" id="pl-scheme-open">Open a scheme file…</button><input type="file" id="pl-scheme-file" accept=".json,application/json" hidden>`;
+  if (!S) {
+    const list = inbox();
+    const rows = list.slice(0, 6).map(i => `<li><span class="pl-lot-name">${h(schemeSite(i))}</span><span class="cont">from ${h(i.name || "the architect")} · ${h(String(i.issued_at || "").slice(0, 10))}${i.note ? ` · "${h(i.note)}"` : ""}</span><button type="button" class="btn btn-small" data-scheme-run="${h(i.run_id)}">Stand it on the map</button></li>`).join("");
+    const open = V.schemeBox == null ? list.length > 0 : V.schemeBox;
+    return `<details class="pl-scheme pl-after" id="pl-scheme"${open ? " open" : ""}><summary>Schemes from architects${list.length ? ` · ${list.length} sent here` : ""}</summary>
+        ${list.length ? `<ul class="pl-lots pl-inbox">${rows}</ul>${list.length > 6 ? `<p class="pl-fine">and ${list.length - 6} older.</p>` : ""}` : `<p class="pl-fine">${STATIC ? "An architect sends a scheme as a file, from Send to the city planner in their memo." : "None sent to this machine yet. An architect sends a scheme from Send to the city planner in their memo; a file they email opens here too."}</p>`}
+        <p class="pl-scheme-actions">${file}</p></details>`;
+  }
+  const f = S.from, SR = R && R.scheme;
+  const head = `<p class="pl-scheme-from"><b>${h(S.label)}</b> <span class="cont">from ${h(f.by ? `${f.by}, the ${f.role}` : `the ${f.role}`)}${f.on ? `, ${h(f.on)}` : ""}${S.option_name ? ` · ${h(S.option_name)}` : ""}</span></p>${f.note ? `<p class="pl-fine">"${h(f.note)}"</p>` : ""}`;
+  let body;
+  if (!SR) body = `<p class="pl-prompt">${V.busy || V.schemeWant ? "Reading it against the zoning…" : "It is read once the lots under it are chosen."}</p>`;
+  else {
+    const g = SR.figures;
+    const val = (k, v) => (v == null ? "—" : k === "Height" ? `${fmtNum(v)} m` : fmtNum(v));
+    const tables = SR.readings.map(r => `<table class="pl-scheme-t"><caption>${r.basis === "tested" ? `Against ${h(r.district)}, tested here, not in force` : `Against ${h(r.district || "the zoning in force")}, in force`}</caption>
+        <thead><tr><th scope="col">Figure</th><th scope="col">Scheme</th><th scope="col">Limit</th><th scope="col">Reads</th></tr></thead>
+        <tbody>${r.rows.map(x => `<tr><th scope="row">${h(x.figure)}</th><td>${h(val(x.figure, x.scheme))}</td><td>${h(val(x.figure, x.limit))}</td><td>${x.status === "info" ? h(x.words) : marked(x.status, x.words)}</td></tr>`).join("")}</tbody></table>`).join("");
+    body = `<p class="pl-scheme-figs">${g.storeys ? `${fmtNum(g.storeys)} storeys · ` : ""}${fmtNum(g.height_m)} m · FSR ${g.fsr == null ? "not given" : fmtNum(g.fsr)}${g.homes ? ` · ${fmtNum(g.homes)} homes` : ""} · ${fmtNum(Math.round(g.footprint_m2))} m² on the ground of a ${fmtNum(Math.round(g.site_area_m2))} m² lot</p>
+      <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h((TENURES.find(x => x[0] === SR.tenure) || [0, "the tenure in step 2"])[1])}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}.</p>
+      ${tables}
+      ${V.tested ? "" : `<p class="pl-fine">Choose a district in step 2 to read it against a rezoning too.</p>`}
+      <p class="pl-fine">The schedule's limits and the yards the tool reads, as for any lot here; the architect's own checks are in their memo. Rules as of ${h(R.as_of)}.</p>`;
+  }
+  return `<section class="pl-scheme pl-after is-open" id="pl-scheme" aria-labelledby="pl-scheme-h"><h3 class="pl-scheme-h" id="pl-scheme-h">A scheme from an architect</h3>
+      ${head}${body}
+      <p class="pl-scheme-actions"><button type="button" class="btn btn-small btn-quiet" id="pl-scheme-drop">Take it off the map</button>${file}</p></section>`;
 }
 
 /* The change in homes, read first (the sheet's hierarchy): the figure large, the people, floor and density under it. */
@@ -1334,6 +1507,7 @@ function chromeHtml() {
   const key = (cls, words) => `<span class="pl-key"><i class="${cls}"></i>${words}</span>`;
   const keys = [
     axo && n ? key("k-tested", "envelope tested") : "",
+    V.scheme ? key("k-scheme", "the architect's scheme") : "",
     axo && n ? key("k-env", "envelope as zoned") : "",
     key("k-chosen", "chosen"),
     n ? key("k-limit", "setback line") : "",
@@ -1476,6 +1650,24 @@ function wire(root) {
   const linkOut = $("#pl-link-out", root); if (linkOut) linkOut.addEventListener("focus", () => linkOut.select());
   const printBtn = $("#pl-print-btn", root); if (printBtn) printBtn.addEventListener("click", printView);
 }
+  // a scheme from an architect: a file, one from the inbox, or taken off the map
+  const sBox = $("details#pl-scheme", root); if (sBox) sBox.addEventListener("toggle", () => { V.schemeBox = sBox.open; });
+  const sFile = $("#pl-scheme-file", root), sOpen = $("#pl-scheme-open", root);
+  if (sOpen && sFile) sOpen.addEventListener("click", () => { sFile.value = ""; sFile.click(); });
+  if (sFile) sFile.addEventListener("change", async () => {
+    const f = sFile.files && sFile.files[0];
+    if (!f) return;
+    let pkg = null;
+    try { pkg = JSON.parse(await f.text()); } catch (e) { toast(`${f.name} is not a scheme from First Read.`, true); return; }
+    openScheme(pkg, "file");
+  });
+  $$("[data-scheme-run]", root).forEach(b => b.addEventListener("click", () => openFromInbox({ run_id: b.dataset.schemeRun })));
+  const sDrop = $("#pl-scheme-drop", root);
+  if (sDrop) sDrop.addEventListener("click", () => {
+    const was = V.scheme && V.scheme.label;
+    V.scheme = null; V.schemeWant = false;
+    retest(() => `${was || "The scheme"} is off the map; the lots it stood on stay chosen.`);
+  });
 
 // ---- the view on one printed page (5 Dec 2026, the wish list's piece 4: "a one-page printable sheet"; the planner's
 // walk-through, F3: "nothing can be shown at a meeting"). The axonometric as it stands, the table, the lots and three
@@ -1606,14 +1798,17 @@ async function mount() {
     // a scenario a link brought opens on its lots: the first read there chooses them (loadView)
     if (V.link) { start = { lat: V.link.lat, lon: V.link.lon, zoom: 18 }; V.busy = true; }
     const L = window.L;
+    else if (V.schemeStart) { start = { ...V.schemeStart, zoom: 18 }; V.schemeStart = null; V.busy = true; }      // a scheme opened before the map stood
     V.map = L.map(box, { zoomControl: true, attributionControl: true, minZoom: 11, maxZoom: 19, zoomSnap: 0.5 }).setView([start.lat, start.lon], start.zoom || HOME.zoom);
     V.map.zoomControl.setPosition("bottomright");
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · lots, zoning and buildings: City of Vancouver Open Data' }).addTo(V.map);
     V.layers = L.layerGroup().addTo(V.map);
     V.map.on("moveend", () => { clearTimeout(V.timer); V.timer = setTimeout(loadView, 350); });
     setTimeout(() => { V.map.invalidateSize(); loadView(); }, 60);
-    setStatus(V.link ? "Opening the scenario the link names: reading its lots…" : "Drag and zoom the map. Press a lot, or find an address, to choose it; then test a rezoning on what you chose.", "info");
-    if (V.goto && !V.link) goTo();
+    if (!V.scheme) setStatus(V.link ? "Opening the scenario the link names: reading its lots…" : "Drag and zoom the map. Press a lot, or find an address, to choose it; then test a rezoning on what you chose.", "info");
+    if (V.goto && !V.link && !V.scheme) goTo();
+    // the schemes architects sent to this machine, for the sheet's inbox (the issue chip polls the same list)
+    if (!STATIC) api("/api/issues").then(list => { state.issues = list; chrome(); }).catch(() => { /* no inbox without the local server */ });
   } else paint();
 }
 

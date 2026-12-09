@@ -29,7 +29,7 @@ const ISSUE_TO = { manager: "architect", architect: "manager", reader: null, ope
 const issueTo = () => (archClient() ? "architect" : ISSUE_TO[state.mode]);
 const sentAs = () => (archClient() ? "manager" : state.mode);
 
-const ISSUE_WORD = { architect: "the architect", manager: "the development manager", reader: "the board, planner and funder", operator: "the operator" };
+const ISSUE_WORD = { architect: "the architect", manager: "the development manager", reader: "the board, planner and funder", operator: "the operator", planner: "the city planner" };
 
 let issueTimer = 0;
 
@@ -359,7 +359,9 @@ export async function pollIssues() {
    the third panel: "issued to you" reached whoever opened the page). */
 function showMine() {
   const seen = seenIssues(), me = myName();
-  const forMe = i => (i.to_name ? sameName(i.to_name, me) : i.to === state.mode);
+  // a scheme an architect sent to the city planner is for the planner's role, whatever layout it reads in (8 Dec 2026)
+  const forMe = i => (i.to === "planner" ? state.role === "planner" && !!i.scheme && (!i.to_name || sameName(i.to_name, me))
+    : i.to_name ? sameName(i.to_name, me) : i.to === state.mode);
   const fromMe = i => (me ? sameName(i.name, me) : i.by === sentAs());
   const mine = (state.issues || []).filter(i => forMe(i) && !fromMe(i) && !seen.has(i.id));
   showIssueChip(mine[0] || null, mine.length);
@@ -375,7 +377,8 @@ function showIssueChip(issue, count) {
   chip.hidden = false;
   const siteName = (state.sites.find(s => s.id === issue.site) || {}).address || issue.site || "";
   const toWhom = issue.to_name ? "you" : (ISSUE_WORD[issue.to] || `the ${issue.to}`);
-  const words = `${siteName ? String(siteName).split(",")[0] + " · " : ""}${state.revisions.get(issue.run_id) || "a run"} issued to ${toWhom} by ${senderWords(issue)} · ${ago}${count > 1 ? ` · +${count - 1}` : ""}`;
+  const what = issue.scheme ? "A scheme sent" : `${state.revisions.get(issue.run_id) || "a run"} issued`;
+  const words = `${siteName ? String(siteName).split(",")[0] + " · " : ""}${what} to ${toWhom} by ${senderWords(issue)} · ${ago}${count > 1 ? ` · +${count - 1}` : ""}`;
   // the text is cut to the chip's width under 1500 px (app.css), so the whole of it is the chip's name and title
   chip.innerHTML = `<span class="dot"></span><span class="chip-text">${h(words)}</span>`;
   chip.setAttribute("aria-label", `${words}. Open it`);
@@ -395,6 +398,8 @@ export function startIssuePolling() {
   clearInterval(issueTimer);
   if (STATIC) return;
   pollIssues();
+    // a scheme opens on the planner's map (planner.js listens), not as a memo
+    if (issue.scheme) { document.dispatchEvent(new CustomEvent("ffm:open-scheme", { detail: issue })); pollIssues(); return; }
   issueTimer = setInterval(() => { if (!document.hidden) pollIssues(); }, 15000);
   if (!startIssuePolling.wired) {
     startIssuePolling.wired = true;

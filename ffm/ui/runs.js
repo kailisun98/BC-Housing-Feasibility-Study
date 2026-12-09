@@ -248,6 +248,7 @@ function enableExports(run) {
   $("#pdf-short-btn").disabled = !on;
   $("#pdf-memo-btn").disabled = !on;
   const pk = $("#dl-package"); if (pk) pk.disabled = !on;
+  const tp = $("#to-planner-btn"); if (tp) tp.disabled = !on;
   $("#revit-btn").disabled = !(on && run.massing);
   syncIssueButton();
   renderGuide();

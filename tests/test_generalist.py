@@ -605,8 +605,7 @@ class AnAreaLotByLot(unittest.TestCase):
 
     def test_pitched_roofs_and_the_sidewalks_come_with_the_area(self):
         """8 Dec 2026, Kai: "show the roofs on the houses" and "also sidewalks"."""
-        self.assertEqual(self.area._roof_of({"rooftype": "Pitched", "med_slope": 31}), {"pitch_deg": 31.0})
-        self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 31}))
+        self.assertEqual(self.area._roof_of({"rooftype": "Pitched", "med_slope": 31}), {"pitch_deg": 31.0, "form": "gable"})
         self.assertIsNone(self.area._roof_of({"rooftype": "Pitched", "med_slope": 4}))       # too low a slope to be a pitch
         data = dict(self.data, buildings=[dict(self.buildings[0], rooftype="Pitched", med_slope=30), self.buildings[1]])
         walk = {"hundred_block": "900 E 19TH AV S", "sidewalk_condition_index_rating": "Good",
@@ -615,12 +614,19 @@ class AnAreaLotByLot(unittest.TestCase):
         self.assertEqual([(s["block"], s["rating"], len(s["points"])) for s in sw], [("900 E 19TH AV S", "Good", 2)] * 2)
         r = self.area.read(dict(data, sidewalks=sw), self.on, rules=RULES)
         roofs = [b.get("roof") for l in r["lots"] for b in l["buildings_m"]]
-        self.assertIn({"pitch_deg": 30.0}, roofs)
+        # the same day, "the roofs are currently not shown for all buildings": a house the City records as complex, or as
+        # flat but still sloping, is drawn hipped; a flat roof, or a large building, stays flat
+        self.assertEqual(self.area._roof_of({"rooftype": "Complex", "med_slope": 16, "area_m2": 95}), {"pitch_deg": 16.0, "form": "hip"})
+        self.assertEqual(self.area._roof_of({"rooftype": "Flat", "med_slope": 12, "area_m2": 140}), {"pitch_deg": 12.0, "form": "hip"})
+        self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 7, "area_m2": 140}))
+        self.assertIsNone(self.area._roof_of({"rooftype": "Flat", "med_slope": 31}))         # no area: not known to be a house
+        self.assertIsNone(self.area._roof_of({"rooftype": "Complex", "med_slope": 16, "area_m2": 1400}))
+        self.assertIn({"pitch_deg": 30.0, "form": "gable"}, roofs)
         self.assertIn(None, roofs)
         self.assertEqual(len(r["sidewalks"]), 2)
         self.assertAlmostEqual(r["sidewalks"][0]["points_m"][0][1], -3.0, delta=0.3)
         self.assertEqual(r["sidewalk_width_m"], self.area.SIDEWALK_WIDTH_M)
-        self.assertTrue(any("sidewalk inventory" in a for a in r["assumptions"]) and any("pitched roof" in a for a in r["assumptions"]))
+        self.assertTrue(any("sidewalk inventory" in a for a in r["assumptions"]) and any("drawn hipped" in a for a in r["assumptions"]))
 
     def test_the_street_trees_are_carried_into_the_areas_metres(self):
         trees = [{"point": _lonlat([(5, -4)])[0], "height_m": 10.0, "diameter_cm": 30.0, "name": "Red Maple"}, {"point": _lonlat([(25, -4)])[0], "height_m": None, "diameter_cm": None, "name": None}]
@@ -1011,3 +1017,92 @@ class ThePlannersKeptScenarios(unittest.TestCase):
     def test_the_report_says_what_the_figures_are_not(self):
         for words in ("Capacity under the written rules, not a forecast", "tested, not in force", "not anything a schedule allows", "never counted as zero"):
             self.assertIn(words, self.mod)
+
+
+class SchemeToThePlanner(unittest.TestCase):
+    """An architect's scheme sent to the city planner (8 Dec 2026, Kai: "allow architects to send files for testing to
+    the city planner"): the package places the lot and the masses on the map, and the planner's area reads the scheme
+    against the zoning in force and a tested district, its yards set off its own front."""
+
+    @classmethod
+    def setUpClass(cls):
+        run = ROOT / "outputs/998-e-19th-ave/as-approved"
+        cls.ledger = json.loads((run / "ledger.json").read_text(encoding="utf-8"))
+        cls.massing = json.loads((run / "massing.json").read_text(encoding="utf-8"))
+        cls.pkg = package.build(cls.ledger, cls.massing, None, None, {"by": "A", "role": "architect", "to": "planner"})
+
+    def test_a_turned_lot_lands_on_the_citys_parcel(self):
+        run = ROOT / "outputs/375-glen-drive/as-proposed"
+        led = json.loads((run / "ledger.json").read_text(encoding="utf-8"))
+        m = json.loads((run / "massing.json").read_text(encoding="utf-8"))
+        self.assertTrue(m["lot"].get("orientation"))       # the lot is turned to its chosen front
+        site = led["inputs"]["site"]
+        g = package.geo(site, m)
+        from ffm.lookup import project
+        c = site["osm"]["center"]
+        P = project(c["lat"], c["lon"])
+        parcel = [P(*p) for p in site["parcel"]["polygon_lonlat"][:-1]]
+        for p in (P(*q) for q in g["lot_lonlat"]):
+            self.assertLess(min(((p[0] - a) ** 2 + (p[1] - b) ** 2) ** 0.5 for a, b in parcel), 0.1)
+
+    def test_the_package_carries_the_masses_on_the_map_and_leaves_the_outright_out(self):
+        g = self.pkg["geo"]
+        self.assertEqual([m["name"] for m in g["masses"]], ["proposed"])
+        self.assertEqual(len(g["masses"][0]["footprint_lonlat"]), 4)
+        self.assertEqual(g["frame"]["step_m"], 100)
+
+    def _read(self, tested=None):
+        from ffm import area
+        g = self.pkg["geo"]
+        cx = sum(p[0] for p in g["lot_lonlat"]) / 4
+        cy = sum(p[1] for p in g["lot_lonlat"]) / 4
+        sq = lambda d: [[cx - d, cy - d], [cx + d, cy - d], [cx + d, cy + d], [cx - d, cy + d], [cx - d, cy - d]]
+        data = {"center": {"lat": cy, "lon": cx}, "streets": [], "buildings": [],
+                "parcels": [{"site_id": "lot-a", "geom": {"geometry": {"type": "Polygon", "coordinates": [g["lot_lonlat"] + [g["lot_lonlat"][0]]]}}}],
+                "zoning": [{"zoning_district": "RM-1", "geom": {"geometry": {"type": "Polygon", "coordinates": [sq(0.01)]}}}]}
+        scheme = {"label": "R1", "lot_lonlat": g["lot_lonlat"], "frame": g["frame"], "tenure": "social_housing",
+                  "site_area_m2": self.pkg["lot"]["area_m2"], "frontage_m": self.pkg["lot"]["frontage_m"], "depth_m": self.pkg["lot"]["depth_m"], "homes": 105,
+                  "masses": [{k: m.get(k) for k in ("footprint_lonlat", "base_z", "height_m", "storeys", "gfa_m2")} for m in g["masses"]]}
+        return area.read(data, date(2026, 12, 8), tested=tested, selected=["lot-a"], scheme=scheme)["scheme"]
+
+    def test_read_against_the_zoning_in_force(self):
+        S = self._read()
+        self.assertEqual(S["lots"], ["lot-a"])
+        self.assertEqual(S["district"], "RM-1")
+        self.assertEqual((S["figures"]["storeys"], S["figures"]["height_m"], S["figures"]["fsr"]), (6, 22.3, 2.95))
+        rows = {r["figure"]: r for r in S["readings"][0]["rows"]}
+        self.assertEqual(rows["Height"]["status"], "fail")
+        self.assertEqual(rows["FSR"]["status"], "fail")
+        # inside the yards set off the lot's own front (E 19th Ave, its long side), which are placeholders here
+        self.assertEqual(rows["Yards"]["status"], "uncertain")
+        self.assertIn("inside the yards", rows["Yards"]["words"])
+        self.assertEqual(S["readings"][0]["status"], "fail")
+        self.assertEqual(len(S["readings"]), 1)
+
+    def test_read_against_a_tested_district_for_its_own_tenure(self):
+        S = self._read("RM-4")
+        rd = S["readings"][1]
+        self.assertEqual((rd["basis"], rd["district"]), ("tested", "RM-4"))
+        rows = {r["figure"]: r for r in rd["rows"]}
+        self.assertEqual(rows["FSR"]["status"], "pass")       # social housing's 3.0, the scheme's own tenure
+        self.assertEqual(rows["Height"]["status"], "fail")
+        self.assertIn("2.4 m into the front yard", rows["Yards"]["words"])
+        self.assertEqual(S["tenure"], "social_housing")
+
+    def test_no_scheme_no_reading(self):
+        from ffm import area
+        self.assertIsNone(area._scheme_read({"masses": []}, None, None, [], [], None, "other", ON, RULES, {}, lambda x, y: 0.0))
+
+    def test_the_server_and_the_pages(self):
+        from ffm.ui import server
+        self.assertIn("planner", server.ROLES)
+        with self.assertRaises(server.ApiError):
+            server.send_scheme("998-e-19th-ave", "as-approved", {"package": {"schema": "first-read.package/1", "site": {"id": "x"}, "option": {}}})
+        ui = ROOT / "ffm/ui"
+        hand = (ui / "handoff.js").read_text(encoding="utf-8")
+        self.assertIn("export async function sendToPlanner()", hand)
+        self.assertIn("/scheme`, { package: pkg", hand)
+        self.assertIn('id="to-planner-btn"', (ui / "index.html").read_text(encoding="utf-8"))
+        page = (ui / "planner.js").read_text(encoding="utf-8")
+        for piece in ("scheme: schemeAsked()", 'document.addEventListener("ffm:open-scheme"', "chooseSchemeLots(data)", '"ax-scheme"', "pl-scheme-mass"):
+            self.assertIn(piece, page)

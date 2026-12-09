@@ -3882,6 +3882,34 @@ Kai, on the homeowner's run at 856 Keefer St, asked for seven things. What was d
   not regenerated; the rules change moves every fingerprint. Browser-checked on the lot (port 8831); the test run's
   folder was deleted.
 
+## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
+
+Kai, on 532 Main St's plans: "every unit must be accesible with a corridor. if using scissors stairs, why are they
+drawn as being in the elevator… there should never be a situation where an elevator is surrounded by two stairs". All
+in `ffm/layout.py`; `tests/test_core_and_corridor.py`.
+- **A door on a corridor.** `_has_door(z, corrs)` (1.2 m of shared wall) and `_bring_to_corridor(fl)` (reorders a
+  strip's homes, or widens one by at most 35% of itself and 15% of a neighbour); what is left is a warning and
+  `plate.homes_off_corridor`. A point tower's front and rear ring corridors run on past the ring as stubs to the corner
+  homes (`_point_geometry(..., stubs=True)`, at most the 6 m dead end; "Storage lockers" services zones, `storage:
+  True`, fill what a stub leaves short; `plate.stub_m`). `_solve_plate` lays out both the stubbed ring and the plain
+  one and keeps the one with fewer homes off the corridor, then more homes. The point core grows so no strip is deeper
+  than `max_home_depth` (12 m).
+- **Stair and elevator apart.** `_stair_boxes` / `_draw_stair`: a scissor stair is one shaft with a wall down its
+  middle and an arrow up each flight, its doors at opposite ends (slab) or on opposite faces (ringed core); the
+  elevator is its own crossed box beside it, on the corridor. The X across the stair is gone.
+- **Never stair, elevator, stair.** A two-stair core draws its stairs side by side from one end and the elevators past
+  them (`_core_stairs_along`; `_egress_along` reads the same positions). A slab whose corridor takes a stair at each
+  end has an elevator-only core at the middle (`stairs: "none"`, as wide as its shafts; `end_stairs()` in `_solve`),
+  also on a shorter corridor where no scissor stair is allowed (six storeys or fewer) and the end stairs stand the
+  separation apart: two exits, not four. `_ends_plan(floors)` now tells the two-buildings "ends" arrangement by its
+  corridors, not by a `none` core. `lift_room` counts a `none` core's cars along its corridor.
+- **Sizes kept, not changed:** corridor 1.8 m, door 0.9 m, stair 2.2 m wide, scissor shaft 6.8 × 2.8 m, elevator shaft
+  2.6 m. They are the declared placeholders as before; none was checked against the Building By-law's text this day.
+- On a 39.8 × 30.6 m five-storey plate: the point tower 47 of 47 homes, none off the corridor; the wood-frame slab 34
+  of 60 with two end stairs (27 before). `test_the_family_homes_take_the_corners` now asks one family home on a corner:
+  end stairs leave two corners a floor and the family homes go to the lowest floors first. Committed runs were not
+  regenerated (their plans differ from a fresh run). BCHFT's own `bchft/ffm/layout.py` is not changed.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

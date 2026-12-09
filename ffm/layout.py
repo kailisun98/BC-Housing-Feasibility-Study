@@ -392,7 +392,7 @@ def single_exit_ok(storeys: int) -> bool:
     return 0 < storeys <= STAIR_ASSUMPTIONS["single_exit_max_storeys"][0]
 
 
-def _point_geometry(option: dict, massing: dict) -> dict | None:
+def _point_geometry(option: dict, massing: dict, stubs: bool = True) -> dict | None:
     """A compact tower plate laid out as a point tower (17 Nov 2026): a core at the centre (a scissor stair, the
     elevators and the risers, `core_bay_m` square), a corridor ringing it, and the homes round that on all four
     sides, the street and lane strips taking the corners. Only above six storeys (the scissor stair: none in a 5 or 6
@@ -422,6 +422,11 @@ def _point_geometry(option: dict, massing: dict) -> dict | None:
             if (span - longer - 2 * corr) / 2 >= least - 1e-9:
                 cw, cd = (longer, cd) if along_x else (cw, longer)
                 break
+    # no home deeper from its window wall than daylight is taken to reach (9 Dec 2026: a 39.8 m plate drew homes 14.4 m
+    # deep beside a 7.4 m core): on a larger plate the core is that much longer, the stair, the elevators and the shafts
+    # in it, what is over a room with no window wall
+    deep_max, _ = LAYOUT_ASSUMPTIONS["max_home_depth_m"]
+    cw, cd = round(max(cw, W - 2 * corr - 2 * deep_max), 2), round(max(cd, D - 2 * corr - 2 * deep_max), 2)
     iw, idp = cw + 2 * corr, cd + 2 * corr                 # the core and its ring
     ux, uy = (W - iw) / 2, (D - idp) / 2                   # the homes' depth beside it, and in front and behind
     if min(ux, uy) < LAYOUT_ASSUMPTIONS["min_home_depth_m"][0] - 1e-9:
@@ -429,13 +434,34 @@ def _point_geometry(option: dict, massing: dict) -> dict | None:
     ix0, iy0 = x0 + ux, y0 + uy
     r2 = lambda v: round(v, 2)
     seg = lambda x, y, w, d: {"block": "corridor", "label": "Corridor", "x": r2(x), "y": r2(y), "w": r2(w), "d": r2(d), "area_m2": round(w * d, 1), "through": "core"}
-    core = {"block": "core", "label": BLOCK_LABEL["core"], "x": r2(ix0 + corr), "y": r2(iy0 + corr), "w": cw, "d": cd, "area_m2": round(cw * cd, 1), "stairs": "scissor"}
-    ring = [seg(ix0, iy0, iw, corr), seg(ix0, iy0 + idp - corr, iw, corr),                # in front of it and behind it
-            seg(ix0, iy0 + corr, corr, cd), seg(ix0 + iw - corr, iy0 + corr, corr, cd)]   # beside it
+    # the elevators drawn in the core beside the stair (`_stair_boxes`): the ones the homes want, at least one, as many
+    # as the core's length holds
+    long_, short_ = max(cw, cd), min(cw, cd)
+    shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
+    fit = int(long_ / shaft + 1e-6) if long_ - short_ < 0.5 else 2 * int((long_ - STAIR_ASSUMPTIONS["scissor_stair_m"][0][1]) / 2 / shaft + 1e-6)
+    n_lift = max(1, min(max(1, lifts_needed(homes, storeys, beds=int(beds_in or 0))["lifts"]), fit))
+    core = {"block": "core", "label": BLOCK_LABEL["core"], "x": r2(ix0 + corr), "y": r2(iy0 + corr), "w": cw, "d": cd, "area_m2": round(cw * cd, 1), "stairs": "scissor",
+            "lift": True if n_lift == 1 else n_lift}
+    # Every home on the corridor (9 Dec 2026, Kai: "every unit must be accesible with a corridor"; a home at a corner of
+    # the plate met the ring only at the ring's own corner, with no wall to put a door in). The corridors in front of
+    # the core and behind it run on past the ring toward the plate's sides, as far as a dead end may (bcbc.exits,
+    # 3.3.1.9), so a corner home has a door on that stub; the homes beside the core stand between the two stubs, on the
+    # ring. What a stub leaves short of the plate's side is a storage room at its end.
+    # Without `stubs`: the ring alone, the homes beside the core running from the front strip to the rear one, for a plate
+    # whose corner homes are long enough to reach the ring as they stand; `_solve_plate` lays out both and keeps the one
+    # that leaves no home off the corridor, then the one with more homes.
+    stub = min(6.0, ux) if stubs else 0.0
+    ring = [seg(ix0 - stub, iy0, iw + 2 * stub, corr), seg(ix0 - stub, iy0 + idp - corr, iw + 2 * stub, corr),      # in front of it and behind it
+            seg(ix0, iy0 + corr, corr, cd), seg(ix0 + iw - corr, iy0 + corr, corr, cd)]                              # beside it
+    if stub and ux - stub > 0.3:
+        closet = lambda x, y: {"block": "services", "label": "Storage lockers", "x": r2(x), "y": r2(y), "w": r2(ux - stub), "d": corr, "area_m2": round((ux - stub) * corr, 1),
+                               "side": "front" if y < y0 + D / 2 else "rear", "storage": True}
+        ring += [closet(x0, iy0), closet(x0 + W - (ux - stub), iy0), closet(x0, iy0 + idp - corr), closet(x0 + W - (ux - stub), iy0 + idp - corr)]
     run = lambda side, end, axis, edge, at, depth, length: {"side": side, "end": end, "axis": axis, "edge": edge, "dir": 1, "at": at, "depth": depth, "len": length, "left": length}
     runs = [run("front", "left", "x", x0, y0, uy, W), run("rear", "left", "x", x0, y0 + D - uy, uy, W),
-            run("left", "mid", "y", y0 + uy, x0, ux, D - 2 * uy), run("right", "mid", "y", y0 + uy, x0 + W - ux, ux, D - 2 * uy)]
-    return {"core": core, "ring": ring, "runs": runs, "ux": ux, "uy": uy, "core_m": [cw, cd]}
+            *([run("left", "mid", "y", iy0 + corr, x0, ux, cd), run("right", "mid", "y", iy0 + corr, x0 + W - ux, ux, cd)] if stub else
+              [run("left", "mid", "y", y0 + uy, x0, ux, D - 2 * uy), run("right", "mid", "y", y0 + uy, x0 + W - ux, ux, D - 2 * uy)])]
+    return {"core": core, "ring": ring, "runs": runs, "ux": ux, "uy": uy, "core_m": [cw, cd], "stub_m": stub}
 
 
 def _ends_geometry(option: dict, massing: dict, sep_min: float = 9.0, stairs: str = "two") -> dict | None:
@@ -1942,8 +1968,12 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     pt = _point_geometry(option, massing)
     if pt is None:
         return slab
-    point = _solve(site, option, ledger, massing, prog, pt)
-    return point if point["units_placed"] >= slab["units_placed"] and rank(point) <= rank(slab) else slab
+    # the ring with its stubs to the corner homes, and the ring alone (9 Dec 2026): the one that leaves no home without a
+    # door on a corridor, then the one that places more homes
+    off = lambda L: int(L["plate"].get("homes_off_corridor") or 0)
+    points = [_solve(site, option, ledger, massing, copy.deepcopy(prog), g) for g in (pt, _point_geometry(option, massing, stubs=False)) if g]
+    point = min(points, key=lambda L: (off(L), -L["units_placed"], rank(L)))
+    return point if point["units_placed"] >= slab["units_placed"] and rank(point) <= rank(slab) and off(point) <= off(slab) else slab
 
 
 def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, keys: list[str], width_of, narrowest,
@@ -2092,6 +2122,88 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
     return got
 
 
+def _has_door(z: dict, corrs: list[dict], need: float = 1.2) -> bool:
+    """Whether a zone shares a door's width of wall (a 0.9 m leaf and its frame) with a corridor. Pure."""
+    for c in corrs:
+        if abs(z["y"] + z["d"] - c["y"]) < 0.06 or abs(c["y"] + c["d"] - z["y"]) < 0.06:
+            if min(z["x"] + z["w"], c["x"] + c["w"]) - max(z["x"], c["x"]) >= need - 1e-6:
+                return True
+        if abs(z["x"] + z["w"] - c["x"]) < 0.06 or abs(c["x"] + c["w"] - z["x"]) < 0.06:
+            if min(z["y"] + z["d"], c["y"] + c["d"]) - max(z["y"], c["y"]) >= need - 1e-6:
+                return True
+    return False
+
+
+def _bring_to_corridor(fl: dict) -> int:
+    """One floor's homes with no door on a corridor brought to one where the strip allows (9 Dec 2026): such a home
+    changes places with the homes beside it on its strip (the same depth, wall to wall), the order that leaves the
+    fewest homes without a door kept, the home moved as little as that takes. A home over several floors stays where it
+    is. Returns the homes still without a door. In place."""
+    corrs = [z for z in fl["zones"] if z["block"] == "corridor" and not z.get("open")]
+    if not corrs:
+        return 0
+    loose = lambda z: (bool(z.get("unit")) and z.get("home") is None) or z["block"] == "spare"
+    off = lambda zs: [z for z in zs if z.get("unit") and not _has_door(z, corrs)]
+    for _ in range(12):
+        moved = False
+        for z in [z for z in off(fl["zones"]) if z.get("home") is None]:
+            for ax, sz, o1, o2 in (("x", "w", "y", "d"), ("y", "d", "x", "w")):
+                row = sorted((k for k in fl["zones"] if loose(k) and abs(k[o1] - z[o1]) < 0.05 and abs(k[o2] - z[o2]) < 0.05), key=lambda k: k[ax])
+                i = next(n for n, k in enumerate(row) if k is z)
+                lo = hi = i
+                while lo > 0 and abs(row[lo - 1][ax] + row[lo - 1][sz] - row[lo][ax]) < 0.05:
+                    lo -= 1
+                while hi < len(row) - 1 and abs(row[hi][ax] + row[hi][sz] - row[hi + 1][ax]) < 0.05:
+                    hi += 1
+                seq, k = row[lo:hi + 1], i - lo
+                if len(seq) < 2:
+                    continue
+                was, best = len(off(seq)), None
+                for j in range(len(seq)):
+                    order = seq[:k] + seq[k + 1:]
+                    order.insert(j, z)
+                    p, trial = seq[0][ax], []
+                    for m in order:
+                        trial.append({**m, ax: round(p, 2)})
+                        p += m[sz]
+                    # a home still short of the corridor takes a little of the home or the spare beside it: no more than
+                    # SLACK_SHARE_MAX of its own length, nor 15% of a home's, which keeps its own door
+                    grew = 0.0
+                    for n, t in enumerate(trial):
+                        if not t.get("unit") or _has_door(t, corrs):
+                            continue
+                        for m in (n + 1, n - 1):
+                            if not 0 <= m < len(trial) or not loose(trial[m]):
+                                continue
+                            nb = trial[m]
+                            lim = min(SLACK_SHARE_MAX * t[sz], 0.15 * nb[sz] if nb.get("unit") else nb[sz] - 0.01)
+                            step = next((s / 10 for s in range(1, int(lim * 10) + 1)
+                                         if _has_door({**t, sz: t[sz] + s / 10, ax: t[ax] - (s / 10 if m < n else 0)}, corrs)
+                                         and (not nb.get("unit") or _has_door({**nb, sz: nb[sz] - s / 10, ax: nb[ax] + (s / 10 if m > n else 0)}, corrs))), None)
+                            if step is not None:
+                                t[sz], nb[sz] = round(t[sz] + step, 2), round(nb[sz] - step, 2)
+                                if m < n:
+                                    t[ax] = round(t[ax] - step, 2)
+                                else:
+                                    nb[ax] = round(nb[ax] + step, 2)
+                                grew += step
+                                break
+                    bad = len(off(trial))
+                    if bad < was and (best is None or (bad, grew, abs(j - k)) < best[:3]):
+                        best = (bad, grew, abs(j - k), order, trial)
+                if best:
+                    for m, t in zip(best[3], best[4]):
+                        m[ax], m[sz] = t[ax], t[sz]
+                        m["area_m2"] = round(m["w"] * m["d"], 1)
+                    moved = True
+                    break
+            if moved:
+                break
+        if not moved:
+            break
+    return len(off(fl["zones"]))
+
+
 def _set_span(z: dict, along_x: bool, start: float, length: float, depth: float) -> float:
     """A home moved to `start` along its strip and made `length` long there; returns where it ends. In place."""
     if along_x:
@@ -2148,7 +2260,7 @@ def _square_small_rooms(fl: dict) -> None:
                     need = ROOM_MIN_WIDTH_M - s["w"]
                     left = next((n for n in zs if n is not s and abs(n["x"] + n["w"] - s["x"]) < 0.03), None)
                     right = next((n for n in zs if n is not s and abs(s["x"] + s["w"] - n["x"]) < 0.03), None)
-                    nb = max((n for n in (left, right) if n and n["w"] >= ROOM_MIN_WIDTH_M + need + 1.0), key=lambda n: n["w"], default=None)
+                    nb = max((n for n in (left, right) if n and n["w"] >= ROOM_MIN_WIDTH_M + need + 0.5), key=lambda n: n["w"], default=None)
                     if nb is None or need <= 0:
                         continue
                     ds = round(s["w"] * d / ROOM_MIN_WIDTH_M, 2)
@@ -2252,14 +2364,38 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         cx = x0 + (round(max(0.0, (W - cw) / 2) / mod) * mod if grid else (W - cw) / 2)
         cores = [{"x": cx, "y": core_y, "w": cw, "d": core_d}]
         sw = q(stair_w) if grid else stair_w
-        if W > cw + 2 * dead_lim + 2 * sw:
+        # the elevators' own core between the end stairs (9 Dec 2026, Kai, of a plan with a stair at each end of the
+        # corridor and a core between them drawn stair, elevator, stair: "there should never be a situation where an
+        # elevator is surrounded by two stairs"): a shaft wide for each elevator the homes want, no stair in it, the
+        # corridor in front of it its lobby. The stairs at the corridor's two ends are the floor's two exits.
+        shaft_w, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
+        n_lift = max(int(want_lifts or 0), 1 if any_lift else 0)
+        lw = q(n_lift * shaft_w) if grid else round(n_lift * shaft_w, 2)
+        travel_lim = float(ev.get("travel_limit_sprinklered_m") or 45.0)
+        sized = False        # whether the elevators have their own core, already as wide as they need
+
+        def end_stairs() -> list[dict]:
             # on a grid the far stair stands on the last module line it fits behind, so its walls are on the module
             rx = x0 + (math.floor((W - sw) / mod + 1e-6) * mod if grid else W - sw)
-            # the stairs at the corridor's two ends are the floor's two exits: a building that wants no elevator has no
-            # core between them (9 Dec 2026, Kai, of a three-storey plan with a stair at each end and the core's two
-            # between: "why are there four stairs... this is not needed or correct")
-            cores = ([] if not any_lift else cores)
-            cores = [{"x": x0, "y": core_y, "w": sw, "d": core_d}] + cores + [{"x": rx, "y": core_y, "w": sw, "d": core_d}]
+            # a building that wants no elevator has no core between them (9 Dec 2026, Kai, of a three-storey plan with a
+            # stair at each end and the core's two between: "why are there four stairs... this is not needed or correct")
+            mid = []
+            if any_lift and W / 2 > travel_lim - 5.0:
+                mid = cores          # so long a corridor that its middle is too far from either end: the core keeps stairs
+            elif any_lift:
+                lx = x0 + (round(max(0.0, (W - lw) / 2) / mod) * mod if grid else (W - lw) / 2)
+                mid = [{"x": lx, "y": core_y, "w": lw, "d": core_d, "stairs": "none"}]
+            return [{"x": x0, "y": core_y, "w": sw, "d": core_d}] + mid + [{"x": rx, "y": core_y, "w": sw, "d": core_d}]
+
+        if W > cw + 2 * dead_lim + 2 * sw:
+            cores = end_stairs()
+            sized = any(c.get("stairs") == "none" for c in cores)
+        elif (not scissor_ok(option, storeys, massing) and W - sw + 1e-6 >= sep_need and W >= 2 * sw + lw + 2 * 4.0
+              and (not grid or math.floor((W - sw) / mod + 1e-6) * mod >= sw + lw)):
+            # a shorter corridor, and no scissor stair allowed: still a stair at each end, the separation apart, and the
+            # elevators between (before, one core grown along the corridor with a stair at each of its ends)
+            cores = end_stairs()
+            sized = any(c.get("stairs") == "none" for c in cores)
         else:
             # too short a corridor for a stair at each end (17 Nov 2026, a 19 × 21 m tower plate: the 7 m core's
             # stairs 4.8 m apart against 9 m, and the corridor 6.04 m past it against a 6 m dead end):
@@ -2283,7 +2419,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         main = max(cores, key=lambda c: c["w"] * c["d"])
         with_lobby = lambda c: {**c, "d": c["d"] + lobby}
         short = want_lifts - sum(lift_room(with_lobby(c)) for c in cores)
-        if short > 0 and lift_room(with_lobby(main)):
+        if short > 0 and not sized and lift_room(with_lobby(main)):
             shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
             grow = min(W - main["w"], short * shaft)
             nw = q(main["w"] + grow) if grid else round(main["w"] + grow, 2)
@@ -2360,7 +2496,8 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             floors.append({"level": lv, "name": "Ground floor" if lv == 0 else f"Level {lv + 1}", "z": _floor_z(option, lv, f2f), "zones": zones, "runs": runs, "spare_m2": 0.0})
             continue
         zones = [{"block": "core", "label": BLOCK_LABEL["core"], "x": round(c["x"], 2), "y": round(c["y"], 2), "w": round(c["w"], 2), "d": round(c["d"], 2), "area_m2": round(c["w"] * c["d"], 1),
-                  **({"stairs": "scissor"} if c.get("stairs") == "scissor" else {}), **({"toward": "lane"} if c.get("toward") else {})} for c in cores]
+                  **({"stairs": c["stairs"]} if c.get("stairs") in ("scissor", "none") else {}), **({"lift": c["lift"]} if c.get("lift") else {}),
+                  **({"label": "Elevator, shafts"} if c.get("stairs") == "none" else {}), **({"toward": "lane"} if c.get("toward") else {})} for c in cores]
         zones.append({"block": "corridor", "label": "Corridor", "x": round(x0, 2), "y": round(corr_y, 2), "w": round(W, 2), "d": corr, "area_m2": round(W * corr, 1), "through": "core"})
         # the runs a floor offers: on the street side, then (a double-loaded plate) on the lane side
         runs = band_runs("front", y0)
@@ -2657,10 +2794,12 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
                 near_open, far_open = ends_open(r)
                 for end in [e for e, o in (("far", far_open), ("near", near_open)) if o]:
                     gains = [(corner_gain(by_key[k], r), k) for k in UNIT_KEYS if owed(k)]
-                    pick = max(((g, -UNIT_KEYS.index(k), k, w) for (g, w), k in gains if g > 0.05 and w <= room + 1e-9), default=None)
+                    # (a family home before any other, 9 Dec 2026: with a stair at each end of the lane's strip a floor has two
+                    # corners where it had four, and the two-bedrooms took them ahead of the three-bedrooms)
+                    pick = max(((k in FAMILY_KEYS, g, -UNIT_KEYS.index(k), k, w) for (g, w), k in gains if g > 0.05 and w <= room + 1e-9), default=None)
                     if pick is None:
                         continue
-                    k, w = pick[2], pick[3]
+                    k, w = pick[3], pick[4]
                     plan.append((i, k, at + room - w if end == "far" else at, w, end))
                     count[k] += 1
                     room -= w
@@ -2875,6 +3014,17 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             warnings.append(f"One exit stair serves at most {cap_n} homes a floor here (the single-exit allowance, a placeholder): "
                             f"{sum(fl['spare_m2'] for fl in held):,.0f} m² on {names} is left spare with the floor full. Two stairs or a scissor stair would take more homes.")
 
+    # every home on a corridor (9 Dec 2026, Kai: "every unit must be accesible with a corridor"): round a point tower's
+    # ring a small home at a corner of the plate can stand short of the stub that serves the corner, so it changes
+    # places with a longer home beside it (`_bring_to_corridor`); a home still without a door's width of wall on a
+    # corridor is said, never drawn as if it had one
+    cut_off = 0
+    if not walkup:
+        cut_off = sum(_bring_to_corridor(fl) for fl in floors)
+        if cut_off:
+            warnings.append(f"{cut_off} home{'s have' if cut_off != 1 else ' has'} no wall on a corridor to put a door in: "
+                            f"{'they are' if cut_off != 1 else 'it is'} drawn where the floor had room, and the way to {'them' if cut_off != 1 else 'it'} is the architect's to draw.")
+
     # where the architect set the lane: each services room says whether it stands against it (the adjacency check reads
     # it), and the warnings say where the core and the services went
     if lane is not None and floors:
@@ -2906,6 +3056,8 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         plate.update(arrangement="point", double_loaded=False, unit_depth_m=round(point["uy"], 2), side_depth_m=round(point["ux"], 2), core_m=point["core_m"])
     if grid:
         plate["grid"] = grid
+    if cut_off:
+        plate["homes_off_corridor"] = cut_off
     deep_max, _ = LAYOUT_ASSUMPTIONS["max_home_depth_m"]
     if not point and strip > deep_max + 0.05 and any(z.get("unit") for fl in floors for z in fl["zones"]):
         warnings.append(f"The homes are {strip:.1f} m deep from their window wall, deeper than the {deep_max:g} m daylight is taken to reach: a plate this deep wants a courtyard or a narrower bar, "
@@ -3440,7 +3592,9 @@ def _egress_along(L_floors: list[dict], plate: dict, prog: dict, params: dict, s
                 stairs += [(da[0], da[1], i), (db[0], db[1], i)]
                 round_core[i] = apart_m
             elif c["w"] + 1e-6 >= bay:
-                stairs += [(c["x"] + stair_w / 2, cy, i), (c["x"] + c["w"] - stair_w / 2, cy, i)]
+                # two stairs, the elevators past them at the core's end, never between the two (`_core_stairs_along`)
+                xa, xb, _n = _core_stairs_along(c, zones)
+                stairs += [(xa, cy, i), (xb, cy, i)]
             else:
                 stairs.append((c["x"] + c["w"] / 2, cy, i))
         rec = {"level": fl["level"], "name": fl["name"], "exits": len(stairs), "exits_required": required,
@@ -3489,7 +3643,7 @@ def _egress_along(L_floors: list[dict], plate: dict, prog: dict, params: dict, s
                 deep = _with_lobby(c, zones)[1]       # the core with the corridor along its face, its lobby
                 if one and deep - stair_w + 1e-6 >= sep_min:
                     statuses.append("conditional")
-                    notes.append(f"the two stairs are {best[0]:.1f} m apart, under the {sep_min:g} m required (3.4.2.3), read as two {stair_w} m stairs at the ends of a {c['w']:g} m core; "
+                    notes.append(f"the two stairs are {best[0]:.1f} m apart, under the {sep_min:g} m required (3.4.2.3), read as two {stair_w} m stairs in a {c['w']:g} m core, the elevator past them; "
                                  f"the core runs {deep:.1f} m deep{' with its lobby' if deep > c['d'] + 0.05 else ''}, so stairs at its front and rear ends could be {deep - stair_w:.1f} m apart: an arrangement for the architect to draw")
                 else:
                     statuses.append("fail")
@@ -3512,7 +3666,13 @@ def _egress_along(L_floors: list[dict], plate: dict, prog: dict, params: dict, s
                     dead = max(dead, cf["a1"] - cf["a0"])
                     notes.append(f"a corridor of {cf['a1'] - cf['a0']:.1f} m reaches no core: all of it is a dead end")
                     continue
-                spans = [(c["x"], c["x"] + c["w"]) if cf["axis"] == "x" else (c["y"], c["y"] + c["d"]) for c in on + [z for z in links if _touches(z, cf["zone"])]]
+                ways = on + [z for z in links if _touches(z, cf["zone"])]
+                if any(_ringed(c, corr_zones) for c in on):
+                    # a corridor round a core (a point tower's ring): where the ring turns is a way on to the core's other
+                    # exit, so a dead end is what runs past the ring's corner (the stubs to the corner homes, 9 Dec 2026)
+                    ways = ways + [g for g in corr_zones if g is not cf["zone"] and _corridor_frame(g)["axis"] != cf["axis"] and _touches(g, cf["zone"])
+                                   and any(_touches(c, g) for c in on)]
+                spans = [(c["x"], c["x"] + c["w"]) if cf["axis"] == "x" else (c["y"], c["y"] + c["d"]) for c in ways]
                 dead = max(dead, min(s[0] for s in spans) - cf["a0"], cf["a1"] - max(s[1] for s in spans))
             rec["dead_end_m"] = round(max(0.0, dead), 2)
             if rec["dead_end_m"] > dead_limit + 1e-6:
@@ -3645,7 +3805,18 @@ def lift_room(core: dict, zones: list[dict] | None = None) -> int:
     elevator and shafts of a plan with its homes at the two ends) holds an elevator whatever its width. Pure."""
     w, d = float(core.get("w") or 0), float(core.get("d") or 0)
     if core.get("stairs") == "none":
-        return 1 if w * d >= 6.0 else 0
+        # one for each shaft its shorter side holds (9 Dec 2026: the elevator core between a corridor's end stairs is a
+        # shaft wide for each elevator the homes want, and as deep as the strip it stands in)
+        # (along the one corridor it stands on, where the floor says which that is)
+        shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
+        side = min(w, d)
+        if zones:
+            x, y = float(core.get("x") or 0), float(core.get("y") or 0)
+            corrs = [c for c in zones if c.get("block") == "corridor"]
+            on_x = any(c["w"] >= c["d"] and min(x + w, c["x"] + c["w"]) - max(x, c["x"]) > 0.5 and (abs(c["y"] + c["d"] - y) < 0.05 or abs(y + d - c["y"]) < 0.05) for c in corrs)
+            on_y = any(c["d"] > c["w"] and min(y + d, c["y"] + c["d"]) - max(y, c["y"]) > 0.5 and (abs(c["x"] + c["w"] - x) < 0.05 or abs(x + w - c["x"]) < 0.05) for c in corrs)
+            side = w if on_x and not on_y else d if on_y and not on_x else side
+        return max(1, int(side / shaft + 1e-6)) if w * d >= 6.0 else 0
     if zones:
         w, d = _with_lobby(core, zones)
     if min(w, d) < ELEVATOR_CORE_M - 1e-6:
@@ -3653,6 +3824,41 @@ def lift_room(core: dict, zones: list[dict] | None = None) -> int:
     bay, _ = LAYOUT_ASSUMPTIONS["core_bay_m"]
     shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
     return 1 + max(0, int((max(w, d) - bay) / shaft + 1e-6))
+
+
+def _ends_plan(floors: list[dict]) -> bool:
+    """Whether the floors are a plan with its homes at the plate's two ends (`_ends_geometry`): an elevator core apart
+    from the stairs, and a corridor along each row of homes, two across the plate. One corridor with an elevator core on
+    it is a corridor plan, its stairs at the corridor's ends (9 Dec 2026). Pure."""
+    return any(any(z["block"] == "core" and z.get("stairs") == "none" for z in fl["zones"])
+               and sum(1 for z in fl["zones"] if z["block"] == "corridor" and z["w"] >= z["d"] and not z.get("link")) >= 2 for fl in floors)
+
+
+def _lifts_drawn(z: dict) -> int:
+    """The elevators a core says it is drawn with beside its stair (`lift`: True for one, else how many); 0 where it
+    says none. Pure."""
+    v = z.get("lift")
+    try:
+        return 0 if not v else 1 if v is True else max(0, int(v))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _core_stairs_along(c: dict, zones: list[dict] | None = None) -> tuple[float, float, int]:
+    """A core's two stairs along its corridor, and the elevators past them (9 Dec 2026, Kai: "there should never be a
+    situation where an elevator is surrounded by two stairs"): the stairs from the core's low end, the elevators in a
+    row at its high end, never between the two. Returns where the two stairs' doors are read along x (half a stair in
+    from each end of the stairs' length, as the exits have always read them) and how many elevators are drawn: a
+    scissor stair's own (`lift`), else as many shafts as the core holds (`lift_room`) and its width leaves beside two
+    stairs. Pure."""
+    stair_w, _ = LAYOUT_ASSUMPTIONS["stair_width_m"]
+    shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
+    w = float(c["w"])
+    if c.get("stairs") == "scissor":
+        # a scissor stair's doors are at the core's two ends; its elevators stand in front of its shaft (`_stair_boxes`)
+        return float(c["x"]) + stair_w / 2, float(c["x"]) + w - stair_w / 2, 0
+    n = max(0, min(lift_room(c, zones), int((w - 2 * stair_w) / shaft + 1e-6)))
+    return float(c["x"]) + stair_w / 2, float(c["x"]) + w - n * shaft - stair_w / 2, n
 
 # `design_space` (a lobby, an atrium), `commercial` and `void` (a cut-out: open to below, a notch, a courtyard) are
 # the architect's own: no program asks for them, so they are measured and drawn but never short; a void is not
@@ -3734,6 +3940,8 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
                 zone["entry"], zone["label"] = True, "Lobby (entry)"
             if block == "core" and z.get("stairs") in ("scissor", "single", "none", "exterior"):
                 zone["stairs"] = z["stairs"]   # the solver's scissor stair, a walk-up's one stair, or an elevator core, kept through the block editor
+                if z["stairs"] == "scissor" and z.get("lift"):
+                    zone["lift"] = True if z["lift"] is True or int(z["lift"]) == 1 else int(z["lift"])     # the elevators drawn beside it
                 if z["stairs"] == "single":
                     zone["label"] = "Stair"
                 elif z["stairs"] == "none":
@@ -3818,7 +4026,7 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
     # a plan kept from the solver's corridor across the plate: every corridor taller than it is wide, none ringing a core
     corrs_all = [z for fl in floors for z in fl["zones"] if z["block"] == "corridor"]
     # a plan kept from the solver's homes at the plate's two ends (its elevator core says so): read as it was laid out
-    if any(z["block"] == "core" and z.get("stairs") == "none" for fl in floors for z in fl["zones"]) and corrs_all:
+    if _ends_plan(floors) and corrs_all:
         plate.update(arrangement="ends", double_loaded=False, unit_depth_m=round(max(0.0, min(z["y"] for z in corrs_all) - y0), 2))
         # its stairs (9 Dec 2026): a scissor stair, or one exit stair a floor (read under the single-exit allowance), or two
         exits = [[z for z in fl["zones"] if z["block"] == "core" and z.get("stairs") != "none"] for fl in floors if fl["zones"]]
@@ -3938,7 +4146,7 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
     elif key == "services":
         # (storage lockers on a floor of homes are not the building's services, 9 Dec 2026)
         zs = [(fl, z) for fl, z in zones if z["block"] == key and not z.get("storage")]
-        if any(z["block"] == "core" and z.get("stairs") == "none" for _, z in zones):
+        if _ends_plan(floors):
             # the homes at the plate's two ends (`_ends_geometry`): the services take the room between the stairs
             ok = bool(zs) and all(fl["level"] == 0 for fl, _ in zs)
             inner = ok and all(z.get("side") == "front" and z["y"] > min(c["y"] for _, c in zones if c["block"] == "corridor") - 0.05 for _, z in zs)
@@ -3967,14 +4175,14 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
     elif key == "core" and any(z["block"] == "core" and z.get("stairs") == "exterior" for fl, z in zones):
         # one stair outside, between two buildings (ffm/stair_between.py, 8 Dec 2026)
         out.update(status="pass", note="one stair outside, in the courtyard between the two buildings, on every floor, reached by an open walkway along each building's face")
-    elif key == "core" and any(z["block"] == "core" and z.get("stairs") == "none" for fl, z in zones):
+    elif key == "core" and _ends_plan(floors):
         # the homes at the plate's two ends (`_ends_geometry`), each row on its own corridor since 9 Dec 2026
         exits = [z for fl, z in zones if fl["level"] == zones[0][0]["level"] and z["block"] == "core" and z.get("stairs") != "none"]
         how = ("a scissor stair, one stair's door on each corridor, and the elevator beside it, a link joining the corridors" if any(z.get("stairs") == "scissor" for z in exits)
                else "one exit stair with the elevator beside it (the single-exit allowance)" if len(exits) == 1
                else "an exit stair on each side, each reaching both corridors, and the elevator")
         out.update(status="pass", note=f"between the homes at the street end and the lane end, each row on a corridor: {how}")
-    elif key == "units" and any(z["block"] == "core" and z.get("stairs") == "none" for fl, z in zones):
+    elif key == "units" and _ends_plan(floors):
         sides = {z.get("side") for fl, z in zones if z.get("unit")}
         ok = sides >= {"front", "rear"}
         out.update(status="pass" if ok else "conditional", note="homes across the plate at its street end and its lane end, the core between them" if ok else "homes at one end of the plate only")
@@ -3987,8 +4195,10 @@ def _check(rule: dict, floors: list[dict], prog: dict, shortfall: list[dict]) ->
         ringed = bool(sc) and _ringed(sc[1], [z for z in sc[0]["zones"] if z["block"] == "corridor"])
         out.update(status="pass", note=(f"one {sc[1]['w']:g} × {sc[1]['d']:g} m core at the centre of every floor holding a scissor stair, the corridor round it and the homes round that"
                                         if ringed else f"one core at the centre of every floor, {sc[1]['w']:g} m along the corridor to hold a scissor stair, the corridor along it"
-                                        if sc else ("one core bay toward the lane on every floor, the corridor through it" if any(z.get("toward") == "lane" for _, z in zones if z["block"] == "core")
-                                                    else "one core bay at the centre of every floor, the corridor through it"))
+                                        if sc else (("the elevators' core" if any(z["block"] == "core" and z.get("stairs") == "none" for _, z in zones) else "one core bay")
+                                                    + (" toward the lane on every floor, " if any(z.get("toward") == "lane" for _, z in zones if z["block"] == "core")
+                                                       else " at the centre of every floor, ")
+                                                    + ("on the corridor" if any(z["block"] == "core" and z.get("stairs") == "none" for _, z in zones) else "the corridor through it")))
                    + (", and an exit stair at each end of the corridor" if n_cores >= 3 else ""))
     elif key == "units":
         sides = {z.get("side") for fl, z in zones if z.get("unit")}
@@ -4235,9 +4445,8 @@ def _stair_boxes(z: dict, zones: list[dict]) -> list[dict]:
     stair_w, _ = LAYOUT_ASSUMPTIONS["stair_width_m"]
     bay, _ = LAYOUT_ASSUMPTIONS["core_bay_m"]
     x, y, w, d = z["x"], z["y"], z["w"], z["d"]
-    if z.get("stairs") == "none":       # an elevator and its shafts: the car, no stair
-        lw, ld = min(2.0, w), min(2.2, d)
-        return [{"x": x + (w - lw) / 2, "y": y + (d - ld) / 2, "w": lw, "d": ld, "kind": "lift", "doors": []}]
+    shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
+    car = lambda cx, cy, ld: {"x": cx + (shaft - 2.0) / 2, "y": cy, "w": 2.0, "d": ld, "kind": "lift", "doors": []}    # a car in its shaft
     corrs = [c for c in zones if c["block"] == "corridor"]
     # a core on a corridor that runs across the plate (the corridor taller than it is wide, and no ring round the
     # core): the stairs as they stand with the plan turned a quarter, turned back, their doors on the faces that become
@@ -4246,6 +4455,48 @@ def _stair_boxes(z: dict, zones: list[dict]) -> list[dict]:
         face = {"x0": "y0", "x1": "y1", "y0": "x0", "y1": "x1"}
         return [{"x": b["y"], "y": b["x"], "w": b["d"], "d": b["w"], "kind": b["kind"], "doors": [(dy, dx, face[f]) for dx, dy, f in b["doors"]]}
                 for b in _stair_boxes(_t(z), [_t(c) for c in zones])]
+    if z.get("stairs") == "none":       # an elevator core: the cars, no stair
+        n = max(1, lift_room(z, zones))
+        a, b = _faced(z, corrs)
+        ld = min(2.2, d)
+        if n == 1 and (a is None) == (b is None):      # between two corridors, or on none: the car at its middle
+            lw = min(2.0, w)
+            return [{"x": x + (w - lw) / 2, "y": y + (d - ld) / 2, "w": lw, "d": ld, "kind": "lift", "doors": []}]
+        # a row of cars against the corridor they open onto, which is their lobby
+        pitch = w / n
+        lw = min(2.0, max(0.5, pitch - 0.4))
+        cy = y if (a is not None and b is None) else (y + d - ld if (b is not None and a is None) else y + (d - ld) / 2)
+        return [{"x": x + pitch * i + (pitch - lw) / 2, "y": cy, "w": lw, "d": ld, "kind": "lift", "doors": []} for i in range(n)]
+    if z.get("stairs") == "scissor" and _ringed(z, corrs):
+        # a point tower's core, the corridor round it (9 Dec 2026, Kai: "if using scissor stairs, why are they drawn as
+        # being in the elevator ... they should be accesible from a core"): the scissor stair's shaft across the core's
+        # shorter way at its middle, a door at each end on the core's opposite faces, and the elevators beside it in
+        # their own shafts, opening onto the corridor on the street side. Worked out with the core's longer way along x.
+        n = _lifts_drawn(z) if z.get("lift") is not None else min(2, lift_room(z))
+        ds = STAIR_ASSUMPTIONS["scissor_stair_m"][0][1]
+        turn = d > w + 0.05
+        bx, by, bw, bd = (y, x, d, w) if turn else (x, y, w, d)
+        ds = min(ds, bd)
+        if bw - bd < 0.5:
+            # a square core: the stair across its width, the elevators in front of it
+            sy = by + (bd - ds) / 2
+            boxes = [{"x": bx, "y": sy, "w": bw, "d": ds, "kind": "scissor", "doors": [(bx, sy + ds / 2 - DOOR_M / 2, "x0"), (bx + bw, sy + ds / 2 - DOOR_M / 2, "x1")]}]
+            n = min(n, int(bw / shaft + 1e-6))
+            ld = min(2.2, sy - by)
+            if ld >= 1.2:
+                boxes += [car(bx + (bw - n * shaft) / 2 + i * shaft, by, ld) for i in range(n)]
+        else:
+            # a longer core: the stair across it at the middle of its length, the elevators beside the stair
+            sx = bx + (bw - ds) / 2
+            boxes = [{"x": sx, "y": by, "w": ds, "d": bd, "kind": "scissor", "doors": [(sx + (ds - DOOR_M) / 2, by, "y0"), (sx + (ds - DOOR_M) / 2, by + bd, "y1")]}]
+            room = int((sx - bx) / shaft + 1e-6)
+            ld = min(2.2, bd)
+            for i in range(min(n, 2 * room)):
+                boxes.append(car(sx - (i + 1) * shaft if i < room else sx + ds + (i - room) * shaft, by, ld))
+        if not turn:
+            return boxes
+        face = {"x0": "y0", "x1": "y1", "y0": "x0", "y1": "x1"}
+        return [{"x": b["y"], "y": b["x"], "w": b["d"], "d": b["w"], "kind": b["kind"], "doors": [(dy, dx, face[f]) for dx, dy, f in b["doors"]]} for b in boxes]
     # the corridor crossing the core along x: the stairs go in the core's longer part beside it
     y0, y1 = y, y + d
     for c in corrs:
@@ -4267,22 +4518,36 @@ def _stair_boxes(z: dict, zones: list[dict]) -> list[dict]:
     if z.get("stairs") == "scissor" and _scissor_between(z, corrs) is not None:
         # between two corridors (`_ends_geometry`): the shaft fills the core, a door at each end on opposite faces
         return [{"x": x, "y": y, "w": w, "d": d, "kind": "scissor", "doors": [(x + 0.15, y, "y0"), (x + w - 0.15 - DOOR_M, y + d, "y1")]}]
+    # the elevators stand in a row at the core's high end, past its stairs, against the corridor: never between two
+    # stairs (9 Dec 2026, Kai; `_core_stairs_along`)
+    ld = min(2.2, run)
+    lifts_at = lambda n: [car(x + w - (n - i) * shaft, by if face_y == "y0" else by + run - ld, ld) for i in range(n)]
     if z.get("stairs") == "scissor":
-        sd = min(2.8, max(0.0, y1 - y0))
-        ringed = _ringed(z, corrs)
-        sy = y + (d - sd) / 2 if ringed else (y0 if face_y == "y0" else y1 - sd)
-        doors = ([(x, sy + sd / 2 - DOOR_M / 2, "x0"), (x + w, sy + sd / 2 - DOOR_M / 2, "x1")] if ringed else
-                 [(x + 0.15, sy if face_y == "y0" else sy + sd, face_y), (x + w - 0.15 - DOOR_M, sy if face_y == "y0" else sy + sd, face_y)])
+        # along a corridor (9 Dec 2026: the stair ran the core's face and no elevator was drawn): the elevators on the
+        # corridor, which is their lobby, and the stair's shaft behind them, entered at its two ends from a vestibule
+        # at each end of the core, so the two exits' doors stand the core's length apart. A core too shallow for
+        # both keeps the stair on the corridor, a door at each end.
+        sd = min(STAIR_ASSUMPTIONS["scissor_stair_m"][0][1], max(0.0, y1 - y0))
+        vest = 1.4
+        n = min(_lifts_drawn(z) if z.get("lift") is not None else lift_room(z, zones), max(0, int((w - 2 * vest) / shaft + 1e-6)))
+        if n and y1 - y0 >= shaft + sd - 1e-6 and w - 2 * vest >= STAIR_ASSUMPTIONS["scissor_stair_m"][0][0] - 1e-6:
+            sy = y0 + shaft if face_y == "y0" else y1 - shaft - sd
+            lx = x + (w - n * shaft) / 2
+            return ([{"x": x + vest, "y": sy, "w": w - 2 * vest, "d": sd, "kind": "scissor",
+                      "doors": [(x + vest, sy + sd / 2 - DOOR_M / 2, "x0"), (x + w - vest, sy + sd / 2 - DOOR_M / 2, "x1")]}]
+                    + [car(lx + i * shaft, y0 if face_y == "y0" else y1 - ld, ld) for i in range(n)])
+        sy = y0 if face_y == "y0" else y1 - sd
+        doors = [(x + 0.15, sy if face_y == "y0" else sy + sd, face_y), (x + w - 0.15 - DOOR_M, sy if face_y == "y0" else sy + sd, face_y)]
         return [{"x": x, "y": sy, "w": w, "d": sd, "kind": "scissor", "doors": doors}]
     fy = by if face_y == "y0" else by + run
     if not z.get("stairs") and w + 1e-6 < bay and all(_faced(z, corrs)):
         # one exit stair between two corridors (`_ends_geometry`, 9 Dec 2026): its flights fill the core, a door on each
         return [{"x": x, "y": y, "w": w, "d": d, "kind": "switchback", "doors": [(x + 0.15, y, "y0"), (x + w - 0.15 - DOOR_M, y + d, "y1")]}]
     if w + 1e-6 >= bay:
-        ld = min(2.2, run)
+        n = _core_stairs_along(z, zones)[2]
+        x2 = x + w - n * shaft - stair_w
         return [{"x": x, "y": by, "w": stair_w, "d": run, "kind": "switchback", "doors": [(x + 0.15, fy, face_y)]},
-                {"x": x + w - stair_w, "y": by, "w": stair_w, "d": run, "kind": "switchback", "doors": [(x + w - 0.15 - DOOR_M, fy, face_y)]},
-                {"x": x + w / 2 - 1.0, "y": by if face_y == "y0" else by + run - ld, "w": 2.0, "d": ld, "kind": "lift", "doors": []}]
+                {"x": x2, "y": by, "w": stair_w, "d": run, "kind": "switchback", "doors": [(x2 + stair_w - 0.15 - DOOR_M, fy, face_y)]}] + lifts_at(n)
     sw = min(w, stair_w + 0.4)
     return [{"x": x + (w - sw) / 2, "y": by, "w": sw, "d": run, "kind": "switchback", "doors": [(x + (w - sw) / 2 + 0.15, fy, face_y)]}]
 
@@ -4313,7 +4578,21 @@ def _draw_stair(out: list[str], s: dict, P, scale: float) -> None:
     if lines:
         out.append(f'<path d="{"".join(lines)}" stroke="{TONES["muted"]}" stroke-width="0.5" fill="none"/>')
     if s["kind"] == "scissor":
-        out.append(f'<path d="M{x0:.1f} {y0:.1f}L{x0 + w:.1f} {y0 + d:.1f}M{x0:.1f} {y0 + d:.1f}L{x0 + w:.1f} {y0:.1f}" stroke="{TONES["ink"]}" stroke-width="0.7" fill="none"/>')
+        # two stairs in one shaft: the wall between them along its whole length, and an arrow up each flight, one each
+        # way (9 Dec 2026: the two flights were drawn crossed, corner to corner, which read as an elevator's shaft)
+        a = min(5.0, 0.3 * min(w, d))
+        if along_y:
+            xm, q1, q3 = x0 + w / 2, x0 + w / 4, x0 + 3 * w / 4
+            ya, yb = y0 + land * scale, y0 + d - land * scale
+            out.append(f'<line x1="{xm:.1f}" y1="{y0:.1f}" x2="{xm:.1f}" y2="{y0 + d:.1f}" stroke="{TONES["ink"]}" stroke-width="1.4"/>')
+            out.append(f'<path d="M{q1:.1f} {yb:.1f}L{q1:.1f} {ya:.1f}M{q1 - a / 2:.1f} {ya + a:.1f}L{q1:.1f} {ya:.1f}L{q1 + a / 2:.1f} {ya + a:.1f}'
+                       f'M{q3:.1f} {ya:.1f}L{q3:.1f} {yb:.1f}M{q3 - a / 2:.1f} {yb - a:.1f}L{q3:.1f} {yb:.1f}L{q3 + a / 2:.1f} {yb - a:.1f}" stroke="{TONES["ink"]}" stroke-width="0.7" fill="none"/>')
+        else:
+            ym, q1, q3 = y0 + d / 2, y0 + d / 4, y0 + 3 * d / 4
+            xa, xb = x0 + land * scale, x0 + w - land * scale
+            out.append(f'<line x1="{x0:.1f}" y1="{ym:.1f}" x2="{x0 + w:.1f}" y2="{ym:.1f}" stroke="{TONES["ink"]}" stroke-width="1.4"/>')
+            out.append(f'<path d="M{xa:.1f} {q1:.1f}L{xb:.1f} {q1:.1f}M{xb - a:.1f} {q1 - a / 2:.1f}L{xb:.1f} {q1:.1f}L{xb - a:.1f} {q1 + a / 2:.1f}'
+                       f'M{xb:.1f} {q3:.1f}L{xa:.1f} {q3:.1f}M{xa + a:.1f} {q3 - a / 2:.1f}L{xa:.1f} {q3:.1f}L{xa + a:.1f} {q3 + a / 2:.1f}" stroke="{TONES["ink"]}" stroke-width="0.7" fill="none"/>')
     elif along_y:
         out.append(f'<line x1="{x0 + w / 2:.1f}" y1="{y0 + land * scale:.1f}" x2="{x0 + w / 2:.1f}" y2="{y0 + d - land * scale:.1f}" stroke="{TONES["ink"]}" stroke-width="0.8"/>')
     else:
@@ -4653,7 +4932,8 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
     arrangement = (f'Ground-oriented {gof.get("homes", "homes")}, each with its own door and stair: {gof.get("rows", 1)} row{"s" if gof.get("rows", 1) != 1 else ""} '
                    f'{gof.get("row_depth_m", p["unit_depth_m"])} m deep' + (" back to back" if gof.get("back_to_back") else f' either side of a {gof.get("courtyard_m")} m courtyard' if gof.get("courtyard_m") else "")
                    + '; no corridor, core or lift;' if gor else
-                   f'A point tower: homes {p["unit_depth_m"]} m deep in front and behind, {p.get("side_depth_m")} m beside, round a {corr_m} m corridor ringing the core;' if point else
+                   f'A point tower: homes {p["unit_depth_m"]} m deep in front and behind, {p.get("side_depth_m")} m beside, round a {corr_m} m corridor ringing the core, which runs on past the ring to the corner homes\' doors; '
+                   'the scissor stair and the elevators stand in the core, each in its own shaft;' if point else
                    (f'A walk-up: one stair of {(p.get("walkup") or {}).get("stair_m", [2.6, 5.5])[0]:g} × {(p.get("walkup") or {}).get("stair_m", [2.6, 5.5])[1]:g} m and no elevator, '
                     f'every home {p["unit_depth_m"]} m deep with its door on the stair\'s landing;') if walkup else
                    (f'Homes {p["unit_depth_m"]} m deep across the plate at its street end and its lane end, each row on a {corr_m} m corridor; between the corridors '
@@ -4668,13 +4948,15 @@ def svg_plans(L: dict, bearing: float | None = None, street: str | None = None) 
              *([f'The typical floor stands for {_levels_words(typ["levels"])}'
                 + (("; other floors differ: " + "; ".join(f'{_levels_words(x["levels"])}, {_homes_words(x["homes"]) or "no homes"}' for x in typ["differ"])) if typ["differ"] else ", every floor above the ground the same")
                 + "."] if typ else []),
-             "Stairs drawn with their treads and exit doors; a switchback stair's flights either side of its divider, a scissor stair's two flights crossed; the arrow is the entry from the street.",
+             "Stairs drawn with their treads and exit doors; a switchback stair's flights either side of its divider, a scissor stair's two stairs either side of the wall "
+             "between them with an arrow up each; an elevator's shaft is the crossed box; the arrow outside is the entry from the street.",
              *(['Each home is a block of its area: in a shallow strip it runs long along the facade, where a design would turn the corner.'] if point else []),
              *(["Egress: every home has its own door at grade or its own stair to it; the upper homes' stairs are a placeholder to confirm against Part 9 (9.9.9), not in the rules."]
                if eg and gor else []),
              *([f'Egress (BC Building Code 2024, Part 3; figures to be verified): dashed, the farthest unit door to its exit along the corridor;',
                 f'{"sprinklered (assumed, a placeholder)" if eg["sprinklered_is_placeholder"] and eg["sprinklered"] else ("sprinklered" if eg["sprinklered"] else "unsprinklered")}'
-                + ('.' if (point or walkup) else f'; a core {LAYOUT_ASSUMPTIONS["core_bay_m"][0]:g} m wide read as two {LAYOUT_ASSUMPTIONS["stair_width_m"][0]} m stairs at its ends.'),
+                + ('.' if (point or walkup) else f'; a core {LAYOUT_ASSUMPTIONS["core_bay_m"][0]:g} m wide or wider with stairs in it read as two {LAYOUT_ASSUMPTIONS["stair_width_m"][0]} m stairs, '
+                                                 'the elevators past them at its end; an elevator core holds no stair.'),
                 *([("The scissor stair: two stairs interlocked in one shaft, its doors on the core's opposite faces, apart by the way round it; "
                     if point else "The scissor stair: two stairs interlocked in one shaft, its doors at the core's two ends; ")
                    + "a smoke-tight rated separation between them."]

@@ -78,7 +78,8 @@ class StairsWhereTheyAreNeeded(unittest.TestCase):
         _, _, L = run(opt)
         for fl in L["floors"]:
             self.assertEqual(len(cores(fl)), 3, fl["name"])
-            self.assertGreater(max(w for _, _, w, _ in cores(fl)), 5, fl["name"])
+            # the elevators' own core, no stair in it (9 Dec 2026: never an elevator between two stairs)
+            self.assertEqual(sum(1 for z in fl["zones"] if z["block"] == "core" and z.get("stairs") == "none"), 1, fl["name"])
 
     def test_the_stepped_top_takes_the_stair_from_below(self):
         opt = dict(design()["option"], construction_type="mass_timber", units=dict(UNITS))

@@ -112,7 +112,13 @@ class AnApartment(unittest.TestCase):
     def test_the_family_homes_take_the_corners(self):
         threes = [h for h in homes(self.lay) if h["unit"] == "three_bed_plus"]
         self.assertTrue(threes)
-        self.assertTrue(all(h["faces"] >= 2 for h in threes), Counter(h["faces"] for h in threes))
+        # 9 Dec 2026: a stair stands at each end of the corridor on the lane side, so a floor has the street side's two
+        # corners only, and the six family homes go to the lowest floors first (five on the ground floor, where the
+        # entry takes a corner). So: a family home on a corner where one is free on its floor, and every family home
+        # its whole window wall, on a corner or on one face.
+        corners = [h for h in homes(self.lay) if h["faces"] >= 2]
+        self.assertTrue(any(h["unit"] == "three_bed_plus" for h in corners), Counter(h["unit"] for h in corners))
+        self.assertTrue(all(h["m"] + 0.05 >= layout.UNIT_WINDOW_M["three_bed_plus"] for h in threes))
 
     def test_the_program_says_each_types_window_wall_and_rooms(self):
         two = next(b for b in self.lay["program"] if b["key"] == "two_bed")

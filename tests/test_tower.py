@@ -89,9 +89,13 @@ class SlimTower(unittest.TestCase):
         cls.clay = layout.solve(SITE, cls.co, cls.cL, cls.cm)
 
     def test_the_slim_plate_holds_its_elevators_in_a_scissor_core(self):
-        core = next(z for z in self.lay["floors"][1]["zones"] if z["block"] == "core")
-        self.assertEqual(core.get("stairs"), "scissor")
-        self.assertGreaterEqual(layout.lift_room(core), 2)
+        # since 9 Dec 2026 the 23.5 m plate keeps its corridor: a stair at each end and the elevators' own core between,
+        # which places every home where the point tower's scissor core placed 54 of 88
+        fl = self.lay["floors"][1]
+        cores = sorted((z for z in fl["zones"] if z["block"] == "core"), key=lambda z: z["x"])
+        self.assertEqual([z.get("stairs") for z in cores], [None, "none", None])
+        self.assertGreaterEqual(layout.lift_room(cores[1], fl["zones"]), 2)
+        self.assertEqual(self.lay["units_placed"], self.lay["units_total"])
         self.assertEqual(next(i for i in self.lay["operability"]["items"] if i["key"] == "lifts")["status"], "pass")
 
     def test_a_compact_tower_is_a_point_tower_its_homes_round_the_core(self):

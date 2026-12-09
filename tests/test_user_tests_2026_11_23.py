@@ -565,7 +565,7 @@ class TheCorridorAcrossThePlate(unittest.TestCase):
         self.assertEqual(back["units_placed"], self.lay["units_placed"])
         self.assertEqual(back["egress"]["status"], self.lay["egress"]["status"])
         self.assertEqual([f["farthest_travel_m"] for f in back["egress"]["floors"]], [f["farthest_travel_m"] for f in self.lay["egress"]["floors"]])
-        core = next(z for z in self.lay["floors"][1]["zones"] if z["block"] == "core" and z["d"] >= 7)
+        core = next(z for z in self.lay["floors"][1]["zones"] if z["block"] == "core" and z.get("stairs") != "none")
         stairs = layout._stair_boxes(core, self.lay["floors"][1]["zones"])
         self.assertTrue(stairs and all(s["x"] >= core["x"] - 0.01 and s["y"] >= core["y"] - 0.01 for s in stairs))
         self.assertIn("<svg", layout.svg_plans(self.lay))

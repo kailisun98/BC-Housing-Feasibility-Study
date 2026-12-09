@@ -85,7 +85,7 @@ class Sale(unittest.TestCase):
         self.assertGreater(s["margin"], 0)
         self.assertIsNone(proforma.next_step(pf))
         _, _, dear = run(money_view="sale", public_funding=False, tenure="other",
-                         finance={"sale_price_per_m2_cad": 13000, "land_cost_cad": 5_000_000})
+                         finance={"sale_price_per_m2_cad": 13000, "land_cost_cad": 8_000_000})      # 5,000,000 until 9 Dec 2026: the elevators' own core left room for 71 homes
         self.assertEqual(dear["verdict"]["word"], "loss")
         self.assertLess(dear["sale"]["margin"], 0)
         self.assertEqual(proforma.VERDICT_WORDS["loss"], "Costs more than it sells for")

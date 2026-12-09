@@ -35,6 +35,14 @@ PERSONS_NOTE = ("2.1 people a home: the City of Vancouver's average household si
                 "new homes of a different size mix will differ")
 MAX_LOTS = 320
 STOREY_M = 3.0
+# what stands today counts a storey for each whole 3 m of the height the floors stand in, with half a metre's grace (a
+# 10.9 m flat roof is three storeys, not four; the planner's test of 8 Dec 2026 read 2,059 m² on a 567 m² lot by rounding)
+EXISTING_WORDS = "the City's 2009 footprints, a storey for each whole 3 m of wall height"
+
+
+def _storeys_in(wall_m: float | None) -> int:
+    return max(1, int(((wall_m or STOREY_M) + 0.5) // STOREY_M))
+
 # the Province's transit-oriented minimums (5 Dec 2026, the wish list's piece 4, Kai: "TOA tiers and station rings, TOA
 # minimums as their own column"): each lot's tier from its distance to the nearest SkyTrain station (lookup's bands)
 TOA_RULE = "bc.toa.minimum_density"
@@ -636,7 +644,10 @@ def _scheme_read(scheme: dict, P, U, lots: list[dict], streets: list[dict], test
             words = (f"inside the yards ({yards})" if st == "pass"
                      else "stands " + " and ".join(f"{v:.1f} m into the {k} yard{'s' if k == 'side' else ''}" for k, v in sorted(into.items(), key=lambda kv: -kv[1])) + f" ({yards})")
             if ys.get("placeholder"):
-                st = "uncertain" if st == "pass" else st
+                # a yard the tool made up can make no fail (the planner's test, 8 Dec 2026): standing into it, or inside
+                # it, is uncertain; a fail stays only where the scheme stands into a yard the schedule sets
+                held = {str(k).split()[0].lower().rstrip("s") for k in ys["placeholder"]}
+                st = "fail" if any(k not in held for k in into) else "uncertain"
                 words += f"; the {', '.join(ys['placeholder'])} yards are the tool's placeholders, not the schedule's"
             out["rows"].append({"figure": "Yards", "scheme": None, "limit": None, "status": st, "words": words})
         else:
@@ -947,7 +958,13 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
     for b in data.get("buildings") or []:
         for ring in _rings(b)[:1]:
             h = b.get("hgt_agl") or b.get("avght_m") or b.get("maxht_m")
-            footprints.append({"ring": ring, "centroid": _centroid(ring), "height_m": float(h) if h else None, "roof": _roof_of(b)})
+            roof = _roof_of(b)
+            # the height its floors stand in: under a pitched roof the City's average height, which leaves out most of the
+            # roof (a 9 m two-storey house with its attic is not three storeys); a flat roof's own height
+            avg = b.get("avght_m")
+            wall = float(avg) if (roof and avg) else (float(h) if h else None)
+            footprints.append({"ring": ring, "centroid": _centroid(ring), "height_m": float(h) if h else None, "roof": roof,
+                               "storeys": _storeys_in(wall)})
     # the ground (1 Dec 2026): the contours in the area's metres, and for any point the elevation of the nearest
     # contour, taken above the lowest one in view, so a lot and what stands on it sit on the slope
     contours = []
@@ -1037,7 +1054,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         mine = [f for f in footprints if _inside(f["centroid"], poly)]
         fp_m2 = sum(ring_area([P(float(q[0]), float(q[1])) for q in f["ring"]]) for f in mine)
         tall = max((f["height_m"] or 0.0) for f in mine) if mine else 0.0
-        floor_today = sum(ring_area([P(float(q[0]), float(q[1])) for q in f["ring"]]) * max(1, round((f["height_m"] or STOREY_M) / STOREY_M)) for f in mine)
+        floor_today = sum(ring_area([P(float(q[0]), float(q[1])) for q in f["ring"]]) * f["storeys"] for f in mine)
         blank = {"assessed": False, "from": None, "storeys": None, "height_m": None, "gfa_m2": None, "fsr": None, "homes": 0, "plate_m2": None, "rule_ids": []}
         z = zoned or blank
         # the planner's own height and footprint, where given, stand in for the schedule's on the lots chosen
@@ -1153,7 +1170,7 @@ def read(data: dict, on: date, tested: str | None = None, selected: list | None 
         "selected":sum(1 for x in lots if x["selected"]),
         "totals": {"lots": len(lots), "lot_area_m2": round(area_all, 1), "as_zoned": as_zoned, "scenario": scenario if scenario_on else None, "change": change,
                    "toa": toa_totals,
-                   "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today),
+                   "existing": {"buildings": sum(x["existing"]["buildings"] for x in lots), "floor_m2_rough": round(floor_today), "how": EXISTING_WORDS,
                                 "fsr_rough": round(floor_today / area_all, 2) if area_all else None}},
         # the transit-oriented reading: whether it was read, how many lots fall in a tier and in which, and the stations
         # near enough for their rings to touch the area (the map draws them)

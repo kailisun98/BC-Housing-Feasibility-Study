@@ -42,7 +42,7 @@ const V = {
 };
 
 /* ---- an architect's scheme on the map (8 Dec 2026, Kai: "allow architects to send files for testing to the city
-   planner"; his choices, "stand it on the map" and "a file, and an inbox"). The architect's package (handoff.js
+   planner"; Kai's choices, "stand it on the map" and "a file, and an inbox"). The architect's package (handoff.js
    sendToPlanner) carries the lot and the masses placed on the map (package.geo); the planner opens the file, or a
    scheme from the inbox on this machine. The map goes to it, the lots it stands on are chosen, the masses stand in the
    axonometric among the neighbours, and the engine reads it against the zoning in force and any district tested
@@ -279,7 +279,7 @@ function toggleLot(lot) {
     V.chosen.set(lot.id, { parcel, address: lot.address, district: lot.district, area_m2: lot.area_m2, centre: lot.centre_lonlat });
     V.sheetOpen = true;
   }
-  retest(R => (V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes of capacity. Tested, not in force.` : `${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"} chosen. Choose a district to test on ${R.totals.lots === 1 ? "it" : "them"}.`));
+  retest(R => (inForceTest() ? todaySay(R) : V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes of capacity. Tested, not in force.` : `${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"} chosen. Choose a district to test on ${R.totals.lots === 1 ? "it" : "them"}.`));
 }
 
 async function findAddress() {
@@ -1136,13 +1136,13 @@ function sheetHtml() {
       ${sc.lots_not_assessed || z.lots_not_assessed ? `<p class="pl-warn">${z.lots_not_assessed ? `${z.lots_not_assessed} of the lots ${z.lots_not_assessed === 1 ? "is" : "are"} not assessed as zoned: the rules hold no schedule for ${z.lots_not_assessed === 1 ? "its" : "their"} district, so ${z.lots_not_assessed === 1 ? "it is" : "they are"} left out of that column, never counted as zero.` : ""}</p>` : ""}
       ${overHtml(R)}${assemblyHtml(R)}
       ${toaNote(R)}
-      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}. ${own ? `Your envelope is your own figures, not anything a schedule allows.` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>
+      <p class="pl-fine">Standing on ${n === 1 ? "it" : "them"} today, roughly ${h(fmtNum(t.existing.floor_m2_rough))} m² of floor in ${t.existing.buildings} building${t.existing.buildings === 1 ? "" : "s"}${t.existing.how ? ` (${h(t.existing.how)}; press a lot to see its own)` : ""}. ${own ? `Your envelope is your own figures, not anything a schedule allows.` : inForceTest() ? `What the written rules allow, not a forecast; ${h(testTail())}` : `Capacity under the written rules, not a forecast; ${h(V.tested)} is tested, not in force.`} Rules as of ${h(R.as_of)}.</p>
       <form class="pl-keep" id="pl-keep-form">
         <label class="field"><span class="label">Keep it as</span><input type="text" id="pl-keep-name" maxlength="80" value="${h(V.keepName)}" placeholder="${h(defaultName({ tested: V.tested, own, lots: [...V.chosen.values()], limits: V.limits }))}" autocomplete="off"></label>
         <button type="submit" class="btn btn-primary btn-small"${V.busy ? " disabled" : ""}>Keep this scenario</button>
       </form>`;
   const ch = t && (sc ? t.change : t.toa && t.toa.change);
-  const sum3 = V.busy && n ? "Reading…" : ch ? `${signed(ch.homes)} homes · ${signed(ch.people)} people${sc ? "" : " at the TOA minimum"}` : "Read once a test is chosen";
+  const sum3 = V.busy && n ? "Reading…" : sc && inForceTest() ? `${fmtNum(t.as_zoned.homes)} homes allowed today` : ch ? `${signed(ch.homes)} homes · ${signed(ch.people)} people${sc ? "" : " at the TOA minimum"}` : "Read once a test is chosen";
 
   const steps = [
     // the lots fold away by themselves once something is tested, so the change stands in view; a press brings them back
@@ -1217,10 +1217,34 @@ function schemeHtml(R) {
       <p class="pl-scheme-actions"><button type="button" class="btn btn-small btn-quiet" id="pl-scheme-drop">Take it off the map</button>${file}</p></section>`;
 }
 
-/* The change in homes, read first (the sheet's hierarchy): the figure large, the people, floor and density under it. */
+/* The district chosen is the zoning in force on every lot chosen, read at its outright figures (the planner's test,
+   8 Dec 2026: "RT-3 on an RT-3 lot read 'tested, not in force, 0 homes'"): the reading is what the lots allow today, and
+   it says so. The most its clauses allow, the planner's own envelope and R1-1's forms are still changes. */
+const inForceTest = () => !!(V.tested && V.tested !== R11 && !ownGiven() && !mostOn() && V.chosen.size
+  && [...V.chosen.values()].every(c => c.district === V.tested));
+const testTail = () => (inForceTest() ? `${V.tested} is the zoning in force here.` : "Tested, not in force.");
+function todaySay(R) {
+  const z = (R && R.totals && R.totals.as_zoned) || {}, n = R ? R.totals.lots : V.chosen.size;
+  return `${V.tested} is the zoning in force on ${n === 1 ? "this lot" : `these ${n} lots`}: ${fmtNum(z.homes)} homes at FSR ${fmtNum(z.fsr)} allowed today. Choose another district to test a change.`;
+}
+
+/* The change in homes, read first (the sheet's hierarchy): the figure large, the people, floor and density under it.
+   With the zoning in force chosen, what the lots allow today instead. */
 function headlineHtml(R) {
   const t = R.totals, c = t.change, sc = t.scenario;
   if (!c || !sc) return "";
+  if (inForceTest()) {
+    const z = t.as_zoned;
+    return `<div class="pl-headline" aria-label="What the zoning in force allows">
+      <p class="pl-head-fig"><b>${fmtNum(z.homes)}</b> homes</p>
+      <p class="pl-head-sub">${h(V.tested)} is the zoning in force on ${t.lots === 1 ? "this lot" : `these ${t.lots} lots`}: what ${t.lots === 1 ? "it allows" : "they allow"} today, not a change</p>
+      <dl class="pl-head-row">
+        <div><dt>People</dt><dd>${fmtNum(z.people)}</dd></div>
+        <div><dt>Floor, m²</dt><dd>${fmtNum(z.floor_m2)}</dd></div>
+        <div><dt>FSR</dt><dd>${z.fsr == null ? "—" : fmtNum(z.fsr)}</dd></div>
+      </dl>
+    </div>`;
+  }
   const what = ownGiven() ? "Your envelope" : `${h(V.tested)}${mostOn() ? " at the most it allows" : ""}`;
   return `<div class="pl-headline" aria-label="The change from the zoning in force">
       <p class="pl-head-fig"><b>${signed(c.homes)}</b> homes</p>
@@ -1562,7 +1586,7 @@ function wire(root) {
     const again = document.getElementById(`pl-step-${n}`); if (again) again.focus({ preventScroll: true });
   }));
   const tested = $("#pl-tested", root);
-  if (tested) tested.addEventListener("change", () => { V.tested = tested.value; retest(R => (V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes and ${signed(R.totals.change.people)} people of capacity. Tested, not in force.` : "No district is tested.")); });
+  if (tested) tested.addEventListener("change", () => { V.tested = tested.value; retest(R => (inForceTest() ? todaySay(R) : V.tested && R.totals.change ? `${V.tested} on ${R.totals.lots} lot${R.totals.lots === 1 ? "" : "s"}: ${signed(R.totals.change.homes)} homes and ${signed(R.totals.change.people)} people of capacity. Tested, not in force.` : "No district is tested.")); });
   const ten = $("#pl-tenure", root); if (ten) ten.addEventListener("change", () => { V.tenure = ten.value; retest(() => "Read again for that tenure: many schedules allow more for rental or social housing."); });
   // R1-1's forms: each choice reads the chosen lots again in it
   const r11Say = R => {
@@ -1595,7 +1619,7 @@ function wire(root) {
     retest(R => {
       const c = R.totals.change;
       return k === "most" ? `${V.tested} at the most its clauses allow${c ? `: ${signed(c.homes)} homes of capacity` : ""}. The Director of Planning's to allow, not a right; tested, not in force.`
-        : `${V.tested} at its outright figures${c ? `: ${signed(c.homes)} homes of capacity` : ""}. Tested, not in force.`;
+        : inForceTest() ? todaySay(R) : `${V.tested} at its outright figures${c ? `: ${signed(c.homes)} homes of capacity` : ""}. Tested, not in force.`;
     });
   }));
   const ownBox = $("#pl-own", root); if (ownBox) ownBox.addEventListener("toggle", () => { V.ownOpen = ownBox.open; });
@@ -1709,7 +1733,7 @@ function printHtml() {
   const link = n ? scenarioLink({ lots: [...V.chosen.entries()].map(([id, c]) => ({ id, centre: c.centre })), tested: V.tested, tenure: V.tenure, own, r11: V.r11, limits: V.limits, name: V.keepName.trim() }) : "";
   return `<article class="pp" aria-label="The planner's view, for printing">
       <header class="pp-head"><p class="pp-kicker">First Read · for a city planner · ${h(todayISO())}</p><h1>${h(title)}</h1>
-        <p class="pp-sub">Read for ${h(tenureWords())} · rules as of ${h(asOf)}${n && V.tested && !own ? ` · ${h(V.tested)} is tested, not in force` : ""}</p></header>
+        <p class="pp-sub">Read for ${h(tenureWords())} · rules as of ${h(asOf)}${n && V.tested && !own ? ` · ${h(inForceTest() ? `${V.tested} is the zoning in force here` : `${V.tested} is tested, not in force`)}` : ""}</p></header>
       <div class="pp-body">${fig}
         <div class="pp-side">${table || zoned}${R ? toaNote(R) : ""}${lotsRows ? `<h2>The lot${n === 1 ? "" : "s"}</h2><ul class="pp-lots">${lotsRows}</ul>` : ""}</div>
       </div>

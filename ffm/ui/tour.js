@@ -62,6 +62,23 @@ const READER_TOUR = [
     text: "The PDF is the memo laid out for paper, with the clauses, the ledger and the sources numbered; Print gives the same pages." },
 ];
 
+/* The city planner's walkthrough (8 Dec 2026, the planner's test: the walkthrough ran the development manager's tour,
+   switched the layout and left the planner on "No memo is open"): the planner's own page, never another layout. */
+const PLANNER_TOUR = [
+  { target: "#role-btn", title: "The planner's page",
+    text: "As a city planner the page is a map of the lots round an address, and a sheet beside it to test a rezoning on the lots you choose. It reads the City's open data and the rules the tool holds; nothing is sent anywhere but the address." },
+  { target: "#pl-find-form", fallback: "#pl-sheet", title: "1 The lots",
+    text: "Find an address to add its lot, or press lots on the drawing to add or take them off. Lots that share a lot line are read as one site for a new building; a lot that touches none of the others is read alone, and the sheet says so." },
+  { target: ".pl-mode", fallback: "#pl-map", title: "Plan and axonometric",
+    text: "The plan shows the lots, the buildings standing in the City's 2009 footprints, the street trees and the transit rings. The axonometric stands the envelope tested beside the envelope as zoned among the neighbours; turn and tilt it with the buttons, or drag with the right button." },
+  { target: "#pl-sheet", title: "2 The test",
+    text: "Choose a district and the tenure to read it for: its outright figures, the most its clauses allow, or an envelope of your own. Choose the district already in force and the sheet reads what the lots allow today. R1-1 has the architect's multiplex forms instead." },
+  { target: "#pl-sheet", title: "3 What changes, and keeping it",
+    text: "Homes, people, floor area and FSR as zoned beside tested, and the change, with what stands on the lots today. Keep a scenario under a name to set others beside it, download the comparison, copy a link that rebuilds it, or print the view." },
+  { target: "#pl-scheme", fallback: "#pl-sheet", title: "Schemes from architects",
+    text: "An architect can send a scheme from their memo. It arrives in the chip in the top bar and under Schemes from architects, or as a file you open here; it stands on its lots among the neighbours and is read against the zoning in force and any district you test." },
+];
+
 const TOUR_KEY = "ffm.walkthrough.seen";
 
 const tour = { active: false, i: 0, list: TOUR, spot: null, card: null, raf: 0, timer: 0, returnTo: null, modeBefore: null, tabBefore: null };
@@ -76,7 +93,8 @@ export function startTour(at = 0) {
   tour.modeBefore = state.mode;
   tour.tabBefore = currentTab();
   // a reader with a memo open is walked through the memo they have; anyone else through the manager's flow
-  tour.list = state.mode === "reader" && state.run ? READER_TOUR : state.mode === "operator" && state.run ? OPERATOR_TOUR : TOUR;
+  tour.list = document.querySelector(".planner") ? PLANNER_TOUR
+    : state.mode === "reader" && state.run ? READER_TOUR : state.mode === "operator" && state.run ? OPERATOR_TOUR : TOUR;
   tour.returnTo = document.activeElement && document.activeElement !== document.body ? document.activeElement : $("#tour-link");
   tour.spot = document.createElement("div");
   tour.spot.className = "tour-spot";
@@ -158,6 +176,7 @@ async function showTourStep(i) {
   if (i >= tour.list.length) {
     const said = tour.list === READER_TOUR ? "That is the memo. Download PDF keeps a copy."
       : tour.list === OPERATOR_TOUR ? "That is the operator's desk. Enter the figures, sign them, then Run again."
+      : tour.list === PLANNER_TOUR ? "That is the planner's page. Find an address to begin."
       : "That is the whole page. Start from an address whenever you like.";
     endTour(); toast(said); return;
   }

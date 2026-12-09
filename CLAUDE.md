@@ -3187,7 +3187,7 @@ is inaccurate. Multiple Dwelling. Also add hierarchy by distinguishing 'This Bui
 
 ## An architect's scheme sent to the city planner (8 Dec 2026)
 
-Kai: "allow architects to send files for testing to the city planner"; his choices: **stand it on the map** (the masses
+Kai: "allow architects to send files for testing to the city planner"; Kai's choices: **stand it on the map** (the masses
 among the neighbours, read against the zoning) and **a file, and an inbox** (a file to send any way, plus the inbox on
 the local server).
 - **Engine.** `boundary.lot_to_lonlat(site, orientation)` is the inverse of the lot frame: the context frame where the
@@ -3294,3 +3294,8 @@ the local server).
   `f.rgi_rents` from 1 Dec 2025); the hard-cost base
   is a 2- to 4-unit catalogue figure; bachelor, one-bedroom and three-bedroom rents are null until typed from
   the CMHC data tables.
+- **A planner's walk, and its top four fixed** (same evening; `docs/user-tests-2026-12-08/planner.md`, an AI role-play,
+  never quoted or credited): placeholder yards make no fail (only a schedule's own yard does); a district chosen that is
+  the zoning in force on every lot reads as what the lots allow today (`inForceTest`, `todaySay`, `testTail` in
+  planner.js); what stands today counts a storey a whole 3 m of wall height (`area._storeys_in`, the average height
+  under a pitched roof; `totals.existing.how` says so); the planner's page has its own walkthrough (`PLANNER_TOUR`).

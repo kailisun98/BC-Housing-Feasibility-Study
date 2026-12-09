@@ -1096,6 +1096,44 @@ class SchemeToThePlanner(unittest.TestCase):
         self.assertIn("2.4 m into the front yard", rows["Yards"]["words"])
         self.assertEqual(S["tenure"], "social_housing")
 
+    def test_a_yard_the_tool_made_up_makes_no_fail(self):
+        # the planner's test (8 Dec 2026): 375 Glen Drive failed on placeholder yards. Moved 6 m toward its front, the
+        # scheme stands into RM-1's placeholder front yard (uncertain) and RM-4's own (a fail)
+        g = self.pkg["geo"]
+        f = g["frame"]
+        dx, dy = [(f["y"][i] - f["origin"][i]) * -6 / f["step_m"] for i in (0, 1)]
+        moved = copy.deepcopy(self.pkg)
+        for m in moved["geo"]["masses"]:
+            m["footprint_lonlat"] = [[x + dx, y + dy] for x, y in m["footprint_lonlat"]]
+        keep, self.pkg = self.pkg, moved
+        try:
+            S = self._read("RM-4")
+        finally:
+            self.pkg = keep
+        rm1 = {r["figure"]: r for r in S["readings"][0]["rows"]}["Yards"]
+        rm4 = {r["figure"]: r for r in S["readings"][1]["rows"]}["Yards"]
+        self.assertEqual(rm1["status"], "uncertain")
+        self.assertIn("into the front yard", rm1["words"])
+        self.assertIn("placeholders", rm1["words"])
+        self.assertEqual(rm4["status"], "fail")
+
+    def test_what_stands_counts_whole_storeys_of_wall(self):
+        from ffm import area
+        self.assertEqual(area._storeys_in(10.86), 3)       # 609 Heatley Ave's flat roof: three storeys, not four
+        self.assertEqual(area._storeys_in(8.32), 2)
+        self.assertEqual(area._storeys_in(5.87), 2)        # a pitched house's average height
+        self.assertEqual(area._storeys_in(None), 1)
+        self.assertEqual(area._storeys_in(1.2), 1)
+
+    def test_the_planner_reads_the_zoning_in_force_as_today_and_has_its_own_walkthrough(self):
+        ui = ROOT / "ffm/ui"
+        page = (ui / "planner.js").read_text(encoding="utf-8")
+        for piece in ("const inForceTest = ", "is the zoning in force on", "} today, not a change", "t.existing.how"):
+            self.assertIn(piece, page)
+        tour = (ui / "tour.js").read_text(encoding="utf-8")
+        self.assertIn("const PLANNER_TOUR = [", tour)
+        self.assertIn('document.querySelector(".planner") ? PLANNER_TOUR', tour)
+
     def test_no_scheme_no_reading(self):
         from ffm import area
         self.assertIsNone(area._scheme_read({"masses": []}, None, None, [], [], None, "other", ON, RULES, {}, lambda x, y: 0.0))

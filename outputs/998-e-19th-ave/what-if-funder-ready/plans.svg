@@ -1,172 +1,164 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="950" viewBox="0 0 720 950" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Floor plans by program">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1128" viewBox="0 0 960 1128" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Floor plans by program">
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="48" y="44" font-size="14" font-weight="600">Plans by program · metres, street at the bottom</text>
+<text x="48" y="44" font-size="14" font-weight="600">Plans by program · metres, project north up</text>
 <text x="48.0" y="78.0" font-size="13" font-weight="600">Ground floor</text>
 <text x="48.0" y="93.0" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · separation 67.4 m, at least 9 m · dead end 0.0 m, limit 6 m · pass</text>
-<rect x="48.0" y="100.0" width="560.0" height="161.8" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
-<rect x="48.0" y="99.9" width="17.7" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="299.8" y="99.9" width="56.3" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="590.3" y="99.9" width="17.7" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="173.6" width="560.0" height="14.5" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="188.2" width="22.0" height="73.6" fill="#d9e6d2" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="70.0" y="188.2" width="538.0" height="73.6" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="65.7" y="100.0" width="234.1" height="73.6" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="356.2" y="100.0" width="194.6" height="73.6" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="550.7" y="100.0" width="39.6" height="73.6" fill="#f6e7c1" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="129.4" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M48.0 139.0h17.7M48.0 143.5h17.7M48.0 148.0h17.7M48.0 152.5h17.7M48.0 157.0h17.7M48.0 161.6h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="56.9" y1="139.0" x2="56.9" y2="164.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="49.2" y1="173.6" x2="56.4" y2="173.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M49.2 166.4L49.2 173.6M56.4 173.6L56.2 171.7L55.5 170.0L54.3 168.5L52.8 167.3L51.1 166.6L49.2 166.4" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="299.8" y="129.4" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M299.8 139.0h17.7M299.8 143.5h17.7M299.8 148.0h17.7M299.8 152.5h17.7M299.8 157.0h17.7M299.8 161.6h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="308.7" y1="139.0" x2="308.7" y2="164.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="301.0" y1="173.6" x2="308.3" y2="173.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M301.0 166.4L301.0 173.6M308.3 173.6L308.0 171.7L307.3 170.0L306.2 168.5L304.7 167.3L302.9 166.6L301.0 166.4" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="338.5" y="129.4" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M338.5 139.0h17.7M338.5 143.5h17.7M338.5 148.0h17.7M338.5 152.5h17.7M338.5 157.0h17.7M338.5 161.6h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="347.3" y1="139.0" x2="347.3" y2="164.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="347.7" y1="173.6" x2="355.0" y2="173.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M347.7 166.4L347.7 173.6M355.0 173.6L354.7 171.7L354.0 170.0L352.8 168.5L351.3 167.3L349.6 166.6L347.7 166.4" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="320.0" y="155.9" width="16.1" height="17.7" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M320.0 155.9L336.0 173.6M320.0 173.6L336.0 155.9" stroke="#5f6672" stroke-width="0.6" fill="none"/>
-<rect x="590.3" y="129.4" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M590.3 139.0h17.7M590.3 143.5h17.7M590.3 148.0h17.7M590.3 152.5h17.7M590.3 157.0h17.7M590.3 161.6h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="599.1" y1="139.0" x2="599.1" y2="164.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="591.5" y1="173.6" x2="598.7" y2="173.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M591.5 166.4L591.5 173.6M598.7 173.6L598.5 171.7L597.8 170.0L596.6 168.5L595.1 167.3L593.4 166.6L591.5 166.4" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<text x="328.0" y="184.4" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
-<text x="59.0" y="228.5" font-size="9.5" text-anchor="middle" fill="#1f2933">DS</text>
-<text x="339.0" y="228.5" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
-<text x="182.8" y="140.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
-<text x="453.4" y="140.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
-<text x="570.5" y="140.3" font-size="9.5" text-anchor="middle" fill="#1f2933">AM</text>
-<path d="M59.0 281.8V264.8M55.0 270.8L59.0 264.8L63.0 270.8" stroke="#1f2933" stroke-width="1.4" fill="none"/>
-<text x="65.0" y="280.8" font-size="9.5" fill="#1f2933">entry</text>
-<path d="M48.0 288.8L608.0 288.8M45.0 291.8L51.0 285.8M605.0 291.8L611.0 285.8" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<text x="328.0" y="300.8" font-size="10" text-anchor="middle" fill="#5f6672">69.6 m</text>
-<text x="328.0" y="313.8" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E 19TH AVE · STREET SIDE</text>
-<path d="M620.0 100.0L620.0 261.8M617.0 103.0L623.0 97.0M617.0 264.8L623.0 258.8" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<text x="626.0" y="184.4" font-size="10" fill="#5f6672">20.11 m</text>
-<text x="48.0" y="337.8" font-size="13" font-weight="600">Typical floor (levels 3 to 5)</text>
-<text x="48.0" y="352.8" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · travel 15.4 m, limit 45 m · separation 67.4 m, at least 9 m · pass</text>
-<rect x="48.0" y="359.8" width="560.0" height="161.8" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
-<rect x="48.0" y="359.7" width="17.7" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="299.8" y="359.7" width="56.3" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="590.3" y="359.7" width="17.7" height="88.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="433.4" width="560.0" height="14.5" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="448.0" width="89.8" height="73.6" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="137.8" y="448.0" width="89.8" height="73.6" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="227.7" y="448.0" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="297.6" y="448.0" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="367.6" y="448.0" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="437.5" y="448.0" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="507.5" y="448.0" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="65.7" y="359.8" width="69.9" height="73.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="135.6" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="186.8" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="238.0" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="356.2" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="407.3" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="458.4" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="509.6" y="359.8" width="51.2" height="73.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="577.4" y="448.0" width="30.6" height="73.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
-<rect x="289.1" y="359.8" width="10.7" height="73.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
-<rect x="560.8" y="359.8" width="29.5" height="73.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
-<rect x="48.0" y="389.2" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M48.0 398.8h17.7M48.0 403.3h17.7M48.0 407.8h17.7M48.0 412.3h17.7M48.0 416.9h17.7M48.0 421.4h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="56.9" y1="398.8" x2="56.9" y2="423.8" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="49.2" y1="433.4" x2="56.4" y2="433.4" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M49.2 426.2L49.2 433.4M56.4 433.4L56.2 431.6L55.5 429.8L54.3 428.3L52.8 427.2L51.1 426.4L49.2 426.2" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="299.8" y="389.2" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M299.8 398.8h17.7M299.8 403.3h17.7M299.8 407.8h17.7M299.8 412.3h17.7M299.8 416.9h17.7M299.8 421.4h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="308.7" y1="398.8" x2="308.7" y2="423.8" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="301.0" y1="433.4" x2="308.3" y2="433.4" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M301.0 426.2L301.0 433.4M308.3 433.4L308.0 431.6L307.3 429.8L306.2 428.3L304.7 427.2L302.9 426.4L301.0 426.2" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="338.5" y="389.2" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M338.5 398.8h17.7M338.5 403.3h17.7M338.5 407.8h17.7M338.5 412.3h17.7M338.5 416.9h17.7M338.5 421.4h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="347.3" y1="398.8" x2="347.3" y2="423.8" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="347.7" y1="433.4" x2="355.0" y2="433.4" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M347.7 426.2L347.7 433.4M355.0 433.4L354.7 431.6L354.0 429.8L352.8 428.3L351.3 427.2L349.6 426.4L347.7 426.2" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="320.0" y="415.7" width="16.1" height="17.7" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M320.0 415.7L336.0 433.4M320.0 433.4L336.0 415.7" stroke="#5f6672" stroke-width="0.6" fill="none"/>
-<rect x="590.3" y="389.2" width="17.7" height="44.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M590.3 398.8h17.7M590.3 403.3h17.7M590.3 407.8h17.7M590.3 412.3h17.7M590.3 416.9h17.7M590.3 421.4h17.7" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="599.1" y1="398.8" x2="599.1" y2="423.8" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="591.5" y1="433.4" x2="598.7" y2="433.4" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M591.5 426.2L591.5 433.4M598.7 433.4L598.5 431.6L597.8 429.8L596.6 428.3L595.1 427.2L593.4 426.4L591.5 426.2" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<text x="328.0" y="444.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
-<text x="92.9" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Three-bedroom+</text>
-<text x="182.7" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Three-bedroom+</text>
-<text x="262.6" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="332.5" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="402.5" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="472.5" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="542.5" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="100.7" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="161.2" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="212.4" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="263.6" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="381.7" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="432.9" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="484.0" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="535.2" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">1B</text>
-<text x="592.7" y="488.3" font-size="9.5" text-anchor="middle" fill="#1f2933">SP</text>
-<text x="575.5" y="400.1" font-size="9.5" text-anchor="middle" fill="#1f2933">SP</text>
-<polyline points="182.7,448.0 182.7,440.7 65.7,440.7" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
-<circle cx="182.7" cy="448.0" r="2.4" fill="#1f2933"/>
-<path d="M 62.7 437.7 L 68.7 443.7 M 62.7 443.7 L 68.7 437.7" stroke="#1f2933" stroke-width="1.4"/>
-<text x="124.2" y="436.7" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">15.4 m</text>
-<path d="M48.0 548.6L608.0 548.6M45.0 551.6L51.0 545.6M605.0 551.6L611.0 545.6" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<text x="328.0" y="560.6" font-size="10" text-anchor="middle" fill="#5f6672">69.6 m</text>
-<text x="328.0" y="573.6" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E 19TH AVE · STREET SIDE</text>
-<path d="M620.0 359.8L620.0 521.6M617.0 362.8L623.0 356.8M617.0 524.6L623.0 518.6" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<text x="626.0" y="444.2" font-size="10" fill="#5f6672">20.11 m</text>
-<g transform="translate(0.0 605.6)">
+<rect x="48.0" y="144.0" width="800.0" height="231.1" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
+<rect x="822.7" y="270.0" width="25.3" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="407.8" y="270.0" width="80.5" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="270.0" width="25.3" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="249.3" width="800.0" height="20.7" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="816.6" y="144.0" width="31.4" height="105.2" fill="#d9e6d2" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="144.0" width="768.6" height="105.2" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="488.2" y="270.0" width="334.5" height="105.2" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="129.8" y="270.0" width="277.9" height="105.2" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="73.3" y="270.0" width="56.6" height="105.2" fill="#f6e7c1" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="822.7" y="270.0" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M822.7 283.8h25.3M822.7 287.0h25.3M822.7 290.2h25.3M822.7 293.4h25.3M822.7 296.6h25.3M822.7 299.9h25.3M822.7 303.1h25.3M822.7 306.3h25.3M822.7 309.5h25.3M822.7 312.7h25.3M822.7 316.0h25.3M822.7 319.2h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="835.4" y1="283.8" x2="835.4" y2="319.4" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="835.9" y1="270.0" x2="846.3" y2="270.0" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M835.9 280.3L835.9 270.0M846.3 270.0L845.9 272.7L844.9 275.1L843.2 277.3L841.1 278.9L838.6 280.0L835.9 280.3" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="462.9" y="270.0" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M462.9 283.8h25.3M462.9 287.0h25.3M462.9 290.2h25.3M462.9 293.4h25.3M462.9 296.6h25.3M462.9 299.9h25.3M462.9 303.1h25.3M462.9 306.3h25.3M462.9 309.5h25.3M462.9 312.7h25.3M462.9 316.0h25.3M462.9 319.2h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="475.6" y1="283.8" x2="475.6" y2="319.4" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="476.2" y1="270.0" x2="486.5" y2="270.0" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M476.2 280.3L476.2 270.0M486.5 270.0L486.2 272.7L485.1 275.1L483.5 277.3L481.3 278.9L478.8 280.0L476.2 280.3" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="407.8" y="270.0" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M407.8 283.8h25.3M407.8 287.0h25.3M407.8 290.2h25.3M407.8 293.4h25.3M407.8 296.6h25.3M407.8 299.9h25.3M407.8 303.1h25.3M407.8 306.3h25.3M407.8 309.5h25.3M407.8 312.7h25.3M407.8 316.0h25.3M407.8 319.2h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="420.4" y1="283.8" x2="420.4" y2="319.4" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="409.5" y1="270.0" x2="419.8" y2="270.0" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M409.5 280.3L409.5 270.0M419.8 270.0L419.5 272.7L418.5 275.1L416.8 277.3L414.7 278.9L412.2 280.0L409.5 280.3" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="436.5" y="270.0" width="23.0" height="25.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M436.5 270.0L459.5 295.3M436.5 295.3L459.5 270.0" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="48.0" y="270.0" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M48.0 283.8h25.3M48.0 287.0h25.3M48.0 290.2h25.3M48.0 293.4h25.3M48.0 296.6h25.3M48.0 299.9h25.3M48.0 303.1h25.3M48.0 306.3h25.3M48.0 309.5h25.3M48.0 312.7h25.3M48.0 316.0h25.3M48.0 319.2h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="60.6" y1="283.8" x2="60.6" y2="319.4" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="61.2" y1="270.0" x2="71.6" y2="270.0" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M61.2 280.3L61.2 270.0M71.6 270.0L71.2 272.7L70.2 275.1L68.5 277.3L66.4 278.9L63.9 280.0L61.2 280.3" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<text x="448.0" y="263.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
+<text x="832.3" y="200.1" font-size="9.5" text-anchor="middle" fill="#1f2933">DS</text>
+<text x="432.3" y="200.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
+<text x="655.5" y="326.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
+<text x="268.8" y="326.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Non-residential</text>
+<text x="101.6" y="326.1" font-size="9.5" text-anchor="middle" fill="#1f2933">Amenity</text>
+<path d="M832.3 124.0L832.3 141.0M836.3 135.0L832.3 141.0L828.3 135.0" stroke="#1f2933" stroke-width="1.4" fill="none"/>
+<text x="838.3" y="133.0" font-size="9.5" fill="#1f2933">entry</text>
+<path d="M48.0 402.1L848.0 402.1M45.0 405.1L51.0 399.1M845.0 405.1L851.0 399.1" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<text x="448.0" y="414.1" font-size="10" text-anchor="middle" fill="#5f6672">69.6 m</text>
+<path d="M860.0 144.0L860.0 375.1M857.0 147.0L863.0 141.0M857.0 378.1L863.0 372.1" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<text x="866.0" y="263.1" font-size="10" fill="#5f6672">20.11 m</text>
+<text x="448.0" y="114.0" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E 19TH AVE · STREET SIDE</text>
+<text x="48.0" y="451.1" font-size="13" font-weight="600">Typical floor (levels 3 to 5): 2 three-bedroom+, 6 two-bedroom, 6 one-bedroom, 1 studio</text>
+<text x="48.0" y="466.1" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · travel 14.6 m, limit 45 m · separation 67.4 m, at least 9 m · dead end 0.0 m, limit 6 m · pass</text>
+<rect x="48.0" y="517.1" width="800.0" height="231.1" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
+<rect x="822.7" y="643.1" width="25.3" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="407.8" y="643.1" width="80.5" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="643.1" width="25.3" height="105.2" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="622.4" width="800.0" height="20.7" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="517.1" width="128.3" height="105.2" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="719.7" y="517.1" width="128.3" height="105.2" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="611.1" y="517.1" width="108.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="502.5" y="517.1" width="108.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="393.9" y="517.1" width="108.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="285.2" y="517.1" width="108.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="176.6" y="517.1" width="108.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="706.2" y="643.1" width="116.6" height="105.2" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="623.6" y="643.1" width="82.5" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="541.0" y="643.1" width="82.6" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="488.2" y="643.1" width="52.8" height="105.2" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="324.2" y="643.1" width="83.6" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="240.5" y="643.1" width="83.7" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="157.0" y="643.1" width="83.6" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="73.3" y="643.1" width="83.7" height="105.2" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="822.7" y="643.1" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M822.7 656.9h25.3M822.7 660.1h25.3M822.7 663.4h25.3M822.7 666.6h25.3M822.7 669.8h25.3M822.7 673.0h25.3M822.7 676.2h25.3M822.7 679.4h25.3M822.7 682.7h25.3M822.7 685.9h25.3M822.7 689.1h25.3M822.7 692.3h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="835.4" y1="656.9" x2="835.4" y2="692.6" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="835.9" y1="643.1" x2="846.3" y2="643.1" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M835.9 653.5L835.9 643.1M846.3 643.1L845.9 645.8L844.9 648.3L843.2 650.4L841.1 652.1L838.6 653.1L835.9 653.5" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="462.9" y="643.1" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M462.9 656.9h25.3M462.9 660.1h25.3M462.9 663.4h25.3M462.9 666.6h25.3M462.9 669.8h25.3M462.9 673.0h25.3M462.9 676.2h25.3M462.9 679.4h25.3M462.9 682.7h25.3M462.9 685.9h25.3M462.9 689.1h25.3M462.9 692.3h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="475.6" y1="656.9" x2="475.6" y2="692.6" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="476.2" y1="643.1" x2="486.5" y2="643.1" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M476.2 653.5L476.2 643.1M486.5 643.1L486.2 645.8L485.1 648.3L483.5 650.4L481.3 652.1L478.8 653.1L476.2 653.5" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="407.8" y="643.1" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M407.8 656.9h25.3M407.8 660.1h25.3M407.8 663.4h25.3M407.8 666.6h25.3M407.8 669.8h25.3M407.8 673.0h25.3M407.8 676.2h25.3M407.8 679.4h25.3M407.8 682.7h25.3M407.8 685.9h25.3M407.8 689.1h25.3M407.8 692.3h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="420.4" y1="656.9" x2="420.4" y2="692.6" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="409.5" y1="643.1" x2="419.8" y2="643.1" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M409.5 653.5L409.5 643.1M419.8 643.1L419.5 645.8L418.5 648.3L416.8 650.4L414.7 652.1L412.2 653.1L409.5 653.5" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<rect x="436.5" y="643.1" width="23.0" height="25.3" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M436.5 643.1L459.5 668.4M436.5 668.4L459.5 643.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="48.0" y="643.1" width="25.3" height="63.2" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M48.0 656.9h25.3M48.0 660.1h25.3M48.0 663.4h25.3M48.0 666.6h25.3M48.0 669.8h25.3M48.0 673.0h25.3M48.0 676.2h25.3M48.0 679.4h25.3M48.0 682.7h25.3M48.0 685.9h25.3M48.0 689.1h25.3M48.0 692.3h25.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<line x1="60.6" y1="656.9" x2="60.6" y2="692.6" stroke="#1f2933" stroke-width="0.8"/>
+<line x1="61.2" y1="643.1" x2="71.6" y2="643.1" stroke="#ffffff" stroke-width="1.6"/>
+<path d="M61.2 653.5L61.2 643.1M71.6 643.1L71.2 645.8L70.2 648.3L68.5 650.4L66.4 652.1L63.9 653.1L61.2 653.5" stroke="#1f2933" stroke-width="0.7" fill="none"/>
+<text x="448.0" y="636.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
+<text x="112.1" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Three-bedroom+</text>
+<text x="783.9" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Three-bedroom+</text>
+<text x="665.4" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="556.8" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="448.2" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="339.6" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="230.9" y="573.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="764.4" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="664.9" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="582.3" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="514.6" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="366.0" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="282.4" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="198.7" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="115.1" y="699.2" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<polyline points="664.9,643.1 664.9,632.8 822.7,632.8" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
+<circle cx="664.9" cy="643.1" r="2.4" fill="#1f2933"/>
+<path d="M 819.7 629.8 L 825.7 635.8 M 819.7 635.8 L 825.7 629.8" stroke="#1f2933" stroke-width="1.4"/>
+<text x="743.8" y="628.8" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">14.6 m</text>
+<path d="M48.0 775.3L848.0 775.3M45.0 778.3L51.0 772.3M845.0 778.3L851.0 772.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<text x="448.0" y="787.3" font-size="10" text-anchor="middle" fill="#5f6672">69.6 m</text>
+<path d="M860.0 517.1L860.0 748.3M857.0 520.1L863.0 514.1M857.0 751.3L863.0 745.3" stroke="#5f6672" stroke-width="0.5" fill="none"/>
+<text x="866.0" y="636.2" font-size="10" fill="#5f6672">20.11 m</text>
+<text x="448.0" y="487.1" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E 19TH AVE · STREET SIDE</text>
+<g transform="translate(0.0 832.3)">
 <rect x="48.0" y="-9.0" width="12" height="12" fill="#f0cf9a" stroke="#5f6672" stroke-width="0.8"/>
 <text x="64.0" y="1.0" fill="#5f6672" font-size="11">Non-residential · NR</text>
 <rect x="210.0" y="-9.0" width="12" height="12" fill="#f6e7c1" stroke="#5f6672" stroke-width="0.8"/>
 <text x="226.0" y="1.0" fill="#5f6672" font-size="11">Amenity · AM</text>
 <rect x="319.2" y="-9.0" width="12" height="12" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
 <text x="335.2" y="1.0" fill="#5f6672" font-size="11">Services, bicycles · SV</text>
-<rect x="48.0" y="9.0" width="12" height="12" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<text x="64.0" y="19.0" fill="#5f6672" font-size="11">Core (stairs, elevator) · C</text>
-<rect x="256.2" y="9.0" width="12" height="12" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
-<text x="272.2" y="19.0" fill="#5f6672" font-size="11">Corridor · CR</text>
-<rect x="372.0" y="9.0" width="12" height="12" fill="#4f87c2" stroke="#5f6672" stroke-width="0.8"/>
-<text x="388.0" y="19.0" fill="#5f6672" font-size="11">Four-bedroom · 4B</text>
-<rect x="514.2" y="9.0" width="12" height="12" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
-<text x="530.2" y="19.0" fill="#5f6672" font-size="11">Three-bedroom+ · 3B</text>
-<rect x="48.0" y="27.0" width="12" height="12" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<text x="64.0" y="37.0" fill="#5f6672" font-size="11">Two-bedroom · 2B</text>
-<rect x="183.6" y="27.0" width="12" height="12" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
-<text x="199.6" y="37.0" fill="#5f6672" font-size="11">One-bedroom · 1B</text>
-<rect x="319.2" y="27.0" width="12" height="12" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<text x="335.2" y="37.0" fill="#5f6672" font-size="11">Studio · ST</text>
-<rect x="421.8" y="27.0" width="12" height="12" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/>
-<text x="437.8" y="37.0" fill="#5f6672" font-size="11">Spare · SP</text>
-<rect x="517.8" y="27.0" width="12" height="12" fill="#d9e6d2" stroke="#5f6672" stroke-width="0.8"/>
-<text x="533.8" y="37.0" fill="#5f6672" font-size="11">Design space · DS</text>
+<rect x="501.0" y="-9.0" width="12" height="12" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<text x="517.0" y="1.0" fill="#5f6672" font-size="11">Core (stairs, elevator) · C</text>
+<rect x="709.2" y="-9.0" width="12" height="12" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
+<text x="725.2" y="1.0" fill="#5f6672" font-size="11">Corridor · CR</text>
+<rect x="48.0" y="9.0" width="12" height="12" fill="#4f87c2" stroke="#5f6672" stroke-width="0.8"/>
+<text x="64.0" y="19.0" fill="#5f6672" font-size="11">Four-bedroom · 4B</text>
+<rect x="190.2" y="9.0" width="12" height="12" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
+<text x="206.2" y="19.0" fill="#5f6672" font-size="11">Three-bedroom+ · 3B</text>
+<rect x="345.6" y="9.0" width="12" height="12" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<text x="361.6" y="19.0" fill="#5f6672" font-size="11">Two-bedroom · 2B</text>
+<rect x="481.2" y="9.0" width="12" height="12" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<text x="497.2" y="19.0" fill="#5f6672" font-size="11">One-bedroom · 1B</text>
+<rect x="616.8" y="9.0" width="12" height="12" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<text x="632.8" y="19.0" fill="#5f6672" font-size="11">Studio · ST</text>
+<rect x="719.4" y="9.0" width="12" height="12" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/>
+<text x="735.4" y="19.0" fill="#5f6672" font-size="11">Spare · SP</text>
+<rect x="48.0" y="27.0" width="12" height="12" fill="#d9e6d2" stroke="#5f6672" stroke-width="0.8"/>
+<text x="64.0" y="37.0" fill="#5f6672" font-size="11">Design space · DS</text>
 </g>
-<circle cx="54" cy="661.6" r="3.2" fill="#245f9c"/><text x="64" y="665.6" font-size="11" fill="#5f6672">accessible unit</text>
-<rect x="48.0" y="681.6" width="40.2" height="5" fill="#1f2933"/>
-<rect x="88.2" y="681.6" width="40.2" height="5" fill="#ffffff" stroke="#1f2933" stroke-width="0.8"/>
-<text x="48.0" y="697.6" font-size="9.5" text-anchor="middle" fill="#5f6672">0</text>
-<text x="88.2" y="697.6" font-size="9.5" text-anchor="middle" fill="#5f6672">5</text>
-<text x="128.5" y="697.6" font-size="9.5" text-anchor="middle" fill="#5f6672">10 m</text>
-<g transform="rotate(-181.6 658.0 683.6)"><circle cx="658.0" cy="683.6" r="11.0" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/><polygon points="658.0,673.5 662.6,689.7 658.0,685.8 653.4,689.7" fill="#1f2933"/></g>
-<text x="658.6" y="707.6" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2933">N</text>
-<text x="48.0" y="725.6" font-size="12" fill="#1f2933">Unit depth 9.15 m either side of a 1.8 m corridor; core bay 7.0 m;</text>
-<text x="48.0" y="741.6" font-size="12" fill="#1f2933">partitions +8% over net areas (declared placeholders). The rules read back from the</text>
-<text x="48.0" y="757.6" font-size="12" fill="#1f2933">plates are listed with the figure.</text>
-<text x="48.0" y="773.6" font-size="12" fill="#1f2933">The typical floor stands for levels 3 to 5; other floors differ: level 2, 2</text>
-<text x="48.0" y="789.6" font-size="12" fill="#1f2933">three-bedroom+, 6 two-bedroom, 5 one-bedroom, 1 studio.</text>
-<text x="48.0" y="805.6" font-size="12" fill="#1f2933">Stairs drawn with their treads and exit doors; a switchback stair's flights either</text>
-<text x="48.0" y="821.6" font-size="12" fill="#1f2933">side of its divider, a scissor stair's two flights crossed; the arrow is the entry</text>
-<text x="48.0" y="837.6" font-size="12" fill="#1f2933">from the street.</text>
-<text x="48.0" y="853.6" font-size="12" fill="#1f2933">Egress (BC Building Code 2024, Part 3; figures to be verified): dashed, the farthest</text>
-<text x="48.0" y="869.6" font-size="12" fill="#1f2933">unit door to its exit along the corridor;</text>
-<text x="48.0" y="885.6" font-size="12" fill="#1f2933">sprinklered (assumed, a placeholder); a core 7 m wide read as two 2.2 m stairs at its</text>
-<text x="48.0" y="901.6" font-size="12" fill="#1f2933">ends.</text>
-<text x="48.0" y="917.6" font-size="12" fill="#1f2933">Rules as of 23 Oct 2026 · drawn from the option and the massing, not a design</text>
+<circle cx="54" cy="888.3" r="3.2" fill="#245f9c"/><text x="64" y="892.3" font-size="11" fill="#5f6672">accessible unit</text>
+<rect x="48.0" y="908.3" width="57.5" height="5" fill="#1f2933"/>
+<rect x="105.5" y="908.3" width="57.5" height="5" fill="#ffffff" stroke="#1f2933" stroke-width="0.8"/>
+<text x="48.0" y="924.3" font-size="9.5" text-anchor="middle" fill="#5f6672">0</text>
+<text x="105.5" y="924.3" font-size="9.5" text-anchor="middle" fill="#5f6672">5</text>
+<text x="162.9" y="924.3" font-size="9.5" text-anchor="middle" fill="#5f6672">10 m</text>
+<g transform="rotate(-1.6 898.0 910.3)"><circle cx="898.0" cy="910.3" r="11.0" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/><polygon points="898.0,900.2 902.6,916.3 898.0,912.5 893.4,916.3" fill="#1f2933"/></g>
+<text x="897.4" y="894.3" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2933">N</text>
+<text x="48.0" y="952.3" font-size="12" fill="#1f2933">Unit depth 9.15 m either side of a 1.8 m corridor; core bay 7.0 m;</text>
+<text x="48.0" y="968.3" font-size="12" fill="#1f2933">partitions +8% over net areas (declared placeholders). The rules read back from the plates are listed with the figure.</text>
+<text x="48.0" y="984.3" font-size="12" fill="#1f2933">The typical floor stands for levels 3 to 5; other floors differ: level 2, 2 three-bedroom+, 6 two-bedroom, 5</text>
+<text x="48.0" y="1000.3" font-size="12" fill="#1f2933">one-bedroom.</text>
+<text x="48.0" y="1016.3" font-size="12" fill="#1f2933">Stairs drawn with their treads and exit doors; a switchback stair's flights either side of its divider, a scissor</text>
+<text x="48.0" y="1032.3" font-size="12" fill="#1f2933">stair's two flights crossed; the arrow is the entry from the street.</text>
+<text x="48.0" y="1048.3" font-size="12" fill="#1f2933">Egress (BC Building Code 2024, Part 3; figures to be verified): dashed, the farthest unit door to its exit along the</text>
+<text x="48.0" y="1064.3" font-size="12" fill="#1f2933">corridor;</text>
+<text x="48.0" y="1080.3" font-size="12" fill="#1f2933">sprinklered (assumed, a placeholder); a core 7 m wide read as two 2.2 m stairs at its ends.</text>
+<text x="48.0" y="1096.3" font-size="12" fill="#1f2933">Rules as of 23 Oct 2026 · drawn from the option and the massing, not a design</text>
 </svg>

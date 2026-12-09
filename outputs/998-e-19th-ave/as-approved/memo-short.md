@@ -11,10 +11,10 @@
 | | |
 |---|---|
 | The decision wanted | This memo states no decision. |
-| Who is housed | 105 homes, independent rental (social housing); the first plans place 70 of the 105, and the money counts those 70 |
+| Who is housed | 105 homes, independent rental (social housing); the first plans place 65 of the 105, and the money counts those 65 |
 | Who operates | Not named |
 | Which program | BC Builds, the Community Housing Fund |
-| The amount | Capital cost $54.1M. Asked: none named yet. Still to find: $37.8M (70% of the cost). |
+| The amount | Capital cost $54.1M. Asked: none named yet. Still to find: $38.9M (72% of the cost). |
 | Already decided | Council approved the rezoning (CD-1 under the Interim Rezoning Policy for Social Housing) on 25 Jul 2024. |
 | The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: approved · The funders' criteria: Not yet confirmed · The money: Needs more sources |
 | The top 3 of 6 open items | 1. Yards not checked: no RM-1 yard rule in the rules (uncertain). 2. Heritage register and designation (uncertain). 3. BC Builds: eligibility and below-market requirement (uncertain). |
@@ -31,7 +31,7 @@
 - *Conditional* — Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu: Schedule C requires 20 trees on 2,811 m²; the option keeps 1 of 9 and plants 16, leaving 17, a shortfall of 3: plant 3 more at the by-law setbacks or pay $3,000 cash in lieu; the final count is set at the development permit.
 
 ## 2. Does it fit the funders?
-**Whether it passes this screen's eligibility checks for BC Builds and the Community Housing Fund is not yet confirmed.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 70 of 105 homes on the plates as drawn (answer 3); this answer counts all 105.
+**Whether it passes this screen's eligibility checks for BC Builds and the Community Housing Fund is not yet confirmed.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 65 of 105 homes on the plates as drawn (answer 3); this answer counts all 105.
 - *Uncertain* — BC Builds: eligibility and below-market requirement: BC Builds: whether it meets the criteria cannot be confirmed without the share of units at least 20% below market. Non-residential space is 15.1% of area, under the 30% cap; ground must break within 12 to 18 months of the conditional land contribution letter.
 - *Uncertain* — BC Housing Community Housing Fund: eligibility and unit mix: Community Housing Fund: whether it meets the criteria cannot be confirmed without the rent-tier split (market / rent-geared-to-income / deep subsidy units); accessible unit count (5% minimum); land tenure (lease of at least 60 years at nominal value, or ownership). Site control (letter of intent) meets the readiness bar; construction must be able to start within 18 months of award. Its 2025 call did not proceed (February 2026), so no intake is open now; the program page says it will post when next seeking proposals (as of 22 Sep 2026).
 
@@ -51,42 +51,42 @@ Other programs written for this kind of housing, listed from their own pages and
 | Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu | Conditional | Architect: find room for the missing trees (1 m from side lines, 1.5 m from the building, 2.5 m apart) or budget the cash in lieu. Ask: a certified arborist, then the City staff who review trees with the development permit. |
 | BC Builds: eligibility and below-market requirement | Uncertain | Manager: state the below-market share and discount; BC Builds applies opportunity by opportunity, so check the current Property Opportunity Notices. Ask: BC Builds, through the address on each Property Opportunity Notice. |
 | BC Housing Community Housing Fund: eligibility and unit mix | Uncertain | Manager: supply what is missing (rent-tier split; accessible unit count; land tenure). Ask: BC Housing, a development manager in Development and Asset Strategies. |
-| Homes that do not fit the plates | Conditional | Architect: 70 of 105 homes fit the plates on 6 floors at the unit sizes assumed; did not fit: 6 one-bedroom, 29 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 105; the money counts the 70 placed. |
+| Homes that do not fit the plates | Conditional | Architect: 65 of 105 homes fit the plates on 6 floors at the unit sizes assumed; did not fit: 14 one-bedroom, 26 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 105; the money counts the 65 placed. |
 
 ## 4. Does the money work? (feasibility grade)
-**Needs more sources.** The gap is $37,832,420, 70% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No Community Housing Fund grant is counted: the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 70 homes the first plans place, of the 105 entered; the floor area and its cost are the option's.
+**Needs more sources.** The gap is $38,879,983, 72% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No Community Housing Fund grant is counted: the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 65 homes the first plans place, of the 105 entered; the floor area and its cost are the option's.
 
 **For the development manager:** Look for more sources as well: other grants (answer 2 lists the programs and whether each is taking proposals; a municipal grant, a capital campaign or a foundation), more equity, a land contribution or a partner. A revised memo counts what is found as other grants or equity.
 
 - Capital cost **$54,114,027**: hard $40,084,465 (escalated ×1.0292), soft $10,021,116, contingency $4,008,446, land $0.
-- Net operating income **$1,211,092 a year**: rent $1,773,720 less vacancy $65,628, operating cost $455,000 and reserve $42,000.
-- Funding **$16,281,607**: grants $0, equity $0, supportable debt $16,281,607 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
-- Gap **$37,832,420** (70% of the capital cost).
-- Not counted: Community Housing Fund grant ($12,464,130 at the provisional rate), because the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2).
+- Net operating income **$1,133,170 a year**: rent $1,655,940 less vacancy $61,270, operating cost $422,500 and reserve $39,000.
+- Funding **$15,234,044**: grants $0, equity $0, supportable debt $15,234,044 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
+- Gap **$38,879,983** (72% of the capital cost).
+- Not counted: Community Housing Fund grant ($11,573,835 at the provisional rate), because the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2).
 - Left to a person: a hard cost for this building (1,250 m² that is not homes, priced as if it were): the base is a small wood-frame catalogue figure, so enter a cost consultant's rate a square metre; rent tiers (no market / RGI / deep-subsidy split on the option: all units priced at market).
 
 **Where the money comes from**, each source with its status:
 
 | Source | Amount | Status |
 |---|---|---|
-| Mortgage the net income carries | $16,281,607 | sized by this screen |
-| Community Housing Fund grant | $12,464,130 | not counted |
-| Still to find | $37,832,420 | to find |
+| Mortgage the net income carries | $15,234,044 | sized by this screen |
+| Community Housing Fund grant | $11,573,835 | not counted |
+| Still to find | $38,879,983 | to find |
 
 ### What it takes to run, a year
 
 | | A year | |
 |---|---:|---|
-| Market rent, 70 homes | $1,773,720 | $2,112 a month a home (the rules' figure) |
-| Vacancy | -$65,628 | 3.7%, the CMHC survey's rate, on all tiers |
-| Operating cost | -$455,000 | $6,500 a home a year (placeholder) |
-| Replacement reserve | -$42,000 |  |
+| Market rent, 65 homes | $1,655,940 | $2,123 a month a home (the rules' figure) |
+| Vacancy | -$61,270 | 3.7%, the CMHC survey's rate, on all tiers |
+| Operating cost | -$422,500 | $6,500 a home a year (placeholder) |
+| Replacement reserve | -$39,000 |  |
 | Support staffing | none |  |
-| **Left after running costs** | **$1,211,092** | before any operating subsidy or loan payment |
-| Loan payment | -$1,100,993 | on the mortgage the funding counts (the capital figures above) |
+| **Left after running costs** | **$1,133,170** | before any operating subsidy or loan payment |
+| Loan payment | -$1,030,155 | on the mortgage the funding counts (the capital figures above) |
 | **Subsidy needed to run it** | **$0** | none: the rents cover the running costs; before any loan payment |
-| **Subsidy needed if the capital still missing were borrowed** | **$2,448,200** | $2,915 a home a month: the payment on $54,114,027 at 6.19% over 40 years is $3,659,292 a year. An illustration on this screen's mortgage terms, not a funder's financing |
-| **The same, on BC Builds' published take-out terms** | **$1,882,226** | $2,241 a home a month: 4.55% over 35 years is $3,093,318 a year. The program's page gives the rate; whether this project gets that loan is the program's to say |
+| **Subsidy needed if the capital still missing were borrowed** | **$2,526,122** | $3,239 a home a month: the payment on $54,114,027 at 6.19% over 40 years is $3,659,292 a year. An illustration on this screen's mortgage terms, not a funder's financing |
+| **The same, on BC Builds' published take-out terms** | **$1,960,148** | $2,513 a home a month: 4.55% over 35 years is $3,093,318 a year. The program's page gives the rate; whether this project gets that loan is the program's to say |
 
 > The rents and the running cost are placeholders until the operator's own are entered (the option's operating figures); support staffing and an operating subsidy are never assumed. A funder compares the subsidy a home a month, or a bed a month for a shelter.
 

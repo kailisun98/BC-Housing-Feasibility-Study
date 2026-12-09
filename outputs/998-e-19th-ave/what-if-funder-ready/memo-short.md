@@ -11,10 +11,10 @@
 | | |
 |---|---|
 | The decision wanted | This memo states no decision. |
-| Who is housed | 88 homes, independent rental (social housing): 26 at market rent, 44 rent geared to income, 18 deep subsidy; the first plans place 59 of the 88, and the money counts those 59 |
+| Who is housed | 88 homes, independent rental (social housing): 26 at market rent, 44 rent geared to income, 18 deep subsidy; the first plans place 58 of the 88, and the money counts those 58 |
 | Who operates | Not named |
 | Which program | BC Builds, the Community Housing Fund |
-| The amount | Capital cost $45.6M. Asked: Community Housing Fund grant, $10.5M (illustrative). Still to find: $28.5M (62% of the cost). |
+| The amount | Capital cost $45.6M. Asked: Community Housing Fund grant, $10.3M (illustrative). Still to find: $28.7M (63% of the cost). |
 | The answers | Outright: no · By the Director's discretion: none in the schedule · By rezoning: yes · The funders' criteria: Passes the screen · The money: Needs more sources |
 | The top 3 of 3 open items | 1. Yards not checked: no RM-1 yard rule in the rules (uncertain). 2. Heritage register and designation (uncertain). 3. Homes that do not fit the plates (conditional). |
 
@@ -28,7 +28,7 @@
 **By rezoning (CD-1 under the Interim Rezoning Policy for Social Housing): yes.**
 
 ## 2. Does it fit the funders?
-**Passes this screen's eligibility checks for BC Builds and the Community Housing Fund, each read on its own.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 59 of 88 homes on the plates as drawn (answer 3); this answer counts all 88.
+**Passes this screen's eligibility checks for BC Builds and the Community Housing Fund, each read on its own.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 58 of 88 homes on the plates as drawn (answer 3); this answer counts all 88.
 - *Pass* — BC Builds: eligibility and below-market requirement: BC Builds: passes the published items this screen checks: non-residential space is 15.7% of area, under the 30% cap; ground must break within 12 to 18 months of the conditional land contribution letter. BC Builds works opportunity by opportunity; middle-income rents and the team's capacity are not assessed here.
 - *Pass* — BC Housing Community Housing Fund: eligibility and unit mix: Community Housing Fund: passes the eligibility items this screen checks: unit mix matches 30/50/20 within tolerance; site control (council resolution) meets the readiness bar; construction must be able to start within 18 months of award. Not assessed here: need and demand, the operator's capacity, the fund's rated criteria and the budget. Its 2025 call did not proceed (February 2026), so no intake is open now; the program page says it will post when next seeking proposals (as of 22 Sep 2026).
 
@@ -45,43 +45,43 @@ Other programs written for this kind of housing, listed from their own pages and
 |---|---|---|
 | Yards not checked: no RM-1 yard rule in the rules | Uncertain | Architect: read the yard clauses in the RM-1 schedule and set the setbacks to them, or confirm the figures drawn are a relaxation to ask for. Ask: the City of Vancouver's Development and Building Services Centre, a project facilitator. |
 | Heritage register and designation | Uncertain | Architect: check the Vancouver Heritage Register and any heritage designation or revitalization agreement for this address. Ask: the City of Vancouver's heritage planners (the Heritage Register and designations). |
-| Homes that do not fit the plates | Conditional | Architect: 59 of 88 homes fit the plates on 5 floors at the unit sizes assumed; did not fit: 6 one-bedroom, 23 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 88; the money counts the 59 placed. |
+| Homes that do not fit the plates | Conditional | Architect: 58 of 88 homes fit the plates on 5 floors at the unit sizes assumed; did not fit: 9 one-bedroom, 21 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 88; the money counts the 58 placed. |
 
 ## 4. Does the money work? (feasibility grade)
-**Needs more sources.** The gap is $28,503,076, 62% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 59 homes the first plans place, of the 88 entered; the floor area and its cost are the option's.
+**Needs more sources.** The gap is $28,745,140, 63% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 58 homes the first plans place, of the 88 entered; the floor area and its cost are the option's.
 
 **For the development manager:** Look for more sources as well: other grants (answer 2 lists the programs and whether each is taking proposals; a municipal grant, a capital campaign or a foundation), more equity, a land contribution or a partner. A revised memo counts what is found as other grants or equity.
 
 - Capital cost **$45,643,836**: hard $33,810,249 (escalated ×1.0292), soft $8,452,562, contingency $3,381,025, land $0.
-- Net operating income **$493,559 a year**: rent $947,517 less vacancy $35,058, operating cost $383,500 and reserve $35,400.
-- Funding **$17,140,760**: grants $10,505,481, equity $0, supportable debt $6,635,279 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
-- Gap **$28,503,076** (62% of the capital cost).
+- Net operating income **$488,798 a year**: rent $935,200 less vacancy $34,602, operating cost $377,000 and reserve $34,800.
+- Funding **$16,898,696**: grants $10,327,422, equity $0, supportable debt $6,571,274 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
+- Gap **$28,745,140** (63% of the capital cost).
 - Left to a person: a hard cost for this building (1,100 m² that is not homes, priced as if it were): the base is a small wood-frame catalogue figure, so enter a cost consultant's rate a square metre.
 
 **Where the money comes from**, each source with its status:
 
 | Source | Amount | Status |
 |---|---|---|
-| Community Housing Fund grant | $10,505,481 | illustrative: nobody has offered it |
-| Mortgage the net income carries | $6,635,279 | sized by this screen |
-| Still to find | $28,503,076 | to find |
+| Community Housing Fund grant | $10,327,422 | illustrative: nobody has offered it |
+| Mortgage the net income carries | $6,571,274 | sized by this screen |
+| Still to find | $28,745,140 | to find |
 
 ### What it takes to run, a year
 
 | | A year | |
 |---|---:|---|
-| Market rent, 17 homes | $433,645 | $2,126 a month a home (the rules' figure) |
-| Rent geared to income, 30 homes | $425,197 | $1,181 a month a home (the rules' figure) |
-| Deep subsidy, 12 homes | $88,675 | $616 a month a home (the rules' figure) |
-| Vacancy | -$35,058 | 3.7%, the CMHC survey's rate, on all tiers |
-| Operating cost | -$383,500 | $6,500 a home a year (placeholder) |
-| Replacement reserve | -$35,400 |  |
+| Market rent, 17 homes | $434,218 | $2,129 a month a home (the rules' figure) |
+| Rent geared to income, 29 homes | $412,020 | $1,184 a month a home (the rules' figure) |
+| Deep subsidy, 12 homes | $88,962 | $618 a month a home (the rules' figure) |
+| Vacancy | -$34,602 | 3.7%, the CMHC survey's rate, on all tiers |
+| Operating cost | -$377,000 | $6,500 a home a year (placeholder) |
+| Replacement reserve | -$34,800 |  |
 | Support staffing | none |  |
-| **Left after running costs** | **$493,559** | before any operating subsidy or loan payment |
-| Loan payment | -$448,690 | on the mortgage the funding counts (the capital figures above) |
+| **Left after running costs** | **$488,798** | before any operating subsidy or loan payment |
+| Loan payment | -$444,362 | on the mortgage the funding counts (the capital figures above) |
 | **Subsidy needed to run it** | **$0** | none: the rents cover the running costs; before any loan payment |
-| **Subsidy needed if the capital still missing were borrowed** | **$1,882,562** | $2,659 a home a month: the payment on $35,138,355 at 6.19% over 40 years is $2,376,121 a year. An illustration on this screen's mortgage terms, not a funder's financing |
-| **The same, on BC Builds' published take-out terms** | **$1,515,053** | $2,140 a home a month: 4.55% over 35 years is $2,008,612 a year. The program's page gives the rate; whether this project gets that loan is the program's to say |
+| **Subsidy needed if the capital still missing were borrowed** | **$1,899,364** | $2,729 a home a month: the payment on $35,316,414 at 6.19% over 40 years is $2,388,162 a year. An illustration on this screen's mortgage terms, not a funder's financing |
+| **The same, on BC Builds' published take-out terms** | **$1,529,993** | $2,198 a home a month: 4.55% over 35 years is $2,018,791 a year. The program's page gives the rate; whether this project gets that loan is the program's to say |
 
 > The rents and the running cost are placeholders until the operator's own are entered (the option's operating figures); support staffing and an operating subsidy are never assumed. A funder compares the subsidy a home a month, or a bed a month for a shelter.
 

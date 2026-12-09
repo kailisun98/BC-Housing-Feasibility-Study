@@ -1,7 +1,7 @@
-"Floor","Homes","Three-bedroom+","Two-bedroom","One-bedroom","Studio","Homes (net, inside their walls)","Corridors, lobby, landings","Cores: stairs, elevators, shafts","Program spaces (desk, staff, dining, laundry, sleeping rooms)","Amenity","Services and bicycles","Non-residential and commercial","Spare (not yet used)","Partitions","Gross","Efficiency"
-"Ground floor",0,0,0,0,0,0.0,150.3,124.9,0.0,45.0,0.0,1100.0,0.0,0.0,1420.2,0.000
-"Level 2",14,2,6,5,1,937.2,125.3,124.9,0.0,87.0,0.0,0.0,70.8,75.0,1420.2,0.660
-"Level 3",15,2,6,7,0,1008.7,125.3,124.9,0.0,0.0,0.0,0.0,80.6,80.7,1420.2,0.710
-"Level 4",15,2,6,7,0,1008.7,125.3,124.9,0.0,0.0,0.0,0.0,80.6,80.7,1420.2,0.710
-"Level 5",15,2,6,7,0,1008.7,125.3,124.9,0.0,0.0,0.0,0.0,80.6,80.7,1420.2,0.710
-"Total",59,8,24,26,1,3963.3,651.5,624.5,0.0,132.0,0.0,1100.0,312.6,317.1,7101.0,0.558
+"Floor","Homes","Four-bedroom","Three-bedroom+","Two-bedroom","One-bedroom","Studio","Homes (net, inside their walls)","Corridors, lobby, landings","Cores: stairs, elevators, shafts","Program spaces (desk, staff, dining, laundry, sleeping rooms)","Amenity","Services and bicycles","Non-residential and commercial","Spare (not yet used)","Partitions","Gross","Efficiency"
+"Ground floor",0,0,0,0,0,0,0.0,150.3,104.3,0.0,45.0,0.0,1100.0,0.1,0.0,1399.7,0.000
+"Level 2",13,0,2,6,5,0,1002.7,125.3,104.3,0.0,87.0,0.0,0.0,0.2,80.2,1399.7,0.716
+"Level 3",15,0,2,6,6,1,1083.1,125.3,104.3,0.0,0.0,0.0,0.0,0.4,86.6,1399.7,0.774
+"Level 4",15,0,2,6,6,1,1083.1,125.3,104.3,0.0,0.0,0.0,0.0,0.4,86.6,1399.7,0.774
+"Level 5",15,0,2,6,6,1,1083.1,125.3,104.3,0.0,0.0,0.0,0.0,0.4,86.6,1399.7,0.774
+"Total",58,0,8,24,23,3,4252.0,651.5,521.5,0.0,132.0,0.0,1100.0,1.5,340.0,6998.5,0.608

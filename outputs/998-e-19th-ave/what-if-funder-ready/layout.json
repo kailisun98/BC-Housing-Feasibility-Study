@@ -27,7 +27,10 @@
       "net_m2_each": 94.6,
       "gross_m2_each": 102.2,
       "min_gross_m2_each": 92.9,
-      "min_width_m": 9.5,
+      "min_width_m": 12.51,
+      "base_width_m": 9.5,
+      "window_m": 12.51,
+      "rooms": "a living room for five 3.66 m, a primary bedroom 3.05 m, a bedroom 2.6 m and a bedroom 2.6 m, with 0.15 m of wall each",
       "area_m2": 817.6,
       "source": "bch.design_guidelines.unit_areas",
       "note": "8 × 94.6 m² net (86 m² minimum + 10%), 102.2 m² gross with partitions"
@@ -39,7 +42,10 @@
       "net_m2_each": 73.7,
       "gross_m2_each": 79.6,
       "min_gross_m2_each": 72.4,
-      "min_width_m": 7.5,
+      "min_width_m": 9.45,
+      "base_width_m": 7.5,
+      "window_m": 9.45,
+      "rooms": "a living room 3.35 m, a primary bedroom 3.05 m and a bedroom 2.6 m, with 0.15 m of wall each",
       "area_m2": 1910.4,
       "source": "bch.design_guidelines.unit_areas",
       "note": "24 × 73.7 m² net (67 m² minimum + 10%), 79.6 m² gross with partitions"
@@ -51,7 +57,10 @@
       "net_m2_each": 53.9,
       "gross_m2_each": 58.2,
       "min_gross_m2_each": 52.9,
-      "min_width_m": 5.5,
+      "min_width_m": 6.7,
+      "base_width_m": 5.5,
+      "window_m": 6.7,
+      "rooms": "a living room 3.35 m and a primary bedroom 3.05 m, with 0.15 m of wall each",
       "area_m2": 1862.4,
       "source": "bch.design_guidelines.unit_areas",
       "note": "32 × 53.9 m² net (49 m² minimum + 10%), 58.2 m² gross with partitions"
@@ -64,6 +73,9 @@
       "gross_m2_each": 39.2,
       "min_gross_m2_each": 35.6,
       "min_width_m": 4.0,
+      "base_width_m": 4.0,
+      "window_m": 3.5,
+      "rooms": "a living room 3.35 m, with 0.15 m of wall each",
       "area_m2": 940.8,
       "source": "bch.design_guidelines.unit_areas",
       "note": "24 × 36.3 m² net (33 m² minimum + 10%), 39.2 m² gross with partitions"
@@ -100,7 +112,7 @@
     "source": "placeholder"
   },
   "units_total": 88,
-  "units_placed": 59,
+  "units_placed": 58,
   "adjacencies": [
     {
       "id": "non_residential_street",
@@ -135,7 +147,7 @@
       "block": "units",
       "rule": "on both sides of the corridor, above whatever the ground floor gives to other uses",
       "status": "conditional",
-      "note": "units on both sides of the corridor; 6 one-bedroom (349 m²) did not fit, 23 studio (902 m²) did not fit: more storeys, a larger plate or a smaller program"
+      "note": "units on both sides of the corridor; 9 one-bedroom (524 m²) did not fit, 21 studio (823 m²) did not fit: more storeys, a larger plate or a smaller program"
     },
     {
       "id": "family_low",
@@ -168,6 +180,7 @@
       "dead_end_max_m": 6.0,
       "occupant_load_persons_per_sleeping_room": 2.0,
       "sleeping_rooms_by_unit": {
+        "four_bed": 4,
         "studio": 1,
         "one_bed": 1,
         "two_bed": 2,
@@ -201,18 +214,18 @@
         "exits_required": 2,
         "separation_m": 67.4,
         "separation_min_m": 9.0,
-        "farthest_travel_m": 14.75,
+        "farthest_travel_m": 15.45,
         "travel_limit_m": 45.0,
         "farthest_unit": {
           "block": "two_bed",
-          "x": 52.22,
-          "y": 3.7,
+          "x": 14.9,
+          "y": 14.66,
           "door": [
-            56.56,
-            12.85
+            19.75,
+            14.66
           ],
           "exit": [
-            70.4,
+            34.3,
             13.76
           ]
         },
@@ -228,15 +241,15 @@
         "exits_required": 2,
         "separation_m": 67.4,
         "separation_min_m": 9.0,
-        "farthest_travel_m": 15.45,
+        "farthest_travel_m": 14.63,
         "travel_limit_m": 45.0,
         "farthest_unit": {
-          "block": "three_bed_plus",
-          "x": 14.16,
-          "y": 3.7,
+          "block": "one_bed",
+          "x": 15.34,
+          "y": 14.66,
           "door": [
-            19.74,
-            12.85
+            18.93,
+            14.66
           ],
           "exit": [
             5.2,
@@ -255,15 +268,15 @@
         "exits_required": 2,
         "separation_m": 67.4,
         "separation_min_m": 9.0,
-        "farthest_travel_m": 15.45,
+        "farthest_travel_m": 14.63,
         "travel_limit_m": 45.0,
         "farthest_unit": {
-          "block": "three_bed_plus",
-          "x": 14.16,
-          "y": 3.7,
+          "block": "one_bed",
+          "x": 15.34,
+          "y": 14.66,
           "door": [
-            19.74,
-            12.85
+            18.93,
+            14.66
           ],
           "exit": [
             5.2,
@@ -282,15 +295,15 @@
         "exits_required": 2,
         "separation_m": 67.4,
         "separation_min_m": 9.0,
-        "farthest_travel_m": 15.45,
+        "farthest_travel_m": 14.63,
         "travel_limit_m": 45.0,
         "farthest_unit": {
-          "block": "three_bed_plus",
-          "x": 14.16,
-          "y": 3.7,
+          "block": "one_bed",
+          "x": 15.34,
+          "y": 14.66,
           "door": [
-            19.74,
-            12.85
+            18.93,
+            14.66
           ],
           "exit": [
             5.2,
@@ -317,28 +330,28 @@
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 3.0,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 34.3,
-          "y": 12.86,
+          "y": 14.66,
           "w": 7.0,
-          "d": 10.96,
-          "area_m2": 76.7
+          "d": 9.15,
+          "area_m2": 64.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 70.4,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "corridor",
@@ -413,28 +426,28 @@
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 3.0,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 34.3,
-          "y": 12.86,
+          "y": 14.66,
           "w": 7.0,
-          "d": 10.96,
-          "area_m2": 76.7
+          "d": 9.15,
+          "area_m2": 64.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 70.4,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "corridor",
@@ -459,11 +472,11 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 12.5,
+          "x": 61.18,
           "y": 3.7,
-          "w": 11.16,
+          "w": 11.42,
           "d": 9.15,
-          "area_m2": 102.2,
+          "area_m2": 104.6,
           "side": "front",
           "unit": "three_bed_plus",
           "accessible": true,
@@ -472,11 +485,11 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 23.67,
+          "x": 12.5,
           "y": 3.7,
-          "w": 11.16,
+          "w": 12.8,
           "d": 9.15,
-          "area_m2": 102.2,
+          "area_m2": 117.2,
           "side": "front",
           "unit": "three_bed_plus",
           "accessible": true,
@@ -485,11 +498,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 34.83,
+          "x": 25.3,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.68,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 88.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": true,
@@ -498,11 +511,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 43.52,
+          "x": 34.98,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.67,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 88.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": true,
@@ -511,26 +524,26 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 52.22,
+          "x": 44.65,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.67,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 88.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": true,
           "bay": "0.4"
         },
         {
-          "block": "two_bed",
-          "label": "Two-bedroom",
-          "x": 60.91,
+          "block": "one_bed",
+          "label": "One-bedroom",
+          "x": 54.32,
           "y": 3.7,
-          "w": 8.69,
+          "w": 6.86,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 62.8,
           "side": "front",
-          "unit": "two_bed",
+          "unit": "one_bed",
           "accessible": false,
           "bay": "0.5"
         },
@@ -539,9 +552,9 @@
           "label": "Two-bedroom",
           "x": 5.2,
           "y": 14.66,
-          "w": 8.69,
+          "w": 9.7,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 88.8,
           "side": "rear",
           "unit": "two_bed",
           "accessible": false,
@@ -550,50 +563,50 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 13.89,
+          "x": 14.9,
           "y": 14.66,
-          "w": 8.69,
+          "w": 9.7,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 88.8,
           "side": "rear",
           "unit": "two_bed",
           "accessible": false,
           "bay": "2.7"
         },
         {
-          "block": "one_bed",
-          "label": "One-bedroom",
-          "x": 22.59,
+          "block": "two_bed",
+          "label": "Two-bedroom",
+          "x": 24.6,
           "y": 14.66,
-          "w": 6.36,
+          "w": 9.7,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 88.8,
           "side": "rear",
-          "unit": "one_bed",
+          "unit": "two_bed",
           "accessible": false,
           "bay": "2.8"
-        },
-        {
-          "block": "studio",
-          "label": "Studio",
-          "x": 28.95,
-          "y": 14.66,
-          "w": 4.28,
-          "d": 9.15,
-          "area_m2": 39.2,
-          "side": "rear",
-          "unit": "studio",
-          "accessible": false,
-          "bay": "2.9"
         },
         {
           "block": "one_bed",
           "label": "One-bedroom",
           "x": 41.3,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
+          "side": "rear",
+          "unit": "one_bed",
+          "accessible": false,
+          "bay": "3.9"
+        },
+        {
+          "block": "one_bed",
+          "label": "One-bedroom",
+          "x": 48.57,
+          "y": 14.66,
+          "w": 7.28,
+          "d": 9.15,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -602,11 +615,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 47.66,
+          "x": 55.85,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -615,61 +628,18 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 54.01,
+          "x": 63.12,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "3.12"
-        },
-        {
-          "block": "one_bed",
-          "label": "One-bedroom",
-          "x": 60.37,
-          "y": 14.66,
-          "w": 6.36,
-          "d": 9.15,
-          "area_m2": 58.2,
-          "side": "rear",
-          "unit": "one_bed",
-          "accessible": false,
-          "bay": "3.13"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 69.61,
-          "y": 3.7,
-          "w": 2.99,
-          "d": 9.15,
-          "area_m2": 27.4,
-          "side": "front"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 33.23,
-          "y": 14.66,
-          "w": 1.07,
-          "d": 9.15,
-          "area_m2": 9.8,
-          "side": "rear"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 66.73,
-          "y": 14.66,
-          "w": 3.67,
-          "d": 9.15,
-          "area_m2": 33.6,
-          "side": "rear"
         }
       ],
-      "spare_m2": 70.8
+      "spare_m2": 0.0
     },
     {
       "level": 2,
@@ -680,28 +650,28 @@
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 3.0,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 34.3,
-          "y": 12.86,
+          "y": 14.66,
           "w": 7.0,
-          "d": 10.96,
-          "area_m2": 76.7
+          "d": 9.15,
+          "area_m2": 64.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 70.4,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "corridor",
@@ -716,7 +686,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 3.0,
+          "x": 61.44,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -729,7 +699,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 14.16,
+          "x": 3.0,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -742,11 +712,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 25.33,
+          "x": 14.16,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -755,11 +725,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 34.02,
+          "x": 23.61,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -768,11 +738,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 42.72,
+          "x": 33.06,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -781,11 +751,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 51.41,
+          "x": 42.51,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -794,11 +764,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 60.11,
+          "x": 51.96,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -809,9 +779,9 @@
           "label": "Two-bedroom",
           "x": 5.2,
           "y": 14.66,
-          "w": 8.69,
+          "w": 10.14,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 92.8,
           "side": "rear",
           "unit": "two_bed",
           "accessible": false,
@@ -820,11 +790,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 13.89,
+          "x": 15.34,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.18,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -833,26 +803,26 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 20.25,
+          "x": 22.52,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.19,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "2.9"
         },
         {
-          "block": "one_bed",
-          "label": "One-bedroom",
-          "x": 26.61,
+          "block": "studio",
+          "label": "Studio",
+          "x": 29.71,
           "y": 14.66,
-          "w": 6.36,
+          "w": 4.59,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 42.0,
           "side": "rear",
-          "unit": "one_bed",
+          "unit": "studio",
           "accessible": false,
           "bay": "2.10"
         },
@@ -861,9 +831,9 @@
           "label": "One-bedroom",
           "x": 41.3,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -872,11 +842,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 47.66,
+          "x": 48.57,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -885,11 +855,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 54.01,
+          "x": 55.85,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -898,48 +868,18 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 60.37,
+          "x": 63.12,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "3.14"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 68.8,
-          "y": 3.7,
-          "w": 3.8,
-          "d": 9.15,
-          "area_m2": 34.8,
-          "side": "front"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 32.97,
-          "y": 14.66,
-          "w": 1.33,
-          "d": 9.15,
-          "area_m2": 12.2,
-          "side": "rear"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 66.73,
-          "y": 14.66,
-          "w": 3.67,
-          "d": 9.15,
-          "area_m2": 33.6,
-          "side": "rear"
         }
       ],
-      "spare_m2": 80.6
+      "spare_m2": 0.0
     },
     {
       "level": 3,
@@ -950,28 +890,28 @@
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 3.0,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 34.3,
-          "y": 12.86,
+          "y": 14.66,
           "w": 7.0,
-          "d": 10.96,
-          "area_m2": 76.7
+          "d": 9.15,
+          "area_m2": 64.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 70.4,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "corridor",
@@ -986,7 +926,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 3.0,
+          "x": 61.44,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -999,7 +939,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 14.16,
+          "x": 3.0,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -1012,11 +952,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 25.33,
+          "x": 14.16,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1025,11 +965,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 34.02,
+          "x": 23.61,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1038,11 +978,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 42.72,
+          "x": 33.06,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1051,11 +991,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 51.41,
+          "x": 42.51,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1064,11 +1004,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 60.11,
+          "x": 51.96,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1079,9 +1019,9 @@
           "label": "Two-bedroom",
           "x": 5.2,
           "y": 14.66,
-          "w": 8.69,
+          "w": 10.14,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 92.8,
           "side": "rear",
           "unit": "two_bed",
           "accessible": false,
@@ -1090,11 +1030,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 13.89,
+          "x": 15.34,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.18,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1103,26 +1043,26 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 20.25,
+          "x": 22.52,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.19,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "2.9"
         },
         {
-          "block": "one_bed",
-          "label": "One-bedroom",
-          "x": 26.61,
+          "block": "studio",
+          "label": "Studio",
+          "x": 29.71,
           "y": 14.66,
-          "w": 6.36,
+          "w": 4.59,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 42.0,
           "side": "rear",
-          "unit": "one_bed",
+          "unit": "studio",
           "accessible": false,
           "bay": "2.10"
         },
@@ -1131,9 +1071,9 @@
           "label": "One-bedroom",
           "x": 41.3,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1142,11 +1082,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 47.66,
+          "x": 48.57,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1155,11 +1095,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 54.01,
+          "x": 55.85,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1168,48 +1108,18 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 60.37,
+          "x": 63.12,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "3.14"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 68.8,
-          "y": 3.7,
-          "w": 3.8,
-          "d": 9.15,
-          "area_m2": 34.8,
-          "side": "front"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 32.97,
-          "y": 14.66,
-          "w": 1.33,
-          "d": 9.15,
-          "area_m2": 12.2,
-          "side": "rear"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 66.73,
-          "y": 14.66,
-          "w": 3.67,
-          "d": 9.15,
-          "area_m2": 33.6,
-          "side": "rear"
         }
       ],
-      "spare_m2": 80.6
+      "spare_m2": 0.0
     },
     {
       "level": 4,
@@ -1220,28 +1130,28 @@
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 3.0,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 34.3,
-          "y": 12.86,
+          "y": 14.66,
           "w": 7.0,
-          "d": 10.96,
-          "area_m2": 76.7
+          "d": 9.15,
+          "area_m2": 64.1
         },
         {
           "block": "core",
           "label": "Core (stairs, elevator)",
           "x": 70.4,
-          "y": 12.86,
+          "y": 14.66,
           "w": 2.2,
-          "d": 10.96,
-          "area_m2": 24.1
+          "d": 9.15,
+          "area_m2": 20.1
         },
         {
           "block": "corridor",
@@ -1256,7 +1166,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 3.0,
+          "x": 61.44,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -1269,7 +1179,7 @@
         {
           "block": "three_bed_plus",
           "label": "Three-bedroom+",
-          "x": 14.16,
+          "x": 3.0,
           "y": 3.7,
           "w": 11.16,
           "d": 9.15,
@@ -1282,11 +1192,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 25.33,
+          "x": 14.16,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1295,11 +1205,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 34.02,
+          "x": 23.61,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1308,11 +1218,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 42.72,
+          "x": 33.06,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1321,11 +1231,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 51.41,
+          "x": 42.51,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1334,11 +1244,11 @@
         {
           "block": "two_bed",
           "label": "Two-bedroom",
-          "x": 60.11,
+          "x": 51.96,
           "y": 3.7,
-          "w": 8.69,
+          "w": 9.45,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 86.5,
           "side": "front",
           "unit": "two_bed",
           "accessible": false,
@@ -1349,9 +1259,9 @@
           "label": "Two-bedroom",
           "x": 5.2,
           "y": 14.66,
-          "w": 8.69,
+          "w": 10.14,
           "d": 9.15,
-          "area_m2": 79.6,
+          "area_m2": 92.8,
           "side": "rear",
           "unit": "two_bed",
           "accessible": false,
@@ -1360,11 +1270,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 13.89,
+          "x": 15.34,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.18,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1373,26 +1283,26 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 20.25,
+          "x": 22.52,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.19,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 65.8,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "2.9"
         },
         {
-          "block": "one_bed",
-          "label": "One-bedroom",
-          "x": 26.61,
+          "block": "studio",
+          "label": "Studio",
+          "x": 29.71,
           "y": 14.66,
-          "w": 6.36,
+          "w": 4.59,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 42.0,
           "side": "rear",
-          "unit": "one_bed",
+          "unit": "studio",
           "accessible": false,
           "bay": "2.10"
         },
@@ -1401,9 +1311,9 @@
           "label": "One-bedroom",
           "x": 41.3,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1412,11 +1322,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 47.66,
+          "x": 48.57,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1425,11 +1335,11 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 54.01,
+          "x": 55.85,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.27,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
@@ -1438,62 +1348,32 @@
         {
           "block": "one_bed",
           "label": "One-bedroom",
-          "x": 60.37,
+          "x": 63.12,
           "y": 14.66,
-          "w": 6.36,
+          "w": 7.28,
           "d": 9.15,
-          "area_m2": 58.2,
+          "area_m2": 66.6,
           "side": "rear",
           "unit": "one_bed",
           "accessible": false,
           "bay": "3.14"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 68.8,
-          "y": 3.7,
-          "w": 3.8,
-          "d": 9.15,
-          "area_m2": 34.8,
-          "side": "front"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 32.97,
-          "y": 14.66,
-          "w": 1.33,
-          "d": 9.15,
-          "area_m2": 12.2,
-          "side": "rear"
-        },
-        {
-          "block": "spare",
-          "label": "Spare",
-          "x": 66.73,
-          "y": 14.66,
-          "w": 3.67,
-          "d": 9.15,
-          "area_m2": 33.6,
-          "side": "rear"
         }
       ],
-      "spare_m2": 80.6
+      "spare_m2": 0.0
     }
   ],
   "shortfall": [
     {
       "block": "one_bed",
       "label": "One-bedroom",
-      "units": 6,
-      "area_m2": 349.2
+      "units": 9,
+      "area_m2": 523.8
     },
     {
       "block": "studio",
       "label": "Studio",
-      "units": 23,
-      "area_m2": 901.6
+      "units": 21,
+      "area_m2": 823.2
     }
   ],
   "outright": {
@@ -1534,18 +1414,101 @@
       "studio": 4.0,
       "one_bed": 5.5,
       "two_bed": 7.5,
-      "three_bed_plus": 9.5
+      "three_bed_plus": 9.5,
+      "four_bed": 11.5
+    },
+    "window_m": {
+      "studio": 3.5,
+      "one_bed": 6.7,
+      "two_bed": 9.45,
+      "three_bed_plus": 12.51,
+      "four_bed": 15.26
     },
     "depth_ratio_max": 2.5,
     "narrow_units": 0,
     "slender_units": 0,
+    "short_window_units": 0,
+    "short_window": [],
+    "rooms": {
+      "frontage_m": {
+        "studio": 3.5,
+        "one_bed": 6.7,
+        "two_bed": 9.45,
+        "three_bed_plus": 12.51,
+        "four_bed": 15.26
+      },
+      "rooms": {
+        "living": {
+          "label": "a living room",
+          "width_m": 3.35,
+          "depth_m": 2.74,
+          "basis": "Living Room, L-Shape Sofa & Armchair: 11' (3.35 m) wide, 9' (2.74 m) deep, seats 4",
+          "url": "https://www.dimensions.com/element/living-room-layout-l-shape-sofa-armchair"
+        },
+        "living_large": {
+          "label": "a living room for five",
+          "width_m": 3.66,
+          "depth_m": 2.74,
+          "basis": "Living Room, Sofa Facing Armchairs: 12' (3.66 m) wide, 9' (2.74 m) deep, seats 5",
+          "url": "https://www.dimensions.com/element/living-room-layout-sofa-facing-armchairs"
+        },
+        "primary": {
+          "label": "a primary bedroom",
+          "width_m": 3.05,
+          "depth_m": 2.79,
+          "basis": "Queen Bedroom Layouts: 10'-11' (3.05-3.35 m) wide, 9'2\"-9'8\" (2.79-2.95 m) deep; the low end",
+          "url": "https://www.dimensions.com/element/queen-bedroom-layouts"
+        },
+        "bedroom": {
+          "label": "a bedroom",
+          "width_m": 2.6,
+          "depth_m": 3.1,
+          "basis": "Small Single Bedroom Layouts: 8'6\" (2.6 m) wide, 10'2\" (3.1 m) deep",
+          "url": "https://www.dimensions.com/element/small-single-bedroom-layouts"
+        }
+      },
+      "unit_rooms": {
+        "studio": [
+          "living"
+        ],
+        "one_bed": [
+          "living",
+          "primary"
+        ],
+        "two_bed": [
+          "living",
+          "primary",
+          "bedroom"
+        ],
+        "three_bed_plus": [
+          "living_large",
+          "primary",
+          "bedroom",
+          "bedroom"
+        ],
+        "four_bed": [
+          "living_large",
+          "primary",
+          "bedroom",
+          "bedroom",
+          "bedroom"
+        ]
+      },
+      "wall_m": 0.15,
+      "closet_depth_m": 0.61,
+      "door_width_m": 0.81,
+      "source": "dimensions.com, the Bedroom Layouts, Living Room Layouts, Closet Layouts and Interior Doors collections",
+      "url": "https://www.dimensions.com/collection/bedroom-layouts",
+      "read_on": "2026-12-08",
+      "note": "The living room and every bedroom stand on an outside wall: the window wall a home needs is their widths and the walls between them. Widths from dimensions.com, the Bedroom Layouts, Living Room Layouts, Closet Layouts and Interior Doors collections, read on 2026-12-08: typical layouts the pages call planning guidelines, not minimums, and the window's wall is not stated, so each layout's width is taken along the window wall. The 0.15 m of wall a room is this screen's own. All are placeholders to replace with the architect's own room plans."
+    },
     "status": "pass",
     "note": ""
   },
   "totals": {
     "plates_m2": 6998.3,
-    "used_m2": 6788.4,
-    "spare_m2": 209.9,
+    "used_m2": 6997.0,
+    "spare_m2": 1.3,
     "gfa_m2": 7000.0,
     "gfa_tested_m2": 7000.0
   },
@@ -1616,16 +1579,31 @@
       "note": "an entry lobby on the street side of the ground floor, where the building is entered; a placeholder until the architect draws the entry"
     },
     {
+      "key": "blank_wall_m",
+      "value": 0.3,
+      "note": "a side of the building nearer than this to a lot line with a neighbour beyond stands on the line (no side yard): a party wall, taken to have no windows, so a home there needs another wall for its daylight. A wall set back further may still take few or none: that is the fire distances' reading, not this one"
+    },
+    {
       "key": "min_room_width_m",
       "value": 2.0,
       "note": "a leftover of a ground-floor room narrower than this along the strip is not drawn: the room is that much smaller and the notes say so"
+    },
+    {
+      "key": "window_wall_m",
+      "value": {
+        "three_bed_plus": 12.51,
+        "two_bed": 9.45,
+        "one_bed": 6.7,
+        "studio": 3.5
+      },
+      "note": "The living room and every bedroom stand on an outside wall: the window wall a home needs is their widths and the walls between them. Widths from dimensions.com, the Bedroom Layouts, Living Room Layouts, Closet Layouts and Interior Doors collections, read on 2026-12-08: typical layouts the pages call planning guidelines, not minimums, and the window's wall is not stated, so each layout's width is taken along the window wall. The 0.15 m of wall a room is this screen's own. All are placeholders to replace with the architect's own room plans."
     }
   ],
   "warnings": [
     "260 m² of the services and bicycle storage do not fit on the ground floor; they are taken below grade with the parking, which is not on the plates.",
-    "The homes are stacked in bays, the same type above the same type; placed floor by floor with nothing lined up, the plates would hold 60 homes against 59.",
+    "28 homes are drawn more than 5% larger than their brief: what was left of a strip beside them was too short to be a home of its own, so they take it rather than leave it spare. Whether a larger home or a different mix belongs there is the architect's to say.",
     "Option height 18.3 m exceeds 5 x 3.3 m = 16.5 m; the extra 1.8 m is parapet, roof structure or taller ground floor, and the mass uses the stated height.",
-    "The homes are 56% of the floor area (net to gross), under the 70% this screen flags: cores, corridors or spare floor take more than a cost consultant would expect."
+    "The homes are 61% of the floor area (net to gross), under the 70% this screen flags: cores, corridors or spare floor take more than a cost consultant would expect."
   ],
   "derived_from": [
     "option.units",
@@ -1645,15 +1623,15 @@
         "m2": {
           "homes": 0.0,
           "circulation": 150.3,
-          "core": 124.9,
+          "core": 104.3,
           "program": 0.0,
           "amenity": 45.0,
           "services": 0.0,
           "non_residential": 1100.0,
-          "spare": 0.0
+          "spare": 0.1
         },
         "partitions_m2": 0.0,
-        "gross_m2": 1420.2,
+        "gross_m2": 1399.7,
         "efficiency": 0.0
       },
       {
@@ -1662,23 +1640,22 @@
         "homes": {
           "three_bed_plus": 2,
           "two_bed": 6,
-          "one_bed": 5,
-          "studio": 1
+          "one_bed": 5
         },
-        "homes_total": 14,
+        "homes_total": 13,
         "m2": {
-          "homes": 937.2,
+          "homes": 1002.7,
           "circulation": 125.3,
-          "core": 124.9,
+          "core": 104.3,
           "program": 0.0,
           "amenity": 87.0,
           "services": 0.0,
           "non_residential": 0.0,
-          "spare": 70.8
+          "spare": 0.2
         },
-        "partitions_m2": 75.0,
-        "gross_m2": 1420.2,
-        "efficiency": 0.66
+        "partitions_m2": 80.2,
+        "gross_m2": 1399.7,
+        "efficiency": 0.716
       },
       {
         "level": 2,
@@ -1686,22 +1663,23 @@
         "homes": {
           "three_bed_plus": 2,
           "two_bed": 6,
-          "one_bed": 7
+          "one_bed": 6,
+          "studio": 1
         },
         "homes_total": 15,
         "m2": {
-          "homes": 1008.7,
+          "homes": 1083.1,
           "circulation": 125.3,
-          "core": 124.9,
+          "core": 104.3,
           "program": 0.0,
           "amenity": 0.0,
           "services": 0.0,
           "non_residential": 0.0,
-          "spare": 80.6
+          "spare": 0.4
         },
-        "partitions_m2": 80.7,
-        "gross_m2": 1420.2,
-        "efficiency": 0.71
+        "partitions_m2": 86.6,
+        "gross_m2": 1399.7,
+        "efficiency": 0.774
       },
       {
         "level": 3,
@@ -1709,22 +1687,23 @@
         "homes": {
           "three_bed_plus": 2,
           "two_bed": 6,
-          "one_bed": 7
+          "one_bed": 6,
+          "studio": 1
         },
         "homes_total": 15,
         "m2": {
-          "homes": 1008.7,
+          "homes": 1083.1,
           "circulation": 125.3,
-          "core": 124.9,
+          "core": 104.3,
           "program": 0.0,
           "amenity": 0.0,
           "services": 0.0,
           "non_residential": 0.0,
-          "spare": 80.6
+          "spare": 0.4
         },
-        "partitions_m2": 80.7,
-        "gross_m2": 1420.2,
-        "efficiency": 0.71
+        "partitions_m2": 86.6,
+        "gross_m2": 1399.7,
+        "efficiency": 0.774
       },
       {
         "level": 4,
@@ -1732,46 +1711,47 @@
         "homes": {
           "three_bed_plus": 2,
           "two_bed": 6,
-          "one_bed": 7
+          "one_bed": 6,
+          "studio": 1
         },
         "homes_total": 15,
         "m2": {
-          "homes": 1008.7,
+          "homes": 1083.1,
           "circulation": 125.3,
-          "core": 124.9,
+          "core": 104.3,
           "program": 0.0,
           "amenity": 0.0,
           "services": 0.0,
           "non_residential": 0.0,
-          "spare": 80.6
+          "spare": 0.4
         },
-        "partitions_m2": 80.7,
-        "gross_m2": 1420.2,
-        "efficiency": 0.71
+        "partitions_m2": 86.6,
+        "gross_m2": 1399.7,
+        "efficiency": 0.774
       }
     ],
     "totals": {
       "m2": {
-        "homes": 3963.3,
+        "homes": 4252.0,
         "circulation": 651.5,
-        "core": 624.5,
+        "core": 521.5,
         "program": 0.0,
         "amenity": 132.0,
         "services": 0.0,
         "non_residential": 1100.0,
-        "spare": 312.6
+        "spare": 1.5
       },
-      "partitions_m2": 317.1,
-      "gross_m2": 7101.0,
+      "partitions_m2": 340.0,
+      "gross_m2": 6998.5,
       "homes": {
         "three_bed_plus": 8,
         "two_bed": 24,
-        "one_bed": 26,
-        "studio": 1
+        "one_bed": 23,
+        "studio": 3
       },
-      "homes_total": 59,
-      "efficiency": 0.558,
-      "net_to_gross": 0.558
+      "homes_total": 58,
+      "efficiency": 0.608,
+      "net_to_gross": 0.608
     },
     "efficiency_floor": 0.7,
     "flag": true,
@@ -1809,7 +1789,7 @@
         "label": "Spare (not yet used)"
       }
     ],
-    "note": "Homes are counted net of their partitions (8% of a home's gross is its walls, shown apart); a home over more than one floor is counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area. Efficiency is the homes' net over the gross; under 70% is flagged (a placeholder for what a cost consultant would query)."
+    "note": "Homes are counted net of their partitions (8% of a home's gross is its walls, shown apart); a home over more than one floor is counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area; the white the blocks leave is spare. Efficiency is the homes' net over the gross; under 70% is flagged (a placeholder for what a cost consultant would query)."
   },
   "operability": {
     "items": [
@@ -1829,19 +1809,19 @@
         "key": "services",
         "label": "Garbage, recycling and services",
         "status": "missing",
-        "note": "0 m² of services for 59 homes; about 18 m² (0.3 m² a home, a placeholder) is what a garbage and recycling room for this many homes takes"
+        "note": "0 m² of services for 58 homes; about 17 m² (0.3 m² a home, a placeholder) is what a garbage and recycling room for this many homes takes"
       },
       {
         "key": "accessible",
         "label": "Accessible homes",
         "status": "pass",
-        "note": "5 accessible homes drawn, 3 wanted (BC Housing's 5% of 59)"
+        "note": "5 accessible homes drawn, 3 wanted (BC Housing's 5% of 58)"
       },
       {
         "key": "amenity",
         "label": "Shared indoor space",
         "status": "info",
-        "note": "132 m² of amenity or dining, 2.2 m² a home"
+        "note": "132 m² of amenity or dining, 2.3 m² a home"
       }
     ],
     "lifts": 2,

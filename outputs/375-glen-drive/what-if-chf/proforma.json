@@ -6,7 +6,8 @@
       "studio": 36,
       "one_bed": 39,
       "two_bed": 30,
-      "three_bed_plus": 5
+      "three_bed_plus": 5,
+      "four_bed": 0
     },
     "units_total": 110,
     "units_entered": 110,

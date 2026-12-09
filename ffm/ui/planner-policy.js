@@ -20,6 +20,39 @@ async function near(ds, lat, lon, r) {
   return (await res.json()).results || [];
 }
 
+/* "703 Heatley Ave" → { n: "703", core: "HEATLEY", dir: "" }; "640 E Georgia St" → { n: "640", core: "GEORGIA", dir: "E" }
+   (the tax report writes "GEORGIA ST E"). */
+export function civicOf(address) {
+  const m = /^\s*(\d+)[A-Z]?\s+([^,]+)/i.exec(String(address || ""));
+  if (!m) return null;
+  const words = m[2].trim().toUpperCase().split(/\s+/);
+  let dir = "";
+  if (/^(E|W|N|S|EAST|WEST|NORTH|SOUTH)$/.test(words[0]) && words.length > 1) dir = words.shift()[0];
+  else if (/^(E|W|N|S)$/.test(words[words.length - 1]) && words.length > 1) dir = words.pop();
+  const core = words[0].replace(/[^A-Z0-9]/g, "");
+  return core ? { n: m[1], core, dir } : null;
+}
+
+/* Each lot's year built from the latest tax report that has it: [{address, year}] for those built before 1940. */
+export const CHARACTER_BEFORE = 1940;
+async function builtBefore(lots) {
+  const found = [], seen = new Set();
+  for (const l of lots) {
+    for (const addr of String(l.address || "").split(/\s+and\s+/i)) {
+      const c = civicOf(addr);
+      if (!c || seen.has(`${c.n} ${c.core} ${c.dir}`)) continue;
+      seen.add(`${c.n} ${c.core} ${c.dir}`);
+      const q = new URLSearchParams({ where: `to_civic_number='${c.n}' and street_name like '${c.core}%'`, order_by: "report_year desc", limit: "10" });
+      const res = await fetch(`${COV("property-tax-report")}?${q}`);
+      if (!res.ok) throw new Error(`the City answered ${res.status}`);
+      const dirOk = r => !c.dir || new RegExp(`(^${c.dir} | ${c.dir}$)`).test(String(r.street_name || ""));
+      const r = ((await res.json()).results || []).filter(dirOk).find(x => x.year_built);
+      if (r && Number(r.year_built) < CHARACTER_BEFORE) found.push({ address: titleAddress(`${c.n} ${r.street_name}`), year: Number(r.year_built) });
+    }
+  }
+  return found.sort((a, b) => a.address.localeCompare(b.address, "en", { numeric: true }));
+}
+
 /* lon/lat to the area's metres (x east, y north), as lookup.project does round the area's centre (the same series). */
 const mPer = lat => { const f = lat * Math.PI / 180; return [111412.84 * Math.cos(f) - 93.5 * Math.cos(3 * f) + 0.118 * Math.cos(5 * f), 111132.954 - 559.822 * Math.cos(2 * f) + 1.175 * Math.cos(4 * f)]; };
 const toM = (c0, lon, lat) => { const [mx, my] = mPer(c0.lat); return [(lon - c0.lon) * mx, (lat - c0.lat) * my]; };
@@ -58,6 +91,9 @@ export async function policyRead({ c0, lots, masses, streets, stations }) {
     }).filter(Boolean).filter(x => x.gap <= 40).sort((a, b) => a.gap - b.gap);
     out.heritage = { on: items.filter(x => x.gap < 0.5), near: items.filter(x => x.gap >= 0.5) };
   } catch (e) { out.problems.push(`the heritage register could not be read (${e.message})`); }
+  // the houses on the lots built before 1940, from the City's property tax report (its year built is BC Assessment's):
+  // a pre-1940 house may be a character house, which the heritage register does not list
+  try { out.character = await builtBefore(lots); } catch (e) { out.problems.push(`the property tax report could not be read (${e.message})`); }
   // the parks within 250 m, and the scheme's shadow at the equinox at 10 am, noon and 2 pm on them
   try {
     const recs = await near("parks-polygon-representation", midLL.lat, midLL.lon, 250);
@@ -90,6 +126,11 @@ export function policyHtml(P, busy) {
   const herLine = !her ? "" : her.on.length
     ? `On the Vancouver Heritage Register: ${her.on.map(x => `${h(x.address)}${x.name ? ` (${h(x.name)})` : ""}, group ${h(x.group || "not given")}${x.designated ? ", designated" : ""}`).join("; ")}. A rezoning that removes it is the heritage group's to weigh.`
     : `No entry of the Vancouver Heritage Register stands on the lots${her.near.length ? `; beside them: ${her.near.slice(0, 4).map(x => `${h(x.address)} (group ${h(x.group || "–")}, ${m(x.gap)} away)`).join(", ")}` : ""}.`;
+  // a pre-1940 house is not in the register but may be a character house: said, with the year the tax report records
+  const ch = P.character;
+  const charLine = !ch ? "Character (pre-1940) houses are not in the register, and the property tax report was not read."
+    : ch.length ? `Built before 1940, by the property tax report: ${ch.map(x => `${h(x.address)} (${x.year})`).join(", ")}. A house that old may be a character house, which the register does not list; whether it has character merit, and what keeping it would earn, is the City's to say. The year is BC Assessment's record, not a survey of the house.`
+    : "No house on the lots is recorded as built before 1940 in the property tax report."
   const parks = P.parks || [];
   const shaded = parks.filter(p => p.shaded.length);
   const parkLine = !P.parks ? "" : !parks.length ? "No park within 250 m of the lots."
@@ -103,7 +144,7 @@ export function policyHtml(P, busy) {
   ].filter(Boolean).join("; ");
   return `<details class="pl-policy" open><summary>Policies to weigh</summary>
       <dl class="pl-policy-l">
-        <dt>Heritage and character</dt><dd>${herLine || "The heritage register was not read."} Character (pre-1940) houses are not in the register and are not read here.</dd>
+        <dt>Heritage and character</dt><dd>${herLine || "The heritage register was not read."} ${charLine}</dd>
         <dt>Shadows on parks</dt><dd>${parkLine || "The parks were not read."} Drawn from the scheme's masses on flat ground; a first reading, not the City's shadow study.</dd>
         <dt>Secured Rental Policy, location</dt><dd>${cap(srpFacts)}. The policy's own tests (which streets, how near shops, transit and parks) are not in the rules: read these facts against it.</dd>
         <dt>Rental Housing Stock ODP and the Tenant Relocation and Protection Policy</dt><dd>Whether they apply turns on the rental homes standing today and who lives in them, which the City's open data does not say: ask the applicant for the tenancies. Not read here.</dd>

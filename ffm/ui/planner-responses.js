@@ -48,6 +48,24 @@ export function setResponse(S, id, patch) {
 }
 export const answered = r => !!(r && r.outcome);
 
+/* The responses kept on this machine's server for a scheme sent here (server.save_response): another planner at this
+   machine reads them too. Those the server holds that are as new as this browser's, or that this browser lacks, are
+   taken; returns how many. The browser stays the record on the web build, where nothing is sent. */
+export function takeServerResponses(S, items) {
+  if (!S || !items || typeof items !== "object") return 0;
+  const have = responsesOf(S);
+  let n = 0;
+  for (const [id, r] of Object.entries(items)) {
+    if (!r || !OUTCOMES.some(o => o[0] === (r.outcome || ""))) continue;
+    const mine = have[id];
+    if (mine && mine.at && String(r.at || "").slice(0, 10) < mine.at) continue;
+    if (mine && (mine.outcome || "") === (r.outcome || "") && (mine.note || "") === (r.note || "")) continue;
+    setResponse(S, id, { outcome: r.outcome || "", note: String(r.note || "").slice(0, 280), by: r.by || "" });
+    n += 1;
+  }
+  return n;
+}
+
 /* The responses in a link (`resp`): base64url of [[id, outcome, note]], notes cut to keep the link short. */
 export function responsesParam(S) {
   const rows = Object.entries(responsesOf(S)).filter(([, r]) => r.outcome || r.note).map(([id, r]) => [id, r.outcome || "", String(r.note || "").slice(0, 280)]);

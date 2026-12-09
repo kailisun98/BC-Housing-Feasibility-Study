@@ -17,7 +17,8 @@ import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { syncRunButton } from "./runs.js";
 import { tok } from "./figures/common.js";
 import { policyHtml, policyRead } from "./planner-policy.js";
-import { OUTCOMES, answered, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
+import { homesHtml, homesOf, homesPrint } from "./planner-homes.js";
+import { OUTCOMES, answered, takeServerResponses, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
 import { KEPT_MAX, defaultName, downloadComparison, downloadReport, downloadView, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, sameScenario, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
@@ -102,13 +103,15 @@ function schemeOf(pkg) {
       // chooses another (area._scheme_read, V.front)
       front_street: (site.front_face && site.front_face.street) || site.front_street || null,
       // what the architect's own run left open (package.open_items): the planner's to resolve where the City is asked
+      // its homes as the package gives them (planner-homes.js): the mix asked and drawn, below-market, parking
+      homes_brief: homesOf(pkg),
       open_items: (pkg.open_items || []).filter(i => i && i.rule_id).map(i => ({ rule_id: i.rule_id, title: i.title || i.rule_id, status: i.status || "uncertain", action: i.action || "", contact: i.contact || "" })),
     },
   };
 }
 const schemeAsked = () => {
   if (!V.scheme) return null;
-  const { from, address, zoning, option_name, route, open_items, ...asked } = V.scheme;
+  const { from, address, zoning, option_name, route, open_items, homes_brief, ...asked } = V.scheme;
   return asked;
 };
 
@@ -168,6 +171,17 @@ function standScheme(scheme, how) {
 /* What a link carries of the scheme on the map: its run in the inbox (a file has none), the front and the responses. */
 const schemeLinkBits = () => (V.scheme ? { scheme: V.scheme.run_id || null, front: V.front || "", resp: V.scheme.run_id ? responsesParam(V.scheme) : "" } : { front: V.front || "" });
 
+/* A response kept on this machine's server too, where the scheme came from its inbox (server.save_response); on the web
+   build, or for a scheme opened from a file, the browser is the only record. A failure is said once, not retried. */
+async function pushResponse(id) {
+  const S = V.scheme;
+  if (!S || !S.run_id || STATIC) return;
+  const r = responsesOf(S)[id] || { outcome: "", note: "" };
+  let by = ""; try { by = localStorage.getItem("ffm.issue.name") || ""; } catch (e) { by = ""; }
+  try { await postJSON(`/api/runs/${S.run_id}/responses`, { id, outcome: r.outcome || "", note: r.note || "", by }); }
+  catch (e) { if (!V.pushWarned) { V.pushWarned = true; toast(`Kept in this browser only: the server did not keep it (${e.message}).`, true); } }
+}
+
 /* A scheme from the inbox on this machine (server.send_scheme), by its run. */
 async function openFromInbox(issue) {
   try {
@@ -175,6 +189,8 @@ async function openFromInbox(issue) {
       // the run it came from, so a link can open it again on this machine; and a link's responses, where it brought some
       V.scheme.run_id = issue.run_id;
       if (issue.resp) takeResponsesParam(V.scheme, issue.resp);
+      // the responses kept with the scheme on this machine, by whoever answered them here
+      try { const got = takeServerResponses(V.scheme, await api(`/api/runs/${issue.run_id}/responses`)); if (got) setStatus(`${got} response${got === 1 ? "" : "s"} to ${V.scheme.label} kept on this machine ${got === 1 ? "was" : "were"} put back.`, "ok"); } catch (e) { /* none kept, or an older server */ }
       if (issue.front) V.front = issue.front;
       keepScheme(V.scheme, V.front);
     }
@@ -1663,7 +1679,8 @@ function schemeHtml(R) {
     const facts = `<p class="pl-scheme-facts">${[S.route, tenure ? tenure.charAt(0).toUpperCase() + tenure.slice(1) : "", nLots ? `${nLots} lot${nLots === 1 ? "" : "s"}, ${fmtNum(Math.round(lotsArea(nLots, g.site_area_m2)))} m²` : ""].filter(Boolean).map(h).join(" · ")}</p>
       ${st ? `<p class="pl-scheme-facts">One building, stepped: ${st.low} storeys over its ${fmtNum(st.base_m2)} m² footprint, ${fmtNum(g.storeys)} on ${fmtNum(st.top_m2)} m² of it.</p>` : ""}
       <p class="pl-fine">${h(against)}.${V.tested ? ` In the axonometric, ${h(V.tested)}'s limit is the blue outline it stands inside.` : " Choose a district in the test below to read it against a rezoning too."}</p>${mineWords}
-      ${frontHtml(R)}`;
+      ${frontHtml(R)}
+      ${homesHtml(S.homes_brief, V.homesOpen)}`;
     const val = (k, v) => (v == null ? "—" : k === "Height" ? `${fmtNum(v)} m` : fmtNum(v));
     const tables = SR.readings.map(r => `<table class="pl-scheme-t"><caption>${r.basis === "tested" ? `Against ${h(r.district)}, ${r.asked ? "the district the scheme asks for" : r.planner ? "your test" : "tested here"}, not in force` : `Against ${h(r.district || "the zoning in force")}, in force`}</caption>
         <thead><tr><th scope="col">Figure</th><th scope="col">Scheme</th><th scope="col">Limit</th><th scope="col">Reads</th></tr></thead>
@@ -2440,11 +2457,12 @@ function wire(root) {
   // a scheme from an architect: a file, one from the inbox, or taken off the map
   const sBox = $("details#pl-scheme", root); if (sBox) sBox.addEventListener("toggle", () => { V.schemeBox = sBox.open; });
   // with a scheme open: the test folded under it, the tables, the others' items, and a tick for each item resolved
-  const folds = [["details.pl-steps-fold", "stepsOpen"], ["details.pl-scheme-more", "schemeTablesOpen"], ["details.pl-res-others", "othersOpen"]];
+  const folds = [["details.pl-steps-fold", "stepsOpen"], ["details.pl-scheme-more", "schemeTablesOpen"], ["details.pl-homes", "homesOpen"], ["details.pl-res-others", "othersOpen"]];
   for (const [sel, key] of folds) { const d = $(sel, root); if (d) d.addEventListener("toggle", () => { V[key] = d.open; }); }
   $$("[data-outcome]", root).forEach(c => c.addEventListener("change", () => {
     if (!V.scheme) return;
     setResponse(V.scheme, c.dataset.outcome, { outcome: c.value });
+    pushResponse(c.dataset.outcome);
     const row = c.closest(".pl-res"); if (row) row.classList.toggle("is-done", !!c.value);
     // the count in the heading follows without drawing the sheet again (focus stays on the select); the planning
     // count is kept (the planner's second walk: it dropped on the first tick)
@@ -2453,7 +2471,7 @@ function wire(root) {
     if (cnt && sels.length) cnt.textContent = `· ${resolveCount(sels.filter(b => !b.value).length, sels.length, list.querySelectorAll(":scope > .pl-res-list .is-planning").length)}`;
     setStatus(`${outcomeWord(c.value)}: kept with the scheme in this browser.`, "ok");
   }));
-  $$("[data-note]", root).forEach(c => c.addEventListener("change", () => { if (V.scheme) setResponse(V.scheme, c.dataset.note, { note: c.value }); }));
+  $$("[data-note]", root).forEach(c => c.addEventListener("change", () => { if (V.scheme) { setResponse(V.scheme, c.dataset.note, { note: c.value }); pushResponse(c.dataset.note); } }));
   const letterBtn = $("#pl-letter-open", root); if (letterBtn) letterBtn.addEventListener("click", letterDialog);
   const revPick = $("#pl-rev-pick", root); if (revPick) revPick.addEventListener("change", () => { V.revPick = revPick.value; chrome(); });
   const sFile = $("#pl-scheme-file", root), sOpen = $("#pl-scheme-open", root);
@@ -2570,7 +2588,7 @@ function schemePrint() {
   const resp = responsesOf(S);
   const rows = V.resItems.filter(it => it.planning || answered(resp[it.id])).map(it => { const r = resp[it.id] || {};
     return `<li><b>${h(it.title)}</b>: ${h(outcomeWord(r.outcome || ""))}${r.note ? ` · ${h(r.note)}` : ""}</li>`; }).join("");
-  return `<h2>${h(S.label)}, your responses</h2><ul class="pp-lots pp-resp">${rows}</ul>`;
+  return `<h2>${h(S.label)}, your responses</h2><ul class="pp-lots pp-resp">${rows}</ul>${homesPrint(S.homes_brief)}`;
 }
 
 function buildPrint() {

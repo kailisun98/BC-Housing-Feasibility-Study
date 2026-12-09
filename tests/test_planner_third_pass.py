@@ -145,5 +145,63 @@ class ThePlannersPage(unittest.TestCase):
         self.assertIn("${limitOnly ? test : \"\"}", self.pl)
 
 
+class TheRemainder(unittest.TestCase):
+    """Feature 6 (the scheme's homes), the pre-1940 houses, and the responses kept on the server (9 Dec 2026)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.homes = (UI / "planner-homes.js").read_text(encoding="utf-8")
+        cls.pol = (UI / "planner-policy.js").read_text(encoding="utf-8")
+        cls.resp = (UI / "planner-responses.js").read_text(encoding="utf-8")
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+
+    def test_the_homes_twins_hold_the_rules_figures(self):
+        rules = {r.id: r for r in load_rules()}
+        bm = rules["cov.below_market_rental"].version_on(ON).params
+        self.assertIn(f"floor_share: {bm['min_below_market_floor_area_share']}", self.homes)
+        self.assertIn(f"discount: {bm['min_discount_to_cmhc_average']}", self.homes)
+        self.assertIn(f"family_share: {bm['min_family_unit_share']}", self.homes)
+        self.assertIn(f"years: {bm['covenant_years']}", self.homes)
+        pk = rules["cov.parking_minimums"].version_on(ON).params
+        self.assertIn(f"per_unit: {pk['minimum_spaces_per_unit']}", self.homes)
+        self.assertIn("${homesHtml(S.homes_brief, V.homesOpen)}", self.pl)
+        self.assertIn("homes_brief: homesOf(pkg)", self.pl)
+        self.assertIn("homes_brief, ...asked", self.pl)              # never sent to the engine
+
+    def test_pre_1940_houses_from_the_tax_report(self):
+        self.assertIn("property-tax-report", self.pol)
+        self.assertIn("export const CHARACTER_BEFORE = 1940;", self.pol)
+        self.assertIn("is the City's to say", self.pol)
+
+    def test_the_server_keeps_a_response(self):
+        import json
+        import shutil
+        import tempfile
+        from ffm.ui import server
+        self.assertEqual(list(server.PLANNER_OUTCOMES), re.findall(r'\["(\w*)", "', self.resp.split("export const OUTCOMES")[1].split("];")[0]))
+        tmp = Path(tempfile.mkdtemp())
+        old = server.OUTPUTS_DIR
+        try:
+            server.OUTPUTS_DIR = tmp
+            run = tmp / "a-site" / "r1"
+            run.mkdir(parents=True)
+            (run / "ledger.json").write_text("{}", encoding="utf-8")
+            with self.assertRaises(server.ApiError):                   # no scheme sent from it
+                server.save_response("a-site", "r1", {"id": "rule:x", "outcome": "revise"})
+            (run / "scheme.json").write_text("{}", encoding="utf-8")
+            got = server.save_response("a-site", "r1", {"id": "rule:x", "outcome": "revise", "note": "lower it", "by": "A planner"})
+            self.assertEqual(got["rule:x"]["outcome"], "revise")
+            self.assertEqual(server.load_responses("a-site", "r1")["rule:x"]["note"], "lower it")
+            with self.assertRaises(server.ApiError):
+                server.save_response("a-site", "r1", {"id": "rule:x", "outcome": "maybe"})
+            self.assertEqual(server.save_response("a-site", "r1", {"id": "rule:x", "outcome": "", "note": ""}), {})
+            self.assertEqual(json.loads((run / "responses.json").read_text(encoding="utf-8")), {})
+        finally:
+            server.OUTPUTS_DIR = old
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertIn("pushResponse(c.dataset.outcome);", self.pl)
+        self.assertIn("takeServerResponses(V.scheme, await api(`/api/runs/${issue.run_id}/responses`))", self.pl)
+
+
 if __name__ == "__main__":
     unittest.main()

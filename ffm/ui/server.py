@@ -897,6 +897,41 @@ def add_issue(site_id: str, folder: str, body: Any) -> dict:
     return {**item, "run_id": f"{site_id}/{folder}", "folder": folder}
 
 
+# The planner's responses to a scheme sent to this machine (9 Dec 2026, the planner's second walk: "kept with the scheme
+# across reloads"; kept here as well as in the browser, so another planner on this machine reads them). Twin of
+# planner-responses.js OUTCOMES; tests/test_planner_third_pass.py keeps them equal.
+PLANNER_OUTCOMES = ("", "resolved", "accepted", "variance", "revise", "not_supportable")
+
+
+def load_responses(site_id: str, folder: str) -> dict:
+    f = _run_folder(site_id, folder) / "responses.json"
+    return _read(f) if f.exists() else {}
+
+
+def save_response(site_id: str, folder: str, body: Any) -> dict:
+    """One item's outcome and note on a scheme sent from this run: {id, outcome, note, by}; a blank outcome and note
+    takes the response off. Returns every response on the scheme."""
+    out = _run_folder(site_id, folder)
+    if not (out / "scheme.json").exists():
+        raise ApiError(404, "No scheme was sent from this run.")
+    if not isinstance(body, dict) or not isinstance(body.get("id"), str) or not body["id"].strip():
+        raise ApiError(400, "Send {id, outcome, note, by?}.")
+    outcome = body.get("outcome") or ""
+    if outcome not in PLANNER_OUTCOMES:
+        raise ApiError(400, f"outcome must be one of {', '.join(o or '(blank)' for o in PLANNER_OUTCOMES)}.")
+    note = str(body.get("note") or "").strip()[:280]
+    f = out / "responses.json"
+    items = _read(f) if f.exists() else {}
+    key = body["id"].strip()[:200]
+    if not outcome and not note:
+        items.pop(key, None)
+    else:
+        items[key] = {"outcome": outcome, "note": note, "by": str(body.get("by") or "").strip()[:80],
+                      "at": datetime.now().isoformat(timespec="seconds")}
+    f.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+    return items
+
+
 # ---------------------------------------------------------------- PDF
 
 def find_browser() -> str | None:
@@ -1082,6 +1117,9 @@ class Handler(BaseHTTPRequestHandler):
                 mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/scheme$", path)
                 if mm:
                     return self._json(load_scheme(mm.group(1), mm.group(2)))
+                mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/responses$", path)
+                if mm:
+                    return self._json(load_responses(mm.group(1), mm.group(2)))
                 mm = re.match(r"^/(?:api|data)/runs/([^/]+)/([^/]+)/([^/]+)$", path)
                 if mm:
                     return self._run_file(mm.group(1), mm.group(2), mm.group(3), first("download") is not None)
@@ -1121,6 +1159,9 @@ class Handler(BaseHTTPRequestHandler):
             mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/scheme$", path)
             if mm:
                 return self._json(send_scheme(mm.group(1), mm.group(2), body), 201)
+            mm = re.match(r"^/api/runs/([^/]+)/([^/]+)/responses$", path)
+            if mm:
+                return self._json(save_response(mm.group(1), mm.group(2), body))
             if path == "/api/options":
                 return self._json(save_new(OPTIONS_DIR, body, "option"), 201)
             if path == "/api/sites":

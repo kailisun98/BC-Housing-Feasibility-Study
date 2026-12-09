@@ -108,7 +108,22 @@ All ten problems and the first five features were worked; checked in the browser
 | F4 | "Policies to weigh", read from the City's open data in the browser: the heritage register on and beside the lots (three group B houses on E Georgia, 4 to 15 m away), the parks within 250 m and the scheme's equinox shadow on them (none reached; Maclean Park 29 m), and the facts the Secured Rental Policy's location tests turn on (nearest arterial, park, station). The Rental Housing Stock ODP and TRPP turn on tenancies the open data does not hold: said, not read. None of it passes or fails. |
 | F5 | Each scheme read is kept (40 at most); a resubmission is set beside its earlier revision (figures and status changes; a draft and an R2 with 10% less floor area compared), and the inbox lists "Read here before" to stand one again. |
 
-Not done: feature 6 (unit mix, parking, the below-market share); character (pre-1940) houses, which are not in the
-heritage register; the Secured Rental Policy's own tests; the north envelope's angle is the tool's reading of the
-schedule's diagram (rising 30° from the horizontal) and is labelled so. Not checked: the letter's print, the PDF, the
+Later the same day (the remainder):
+
+- **Feature 6.** "The homes" on the scheme sheet (`planner-homes.js`): the mix asked and drawn (14 asked, 7 drawn on
+  the first plans), the share with two bedrooms or more, and, for a secured market rental rezoning, the Below-Market
+  Rental Housing policy's four asks (`cov.below_market_rental`); parking against `cov.parking_minimums` (none since
+  26 June 2024); bicycle minimums said to be not in the rules. A line in the print.
+- **Pre-1940 houses.** The heritage row reads each lot's year built from the City's property tax report: all four
+  Heatley lots are recorded as 1901. Said as possible character houses, the City's to judge.
+- **Responses on the server.** A scheme opened from this machine's inbox keeps each response in its run folder too
+  (`responses.json`, `GET`/`POST /api/runs/<site>/<run>/responses`), so another planner at the machine reads them; the
+  web build keeps them in the browser only.
+- **Checked.** The north envelope against s.3.1.2.8's text: a 7.3 m vertical at the north line and a plane 120° from
+  the vertical, so rising 30° from the horizontal, as read. R3-1's 2.6 m into the rear yard is the geometry with the
+  front on Heatley (8.5 m between the yards on a 15.3 m lot, a mass about 11 m deep). The letter, its Print, the
+  printed responses and the 800 px layout seen in the browser.
+
+Still not done: the Secured Rental Policy's own location tests (the policy PDF could not be read by the tool; the
+search's summaries disagree on its distances); the web build was not seen (the published site is behind its passcode). Not checked: the letter's print, the PDF, the
 800 px pan and the axonometric's Frame button by eye; the web build. `tests/test_planner_third_pass.py`.

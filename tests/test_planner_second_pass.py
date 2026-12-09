@@ -164,7 +164,7 @@ class SchemeInOneColumn(unittest.TestCase):
 
     def test_open_items_travel_with_the_scheme_but_not_to_the_engine(self):
         self.assertIn("open_items: (pkg.open_items || [])", self.pl)
-        self.assertIn("const { from, address, zoning, option_name, route, open_items, ...asked } = V.scheme;", self.pl)
+        self.assertIn("const { from, address, zoning, option_name, route, open_items, homes_brief, ...asked } = V.scheme;", self.pl)
 
 
 if __name__ == "__main__":

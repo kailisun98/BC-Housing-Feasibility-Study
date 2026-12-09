@@ -3872,9 +3872,11 @@ Kai, on the homeowner's run at 856 Keefer St, asked for seven things. What was d
   Download PDF and Print give it (PDF through `/api/pdf`, else the print dialog). The bar's button reads "Download the
   summary" (`modes.js` `syncPdfLabel`, called by setMode and setRole). The board PDF and More formats are hidden for the
   homeowner (app.css); "Get the file for an architect" stays on the summary card.
-- **Not done.** The cost: Kai asked for a lower laneway rate, but the Province's Class D figures for its garden suites
-  are higher, not lower, than the catalogue rate in use; no rate was invented, and the PDF was not read (a download needs
-  Kai's permission). The FSR still fails on the lookup's estimate of the house kept (226 m², the City's footprint × its
+- **The cost (Kai's decision, 9 Dec 2026).** Kai asked for a lower laneway rate; the Province's Class D figures for its
+  garden suites ($529–585/sf) are higher, not lower, than the catalogue rate in use ($4,693/m², about $436/sf, F1). Told
+  so, Kai chose to keep the lower estimate: a laneway house is costed at the same catalogue rate, with no rate of its own.
+  Do not add a laneway rate or read the Class D PDF for one unless Kai asks again.
+- **Not done.** The FSR still fails on the lookup's estimate of the house kept (226 m², the City's footprint × its
   storeys): enter the house's own floor area. The memo's plate (gfa ÷ storeys, 4.48 × 11.05 m) differs from step 3's
   ground floor (5.99 × 11.04 m, the upper a partial storey), so the board draws the narrower home. Committed runs were
   not regenerated; the rules change moves every fingerprint. Browser-checked on the lot (port 8831); the test run's

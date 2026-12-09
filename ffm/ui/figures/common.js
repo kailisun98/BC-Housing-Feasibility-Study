@@ -38,6 +38,80 @@ export function fitLabels(box, build) {
   return fs;
 }
 
+/* Zoom and pan on a drawing (8 Dec 2026, Kai: "Allow us to zoom in and out"): `z` {k, x, y} is the caller's, kept
+   across redraws, the drawing scaled by k from its top left and moved by x, y pixels as a CSS transform, so its lines
+   (non-scaling) stay fine and its labels grow as on paper under a glass. The wheel zooms about the pointer, a drag
+   pans, a double click fits it again. `zoomBy` serves the buttons. Draw with the transform off (zoomOff) so fitLabels
+   reads the drawing's own scale. */
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 8;
+
+export function zoomApply(svg, z) {
+  if (!svg) return;
+  const on = z && (z.k !== 1 || z.x || z.y);
+  svg.style.transformOrigin = on ? "0 0" : "";
+  svg.style.transform = on ? `translate(${z.x.toFixed(1)}px, ${z.y.toFixed(1)}px) scale(${z.k.toFixed(4)})` : "";
+}
+
+export const zoomOff = svg => { if (svg) { svg.style.transform = ""; svg.style.transformOrigin = ""; } };
+
+/* Scale about a point on screen (the pointer, or the drawing's middle for a button), keeping that point still. */
+export function zoomBy(svg, z, factor, at = null) {
+  if (!svg) return;
+  const r = svg.getBoundingClientRect();
+  const ox = r.left - z.x, oy = r.top - z.y;                       // where the drawing stands untransformed
+  const sx = at ? at[0] : r.left + r.width / 2, sy = at ? at[1] : r.top + r.height / 2;
+  const k = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z.k * factor));
+  const cx = (sx - ox - z.x) / z.k, cy = (sy - oy - z.y) / z.k;    // that point in the drawing, unscaled
+  z.x = sx - ox - k * cx; z.y = sy - oy - k * cy; z.k = k;
+  if (Math.abs(z.k - 1) < 1e-3 && Math.abs(z.x) < 0.5 && Math.abs(z.y) < 0.5) Object.assign(z, { k: 1, x: 0, y: 0 });
+  zoomApply(svg, z);
+}
+
+/* The wheel, a drag and a double click on `host`, acting on its drawing (found afresh each time, as a redraw replaces
+   it). Wired once a host. `zOf()` gives the zoom in force (the caller may keep one a view); `changed` is told after
+   each step (to show the zoom on the buttons). Where the host scrolls (a phone's column) and the drawing is not
+   zoomed, the wheel scrolls it and a finger pans the page, as before; a trackpad's pinch (a wheel with ctrlKey)
+   always zooms. */
+export function wireZoom(host, zOf, changed = () => {}) {
+  if (!host || host._zoomWired) return;
+  host._zoomWired = true;
+  const svgOf = () => $("svg", host);
+  const zoomed = z => z.k !== 1 || z.x || z.y;
+  host.addEventListener("wheel", e => {
+    const svg = svgOf(), z = zOf();
+    if (!svg || !z) return;
+    if (!e.ctrlKey && !zoomed(z) && host.scrollHeight > host.clientHeight + 2) return;
+    e.preventDefault();
+    zoomBy(svg, z, Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.01 : 0.004)), [e.clientX, e.clientY]);
+    changed();
+  }, { passive: false });
+  let drag = null;
+  host.addEventListener("pointerdown", e => {
+    const svg = svgOf(), z = zOf();
+    if (!svg || !z || e.button !== 0 || e.target.closest("button, a, input, select")) return;
+    if (e.pointerType === "touch" && !zoomed(z)) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moved: false };
+  });
+  host.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; host.setPointerCapture(e.pointerId); host.classList.add("is-panning"); }
+    const z = zOf();
+    z.x = drag.zx + dx; z.y = drag.zy + dy;
+    zoomApply(svgOf(), z);
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) { if (drag.moved) changed(); drag = null; host.classList.remove("is-panning"); } };
+  host.addEventListener("pointerup", end);
+  host.addEventListener("pointercancel", end);
+  host.addEventListener("dblclick", e => {
+    const z = zOf();
+    if (!z || e.target.closest("button, a, input, select")) return;
+    Object.assign(z, { k: 1, x: 0, y: 0 }); zoomApply(svgOf(), z); changed();
+  });
+}
+
 /* A drawing's labels at a printed size: the font size, in the drawing's metres, that prints `mm` tall when the
    drawing is fitted into a box `boxW` by `boxH` millimetres. The label room in a figure grows with the label size,
    so the width is read back from each pass's viewBox until it settles. Used by both paper documents (paper.js, the

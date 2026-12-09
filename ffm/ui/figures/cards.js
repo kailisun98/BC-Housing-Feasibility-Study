@@ -386,7 +386,10 @@ function renderSheets(run, n0) {
   // until the architect marks the memo issued back to the manager (24 Nov 2026: they were hidden from the manager and
   // the reader until then, while answer 3 cited "70 of 105 homes fit the plate" and the PDF printed them; Kai's rule of
   // 15 Nov 2026, that the plans are the architect's to check, is kept by the stamp)
-  const stamp = `<span class="layout-stamp">First layout from the rules · not yet checked by the architect</span>`;
+  // (8 Dec 2026, Kai: "user would be architect") the architect reading it is the one who checks it: theirs says so, and
+  // a plan they placed by hand carries no stamp; the other roles keep the line (CSS picks by data-mode, so a mode
+  // switch needs no redraw)
+  const stamp = `<span class="layout-stamp" data-for="others">First layout from the rules · not yet checked by the architect</span>${L.edited ? "" : `<span class="layout-stamp" data-for="architect">First layout from the rules · yours to check and edit</span>`}`;
   out.push(`<figure class="card figure sheet layout-sheet" data-sheet="plans">
     <div class="fig-head"><div class="eyebrow">${fig(n0)} · Plans by program${L.edited ? ' <span class="cont">· placed by hand</span>' : ""}</div>${stamp}
       <div class="fig-tools"><div class="seg" role="group" aria-label="Plans or axonometric"><button type="button" class="segbtn" data-sheet-view="plans" aria-pressed="true">Plan</button><button type="button" class="segbtn" data-sheet-view="axon" aria-pressed="false">Axon</button></div></div></div>

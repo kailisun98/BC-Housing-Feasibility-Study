@@ -68,9 +68,14 @@ def _cite(rule: Rule, ver) -> dict[str, Any]:
 
 
 def _clause_for(section: Any, word: str) -> str | None:
-    """The clause a section gives for one yard ("s.3.1.2.4 (rear yard 1.5 m)" → "s.3.1.2.4"), else None."""
-    m = re.search(r"(s\.\s?\d+(?:\.\d+)*(?:\([a-z0-9]+\))?)\s*\([^()]*?\b" + re.escape(word) + r" yard", str(section or ""), re.I)
-    return m.group(1).replace(" ", "") if m else None
+    """The clause a section gives for one yard ("s.3.1.2.4 (rear yard 1.5 m)" → "s.3.1.2.4"; "s.3.1.2.7 and 3.1.2.17
+    (rear yard 20.0 m, …)" → "s.3.1.2.7 and 3.1.2.17"), else None. Before 8 Dec 2026 a pair of clauses did not match,
+    and the yard took the section's first clause: RT-3's rear yard was cited as s.3.1.2.4, its front yard's clause
+    (Kai: "this initial setback is definitely drawn incorrectly")."""
+    one = r"\d+(?:\.\d+)*(?:\([a-z0-9]+\))?"
+    m = re.search(r"(s\.\s?" + one + r"(?:\s*(?:,|and|&)\s*" + one + r")*)\s*\([^()]*?\b" + re.escape(word) + r" yard",
+                  str(section or ""), re.I)
+    return re.sub(r"\s+", " ", m.group(1)).replace("s. ", "s.") if m else None
 
 
 def _n(x: float, places: int = 2) -> str:
@@ -320,6 +325,12 @@ def sheet(site: dict, on: date, rules: list[Rule], lot: dict | None = None) -> d
                         + ("" if lane["given"] else ", a standard lane assumed"))
             if k == "side" and v is None and p.get("side_yard_note"):
                 note = p["side_yard_note"]
+            # a front yard set by the neighbours (RT-3: their average, at most 3.7 m) has no fixed minimum, but it is the
+            # schedule's, never "no setback here": the row says so, and the yard drawn stands at the most
+            mx = p.get("max_front_yard_m")
+            if k == "front" and v is None and isinstance(mx, (int, float)):
+                note = (f"the average of the neighbours' front yards, at most {mx:g} m: a placeholder until theirs are measured"
+                        if p.get("front_yard_note") else f"at most {mx:g} m")
             if v is None and not note:
                 continue
             own = _clause_for(cite["section"], k) or (_clause(note) if k == "side" and v is None else None)

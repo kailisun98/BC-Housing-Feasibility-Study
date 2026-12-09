@@ -3067,6 +3067,42 @@ later session must know:
   engine's adjacency rules still speak of "one core bay at the centre"; the sheets and the Revit script draw the stair
   outside as a core.
 
+## Kai's second review of the architect's view (8 Dec 2026)
+
+Kai, on an RT-3 assembly tested at R1-1 (addresses out of the repository): "in architects view this initial setback is
+definitely drawn incorrectly", with a list for each part. What a later session must know:
+- **The setbacks.** FIG 01's dimension chains measured the lot's bounding box (a parcel a fraction of a degree off square
+  read 15.52 against 15.3 m, a side yard 1.6 against 1.5). `plan.js` `midSpans` / `yardWordsOnPage` now print each side's
+  yard and the lot's width and depth across the ring at its middle. `limits._clause_for` reads a pair of clauses
+  ("s.3.1.2.7 and 3.1.2.17 (rear yard …"); before, the yard took the section's first clause (RT-3's rear yard was cited
+  as s.3.1.2.4; RM-3, RM-3A, RM-4, RM-5, RM-8, RT-4, RT-5 and M-1 the same). RT-3's front yard, the neighbours' average at
+  most 3.7 m, is the schedule's row with that note, never "no setback here" (`limits.sheet`, `architect.js` `yardNote`).
+  Still open: the drawn depth is the parcel's (37.0 m) where the site line gives the equivalent rectangle's (37.3 m).
+- **The plan.** The section line is drawn outside the lot only, as two segments. An assembly's old lot lines are no longer
+  drawn (Kai: "hide the old property lines"; `lot.lots` stays in the massing and the package). Zoom on the plan and the
+  section (`figures/common.js` `wireZoom`, `zoomApply`, `zoomBy`, `ZOOM_MIN`/`ZOOM_MAX`): a CSS transform kept per view in
+  `A.zoom`, the wheel about the pointer, a drag pans, a double click fits, − 100% + in the bar (`architect.js` `zoomStep`).
+- **The Summary.** The Status column takes This build's shade (`.ar-st`). Folds (`details.ar-fold`, `foldHtml`, open
+  state kept across redraws in `FOLD`): an R1-1 form's buildings floor by floor, and its checks (open while one is not
+  met), under a one-line précis; answer 2's heights and rules under "Why: …" (`foldAllowed`). The area schedule's lead
+  says an R1-1 form sizes each home by its own floor-area bands (Kai: BC Housing's minimum "does not apply").
+- **Who resolves what, in colour.** `--who-*` tokens, day and both night selectors, hues kept off the six status colours,
+  on the lanes and the open items' Who cell (`memo/lanes.js` `whoKey`, `whoChip`); the name always beside its dot.
+- **The block editor on a form of several buildings** (Kai: "show the front and rear building together. not separated
+  when editing. Also show proposed stair access where applies"). One building is in hand; the others stand on the same
+  canvas in half tone (`othersHere`, `otherSvg`), each named on its side away from the courtyard, and a press or Enter
+  takes one in hand on the floor in view (`switchBuilding` keeps the level where that building has it; a building with no
+  floor there is a dashed outline). The view takes in every plate and is held to about the canvas's width in height
+  (`viewOf(..., more)`). The courtyard's exit stair, walkways and bridge (`layout.between`, `stair_between.courtyard`) are
+  drawn on the floors they serve (`courtyardSvg`), never edited, with a line under the plan. `zonesFromLayout` keeps
+  `stairs: "exterior"`, `lift` and `open` (it kept only scissor and none, so Apply wrote an outside stair back as a core);
+  those blocks read "Exterior stair" and "Open walkway". The foot line packs into as many lines as the width needs.
+- **The layout stamp** (Kai: "user would be architect"): in the Architect layout it reads "First layout from the rules ·
+  yours to check and edit", and nothing once placed by hand; the other layouts keep "not yet checked by the architect"
+  (CSS on `data-mode`, so a switch needs no redraw).
+- Not here: outright under a tested district ("Not outright", another session's engine change); the floor picker's plans,
+  the code site plan and the axonometric do not draw the courtyard stair. `tests/test_architect_view_dec8.py` (14).
+
 ## An R1-1 form's use, This build, and a PDF after a deploy (8 Dec 2026)
 
 Kai, testing two lots on E Pender St as a cohousing planner: "it is listed as an apartment building for this build which

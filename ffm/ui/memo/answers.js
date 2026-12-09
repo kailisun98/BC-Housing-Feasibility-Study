@@ -8,7 +8,7 @@ import { withPlans } from "./clauses.js";
 import { ruleTitle } from "../route-stage.js";
 import { districtOf } from "../fields.js";
 import { millionsOf, SCREEN_SHARE, stackFigure, stackOf } from "./stack.js";
-import { fewWords, hireGroups, hireHtml, lanesHtml, sentence, todoOf, whoOf } from "./lanes.js";
+import { fewWords, hireGroups, hireHtml, lanesHtml, sentence, todoOf, whoChip, whoOf } from "./lanes.js";
 import { envelopeFigure } from "../figures/envelope.js";
 import { routesHtml } from "./front.js";
 
@@ -249,7 +249,7 @@ export function answerUnsure(L, run, head = null) {
   // who resolves what, drawn: a lane per person, the site's facts, then the design, then the funders (20 Nov 2026)
   const lanes = n ? lanesHtml(items, refOf) : "";
   const table = n ? `${lanes}<table class="plain open-items"><thead><tr><th>Ref</th><th>Item</th><th>Status</th><th>Who</th><th>What to do</th></tr></thead><tbody>
-    ${items.map(u => `<tr><td data-k="Ref">${refOf(u.rule_id) ? `<b class="ref" title="${h(u.title)}">${h(refOf(u.rule_id))}</b>` : "—"}</td><td data-k="Item">${h(u.title)}</td><td class="status" data-k="Status">${pill(u.status)}</td><td class="who" data-k="Who">${h(who(u))}</td><td class="todo" data-k="What to do"><span class="measure">${todo(u)}</span></td></tr>`).join("")}
+    ${items.map(u => `<tr><td data-k="Ref">${refOf(u.rule_id) ? `<b class="ref" title="${h(u.title)}">${h(refOf(u.rule_id))}</b>` : "—"}</td><td data-k="Item">${h(u.title)}</td><td class="status" data-k="Status">${pill(u.status)}</td><td class="who" data-k="Who">${whoChip(who(u))}</td><td class="todo" data-k="What to do"><span class="measure">${todo(u)}</span></td></tr>`).join("")}
   </tbody></table>` : "";
   // the clauses also marked uncertain that are not open items here, named, so the two counts reconcile (17 Nov 2026:
   // "Four open items" over a clause table counting 6 Uncertain); the outright limits are answered by the rezoning

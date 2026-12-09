@@ -82,8 +82,8 @@ export function figPlan(m, ctx, fsIn = null) {
     const c = ex.ring.reduce((a, p) => [a[0] + p[0] / ex.ring.length, a[1] + p[1] / ex.ring.length], [0, 0]);
     s += `<text class="lot-existing-name" x="${f2(X(c[0]))}" y="${f2(Y(c[1]) + fs * 0.35)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)}>${m.lot.existing_as === "common_house" && i === biggest ? "Common house" : "Kept building"}</text>`;
   });
-  // an assembly: each lot's own outline, a long dash, so the lot lines the building crosses read under it
-  if (!bnd.open) for (const lt of m.lot.lots || []) s += polyEl(P(lt.ring), `class="lot-part" fill="none" stroke="${FIG.lot}" stroke-width="0.6" stroke-dasharray="8 3 1.5 3"`);
+  // an assembly's own lot lines are not drawn (8 Dec 2026, Kai: "hide the old property lines"; from 30 Nov each lot had
+  // its outline in a long dash, and on a three-lot site they read as setback or section lines)
   if (bnd.open) s += polyEl(P(m.envelope.polygon), `fill="none" stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
   // the plate box, dotted: where it stands turned to the lot's longest side (massing: envelope.box.ring) it is drawn turned
   if (m.envelope.box && m.lot.bbox) { const b = m.envelope.box; s += polyEl(P(b.ring || [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.d], [b.x, b.y + b.d]]), `fill="none" stroke="${FIG.env}" stroke-width="0.6" stroke-dasharray="1.5 1.5"`); }
@@ -146,14 +146,17 @@ export function figPlan(m, ctx, fsIn = null) {
   const uniq = vs => vs.sort((a, b) => a - b).filter((v, i, a) => !i || v - a[i - 1] > 0.05);
   const chX = uniq([...edgesOf(lotPg, 0), ...edgesOf(envPg, 0)]), chY = uniq([...edgesOf(lotPg, 1), ...edgesOf(envPg, 1)]);
   const chainB = lotB - fy0 + fs * 1.4, chainR = lotR - fx0 + fs * 1.4;
-  const chains = pageChains(chX, chY, chainB, chainR, fs);
+  const chains = pageChains(chX, chY, chainB, chainR, fs, chainYards && polyLot ? yardWordsOnPage(m, turn, chX, chY, lotRing) : null);
 
   if (!bnd.open) {
     if (!chainYards) s += yardDims(m, lotRing, X, Y, fs);
     s += plateLabel(masses.proposed, X, Y, fs, xc);
     // section A–A, where FIG 02 cuts: across the lot from the street to the rear, looking towards the lot's left
-    // (the street on the section's left), lettered at both ends
-    s += `<line x1="${f2(X(xc))}" y1="${f2(Y(ya))}" x2="${f2(X(xc))}" y2="${f2(Y(yb))}" stroke="${FIG.lot}" stroke-width="0.9" stroke-dasharray="7 2 1.5 2" ${NS}/>`;
+    // (the street on the section's left), lettered at both ends. The line is drawn only outside the lot, broken where
+    // it crosses the property (8 Dec 2026, Kai: "split the section cutline so that the dash isn't seen on the actual
+    // property")
+    const inFront = cr.length ? cr[0] : by0, behind = cr.length ? cr[cr.length - 1] : by1;
+    for (const [a, b] of [[ya, inFront], [behind, yb]]) s += `<line class="cut-line" x1="${f2(X(xc))}" y1="${f2(Y(a))}" x2="${f2(X(xc))}" y2="${f2(Y(b))}" stroke="${FIG.lot}" stroke-width="0.9" stroke-dasharray="7 2 1.5 2" ${NS}/>`;
     for (const yy of [ya, yb]) {
       const mx = X(xc), my = Y(yy), r = fs * 0.78;
       s += `<g class="cut-mark"><polygon points="${f2(mx - r * 0.1)},${f2(my - r)} ${f2(mx - r * 0.1)},${f2(my + r)} ${f2(mx - r - fs * 0.8)},${f2(my)}" fill="${FIG.lot}"/>`
@@ -241,17 +244,49 @@ export function figPlan(m, ctx, fsIn = null) {
   return out + `</svg>`;
 }
 
+/* The words a polygon lot's chains carry, where each has a yard either side of the envelope (four edges a line): each
+   yard its own setback, the envelope what the lot's recorded width or depth leaves between them, and that width or
+   depth overall (8 Dec 2026, Kai: "this initial setback is definitely drawn incorrectly". A three-lot RT-3 assembly
+   read 1.6 m for its 1.5 m side yard and 23.1 × 37.0 m for a 22.9 × 37.3 m lot: the chains measured the outer extents
+   of a lot a quarter of a degree out of square, its sides slanting, so the lot read 0.2 m wider than it is). The width
+   and depth are measured across the middle of the lot as drawn, not its outer extents. Null where the edges are not
+   four. Which side of the lot each end of a chain is depends on the plan's quarter turn to project north. */
+function midSpans(ring) {
+  const [x0, y0, x1, y1] = ringBox(ring);
+  const along = (pts, c) => { const cr = crossingsAtX(pts, c); return cr.length >= 2 ? cr[cr.length - 1] - cr[0] : null; };
+  return { w: along(ring.map(([x, y]) => [y, x]), (y0 + y1) / 2), d: along(ring, (x0 + x1) / 2) };
+}
+
+function yardWordsOnPage(m, turn, chX, chY, ring) {
+  if (chX.length !== 4 || chY.length !== 4) return null;
+  const env = m.envelope || {}, sb = env.setbacks_m || {}, ym = env.yards_m || null;
+  const yard = k => Number(ym ? ym[k] : sb[k === "left" || k === "right" ? "side" : k]);
+  // the drawing has the front at the bottom and the lot's left (its least x) on the left before the turn
+  const q = ((Math.round(turn / 90) * 90) % 360 + 360) % 360;
+  const [xa, xb, ya, yb] = { 0: ["left", "right", "rear", "front"], 90: ["front", "rear", "left", "right"],
+    180: ["right", "left", "front", "rear"], 270: ["rear", "front", "right", "left"] }[q];
+  const span = ring ? midSpans(ring) : {};
+  const across = a => (a === "left" || a === "right" ? Number(span.w || m.lot.frontage_m) : Number(span.d || m.lot.depth_m));
+  const line = (a, b) => {
+    const lo = yard(a), hi = yard(b), all = across(a, b);
+    return [lo, hi, all].every(v => Number.isFinite(v) && v >= 0) && all > lo + hi ? [lo, all - lo - hi, hi, all] : null;
+  };
+  const x = line(xa, xb), y = line(ya, yb);
+  return x && y ? { x, y } : null;
+}
+
 /* Dimension chains in the page's frame: `xs` along a line under the drawing at `bottom`, `ys` along a line right of it at
    `right`, each length in metres (the plan's unit), a fine line with a slash at every edge; with more than two edges the
-   overall dimension outside it. The vertical chain's words read along it. */
-function pageChains(xs, ys, bottom, right, fs) {
+   overall dimension outside it. The vertical chain's words read along it; `words` {x, y}, where given, are the figures
+   each line says (its segments, then the overall) in place of the lengths measured. */
+function pageChains(xs, ys, bottom, right, fs, words = null) {
   const tick = fs * 0.3, tfs = fs * 0.85;
   const slash = (x, y) => `M${f2(x - tick)} ${f2(y + tick)}L${f2(x + tick)} ${f2(y - tick)}`;
   const word = v => `${r1(v)} m`;
   let s = "";
-  const run = (es, at, across) => {
+  const run = (es, at, across, said) => {
     for (let i = 0; i + 1 < es.length; i++) {
-      const a = es[i], b = es[i + 1], mid = (a + b) / 2, w = word(b - a);
+      const a = es[i], b = es[i + 1], mid = (a + b) / 2, w = word(said ? said[i] : b - a);
       // the figure on the drawing's side of the line where it fits between the slashes, else on the far side (a yard
       // of 1.2 m is narrower than its own figure)
       const fits = b - a > w.length * tfs * 0.55 + fs * 0.4, off = fits ? -fs * 0.35 : fs * 0.35 + tfs * 0.75;
@@ -261,8 +296,9 @@ function pageChains(xs, ys, bottom, right, fs) {
         : `<path d="M${f2(at)} ${f2(a)}V${f2(b)}${slash(at, a)}${slash(at, b)}" ${NS}/><text x="${f2(at + off)}" y="${f2(mid)}" text-anchor="middle" transform="rotate(-90 ${f2(at + off)} ${f2(mid)})">${w}</text>`;
     }
   };
-  if (xs.length > 1) { run(xs, bottom, true); if (xs.length > 2) run([xs[0], xs[xs.length - 1]], bottom + CHAIN_GAP * fs, true); }
-  if (ys.length > 1) { run(ys, right, false); if (ys.length > 2) run([ys[0], ys[ys.length - 1]], right + CHAIN_GAP * fs, false); }
+  const wx = words && words.x, wy = words && words.y;
+  if (xs.length > 1) { run(xs, bottom, true, wx); if (xs.length > 2) run([xs[0], xs[xs.length - 1]], bottom + CHAIN_GAP * fs, true, wx && [wx[3]]); }
+  if (ys.length > 1) { run(ys, right, false, wy); if (ys.length > 2) run([ys[0], ys[ys.length - 1]], right + CHAIN_GAP * fs, false, wy && [wy[3]]); }
   return `<g class="dim-chain" stroke="${FIG.grey}" stroke-width="0.5" fill="none">${s.replace(/<text[^>]*>[^<]*<\/text>/g, "")}</g>`
     + `<g class="dim-words" font-size="${f2(tfs)}" fill="${FIG.grey}" stroke="none">${(s.match(/<text[^>]*>[^<]*<\/text>/g) || []).join("")}</g>`;
 }

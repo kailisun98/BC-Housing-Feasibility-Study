@@ -22,6 +22,11 @@ const laneOf = who => {
   if (w === "both") return "Manager";
   return cap(w.split(" ")[0]);
 };
+/* Each person in their own colour (8 Dec 2026, Kai: "for action items, colour code who"): the lane's key, which
+   app.css's --who-* tokens colour (hues kept off the six statuses' green, amber, red, orange, blue and grey), and a chip
+   for the table's Who cell, the name always beside its colour. */
+export const whoKey = who => String(laneOf(who)).toLowerCase().replace(/[^a-z]/g, "");
+export const whoChip = who => `<span class="who-chip" data-who="${h(whoKey(who))}"><i aria-hidden="true"></i>${h(who)}</span>`;
 const withOf = who => { const m = /^manager (and|or) (\w+)/i.exec(who); return m ? `${m[1] === "or" ? "or" : "with"} the ${m[2].toLowerCase()}` : (/^both$/i.test(who) ? "with the architect" : ""); };
 
 /* The stage an item belongs to: a fact about the site (what the rules could not read: yards, heritage, what stays,
@@ -98,8 +103,8 @@ export function lanesHtml(items, refOf = () => "") {
   };
   return `<div class="lanes" role="group" aria-label="Who resolves what: the open items by person, in the order the work runs" style="--stages:${used.length}">
     <div class="lanes-head" aria-hidden="true"><span></span>${used.map(([, w], i) => `<span class="lanes-stage">${i + 1} · ${h(w)}</span>`).join("")}</div>
-    ${order.map(k => `<div class="lane">
-      <span class="lane-who">${h(name(k))}</span>
+    ${order.map(k => `<div class="lane" data-who="${h(whoKey(k))}">
+      <span class="lane-who"><i aria-hidden="true"></i>${h(name(k))}</span>
       ${used.map(([s]) => `<ul class="lane-cell" data-stage="${s}">${rows.get(k)[s].map(x => node(x, s)).join("")}</ul>`).join("")}
     </div>`).join("")}
   </div>`;

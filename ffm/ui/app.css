@@ -462,6 +462,8 @@ html:not([data-mode="reader"]) .memo-panels { min-height: calc(100vh - var(--bar
    light at night: 1.9:1 on the paper) */
 .layout-stamp { display: inline-block; padding: 1px 8px; border: 1px dashed currentColor; border-radius: 2px; font: 500 11px/1.5 var(--sans); color: var(--c-bench-text); white-space: nowrap; }
 .memo[data-issued-manager="1"] .layout-stamp { display: none; }
+/* the architect is the one who checks the first layout: theirs reads "yours to check" (8 Dec 2026, Kai) */
+:root[data-mode="architect"] .layout-stamp[data-for="others"], :root:not([data-mode="architect"]) .layout-stamp[data-for="architect"] { display: none; }
 /* the inline Save as… field under a card, and the band over a memo whose inputs changed */
 .save-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .save-inline .field { flex: 1 1 180px; margin: 0; }
@@ -830,6 +832,11 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .ed-canvas .ed-ring { stroke: var(--c-envelope-line); stroke-width: 2; }
 .ed-canvas .ed-zone.clash.sel ~ .ed-selover .ed-ring { stroke: var(--c-env); }
 .ed-canvas .ed-zone:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 3px; }
+/* a form of several buildings (8 Dec 2026): the ones not in hand stand on the plan in half tone, a press away */
+.ed-canvas .ed-other { cursor: pointer; }
+.ed-canvas .ed-other:focus { outline: none; }
+.ed-canvas .ed-other:hover .ed-other-plate, .ed-canvas .ed-other:focus-visible .ed-other-plate { stroke: #245f9c; stroke-width: 2; }
+.ed-canvas .ed-other:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 3px; }
 /* the editor is white paper (it sits in the plans' figure): the status words, marks and washes take their light
    values there in both themes (the White Paper Rule; at night "placed" was #6FCB8D on white, 1.98:1) */
 .sheet-editor {
@@ -1929,6 +1936,20 @@ html:not(.settled) .panes { transition: none; }
 .lane-node .ref { margin-right: 5px; }
 .node-stage { display: none; }
 .node-also { display: block; font-size: 11.5px; color: var(--muted); }
+/* Who, in colour (8 Dec 2026, Kai: "for action items, colour code who"): each person a hue kept off the six statuses'
+   green, amber, red, orange, blue and grey, always beside the name. The lane's name and the table's Who chip carry a
+   dot and the hue's text; the lane's items a tint and an edge of it, all round. Each hue's text holds 4.5:1 on its page. */
+:root { --who-manager: #5a45c2; --who-architect: #0b7a80; --who-city: #a1367a; --who-funder: #7a5b2e; --who-operator: #34559c; --who-owner: #7d3f8c; --who-developer: #5e6b1e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --who-manager: #a99bf0; --who-architect: #4fc4c9; --who-city: #e486bf; --who-funder: #d1aa6c; --who-operator: #8fa9e6; --who-owner: #c898d6; --who-developer: #b5c45e; } }
+:root[data-theme="dark"] { --who-manager: #a99bf0; --who-architect: #4fc4c9; --who-city: #e486bf; --who-funder: #d1aa6c; --who-operator: #8fa9e6; --who-owner: #c898d6; --who-developer: #b5c45e; }
+[data-who="manager"] { --who: var(--who-manager); } [data-who="architect"] { --who: var(--who-architect); } [data-who="city"] { --who: var(--who-city); }
+[data-who="funder"] { --who: var(--who-funder); } [data-who="operator"] { --who: var(--who-operator); } [data-who="owner"] { --who: var(--who-owner); }
+[data-who="developer"] { --who: var(--who-developer); }
+.lane[data-who] .lane-who, .who-chip { color: var(--who, var(--ink)); }
+.lane-who > i, .who-chip > i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--who, var(--muted)); vertical-align: 0; }
+.lane[data-who] .lane-node { border-color: color-mix(in srgb, var(--who) 45%, var(--line)); background: color-mix(in srgb, var(--who) 7%, var(--panel)); }
+.who-chip { font-weight: 600; white-space: nowrap; }
+@media print { .lane[data-who] .lane-node { background: #fff; } }
 @media (max-width: 640px) {
   /* a phone: each person's items in a column, each naming its stage */
   .lanes { grid-template-columns: minmax(0, 1fr); }
@@ -2604,6 +2625,13 @@ html:not(.settled) .panes { transition: none; }
 .arch:not(.sheet-open) .arch-chrome { left: 12px; }
 .arch .arch-bar { display: flex; flex-wrap: wrap; }
 .arch .arch-bar .segbtn:disabled { color: color-mix(in srgb, var(--c-drawmuted) 55%, var(--c-paper)); cursor: default; }
+/* Zoom (8 Dec 2026): − 100% + beside the drawing's switch; the percentage fits it again. Zoomed, the paper stops
+   scrolling and a drag (or a finger) moves the drawing. */
+.arch .pl-zoom .segbtn { min-width: 34px; font-variant-numeric: tabular-nums; }
+.arch .pl-zoom .pl-zoom-fit { min-width: 52px; }
+.planner.arch .arch-paper.is-zoomed { overflow: hidden; touch-action: none; cursor: grab; }
+.planner.arch .arch-paper.is-panning { cursor: grabbing; user-select: none; }
+.arch-paper.is-zoomed .arch-fig svg { overflow: visible; }
 .arch .arch-caption { left: var(--arch-clear); max-width: calc(100vw - var(--arch-clear) - 76px); }
 .arch:not(.sheet-open) .arch-caption { left: 12px; max-width: min(760px, calc(100vw - 88px)); }
 .pl-key i.k-limit { width: 14px; height: 0; border: 0; border-top: 2px dashed var(--c-env); }
@@ -2784,6 +2812,24 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ar-table tr.ar-most th, .ar-table tr.ar-most td { border-bottom-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
 .ar-none { color: var(--muted); font-weight: 400; }
 .ar-table .pill { white-space: nowrap; }
+/* the status is the build's: shaded with This build, no rule of its own between them (8 Dec 2026, Kai) */
+.ar-table .ar-st { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+/* The Summary's folds (8 Dec 2026, Kai: "group/collapse non-essential information"): the answer in view, its reasons a
+   press away. A hairline above, a chevron that turns, the summary in ink with its count muted. */
+.ar-fold { border-top: 1px solid var(--line); margin-top: 10px; }
+.ar-fold + .ar-fold { margin-top: 0; }
+.ar-fold > summary { display: flex; align-items: baseline; gap: 8px; min-height: 36px; padding: 9px 0; cursor: pointer; list-style: none; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--ink); }
+.ar-fold > summary::-webkit-details-marker { display: none; }
+.ar-fold > summary::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(-45deg); transition: transform .15s ease-out; }
+.ar-fold[open] > summary::before { transform: translateY(-3px) rotate(45deg); }
+.ar-fold > summary .cont { font-weight: 400; color: var(--muted); }
+.ar-fold > summary:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.ar-fold > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+.ar-fold-body { padding: 2px 0 12px; }
+.ar-fold-body > :first-child { margin-top: 0; }
+.answer .ar-fold { border-top-color: color-mix(in srgb, var(--tone, var(--muted)) 18%, var(--wash, var(--line))); }
+@media (prefers-reduced-motion: reduce) { .ar-fold > summary::before { transition: none; } }
+@media (pointer: coarse) { .ar-fold > summary { min-height: 44px; align-items: center; } }
 .ar-answers { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ar-siteplan { grid-template-columns: minmax(0, 1fr); }
 .ar-siteplan .figure[data-fig="plan"] .fig-body svg { max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 190px); }

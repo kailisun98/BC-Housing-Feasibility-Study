@@ -667,6 +667,28 @@ paper (this one; what the left column shows, Guided | Every input and Stops | Ev
 night: the panel, Muted words, the pressed segment Ink with dark words as the pill is, its edge 3:1 on the page. A
 switch inside a figure stays on the white paper with it.
 
+**What Is Not Essential Folds (8 Dec 2026, Kai: "too cluttered below the table").** Under the Summary's table and in
+answer 2, the detail sits in a fold (`details.ar-fold`): a hairline above, the summary in Ink 600 with its count in
+Muted after a middot, a chevron that turns a quarter, 44px tall under a coarse pointer. A one-line précis stays in view
+above it, and a fold holding something not met opens by itself. Status shares This build's shade, so the build and
+what it meets read as one block.
+
+**Who Resolves It, in Colour (8 Dec 2026, Kai: "colour code who").** Each party has a hue of its own (`--who-*`:
+manager violet, architect teal, city magenta, funder brown, operator blue, owner plum, developer olive), kept away
+from the six status colours, lighter at night. The colour marks a dot and the name's text, and tints a lane's cards. The
+name always stands beside its colour; colour is never the only sign.
+
+**Lines That Stop at the Lot, and a Drawing That Zooms (8 Dec 2026).** The section's cut line on FIG 01 is drawn only
+outside the lot, two dash-dot segments with their arrows, so the plan inside the property line stays clean. The lots of
+an assembly are not drawn once merged. The plan and the section zoom (− 100% + in the bar, the wheel about the pointer,
+a drag pans, a double click fits); the lines keep their weight and the labels grow as under a glass.
+
+**Two Buildings on One Board (8 Dec 2026, Kai: "show the front and rear building together").** In the block editor a
+courtyard's other building stands beside the one being edited, in half tone (blocks at 55% of their tone, Muted
+labels, a Muted outline that turns Signal on hover and focus), named on its side away from the courtyard. The exit stair
+between them is drawn in the core's tone with its treads and a centre line, the walkways and bridge dashed in the
+corridor's tone, on the floors they serve.
+
 ## Motion
 
 One authored moment and a handful of acknowledgements; everything eases out on `cubic-bezier(.16, 1, .3, 1)`.

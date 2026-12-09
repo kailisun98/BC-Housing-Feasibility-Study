@@ -88,11 +88,12 @@ function buildHtml(run, L) {
   const body = rows.map(r => {
     const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
     const mine = r.figure === "Use" && r.building && r.building !== r.proposed ? ` title="${h(cap(r.building))}"` : "";
-    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num ar-this"${mine}><b>${figure(r.proposed, r.unit)}</b></td><td>${pill(r.status)}</td></tr>`;
+    // the status is the build's: shaded with its column (8 Dec 2026, Kai: "status should be shaded in with 'this build'")
+    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num ar-this"${mine}><b>${figure(r.proposed, r.unit)}</b></td><td class="ar-st">${pill(r.status)}</td></tr>`;
   }).join("");
-  const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num ar-this"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td></td></tr>` : "";
+  const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num ar-this"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td class="ar-st"></td></tr>` : "";
   const table = rows.length
-    ? `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-build-h"><table class="gl-table ar-table"><thead><tr><th scope="col">Figure</th>${cols}<th scope="col" class="num ar-this">This build<span class="ar-d">${h(thisName || "as drawn")}</span></th><th scope="col">Status</th></tr></thead><tbody>${most}${body}</tbody></table></div>`
+    ? `<div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-build-h"><table class="gl-table ar-table"><thead><tr><th scope="col">Figure</th>${cols}<th scope="col" class="num ar-this">This build<span class="ar-d">${h(thisName || "as drawn")}</span></th><th scope="col" class="ar-st">Status</th></tr></thead><tbody>${most}${body}</tbody></table></div>`
     : `<p class="quiet">${h(g.note || "The rules hold no schedule for this zoning, so the build cannot be set against its limits.")}</p>`;
   const lead = tested
     ? `A rezoning from ${h(g.in_force || site.zoning_district || "the current zoning")} to ${h(district)}, proposed here and not in force: meeting ${h(district)}'s limits is a condition of the rezoning, not a permission.`
@@ -107,10 +108,45 @@ function buildHtml(run, L) {
     </section>`;
 }
 
+/* Which of the Summary's folds are open, kept across redraws of the memo (8 Dec 2026, Kai: "all the text below looks
+   too cluttered below the table. Use best UI practices and group/collapse non-essential information", and for answer
+   2 "also collapse nonessential information"): the answer stays in view, the reasons fold under it. */
+const FOLD = {};
+
+function foldHtml(id, summary, inner, open = false) {
+  return `<details class="ar-fold" data-fold="${h(id)}"${(FOLD[id] ?? open) ? " open" : ""}><summary>${summary}</summary><div class="ar-fold-body">${inner}</div></details>`;
+}
+
+function keepFolds(root) {
+  $$("details.ar-fold[data-fold]", root || document).forEach(d => {
+    if (d._kept) return;
+    d._kept = true;
+    d.addEventListener("toggle", () => { FOLD[d.dataset.fold] = d.open; });
+  });
+}
+
+/* Answer 2 for the architect: the verdict and the three routes stay; the drawing of allowed against proposed, the
+   finding and the rules read by figure fold under them. The answer's own markup (answers.js) is unchanged. */
+function foldAllowed(html) {
+  const t = document.createElement("template");
+  t.innerHTML = String(html).trim();
+  const card = t.content.firstElementChild;
+  if (!card) return html;
+  const rest = [...card.children].filter(el => !el.matches("h2, .verdict, .routes"));
+  if (!rest.length) return html;
+  const n = card.querySelectorAll(".rule-list > li").length;
+  const wrap = document.createElement("div");
+  rest.forEach(el => wrap.appendChild(el));
+  const tpl = document.createElement("template");
+  tpl.innerHTML = foldHtml("allowed", `Why: the heights to scale and the rules read${n ? ` <span class="cont">· ${n} ${n === 1 ? "rule" : "rules"}</span>` : ""}`, wrap.innerHTML);
+  card.appendChild(tpl.content);
+  return card.outerHTML;
+}
+
 export function archSummaryHtml(run, L) {
   return `${buildHtml(run, L)}
     <div class="answers ar-answers">
-      ${answerAllowed(L, run, { n: 2 })}
+      ${foldAllowed(answerAllowed(L, run, { n: 2 }))}
       ${answerUnsure(L, run, { n: 3, title: "What should be resolved?" })}
       ${unverifiedLine(L)}
     </div>`;
@@ -126,14 +162,20 @@ function wireR11Read(run) {
     const D = res && res.design, R = D && D.r11;
     if (state.run !== run || !$("#ar-r11")) return;
     if (!R || !R.option || !(R.option.blocks || []).length) { box.innerHTML = `<p class="quiet">The form could not be read again from this memo's site.</p>`; return; }
-    const n = Number(R.option.units) || 0;
-    box.innerHTML = `<p class="ar-lead"><b>${h(String((R.form || {}).name || "").split(":")[0])}</b>: ${n} ${n === 1 ? "home" : "homes"}${r11MixWords(R.option.mix) ? ` (${h(r11MixWords(R.option.mix))})` : ""}. ${r11Lead(R)}</p>
-      <dl class="arch-derived r11-derived">${r11BuildingsHtml(R)}</dl>${r11ChecksHtml(R)}`;
+    const n = Number(R.option.units) || 0, nb = (R.option.blocks || []).length;
+    // one line in view, the buildings and the checks folded under it; a check not met opens its fold (8 Dec 2026)
+    const oks = [...(R.option.checks || []).map(c => !!c.ok), ...(((R.stats || {}).rows) || []).filter(r => r.ok != null).map(r => !!r.ok)];
+    const short = oks.filter(ok => !ok).length, met = oks.length - short;
+    box.innerHTML = `<p class="ar-lead"><b>${h(String((R.form || {}).name || "").split(":")[0])}</b>: ${n} ${n === 1 ? "home" : "homes"}${r11MixWords(R.option.mix) ? ` (${h(r11MixWords(R.option.mix))})` : ""} in ${nb} ${nb === 1 ? "building" : "buildings"}. ${oks.length ? (short ? `<b class="warn-text">${short} of the schedule's ${oks.length} checks not met.</b>` : `The schedule's ${oks.length} checks met.`) : ""}</p>
+      ${foldHtml("r11-buildings", "The buildings, floor by floor", `<dl class="arch-derived r11-derived">${r11BuildingsHtml(R)}</dl>`)}
+      ${foldHtml("r11-checks", `The schedule's checks${oks.length ? ` <span class="cont">· ${met} met${short ? `, ${short} not` : ""}</span>` : ""}`, `<p class="ar-lead">${r11Lead(R)}</p>${r11ChecksHtml(R)}`, short > 0)}`;
+    keepFolds(box);
   }).catch(() => { box.innerHTML = `<p class="quiet">The form could not be read again.</p>`; });
 }
 
 /* The zoning before and after, filled in once the two readings are back. */
 export function wireArchSummary(run) {
+  keepFolds($("#panel-summary"));
   wireR11Read(run);
   const p = readZoning(run);
   if (!p) return;
@@ -160,11 +202,18 @@ export function archUnitsHtml(run) {
   const unitRows = units.map(b => `<tr><th scope="row">${h(b.label)}</th><td class="num">${h(b.count)}</td><td class="num">${h(placed[b.key] ?? 0)}</td><td class="num">${n(b.net_m2_each)}</td><td class="num">${n(b.gross_m2_each)}</td><td class="num">${n(b.area_m2)}</td></tr>`).join("");
   const sum = units.reduce((t, b) => t + (Number(b.area_m2) || 0), 0);
   const restRows = rest.map(b => `<tr><th scope="row">${h(b.label)}</th><td class="num">${b.count > 1 ? h(b.count) : ""}</td><td></td><td></td><td></td><td class="num">${n(b.area_m2)}</td></tr>`).join("");
+  // a by-law form (R1-1's multiplex, layout.py `building_option`) sizes its homes by its own floor-area bands: BC
+  // Housing's minimums are not what it is drawn to (8 Dec 2026, Kai: that line "does not apply")
+  const o = ((run.ledger || {}).inputs || {}).option || {};
+  const form = o.r11 ? "the R1-1 form" : (o.massing || {}).form ? "the form" : "";
+  const note = form
+    ? `Each home as ${form} sizes it, by its own floor-area bands, gross with its walls; the floors below say where they stand.`
+    : "Each home at BC Housing's minimum net area and the allowance the option carries, gross with its partitions; the floors below say where they stand.";
   return `<section class="card ar-units" id="ar-units" aria-labelledby="ar-units-h">
       <h2 id="ar-units-h">Homes and program <span class="cont">· ${h(lay.units_placed)} of ${h(lay.units_total)} homes placed by the first plans</span></h2>
       <div class="table-scroll" tabindex="0" role="region" aria-labelledby="ar-units-h"><table class="plain area-table"><thead><tr><th scope="col">Type</th><th scope="col" class="num">Asked</th><th scope="col" class="num">Placed</th><th scope="col" class="num">Net m² each</th><th scope="col" class="num">Gross m² each</th><th scope="col" class="num">Area m²</th></tr></thead>
         <tbody>${unitRows}${units.length ? `<tr class="total"><th scope="row">Homes</th><td class="num">${h(lay.units_total)}</td><td class="num">${h(lay.units_placed)}</td><td></td><td></td><td class="num">${n(sum)}</td></tr>` : ""}${restRows}</tbody></table></div>
-      <p class="cont">Each home at BC Housing's minimum net area and the allowance the option carries, gross with its partitions; the floors below say where they stand.</p>
+      <p class="cont">${h(note)}</p>
     </section>`;
 }
 

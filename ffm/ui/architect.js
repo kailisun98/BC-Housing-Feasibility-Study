@@ -42,7 +42,7 @@ import { askTable, progress, sitePick, testableDistricts, useSavedSite, wireAsk 
 import { guideLookup, guideReadSite, guideTestDistrict, guideUseSite } from "./guide.js";
 import { limitsRowsHtml, limitsTenure } from "./limits.js";
 import { placePick, pickRefresh } from "./site-map.js";
-import { fitLabels, outrightLimit, siteContext } from "./figures/common.js";
+import { fitLabels, outrightLimit, siteContext, wireZoom, zoomApply, zoomBy, ZOOM_MAX, ZOOM_MIN } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { showInputs } from "./modes.js";
@@ -257,8 +257,11 @@ function questionsHtml(tenurePicks) {
 function yardNote(y) {
   if (y.yours && y.minimum != null && Number(y.value) < Number(y.minimum)) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum${y.clause ? ` (${y.clause})` : ""}`;
   if (y.yours && y.minimum != null && Number(y.value) > Number(y.minimum)) return `Yours, over the ${m(y.minimum)} minimum: no relaxation needed`;
+  if (y.yours && y.note) return `Yours; the schedule's is ${y.note}${y.clause ? ` (${y.clause})` : ""}`;
   if (y.yours) return "Yours: confirm with the City, the rules hold no setback here";
   if (y.short) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum`;
+  // a yard the schedule sets from the neighbours (RT-3's front) says so, with its clause (8 Dec 2026)
+  if (y.placeholder && y.note) return `${y.note.charAt(0).toUpperCase()}${y.note.slice(1)}${y.clause ? ` (${y.clause})` : ""}`;
   if (y.placeholder) return "A placeholder: the rules hold no setback here";
   return y.clause || "the schedule's";
 }
@@ -599,6 +602,9 @@ function chromeHtml() {
   return `<div class="pl-bar arch-bar">
       ${A.hidden ? `<button type="button" class="btn btn-small" id="arch-show">Show the steps</button>` : ""}
       <div class="seg pl-mode" role="group" aria-label="The drawing">${views.map(([k, w]) => `<button type="button" class="segbtn" id="arch-view-${k}" data-view="${k}" aria-pressed="${A.view === k}"${k !== "map" && !has ? ' disabled title="Once the site is read"' : ""}>${w}</button>`).join("")}</div>
+      ${A.view !== "map" && has ? `<div class="seg pl-zoom" role="group" aria-label="Zoom the drawing" title="Zoom with the wheel, drag to move, double-click to fit">
+        <button type="button" class="segbtn" id="arch-zoom-out" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="segbtn pl-zoom-fit" id="arch-zoom-fit" data-zoom="fit" aria-label="Fit the drawing to the page">100%</button><button type="button" class="segbtn" id="arch-zoom-in" data-zoom="in" aria-label="Zoom in">+</button>
+      </div>` : ""}
     </div>
     <p class="pl-caption arch-caption"><span class="pl-keys">${keys}</span>${busy ? `<span role="status">${busy}</span>` : A.view !== "map" && has ? `<span>Drawn from the rules, not a design.</span>` : ""}</p>`;
 }
@@ -616,6 +622,33 @@ function drawPaper() {
   // the plan's surroundings run past its frame to the page's edges, where the context is the real one (app.css)
   box.dataset.bleed = A.view === "plan" && ctx.osm ? "1" : "";
   fitLabels($("#arch-fig", box), fs => (A.view === "plan" ? figPlan(mass, ctx, fs) : figSection(mass, fs, ctx)));
+  // zoom and pan, kept a view across redraws (8 Dec 2026, Kai: "Allow us to zoom in and out")
+  zoomApply($("#arch-fig svg", box), zoomNow());
+  wireZoom(box, zoomNow, syncZoom);
+  syncZoom();
+}
+
+const freshZoom = () => ({ plan: { k: 1, x: 0, y: 0 }, section: { k: 1, x: 0, y: 0 } });
+const zoomNow = () => (A.view === "map" ? null : (A.zoom || (A.zoom = freshZoom()))[A.view]);
+
+/* The zoom's buttons say the zoom in force; the paper stops scrolling while the drawing is zoomed (a pan moves it). */
+function syncZoom() {
+  const z = zoomNow(), box = $("#arch-paper");
+  const on = !!z && (z.k !== 1 || !!z.x || !!z.y);
+  if (box) box.classList.toggle("is-zoomed", on);
+  const fit = $("#arch-zoom-fit");
+  if (fit && z) { fit.textContent = `${Math.round(z.k * 100)}%`; fit.disabled = !on; }
+  const out = $("#arch-zoom-out"), inn = $("#arch-zoom-in");
+  if (out && z) out.disabled = z.k <= ZOOM_MIN + 1e-3;
+  if (inn && z) inn.disabled = z.k >= ZOOM_MAX - 1e-3;
+}
+
+function zoomStep(how) {
+  const z = zoomNow(), svg = $("#arch-fig svg");
+  if (!z || !svg) return;
+  if (how === "fit") { Object.assign(z, { k: 1, x: 0, y: 0 }); zoomApply(svg, z); }
+  else zoomBy(svg, z, how === "in" ? 1.25 : 0.8);
+  syncZoom();
 }
 
 /* The site, or the parcel found, outlined on the map, and the map brought to it clear of the sheet. */
@@ -815,6 +848,7 @@ function wireGroups(el) {
 function wire(root) {
   const on = (sel, fn) => { const b = $(sel, root); if (b) b.addEventListener("click", fn); };
   $$("[data-view]", root).forEach(b => b.addEventListener("click", () => { A.view = b.dataset.view; A.autoView = false; paint(); if (A.view === "map") { const box = $("#stage-pick"); if (box && box._map) setTimeout(() => box._map.invalidateSize(), 0); } }));
+  $$("[data-zoom]", root).forEach(b => b.addEventListener("click", () => zoomStep(b.dataset.zoom)));
   on("#arch-hide", () => { A.hidden = true; paint(); const s = $("#arch-show"); if (s) s.focus(); });
   on("#arch-show", () => { A.hidden = false; paint(); const s = $(`#arch-step-${A.step}`); if (s) s.focus(); });
   $$(".arch-step-h", root).forEach(b => b.addEventListener("click", () => { const n = Number(b.dataset.step); if (n !== A.step) goStep(n); }));
@@ -851,6 +885,7 @@ export function renderArchitect() {
     A.siteRef = site;
     inferFromSite(site);
     A.step = site ? 2 : 1; A.seen = A.step; A.view = "map"; A.autoView = true;
+    A.zoom = freshZoom();
     guide.limitsTenure = null;
   }
   if (!site) A.step = 1;

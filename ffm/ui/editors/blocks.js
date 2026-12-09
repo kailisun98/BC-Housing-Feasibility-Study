@@ -30,8 +30,11 @@ const ZONE_SHORT = { studio: "st", one_bed: "1b", two_bed: "2b", three_bed_plus:
 
 const UNIT_KEYS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const isUnit = k => UNIT_KEYS.includes(k);
-const zoneShort = z => z.name ? String(z.name).slice(0, 16) : z.block === "other" ? String(z.label || "other").slice(0, 12).toLowerCase() : (ZONE_SHORT[z.block] || z.block);
-const blockName = z => z.name ? String(z.name) : z.block === "other" ? (z.label || "Other") : (EDIT_BLOCKS.find(([k]) => k === z.block)?.[1] || z.block);
+// a stair outside and the open walkway to it (the engine's `stairs: "exterior"` core and `open` corridor) are named as
+// what they are, not "core" and "corridor" (8 Dec 2026, Kai: "show proposed stair access where applies")
+const outsideWord = z => z.block === "core" && z.stairs === "exterior" ? ["ext. stair", "Exterior stair"] : z.block === "corridor" && z.open ? ["walkway", "Open walkway"] : null;
+const zoneShort = z => z.name ? String(z.name).slice(0, 16) : z.block === "other" ? String(z.label || "other").slice(0, 12).toLowerCase() : outsideWord(z) ? outsideWord(z)[0] : (ZONE_SHORT[z.block] || z.block);
+const blockName = z => z.name ? String(z.name) : z.block === "other" ? (z.label || "Other") : outsideWord(z) ? outsideWord(z)[1] : (EDIT_BLOCKS.find(([k]) => k === z.block)?.[1] || z.block);
 const floorName = lv => lv === 0 ? "Ground" : `L${lv + 1}`;
 const floorWords = lv => lv === 0 ? "the ground floor" : `L${lv + 1}`;
 
@@ -71,9 +74,12 @@ function say(text, tone) {
   if (el) { el.textContent = text; el.dataset.tone = editor.msg.tone; el.hidden = false; }
 }
 
+/* The layout's zones as the editor holds them. A stair outside (`stairs: "exterior"`, its `lift`) and an open walkway
+   (`open`) are kept, as the engine keeps them (8 Dec 2026: the editor kept only scissor and none, so Apply wrote an
+   outside stair back as an ordinary core). */
 function zonesFromLayout(L) {
   const out = {};
-  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(z.stairs === "scissor" || z.stairs === "none" ? { stairs: z.stairs } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
+  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(["scissor", "single", "none", "exterior"].includes(z.stairs) ? { stairs: z.stairs } : {}), ...(z.lift ? { lift: z.lift } : {}), ...(z.open ? { open: true } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
     ...(z.home != null && z.levels ? { home: z.home, levels: [...z.levels] } : {}) }));
   return out;
 }
@@ -152,11 +158,12 @@ export function openEditor(resume, at = null) {
   // placed 69 and failed the exits on every floor: two plans for one option). A grid plan is a separate action.
   editor.zones = JSON.parse(JSON.stringify(fromOption || zonesFromLayout(run.layout)));
   editor.result = run.layout;
-  // a form of several buildings (an R1-1 courtyard or side-by-side form): the editor draws one at a time, the first to
-  // begin with; the others' plans are kept here as they are drawn (8 Dec 2026, Kai: "I can not seem to edit the rear
-  // building in a courtyard plan")
+  // a form of several buildings (an R1-1 courtyard or side-by-side form): one building is in hand, the first to begin
+  // with, and the others stand beside it on the same canvas, a click away (`othersHere`); the others' plans are kept
+  // here as they are drawn (8 Dec 2026, Kai: "I can not seem to edit the rear building in a courtyard plan", then "show
+  // the front and rear building together. not separated when editing")
   const blds = run.layout.buildings || [];
-  editor.buildings = blds.length > 1 ? blds.map(b => ({ key: b.key, name: b.name })) : null;
+  editor.buildings = blds.length > 1 ? blds.map(b => ({ key: b.key, name: b.name, storeys: Number(b.storeys) || null })) : null;
   editor.building = editor.buildings ? editor.buildings[0].key : null;
   editor.byBuilding = {};
   editor.sel = null;
@@ -314,15 +321,18 @@ function commit(core) {
 
 /* What the canvas shows, in the lot's metres: the plate alone, or (with the context on) the lot with a margin
    round it, so the property line, the setback envelope, the streets and the neighbours stand behind the plate. */
-function viewOf(p, m, width) {
-  let v = { x0: p.x, y0: p.y, x1: p.x + p.width_m, y1: p.y + p.depth_m, ctx: false };
+function viewOf(p, m, width, more = []) {
+  // the plate in hand and, in a form of several buildings, the others beside it (`more`, their plates)
+  const all = [p, ...more], ux0 = Math.min(...all.map(q => q.x)), uy0 = Math.min(...all.map(q => q.y));
+  const ux1 = Math.max(...all.map(q => q.x + q.width_m)), uy1 = Math.max(...all.map(q => q.y + q.depth_m));
+  let v = { x0: ux0, y0: uy0, x1: ux1, y1: uy1, ctx: false };
   if (editor.context && m && m.lot) {
     const bb = m.lot.bbox || [0, 0, m.lot.frontage_m, m.lot.depth_m], pad = 9;
     // "plate": the plate large, with a margin of the site round it (the lot line and the setbacks where they fall in
     // it); "site": the whole lot and its streets, the plate small in it
-    const near = Math.max(5, 0.16 * Math.max(p.width_m, p.depth_m));
-    if (editor.zoom !== "site") v = { x0: p.x - near, y0: p.y - near, x1: p.x + p.width_m + near, y1: p.y + p.depth_m + near, ctx: true };
-    else v = { x0: Math.min(bb[0], p.x) - pad, y0: Math.min(bb[1], p.y) - pad - 5, x1: Math.max(bb[2], p.x + p.width_m) + pad, y1: Math.max(bb[3], p.y + p.depth_m) + pad, ctx: true };
+    const near = Math.max(5, 0.16 * Math.max(ux1 - ux0, uy1 - uy0));
+    if (editor.zoom !== "site") v = { x0: ux0 - near, y0: uy0 - near, x1: ux1 + near, y1: uy1 + near, ctx: true };
+    else v = { x0: Math.min(bb[0], ux0) - pad, y0: Math.min(bb[1], uy0) - pad - 5, x1: Math.max(bb[2], ux1) + pad, y1: Math.max(bb[3], uy1) + pad, ctx: true };
   }
   // a turned mass reaches past its own rectangle: the view takes the turned outline in
   const t = (editor.angle || 0) * Math.PI / 180;
@@ -332,7 +342,14 @@ function viewOf(p, m, width) {
     v.x0 = Math.min(v.x0, cx - hw - pad); v.x1 = Math.max(v.x1, cx + hw + pad); v.y0 = Math.min(v.y0, cy - hd - pad); v.y1 = Math.max(v.y1, cy + hd + pad);
   }
   v.s = (width - 2 * M) / Math.max(1, v.x1 - v.x0);
-  v.X = x => M + (x - v.x0) * v.s;
+  // two buildings one behind the other make a tall drawing: held to about the canvas's width (and 780 px), centred
+  // across, so both stand on one screen
+  let ox = 0;
+  if (more.length) {
+    const hMax = Math.max(420, Math.min(width * 1.05, 780)), sH = (hMax - 2 * M - 2 - (v.ctx ? 0 : 18)) / Math.max(1, v.y1 - v.y0);
+    if (sH < v.s) { ox = (width - 2 * M - (v.x1 - v.x0) * sH) / 2; v.s = sH; }
+  }
+  v.X = x => M + ox + (x - v.x0) * v.s;
   v.Y = y => M + (v.y1 - y) * v.s;
   // without the site behind it, room under the plate for the grid's distances and the caption (20 Nov 2026)
   v.H = (v.y1 - v.y0) * v.s + 2 * M + 2 + (v.ctx ? 0 : 18);
@@ -408,6 +425,71 @@ function zoneInner(z, r) {
     ${z.accessible ? `<circle cx="${f(r.x + 7)}" cy="${f(r.y + 7)}" r="3.2" fill="#245f9c"/>` : ""}
     ${r.w > 26 && r.d > 14 ? `<text x="${f(r.x + r.w / 2)}" y="${f(r.y + r.d / 2 + (two ? -1.5 : 4))}" font-size="11" font-weight="500" text-anchor="middle" fill="#1f2933">${h(zoneShort(z))}</text>` : ""}
     ${two ? `<text x="${f(r.x + r.w / 2)}" y="${f(r.y + r.d / 2 + 12)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(z.w)} × ${h(z.d)}</text>` : ""}`;
+}
+
+/* A form of several buildings: the ones not in hand, each with its plate (from the layout the engine returned beside
+   the one in hand, `layout.others`, else the massing's outline) and its blocks (as drawn here, else its own layout's).
+   Drawn beside the plate in hand, in half tone; a click or Enter takes one in hand (8 Dec 2026, Kai: "show the front
+   and rear building together. not separated when editing"). */
+const othersMemo = new WeakMap();
+function othersHere(L) {
+  if (!editor.buildings) return [];
+  const lays = (L.others || []).filter(o => o && o.plate && o.floors && o.building);
+  const pm = ((editor.massing && editor.massing.masses) || []).find(x => x.name === "proposed");
+  const outlines = (pm && pm.buildings) || [];
+  return editor.buildings.filter(b => String(b.key) !== String(editor.building)).map(b => {
+    const o = lays.find(x => String(x.building.key) === String(b.key));
+    const mb = outlines.find(x => String(x.key) === String(b.key));
+    const plate = o ? o.plate : mb && mb.footprint ? { x: Number(mb.footprint[0][0]), y: Number(mb.footprint[0][1]), width_m: mb.width_m, depth_m: mb.depth_m } : null;
+    if (!plate) return null;
+    let zones = editor.byBuilding[b.key];
+    if (!zones && o) { if (!othersMemo.has(o)) othersMemo.set(o, zonesFromLayout(o)); zones = othersMemo.get(o); }
+    return { key: b.key, name: b.name, plate, storeys: o ? o.floors.length : (b.storeys || (mb && mb.storeys) || 1), zones: zones || {} };
+  }).filter(Boolean);
+}
+
+// one plate with another behind it (a courtyard's front building), or in front of it (its rear building)
+const across = (a, b) => b.x < a.x + a.width_m - 0.05 && b.x + b.width_m > a.x + 0.05;
+const inFront = (q, all) => all.some(o => o !== q && o.y >= q.y + q.depth_m - 0.05 && across(q, o));
+const behindOne = (q, all) => all.some(o => o !== q && o.y + o.depth_m <= q.y + 0.05 && across(q, o));
+
+function otherSvg(o, V, plates) {
+  const f = v => v.toFixed(1), p = o.plate, lv = editor.level, has = lv < o.storeys;
+  const x = V.X(p.x), y = V.Y(p.y + p.depth_m), w = p.width_m * V.s, d = p.depth_m * V.s;
+  const zs = has ? (o.zones[String(lv)] || []) : [];
+  const blocks = zs.map(z => {
+    const r = rectOf(z, V);
+    return `<rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.d)}" fill="${ZONE_TONE[z.block] || "#eee"}" fill-opacity="0.55" stroke="#8a929c" stroke-width="0.6"${z.block === "void" ? ` stroke-dasharray="5 3"` : ""}/>`
+      + (r.w > 26 && r.d > 14 ? `<text x="${f(r.x + r.w / 2)}" y="${f(r.y + r.d / 2 + 4)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(zoneShort(z))}</text>` : "");
+  }).join("");
+  const what = has ? "select to edit" : `${o.storeys} storey${o.storeys === 1 ? "" : "s"}, none at ${floorName(lv)}`;
+  return `<g class="ed-other" data-ed-other="${h(o.key)}" tabindex="0" role="button" aria-label="${h(o.name)}${has ? `, ${zs.filter(z => isUnit(z.block)).length} homes on ${h(floorWords(lv))}` : `, no floor at ${h(floorName(lv))}`}: edit its plans">
+    <rect class="ed-other-plate" x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(d)}" fill="${has ? "#fbfbfa" : "none"}" stroke="#5f6672" stroke-width="1"${has ? "" : ` stroke-dasharray="6 3"`}/>
+    ${blocks}
+    <text x="${f(x + w / 2)}" y="${f(inFront(p, plates) ? y + d + 16 : y - 8)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3"><tspan font-weight="600" fill="#1f2933">${h(o.name)}</tspan> · ${h(what)}</text>
+  </g>`;
+}
+
+/* The one exit stair between a courtyard form's two buildings and the walkways and bridge to it (`layout.between`,
+   ffm/stair_between.py), on the floors each serves: the stair from the ground to the top floor it reaches, a walkway
+   or bridge on the floors homes are entered from it. Drawn, never edited: the engine places it from the two plates. */
+function courtyardSvg(L, V) {
+  const rec = L && L.between, lv = editor.level;
+  if (!rec || !rec.drawn) return "";
+  const f = v => v.toFixed(1), on = levels => (levels || []).map(Number).includes(lv);
+  const box = (r, fill, dash) => { const q = rectOf(r, V); return `<rect x="${f(q.x)}" y="${f(q.y)}" width="${f(q.w)}" height="${f(q.d)}" fill="${fill}" stroke="#5f6672" stroke-width="0.8"${dash ? ` stroke-dasharray="4 2"` : ""}/>`; };
+  const word = (r, text) => { const q = rectOf(r, V); return q.w > 44 && q.d > 11 ? `<text x="${f(q.x + q.w / 2)}" y="${f(q.y + q.d / 2 + 4)}" font-size="11" text-anchor="middle" fill="#1f2933" paint-order="stroke" stroke="#ffffff" stroke-width="3">${h(text)}</text>` : ""; };
+  let s = "";
+  for (const w of rec.walks || []) if (on(w.levels)) s += box(w, ZONE_TONE.corridor, true) + word(w, "open walkway");
+  for (const b of rec.bridges || []) if (on(b.levels)) s += box(b, ZONE_TONE.corridor, true) + word(b, "bridge");
+  const st = rec.stair, lv0 = st && st.levels ? Number(st.levels[0]) : 0, lv1 = st && st.levels ? Number(st.levels[1]) : 0;
+  if (st && lv >= lv0 && lv <= lv1) {
+    const q = rectOf(st, V), land = Math.min(Number(st.landing_m) || 0, st.w / 3), step = Math.max(0.28, 3 / V.s);
+    let treads = `<line x1="${f(q.x)}" y1="${f(q.y + q.d / 2)}" x2="${f(q.x + q.w)}" y2="${f(q.y + q.d / 2)}" stroke="#5f6672" stroke-width="0.7"/>`;
+    for (let t = st.x + land; t <= st.x + st.w - land + 1e-6; t += step) treads += `<line x1="${f(V.X(t))}" y1="${f(q.y)}" x2="${f(V.X(t))}" y2="${f(q.y + q.d)}" stroke="#8a929c" stroke-width="0.5"/>`;
+    s += box(st, ZONE_TONE.core) + treads + word(st, lv === lv1 && lv > lv0 ? "stair, top" : "exit stair");
+  }
+  return s ? `<g class="ed-court" pointer-events="none">${s}</g>` : "";
 }
 
 /* The selected block's ring and its three handles, drawn over every block (20 Nov 2026: the selected block was moved to
@@ -514,7 +596,14 @@ function renderEditor() {
   const boxW = Math.max(320, box.clientWidth || 600);
   const wide = boxW >= 760;
   const width = (wide ? boxW - 272 : boxW) - 4;
-  const V = viewOf(p, editor.massing, width), scale = V.s, H = V.H;
+  // a form of several buildings: the others stand beside the plate in hand, on the same canvas
+  const others = othersHere(L), court = L.between || null;
+  const V = viewOf(p, editor.massing, width, others.map(o => o.plate)), scale = V.s, H = V.H;
+  const inHand = editor.buildings ? (editor.buildings.find(b => String(b.key) === String(editor.building)) || {}).name : "";
+  // a building's name goes on the side away from the courtyard: a front building's on its street side (beside the
+  // street's own label), a rear one's on its far side; a rear building names no street side, which faces the courtyard
+  const plates = [p, ...others.map(o => o.plate)];
+  const handFront = !!inHand && inFront(p, plates), handBehind = !!inHand && behindOne(p, plates);
   // north up, as every plan: the canvas is drawn in the lot frame and turned as a whole where the context gives
   // the bearing; the pointer is read back in the turned group's own coordinates (wireEditor)
   const site = editor.massing && editor.massing.lot ? siteContext(state.site, editor.massing) : null;
@@ -593,8 +682,8 @@ function renderEditor() {
         <span class="help${cap.fsr_limit != null && !canAdd ? " warn-text" : ""}">${h(capNote)}${cap.height_limit_m != null ? ` · height ${h(cap.height_m)} of ${h(cap.height_limit_m)} m` : ""}</span></span>`;
   box.classList.toggle("ed-wide", wide);
   box.classList.toggle("ed-multi", !!editor.buildings);
-  const bldSwitch = editor.buildings ? `<span class="label">Building</span>
-      <div class="seg ed-buildings" role="group" aria-label="Building">${editor.buildings.map(b => `<button type="button" class="segbtn" data-ed-building="${h(b.key)}" aria-pressed="${b.key === editor.building}" title="Draw the plans of the ${h(b.name.toLowerCase())}">${h(b.name)}</button>`).join("")}</div>` : "";
+  const bldSwitch = editor.buildings ? `<span class="label" title="Every building stands on the plan; the one being edited takes the blocks, a click on another takes it in hand">Editing</span>
+      <div class="seg ed-buildings" role="group" aria-label="The building being edited">${editor.buildings.map(b => `<button type="button" class="segbtn" data-ed-building="${h(b.key)}" aria-pressed="${b.key === editor.building}" title="Edit the plans of the ${h(b.name.toLowerCase())}; the others stay on the plan">${h(b.name)}</button>`).join("")}</div>` : "";
   // the side-by-side layout is chosen by the box's width, so a window narrowed (or widened) past it draws again (26 Nov
   // 2026: opened wide and narrowed to 390 px, the plan stood 54 × 28 px beside a 260 px program column)
   if (!box._edResize && typeof ResizeObserver === "function") {
@@ -670,15 +759,24 @@ function renderEditor() {
           ${V.ctx ? contextSvg(editor.massing, V, sun) : ""}`)}
           <g class="ed-mass-turn" transform="rotate(${(-ang).toFixed(2)} ${(px0 + pw / 2).toFixed(1)} ${(py0 + pd / 2).toFixed(1)})">${UM(`
           <rect x="${px0.toFixed(1)}" y="${py0.toFixed(1)}" width="${pw.toFixed(1)}" height="${pd.toFixed(1)}" fill="#fbfbfa" stroke="#1f2933" stroke-width="1.2"/>
+          ${inHand && !handFront ? `<text x="${(px0 + pw / 2).toFixed(1)}" y="${(py0 - 15).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3"><tspan font-weight="600" fill="#1f2933">${h(inHand)}</tspan> · editing</text>` : ""}
           ${grid}${bandLines}${ticks}
           ${svgZones}
           <g pointer-events="none">${columns}</g>
           <rect class="ed-plate-handle ed-plate-w" x="${(px0 + pw + 3).toFixed(1)}" y="${(py0 + pd / 2 - 11).toFixed(1)}" width="8" height="22" rx="2" fill="#1f2933"><title>Drag to widen or narrow the plate</title></rect>
-          <text x="${(px0 + pw / 2).toFixed(1)}" y="${(py0 + pd + 34).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3">street side${streetName ? ` · ${h(streetName)}` : ""}</text>
+          ${handBehind ? "" : `<text x="${(px0 + pw / 2).toFixed(1)}" y="${(py0 + pd + 34).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3">${handFront ? `<tspan font-weight="600" fill="#1f2933">${h(inHand)}</tspan> · editing · ` : ""}street side${streetName ? ` · ${h(streetName)}` : ""}</text>`}
           <rect class="ed-plate-handle ed-plate-m" x="${(px0 - 14).toFixed(1)}" y="${(py0 + pd + 4).toFixed(1)}" width="11" height="11" rx="5.5" fill="#1f2933"><title>Drag to move the plate inside what the setbacks leave</title></rect>
           <rect class="ed-plate-handle ed-plate-d" x="${(px0 + pw / 2 - 11).toFixed(1)}" y="${(py0 - 11).toFixed(1)}" width="22" height="8" rx="2" fill="#1f2933"><title>Drag to deepen or shallow the plate</title></rect>
-          <g id="ed-ghost" pointer-events="none"></g>`)}</g></g>
-          <text x="${(frame.W / 2).toFixed(1)}" y="${(frame.H - 6).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3">${site && site.osm && site.osm.bearing != null ? "project north up" : "street at the bottom"} · plate ${h(p.width_m)} × ${h(p.depth_m)} m · walls on the ${h(r2(m))} m module of a ${h(editor.bay)} m bay${V.ctx ? " · property line dash-dot, setbacks red" : ""}</text>
+          <g id="ed-ghost" pointer-events="none"></g>`)}</g>${others.length || (court && court.drawn) ? U(courtyardSvg(L, V) + others.map(o => otherSvg(o, V, plates)).join("")) : ""}</g>
+          ${(() => {
+            // the foot line, its parts packed into as many lines as the canvas's width needs, at about 5.4 px a character
+            // of 11 px type, each line kept clear of the north arrow in the corner (8 Dec 2026: at 514 px it ran off both
+            // edges, at 310 px on a phone two lines still did)
+            const parts = [site && site.osm && site.osm.bearing != null ? "project north up" : "street at the bottom", `plate ${p.width_m} × ${p.depth_m} m`, `walls on the ${r2(m)} m module of a ${editor.bay} m bay`, ...(V.ctx ? ["property line dash-dot, setbacks red"] : [])];
+            const lines = [];
+            for (const s of parts) { const last = lines[lines.length - 1]; if (last && (last.length + 3 + s.length) * 5.4 <= frame.W - 60) lines[lines.length - 1] = `${last} · ${s}`; else lines.push(s); }
+            return lines.map((s, i) => `<text x="${(frame.W / 2).toFixed(1)}" y="${(frame.H - 6 - 14 * (lines.length - 1 - i)).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5f6672" paint-order="stroke" stroke="#ffffff" stroke-width="3">${h(s)}</text>`).join("");
+          })()}
           ${site && site.osm && site.osm.bearing != null ? northArrow(frame.W - 24, frame.H - 38, site.osm.bearing - turn, 10) /* bottom right, over the foot line (8 Dec 2026, Kai) */ : ""}
         </svg>
         <div class="ed-status">
@@ -688,6 +786,7 @@ function renderEditor() {
           ${L.daylight && L.daylight.status !== "pass" ? `<span class="help">${pill("conditional")} ${h(L.daylight.note)}</span>` : ""}
           ${past ? `<span class="help warn-text">${h(past)} <button type="button" class="btn btn-small" id="ed-fit-turn" title="Shrink the plate, keeping its proportions, until the turned mass stands inside the setback envelope">Fit the plate to the turn</button></span>` : ""}
           ${egF ? `<span class="help">${pill(egF.status)} Exits on this floor: ${h(egressLine(egF))}${egF.notes && egF.notes.length ? ` <span class="cont">· ${h(egF.notes[0])}</span>` : ""}</span>` : ""}
+          ${court && court.drawn ? `<span class="help">The exit stair between the buildings stands in the ${h(court.courtyard_m)} m courtyard, placed by the engine from the two plates${(court.walks || []).length ? `; open walkways on ${h([...new Set(court.walks.flatMap(w => w.levels || []))].sort((a, b) => a - b).map(floorName).join(", "))}` : ""}. Move a building's blocks and it follows on the next check.</span>` : court && court.why ? `<span class="help">${pill("conditional")} One exit stair between the buildings is not drawn: ${h(court.why)}.</span>` : ""}
           <details class="ed-more"><summary>Separation, parkade and adjacency</summary>
           ${nbGap != null || lotGap != null ? `<span class="help">Separation: ${nbGap != null ? `${h(nbGap.toFixed(1))} m to the nearest neighbouring building` : ""}${nbGap != null && lotGap != null ? "; " : ""}${lotGap != null ? `${h(lotGap.toFixed(1))} m to the nearest lot line` : ""}${sun ? `. Longest shadow at the equinox: ${h(Math.round(Math.max(...sun.map(x => x.len))))} m at 10 am` : ""}.</span>` : ""}
           ${pk ? `<span class="help">${h(pk)}</span>` : ""}
@@ -1356,6 +1455,9 @@ function wireEditor(box, ctx) {
       drag = { plate: e.target.classList.contains("ed-plate-m") ? "m" : e.target.classList.contains("ed-plate-w") ? "w" : "d", x0: e.clientX, y0: e.clientY, p0: loc(e), w: p.width_m, d: p.depth_m, moved: false };
       svg.setPointerCapture(e.pointerId); e.preventDefault(); return;
     }
+    // another building of the form: taken in hand, on the floor in view where it has one
+    const other = e.target.closest(".ed-other");
+    if (other) { e.preventDefault(); switchBuilding(other.dataset.edOther); return; }
     const g = e.target.closest(".ed-zone, .ed-selover");   // a block, or the selected one's handles over it
     if (!g) { if (editor.sel != null) select(null); return; }
     const i = Number(g.dataset.i);
@@ -1450,6 +1552,8 @@ function wireEditor(box, ctx) {
   svg.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "d") { e.preventDefault(); duplicateSel(ctx); return; }
     const k = e.key, g = e.target.closest && e.target.closest(".ed-zone");
+    const other = e.target.closest && e.target.closest(".ed-other");
+    if (other) { if (k === "Enter" || k === " ") { e.preventDefault(); editor.keepFocus = true; switchBuilding(other.dataset.edOther); } return; }
     if ((k === "Enter" || k === " ") && g) {
       e.preventDefault();
       const i = Number(g.dataset.i);
@@ -1686,8 +1790,11 @@ async function switchBuilding(key) {
   if (editor.dirty || editor.byBuilding[editor.building]) editor.byBuilding[editor.building] = JSON.parse(JSON.stringify(editor.zones));
   const first = editor.buildings[0].key, lay = (state.option && state.option.layout) || {};
   const kept = editor.byBuilding[key] || (key === first ? lay.zones : ((lay.by_building || {})[key] || {}).zones);
-  editor.building = key; editor.level = 0; editor.sel = null; editor.history = []; editor.homesWas = null;
-  const name = editor.buildings.find(b => b.key === key).name;
+  // the floor in view stays where the building taken in hand has it (both stand on the plan at once now), else its ground
+  const to = editor.buildings.find(b => b.key === key), was = othersHere(editor.result || state.run.layout).find(o => String(o.key) === String(key));
+  const storeys = (was && was.storeys) || to.storeys || 1;
+  editor.building = key; editor.level = editor.level < storeys ? editor.level : 0; editor.sel = null; editor.history = []; editor.homesWas = null;
+  const name = to.name;
   if (kept) {
     editor.zones = JSON.parse(JSON.stringify(kept));
     await checkPlacement();

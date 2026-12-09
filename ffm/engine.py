@@ -363,14 +363,16 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
             extra_open.append({"rule_id": "coverage.assembly_districts", "title": "The assembled lots are in different districts", "status": "uncertain",
                                "finding": f"The lots are zoned {named}. No one schedule covers the assembly, so its floor area, height and yards are not tested.",
                                "action": "Developer or architect: choose one district to test across the assembly (a rezoning), or run each lot by itself as zoned."})
-    # a district tested in place of the zoning in force: the outright answer belongs to the lot as zoned, which this
-    # run did not read, and the tested schedule's limits join what a rezoning is read against
+    # a district tested in place of the zoning in force: the option is designed to a schedule the lot does not have, so
+    # it is not allowed outright as zoned (8 Dec 2026, Kai: "Outright would not be allowed because R1-1 is different from
+    # RT-3"; it read "not assessed"), and the tested schedule's limits join what a rezoning is read against
     tested_d = tested_district(site)
     testing = bool(tested_d and tested and not outside)
     if testing:
-        zoned = in_force_district_of(site) or "not found"
-        outright = {"verdict": "not assessed", "fail": [], "conditional": [], "uncertain": [],
-                    "why": f"this run reads {tested_d}, a district tested here; the lot is zoned {zoned}, and a run of the lot as zoned gives its outright answer"}
+        zoned = in_force_district_of(site)
+        outright = {"verdict": "no", "fail": [], "conditional": [], "uncertain": [], "tested": tested_d, "in_force": zoned,
+                    "why": (f"the lot is zoned {zoned}; this option is designed to {tested_d}'s schedule, which only a rezoning gives the lot"
+                            if zoned else f"this option is designed to {tested_d}'s schedule, which the lot does not have; only a rezoning gives it")}
         by_rezoning = _verdict(policy_rules + outright_rules)
         by_rezoning["why"] = f"read against {tested_d}'s schedule as if Council had rezoned the lot to it; whether the City would support that rezoning is not tested"
         extra_open.append({"rule_id": "coverage.tested_district", "title": f"A rezoning to {tested_d} is tested, not in force", "status": "uncertain",
@@ -825,7 +827,13 @@ def routes(allowed: dict, outright_rules: list[dict]) -> dict[str, dict]:
     disc = [r for r in tested if by_discretion(r)]
     others = [r for r in tested if r not in disc]
     rest = _verdict(others)["verdict"]
-    if o["verdict"] == "not assessed":
+    if o.get("tested"):
+        # designed to another district's schedule: not outright as zoned, and no discretion reaches it (the Director of
+        # Planning relaxes a schedule's own limits; another district's are Council's to give by rezoning)
+        zoned = o.get("in_force") or "the zoning in force"
+        out = {"verdict": "no", "why": o.get("why")}
+        dsc = {"verdict": "no", "why": f"the Director of Planning may relax {zoned}'s limits, not give the lot {o['tested']}'s: that takes a rezoning"}
+    elif o["verdict"] == "not assessed":
         out = {"verdict": "not assessed", "why": o.get("why")}
         dsc = {"verdict": "not assessed", "why": o.get("why")}
     elif disc:

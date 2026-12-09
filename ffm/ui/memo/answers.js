@@ -57,11 +57,13 @@ export function answerAllowed(L, run = null, head = null) {
   const district = districtOf(site) || "the district";
   let body = "";
   // nothing was tested: say why, in the words answer 3 repeats with the person who settles it
-  if (o.why) body += `<p class="finding"><b>Not assessed:</b> ${h(o.why)}. The storeys, height and floor area in this memo are the option's own figures, not permitted ones; answer 3 names who reads the schedule.</p>`;
+  // a tested district (8 Dec 2026, Kai): not outright, because the lot is zoned otherwise; else nothing was tested
+  if (o.tested) body += `<p class="finding"><b>Not outright:</b> ${h(o.why)}.</p>`;
+  else if (o.why) body += `<p class="finding"><b>Not assessed:</b> ${h(o.why)}. The storeys, height and floor area in this memo are the option's own figures, not permitted ones; answer 3 names who reads the schedule.</p>`;
   // each finding cites the rule it came from (A1, its title), so a CD-1 site shows its own by-law's rules (17 Nov 2026)
   // a Fail here is against the district's own limits, without a rezoning; on an approved scheme it read as "failed"
   // (24 Nov 2026, critique), so the heading says what the limits are and what replaces them when a rezoning is proposed
-  const outSub = `Outright under ${h(district)} <span class="cont">· the limits without a rezoning${approved ? "; the rezoning below, approved, sets them now" : proposes && outLines.some(r => r.status === "fail") ? "; going past them is what the rezoning below is for" : ""}</span>`;
+  const outSub = o.tested ? `Read against ${h(o.tested)} <span class="cont">· the limits a rezoning to it would set; the lot is zoned ${h(o.in_force || district)}</span>` : `Outright under ${h(district)} <span class="cont">· the limits without a rezoning${approved ? "; the rezoning below, approved, sets them now" : proposes && outLines.some(r => r.status === "fail") ? "; going past them is what the rezoning below is for" : ""}</span>`;
   if (outLines.length) {
     // under an approved rezoning the outright limits are history, not failures: their rows wear the neutral mark and say
     // what settled them (26 Nov 2026, the second critique: "two red Fail pills on a rezoning Council approved")

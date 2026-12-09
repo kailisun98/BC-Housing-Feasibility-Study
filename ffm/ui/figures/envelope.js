@@ -91,7 +91,11 @@ export function envelopeFigure(run) {
   const allowed = o.verdict === "yes" || o.verdict === "yes, with conditions";
   const today = cd1 ? `Allowed today under ${h(district)}` : "Allowed today";
   let aHead, aNum = "", aSub = "";
-  if (notAssessed) {
+  if (o.tested) {
+    // a tested district (8 Dec 2026, Kai): the lot's own zoning was not read, but this building is not allowed by it
+    aHead = `<b>Allowed today${o.in_force ? ` under ${h(o.in_force)}` : ""}:</b> not this building`;
+    aSub = `${h(String(o.why || "").replace(/^./, c => c.toUpperCase()))}.`;
+  } else if (notAssessed) {
     aHead = `<b>Allowed today:</b> not assessed`;
     aSub = o.why ? `${h(String(o.why).replace(/^./, c => c.toUpperCase()))}.` : "The district's limits were not read for this site.";
   } else {

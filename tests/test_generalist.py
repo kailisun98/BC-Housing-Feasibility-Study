@@ -159,8 +159,15 @@ class TestedDistrict(unittest.TestCase):
     def test_the_answers_say_what_was_and_was_not_read(self):
         led = engine.evaluate(dict(SITE, tested_district="RM-4"), OPTION, ON, RULES)
         a = led["summary"]["answers"]["allowed"]
-        self.assertEqual(a["outright"]["verdict"], "not assessed")
+        # designed to a schedule the lot does not have: not allowed outright as zoned (8 Dec 2026, Kai), and no
+        # discretion reaches another district's limits
+        self.assertEqual(a["outright"]["verdict"], "no")
         self.assertIn("zoned RM-1", a["outright"]["why"])
+        self.assertIn("only a rezoning", a["outright"]["why"])
+        self.assertEqual((a["outright"]["tested"], a["outright"]["in_force"]), ("RM-4", "RM-1"))
+        self.assertEqual(a["routes"]["outright"]["verdict"], "no")
+        self.assertEqual(a["routes"]["discretion"]["verdict"], "no")
+        self.assertIn("takes a rezoning", a["routes"]["discretion"]["why"])
         self.assertIn(a["by_rezoning"]["verdict"], ("no", "not yet confirmed", "yes, with conditions"))
         self.assertNotEqual(a["by_rezoning"]["verdict"], "yes")
         item = next(u for u in led["summary"]["answers"]["unsure"] if u["rule_id"] == "coverage.tested_district")

@@ -1720,8 +1720,10 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   through /impeccable, Kai choosing from two wireframes).** *Every first visit is asked*, whatever the link: before,
   a first visit on a link to a memo or the walkthrough opened with no role and never asked. `roles.initRoles` opens
   the question whenever no role is kept and the link names none; the link's memo opens underneath, and a layout the
-  link named (`?mode=`) is kept by the first answer (`keepLayout`). Not asked: a kept role, a link that names the
-  role (the site's doors and its address form), and a memo a person sent (`#send=`, laid out for whoever it was sent
+  link named (`?mode=`) is kept by the first answer (`keepLayout`). Since 9 Dec (Kai: "when opening the tool, it
+  should ask what you are") a kept role is asked too, once a tab (`ASKED_KEY`, sessionStorage), with the question
+  opening on it, so Continue, Close or Esc keeps it. Not asked: a reload or a link inside a tab already asked, a link
+  that names the role (the site's doors and its address form), and a memo a person sent (`#send=`, laid out for whoever it was sent
   to). *The question is a list and a panel* (Kai chose it over a grid of tiles with pop-up text): the roles down the
   left, each with a small drawing; the panel beside them shows the role in hand, with the drawing larger, its line,
   its steps, its note and the one button. The panel follows a mouse down the list and the keyboard's focus (arrow

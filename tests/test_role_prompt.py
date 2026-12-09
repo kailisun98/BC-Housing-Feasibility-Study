@@ -11,16 +11,26 @@ UI = Path(__file__).resolve().parent.parent / "ffm" / "ui"
 read = lambda name: (UI / name).read_text(encoding="utf-8")
 
 
-class EveryFirstVisitIsAsked(unittest.TestCase):
-    def test_a_first_visit_is_asked_whatever_the_link(self):
-        roles = read("roles.js")
-        init = roles.split("export function initRoles()")[1]
-        self.assertIn("else if (!sentMemo()) { keepLayout = layoutNamed; openRoleDialog(); }", init)
+class EveryOpeningIsAsked(unittest.TestCase):
+    """9 Dec 2026, Kai: "when opening the tool, it should ask what you are". Before, only a first visit was asked: a role
+    kept from an earlier visit opened the tool without the question."""
+
+    def test_every_opening_is_asked_whatever_the_link(self):
+        init = read("roles.js").split("export function initRoles()")[1]
+        self.assertIn("if (!sentMemo() && !named && !(kept && asked)) {", init)
+        self.assertIn("keepLayout = layoutNamed;", init)
+        self.assertNotIn("else if (!sentMemo())", init)
         self.assertNotIn("else if (!steered) openRoleDialog();", init)
 
-    def test_a_kept_role_or_a_link_that_names_one_is_not_asked_again(self):
-        init = read("roles.js").split("export function initRoles()")[1]
+    def test_a_kept_role_is_asked_once_a_tab_and_comes_up_chosen(self):
+        roles = read("roles.js")
+        init = roles.split("export function initRoles()")[1]
+        self.assertIn('const ASKED_KEY = "ffm.role.asked";', roles)
+        self.assertIn('sessionStorage.getItem(ASKED_KEY) === "1"', init)
+        self.assertIn('sessionStorage.setItem(ASKED_KEY, "1")', init)
+        # the page is laid out for the kept role first, and the question opens on it, so Continue, Close or Esc keeps it
         self.assertLess(init.index("if (kept) setRole(kept"), init.index("openRoleDialog();"))
+        self.assertIn("pick = currentRole();", roles)
 
     def test_a_layout_the_link_named_is_kept_by_the_first_answer(self):
         roles = read("roles.js")

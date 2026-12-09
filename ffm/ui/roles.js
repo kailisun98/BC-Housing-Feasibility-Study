@@ -364,8 +364,10 @@ export function openRoleDialog() {
   else if (head) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
 }
 
-/* Wires the bar's button and takes the kept role. The question opens by itself only on a first visit that no link
-   steers; a link's layout is kept, and the role is read from it where none was chosen. */
+const ASKED_KEY = "ffm.role.asked";       // sessionStorage: this tab has been asked who is reading
+
+/* Wires the bar's button and takes the kept role. The question opens by itself each time the tool is opened, once a
+   tab; a link's layout is kept, and the role is read from it where none was chosen. */
 export function initRoles() {
   const b = $("#role-btn");
   if (b) b.addEventListener("click", openRoleDialog);
@@ -379,7 +381,17 @@ export function initRoles() {
   // every first visit is asked, whatever the link (7 Dec 2026, Kai: "after users open the tool from the website for the
   // first time, there should be an automatic prompt asking for roles"; before, a link to a memo or the walkthrough
   // opened with no role and never asked). The link's memo opens underneath, and a layout it named is kept. A memo a
-  // person sent is the exception: it is laid out for whoever it was sent to (send.js), who is asked only if it says not
-  else if (!sentMemo()) { keepLayout = layoutNamed; openRoleDialog(); }
+  // person sent is the exception: it is laid out for whoever it was sent to (send.js), who is asked only if it says not.
+  // Since 9 Dec 2026 a kept role is asked too (Kai: "when opening the tool, it should ask what you are"). The page is
+  // laid out for it first and the question opens on it, so Continue, Close or Esc keeps it. A kept role is asked once
+  // a tab, so a reload or a link inside the tool does not ask again. A link that names the role (one of the site's
+  // doors) has just been answered and is not asked; with no role kept, every opening still asks, as before.
+  let asked = false;
+  try { asked = sessionStorage.getItem(ASKED_KEY) === "1"; } catch (e) { /* storage off: asked each opening */ }
+  if (!sentMemo() && !named && !(kept && asked)) {
+    try { sessionStorage.setItem(ASKED_KEY, "1"); } catch (e) { /* storage off */ }
+    keepLayout = layoutNamed;
+    openRoleDialog();
+  }
   syncRoleButton();
 }

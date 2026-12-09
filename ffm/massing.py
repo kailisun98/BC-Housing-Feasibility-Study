@@ -38,13 +38,25 @@ PLATE_TOWER_DEPTH_M = 21.0
 MIDRISE_MAX_STOREYS = 6
 
 
-def plate_dims(plate_m2: float, env_w: float, env_d: float, storeys: int) -> tuple[float, float]:
+def tower_depth(slab_m: float | None) -> float:
+    """The depth a tower's plate keeps (8 Dec 2026, Kai: the homes' bedrooms and living rooms each want window wall):
+    the slab its homes want (`layout.slab_depth_m`: two strips as deep as the homes' areas over their window walls, and
+    the corridor), held between a mid-rise's 12 m and PLATE_TOWER_DEPTH_M; that 21 m where the homes are not known. A
+    21 m plate made a two-bedroom 9.6 m deep and 9.45 m wide for its rooms' windows, 14% more floor than its brief. Pure."""
+    if not slab_m:
+        return PLATE_TOWER_DEPTH_M
+    # to the half metre, so a mix a home or two apart draws the same plate
+    return min(PLATE_TOWER_DEPTH_M, max(PLATE_MIN_DEPTH_M, round(float(slab_m) * 2) / 2))
+
+
+def plate_dims(plate_m2: float, env_w: float, env_d: float, storeys: int, slab_m: float | None = None) -> tuple[float, float]:
     """The proposed plate's width and depth inside the plate box (env_w × env_d): it keeps a usable depth, a mid-rise's
-    12 m or a tower's 21 m, as far as the box allows, and gives up width instead. Pure; massing.build and the
-    suggestion's homes (suggest.py) both read it, so the homes are counted on the plate that is drawn."""
+    12 m or a tower's (`tower_depth`: the slab its homes want, `slab_m`, else 21 m), as far as the box allows, and gives
+    up width instead. Pure; massing.build and the suggestion's homes (suggest.py) both read it, so the homes are counted
+    on the plate that is drawn."""
     if not env_w:
         return 0.0, float(env_d)
-    want = PLATE_TOWER_DEPTH_M if int(storeys or 1) > MIDRISE_MAX_STOREYS else PLATE_MIN_DEPTH_M
+    want = tower_depth(slab_m) if int(storeys or 1) > MIDRISE_MAX_STOREYS else PLATE_MIN_DEPTH_M
     d = min(env_d, max(plate_m2 / env_w, min(env_d, want)))
     w = min(env_w, plate_m2 / d) if d else env_w
     return w, d
@@ -403,8 +415,12 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         # The old street side's outward normal (0, -1) turns to (sin θ, -cos θ); it is on the right where sin θ > 0.7.
         at_right = math.sin(math.radians(oriented["orientation"]["rotate_deg"])) > 0.7
 
+    # a tower slab as deep as its homes want (layout.program_slab_m: their areas over their rooms' window walls)
+    from .layout import program_slab_m
+    slab = program_slab_m(option, ledger) if int(option.get("storeys") or 1) > MIDRISE_MAX_STOREYS else None
+
     def footprint(plate_m2: float, n_storeys: int = 1) -> tuple[list[list[float]], float, float]:
-        w, d = plate_dims(plate_m2, env_w, env_d, n_storeys)
+        w, d = plate_dims(plate_m2, env_w, env_d, n_storeys, slab)
         x0 = box["x"] + (env_w - w if at_right else 0.0)
         return lot_rect(x0, box["y"], w, d), w, d
 
@@ -478,7 +494,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         "derived_from": ["option.gfa_m2", "option.storeys", "option.setbacks_m", "option.floor_to_floor_m"]
                         + (["option.storey_heights_m"] if own_heights else [])
                         + ([f"option.construction_type ({ctype.get('construction_label') or ctype['construction_type']})"] if ctype.get("construction_type") else [])
-                        + (["option.massing.width_m", "option.massing.depth_m"] if given else [])
+                        + (["option.massing.width_m", "option.massing.depth_m"] if given else
+                           [f"option.units (a tower slab {tower_depth(slab):g} m deep, its homes' areas over their rooms' window wall)"] if slab and abs(depth - tower_depth(slab)) < 0.01 else [])
                         + (["option.massing"] if placement else []) + (["site.front_face"] if oriented else []),
     })
     if own_heights:

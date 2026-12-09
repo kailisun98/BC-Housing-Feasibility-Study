@@ -388,7 +388,12 @@ class TheRestOfTheOpenList(unittest.TestCase):
         o = dict(READY, unit_area_allowance=1.0)
         L2 = evaluate(SITE, o, AS_OF)
         tight = layout.solve(SITE, o, L2, massing.build(SITE, o, L2))
-        self.assertGreater(tight["units_placed"], base["units_placed"])
+        # the homes are drawn at the architect's sizes; on this 9.15 m strip a family home's width is its rooms' window wall
+        # (8 Dec 2026), not its area, so smaller homes no longer buy more of them here, but never fewer
+        size = lambda lay, k: next(b["gross_m2_each"] for b in lay["program"] if b["key"] == k)      # noqa: E731
+        for k in ("studio", "one_bed", "two_bed", "three_bed_plus"):
+            self.assertLess(size(tight, k), size(base, k))
+        self.assertGreaterEqual(tight["units_placed"], base["units_placed"])
         wild = dict(READY, unit_area_allowance=5)                                                  # out of range: ignored
         L3 = evaluate(SITE, wild, AS_OF)
         self.assertEqual(layout.solve(SITE, wild, L3, massing.build(SITE, wild, L3))["units_placed"], base["units_placed"])

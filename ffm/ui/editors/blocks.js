@@ -50,8 +50,10 @@ const mod = () => editor.bay / editor.divide;
 const ceilM = v => r2(Math.max(1, Math.ceil(v / mod() - 1e-6)) * mod());
 /* a unit's width on the grid, as the solver's: the nearest whole number of modules, as long as that keeps the
    unit at or over the BC Housing minimum with its partitions; otherwise the next module up */
-/* and never narrower than the home's minimum width (the program's `min_width_m`), nor more than DEPTH_RATIO times as
-   deep as it is wide: the engine's declared placeholders (layout.py, UNIT_MIN_WIDTH_M, UNIT_DEPTH_RATIO_MAX) */
+/* and never narrower than the home's minimum width along one window wall (the program's `min_width_m`, the engine's
+   `unit_min_width`: its type's width or the window wall its living room and bedrooms need, 8 Dec 2026), nor more than
+   DEPTH_RATIO times as deep as it is wide: the engine's declared placeholders (layout.py, UNIT_MIN_WIDTH_M,
+   UNIT_WINDOW_M, UNIT_DEPTH_RATIO_MAX; tests/test_window_wall.py keeps DEPTH_RATIO equal to it) */
 const DEPTH_RATIO = 2.5;
 const unitW = (gross, minGross, strip, minW = 0) => {
   const near = Math.max(1, Math.round(gross / strip / mod())) * mod(), least = Math.max(minW || 0, strip / DEPTH_RATIO);
@@ -513,9 +515,13 @@ function selBarHtml(L, zs) {
   const prog = (L.program || []).find(b => b.key === sel.block);
   const gross = prog && prog.gross_m2_each, least = (prog && prog.min_gross_m2_each) || gross, a = sel.w * sel.d;
   const over = !gross ? "" : (a > gross * 1.15 ? ` <span class="warn-text">· ${fmtNum(Math.round(a - gross))} m² over the ${fmtNum(Math.round(gross))} m² the program carries</span>` : (a + 0.5 < least ? ` <span class="warn-text">· ${fmtNum(Math.round(least - a))} m² under its ${fmtNum(Math.round(least))} m² minimum</span>` : ""));
-  // a home narrower than its type's minimum, or more than DEPTH_RATIO times as deep as wide (width along the plate)
-  const minW = prog && prog.min_width_m;
-  const thin = !minW ? "" : (sel.w + 0.05 < minW ? ` <span class="warn-text">· ${h(r2(minW - sel.w))} m under its ${h(minW)} m minimum width</span>`
+  // a home short of window wall for its living room and bedrooms, as the engine read it at the last check
+  // (`proportions.short_window`, 8 Dec 2026: a corner counts both faces, so the width alone cannot say); else narrower
+  // than its type's base width, or more than DEPTH_RATIO times as deep as wide (width along the plate)
+  const short = isUnit(sel.block) && ((L.proportions || {}).short_window || []).find(s => s.level === editor.level && Math.abs(s.x - sel.x) < 0.02 && Math.abs(s.y - sel.y) < 0.02);
+  const minW = prog && (prog.base_width_m != null ? prog.base_width_m : prog.min_width_m);
+  const thin = short ? ` <span class="warn-text" title="${h(prog && prog.rooms ? `Its rooms on the window wall: ${prog.rooms}` : "")}">· ${h(r2(short.window_m))} m of window wall, under the ${h(short.need_m)} m its living room${sel.block === "studio" ? " needs" : " and bedrooms need"}</span>`
+    : !minW ? "" : (sel.w + 0.05 < minW ? ` <span class="warn-text">· ${h(r2(minW - sel.w))} m under its ${h(minW)} m minimum width</span>`
     : (sel.d / sel.w > DEPTH_RATIO + 0.01 ? ` <span class="warn-text">· ${h((sel.d / sel.w).toFixed(1))} times as deep as wide (${DEPTH_RATIO} at most)</span>` : ""));
   // a program block can be turned into another program where it stands; the cores and corridors are structure
   const structure = sel.block === "core" || sel.block === "corridor";

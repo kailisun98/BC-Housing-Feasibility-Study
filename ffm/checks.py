@@ -1938,7 +1938,7 @@ def assumption(site, option, p) -> Result:
     return _r(INFO, (p.get("summary") or "assumption") + ".", vals)
 
 
-TOWER_PLATE_DEPTH_M = 21.0      # the depth the massing gives a tower plate (massing.PLATE_TOWER_DEPTH_M); a placeholder
+TOWER_PLATE_DEPTH_M = 21.0      # the deepest the massing draws a tower plate (massing.PLATE_TOWER_DEPTH_M; since 8 Dec 2026 shallower where its homes' window walls ask, massing.tower_depth); a placeholder
 TOWER_PLATE_DEFAULT_M2 = 650.0  # the plate the massing draws where the option states none (layout TYPOLOGY_ASSUMPTIONS)
 TOWER_PLATE_MIN_M2 = 250.0      # the smallest tower plate the massing draws (a declared placeholder)
 TOWER_ROOM_MIN_M = 15.0         # a declared placeholder: narrower than this, the room the setbacks leave is no tower's

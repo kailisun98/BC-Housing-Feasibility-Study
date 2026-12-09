@@ -268,18 +268,25 @@ class Editor(unittest.TestCase):
         # the solver's homes on this plate already stand within both
         self.assertEqual(self.solved["proportions"]["status"], "pass")
         widths = {b["key"]: b["min_width_m"] for b in self.solved["program"] if b["key"] in layout.UNIT_KEYS}
-        # the option has no four-bedroom homes (a type since 5 Dec 2026): every type it has takes its width
-        self.assertEqual(widths, {k: v for k, v in layout.UNIT_MIN_WIDTH_M.items() if k != "four_bed"})
+        # the option has no four-bedroom homes (a type since 5 Dec 2026): every type it has takes its width, which is
+        # the window wall its living room and bedrooms need where that is more than the base width (8 Dec 2026)
+        self.assertEqual(widths, {k: layout.unit_min_width(k) for k in layout.UNIT_MIN_WIDTH_M if k != "four_bed"})
+        self.assertEqual({k: b["base_width_m"] for b in self.solved["program"] for k in [b["key"]] if k in layout.UNIT_KEYS},
+                         {k: v for k, v in layout.UNIT_MIN_WIDTH_M.items() if k != "four_bed"})
         # on a deep plate a home is as wide as its minimum and its depth ask, not its area over the depth alone
         deep = dict(OPTION, massing={"width_m": 69.6, "depth_m": 27.0})
         md = massing.build(SITE, deep, self.L)
         lay = layout.solve(SITE, deep, self.L, md)
         strip = lay["plate"]["unit_depth_m"]
         self.assertGreater(strip, 12)
+        p = lay["plate"]
         for fl in lay["floors"]:
             for z in fl["zones"]:
                 if z.get("unit"):
                     self.assertGreaterEqual(z["w"] + 0.02, max(layout.UNIT_MIN_WIDTH_M[z["unit"]], strip / layout.UNIT_DEPTH_RATIO_MAX), z)
+                    # and its window wall holds its living room and bedrooms (a corner home counts the plate's side)
+                    self.assertGreaterEqual(layout.window_walls(z, p["x"], p["y"], p["width_m"], p["depth_m"], blank=p.get("blank_sides") or ())["m"] + 0.05,
+                                            layout.UNIT_WINDOW_M[z["unit"]], z)
         self.assertEqual(lay["proportions"]["status"], "pass")
 
     def test_a_cut_out_is_a_window_wall(self):
@@ -296,11 +303,16 @@ class Editor(unittest.TestCase):
         hand = layout.place_zones(SITE, OPTION, self.L, self.m, z)
         self.assertEqual((hand["proportions"]["status"], hand["proportions"]["narrow_units"], hand["proportions"]["slender_units"]), ("conditional", 1, 1))
         self.assertTrue(any(w.startswith("Proportions") for w in hand["warnings"]))
-        # and it is a problem to fix before issuing, as a home under its area is
+        # and it is a problem to fix before issuing, as a home under its area is; the same home is short of window wall
+        # too, said once, as narrow
         narrow = [g for g in hand["geometry"] if g["kind"] == "narrow"]
         self.assertEqual(len(narrow), 1)
         self.assertIn("3.0 m wide, under the 7.5 m", narrow[0]["note"])
-        self.assertNotIn("narrow", [g["kind"] for g in layout.place_zones(SITE, OPTION, self.L, self.m, self.zones)["geometry"]])
+        self.assertEqual(hand["proportions"]["short_window_units"], 1)
+        self.assertNotIn("window", [g["kind"] for g in hand["geometry"]])
+        kinds = [g["kind"] for g in layout.place_zones(SITE, OPTION, self.L, self.m, self.zones)["geometry"]]
+        self.assertNotIn("narrow", kinds)
+        self.assertNotIn("window", kinds)
 
     def test_small_rooms_are_rooms_and_the_solvers_own_plan_passes_its_own_check(self):
         # narrow rooms side by side across a strip's whole depth are gathered into one width, one behind another

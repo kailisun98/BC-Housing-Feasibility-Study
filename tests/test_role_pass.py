@@ -76,14 +76,16 @@ class Sale(unittest.TestCase):
         self.assertIsNone(pf["sale"]["revenue"])
 
     def test_a_price_gives_the_margin_and_a_dear_lot_a_loss(self):
-        _, _, pf = run(money_view="sale", public_funding=False, tenure="other", finance={"sale_price_per_m2_cad": 12000})
+        # $13,000 a m² (12,000 until 8 Dec 2026, when every bedroom and the living room took a window wall and the plans
+        # placed 65 homes on this plate where they had placed 70: less floor to sell for the same cost)
+        _, _, pf = run(money_view="sale", public_funding=False, tenure="other", finance={"sale_price_per_m2_cad": 13000})
         s = pf["sale"]
         self.assertEqual(pf["verdict"]["word"], "margin")
-        self.assertEqual(s["revenue"], round(s["saleable_m2"] * 12000))
+        self.assertEqual(s["revenue"], round(s["saleable_m2"] * 13000))
         self.assertGreater(s["margin"], 0)
         self.assertIsNone(proforma.next_step(pf))
         _, _, dear = run(money_view="sale", public_funding=False, tenure="other",
-                         finance={"sale_price_per_m2_cad": 12000, "land_cost_cad": 5_000_000})
+                         finance={"sale_price_per_m2_cad": 13000, "land_cost_cad": 5_000_000})
         self.assertEqual(dear["verdict"]["word"], "loss")
         self.assertLess(dear["sale"]["margin"], 0)
         self.assertEqual(proforma.VERDICT_WORDS["loss"], "Costs more than it sells for")

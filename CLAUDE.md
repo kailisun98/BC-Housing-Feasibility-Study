@@ -3488,6 +3488,8 @@ Kai: "Yes, fix 1". What a later session must know:
   not); `in_transit_oriented_area` left null on purpose until the City's TOA map is checked.
 - `options/*.json`: setbacks 3.7 / 6.0 / 3.0 m assumed; rent tiers and accessible units null in the
   as-approved option; the what-if option is hypothetical and labelled as such.
+- Room widths along the window wall (`ffm/rooms.py`, 8 Dec 2026): dimensions.com's typical layouts, not minimums; the
+  0.15 m of wall a room is First Read's own.
 - RM-1 outright figures (FSR 1.20, 10.7 m) are cited from the referral report; verify against the
   consolidated district schedule when convenient.
 - District schedules (16 Nov 2026, `rules/a_zoning_district.json`): RT-3 is read from Kai's saved PDF

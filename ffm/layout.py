@@ -24,7 +24,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from . import boundary
+from . import boundary, rooms
 from .checks import FOUR_BED_NET_M2
 from .massing import MIDRISE_MAX_STOREYS, date_words
 from .suggest import ASSUMPTIONS
@@ -77,6 +77,45 @@ FAMILY_KEYS = ("four_bed", "three_bed_plus")     # the homes `family_low` stacks
 # (5 Dec 2026, the wish list's building model) is BC Housing's 112 m²; its width is a placeholder of the same kind.
 UNIT_MIN_WIDTH_M = {"studio": 4.0, "one_bed": 5.5, "two_bed": 7.5, "three_bed_plus": 9.5, "four_bed": 11.5}
 UNIT_DEPTH_RATIO_MAX = 2.5
+# The window wall a home needs (8 Dec 2026, Kai: "Each bedroom would require window space as does the living room"):
+# its living room and every bedroom side by side on an outside wall, read from dimensions.com's layouts (ffm/rooms.py,
+# declared placeholders). A home's window wall is every side it has on the outside of the plate or on a cut-out: a
+# corner home counts both faces, a through home both ends (`window_walls`). A home with one window wall is at least the
+# larger of its type's least width and this (`unit_min_width`); a corner home may be narrower along its main face, its
+# side giving the rest.
+UNIT_WINDOW_M = dict(rooms.FRONTAGE_M)
+
+
+def unit_min_width(key: str) -> float:
+    """The least width a home of this type takes along its one window wall: its type's least width (UNIT_MIN_WIDTH_M)
+    or the window wall its living room and bedrooms need (UNIT_WINDOW_M), the larger. Pure."""
+    return round(max(UNIT_MIN_WIDTH_M.get(key, 0.0), UNIT_WINDOW_M.get(key, 0.0)), 2)
+
+
+def home_strip_m(units: dict, gross_each: dict) -> float | None:
+    """How deep a strip of homes is, from its window wall back, for the program's homes at their areas to run along the
+    face as far as their living rooms and bedrooms need of window wall (8 Dec 2026): Σ homes × gross area over Σ homes ×
+    UNIT_WINDOW_M. A deeper strip makes each home longer along the face than its area asks, to keep its rooms on the
+    window wall, so floor goes to homes larger than their brief; a shallower one is longer than its rooms need. About
+    8.2 m for family homes, 9.8 m for studios. None with no homes. Pure."""
+    n_g = sum(int(n or 0) * float(gross_each.get(k) or 0) for k, n in units.items() if k in UNIT_WINDOW_M)
+    n_w = sum(int(n or 0) * UNIT_WINDOW_M[k] for k, n in units.items() if k in UNIT_WINDOW_M and gross_each.get(k))
+    return round(n_g / n_w, 2) if n_g > 0 and n_w > 0 else None
+
+
+def slab_depth_m(units: dict, gross_each: dict) -> float | None:
+    """The depth of a double-loaded plate whose two strips of homes are `home_strip_m` deep, with the corridor between
+    them: what a tower slab is drawn at (massing.plate_dims holds it between a mid-rise's and a tower's depth). Pure."""
+    strip = home_strip_m(units, gross_each)
+    return round(2 * strip + LAYOUT_ASSUMPTIONS["corridor_width_m"][0], 2) if strip else None
+
+
+def program_slab_m(option: dict, ledger: dict) -> float | None:
+    """`slab_depth_m` for the option's own homes at the sizes the layout draws them (`blocks`)."""
+    us = [b for b in blocks(option, ledger)["blocks"] if b["key"] in UNIT_KEYS]
+    return slab_depth_m({b["key"]: b["count"] for b in us}, {b["key"]: b["gross_m2_each"] for b in us})
+
+
 SLACK_SHARE_MAX = 0.35          # a declared placeholder: homes take a leftover beside them only up to this share of their own length
 SLACK_SAID = 0.05               # and the notes count the homes that grew by more than this
 UNIT_LABEL = {"studio": "Studio", "one_bed": "One-bedroom", "two_bed": "Two-bedroom", "three_bed_plus": "Three-bedroom+", "four_bed": "Four-bedroom"}
@@ -120,6 +159,14 @@ def _find(results: list[dict], check: str | None = None, rule_id: str | None = N
 
 # ---------------------------------------------------------------- the program as blocks
 
+def _widths_of(k: str) -> dict[str, Any]:
+    """A home type's widths on its program block: `min_width_m` the least along one window wall (`unit_min_width`, what
+    the solver and the block editor size a home to), `base_width_m` its type's least width along its main face, which a
+    corner home keeps (UNIT_MIN_WIDTH_M), `window_m` the window wall its living room and bedrooms need, and `rooms` those
+    rooms in words. Pure."""
+    return {"min_width_m": unit_min_width(k), "base_width_m": UNIT_MIN_WIDTH_M[k], "window_m": UNIT_WINDOW_M.get(k, 0.0), "rooms": rooms.rooms_words(k)}
+
+
 def blocks(option: dict, ledger: dict) -> dict[str, Any]:
     """Every block with its area and where the area came from: the unit counts from the option, the net areas from
     layer D (BC Housing minimums, plus the suggestion's design allowance), the rest declared placeholders."""
@@ -151,10 +198,10 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
         if isinstance(own_gross, (int, float)) and not isinstance(own_gross, bool) and own_gross > 0:
             # a building of a by-law form (an R1-1 multiplex): the form's own floor-area band for the home, not BC Housing's
             gross = round(float(own_gross), 1)
-            out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": round(gross / partition, 1), "gross_m2_each": gross, "min_gross_m2_each": gross, "min_width_m": UNIT_MIN_WIDTH_M[k], "area_m2": round(gross * n, 1),
+            out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": round(gross / partition, 1), "gross_m2_each": gross, "min_gross_m2_each": gross, **_widths_of(k), "area_m2": round(gross * n, 1),
                         "source": "option.massing.buildings", "note": f"{n} × at least {gross:g} m² of floor, the by-law form's own band for the home"})
             continue
-        out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": net, "gross_m2_each": gross, "min_gross_m2_each": round(float(mins[k]) * partition, 1), "min_width_m": UNIT_MIN_WIDTH_M[k], "area_m2": round(gross * n, 1),
+        out.append({"key": k, "label": UNIT_LABEL[k], "count": n, "net_m2_each": net, "gross_m2_each": gross, "min_gross_m2_each": round(float(mins[k]) * partition, 1), **_widths_of(k), "area_m2": round(gross * n, 1),
                     "source": (areas_rule or {}).get("rule_id") or "placeholder", "note": f"{n} × {net} m² net ({mins[k]} m² minimum + {int((allowance - 1) * 100)}%), {gross} m² gross with partitions"})
     nonres = float(option.get("non_residential_gfa_m2") or 0)
     if nonres:
@@ -187,7 +234,8 @@ def blocks(option: dict, ledger: dict) -> dict[str, Any]:
     stalls = int(option.get("parking_spaces") or 0)
     parking = {"spaces": stalls, "area_m2": round(stalls * park_each, 1), "where": "below grade, not on the plates", "source": "placeholder" if stalls else None}
     return {"blocks": out, "units_total": n_total, "parking": parking,
-            "assumptions": [{"key": k, "value": v, "note": n} for k, (v, n) in LAYOUT_ASSUMPTIONS.items()]}
+            "assumptions": [{"key": k, "value": v, "note": n} for k, (v, n) in LAYOUT_ASSUMPTIONS.items()]
+                           + ([{"key": "window_wall_m", "value": {b["key"]: b["window_m"] for b in out if b["key"] in UNIT_KEYS}, "note": rooms.record()["note"]}] if n_total else [])}
 
 
 # ---------------------------------------------------------------- the solver
@@ -717,6 +765,17 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
     d0 = rows[0]["d"]
     units = [b for b in prog["blocks"] if b["key"] in UNIT_KEYS]
     acc_want = int(option.get("accessible_units") or 0)
+    # The window wall each row's homes have, a floor (8 Dec 2026): the row's outer face (the street, or the rear where it
+    # takes windows) and its inner face where a courtyard or a yard is behind it; back to back, the outer face alone. A
+    # home's living room and bedrooms stand on its floors' faces, so a home k floors high in a column w wide has w × faces ×
+    # k of window wall, which must hold its rooms (UNIT_WINDOW_M).
+    blank = blank_sides(site, massing)
+    if len(rows) == 2:
+        faces = [1 + (court_d > 0.3), (0 if "rear" in blank else 1) + (court_d > 0.3)]
+    else:
+        faces = [1 + (D > dr + 0.3 or "rear" not in blank)]
+    faces = [max(1, f) for f in faces]
+    need_w = lambda b, k, ri: float(b.get("window_m") or 0) / (faces[ri] * max(1, k))      # noqa: E731
 
     def pack(largest_first: bool, tall: bool, stack_first: bool, acc_first: bool) -> dict[str, Any]:
         floors = [{"level": lv, "name": "Ground floor" if lv == 0 else f"Level {lv + 1}", "z": _floor_z(option, lv, f2f), "zones": [], "spare_m2": 0.0} for lv in range(storeys)]
@@ -757,13 +816,15 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
             st["upper"] += lo > 0
             st["over_m2"] += max(0.0, c["w"] * rows[c["ri"]]["d"] * k - b["gross_m2_each"])
 
-        def over_one(g: float, cap: float) -> tuple[dict, int] | None:
+        def over_one(b: dict, cap: float) -> tuple[dict, int] | None:
+            g = b["gross_m2_each"]
             for c in cols:
                 free = storeys - c["top"]
                 if free <= 0 or c["w"] < w_min - 0.01:
                     continue
                 k = max(1, math.ceil(g / (c["w"] * rows[c["ri"]]["d"]) - 1e-9))
-                if k <= min(free, max_span) and c["w"] * rows[c["ri"]]["d"] * k <= g * cap + 0.01:
+                # and its floors' faces hold its living room and bedrooms (8 Dec 2026)
+                if k <= min(free, max_span) and c["w"] * rows[c["ri"]]["d"] * k <= g * cap + 0.01 and c["w"] + 0.01 >= need_w(b, k, c["ri"]):
                     return c, k
             return None
 
@@ -772,10 +833,12 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
             ks = [k for k in range(1, max_span + 1) if w_min * d0 * k <= g * over + 0.01] or [1]
             first = max(ks) if tall else min(ks)
             for k in [first] + [k for k in range(first + 1, max_span + 1)]:      # then taller and narrower, as a last resort
-                c = open_col(max(w_min, g / (d0 * k)))
-                if c:
-                    put_home(c, b, k)
-                    return True
+                # as wide as its area asks over k floors, and as its rooms' window wall asks on the row's faces
+                for ri in range(len(rows)):
+                    c = open_col(max(w_min, g / (d0 * k), need_w(b, k, ri)), [ri])
+                    if c:
+                        put_home(c, b, k)
+                        return True
             return False
 
         # the ground floor's own uses that are a program (a shop, a community room from the brief): a slice of the front
@@ -794,7 +857,7 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
         # home at grade, the smallest type there is; the homes placed next may stand over it, reached by their own stair
         for b in (sorted(units, key=lambda b: b["gross_m2_each"]) if acc_first else []):
             while acc_left and left_count[b["key"]]:
-                c = open_col(max(w_min, b["gross_m2_each"] / d0))
+                c = next((c for c in (open_col(max(w_min, b["gross_m2_each"] / d0, need_w(b, 1, ri)), [ri]) for ri in range(len(rows))) if c), None)
                 if not c:
                     break
                 put_home(c, b, 1, accessible=True)
@@ -803,13 +866,13 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
         for b in sorted(units, key=lambda b: b["gross_m2_each"], reverse=largest_first):
             g = b["gross_m2_each"]
             for _ in range(left_count[b["key"]]):
-                hit = over_one(g, over) if stack_first else None
+                hit = over_one(b, over) if stack_first else None
                 if hit:
                     put_home(hit[0], b, hit[1])
                     continue
                 if own_column(b):
                     continue
-                hit = over_one(g, over) or over_one(g, 2.0)     # over another home after all, larger than it asks
+                hit = over_one(b, over) or over_one(b, 2.0)     # over another home after all, larger than it asks
                 if hit:
                     put_home(hit[0], b, hit[1])
                     continue
@@ -1436,18 +1499,26 @@ def _solve_parts(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     import copy
     pm = next(x for x in massing["masses"] if x["name"] == "proposed")
 
-    def sub(r: dict) -> dict:
+    def meets(r: dict, o: dict) -> list[str]:
+        """The sides of part r that the other part o stands against: no windows there (8 Dec 2026)."""
+        tol = 0.05
+        along_x = min(r["x"] + r["w"], o["x"] + o["w"]) - max(r["x"], o["x"]) > 0.5
+        along_y = min(r["y"] + r["d"], o["y"] + o["d"]) - max(r["y"], o["y"]) > 0.5
+        return [s for s, hit in (("front", along_x and abs(o["y"] + o["d"] - r["y"]) <= tol), ("rear", along_x and abs(r["y"] + r["d"] - o["y"]) <= tol),
+                                 ("left", along_y and abs(o["x"] + o["w"] - r["x"]) <= tol), ("right", along_y and abs(r["x"] + r["w"] - o["x"]) <= tol)) if hit]
+
+    def sub(r: dict, other: dict) -> dict:
         mass = {k: v for k, v in pm.items() if k not in ("parts", "plate_origin", "angle_deg")}
         mass.update(footprint=[[r["x"], r["y"]], [r["x"] + r["w"], r["y"]], [r["x"] + r["w"], r["y"] + r["d"]], [r["x"], r["y"] + r["d"]]],
-                    plate_width_m=r["w"], plate_depth_m=r["d"])
+                    plate_width_m=r["w"], plate_depth_m=r["d"], closed_sides=meets(r, other))
         return {**massing, "masses": [mass] + [m for m in massing["masses"] if m["name"] != "proposed"]}
 
-    A = _solve_plate(site, option, ledger, sub(parts[0]), copy.deepcopy(prog))
+    A = _solve_plate(site, option, ledger, sub(parts[0], parts[1]), copy.deepcopy(prog))
     owed = {s["block"]: int(s["units"]) for s in A["shortfall"] if s.get("units")}
     flagged = sum(1 for fl in A["floors"] for z in fl["zones"] if z.get("accessible"))
     prog_b = {**prog, "units_total": sum(owed.values()), "no_lobby": True, "accessible_units": max(0, int(option.get("accessible_units") or 0) - flagged),
               "blocks": [{**b, "count": owed[b["key"]], "area_m2": round(owed[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed.get(b["key"])]}
-    B = _solve_plate(site, option, ledger, sub(parts[1]), prog_b)
+    B = _solve_plate(site, option, ledger, sub(parts[1], parts[0]), prog_b)
 
     x0, y0 = min(p["x"] for p in parts), min(p["y"] for p in parts)
     x1, y1 = max(p["x"] + p["w"] for p in parts), max(p["y"] + p["d"] for p in parts)
@@ -1650,6 +1721,11 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     pm, x0, y0, W, D, storeys, f2f = _plate(massing)
     if across:
         x0, y0, W, D = y0, x0, D, W
+    # the sides of the plate that take no windows, in this frame: a neighbour's lot line (`blank_sides`), and a side a
+    # part of the plate meets another part on (`closed_sides`, `_solve_parts`)
+    shut = set(blank_sides(site, massing)) | set(pm.get("closed_sides") or ())
+    if across:
+        shut = {{"left": "front", "right": "rear", "rear": "right", "front": "left"}[s] for s in shut}
     lane = lane_side(massing)
     lane_end = _lane_end(lane, across)
     street_end = "x0" if across else "y0"
@@ -1917,21 +1993,66 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
 
     # units: each one whole, in the first run with room for it, family units lowest and studios highest; the
     # accessible ones are the first placed, so they sit nearest the core on the lowest residential floor
-    def unit_width(b: dict, depth: float) -> float:
+    def unit_width(b: dict, depth: float, side: float = 0.0, faces: int = 1) -> float:
         """How long a unit runs along a strip of this depth: its gross area over the depth; on a grid the nearest
         whole number of modules, as long as that keeps it at or over the BC Housing minimum with its partitions,
-        otherwise the next module up."""
+        otherwise the next module up. Never shorter than the window wall its living room and bedrooms need (8 Dec 2026),
+        less what a corner's side gives (`side`, the strip's depth) and shared by the strip's faces (`faces`: 2 for a
+        home through from the street side to the lane side)."""
         width = b["gross_m2_each"] / depth
         # never narrower than the home's minimum width, nor so narrow that it is more than UNIT_DEPTH_RATIO_MAX times
         # as deep as it is wide (declared placeholders; 23 Nov 2026: on a 12 m strip a studio came out 3.2 m wide)
         # A walk-up's homes run the plate's full depth, lit at both ends: a different home, not held to these.
-        least = 0.0 if walkup else max(float(b.get("min_width_m") or 0), depth / UNIT_DEPTH_RATIO_MAX)
+        window = max(0.0, float(b.get("window_m") or 0) - side) / max(1, faces)
+        base = float(b.get("base_width_m") if b.get("base_width_m") is not None else (b.get("min_width_m") or 0))
+        least = max(window, 0.0 if walkup else max(base, depth / UNIT_DEPTH_RATIO_MAX))
         if mod:
             near = max(1, round(width / mod)) * mod
             width = near if near * depth + 0.5 >= b["min_gross_m2_each"] and near + 1e-6 >= least else q(max(width, least))
         else:
             width = max(width, least)
         return width
+
+    def snap_back(r: dict, off: float) -> float:
+        """An offset along a run moved back toward the run's start to the nearest module line: a smaller home in a far
+        corner's bay on a grid keeps its inner wall on the module."""
+        if not mod or r["axis"] != "x":
+            return off
+        p = r["edge"] + r["dir"] * off
+        k = (p - x0) / mod
+        snapped = x0 + (math.floor(k + 1e-6) if r["dir"] > 0 else math.ceil(k - 1e-6)) * mod
+        return (snapped - r["edge"]) * r["dir"]
+
+    def faces_of(r: dict) -> int:
+        """How many faces of the plate a run's strip has windows on: its outer face, and the other too where the strip
+        runs through from one side of the plate to the other (a walk-up's homes, lit at both ends)."""
+        if r["axis"] == "x":
+            lo, hi = abs(r["at"] - y0) < 0.05 and "front" not in shut, abs(r["at"] + r["depth"] - (y0 + D)) < 0.05 and "rear" not in shut
+        else:
+            lo, hi = abs(r["at"] - x0) < 0.05 and "left" not in shut, abs(r["at"] + r["depth"] - (x0 + W)) < 0.05 and "right" not in shut
+        return max(1, int(lo) + int(hi))
+
+    def ends_open(r: dict) -> tuple[bool, bool]:
+        """Whether a run's near end (where it is filled from now) and its far end stand on an open side of the plate: a
+        home there has the plate's side as a second window wall, as deep as the strip (a corner)."""
+        if r["axis"] == "x":
+            lo, hi, lo_s, hi_s = x0, x0 + W, "left", "right"
+        else:
+            lo, hi, lo_s, hi_s = y0, y0 + D, "front", "rear"
+        def open_at(p: float) -> bool:
+            # on a grid, a side of the plate off the module is no corner: a home there could not keep both walls on it
+            if mod and r["axis"] == "x" and abs((p - x0) / mod - round((p - x0) / mod)) > 1e-4:
+                return False
+            return (abs(p - lo) < 0.05 and lo_s not in shut) or (abs(p - hi) < 0.05 and hi_s not in shut)
+        near = r["edge"] + r["dir"] * (r["len"] - r["left"] - r.get("far", 0.0))
+        far = r["edge"] + r["dir"] * (r["len"] - r.get("far", 0.0))
+        return open_at(near), open_at(far)
+
+    def corner_gain(b: dict, r: dict) -> tuple[float, float]:
+        """How much shorter a home is at a corner of this run than inside it, and its length there."""
+        fc = faces_of(r)
+        at_corner = unit_width(b, r["depth"], r["depth"], fc)
+        return unit_width(b, r["depth"], 0.0, fc) - at_corner, at_corner
 
     # A leftover no home fits in is the homes' beside it (1 Dec 2026, from an architect's run: 398 m² of spare floor
     # beside 14 homes that "did not fit", every piece of it narrower than a studio). `narrowest`: the least length of a
@@ -1944,22 +2065,36 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     def place_unit(key: str, b: dict, flagged: bool) -> bool:
         for fl in floors:
             runs = sorted(fl["runs"], key=lambda r: (r["side"] != "front", r["end"] != "left"))
-            for r in runs:
-                if r["depth"] <= 0:
-                    continue
-                # a walk-up's run holds the one home whose door is on the landing
-                if r.get("max_units") is not None and r.get("units", 0) >= r["max_units"]:
-                    continue
-                width = unit_width(b, r["depth"])   # a point tower's strips differ in depth, so per run
-                if r["left"] + 1e-9 < width:
-                    continue
-                x, y, w, d = _run_rect(r, width)
-                fl["zones"].append({"block": key, "label": UNIT_LABEL[key], "x": round(x, 2), "y": round(y, 2), "w": round(w, 2), "d": round(d, 2),
-                                    "area_m2": round(width * r["depth"], 1), "side": r["side"], "unit": key, "accessible": flagged,
-                                    "_run": next(i for i, q in enumerate(fl["runs"]) if q is r)})
-                r["left"] -= width
-                r["units"] = r.get("units", 0) + 1
-                return True
+            # a home that needs less length at a corner (its rooms want more window wall than one face gives) takes a
+            # free corner of the floor first, the plate's side its second window wall (8 Dec 2026); then the first run
+            # with room, as before
+            for corner in (True, False):
+                for r in runs:
+                    if r["depth"] <= 0:
+                        continue
+                    # a walk-up's run holds the one home whose door is on the landing
+                    if r.get("max_units") is not None and r.get("units", 0) >= r["max_units"]:
+                        continue
+                    far = False
+                    if corner:
+                        near_open, far_open = ends_open(r)
+                        gain, width = corner_gain(b, r)
+                        if gain <= 0.05 or not (near_open or far_open):
+                            continue
+                        far = far_open
+                    else:
+                        width = unit_width(b, r["depth"], 0.0, faces_of(r))   # a point tower's strips differ in depth, so per run
+                    if r["left"] + 1e-9 < width:
+                        continue
+                    x, y, w, d = _far_rect(r, width) if far else _run_rect(r, width)
+                    fl["zones"].append({"block": key, "label": UNIT_LABEL[key], "x": round(x, 2), "y": round(y, 2), "w": round(w, 2), "d": round(d, 2),
+                                        "area_m2": round(width * r["depth"], 1), "side": r["side"], "unit": key, "accessible": flagged,
+                                        "_run": next(i for i, q in enumerate(fl["runs"]) if q is r), **({"_far": True} if far else {})})
+                    if far:
+                        r["far"] = r.get("far", 0.0) + width
+                    r["left"] -= width
+                    r["units"] = r.get("units", 0) + 1
+                    return True
         return False
 
     for label, m2 in trimmed:
@@ -2009,48 +2144,77 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         floors_left = len(floors)
         for group in groups:
             first = group[0]
-            # the plan of this group of floors: per run, the slots [(home type, offset from where the run starts filling, width)]
-            plan: list[tuple[int, str, float, float]] = []
+            # the plan of this group of floors: per run, the slots [(home type, offset from where the run starts filling,
+            # width, corner: "near" or "far" where the slot stands on an open side of the plate, else None)]
+            plan: list[tuple[int, str, float, float, str | None]] = []
             count = {k: 0 for k in UNIT_KEYS}
+            owed = lambda k: left[k] / floors_left - count[k] > 1e-9      # noqa: E731
             for i in order(first):
                 r = first["runs"][i]
                 if r["depth"] <= 0 or r.get("max_units") == 0:
                     continue
-                at, room =r["len"] - r["left"] - r.get("far", 0.0), r["left"]
+                start = at = r["len"] - r["left"] - r.get("far", 0.0)
+                room = r["left"]
+                fc = faces_of(r)
+                # the run's ends on an open side of the plate are corners (8 Dec 2026): the home type still owed that is
+                # shortest there against its length inside the run (its rooms want more window wall than one face gives:
+                # the family homes) takes each, the far end first, so a family home has the plate's side for its windows
+                near_open, far_open = ends_open(r)
+                for end in [e for e, o in (("far", far_open), ("near", near_open)) if o]:
+                    gains = [(corner_gain(by_key[k], r), k) for k in UNIT_KEYS if owed(k)]
+                    pick = max(((g, -UNIT_KEYS.index(k), k, w) for (g, w), k in gains if g > 0.05 and w <= room + 1e-9), default=None)
+                    if pick is None:
+                        continue
+                    k, w = pick[2], pick[3]
+                    plan.append((i, k, at + room - w if end == "far" else at, w, end))
+                    count[k] += 1
+                    room -= w
+                    if end == "near":
+                        at += w
                 while True:
                     # the home type the floors still owe most of, a floor, that fits what is left of the run
                     want = [(left[k] / floors_left - count[k], -UNIT_KEYS.index(k), k) for k in UNIT_KEYS
-                            if left[k] / floors_left - count[k] > 1e-9 and unit_width(by_key[k], r["depth"]) <= room + 1e-9]
+                            if owed(k) and unit_width(by_key[k], r["depth"], 0.0, fc) <= room + 1e-9]
                     if not want:
                         break
                     # the largest of them first: where the plates run short, it is the small homes that go without a
                     # bay, as when the homes were placed floor by floor, never the family homes
                     k = min(want, key=lambda t: UNIT_KEYS.index(t[2]))[2]
-                    w = unit_width(by_key[k], r["depth"])
-                    plan.append((i, k, at, w))
+                    w = unit_width(by_key[k], r["depth"], 0.0, fc)
+                    plan.append((i, k, at, w, None))
                     count[k] += 1
                     at, room = at + w, room - w
-                # what is left of the run, too short for any home: the bays share it, on every floor of the group alike
-                mine = [n for n, s in enumerate(plan) if s[0] == i]
+                # what is left of the run, too short for any home: the bays share it, on every floor of the group alike,
+                # laid end to end from where the run starts (a corner's bay keeps its corner)
+                mine = sorted((n for n, s in enumerate(plan) if s[0] == i), key=lambda n: plan[n][2])
                 span = sum(plan[n][3] for n in mine)
                 if mine and 0.05 < room < narrowest(r["depth"]) and room <= SLACK_SHARE_MAX * span:
-                    f, pos = (span + room) / span, plan[mine[0]][2]
+                    f, pos = (span + room) / span, start
                     for n in mine:
-                        _, k, _, w = plan[n]
-                        plan[n] = (i, k, pos, w * f)
+                        _, k, _, w, c = plan[n]
+                        plan[n] = (i, k, pos, w * f, c)
                         pos += w * f
             for fl in group:
-                ends: dict[int, float] = {}
-                for bay, (i, k, at, w) in enumerate(plan):
+                for bay, (i, k, at, w, c) in enumerate(plan):
                     r = fl["runs"][i]
-                    key = k if left[k] > 0 else next((s for s in UNIT_KEYS if left[s] > 0 and unit_width(by_key[s], r["depth"]) <= w + 1e-9), None)
+                    side_m, fc = (r["depth"] if c else 0.0), faces_of(r)
+                    key = k if left[k] > 0 else next((s for s in UNIT_KEYS if left[s] > 0 and unit_width(by_key[s], r["depth"], side_m, fc) <= w + 1e-9), None)
                     if key is None:
                         continue      # nothing left that fits this bay on this floor: it stays spare
-                    uw = brief_w = unit_width(by_key[key], r["depth"])
+                    uw = brief_w = unit_width(by_key[key], r["depth"], side_m, fc)
                     if w - uw < narrowest(r["depth"]) and w - uw <= SLACK_SHARE_MAX * uw:
                         uw = w        # the home takes its bay: what is over is too short to be a home of its own
-                    s = r["edge"] + r["dir"] * at + (0 if r["dir"] > 0 else -uw)
-                    x, y, zw, zd = (s, r["at"], uw, r["depth"]) if r["axis"] == "x" else (r["at"], s, r["depth"], uw)
+                    # a smaller home in a corner's bay stands at the corner, what is over on the inner side (on a grid its
+                    # inner wall on the module)
+                    off = at + (w - uw) if c == "far" else at
+                    if c == "far" and mod:
+                        off = max(at, snap_back(r, off))
+                        uw = at + w - off
+                    s = r["edge"] + r["dir"] * off + (0 if r["dir"] > 0 else -uw)
+                    # both walls rounded, so a bay meets its neighbour on the same line (a shared leftover makes widths
+                    # with more decimals than the plan keeps)
+                    s, e = round(s, 2), round(s + uw, 2)
+                    x, y, zw, zd = (s, r["at"], e - s, r["depth"]) if r["axis"] == "x" else (r["at"], s, r["depth"], e - s)
                     flagged = accessible_left > 0
                     fl["zones"].append({"block": key, "label": UNIT_LABEL[key], "x": round(x, 2), "y": round(y, 2), "w": round(zw, 2), "d": round(zd, 2),
                                         "area_m2": round(uw * r["depth"], 1), "side": r["side"], "unit": key, "accessible": flagged, "bay": f"{i}.{bay}", "_run": i,
@@ -2059,14 +2223,25 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
                         accessible_left -= 1
                     left[key] -= 1
                     if uw < w - 0.3:      # a smaller home in a larger bay: the rest of the bay is spare, drawn so
-                        gs = r["edge"] + r["dir"] * (at + uw) + (0 if r["dir"] > 0 else -(w - uw))
+                        g0 = at if c == "far" else at + uw
+                        gs = r["edge"] + r["dir"] * g0 + (0 if r["dir"] > 0 else -(w - uw))
                         gx, gy, gw, gd = (gs, r["at"], w - uw, r["depth"]) if r["axis"] == "x" else (r["at"], gs, r["depth"], w - uw)
                         fl["zones"].append({"block": "spare", "label": "Spare", "x": round(gx, 2), "y": round(gy, 2), "w": round(gw, 2), "d": round(gd, 2),
                                             "area_m2": round((w - uw) * r["depth"], 1), "side": r["side"]})
                         fl["gap_m2"] = fl.get("gap_m2", 0.0) + (w - uw) * r["depth"]
-                    ends[i] = max(ends.get(i, 0.0), at + w)
+                # a run with a corner's bay at its far end: what the bays between leave short of it is spare, drawn so
+                for i in {j for j, *_ in plan}:
+                    r = fl["runs"][i]
+                    spans = sorted((at, at + w) for j, _, at, w, _ in plan if j == i)
+                    for (_, a1), (b0, _) in zip(spans, spans[1:]):
+                        if b0 - a1 > 0.3:
+                            gs = r["edge"] + r["dir"] * a1 + (0 if r["dir"] > 0 else -(b0 - a1))
+                            gx, gy, gw, gd = (gs, r["at"], b0 - a1, r["depth"]) if r["axis"] == "x" else (r["at"], gs, r["depth"], b0 - a1)
+                            fl["zones"].append({"block": "spare", "label": "Spare", "x": round(gx, 2), "y": round(gy, 2), "w": round(gw, 2), "d": round(gd, 2),
+                                                "area_m2": round((b0 - a1) * r["depth"], 1), "side": r["side"]})
+                            fl["gap_m2"] = fl.get("gap_m2", 0.0) + (b0 - a1) * r["depth"]
                 # what a run has left is what lies past its last bay, used or not, so the bays above stay aligned
-                last = {i: max(at + w for j, _, at, w in plan if j == i) for i in {j for j, *_ in plan}}
+                last = {i: max(at + w for j, _, at, w, _ in plan if j == i) for i in {j for j, *_ in plan}}
                 for i, end in last.items():
                     fl["runs"][i]["left"] = max(0.0, fl["runs"][i]["len"] - end - fl["runs"][i].get("far", 0.0))
                     fl["runs"][i]["units"] = sum(1 for j, *_ in plan if j == i)
@@ -2118,7 +2293,8 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
     grown = 0
     for fl in floors:
         for i, r in enumerate(fl["runs"]):
-            us = [z for z in fl["zones"] if z.get("_run") == i and not z.get("bay")]
+            # a home at the run's far corner keeps its corner; the homes filled from the near end share the leftover
+            us = [z for z in fl["zones"] if z.get("_run") == i and not z.get("bay") and not z.get("_far")]
             ax, sz = ("x", "w") if r["axis"] == "x" else ("y", "d")
             span = sum(z[sz] for z in us)
             if not us or r.get("max_units") is not None or not (0.05 < r["left"] < narrowest(r["depth"])) or r["left"] > SLACK_SHARE_MAX * span:
@@ -2136,6 +2312,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
             grown += len(us) if f > SLACK_SAID else 0
         for z in fl["zones"]:
             z.pop("_run", None)
+            z.pop("_far", None)
             grown += 1 if z.pop("_grown", False) else 0
     if grown:
         warnings.append(f"{grown} home{'s are' if grown != 1 else ' is'} drawn more than {SLACK_SAID:.0%} larger than {'their' if grown != 1 else 'its'} brief: what was left of a strip beside "
@@ -2334,37 +2511,119 @@ def _wide_deep(z: dict, x0: float, y0: float, W: float, D: float, tol: float = 0
     return wide, deep
 
 
+def window_walls(z: dict, x0: float, y0: float, W: float, D: float, voids: list[dict] | tuple = (), blank: list[str] | tuple = (), tol: float = 0.06) -> dict[str, Any]:
+    """The window wall a block has (8 Dec 2026): each of its sides on the outside of the plate counts its whole length,
+    unless that side of the plate takes no windows (`blank_sides`), and a side that meets a cut-out (a courtyard, a
+    step-back, the podium roof round a tower) counts the stretch it shares with it. A corner home counts both its faces,
+    a home through from the street side to the lane side both ends. Returns {"m": the length, "faces": the sides that
+    count}. Pure."""
+    xa, xb, ya, yb = z["x"], z["x"] + z["w"], z["y"], z["y"] + z["d"]
+    on_edge = {"front": ya <= y0 + tol, "rear": yb >= y0 + D - tol, "left": xa <= x0 + tol, "right": xb >= x0 + W - tol}
+    total, faces = 0.0, []
+    for side, length in (("front", z["w"]), ("rear", z["w"]), ("left", z["d"]), ("right", z["d"])):
+        if on_edge[side]:
+            if side not in blank:
+                total += length
+                faces.append(side)
+            continue
+        got = 0.0
+        for v in voids:
+            if side in ("front", "rear"):
+                touch = abs(v["y"] + v["d"] - ya) <= tol if side == "front" else abs(yb - v["y"]) <= tol
+                span = min(xb, v["x"] + v["w"]) - max(xa, v["x"])
+            else:
+                touch = abs(v["x"] + v["w"] - xa) <= tol if side == "left" else abs(xb - v["x"]) <= tol
+                span = min(yb, v["y"] + v["d"]) - max(ya, v["y"])
+            if touch and span > 0.05:
+                got += span
+        if got > 0.05:
+            total += min(got, length)
+            faces.append(side)
+    return {"m": round(total, 2), "faces": faces}
+
+
+def _window_words(unit: str, have: float) -> str:
+    """"a two-bedroom with 7.5 m of window wall, under the 9.45 m its rooms need (a living room 3.35 m, …)". Pure."""
+    return (f"a {UNIT_LABEL.get(unit, unit).lower()} with {have:.1f} m of window wall, under the {UNIT_WINDOW_M.get(unit, 0):g} m its living room"
+            f"{' and bedrooms' if len(rooms.UNIT_ROOMS.get(unit, ())) > 1 else ''} need ({rooms.rooms_words(unit)})")
+
+
 def proportions(floors: list[dict], plate: dict, blank: list[str] | tuple | None = None) -> dict[str, Any]:
-    """Every home's width along its window wall against the minimum for its type (UNIT_MIN_WIDTH_M), and its depth
-    against UNIT_DEPTH_RATIO_MAX times that width. The window wall is the plate edge the home stands on: the street
-    or lane side (its width runs along x), else a side of the plate (its width runs along y); a home on no edge is
-    read on its longer side. Counted and said in `note`; conditional where any home is under, never a failure. Pure."""
+    """Every home's window wall against what its living room and bedrooms need (UNIT_WINDOW_M, `window_walls`: a corner
+    counts both faces, a through home both ends, a cut-out's edge is a window wall), its width along its window wall
+    against the minimum for its type (UNIT_MIN_WIDTH_M), and its depth against UNIT_DEPTH_RATIO_MAX times that width.
+    The width's window wall is the plate edge the home stands on: the street or lane side (its width runs along x), else a
+    side of the plate (its width runs along y); a home on no edge is read on its longer side. A home over several floors
+    (a townhouse, an R1-1 form's two-level home) sums its window wall over them, its rooms standing on more than one
+    floor. Counted and said in `note`, the homes short of window wall listed in `short_window` (the block editor names the
+    one in hand); conditional where any home is short, never a failure here (`place_zones` makes a home drawn by hand
+    short of window wall a problem to fix). Pure."""
     x0, y0, W, D = float(plate["x"]), float(plate["y"]), float(plate["width_m"]), float(plate["depth_m"])
-    tol = 0.06
+    blank_ = (plate.get("blank_sides") or ()) if blank is None else blank
     narrow: list[tuple[str, float, float]] = []
     slender: list[float] = []
-    # a walk-up's through homes and ground-oriented homes over several floors (their width is a townhouse's) are not held to these
-    for fl in ([] if plate.get("arrangement") in ("walkup", "ground_oriented") else floors):
+    short: list[dict] = []
+    multi: dict[Any, dict] = {}
+    # a walk-up's through homes and ground-oriented homes over several floors (their width is a townhouse's) are not held
+    # to the width and depth ratio; every home is held to its window wall
+    exempt = plate.get("arrangement") in ("walkup", "ground_oriented")
+    # ground-oriented rows: the courtyard between them, or the yard behind one row, is open to the sky, so a home's face
+    # on it is a window wall, as `_solve_ground_oriented` counts it
+    open_bands: list[dict] = []
+    if plate.get("arrangement") == "ground_oriented":
+        at = y0
+        for a, b in sorted((z["y"], z["y"] + z["d"]) for fl in floors for z in fl["zones"] if z["block"] != "void"):
+            if a - at > 0.3:
+                open_bands.append({"x": x0, "y": at, "w": W, "d": a - at})
+            at = max(at, b)
+        if y0 + D - at > 0.3:
+            open_bands.append({"x": x0, "y": at, "w": W, "d": y0 + D - at})
+    for fl in floors:
+        voids = [v for v in fl["zones"] if v["block"] == "void"] + open_bands
         for z in fl["zones"]:
-            if not z.get("unit"):
+            spans = z.get("home") is not None and isinstance(z.get("levels"), (list, tuple)) and len(z["levels"]) == 2 and z["levels"][1] > z["levels"][0]
+            if z["block"] not in UNIT_KEYS or not (z.get("unit") or spans):
                 continue
-            wide, deep = _wide_deep(z, x0, y0, W, D, voids=[v for v in fl["zones"] if v["block"] == "void"],
-                                    blank=plate.get("blank_sides") or () if blank is None else blank)
+            win = window_walls(z, x0, y0, W, D, voids, blank_)["m"]
+            if spans:
+                h = multi.setdefault(z["home"], {"unit": z["block"], "m": 0.0, "at": None})
+                h["m"] += win
+                if z.get("unit"):
+                    h["at"] = (fl["level"], z)
+            else:
+                need = UNIT_WINDOW_M.get(z["unit"], 0.0)
+                if need and win + 0.05 < need:
+                    short.append({"level": fl["level"], "x": z["x"], "y": z["y"], "w": z["w"], "d": z["d"], "unit": z["unit"], "window_m": win, "need_m": need})
+            if exempt or not z.get("unit"):
+                continue
+            wide, deep = _wide_deep(z, x0, y0, W, D, voids=voids, blank=blank_)
             least = UNIT_MIN_WIDTH_M.get(z["unit"])
             if least and wide + 0.05 < least:
                 narrow.append((z["unit"], wide, least))
             if wide > 0 and deep / wide > UNIT_DEPTH_RATIO_MAX + 0.01:
                 slender.append(deep / wide)
+    for hid, h in multi.items():
+        need = UNIT_WINDOW_M.get(h["unit"], 0.0)
+        if need and h["at"] and h["m"] + 0.05 < need:
+            lv, z = h["at"]
+            short.append({"level": lv, "x": z["x"], "y": z["y"], "w": z["w"], "d": z["d"], "unit": h["unit"], "window_m": round(h["m"], 2), "need_m": need, "home": hid})
     bits = []
+    if short:
+        worst = min(short, key=lambda s: s["window_m"] - s["need_m"])
+        n = len(short)
+        bits.append(f"{n} home{'s' if n != 1 else ''} {'has' if n == 1 else 'have'} less window wall than {'its' if n == 1 else 'their'} living room and bedrooms need "
+                    f"(the shortest: {_window_words(worst['unit'], worst['window_m'])})")
     if narrow:
         worst = min(narrow, key=lambda n: n[1] - n[2])
         bits.append(f"{len(narrow)} home{'s' if len(narrow) != 1 else ''} {'is' if len(narrow) == 1 else 'are'} narrower than the minimum for {'its' if len(narrow) == 1 else 'their'} type "
                     f"(the narrowest against its minimum: a {UNIT_LABEL[worst[0]].lower()} {worst[1]:.1f} m wide, {worst[2]:g} m asked)")
     if slender:
         bits.append(f"{len(slender)} home{'s' if len(slender) != 1 else ''} {'is' if len(slender) == 1 else 'are'} more than {UNIT_DEPTH_RATIO_MAX:g} times as deep as wide (up to {max(slender):.1f} times)")
-    return {"min_width_m": dict(UNIT_MIN_WIDTH_M), "depth_ratio_max": UNIT_DEPTH_RATIO_MAX, "narrow_units": len(narrow), "slender_units": len(slender),
+    return {"min_width_m": dict(UNIT_MIN_WIDTH_M), "window_m": dict(UNIT_WINDOW_M), "depth_ratio_max": UNIT_DEPTH_RATIO_MAX,
+            "narrow_units": len(narrow), "slender_units": len(slender), "short_window_units": len(short),
+            "short_window": sorted(short, key=lambda s: (s["level"], s["x"], s["y"])), "rooms": rooms.record(),
             "status": "conditional" if bits else "pass",
-            "note": ("Proportions (placeholders, not rules): " + "; ".join(bits) + ". Wider homes, or a shallower plate.") if bits else ""}
+            "note": ("Proportions (placeholders, not rules): " + "; ".join(bits) + ". Wider homes, a family home on a corner, or a shallower plate.") if bits else ""}
 
 
 def daylight(floors: list[dict], plate: dict, blank: list[str] | tuple | None = None) -> dict[str, Any]:
@@ -2964,9 +3223,20 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
                 least = UNIT_MIN_WIDTH_M.get(z.get("unit") or "")
                 if least and _wide_deep(z, x0, y0, W, D, voids=cuts)[0] + 0.05 < least:
                     where = "the ground floor" if fl["level"] == 0 else f"level {fl['level'] + 1}"
-                    geometry.append({"kind": "narrow", "level": fl["level"], "block": z["block"],
+                    geometry.append({"kind": "narrow", "level": fl["level"], "block": z["block"], "x": z["x"], "y": z["y"],
                                      "note": f"a {z['label'].lower()} on {where} is {_wide_deep(z, x0, y0, W, D, voids=cuts)[0]:.1f} m wide, under the {least:g} m a {z['label'].lower()} needs along its window wall"})
     L = _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited=True, geometry=geometry)
+    # a home drawn by hand without window wall for its living room and every bedroom is a problem to fix, as a narrow
+    # home is (8 Dec 2026, Kai: "each bedroom would require window space as does the living room"); an R1-1 form's homes
+    # are the form's own (r11.py) and keep the note only
+    if not option.get("_from_form"):
+        narrow_at = {(g["level"], g.get("x"), g.get("y")) for g in geometry if g["kind"] == "narrow"}
+        for s in (L.get("proportions") or {}).get("short_window") or []:
+            if (s["level"], s["x"], s["y"]) in narrow_at:
+                continue
+            where = "the ground floor" if s["level"] == 0 else f"level {s['level'] + 1}"
+            L["geometry"].append({"kind": "window", "level": s["level"], "block": s["unit"], "x": s["x"], "y": s["y"],
+                                  "note": f"{_window_words(s['unit'], s['window_m'])}, on {where}"})
     if go:
         # an R1-1 form's own access to its upper flats (r11.ACCESS, kept as option.r11.access by limits.r11_design)
         r11_ = option.get("r11") if isinstance(option.get("r11"), dict) else {}

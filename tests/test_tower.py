@@ -29,6 +29,12 @@ class TowerPlate(unittest.TestCase):
         w, d = massing.plate_dims(688, 51.5, 29.0, 6)
         self.assertAlmostEqual(d, 688 / 51.5, places=6)   # a mid-rise still spreads across the box
         self.assertEqual(massing.plate_dims(688, 51.5, 15.0, 19)[1], 15.0)   # never deeper than the box
+        # with its homes known, a tower is as deep as they want (8 Dec 2026), between a mid-rise's and a tower's depth
+        self.assertEqual(massing.plate_dims(688, 51.5, 29.0, 19, 18.9)[1], 19.0)
+        self.assertEqual(massing.plate_dims(688, 51.5, 29.0, 19, 25.0)[1], 21.0)
+        self.assertEqual(massing.tower_depth(9.0), massing.PLATE_MIN_DEPTH_M)
+        self.assertEqual(massing.tower_depth(None), massing.PLATE_TOWER_DEPTH_M)
+        self.assertEqual(massing.plate_dims(688, 51.5, 29.0, 6, 18.9)[1], 688 / 51.5)        # a mid-rise reads none of it
 
 
 class FitAndExits(unittest.TestCase):
@@ -40,7 +46,11 @@ class FitAndExits(unittest.TestCase):
         self.assertEqual(lay["units_placed"], homes)
         self.assertEqual(lay["shortfall"], [])
         self.assertEqual(sum(o["rent_tiers_units"].values()), homes)
-        self.assertEqual(m["masses"][0]["plate_depth_m"], 21.0)
+        # a tower's depth, as deep as its homes want for their rooms' window wall (8 Dec 2026): 19.5 m here, not 21
+        L = evaluate(SITE, o, ON)
+        self.assertEqual(m["masses"][0]["plate_depth_m"], massing.tower_depth(layout.program_slab_m(o, L)))
+        self.assertLess(m["masses"][0]["plate_depth_m"], massing.PLATE_TOWER_DEPTH_M)
+        self.assertEqual(lay["proportions"]["short_window_units"], 0)
         self.assertEqual(lay["egress"]["status"], "pass", lay["egress"]["summary"])
         self.assertIn("the plans place", S["fields"]["units.one_bed"]["note"])
 

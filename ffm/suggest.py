@@ -1042,8 +1042,12 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         # plan is laid out; a single lot at stop 02 always fits them to plans
         if _fit_plans and storeys and (rough or {}).get("plate_w_m") and not fixed.get("units"):
             from .massing import plate_dims   # massing builds on the checks this module imports
+            from .layout import LAYOUT_ASSUMPTIONS, slab_depth_m
             bw, bd = float(rough["plate_w_m"]), float(rough["plate_d_m"])
-            pw, pd = plate_dims(min(gfa / storeys, bw * bd), bw, bd, int(storeys))
+            # a tower's plate as deep as these homes want for their rooms' window wall (8 Dec 2026), as massing.build draws it
+            part, _ = LAYOUT_ASSUMPTIONS["partition_allowance"]
+            slab = slab_depth_m(counts, {k: float(v) * allowance * part for k, v in p_areas["min_net_area_m2"].items()})
+            pw, pd = plate_dims(min(gfa / storeys, bw * bd), bw, bd, int(storeys), slab)
             building = str((fixed_given or {}).get("building_type") or "").strip().lower() or None
             by_area = dict(counts)
             counts, avg, alone, placed = fit_to_plans(res_gfa * eff, p_areas["min_net_area_m2"], p_fam, allowance, shares, pw, pd, int(storeys), building)

@@ -280,12 +280,21 @@ BACK_AS_SIDE_NOTE = ("the schedule itself names the case where a corner site's r
                       "the side yard of a site in an R district (4.1.2(c)(iii))")
 
 
-def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None, back_as_side: bool = False) -> dict:
+def asked_yards(yards: Any) -> dict:
+    """The yards a person typed {front, side, rear}, each a number of at least 0; the rest left to the schedule. Pure."""
+    if not isinstance(yards, dict):
+        return {}
+    return {k: float(yards[k]) for k in ("front", "side", "rear") if _is_num(yards.get(k)) and float(yards[k]) >= 0}
+
+
+def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None, back_as_side: bool = False, yards: dict | None = None) -> dict:
     """R1Core.evaluate for a rectangular lot. Area defaults to frontage x depth; when given, eligibility and FSR use it.
     `back_as_side` (8 Dec 2026, Kai: on a corner lot fronted on its long side "the back of the lot facing the other houses
     can be considered a side yard setback"): the back takes the side yard (3.1.2.7) in place of the rear yard, and the
     site depth minimum of 3.1.2.4(b), written for a lot fronted on its short side, is said and not applied
-    (`depth_note`), a reading to confirm with the City."""
+    (`depth_note`), a reading to confirm with the City. `yards` (9 Dec 2026, Kai: a front setback typed at 02 snapped
+    back to 4.9 m): the yards typed stand over the schedule's (`yards_asked`); one under its minimum is the stats' Yards
+    row unmet, never refused."""
     res: dict = {"status": None}
     if not (_is_num(frontage_m) and _is_num(depth_m)) or frontage_m <= 0 or depth_m <= 0:
         res.update(status="out_of_scope", controlling="site dimensions", frontage=None, site_depth=None, area=None)
@@ -323,9 +332,12 @@ def evaluate(frontage_m: float, depth_m: float, area_m2: float | None = None, ba
     tu = RULES["three_unit_max"]
     res["three_unit_excluded"] = area > tu["max_area"] or frontage > tu["max_frontage"]
 
-    fy, sy = RULES["front_yard_m"]["value"], RULES["side_yard_m"]["value"]
-    ry = sy if back_as_side else RULES["rear_yard_m"]["value"]
+    given = asked_yards(yards)
+    fy, sy = given.get("front", RULES["front_yard_m"]["value"]), given.get("side", RULES["side_yard_m"]["value"])
+    ry = given.get("rear", sy if back_as_side else RULES["rear_yard_m"]["value"])
     res["setbacks"] = {"front": fy, "rear": ry, "side": sy}
+    if given:
+        res["yards_asked"] = given
     res["rear_clause"] = (_first(RULES["side_yard_m"]["clause"]) + " (the back, read as a side yard)") if back_as_side else _first(RULES["rear_yard_m"]["clause"])
     max_d = RULES["max_depth_m"]["value"]
     env_depth, depth_by = depth - fy - ry, "rear yard"
@@ -373,10 +385,12 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
     if not ev or ev.get("status") != "ok":
         out["status"], out["reason"] = "no_envelope", "Generate the permitted envelope first."
         return out
-    fy, sy, max_d, hm = R["front_yard_m"]["value"], R["side_yard_m"]["value"], R["max_depth_m"]["value"], R["max_height_m"]
+    max_d, hm = R["max_depth_m"]["value"], R["max_height_m"]
     main_clause = _first(hm["clause"])
     W, D = ev["frontage"], ev["site_depth"]
     env = ev["env"]
+    # the envelope's own front and side yards: the schedule's, or what a person typed (evaluate's `yards`)
+    fy, sy = env["y"], env["x"]
     mw = R["max_width_m"]
 
     def capped(w: float) -> float:
@@ -399,6 +413,9 @@ def form_scheme(ev: dict, scheme: str, courtyard_m: float | None = None, rear_de
             out["reason"] = "Site depth " + _fmt(ev["site_depth"], 2) + " m is below the " + _num(cd["value"]) + " m minimum for a courtyard configuration [" + cd["clause"] + "]."
             return out
         ry, rh = FR["courtyard_rear_yard_m"], FR["rear_building_height_m"]
+        if "rear" in (ev.get("yards_asked") or {}):
+            # a rear yard typed stands over the courtyard form's own (9 Dec 2026)
+            ry = {**ry, "value": ev["yards_asked"]["rear"], "clause": ry["clause"] + ", typed"}
         rear_y = D - ry["value"] - rear_depth_m        # the rear building's front face, measured from the front lot line
         d_min = rear_y
         depth = min(d_min - courtyard_m - fy, max_d)
@@ -914,6 +931,64 @@ def _size_homes(blocks: list, t_of: dict) -> None:
             u["upgraded"] = False
 
 
+def _family_fit(blocks: list, dwellings: list, need: int) -> dict | None:
+    """The tool's own mix brought up to the family-unit minimum (2.2.8) where a mix that meets it fits (9 Dec 2026,
+    Kai: "yes you should make that the default"). The even split of a floor left every one-bedroom just under a two-
+    bedroom's 65 m², so none could be made one; here the homes are sized by their types, as a mix asked is: as many
+    one-bedrooms (then studios) as the minimum lacks become two-bedrooms, and only where the floor area asks it, the
+    fewest other one-bedrooms become studios. The types, the blocks sized (mutated); None where no such mix fits, and
+    then nothing is changed."""
+    have = {t: sum(1 for u in dwellings if min(3, int(u["beds"])) == t) for t in MIX_TYPES}
+    add = need - have[2] - have[3]
+    if add <= 0:
+        return None
+    from1 = min(add, have[1])
+    if add - from1 > have[0]:
+        return None
+    base = {3: have[3], 2: have[2] + add, 1: have[1] - from1, 0: have[0] - (add - from1)}
+    for s in range(base[1] + 1):
+        t_of, ok = _assign(blocks, {**base, 1: base[1] - s, 0: base[0] + s})
+        if ok:
+            _size_homes(blocks, t_of)
+            return _in_size_order(blocks, t_of)
+    return None
+
+
+def _in_size_order(blocks: list, t_of: dict) -> dict:
+    """No home drawn larger than a home of more bedrooms (9 Dec 2026, Kai: "why is a studio more than one bedroom in
+    size"). `_assign` gives each type the home whose floors keep the most room, and `_size_homes` then splits each floor
+    by the types' minimums, so a studio alone on the ground floor beside the common room took that floor's whole half
+    (62 m²) while the one-bedrooms above shared theirs with a two-bedroom (46 m²). Where a type with fewer bedrooms is
+    drawn larger than one with more, the two homes (of the same number of floors) swap types and the floors are sized
+    again; a swap is kept only where it leaves fewer such pairs and every home still reaches its type's minimum.
+    Mutates the blocks; returns the types."""
+    homes = {u["key"]: u for b in blocks for u in b["unit_list"] if not u.get("kind") and u["key"] in t_of}
+    levels = {k: int(u.get("levels") or 1) for k, u in homes.items()}
+
+    def inverted(t: dict) -> list:
+        a = {k: float(u["area_est_m2"]) for k, u in homes.items()}
+        return sorted(((a[i] - a[j], i, j) for i in t for j in t
+                       if t[i] < t[j] and levels[i] == levels[j] and a[i] > a[j] + 1.0), reverse=True)
+
+    def fits(t: dict) -> bool:
+        return all(float(homes[k]["area_est_m2"]) + 1e-6 >= TYPE_MIN_M2[t[k]] for k in t if k in homes)
+    now = inverted(t_of)
+    for _ in range(12):
+        if not now:
+            break
+        for _gap, i, j in now:
+            trial = {**t_of, i: t_of[j], j: t_of[i]}
+            _size_homes(blocks, trial)
+            after = inverted(trial)
+            if fits(trial) and len(after) < len(now):
+                t_of, now = trial, after
+                break
+        else:
+            _size_homes(blocks, t_of)
+            break
+    return t_of
+
+
 def _blocks_for_total(eff: list, by_total: dict, total: int, first: list, access: dict) -> list | None:
     pick = by_total.get(total)
     if not pick:
@@ -1211,6 +1286,7 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
                                 + ") does not fit the floor area of these buildings; laid out as " + words + ".")
         t_of, _ = _assign(out["blocks"], c)
         _size_homes(out["blocks"], t_of)
+        t_of = _in_size_order(out["blocks"], t_of)
         out["mix"] = {"b3": c[3], "b2": c[2], "b1": c[1], "b0": c[0], "custom": True, "by_area": True,
                       **({"asked": {MIX_KEYS[t]: asked[t] for t in MIX_TYPES}} if c != asked else {})}
     elif o["mix"] is not None:
@@ -1221,6 +1297,10 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
         for u in sorted([u for u in dwellings if u["beds"] < 2 and u["cap"] >= 2], key=lambda u: -u["area_est_m2"])[:need - fam]:
             u["beds"], u["baths"], u["upgraded"] = 2, 1, True
             fam += 1
+    if o["mix"] is None and fam < need and _family_fit(out["blocks"], dwellings, need):
+        fam = sum(1 for u in dwellings if u["beds"] >= 2)
+        out["notes"].append("The homes are sized by their types so that " + str(fam) + " have 2 or more bedrooms, the family-unit minimum ("
+                            + R11_FAMILY_CLAUSE + "); split evenly, none was large enough for a second bedroom.")
     if o["mix"] is None:
         out["mix"] = {"b3": sum(1 for u in dwellings if u["beds"] == 3), "b2": sum(1 for u in dwellings if u["beds"] == 2),
                       "b1": sum(1 for u in dwellings if u["beds"] == 1), "b0": sum(1 for u in dwellings if u["beds"] == 0), "custom": False}
@@ -1339,8 +1419,20 @@ def stats(ev: dict, form: dict | None, option: dict | None) -> dict:
     row("Controlling constraint", ev.get("controlling") or ev.get("depth_controlled_by") or "")
     sb = ev.get("setbacks") or {}
     back = ev.get("back_as_side")
-    row("Yards", "front " + _num(R["front_yard_m"]["value"]) + " m, sides " + _num(R["side_yard_m"]["value"]) + " m, "
-        + ("back " + _num(sb.get("rear", R["side_yard_m"]["value"])) + " m (a side yard)" if back else "rear " + _num(R["rear_yard_m"]["value"]) + " m"),
+    # the yards the envelope stands on; a typed yard under the schedule's minimum leaves the row unmet (9 Dec 2026)
+    typed = ev.get("yards_asked") or {}
+    mins = {"front": R["front_yard_m"]["value"], "side": R["side_yard_m"]["value"], "rear": R["side_yard_m"]["value"] if back else R["rear_yard_m"]["value"]}
+    if form and form.get("scheme") == "courtyard":
+        mins["rear"] = FR["courtyard_rear_yard_m"]["value"]
+    short = [k for k, v in typed.items() if v < mins[k] - 1e-9]
+    yv = {k: sb.get(k, mins[k]) for k in mins}
+    if form and form.get("scheme") == "courtyard":
+        yv["rear"] = typed.get("rear", mins["rear"])     # the courtyard form's own rear yard, not the 10.7 m
+    row("Yards", "front " + _num(yv["front"]) + " m, sides " + _num(yv["side"]) + " m, "
+        + ("back " + _num(yv["rear"]) + " m (a side yard)" if back else "rear " + _num(yv["rear"]) + " m")
+        + (" (" + ", ".join(sorted(typed)) + " typed)" if typed else ""),
+        limit=("at least " + ", ".join(k + " " + _num(mins[k]) + " m" for k in short)) if short else None,
+        ok=(not short) if typed else None,
         clause=_first(R["front_yard_m"]["clause"]) + ", " + _first(R["side_yard_m"]["clause"]) + ("" if back else ", " + _first(R["rear_yard_m"]["clause"])))
     if ev.get("depth_note"):
         row("Site depth minimum", "not applied: the lot is fronted on its long side, the back read as a side yard; to confirm with the City",
@@ -1446,7 +1538,7 @@ def read(frontage_m: float, depth_m: float, area_m2: float | None = None, opts: 
     courtyard_m = _pick_len(raw.get("courtyard_m"), FORM_RULES["courtyard_separation_m"]["value"], FORM_RULES["courtyard_separation_m"]["value"])
     rear_depth_m = _pick_len(raw.get("rear_depth_m"), MIN_BUILDING_DEPTH_M, REAR_DEPTH_DEFAULT_M)
     back = raw.get("back_as_side") is True
-    ev = evaluate(frontage_m, depth_m, area_m2, back_as_side=back)
+    ev = evaluate(frontage_m, depth_m, area_m2, back_as_side=back, yards=raw.get("yards"))
     rules = _rules_list()
     if ev["status"] != "ok":
         return {"ev": ev, "form": None, "option": None, "stats": None, "choices": _empty_choices(), "rules": rules, "reason": ev.get("reason")}

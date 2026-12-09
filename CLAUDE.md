@@ -3650,6 +3650,50 @@ Kai, of the package's assumed sidewalks: "Yes, place them", then "make these vis
   sites and older lookups carry no record and show none except the package's assumed ones until looked up again.
   FIG 01's caption (cards.js) credits the attribution but does not say how the City's are placed.
 
+## Kai's list on a Strathcona assembly, read as cohousing (9 Dec 2026)
+
+Six items from Kai on a four-lot Heatley Ave assembly (RT-3, R1-1 tested, a courtyard form, an equity co-op; the
+addresses stay out of the repository). `tests/test_dec9_fixes.py`.
+- **The Downtown Eastside Plan.** `lookup.dtes_plan_why(district, local_area)`: inside the Plan's area where the City's
+  local area is Strathcona (`DTES_LOCAL_AREAS`, from `local-area-boundary`, `LOCAL_AREA_DATASET`) or the district is DEOD,
+  HA-1, HA-1A or HA-2 (`DTES_DISTRICTS`). `assemble` then sets `site.area_plan` "downtown_eastside", `lookup.area_plan`
+  {why, source}, `lookup.local_area` and a note. The web build fetches the local area too (`staticLookup`); stop 01 offers
+  it (`siteOffer("area_plan")`) and the architect's inferred table has an "Area plan" row. The local area and the
+  districts stand in for the Plan's own map, which is still the word (the note says to confirm on it).
+- **Typed yards on an R1-1 lot hold.** `r11.asked_yards`, `r11.evaluate(..., yards=)`: the forms stand on the yards typed
+  at 02 and the stats' Yards row says "(front typed)", failing under the schedule's minimum. `limits.r11_design` keeps
+  them in the option's `r11.yards`, so the memo's own reading of the form (`architect-read.js` `wireR11Read`, which sends
+  `{tenure, r11}` alone) is on the same yards, and `adopt` (architect.js) puts them back in the column after a run.
+- **RT-3's front yard has a figure.** Its cell is "at most 3.7 m" (`kind` "maximum", `value` None so `design()` reads no
+  minimum) with "at least the neighbours' average" under it (`sub`); `limitCell` (memo/architect-read.js) and `cellHtml`
+  (limits.js) read the cell's own kind.
+- **Folds and routes.** Only the Ledger's three folds are boxed (`.fold.ar-fold`); the R1-1 form's folds are hairline
+  rows like the rest. Answer 02's routes are a three-column grid (route, marked verdict, why at a 70ch measure) with tone
+  hairlines, stacking under 640 px (`routesHtml` in memo/front.js, `.routes` in app.css).
+- **No smaller home drawn larger.** `r11._in_size_order(blocks, t_of)` after `_size_homes`: where a home of fewer bedrooms
+  is drawn over 1 m² larger than one of more on the same number of floors, the two types swap places while every home
+  still meets its type's minimum and the inversions fall (a studio alone beside the common room had taken the floor's
+  half, 62 m², over the one-bedrooms' 46). The co-op card's month says which terms the group typed ("(the group's)");
+  `cohousing.month_terms` defaults are 25 years, 20% down, `f.mortgage`'s rate.
+- **The tool's own mix meets the family-unit minimum where one fits** (Kai: "yes you should make that the default").
+  With no mix asked, a floor split evenly left every one-bedroom just under a two-bedroom's 65 m², so the upgrade of the
+  largest one-bedrooms found none (a collective courtyard of six: 1 three-bedroom, 5 one-bedrooms, "1 of 6; minimum 2").
+  `r11._family_fit` then sizes the homes by their types as a mix asked is: the one-bedrooms (then studios) the minimum
+  lacks become two-bedrooms, and only where the floor area asks it the fewest others become studios; a note says so and
+  the mix stays the tool's (`custom` False, so the memo reads it again the same way). A mix asked is left as asked. Since
+  `_most_meeting_family` picks the most homes that meet the minimum, some forms now take more homes. On a 15.24 × 38.1 m
+  lot: a collective courtyard for rent 8 homes where it was 7, for strata 6 where it was 5; a plain courtyard for rent
+  stays 8 but now meets the minimum (it had 2 of 3). The sixplex and fourplex are unchanged.
+- **The homes board draws every building** (`homes-board.js` `canvasHtml`, `blockHtml`, `pick`, `setLevel`): the
+  buildings where they stand on the lot, the courtyard between them, and for the single exit stair between buildings
+  (`L.between.drawn`) the stair outside with its flight and, on the floors it serves, the open walkways and any bridges
+  (`hb-x`, not movable here: the form's, at 03). A building that stops lower shows its roof dashed. Names in the left
+  margin (the one in hand in ink), thin dimensions to the right and bottom, the street at the bottom, the north arrow
+  bottom right where the context has a bearing. One floor switch for all (the union of levels, each count summed); the
+  "Which building" switch is gone; picking a block of another building puts that building in hand; the tray lists every
+  building's blocks and places one in its own building. Checked in the browser on a 15.24 × 38.1 m R1-1 test lot
+  (ground and floor 2, a pick in the rear building, a drag flagged as an overlap, Start again).
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

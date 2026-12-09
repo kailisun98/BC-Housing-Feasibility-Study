@@ -28,7 +28,7 @@ import { archCoop, state } from "./core/state.js";
 import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
-import { BLOCK_TONE } from "./figures/common.js";
+import { BLOCK_TONE, northArrow, siteContext } from "./figures/common.js";
 
 const UNITS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const FIXED = new Set(["core", "corridor", "void"]);
@@ -47,10 +47,13 @@ const COURTYARD = "Courtyard";
 const COURT_TONE = "#e2ecd9";
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
-  out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0 };
+  out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0,
+  between: null, bearing: null };
 /* A form of several buildings (an R1-1 courtyard or side-by-side form, 8 Dec 2026, the cohousing walk-through: the board
    drew one building's plate beside a memo of two, "3 of 6 homes on the floors"): each building keeps its own plate,
-   floors, tray and edits in B.list, and the one shown is swapped into B. */
+   floors, tray and edits in B.list, and the one in hand is swapped into B. Since 9 Dec 2026 the canvas draws them all
+   at once, with the courtyard and the stair between them (`canvasHtml`); a block picked in another building puts that
+   building in hand (`pick`), and the floor on show is the same in every building (`setLevel`). */
 const PER = ["key", "name", "index", "own", "plate", "floors", "tray", "storeys", "lifts", "ground", "out", "inside", "level", "sel", "dirty"];
 
 const snap = v => Math.round(v / SNAP) * SNAP;
@@ -100,6 +103,13 @@ function load(run) {
   B.list = [L, ...(L.others || [])].map(Lx => oneBuilding(Lx, own(Lx))).sort((a, b) => a.index - b.index);
   B.many = B.list.length > 1;
   B.total = B.many ? B.list.reduce((t, s) => t + s.own, 0) : Number(L.units_total) || 0;
+  // the one exit stair between an R1-1 courtyard form's two buildings, as the run drew it (stair_between.courtyard_plan)
+  B.between = B.many && L.between && L.between.drawn ? L.between : null;
+  // north, where the site's frame gives it (figures/common.js siteContext), less any turn of the plate
+  const ms = run.massing, site = state.site || ((run.ledger || {}).inputs || {}).site;
+  let ctx = null;
+  try { ctx = ms && ms.lot ? siteContext(site, ms) : null; } catch (e) { ctx = null; }
+  B.bearing = ctx && ctx.osm && ctx.osm.bearing != null ? ctx.osm.bearing - (Number((L.plate || {}).angle_deg) || 0) : null;
   B.bi = -1;
   show(0);
 }
@@ -124,8 +134,29 @@ function trayOf(L, plate) {
 const floorAt = lv => B.floors.find(f => f.level === lv);
 const here = () => floorAt(B.level) || B.floors[0];
 const zoneById = id => { for (const fl of B.floors) { const z = fl.zones.find(x => x._id === id); if (z) return { fl, z }; } return null; };
-// a home over more than one floor: its blocks on the other floors, which move with it
-const linked = z => (z.home != null ? B.floors.flatMap(fl => fl.zones.filter(x => x !== z && x.home === z.home && x.block === z.block).map(x => ({ fl, z: x }))) : []);
+// a home over more than one floor: its blocks on the other floors, which move with it (`floors`: another building's)
+const linked = (z, floors = B.floors) => (z.home != null ? floors.flatMap(fl => fl.zones.filter(x => x !== z && x.home === z.home && x.block === z.block).map(x => ({ fl, z: x }))) : []);
+/* A block of any building, by its id: the building it stands in is put on show first (a form of several buildings,
+   drawn together on one canvas, 9 Dec 2026). */
+function pick(id) {
+  const s = zoneById(id);
+  if (s || !B.many) return s;
+  keep();
+  const i = B.list.findIndex(b => b.floors.some(f => f.zones.some(z => z._id === id)));
+  if (i < 0) return null;
+  B.sel = null;
+  show(i);
+  return zoneById(id);
+}
+/* The floor on show, the same in every building; a building that stops lower gives the canvas to one that has it. */
+function setLevel(lv) {
+  B.sel = null;
+  B.level = lv;
+  if (!B.many) return;
+  keep();
+  for (const s of B.list) { s.level = lv; s.sel = null; }
+  if (!floorAt(lv)) { const i = B.list.findIndex(s => s.floors.some(f => f.level === lv)); if (i >= 0) show(i); }
+}
 
 const overlaps = (a, b) => a.x < b.x + b.w - EPS && b.x < a.x + a.w - EPS && a.y < b.y + b.d - EPS && b.y < a.y + a.d - EPS;
 const together = (a, b) => [a.block, b.block].sort().join() === "core,corridor";
@@ -179,7 +210,7 @@ function homesIn(floors) {
 /* The homes on the floors of every building. */
 function homesOnFloors() { keep(); return B.list.length ? B.list.reduce((t, s) => t + homesIn(s.floors), 0) : homesIn(B.floors); }
 /* A home's whole floor, on every floor it spans (a rowhouse over three levels is one home, not three blocks). */
-const homeM2 = z => Math.round([z, ...linked(z).map(o => o.z)].reduce((t, x) => t + x.w * x.d, 0));
+const homeM2 = (z, floors = B.floors) => Math.round([z, ...linked(z, floors).map(o => o.z)].reduce((t, x) => t + x.w * x.d, 0));
 /* What the board holds fixed, in words: only what is drawn (8 Dec 2026: "the stairs, the lift and the hall" were said over
    rowhouses that have none). */
 function fixedWords() {
@@ -205,19 +236,153 @@ export function homesBoardHtml(run) {
     </section>`;
 }
 
-function svgHtml(fl, bad) {
-  const P = B.plate, m = 2.5, foot = 3;
-  const Y0 = P.y + P.d + m;            // the lot's y runs up the page, away from the street
-  const sy = (y, d) => r2(Y0 - y - d);
-  // a label is sized to its block: on 4.8 m rows the names and areas ran into their neighbours (8 Dec 2026)
-  const fit = (text, size, room) => Math.min(size, room / Math.max(1, text.length * 0.55));
-  const blocks = fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => {
+// a label is sized to its block: on 4.8 m rows the names and areas ran into their neighbours (8 Dec 2026)
+const fit = (text, size, room) => Math.min(size, room / Math.max(1, text.length * 0.55));
+const metres = v => `${+Number(v).toFixed(2)} m`;
+
+/* The open space between two buildings' plates, in the lot's metres: across the width they face each other over (a
+   courtyard form's front and rear buildings), or along the depth they share (side by side). Null where they do not
+   face each other. */
+function openBetween(a, b) {
+  const ox0 = Math.max(a.x, b.x), ox1 = Math.min(a.x + a.w, b.x + b.w);
+  const oy0 = Math.max(a.y, b.y), oy1 = Math.min(a.y + a.d, b.y + b.d);
+  if (ox1 - ox0 > 1) {
+    const [f, r] = a.y <= b.y ? [a, b] : [b, a];
+    if (r.y - (f.y + f.d) > 0.5) return { x: r2(ox0), y: r2(f.y + f.d), w: r2(ox1 - ox0), d: r2(r.y - f.y - f.d), along: "y" };
+  }
+  if (oy1 - oy0 > 1) {
+    const [l, r] = a.x <= b.x ? [a, b] : [b, a];
+    if (r.x - (l.x + l.w) > 0.5) return { x: r2(l.x + l.w), y: r2(oy0), w: r2(r.x - l.x - l.w), d: r2(oy1 - oy0), along: "x" };
+  }
+  return null;
+}
+
+/* The courtyard, open to the sky on every floor, named in the widest part the stair and the walkways leave free. */
+function courtHtml(c, xs, py) {
+  let label = { y: c.y, d: c.d };
+  if (c.along === "y") {
+    const cover = xs.map(x => x.r).filter(r => r.x < c.x + c.w && c.x < r.x + r.w).map(r => [Math.max(r.y, c.y), Math.min(r.y + r.d, c.y + c.d)]).sort((a, b) => a[0] - b[0]);
+    let at = c.y, best = { y: c.y, d: 0 };
+    for (const [a, b] of cover) { if (a - at > best.d) best = { y: at, d: a - at }; at = Math.max(at, b); }
+    if (c.y + c.d - at > best.d) best = { y: at, d: c.y + c.d - at };
+    if (best.d > 0) label = best;
+  }
+  const f = fit("Courtyard", Math.min(0.85, label.d / 2.2), c.w - 0.6);
+  return `<g class="hb-b fixed court hb-x" aria-label="the courtyard between the buildings, ${metres(c.along === "y" ? c.d : c.w)} across, open to the sky">
+      <rect x="${c.x}" y="${py(c.y + c.d)}" width="${c.w}" height="${c.d}" fill="${COURT_TONE}" vector-effect="non-scaling-stroke"/>
+      ${f >= 0.36 ? `<text x="${r2(c.x + c.w / 2)}" y="${r2(py(label.y + label.d) + label.d / 2)}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">Courtyard</text>` : ""}
+    </g>`;
+}
+
+/* The one exit stair between the buildings, a walkway, a bridge: the form's, fixed on the board. The stair's two flights
+   run side by side across the courtyard's depth, a line between them. */
+function extraHtml(x, py) {
+  const r = x.r, stair = x.kind === "stair";
+  const name = stair ? "Exit stair" : x.kind === "bridge" ? "Bridge" : "Walkway";
+  const what = stair ? "the one exit stair, outside in the courtyard between the two buildings, fixed: it is the form's"
+    : x.kind === "bridge" ? "a bridge from the stair's landing to the walkway, fixed" : "an open walkway along the building's courtyard face, to the stair, fixed";
+  const y = py(r.y + r.d), land = Number(r.landing_m) || 1.2;
+  const fs = Math.max(0.4, Math.min(0.9, r.w / 3.4, (stair ? r.d / 2 : r.d) / 2.2));
+  const f = fit(name, fs, r.w - 0.3);
+  const ty = stair && r.d > 1.2 ? r2(y + r.d * 0.27) : r2(y + r.d / 2);
+  return `<g class="hb-b fixed hb-x${stair ? " hb-xstair" : ""}" aria-label="${h(what)}">
+      <rect x="${r2(r.x)}" y="${y}" width="${r2(r.w)}" height="${r2(r.d)}" fill="${stair ? BLOCK_TONE.core : BLOCK_TONE.corridor}" vector-effect="non-scaling-stroke"/>
+      ${stair && r.w > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + land)}" x2="${r2(r.x + r.w - land)}" y1="${r2(y + r.d / 2)}" y2="${r2(y + r.d / 2)}" vector-effect="non-scaling-stroke"/>` : ""}
+      ${f >= 0.3 ? `<text x="${r2(r.x + r.w / 2)}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">${name}</text>` : ""}
+    </g>`;
+}
+
+/* The canvas: every building at its place on the lot, on the floor on show (a form of several buildings, 9 Dec 2026,
+   Kai: "Show both buildings along with the common courtyard and exit stairs between building for single exit stair
+   configurations"; the board had drawn one building at a time, picked from a switch), the courtyard between two of
+   them, and the one exit stair in it with its walkways and any bridge where the form has one (layout `between`,
+   stair_between.courtyard_plan), on the floors they serve. A block of any building moves; a building that stops lower
+   is drawn as its roof, dashed. Kai's drawing conventions (8 Dec 2026): thin dimension lines to the right and the
+   bottom, the north arrow at the bottom right where the site's frame gives north. `keys` gathers the key's tones. */
+function canvasHtml(keys = null) {
+  keep();
+  const lv = B.level;
+  const parts = B.list.map((s, i) => { const fl = s.floors.find(f => f.level === lv) || null; return { i, s, fl, bad: fl ? problems(fl, s.plate) : new Map() }; });
+  const Ps = parts.map(p => p.s.plate);
+  const minX = Math.min(...Ps.map(p => p.x)), maxX = Math.max(...Ps.map(p => p.x + p.w));
+  const minY = Math.min(...Ps.map(p => p.y)), maxY = Math.max(...Ps.map(p => p.y + p.d));
+  const ML = B.many ? 1.8 : 0.8, MT = 1.0, MR = 3.6, MB = 4.6;
+  const x0 = r2(minX - ML), W = r2(maxX - minX + ML + MR);
+  const py = y => r2(MT + maxY - y);            // the lot's y runs up the page, away from the street
+  const yb = py(minY), H = r2(yb + MB);
+  const court = B.many && Ps.length >= 2 ? openBetween(Ps[0], Ps[1]) : null;
+  const xs = [], bw = B.between;
+  if (bw) {
+    for (const w of bw.walks || []) if ((w.levels || []).includes(lv)) xs.push({ r: w, kind: "walk" });
+    for (const b of bw.bridges || []) if ((b.levels || []).includes(lv)) xs.push({ r: b, kind: "bridge" });
+    const st = bw.stair, ls = (st && st.levels) || [0, 0];
+    if (st && lv >= ls[0] && lv <= ls[ls.length - 1]) xs.push({ r: st, kind: "stair" });
+  }
+  let s = court ? courtHtml(court, xs, py) : "";
+  s += xs.map(x => extraHtml(x, py)).join("");
+  for (const p of parts) {
+    const P = p.s.plate;
+    if (!p.fl) {
+      // a building with no floor this high: its roof
+      if (p.s.floors.some(f => f.level < lv)) {
+        s += `<rect class="hb-plate hb-roof" x="${r2(P.x)}" y="${py(P.y + P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>`;
+        const t = `Roof of the ${String(p.s.name || "building").toLowerCase()}`, f = fit(t, 0.8, P.w - 0.6);
+        if (f >= 0.36) s += `<text class="hb-roof-t" x="${r2(P.x + P.w / 2)}" y="${r2(py(P.y + P.d / 2))}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">${h(t)}</text>`;
+      }
+      continue;
+    }
+    s += `<rect class="hb-plate" x="${r2(P.x)}" y="${py(P.y + P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>`;
+    s += p.fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => blockHtml(z, p.bad, py, p.s.floors)).join("");
+  }
+  // the buildings' names, beside each, the one in hand in ink
+  if (B.many) s += parts.map(p => { const P = p.s.plate, cx = r2(minX - 0.8), cy = r2(py(P.y + P.d / 2)), t = p.s.name || `Building ${p.i + 1}`;
+    return `<text class="hb-bname${p.i === B.bi ? " on" : ""}" x="${cx}" y="${cy}" font-size="${r2(fit(t, 0.72, P.d - 0.4))}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${cx} ${cy})">${h(t)}</text>`; }).join("");
+  // the dimensions, thin: the depths up the right, the widths along the bottom
+  const edges = vs => vs.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 0.05);
+  const dx = r2(maxX + 1.0), dy = r2(yb + 1.0), tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
+  const ys = edges(Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]));
+  let d = `<line class="hb-dim" x1="${dx}" x2="${dx}" y1="${py(ys[ys.length - 1])}" y2="${py(ys[0])}" vector-effect="non-scaling-stroke"/>`;
+  for (const y of ys) {
+    const from = Math.max(...Ps.filter(p => Math.abs(p.y - y) < 0.06 || Math.abs(p.y + p.d - y) < 0.06).map(p => p.x + p.w));
+    d += `<line class="hb-dim" x1="${r2(from + 0.25)}" x2="${r2(dx + 0.3)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
+  }
+  for (let i = 1; i < ys.length; i++) {
+    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + 0.5);
+    if (len >= 2.2) d += `<text class="hb-dim-t" x="${tx}" y="${cy}" font-size="0.6" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${metres(len)}</text>`;
+  }
+  const xe = edges(Ps.flatMap(p => [r2(p.x), r2(p.x + p.w)]));
+  d += `<line class="hb-dim" x1="${xe[0]}" x2="${xe[xe.length - 1]}" y1="${dy}" y2="${dy}" vector-effect="non-scaling-stroke"/>`;
+  for (const x of xe) {
+    const from = Math.min(...Ps.filter(p => Math.abs(p.x - x) < 0.06 || Math.abs(p.x + p.w - x) < 0.06).map(p => p.y));
+    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(py(from) + 0.25)}" y2="${r2(dy + 0.3)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
+  }
+  for (let i = 1; i < xe.length; i++) {
+    const len = xe[i] - xe[i - 1];
+    if (len >= 2.2) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + 0.6)}" font-size="0.6" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
+  }
+  s += `<g class="hb-dims" aria-hidden="true">${d}</g>`;
+  s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${r2(yb + 2.7)}" y2="${r2(yb + 2.7)}" vector-effect="non-scaling-stroke"/>
+      <text class="hb-street-t" x="${r2((minX + maxX) / 2)}" y="${r2(yb + 3.6)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>`;
+  if (B.bearing != null) s += northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
+  if (keys) {
+    if (court) keys.set("Courtyard", COURT_TONE);
+    for (const x of xs) keys.set(x.kind === "stair" ? "Exit stair, outside" : x.kind === "bridge" ? "Bridge" : "Walkway", x.kind === "stair" ? BLOCK_TONE.core : BLOCK_TONE.corridor);
+  }
+  const names = B.list.map(b => String(b.name || "the building").toLowerCase());
+  const what = B.many
+    ? `${floorWord({ level: lv })} floor of the ${names.join(" and the ")}, at their places on the lot${court ? ", the courtyard between them" : ""}${xs.some(x => x.kind === "stair") ? ", the exit stair in it" : ""}, the street at the bottom`
+    : `${floorWord({ level: lv })} floor of the building, ${fmtNum(Ps[0].w)} by ${fmtNum(Ps[0].d)} metres, the street at the bottom`;
+  return `<svg class="hb-svg" id="hb-svg" viewBox="${x0} 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(what)}">${s}</svg>`;
+}
+
+/* One block at its place; `floors` are its building's (a home over several floors reads its whole area). */
+function blockHtml(z, bad, py, floors) {
     const fixed = isFixed(z), on = B.sel === z._id, prob = bad.get(z._id);
     const fs = Math.max(0.42, Math.min(1.05, z.w / 3.4, z.d / 2.6));
-    const cx = r2(z.x + z.w / 2), cy = r2(sy(z.y, z.d) + z.d / 2);
+    const cx = r2(z.x + z.w / 2), cy = r2(py(z.y + z.d) + z.d / 2);
     const span = spanOf(z), many = span > 1;
     // a home over several floors: its whole area, which is what the memo and the households read
-    const area = isUnit(z) && many ? homeM2(z) : Math.round(z.w * z.d);
+    const area = isUnit(z) && many ? homeM2(z, floors) : Math.round(z.w * z.d);
     const words = `${nameOf(z)}${z.accessible ? ", accessible" : ""}`;
     const room = z.w - 0.3;
     const name = fit(words, fs, room) >= 0.5 ? words : nameOf(z).split(/[ ,]/)[0];
@@ -229,18 +394,11 @@ function svgHtml(fl, bad) {
       : isOut(z) ? `${longOf(z)}; it moves along the courtyard with the up and down arrows`
       : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
     return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
-        <rect x="${r2(z.x)}" y="${sy(z.y, z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
+        <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
         ${nfs >= 0.3 && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>` : ""}
         ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= 0.3 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central">${m2t}</text>` : ""}
         ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central">${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}
       </g>`;
-  }).join("");
-  return `<svg class="hb-svg" id="hb-svg" viewBox="${r2(P.x - m)} 0 ${r2(P.w + 2 * m)} ${r2(P.d + 2 * m + foot)}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${h(floorWord(fl))} floor of ${h(B.many && B.name ? `the ${B.name.toLowerCase()}` : "the building")}, ${fmtNum(P.w)} by ${fmtNum(P.d)} metres, the street at the bottom">
-      <rect class="hb-plate" x="${r2(P.x)}" y="${sy(P.y, P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>
-      ${blocks}
-      <line class="hb-street" x1="${r2(P.x - m)}" x2="${r2(P.x + P.w + m)}" y1="${r2(Y0 + 1.2)}" y2="${r2(Y0 + 1.2)}" vector-effect="non-scaling-stroke"/>
-      <text class="hb-street-t" x="${r2(P.x + P.w / 2)}" y="${r2(Y0 + 2.4)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>
-    </svg>`;
 }
 
 function badWords(fl, bad) {
@@ -256,20 +414,26 @@ function render(focusId = null) {
   if (!body) return;
   const fl = here();
   if (!fl) { body.innerHTML = `<p class="quiet">This memo's plans have no floors to show.</p>`; return; }
-  const bad = problems(fl);
-  const all = B.floors.map(f => [f, problems(f)]);
-  const elsewhere = all.filter(([f, p]) => f !== fl && p.size).map(([f]) => floorWord(f).toLowerCase());
+  keep();
+  // every building's floors on the level on show (one building: its own), with what is wrong on each
+  const at = lv => B.list.map(s => [s, s.floors.find(f => f.level === lv) || null]).filter(([, f]) => f);
+  const levels = [...new Set(B.list.flatMap(s => s.floors.map(f => f.level)))].sort((a, b) => a - b);
+  const badAt = lv => at(lv).reduce((m, [s, f]) => new Map([...m, ...problems(f, s.plate)]), new Map());
+  const bad = badAt(B.level);
+  const elsewhere = levels.filter(lv => lv !== B.level && badAt(lv).size).map(lv => floorWord({ level: lv }).toLowerCase());
   const sel = B.sel != null ? zoneById(B.sel) : null;
   const placed = homesOnFloors();
-  const trayHomes = B.tray.filter(t => UNITS.includes(t.block)).length;
-  const floors = `<div class="seg hb-floors" role="group" aria-label="Which floor">${B.floors.map(f => {
-    const p = all.find(([x]) => x === f)[1].size;
-    return `<button type="button" class="segbtn" data-hb-floor="${f.level}" aria-pressed="${f === fl}">${floorWord(f)} <span class="cont">· ${homesOn(f)}</span>${p ? `<span class="hb-dot" aria-label="something to fix"></span>` : ""}</button>`;
+  const trays = B.list.flatMap((s, i) => s.tray.map(t => ({ t, i, s })));
+  const trayHomes = trays.filter(x => UNITS.includes(x.t.block)).length;
+  const floors = `<div class="seg hb-floors" role="group" aria-label="Which floor">${levels.map(lv => {
+    const p = badAt(lv).size, n = at(lv).reduce((t, [, f]) => t + homesOn(f), 0);
+    return `<button type="button" class="segbtn" data-hb-floor="${lv}" aria-pressed="${lv === B.level}">${floorWord({ level: lv })} <span class="cont">· ${n}</span>${p ? `<span class="hb-dot" aria-label="something to fix"></span>` : ""}</button>`;
   }).join("")}</div>`;
+  const inB = B.many && B.name ? ` in the ${h(B.name.toLowerCase())},` : "";
   const tools = sel && sel.fl === fl && isOut(sel.z)
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· outside, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m. Drag it along the courtyard, or use the up and down arrows: it moves on every floor.</span></p>`
     : sel && sel.fl === fl
-    ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
+    ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">·${inB} ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
        <button type="button" class="btn btn-small" id="hb-turn">Turn it</button><button type="button" class="btn btn-small" id="hb-aside">Put it aside</button>`
     : `<p class="hb-sel quiet">Pick a block to move it, turn it, or put it aside.</p>`;
   // the stair: inside with the hall, or outside between two buildings (the cohousing group's choice; not for homes
@@ -283,42 +447,39 @@ function render(focusId = null) {
           ? "As at Capitol Hill Urban Cohousing in Seattle: two buildings either side of an open courtyard, one stair in it, and an open walkway along each building to its homes. Drag the stair along the courtyard. In Vancouver one stair outside like this is allowed up to six storeys (Council approved it in December 2025); a code consultant confirms its conditions."
           : why ? h(why) : "Or one stair outside, in a courtyard between two buildings, as at Capitol Hill Urban Cohousing in Seattle."}</p></div>`
     : "";
-  const tray = B.tray.length
-    ? `<div class="hb-tray" aria-labelledby="hb-tray-h"><h3 id="hb-tray-h">Not on a floor yet <span class="cont">· ${B.tray.length}</span></h3>
-        <ul>${B.tray.map(t => `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord(fl).toLowerCase())} floor, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont"> · place it here</span></button></li>`).join("")}</ul></div>`
+  // what is not on a floor yet, of every building; a block goes back into its own building
+  const tray = trays.length
+    ? `<div class="hb-tray" aria-labelledby="hb-tray-h"><h3 id="hb-tray-h">Not on a floor yet <span class="cont">· ${trays.length}</span></h3>
+        <ul>${trays.map(({ t, s }) => { const where = B.many && s.name ? ` of the ${s.name.toLowerCase()}` : "";
+          return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord({ level: B.level }).toLowerCase())} floor${h(where)}, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
     : "";
   const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
   const kinds = new Map();
-  for (const z of fl.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
+  const canvas = canvasHtml(kinds);
+  for (const [, f] of at(B.level)) for (const z of f.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
-  keep();
-  const others = B.many ? B.list.filter((s, i) => i !== B.bi) : [];
-  const badOther = others.filter(s => s.floors.some(f => problems(f, s.plate).size)).map(s => s.name.toLowerCase());
-  const anyBad = all.some(([, p]) => p.size) || badOther.length > 0;
-  const dirty = B.dirty || others.some(s => s.dirty);
+  const anyBad = B.list.some(s => s.floors.some(f => problems(f, s.plate).size));
+  const dirty = B.list.some(s => s.dirty);
   const off = B.out ? offRoute(fl) : 0;
+  // several buildings: each one's homes on its floors, after the whole count
+  const each = B.many ? ` (${B.list.map(s => `${String(s.name || "a building").toLowerCase()} ${homesIn(s.floors)} of ${s.own}`).join(", ")})` : "";
   const say = [
-    `<b>${placed} of ${B.total} homes</b> on the floors${trayHomes ? `; ${trayHomes} not yet` : ""}.`,
+    `<b>${placed} of ${B.total} homes</b> on the floors${h(each)}${trayHomes ? `; ${trayHomes} not yet` : ""}.`,
     wrong.length ? `On this floor, ${wrong.join("; ")}.` : "",
     off ? `${off === 1 ? "A home" : `${off} homes`} on this floor ${off === 1 ? "does" : "do"} not reach a walkway or a hall to the stair.` : "",
     elsewhere.length ? `Something to fix on the ${elsewhere.join(", ")} floor${elsewhere.length > 1 ? "s" : ""}.` : "",
-    badOther.length ? `Something to fix in the ${badOther.join(" and the ")}.` : "",
     trayHomes ? "Homes not on a floor are not counted in the memo." : "",
   ].filter(Boolean).join(" ");
   const lead = $("#homes-board .hb-lead");
   if (lead) lead.textContent = LEAD + (B.out && !B.many
     ? " The stair stands outside, between the two buildings: drag it along the courtyard."
-    : fixedWords()) + (B.many ? ` The lot holds ${B.list.length} buildings: pick one to see its floors.` : "");
-  // a form of several buildings: one at a time, each with its own homes (the count after the name is its homes on floors)
-  const bldgs = B.many ? `<div class="seg hb-bldgs" role="group" aria-label="Which building">${B.list.map((s, i) => {
-    const on = i === B.bi, fls = on ? B.floors : s.floors, pl = on ? B.plate : s.plate;
-    const p = fls.some(f => problems(f, pl).size);
-    return `<button type="button" class="segbtn" data-hb-bldg="${i}" aria-pressed="${on}">${h(s.name || `Building ${i + 1}`)} <span class="cont">· ${homesIn(fls)} of ${s.own}</span>${p ? `<span class="hb-dot" aria-label="something to fix"></span>` : ""}</button>`;
-  }).join("")}</div>` : "";
-  body.innerHTML = `${stair}${bldgs}${floors}
+    : fixedWords()) + (!B.many ? ""
+    : ` The ${B.list.length === 2 ? "two" : B.list.length} buildings are drawn where they stand on the lot${B.list.length === 2 ? ", the courtyard between them" : ""}; a block in either moves.`
+      + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: it is the form's, chosen at 03 (\"Upper homes reached by\")." : ""));
+  body.innerHTML = `${stair}${floors}
     <div class="hb-tools">${tools}</div>
-    <div class="hb-canvas">${svgHtml(fl, bad)}</div>
+    <div class="hb-canvas">${canvas}</div>
     ${key}
     ${tray}
     <p class="hb-say${wrong.length ? " warn-text" : ""}" role="status" aria-live="polite">${say}</p>
@@ -337,7 +498,7 @@ function redrawCanvas() {
   if (!fl || !box) return;
   const svg = $("#hb-svg", box);
   const fresh = document.createElement("div");
-  fresh.innerHTML = svgHtml(fl, problems(fl));
+  fresh.innerHTML = canvasHtml();
   svg.innerHTML = $("svg", fresh).innerHTML;
 }
 
@@ -567,18 +728,21 @@ function useThem() {
 }
 
 function wire(body) {
-  $$("[data-hb-floor]", body).forEach(b => b.addEventListener("click", () => { B.level = Number(b.dataset.hbFloor); B.sel = null; render(); const again = $(`[data-hb-floor="${B.level}"]`); if (again) again.focus(); }));
-  $$("[data-hb-bldg]", body).forEach(b => b.addEventListener("click", () => {
-    const i = Number(b.dataset.hbBldg);
-    if (i === B.bi) return;
-    B.sel = null; show(i); render();
-    const again = $(`[data-hb-bldg="${i}"]`); if (again) again.focus();
-  }));
+  $$("[data-hb-floor]", body).forEach(b => b.addEventListener("click", () => { setLevel(Number(b.dataset.hbFloor)); render(); const again = $(`[data-hb-floor="${B.level}"]`); if (again) again.focus(); }));
   const on = (sel, fn) => { const b = $(sel, body); if (b) b.addEventListener("click", fn); };
   on("#hb-turn", () => { const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id); });
   on("#hb-aside", () => { const s = zoneById(B.sel); if (s) { putAside(s.z); render(); const t = $$(".hb-place").pop(); if (t) t.focus(); } });
   $$("[data-hb-place]", body).forEach(b => b.addEventListener("click", () => {
-    const t = B.tray.find(x => x._id === Number(b.dataset.hbPlace));
+    const id = Number(b.dataset.hbPlace);
+    // a block of another building goes back into its own, on the floor on show where it has one
+    if (B.many && !B.tray.some(x => x._id === id)) {
+      keep();
+      const i = B.list.findIndex(s => s.tray.some(x => x._id === id));
+      if (i < 0) return;
+      if (!B.list[i].floors.some(f => f.level === B.level)) { setStatus(`The ${String(B.list[i].name || "building").toLowerCase()} has no ${floorWord({ level: B.level }).toLowerCase()} floor: pick one it has.`, "info"); return; }
+      B.sel = null; show(i);
+    }
+    const t = B.tray.find(x => x._id === id);
     const z = t && place(t);
     if (z) { B.sel = z._id; render(z._id); setStatus(`${nameOf(z)} placed on the ${floorWord(here()).toLowerCase()} floor. Drag it where you want it.`, "ok"); }
   }));
@@ -604,7 +768,7 @@ function wire(body) {
   const toSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   svg.addEventListener("pointerdown", e => {
     const g = e.target.closest(".hb-b");
-    const s = g && zoneById(Number(g.dataset.id));
+    const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
     if (!s || isFixed(s.z)) { if (B.sel != null) { B.sel = null; render(); } return; }
     e.preventDefault();
     const pt = toSvg(e);
@@ -633,7 +797,7 @@ function wire(body) {
   svg.addEventListener("pointercancel", end);
   svg.addEventListener("keydown", e => {
     const g = e.target.closest && e.target.closest(".hb-b");
-    const s = g && zoneById(Number(g.dataset.id));
+    const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
     if (!s || isFixed(s.z)) return;
     const step = e.shiftKey ? 2 : SNAP;
     if (isOut(s.z)) {

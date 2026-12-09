@@ -234,6 +234,13 @@ function inferredHtml() {
   if (stillInferred("context.lane_behind")) {
     rows.push(`<div><dt>Lane behind</dt><dd><b>${getPath(site, "context.lane_behind") ? "Yes" : "No"}</b> <span class="cont">${h(cap(A.inferred["context.lane_behind"].why))}.</span> ${change("context.lane_behind")}</dd></div>`);
   }
+  // the area plan the lot is inside (9 Dec 2026, Kai: "detect if the site is in the downtown eastside plan";
+  // lookup.dtes_plan_why). Not asked on this sheet, so it is said here, with what it changes
+  if (site.area_plan === "downtown_eastside") {
+    const plan = (site.lookup || {}).area_plan;
+    const why = plan && plan.plan === site.area_plan ? `${cap(plan.why)}. ` : "";
+    rows.push(`<div><dt>Area plan</dt><dd><b>The Downtown Eastside Plan</b> <span class="cont">${h(why)}The Plan's family-unit target (25%, supportive homes left out) is read in place of the city-wide one; confirm on the Plan's map.</span></dd></div>`);
+  }
   return rows.length ? `<div class="arch-told"><h3 class="pl-sub">Read from the site</h3><dl class="found-site arch-facts">${rows.join("")}</dl></div>` : "";
 }
 
@@ -1042,7 +1049,10 @@ function adopt(o) {
   // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
   if (o.r11 && typeof o.r11 === "object") {
     for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue", "homes_as", "common"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
-    A.d.storeys = null; A.d.f2f = null; A.d.sb = {}; A.d.gfa = null; A.d.btype = null;
+    A.d.storeys = null; A.d.f2f = null; A.d.gfa = null; A.d.btype = null;
+    // only the yards the architect typed come back (limits.r11_design keeps them as `r11.yards`, 9 Dec 2026)
+    A.d.sb = {};
+    for (const [k, v] of Object.entries(o.r11.yards || {})) if (Number(v) >= 0) A.d.sb[k] = Number(v);
   }
   A.less = false;
   // the money the memo was run with (04)

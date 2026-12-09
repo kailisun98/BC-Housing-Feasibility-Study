@@ -52,7 +52,9 @@ function limitCell(sheet, name, t) {
   if (!sheet) return `<span class="ar-none">not read</span>`;
   const r = rowOf(sheet, name), c = cellOf(r, t);
   if (!c || c.text == null) return `<span class="ar-none">not set</span>`;
-  return `${KIND[r.kind] && c.value != null ? `<span class="gl-kind">${KIND[r.kind]}</span> ` : ""}${h(c.text)}`;
+  // a cell may carry its own kind and a line under it (RT-3's front yard: at most 3.7 m, at least the neighbours' average)
+  const kind = c.kind ? KIND[c.kind] : c.value != null ? KIND[r.kind] : "";
+  return `${kind ? `<span class="gl-kind">${kind}</span> ` : ""}${h(c.text)}${c.sub ? `<br><span class="gl-kind">${h(c.sub)}</span>` : ""}`;
 }
 
 function fillCell(sheet, t) {

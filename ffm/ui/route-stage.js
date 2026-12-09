@@ -780,6 +780,11 @@ function siteOffer(k) {
       return `<p class="help type-offer">Set by the lookup: <b>${h(set)}</b>, ${why}. The front sets the yards, the envelope and so the homes the lot takes: confirm it with the City.${other ? ` <button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Use ${h(other)}</button>` : ""}</p>`;
     }
   }
+  // the Downtown Eastside Plan the lookup found the lot inside (9 Dec 2026; lookup.dtes_plan_why), said while it stands
+  const plan = k === "area_plan" && (state.site.lookup || {}).area_plan;
+  if (plan && state.site.area_plan === plan.plan) {
+    return `<p class="help type-offer">Set by the lookup: <b>${h(ansWord(k, plan.plan))}</b>, as ${h(plan.why)} (${h(plan.source)}). The Plan's family-unit target is read in place of the city-wide one: confirm on the Plan's map.</p>`;
+  }
   const s = (state.site.suggested || {})[k];
   if (!s) {
     const st = k === "in_transit_oriented_area" && (state.site.lookup || {}).nearest_station;

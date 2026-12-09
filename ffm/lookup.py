@@ -458,6 +458,27 @@ def corner_front_note(street: str, other: str, frontage_m: float, depth_m: float
 # ---------------------------------------------------------------- what the lot's surroundings suggest (25 Nov 2026)
 
 STATIONS_DATASET = "rapid-transit-stations"     # the City's SkyTrain stations: station, geo_point_2d (22 records on 25 Nov 2026)
+LOCAL_AREA_DATASET = "local-area-boundary"      # the City's 22 local areas: name, geom
+# The Downtown Eastside Plan (Council, 15 Mar 2014) covers seven sub-areas: Chinatown, Gastown, the Industrial Area,
+# Oppenheimer, Strathcona, Thornton Park and Victory Square. No open dataset draws its line. The City's Strathcona local
+# area holds five of them (checked 9 Dec 2026 at Heatley Ave, Pender at Main and Oppenheimer Park); Gastown lies in the
+# Downtown local area and is read by its district, HA-2. Victory Square, also in Downtown, has no district of its own
+# and is left to the person.
+DTES_LOCAL_AREAS = ("Strathcona",)
+DTES_DISTRICTS = {"DEOD": "the Downtown-Eastside/Oppenheimer District", "HA-1": "Chinatown's HA-1", "HA-1A": "Chinatown's HA-1A",
+                  "HA-2": "Gastown's HA-2"}
+
+
+def dtes_plan_why(district: str | None, local_area: str | None) -> str | None:
+    """Why the lot is inside the Downtown Eastside Plan's area, in words, or None where neither the City's local area nor
+    the district says so. Pure."""
+    d = str(district or "").upper()
+    hit = next((k for k in sorted(DTES_DISTRICTS, key=len, reverse=True) if d == k or (k == "DEOD" and d.startswith("DEOD"))), None)
+    if local_area in DTES_LOCAL_AREAS:
+        return f"the lot is in the City's {local_area} local area"
+    if hit:
+        return f"the district is {DTES_DISTRICTS[hit]}"
+    return None
 # the transit-oriented area tiers around a SkyTrain station, as bc.toa.minimum_density's tiers_where says them; a test
 # keeps the two the same. Bus exchanges (tiers 4 and 5) are not in the City's station data.
 TOA_SKYTRAIN_BANDS = ((200, "1"), (400, "2"), (800, "3"))
@@ -686,6 +707,8 @@ def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_
     try:
         if pc:
             extra["zoning_centre"] = records_at(ZONING_DATASET, pc[0], pc[1])
+        # the City's local area at the parcel's centre, for the Downtown Eastside Plan (9 Dec 2026)
+        extra["local_area"] = records_at(LOCAL_AREA_DATASET, *(pc or (lat, lon)), 1)
         extra["stations"] = _get(COV_RECORDS.format(dataset=STATIONS_DATASET), {"limit": 100}).get("results") or []
         if not found and site_id is None and nearest_where(address):
             extra["nearest_rows"] = records_where(ADDRESS_DATASET, nearest_where(address), 100)
@@ -743,7 +766,8 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
 
     `extra` (25 Nov 2026), each optional: `zoning_centre`, the zoning records at the parcel's centre (taken over the
     point's); `stations`, the City's SkyTrain stations (a transit tier is suggested from the nearest); `nearest_rows`,
-    the City's address points near a number its list lacks (the nearest is named, and a far "nearest" parcel refused).
+    the City's address points near a number its list lacks (the nearest is named, and a far "nearest" parcel refused);
+    `local_area` (9 Dec 2026), the City's local area records there (the Downtown Eastside Plan, `dtes_plan_why`).
     What the records suggest goes in `site.suggested` {key: {value, why, source}}, offered to a person, never applied."""
     extra = extra or {}
     z_point = zoning[0] if zoning else {}
@@ -913,12 +937,18 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
                                                 "why": "the City's lanes show none behind the lot as it is fronted"}
     if suggested:
         site["suggested"] = suggested
-    # the area plan the rules hold, where the district itself says the lot is inside it: the Downtown-Eastside/Oppenheimer
-    # District lies within the Downtown Eastside Plan's area (23 Nov 2026: a DEOD lot was read against the city-wide
-    # family rule because nothing set the plan). Other districts inside the plan's area are left to the person.
-    if str(district or "").upper().startswith("DEOD"):
+    # the area plan the rules hold, where the lot is plainly inside it (23 Nov 2026: a DEOD lot was read against the
+    # city-wide family rule because nothing set the plan; 9 Dec 2026, Kai: "detect if the site is in the downtown eastside
+    # plan", on four RT-3 lots in Strathcona): the City's local area at the parcel's centre, else the district
+    local = ((extra.get("local_area") or [None])[0] or {}).get("name")
+    if local:
+        site["lookup"]["local_area"] = local
+    why = dtes_plan_why(district, local)
+    if why:
         site["area_plan"] = "downtown_eastside"
-        site["notes"] += " The district is DEOD, inside the Downtown Eastside Plan's area, so the Plan's family-unit target is read (area plan: confirm)."
+        site["lookup"]["area_plan"] = {"plan": "downtown_eastside", "why": why,
+                                       "source": "City of Vancouver Open Data: local area boundary" if local in DTES_LOCAL_AREAS else "the zoning district"}
+        site["notes"] += f" {why[0].upper() + why[1:]}, inside the Downtown Eastside Plan's area, so the Plan's family-unit target is read (area plan: confirm on the Plan's map)."
     if metrics and corner_yard_front(street, metrics):
         # the long-side street is the default front (8 Dec 2026, Kai), so the lot is not turned (no front_face); the
         # page's "Which street is the front?" reads front_street and offers the cross street beside it

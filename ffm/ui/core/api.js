@@ -114,6 +114,8 @@ async function staticLookup(q, siteId = null) {
   const extra = {};
   try {
     if (pc) extra.zoning_centre = await cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${pc[1]} ${pc[0]})', 3m)`, limit: "3" });
+    // the City's local area there, for the Downtown Eastside Plan (9 Dec 2026; lookup.dtes_plan_why)
+    extra.local_area = await cov("local-area-boundary", { where: `within_distance(geom, geom'POINT(${c[1]} ${c[0]})', 1m)`, limit: "2" });
     extra.stations = await cov("rapid-transit-stations", { limit: "100" });
     const nw = JSON.parse(engine.nearestWhere(q.trim()));
     if (!found && !byId && nw) extra.nearest_rows = await cov("property-addresses", { where: nw, limit: "100" });

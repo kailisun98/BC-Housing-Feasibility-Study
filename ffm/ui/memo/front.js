@@ -255,9 +255,11 @@ export function wireFront(rerender) {
   });
 }
 
-/* Answer 1's three verdicts, under its verdict line, each with its mark. */
+/* Answer 1's three verdicts, under its verdict line, each with its mark: the route, its verdict and the reason in three
+   columns (9 Dec 2026, Kai: the text under "Is it allowed?" "is not organized"; each route ran as one line that wrapped
+   its reason under the label wherever it fell). */
 export function routesHtml(allowed) {
   const r = allowed && allowed.routes;
   if (!r) return "";
-  return `<ul class="routes">${Object.values(r).map(v => `<li><span class="ask-k">${h(v.label)}</span> ${marked(routeStatus(v.verdict), cap(v.verdict))}${v.why ? ` <span class="cont">· ${h(v.why)}</span>` : ""}</li>`).join("")}</ul>`;
+  return `<ul class="routes">${Object.values(r).map(v => `<li><span class="ask-k rt-k">${h(v.label)}</span><span class="rt-v">${marked(routeStatus(v.verdict), cap(v.verdict))}</span>${v.why ? `<span class="cont rt-why">${h(cap(v.why))}</span>` : ""}</li>`).join("")}</ul>`;
 }

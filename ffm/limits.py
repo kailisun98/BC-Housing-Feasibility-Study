@@ -358,13 +358,19 @@ def sheet(site: dict, on: date, rules: list[Rule], lot: dict | None = None) -> d
             # a front yard set by the neighbours (RT-3: their average, at most 3.7 m) has no fixed minimum, but it is the
             # schedule's, never "no setback here": the row says so, and the yard drawn stands at the most
             mx = p.get("max_front_yard_m")
+            cell = None
             if k == "front" and v is None and isinstance(mx, (int, float)):
                 note = (f"the average of the neighbours' front yards, at most {mx:g} m: a placeholder until theirs are measured"
                         if p.get("front_yard_note") else f"at most {mx:g} m")
+                # the table's figure is the most the yard may be, the neighbours' average the least under it (9 Dec 2026,
+                # Kai: "the figure for front yard should be filled in"; it read "see the note"). `value` stays None:
+                # no fixed minimum is tested, and design() reads `value` as the minimum
+                cell = {"text": f"{mx:g} m", "value": None, "kind": "maximum", "note": note,
+                        "sub": "at least the neighbours' average" if p.get("front_yard_note") else None}
             if v is None and not note:
                 continue
             own = _clause_for(cite["section"], k) or (_clause(note) if k == "side" and v is None else None)
-            rows.append({"figure": YARD_WORDS[k], "kind": "minimum", "same": {"text": f"{v:g} m" if v is not None else "see the note", "value": v, "note": note},
+            rows.append({"figure": YARD_WORDS[k], "kind": "minimum", "same": cell or {"text": f"{v:g} m" if v is not None else "see the note", "value": v, "note": note},
                          "by_tenure": None, "cite": {**cite, "clause": own or cite["clause"]}, "note": None})
         ext = exterior_side_yard(site, {}, p)
         if ext:
@@ -658,7 +664,11 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     from .checks import front_street, lane_behind_of, lot_as_fronted
     d = d if isinstance(d, dict) else {}
     ask = d.get("r11") if isinstance(d.get("r11"), dict) else {}
-    base = design(site, lot, sheet_, run, {"tenure": d.get("tenure")})
+    # the yards typed at 02 (9 Dec 2026, Kai: "When i try to manually change front setback it does not let me"): the
+    # forms stand on them (r11.evaluate's `yards`) and the yards rows say they are the architect's
+    # A memo's option keeps them in its `r11` record (`yards`), so the memo reads its form again on the same yards.
+    typed = r11.asked_yards(d.get("setbacks_m")) or r11.asked_yards(ask.get("yards"))
+    base = design(site, lot, sheet_, run, {"tenure": d.get("tenure"), **({"setbacks_m": typed} if typed else {})})
     tenure = base["tenure"]
     W, D = lot_as_fronted(site)
     area = _number(site.get("site_area_m2"))
@@ -672,6 +682,8 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     back = r11_back_as_side(site, W, D)
     if back:
         opts["back_as_side"] = True
+    if typed:
+        opts["yards"] = typed
     R = r11.read(W, D, area, opts)
     if (R.get("ev") or {}).get("status") == "ok":
         cat = cmhc_catalogue.read(R["ev"], ask.get("catalogue") if isinstance(ask.get("catalogue"), str) else None, opts["tenure"], pick=cat_asked)
@@ -694,11 +706,12 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     out = {**{k: v for k, v in base.items() if k != "reason"}, "storeys": None, "height_m": None, "gfa_m2": None, "gfa_most_m2": None,
            "fsr": None, "governs": None, "over": [], "height_words": None, "option": None, "massing": None, "r11": R, "r11_notes": notes}
     if back:
-        # the yards shown are the multiplex's: the back at the side yard, its clause and minimum
+        # the yards shown are the multiplex's: the back at the side yard, its clause and minimum (a typed back stands)
         sy, sc = float(r11.RULES["side_yard_m"]["value"]), f"s.{r11.RULES['side_yard_m']['clause']}"
-        out["setbacks_m"] = {**(out.get("setbacks_m") or {}), "rear": sy}
-        out["yards"] = [({**y, "word": "Back yard, read as a side yard", "value": sy, "minimum": sy, "short": False, "placeholder": False,
-                          "clause": sc, "note": "the back faces the neighbours' side yards"} if y.get("key") == "rear" else y)
+        rv = typed.get("rear", sy)
+        out["setbacks_m"] = {**(out.get("setbacks_m") or {}), "rear": rv}
+        out["yards"] = [({**y, "word": "Back yard, read as a side yard", "value": rv, "minimum": sy, "short": rv < sy - 1e-9, "placeholder": False,
+                          "yours": "rear" in typed, "clause": sc, "note": "the back faces the neighbours' side yards"} if y.get("key") == "rear" else y)
                         for y in out.get("yards") or []]
         out["back_as_side"] = True
     ev, form, O = R.get("ev") or {}, R.get("form") or {}, R.get("option") or {}
@@ -711,7 +724,8 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
     # a catalogue design stands in the by-law form it is shaped like (its courtyard pair takes the courtyard's rear yard)
     form_kind = form.get("dims_like") if catalogue else form.get("scheme")
     court = form_kind == "courtyard"
-    rear_y = float(r11.FORM_RULES["courtyard_rear_yard_m"]["value"]) if court else float((ev.get("setbacks") or {}).get("rear") or r11.RULES["rear_yard_m"]["value"])
+    rear_y = (float(typed.get("rear", r11.FORM_RULES["courtyard_rear_yard_m"]["value"])) if court
+              else float((ev.get("setbacks") or {}).get("rear") or r11.RULES["rear_yard_m"]["value"]))
     first = blocks[0]
 
     def floors_of(b: dict) -> int:
@@ -744,6 +758,8 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
             kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))
         if mix.get("custom"):
             kept["mix"] = {k: int(mix.get(k) or 0) for k in (("b3", "b2", "b1", "b0") if mix.get("by_area") else ("b3", "b2", "b0"))}
+    if typed:
+        kept["yards"] = dict(typed)     # the yards typed at 02, for the memo's own reading of the form
     ms: dict = {"form": form_kind, "buildings": buildings}
     if not catalogue and isinstance(O.get("between"), dict) and any((O["between"].get("levels") or {}).values()):
         # one exit stair between the courtyard form's buildings (r11 access "between"): its figures and the floors each

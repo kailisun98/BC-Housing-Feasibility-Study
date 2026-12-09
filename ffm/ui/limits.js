@@ -29,7 +29,9 @@ const cellOf = (row, t) => (row.by_tenure && row.by_tenure[t]) || row.same || {}
 
 function cellHtml(c, row) {
   if (!c || c.text == null) return `<i class="muted">not recorded</i>`;
-  const kind = KIND[row.kind] && c.value != null ? `<span class="gl-kind">${KIND[row.kind]}</span> ` : "";
+  // a cell may carry its own kind (RT-3's front yard: at most 3.7 m; limits.py)
+  const k = c.kind ? KIND[c.kind] : c.value != null ? KIND[row.kind] : "";
+  const kind = k ? `<span class="gl-kind">${k}</span> ` : "";
   const text = row.figure === "Use" ? h(STATUS_WORD[c.status] || c.text) : h(c.text);
   return `${kind}<b>${text}</b>${c.note ? `<span class="lim-note">${h(c.note)}</span>` : ""}`;
 }

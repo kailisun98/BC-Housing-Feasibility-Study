@@ -4,9 +4,11 @@ Kai pressed two lots addressed on one street and the corner lot addressed on the
 assembly took its street and context from the first lot, an interior lot with no cross street, so no corner was seen:
 the merged lot read 37.2 m along the address street by 15.2 m deep, and R1-1 refused a multiplex on its 30.4 m minimum
 site depth (s.3.1.2.4(b)). Kai: the address street stays the main frontage, the cross street is the second street
-frontage, and the lane runs past the far end. So the yards are read from the cross street, the shorter street side
-(the 20 Nov corner rule, lookup.corner_yard_front), and the lane behind the lots as so fronted is offered as the lookup
-offers it. The lots here are invented (made-up streets, round figures), laid out as that block was.
+frontage, and the lane runs past the far end. The yards were then read from the cross street, the shorter street side
+(the 20 Nov corner rule). Later the same day Kai made the long side the default front, with the shorter one kept as a
+choice ("make it default but keep it as a choice"): R1-1 reads the back, by the neighbours, as a side yard and waives
+its minimum site depth there (limits.r11_back_as_side). The lots here are invented (made-up streets, round figures),
+laid out as that block was.
 """
 
 from __future__ import annotations
@@ -79,13 +81,17 @@ class TheCornerFromAnyLot(unittest.TestCase):
         self.assertAlmostEqual(s["frontage_m"], 37.2, delta=0.2)      # the address frontage stays along Alder St
         self.assertEqual(s["parcel"]["street"]["name"], "Alder St")
         self.assertEqual(s["parcel"]["street"]["cross_street"]["name"], "Birch St")
-        self.assertEqual(s["front_face"], {"street": "Birch St"})     # the yards from the shorter street side
-        self.assertEqual(s["front_street"], "Birch St")
+        self.assertNotIn("front_face", s)                             # fronted on the long side, not turned
+        self.assertEqual(s["front_street"], "Alder St")
         self.assertEqual(s["osm"]["frame"]["snapped_m"]["cross_street"], {"name": "Birch St", "side": "right"})
         W, D = lot_as_fronted(s)
+        self.assertAlmostEqual(W, 37.2, delta=0.3)
+        self.assertAlmostEqual(D, 15.2, delta=0.3)
+        self.assertIn("Birch St, the shorter street side, can be chosen as the front instead", s["notes"])
+        # the choice kept: fronted on Birch St, the lot turns to it
+        W, D = lot_as_fronted(dict(s, front_face={"street": "Birch St"}, front_street="Birch St"))
         self.assertAlmostEqual(W, 15.2, delta=0.3)
         self.assertAlmostEqual(D, 37.2, delta=0.3)
-        self.assertIn("read from Birch St", s["notes"])
 
     def test_the_input_lots_are_not_changed(self):
         given = lots()
@@ -93,13 +99,13 @@ class TheCornerFromAnyLot(unittest.TestCase):
         assembly.assemble_sites(given)
         self.assertEqual(given, before)
 
-    def test_the_lane_past_the_far_end_is_offered_as_behind_the_lots(self):
+    def test_the_lane_past_the_far_end_is_behind_the_lots_only_when_fronted_from_the_cross_street(self):
         s = assembly.assemble_sites(lots())
         lane = s["suggested"]["context.lane_behind"]
-        self.assertIs(lane["value"], True)
-        self.assertIn("as they are fronted from Birch St", lane["why"])
-        self.assertAlmostEqual(lane["also"]["context.lane_to_centre_line_m"], 2.5, delta=0.3)
+        self.assertIs(lane["value"], False)                           # fronted on Alder St, the lane runs along an end
         self.assertNotIn("lane_behind", s.get("context") or {})        # offered, never applied
+        behind = assembly._lane_behind(dict(s, front_face={"street": "Birch St"}))
+        self.assertAlmostEqual(behind["to_centre_line_m"], 2.5, delta=0.3)
 
     def test_the_street_most_lots_are_on_is_the_main_frontage_in_any_order(self):
         # 8 Dec 2026, Kai: pressing the corner lot first had made its own street the address frontage
@@ -108,11 +114,12 @@ class TheCornerFromAnyLot(unittest.TestCase):
             s = assembly.assemble_sites([L[i] for i in order])
             self.assertEqual(s["parcel"]["street"]["name"], "Alder St", order)
             self.assertAlmostEqual(s["frontage_m"], 37.2, delta=0.2)
-            self.assertEqual(s["front_face"], {"street": "Birch St"}, order)
+            self.assertEqual(s["front_street"], "Alder St", order)
+            self.assertNotIn("front_face", s)
             W, D = lot_as_fronted(s)
-            self.assertAlmostEqual(W, 15.2, delta=0.3)
-            self.assertAlmostEqual(D, 37.2, delta=0.3)
-            self.assertIs(s["suggested"]["context.lane_behind"]["value"], True, order)
+            self.assertAlmostEqual(W, 37.2, delta=0.3)
+            self.assertAlmostEqual(D, 15.2, delta=0.3)
+            self.assertIn("Birch St, the shorter street side, can be chosen", s["notes"], order)
             # the lots on the main street are named first, in the order pressed
             self.assertTrue(s["address"].endswith("and 90 Birch St, Vancouver, BC"), s["address"])
             self.assertEqual([x["street"] for x in s["assembly"]["lots"]], ["Alder St", "Alder St", "Birch St"])
@@ -130,7 +137,8 @@ class TheCornerFromAnyLot(unittest.TestCase):
         self.assertEqual(two["parcel"]["street"]["name"], "Birch St")
         three = assembly.assemble_sites([two, L[0]])                  # now two lots of three are on Alder St
         self.assertEqual(three["parcel"]["street"]["name"], "Alder St")
-        self.assertEqual(three["front_face"], {"street": "Birch St"})
+        self.assertEqual(three["front_street"], "Alder St")
+        self.assertNotIn("front_face", three)
         self.assertAlmostEqual(three["site_area_m2"], assembly.assemble_sites(lots())["site_area_m2"], delta=0.5)
 
     def test_two_interior_lots_are_no_corner_and_have_no_lane_behind(self):
@@ -151,14 +159,26 @@ class TheCornerFromAnyLot(unittest.TestCase):
         self.assertNotIn("front_face", s)
         self.assertNotIn("cross_street", s["parcel"]["street"])
 
-    def test_r1_1_offers_a_multiplex_once_the_offered_lane_is_taken(self):
+    def test_r1_1_offers_a_multiplex_on_the_default_front(self):
+        # fronted on Alder St, 15.2 m deep: R1-1 reads the back as a side yard and waives its 30.4 m minimum site depth
         s = assembly.assemble_sites(lots())
-        site = dict(s, tested_district="R1-1", context={**(s.get("context") or {}), "lane_behind": True})
+        site = dict(s, tested_district="R1-1")
         D = suggest.read_design(site, ON, {"tenure": "secured_market_rental"})["design"]
         self.assertNotIn("reason", D)
         self.assertEqual(D["r11"]["form"]["status"], "ok")
-        self.assertFalse(D["r11_notes"])                               # no "a multiplex needs a lane" note
         self.assertTrue(D["storeys"])
+        self.assertTrue(D["r11_notes"][0].startswith("Fronted on Alder St, the lot's long side"))
+        self.assertEqual(next(y["value"] for y in D["yards"] if y["key"] == "rear"), 1.2)
+        # a lane said to run behind takes away only the lane note
+        with_lane = dict(site, context={**(s.get("context") or {}), "lane_behind": True})
+        notes = suggest.read_design(with_lane, ON, {"tenure": "secured_market_rental"})["design"]["r11_notes"]
+        self.assertFalse([n for n in notes if "a lane" in n])
+
+    def test_rt_3_leaves_no_plate_on_the_default_front_and_the_cross_street_mends_it(self):
+        s = assembly.assemble_sites(lots())
+        self.assertEqual(suggest.read_design(s, ON, {"tenure": "secured_market_rental"})["design"]["reason"], "no_plate")
+        on_birch = dict(s, front_face={"street": "Birch St"}, front_street="Birch St")
+        self.assertTrue(suggest.read_design(on_birch, ON, {"tenure": "secured_market_rental"})["design"]["storeys"])
 
 
 if __name__ == "__main__":

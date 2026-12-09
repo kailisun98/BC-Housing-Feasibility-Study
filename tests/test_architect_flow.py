@@ -116,15 +116,24 @@ class NoStepEndsWithNowhereToGo(unittest.TestCase):
     def lots(self):
         return json.loads((ROOT / "tests" / "fixtures" / "525-campbell-ave-lots.json").read_text(encoding="utf-8"))["lots"]
 
-    def test_a_corner_assembly_reads_its_yards_from_the_shorter_street_side(self):
+    def test_a_corner_assembly_is_fronted_on_its_long_side_and_the_shorter_street_is_kept_as_a_choice(self):
+        # 8 Dec 2026, Kai: "make it default but keep it as a choice". From 7 Dec the assembly's front was E Pender St
         from ffm import assembly
         both = assembly.assemble_sites(self.lots())
-        self.assertEqual(both["front_face"], {"street": "E Pender St"})
-        self.assertEqual(both["front_street"], "E Pender St")
+        self.assertNotIn("front_face", both)
+        self.assertEqual(both["front_street"], "Campbell Ave")
+        self.assertIn("E Pender St, the shorter street side, can be chosen as the front instead", both["notes"])
         # lots that share an address are named once
         self.assertEqual(both["address"], "525 Campbell Ave (2 lots), Vancouver, BC")
+        # R1-1 reads the back as a side yard on the long front; RT-3's 10.7 m rear yard leaves no plate there
+        r11 = suggest.read_design(dict(both, tested_district="R1-1"), ON, {"tenure": "secured_market_rental"})["design"]
+        self.assertTrue(r11["storeys"])
+        self.assertNotIn("reason", r11)
+        self.assertEqual(suggest.read_design(both, ON, {"tenure": "secured_market_rental"})["design"]["reason"], "no_plate")
+        # the shorter street, chosen, fronts a building in every zoning tested
+        on_pender = dict(both, front_face={"street": "E Pender St"}, front_street="E Pender St")
         for tested in (None, "R1-1", "RM-4"):
-            site = dict(both, tested_district=tested) if tested else both
+            site = dict(on_pender, tested_district=tested) if tested else on_pender
             D = suggest.read_design(site, ON, {"tenure": "secured_market_rental"})["design"]
             self.assertTrue(D["storeys"], tested)
             self.assertGreater(D["plate"]["area_m2"], 0, tested)

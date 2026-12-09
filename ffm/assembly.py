@@ -538,23 +538,15 @@ def assemble_sites(sites: list[dict], tol_m: float = TOL_M) -> dict[str, Any]:
             site["parcel"]["street"] = street
             if not (block["frame"].get("snapped_m") or {}).get("cross_street"):
                 block["frame"].setdefault("snapped_m", {})["cross_street"] = {"name": cross["name"], "side": cross["side"]}
-    # a corner assembly's yards are read from its shorter street side, as a single corner lot's are (lookup.assemble;
-    # 7 Dec 2026: two 7.7 m lots at 525 Campbell Ave merged to 37.3 m along Campbell by 15.3 m, the front was left on
-    # Campbell, and a 10.7 m rear yard on 15.3 m of depth left no plate). A front the context cannot place is not written.
-    from .lookup import corner_yard_front
-    yard_front = corner_yard_front(street, metrics)
-    if yard_front:
-        site["front_face"] = {"street": yard_front}
-        site["front_street"] = yard_front
-        from .boundary import oriented_ring
-        try:
-            oriented_ring(site)
-            site["notes"] += (f" A corner assembly: the yards are read from {yard_front}, its shorter street side, although the lots are addressed on "
-                              f"{street.get('name') or 'the other street'}. Confirm the front with the City.")
-        except ValueError:
-            site.pop("front_face", None)
-            site.pop("front_street", None)
-            site["notes"] += f" A corner assembly: {yard_front} may be the front the yards are read from, but the streets on file do not show it adjoining the lots. Say which street is the front."
+    # a corner assembly is fronted as a single corner lot is (lookup.assemble): on the long side the lots are addressed
+    # on, the default since 8 Dec 2026 (Kai: "make it default but keep it as a choice"; on 525 Campbell Ave, two lots
+    # merged to 37.3 m along Campbell by 15.3 m, "the back of the lot facing the other houses can be considered a side
+    # yard"). The shorter street side is offered in the notes and at "Which street is the front?"; from 7 Dec it was set.
+    from .lookup import corner_front_note, corner_yard_front
+    other_front = corner_yard_front(street, metrics)
+    if other_front and street.get("name"):
+        site["front_street"] = street["name"]
+        site["notes"] += " " + corner_front_note(street["name"], other_front, metrics["frontage_m"], metrics["depth_m"], lots=True)
     # a lane behind the assembly as it is fronted, from the streets drawn round it: each lot's own lookup read the lane
     # behind that lot alone, which is not the assembly's (the same 8 Dec case: the lane runs past the north end of the
     # three lots, behind none of them as each is fronted). Offered as lookup.assemble offers it, never applied here.

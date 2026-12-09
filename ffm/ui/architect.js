@@ -232,6 +232,17 @@ function inferredHtml() {
   return rows.length ? `<div class="arch-told"><h3 class="pl-sub">Read from the site</h3><dl class="found-site arch-facts">${rows.join("")}</dl></div>` : "";
 }
 
+/* A corner lot's other street, as a button that answers "Which street is the front?" where the setbacks leave no plate
+   (8 Dec 2026: the long side is the default front, and on an RT-3 corner its rear yard can take the whole depth; the
+   sheet said "choose the other street as the front" with nothing here to press). Wired by wireAsk. */
+function otherFrontBtn(site) {
+  const streets = cornerStreets(site || {});
+  if (streets.length < 2) return "";
+  const now = (site.front_face && site.front_face.street) || site.front_street || streets[0];
+  const other = streets.find(s => s && s !== now);
+  return other ? `<span class="arch-front-alt"><button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Front it on ${h(other)}</button></span>` : "";
+}
+
 /* The questions left for a person at 02: not the tenure (the picks above answer it), not what the site told. */
 function questionsHtml(tenurePicks) {
   const skip = INFERRED.filter(k => stillInferred(k) || (k === "toa_tier" && stillInferred("in_transit_oriented_area")));
@@ -339,7 +350,7 @@ function lotBody() {
           ${allPlaceholder ? "" : `<span class="arch-note${y.short || (y.yours && !(Number(y.value) > Number(y.minimum))) ? " warn-text" : ""}" id="arch-yard-n-${h(y.key)}">${h(yardNote(y))}</span>`}</label>`).join("")}</div>
         ${D.plate && D.plate.area_m2
           ? `<p class="help">${D.yards.every(y => y.placeholder && !y.yours) ? "Placeholders: the rules hold no setbacks for this zoning." : `Filled in from ${h((L.district || zoned || "the zoning") + (site.tested_district ? ", the zoning proposed" : ""))}.`} The plate they leave is <b>${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m</b>.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`
-          : `<p class="pl-warn" role="status">These setbacks leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${cornerStreets(site).length > 1 ? "Choose the other street as the front below, or set" : "Set"} the setbacks you are testing: one under the schedule's minimum is a relaxation to confirm with the City.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>`}
+          : `<p class="pl-warn" role="status">These setbacks leave no plate on the lot (${h(fmtNum(site.frontage_m))} × ${h(fmtNum(site.depth_m))} m), so no building can be sized. ${otherFrontBtn(site) ? "Front the lot on its other street, or set" : "Set"} the setbacks you are testing: one under the schedule's minimum is a relaxation to confirm with the City.${Object.keys(A.d.sb).length ? ` <button type="button" class="linkish" id="arch-yards-reset">Back to the schedule's</button>` : ""}</p>${otherFrontBtn(site) ? `<p>${otherFrontBtn(site)}</p>` : ""}`}
       </fieldset>` : (A.dBusy ? `<p class="help" role="status">Reading the setbacks and the plate they leave…</p>` : "");
   const qs = questionsHtml(!!tenures);
   const district = L.district || zoned || "the district";
@@ -379,7 +390,10 @@ function buildingBody() {
     const toYards = `<button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button>`;
     if (D.reason === "no_limit") return `<p class="pl-warn">The rules hold no height or density for ${h(district)}, so nothing here caps the building. Enter the storeys you are testing: the floor area is those storeys on the ${D.plate && D.plate.area_m2 ? `${h(fmtNum(D.plate.width_m))} × ${h(fmtNum(D.plate.depth_m))} m ` : ""}plate the setbacks leave, and the run says what the rules cannot read.</p>
       ${asks}<p class="help">Or propose a zoning the rules hold, at zoning and setbacks. ${toYards}</p>`;
-    if (D.reason === "no_plate") return `<p class="pl-warn">The setbacks leave no plate on this lot as it is fronted, so there is no building to size yet. Choose the other street as the front, or set the setbacks you are testing.</p><p>${toYards}</p>`;
+    if (D.reason === "no_plate") {
+      const alt = otherFrontBtn(state.site);
+      return `<p class="pl-warn">The setbacks leave no plate on this lot as it is fronted, so there is no building to size yet. ${alt ? "Front the lot on its other street, or set" : "Set"} the setbacks you are testing.</p><p>${alt} ${toYards}</p>`;
+    }
     if (D.reason === "not_permitted") return `<p class="pl-warn">${h(district)} does not permit this tenure, so the limits give it no building. Choose another tenure, or propose another zoning.</p><p>${toYards}</p>`;
     return `<p class="pl-warn">The limits give no building here: ${h(D.words || "the rules hold no height or floor area for this district")}.</p><p>${toYards} <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button></p>`;
   }
@@ -729,6 +743,11 @@ function wireGroups(el) {
     redraw();
     const q = $(`[data-answer="${b.dataset.ask}"]`); if (q) q.focus();
   }));
+  // the other street as the front, where the setbacks leave none (answered as "Which street is the front?" is)
+  $$(".arch-front-alt", el).forEach(box => {
+    wireAsk(box);
+    box.addEventListener("click", () => { if (state.run) setTimeout(() => { A.touched = true; ensure(); drawRail(); }, 0); });
+  });
   const lim = $(".arch-limits", el);
   if (lim) lim.addEventListener("toggle", () => { guide.limitsOpen = lim.open; });
   const qs = $(".arch-qs", el);

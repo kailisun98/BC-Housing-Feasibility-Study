@@ -765,14 +765,19 @@ function typeOffer() {
 function siteOffer(k) {
   const a = ANSWERS[k];
   if (!a || a.on !== "site" || !state.site) return "";
-  // a corner's front the lookup set to the cross street (lookup.corner_yard_front, the shorter street side, Kai's 20 Nov
-  // rule) says so, and why, until the person chooses (26 Nov 2026, a manager's session: Windsor St stood preset for 998
-  // E 19th Ave with no word, and the front moves the homes the lot takes by about a third)
+  // a corner's front the lookup set says so, and why, with the other street one press away, until the person chooses
+  // (26 Nov 2026, a manager's session: Windsor St stood preset for 998 E 19th Ave with no word, and the front moves the
+  // homes the lot takes by about a third). Since 8 Dec 2026 the lookup sets the long side the address is on (Kai: "make
+  // it default but keep it as a choice"); a site saved before then may carry the shorter street side it set from 20 Nov
   if (k === "front_street") {
-    const site = state.site, ff = site.front_face && site.front_face.street;
-    if (ff && site.front_street === ff && /A corner lot:/.test(String(site.notes || ""))) {
-      const other = cornerStreets(site).find(s => s && s !== ff);
-      return `<p class="help type-offer">Set by the lookup: <b>${h(ff)}</b>, the shorter street side, as a corner site's yards are read${other ? `, although the address is on ${h(other)}` : ""}. The front sets the yards, the envelope and so the homes the lot takes: confirm it with the City.${other ? ` <button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Use ${h(other)}</button>` : ""}</p>`;
+    const site = state.site, set = site.front_street, streets = cornerStreets(site);
+    const turned = site.front_face && site.front_face.street;
+    if (set && streets.length > 1 && /A corner lot:/.test(String(site.notes || ""))) {
+      const other = streets.find(s => s && s !== set);
+      const why = turned === set
+        ? `the shorter street side, as a corner site's yards were read before 8 December 2026${other ? `, although the address is on ${h(other)}` : ""}`
+        : `the long side the address is on. The back, by the neighbours, is read as a side yard where the zoning reads it so (R1-1)${other ? `, and ${h(other)} is the shorter street side` : ""}`;
+      return `<p class="help type-offer">Set by the lookup: <b>${h(set)}</b>, ${why}. The front sets the yards, the envelope and so the homes the lot takes: confirm it with the City.${other ? ` <button type="button" class="btn btn-small" data-use-answer="front_street" data-value="${h(other)}">Use ${h(other)}</button>` : ""}</p>`;
     }
   }
   const s = (state.site.suggested || {})[k];

@@ -398,20 +398,35 @@ def street_bearing(elements: list[dict], center_latlon: tuple[float, float], str
 
 
 def corner_yard_front(street: dict | None, metrics: dict | None) -> str | None:
-    """The street a corner lot's yards are read from, where it is not the address street: the cross street when its
-    side of the lot is the shorter one. Kai, 20 Nov 2026, on 609 Heatley Ave (37.2 m along Heatley Ave, 15.2 m along
-    Keefer St, RT-3): the building's long side is along Heatley, but the side by the neighbour is a side yard, since
-    from Keefer St it is one; so the 20 m rear yard falls at the end away from Keefer and a plate fits, where reading
-    the yards from Heatley left the 15.2 m depth under a 20 m rear yard. RT-3's own diagrams draw a corner site so: the
-    front on the narrow end, the flanking street along the long side, the lane at the rear. The address frontage stays
-    the named street's side (a person's frontage marks on 39 parcels put six corner lots' fronts on the longer, named
-    street; moving those to the shorter side scored 30 of 39 against 35), so only the yards move. Pure."""
+    """The other front a corner lot can take, where the address street runs along its longer side: the cross street,
+    the shorter street side. None where the lot is no corner, or the address side is already the shorter. Pure.
+
+    From 20 Nov 2026 the lookup set it as the front (Kai, on 609 Heatley Ave, 37.2 m along Heatley Ave, 15.2 m along
+    Keefer St, RT-3: the side by the neighbour is a side yard, since from Keefer St it is one, so RT-3's rear yard falls
+    at the far end and a plate fits). Since 8 Dec 2026 it is offered, never set (Kai: the long-side street is the
+    default front, the shorter one kept as a choice): the lookup leaves the front on the address street, where the
+    back, by the neighbours, is read as a side yard in the zonings that read it so (R1-1's multiplex,
+    limits.r11_back_as_side), and corner_front_note says the other street can be chosen. On 609 Heatley Ave under RT-3
+    the default front leaves no plate; the architect's sheet and the yards finding then offer Keefer St."""
     if not street or not metrics or not street.get("cross_street"):
         return None
     front, depth = metrics.get("frontage_m"), metrics.get("depth_m")
     if not front or not depth or depth >= front - 0.5:
         return None
     return street["cross_street"]["name"]
+
+
+def corner_front_note(street: str, other: str, frontage_m: float, depth_m: float, lots: bool = False) -> str:
+    """The sentence a corner lot fronted on its long side carries in its notes (8 Dec 2026, Kai: the long-side street is
+    the default front, the shorter kept as a choice). It begins "A corner lot:" and ends "the envelope and the massing."
+    so the page replaces it when a person chooses the front (route-stage.js). Pure."""
+    where = (f"the lots are addressed on {street}, along the assembly's {frontage_m} m side" if lots
+             else f"the address faces {street} along the lot's {frontage_m} m side")
+    return (f"A corner lot: {where}, and {other} runs along its {depth_m} m end. The front is taken on {street}, the long "
+            f"side the address is on: the back, by the neighbours, is read as a side yard where the zoning reads it so "
+            f"(R1-1's multiplex), else as a rear yard. {other}, the shorter street side, can be chosen as the front instead; "
+            f"from it the side by the neighbour is a side yard in any zoning. Confirm with the City which street is the "
+            f"front: it sets the yards, the envelope and the massing.")
 
 
 # ---------------------------------------------------------------- what the lot's surroundings suggest (25 Nov 2026)
@@ -741,13 +756,9 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         front_how = (f"the side along {street['name']}" + ("" if street["matched_by_name"] else ", the nearest road")
                      + f" (OpenStreetMap; its centre line {street['distance_m']} m from the lot's centre)") if street else metrics["frontage_from"]
         notes.append(f"Lot area {metrics['area_m2']:,.1f} m² from the parcel polygon" + (", a rectangle" if metrics["rectangular"] else ", not a rectangle: the frontage and depth are an equivalent rectangle with the same area") + f"; frontage taken as {front_how}.")
-        yard_front = corner_yard_front(street, metrics)
-        if yard_front:
-            x = street["cross_street"]
-            notes.append(f"A corner lot: the address faces {street['name']} along the lot's {metrics['frontage_m']} m side, and {x['name']} runs along "
-                         f"its {metrics['depth_m']} m end. The yards are read from {x['name']}, the shorter street side, as a corner site's are: "
-                         f"the lot is {metrics['frontage_m']} m deep from it, {street['name']} is the flanking street, and the side by the "
-                         f"neighbour is a side yard, not a rear yard. Confirm with the City which street is the front: it sets the yards, the envelope and the massing.")
+        other_front = corner_yard_front(street, metrics)
+        if other_front:
+            notes.append(corner_front_note(street["name"], other_front, metrics["frontage_m"], metrics["depth_m"]))
         elif street and street.get("cross_street"):
             x = street["cross_street"]
             notes.append(f"A corner lot: {x['name']} also runs beside it, {x['distance_m']} m from the centre. The frontage is taken on {street['name']} "
@@ -852,8 +863,8 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         if t:
             site["lookup"]["nearest_station"] = {"station": t["station"], "distance_m": t["distance_m"], "source": src}
     if elements and metrics and street:
-        yf = corner_yard_front(street, metrics)
-        lane = lane_behind(elements, center, yf or street.get("name"), metrics["frontage_m"] if yf else metrics["depth_m"])
+        # behind the lot as it is fronted: on the address street, a corner's default front too (8 Dec 2026)
+        lane = lane_behind(elements, center, street.get("name"), metrics["depth_m"])
         if lane:
             suggested["context.lane_behind"] = {"value": True, "source": "the streets around the lot" + (" (City of Vancouver Open Data: public streets)" if source == "city" else " (OpenStreetMap)"),
                                                 "why": f"a lane runs behind the lot, its centre line about {lane['to_centre_line_m']} m past the rear lot line",
@@ -871,12 +882,11 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         site["area_plan"] = "downtown_eastside"
         site["notes"] += " The district is DEOD, inside the Downtown Eastside Plan's area, so the Plan's family-unit target is read (area plan: confirm)."
     if metrics and corner_yard_front(street, metrics):
-        # the engine turns the lot to front_face; the page's "Which street is the front?" reads front_street
-        site["front_face"] = {"street": street["cross_street"]["name"]}
-        site["front_street"] = street["cross_street"]["name"]
+        # the long-side street is the default front (8 Dec 2026, Kai), so the lot is not turned (no front_face); the
+        # page's "Which street is the front?" reads front_street and offers the cross street beside it
+        site["front_street"] = street["name"]
     if site["context"] is None:
         del site["context"]
-    cross_front = site.get("front_face")
     # the surroundings, as python -m ffm context stores them, so the plan draws the real streets and buildings
     if elements and metrics:
         try:
@@ -891,17 +901,6 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
             site["osm"] = block
         except ValueError as e:
             site["notes"] += f" The context was not placed: {e}"
-    # a front the massing cannot find is not written (23 Nov 2026: 877 E Hastings St was given Campbell Ave as its front,
-    # a street the context did not show adjoining the lot, and every run then drew nothing)
-    if cross_front:
-        from .boundary import oriented_ring
-        try:
-            oriented_ring(site)
-        except ValueError:
-            site.pop("front_face", None)
-            site.pop("front_street", None)
-            site["notes"] += (f" A corner lot: {cross_front['street']} may be the front the yards are read from, but the streets on file do not show it adjoining the lot, "
-                              "so the front is left on the address street. Say which street is the front.")
     fields = {
         "zoning_district": {"value": district, "source": "zoning", "note": "the district polygon at the geocoded point"},
         "site_area_m2": {"value": site["site_area_m2"], "source": "parcel", "note": "from the parcel polygon"},

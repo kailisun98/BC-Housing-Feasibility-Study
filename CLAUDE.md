@@ -924,8 +924,9 @@ an architect, a board/funder reader, a tester, the detector) wrote `.impeccable/
 (tool 24/40, site 19/28), and Kai chose "everything found". Decisions Kai made: an option over the outright limits
 **fails the outright test, with rezoning named as required**; the money is **drawn as a stack**; 609 Heatley Ave
 **should fit** (below). What a later session must know:
-- **Corner lots** (`lookup.corner_yard_front`): where the address street runs along the lot's longer side and a cross
-  street along the shorter, the lookup sets `site.front_face` and `site.front_street` to the cross street. Kai's words:
+- **Corner lots** (`lookup.corner_yard_front`; replaced on 8 Dec 2026, when Kai made the long side the default front with
+  this one offered: see "The long side is the default front" in the 8 Dec section): where the address street runs along
+  the lot's longer side and a cross street along the shorter, the lookup set `site.front_face` and `site.front_street` to the cross street. Kai's words:
   the building's long side is along Heatley, but the side by the neighbour is a side yard, as it is from Keefer St. So
   the yards are read from the short side (the 20 m RT-3 rear yard falls at the far end) while the address frontage
   stays the named street's (the 39 frontage labels put six corner fronts on the longer, named street; making the
@@ -2854,6 +2855,18 @@ later session must know:
   it (`fill[t].governs` "r11", with storeys, height, floor area and floor to floor); the Rear yard row carries the note.
   Under RT-3 the long front still leaves no plate, which is right. On the assembly: Front 4.9 / Side 1.2 / Back 1.2,
   every tenure up to 475 m² in 3 storeys, a 17.4 × 9.1 m plate.
+- **The long side is the default front** (Kai, the same evening: "make it default but keep it as a choice"; this stands
+  over the 20 Nov corner rule below). `lookup.assemble` and `assembly.assemble_sites` no longer set `front_face` to the
+  cross street: a corner lot whose address street runs along its longer side keeps the front on that street,
+  `front_street` = the address street, and `lookup.corner_front_note` puts the sentence in the notes (it runs from
+  "A corner lot:" to "the envelope and the massing.", the span the page replaces when a person chooses). The lookup's
+  lane behind is read from the address street. `corner_yard_front` keeps its name and now means the other front, the
+  one offered. The page: `siteOffer("front_street")` says "Set by the lookup: … the long side the address is on" with
+  "Use <cross street>" (a site saved before 8 Dec with the cross street set still reads as it did), and the architect's
+  sheet, where the setbacks leave no plate, has "Front it on <other street>" (`otherFrontBtn` in architect.js, answered
+  through `wireAsk` as the question is). Under RT-3 this default leaves no plate (609 Heatley Ave, the 525 Campbell Ave
+  fixture): one press on the other street gives one back (609 Heatley: 12.2 × 13.3 m). Saved site files keep the
+  front they hold. `tests/test_assembly_corner.py`, `test_lookup.py`, `test_architect_flow.py`.
 - **The mix by hand** (`r11.MIX_TYPES`, `_assign`, `_size_homes`, `_blocks_for_total`, `mix_room`, `configure`):
   `option.mix.limits.room` gives each type's most with the other counts held (`max3`…`max0`) and on its own (`alone`),
   with `cap`, `home_m2`, `min_m2` (a three-bedroom from 105 m², a two-bedroom 65, a one-bedroom 38, a studio 28) and

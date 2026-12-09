@@ -1531,8 +1531,8 @@ function chromeHtml() {
   const key = (cls, words) => `<span class="pl-key"><i class="${cls}"></i>${words}</span>`;
   const keys = [
     V.scheme ? key("k-scheme", "the architect's scheme") : "",
-    axo && n ? key("k-env", "envelope as zoned") : "",
     axo && n ? key("k-tested", "envelope tested") : "",
+    axo && n ? key("k-env", "envelope as zoned") : "",
     key("k-chosen", "chosen"),
     n ? key("k-limit", "setback line") : "",
     key("k-building", "stands today (2009 footprints)"),
@@ -1691,8 +1691,8 @@ function wire(root) {
     V.scheme = null; V.schemeWant = false;
     retest(() => `${was || "The scheme"} is off the map; the lots it stood on stay chosen.`);
   });
-
 }
+
 // ---- the view on one printed page (5 Dec 2026, the wish list's piece 4: "a one-page printable sheet"; the planner's
 // walk-through, F3: "nothing can be shown at a meeting"). The axonometric as it stands, the table, the lots and three
 // lines on what the figures are, laid on a landscape page; the browser's own print, so "Save as PDF" makes the file.
@@ -1822,8 +1822,8 @@ async function mount() {
     // a scenario a link brought opens on its lots: the first read there chooses them (loadView)
     if (V.link) { start = { lat: V.link.lat, lon: V.link.lon, zoom: 18 }; V.busy = true; }
     else if (V.schemeStart) { start = { ...V.schemeStart, zoom: 18 }; V.schemeStart = null; V.busy = true; }      // a scheme opened before the map stood
-    V.map = L.map(box, { zoomControl: true, attributionControl: true, minZoom: 11, maxZoom: 19, zoomSnap: 0.5 }).setView([start.lat, start.lon], start.zoom || HOME.zoom);
     const L = window.L;
+    V.map = L.map(box, { zoomControl: true, attributionControl: true, minZoom: 11, maxZoom: 19, zoomSnap: 0.5 }).setView([start.lat, start.lon], start.zoom || HOME.zoom);
     V.map.zoomControl.setPosition("bottomright");
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · lots, zoning and buildings: City of Vancouver Open Data' }).addTo(V.map);
     V.layers = L.layerGroup().addTo(V.map);

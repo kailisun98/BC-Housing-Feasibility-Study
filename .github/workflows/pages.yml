@@ -34,6 +34,26 @@ jobs:
       - name: Build the BCHFT static site
         working-directory: bchft
         run: python -m ffm pages --out ../_site/bchft
+      # Every script the site publishes must parse (8 Dec 2026). The Python tests do not read the page's JavaScript:
+      # a partial commit put an `else` before its `if` in planner.js, the tests passed, and the tool hung for everyone.
+      # Each file goes to node on stdin as an ES module. `node --check file.js` is not enough: it passes a broken
+      # module without a word. A failure here stops the deploy, so the site already published stays up.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: The published scripts parse
+        run: |
+          n=0; bad=0
+          while IFS= read -r -d '' f; do
+            n=$((n+1))
+            if ! out=$(node --check --input-type=module < "$f" 2>&1); then
+              bad=$((bad+1))
+              echo "::error::${f#_site/} does not parse"
+              echo "$out"
+            fi
+          done < <(find _site -name '*.js' -print0)
+          echo "$n scripts checked, $bad do not parse"
+          test "$bad" -eq 0
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

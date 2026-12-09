@@ -1680,6 +1680,7 @@ function r11Html(R) {
   if (S.fell_back) said.push(`${S.fell_back} ${S.fell_back === 1 ? "is" : "are"} too narrow or short for ${R11_SCHEME_WORD[scheme] || scheme}, so one building is read there instead.`);
   if (S.none) said.push(`${S.none} ${S.none === 1 ? "is" : "are"} too small for any multiplex form and keep${S.none === 1 ? "s" : ""} the schedule's own reading.`);
   if (a.access === "core" && S.core_offered < S.read) said.push(`A shared stair inside fits on ${S.core_offered} of them; the others are reached by an exterior stair.`);
+  if (a.access === "between" && scheme === "courtyard" && (S.between_offered ?? S.read) < S.read) said.push(`One stair between the buildings fits on ${S.between_offered} of them; on the others each building has its own exterior stair.`);
   if (S.failing) said.push(`On ${S.failing}, the schedule's checks do not all pass (${S.checks_failed.join(", ")}): the architect's tool says which and why.`);
   return `<section class="pl-r11" id="pl-r11" aria-labelledby="pl-r11-h">
       <h3 class="pl-sub" id="pl-r11-h">R1-1's forms, as the architect's tool draws them</h3>
@@ -1688,7 +1689,7 @@ function r11Html(R) {
       <div class="pl-fields">
         ${sel("units", "Homes a lot", homes, "The most that fit")}
         ${sel("ground", "Ground floor", C.ground_uses.map(g => [g.key, g.name]))}
-        ${sel("access", "Upper homes reached by", C.access.map(x => [x.key, x.name]))}
+        ${sel("access", "Upper homes reached by", C.access.filter(x => x.key !== "between" || scheme === "courtyard").map(x => [x.key, x.name]))}
       </div>
       <p class="pl-fine">${h(said.join(" "))} The figures beside each form count the properties it fits.</p>
     </section>`;

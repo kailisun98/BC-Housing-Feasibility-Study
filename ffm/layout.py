@@ -903,27 +903,35 @@ def _solve_ground_oriented(site: dict, option: dict, ledger: dict, massing: dict
     return L
 
 
-def _ground_egress(floors: list[dict], tiers: list[tuple[int, int]]) -> dict[str, Any]:
+def _ground_egress(floors: list[dict], tiers: list[tuple[int, int]], access: str | None = None) -> dict[str, Any]:
     """Exits for ground-oriented homes: each home its own door, its own stair inside it. A home over three storeys, or
     an upper home reached by its own stair, is a placeholder the architect confirms against Part 9 (9.9.9: egress from
-    dwelling units), which the rules do not hold."""
+    dwelling units), which the rules do not hold. A flat on one floor (an R1-1 form's stacked flats carry no `home`) is a
+    home with its own door too (8 Dec 2026: they were not counted, and the R1-1 forms read "no home is placed").
+    `access` is how an R1-1 form's upper flats are reached (r11.ACCESS): "exterior" (or "between", which
+    stair_between.courtyard reads again) an exterior stair and open walkway, "core" the stair in the building's core
+    where the floor has one; else their own stair."""
     out = []
+    by_core = any(z.get("block") == "core" and z.get("stairs") == "single" for fl in floors for z in fl["zones"])
+    way = ("from the stair in the building's core, a single exit stair" if access == "core" and by_core else
+           "by an exterior stair and an open walkway on the face they are entered from, a single exit stair" if access in ("exterior", "core", "between") else
+           "by their own stair")
     for fl in floors:
-        homes = sorted({z["home"] for z in fl["zones"] if z.get("home")})
-        upper = any(z.get("home") and z["levels"][0] > 0 for z in fl["zones"])
+        homes = sorted({z["home"] for z in fl["zones"] if z.get("home")}) + [i for i, z in enumerate(fl["zones"]) if z.get("unit") and not z.get("home")]
+        upper = any(z.get("home") and z["levels"][0] > 0 for z in fl["zones"]) or (fl["level"] > 0 and any(z.get("unit") and not z.get("home") for z in fl["zones"]))
         out.append({"level": fl["level"], "name": fl["name"], "exits": len(homes), "exits_required": 1 if homes else 0, "separation_m": None, "separation_min_m": None,
                     "farthest_travel_m": None, "travel_limit_m": None, "farthest_unit": None, "dead_end_m": None, "dead_end_limit_m": None,
                     "status": "uncertain" if upper else "pass",
-                    "notes": (["each home on this floor reaches its own door; the upper homes do so by their own stair, to confirm against Part 9 (9.9.9), not in the rules"] if upper
-                              else ["each home on this floor has its own door and stair; no common corridor"] if homes else [])})
+                    "notes": ([f"each home on this floor reaches its own door; the upper homes do so {way}, to confirm against Part 9 (9.9.9), not in the rules"] if upper
+                              else ["each home on this floor has its own door " + ("and stair" if any(z.get("home") for z in fl["zones"]) else "at grade") + "; no common corridor"] if homes else [])})
     overall = "uncertain" if any(f["status"] == "uncertain" for f in out) else "pass"
     # no homes placed is no exit read, never a pass (25 Nov 2026: "0 of 6 homes fit" beside "Egress … pass")
     if not any(f["exits"] for f in out):
         return {"rule_id": EGRESS_RULE, "sprinklered": False, "sprinklered_is_placeholder": True, "limits": {}, "floors": out, "status": "uncertain", "scissor_stair": False,
                 "ground_oriented": True, "summary": "Egress (ground-oriented homes): no home is placed on the plates, so there are no exits to read."}
     return {"rule_id": EGRESS_RULE, "sprinklered": False, "sprinklered_is_placeholder": True, "limits": {}, "floors": out, "status": overall, "scissor_stair": False, "ground_oriented": True,
-            "summary": "Egress (ground-oriented homes): every home has its own door" + (" at grade" if overall == "pass" else "; the upper homes reach theirs by their own stair, a placeholder to confirm against Part 9")
-                       + "; no common corridor, exit stair or lift."}
+            "summary": "Egress (ground-oriented homes): every home has its own door" + (" at grade" if overall == "pass" else f"; the upper homes reach theirs {way}, a placeholder to confirm against Part 9")
+                       + ("; no common corridor, exit stair or lift." if way == "by their own stair" else "; no common corridor or lift.")}
 
 
 def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: dict) -> dict[str, Any]:
@@ -1337,6 +1345,12 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
                 if isinstance(s, dict) and s.get("block") == "other" and float(s.get("area_m2") or 0) > whole + 1.0:
                     s["larger_than_room_m2"] = round(whole, 1)
         each.append(Li)
+    # one exit stair in the courtyard between an R1-1 courtyard form's two buildings (r11 access "between", 8 Dec 2026):
+    # drawn from the two plates as they stand, and the upper homes' exits read again
+    between = (option.get("massing") or {}).get("between")
+    if isinstance(between, dict) and len(each) == 2:
+        from .stair_between import courtyard
+        courtyard(each, between)
     listed = [{"key": str(b["key"]), "name": b["name"], "storeys": b["storeys"], "width_m": b["width_m"], "depth_m": b["depth_m"],
                "units_total": L.get("units_total"), "units_placed": L.get("units_placed"), "problems": len(L.get("geometry") or []),
                "edited": bool(L.get("edited"))} for b, L in zip(blds, each)]
@@ -2954,7 +2968,9 @@ def place_zones(site: dict, option: dict, ledger: dict, massing: dict, zones_by_
                                      "note": f"a {z['label'].lower()} on {where} is {_wide_deep(z, x0, y0, W, D, voids=cuts)[0]:.1f} m wide, under the {least:g} m a {z['label'].lower()} needs along its window wall"})
     L = _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, warnings, edited=True, geometry=geometry)
     if go:
-        L["egress"] = _ground_egress(L["floors"], [])
+        # an R1-1 form's own access to its upper flats (r11.ACCESS, kept as option.r11.access by limits.r11_design)
+        r11_ = option.get("r11") if isinstance(option.get("r11"), dict) else {}
+        L["egress"] = _ground_egress(L["floors"], [], r11_.get("access") if isinstance(r11_.get("access"), str) else None)
     return L
 
 
@@ -3671,8 +3687,14 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
     row = pd + 96 + 40
     names = [str((x.get("building") or {}).get("name") or f"Building {i + 1}") for i, x in enumerate(every)]
     short = [nm.replace(" building", "").split(" (")[0] for nm in names]
+    # one exit stair between the buildings, in the courtyard (stair_between.courtyard), where the option asks for it
+    bw_rec = next((x["between"] for x in every if isinstance(x.get("between"), dict)), None)
     lines = ["Every building at its place on the lot, floor by floor, the street at the bottom; a building that stops lower is drawn as its roof, dashed.",
-             "Each home has its own door at grade or its own stair to it; the upper homes' stairs are a placeholder to confirm against Part 9 (9.9.9), not in the rules.",
+             ("Each home at grade has its own door; the upper homes open onto an open walkway (dashed) along each building's courtyard face that leads, "
+              + ("across a bridge where the stair stands back, " if bw_rec and bw_rec.get("bridges") else "")
+              + "to one exit stair outside in the courtyard: the Vancouver Building By-law's external single egress stair, its conditions to confirm."
+              if bw_rec and bw_rec.get("drawn") else
+              "Each home has its own door at grade or its own stair to it; the upper homes' stairs are a placeholder to confirm against Part 9 (9.9.9), not in the rules."),
              f'The homes are drawn with partitions {int((LAYOUT_ASSUMPTIONS["partition_allowance"][0] - 1) * 100)}% over their net areas (declared placeholders).',
              _stamp_line(every[0])]
     keys = ["non_residential", "amenity", "services", "core", "four_bed", "three_bed_plus", "two_bed", "one_bed", "studio", "spare"]
@@ -3716,13 +3738,41 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
                 out.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{p["width_m"] * scale:.1f}" height="{p["depth_m"] * scale:.1f}" fill="none" stroke="{TONES["muted"]}" stroke-width="0.8" stroke-dasharray="4 3"/>')
                 out.append(f'<text x="{bx + p["width_m"] * scale / 2:.1f}" y="{by + p["depth_m"] * scale / 2 + 3.5:.1f}" font-size="10" text-anchor="middle" fill="{TONES["muted"]}">{_esc(short[i])}: roof, {len(x["floors"])} storeys</text>')
             out.append(f'<text x="{bx + 3:.1f}" y="{by - 3:.1f}" font-size="9.5" font-weight="600" fill="{TONES["ink"]}">{_esc(short[i])}</text>')
-        # a courtyard between two buildings one behind the other, named in it
+        # one exit stair in the courtyard, between the two buildings (stair_between.courtyard): the stair on every floor
+        # it rises through, the open walkways on the floors homes are entered from, a bridge where it stands back
+        free_x0 = None
+        if bw_rec and bw_rec.get("drawn"):
+            P = lambda x, y: (ox0 + (x - X0) * scale, oy0 + (Y1 - y) * scale)
+            for r in [w for w in bw_rec["walks"] if lv in w["levels"]] + [b for b in bw_rec["bridges"] if lv in b["levels"]]:
+                rx, ry = P(r["x"], r["y"] + r["d"])
+                out.append(f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{r["w"] * scale:.1f}" height="{r["d"] * scale:.1f}" fill="{TONES["corridor"]}" stroke="{TONES["muted"]}" stroke-width="0.7" stroke-dasharray="3 2"/>')
+                long_x = r["w"] >= r["d"]
+                lab = _fit(["open walkway", "walkway"] if long_x else ["bridge"], (r["w"] if long_x else r["d"]) * scale - 4, 8)
+                if lab and min(r["w"], r["d"]) * scale >= 9:
+                    cx, cy_ = rx + r["w"] * scale / 2, ry + r["d"] * scale / 2
+                    turn = "" if long_x else f' transform="rotate(-90 {cx:.1f} {cy_:.1f})"'
+                    out.append(f'<text x="{cx:.1f}" y="{cy_ + 2.8:.1f}" font-size="8" text-anchor="middle" fill="{TONES["muted"]}"{turn}>{_esc(lab)}</text>')
+            s = bw_rec["stair"]
+            if s["levels"][0] <= lv <= s["levels"][1]:
+                _draw_stair(out, {"x": s["x"], "y": s["y"], "w": s["w"], "d": s["d"], "kind": "switchback", "doors": []}, P, scale)
+                # named on the side with more room beside it (the bridge leaves the stair's left end)
+                room_r = (max(p["x"] + p["width_m"] for p in plates) - (s["x"] + s["w"])) * scale
+                room_l = (s["x"] - min(p["x"] for p in plates)) * scale
+                lab = _fit(["stair, outside", "stair"], max(room_r, room_l), 9)
+                if lab:
+                    right = room_r >= room_l
+                    tx, ty = P(s["x"] + s["w"] if right else s["x"], s["y"] + s["d"] / 2)
+                    out.append(f'<text x="{tx + (3 if right else -3):.1f}" y="{ty + 3:.1f}" font-size="9" text-anchor="{"start" if right else "end"}" fill="{TONES["ink"]}">{_esc(lab)}</text>')
+            free_x0 = max([s["x"] + s["w"] * 0.5] + [b["x"] + b["w"] for b in bw_rec["bridges"]])
+        # a courtyard between two buildings one behind the other, named in it (clear of a bridge across it)
         rows = sorted(range(len(every)), key=lambda i: plates[i]["y"])
         for a, b in zip(rows, rows[1:]):
             pa, pb = plates[a], plates[b]
             gap = pb["y"] - (pa["y"] + pa["depth_m"])
             x0, x1 = max(pa["x"], pb["x"]), min(pa["x"] + pa["width_m"], pb["x"] + pb["width_m"])
             if gap > 0.5 and x1 > x0:
+                if free_x0 is not None and x1 - free_x0 > 4:
+                    x0 = free_x0
                 cy = oy0 + (Y1 - (pa["y"] + pa["depth_m"] + gap / 2)) * scale
                 out.append(f'<text x="{ox0 + ((x0 + x1) / 2 - X0) * scale:.1f}" y="{cy + 3.5:.1f}" font-size="9.5" letter-spacing="0.6" text-anchor="middle" fill="{TONES["muted"]}">COURTYARD</text>')
         # the dimensions: every face across along the bottom, then the whole; every face back to front along the right

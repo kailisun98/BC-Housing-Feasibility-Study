@@ -3141,10 +3141,36 @@ later session must know:
   overlaps, keys and a pointer drag move it on every floor, "Inside" restores all five floors and the tray, no console
   errors; the homeowner's board has no stair choice. In the engine on a fresh solve: egress conditional on every floor
   (travel 28.4 m of 45), the round trip through the option gives the same exits. **Not done:** "Use these plans" was
-  not run against the new engine in a browser (it needs a server started after these edits); the R1-1 forms (front and
-  rear, side by side; `r11.py`) and a lot with several buildings (`L.buildings`) have no stair between them; the
+  not run against the new engine in a browser (it needs a server started after these edits); the R1-1 side-by-side form
+  and a lot with several buildings (`L.buildings`) have no stair between them (the courtyard form has one, below); the
   engine's adjacency rules still speak of "one core bay at the centre"; the sheets and the Revit script draw the stair
   outside as a core.
+- **The R1-1 courtyard form** (same day, later; Kai: "add the stair between buildings to the R1-1 courtyard form as an
+  option as well"). A third way to reach the upper homes, `r11.ACCESS` "between" ("One exit stair between the buildings,
+  in the courtyard"), listed in `choices.access` for the courtyard form only. `r11.between_stair(blds)` sizes it in the
+  exterior stair's own figures (`EXTERIOR_STAIR`: two 1.2 m flights side by side, 2.4 m across the courtyard;
+  `stair_length` of the taller floor-to-floor along the faces, 5.37 m at 4.25 m; 1.2 m walkways) and refuses a
+  courtyard under 4.8 m or buildings facing each other across less than the stair's length. `configure` keeps no core in
+  either building, writes `option.between` {figures, `levels` {front, rear}: the floors homes are entered on above
+  grade, `_upper_entries`} and two notes (the by-law reading, 3.1.2.11(c) for the City, floors meeting the stair at one
+  level, walkways not counted as floor area); asked on another form it falls back to "exterior" with a note.
+  `limits.r11_design` passes the figures as `option.massing.between`; `layout._solve_buildings` hands both buildings'
+  layouts to `stair_between.courtyard(each, spec)`: `courtyard_plan` stands the stair against the walkway of the building
+  entered higher up (the front), centred on the width they face each other across, walkways on each courtyard face on
+  the entry floors, and a bridge (the landing's width) from the stair's landing end to the far walkway where the stair
+  stands back from it. The FSR trim shortens the front building, so the courtyard drawn is often wider than 6.1 m:
+  14.73 m and a 9.93 m bridge on the 15.24 × 38.1 m test lot. `L["between"]` (on both layouts) {drawn, why, against,
+  stair, walks, bridges}; the upper floors' exits read conditional (`COURT_NOTE`, the farthest door's walk to the
+  landing), the summary names 3.1.2.11(c), `exterior_stair.courtyard`. `svg_plans_together` draws the stair with its
+  treads, the walkways and bridge dashed and named, and the foot line says it. **Found and fixed with it:**
+  `_ground_egress` counted only homes over several floors, so every R1-1 form's stacked flats read "no home is placed on
+  the plates"; a one-floor flat is now a home with its own door, and `access` (from `option.r11.access`) names the stair
+  its upper flats use (an exterior stair and walkway, or the core's). Planner: the select offers it on the courtyard form
+  only, `between_offered` counts the lots it fits, `r11Words` says it. `tests/test_r11_between.py` (12). Checked: the
+  plan sheet rendered by headless Edge; the page's own `r11.js` given the new engine's read in the browser shows the three
+  choices with this one selected. **Not done:** no server could be started (five other chats' servers), so the whole
+  step was not run against the new engine in a browser; the code site plan, the axonometric and the Revit script do not
+  draw the stair; the block editor shows each building without it.
 
 ## Kai's second review of the architect's view (8 Dec 2026)
 

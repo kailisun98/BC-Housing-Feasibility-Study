@@ -705,6 +705,10 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         if mix.get("custom"):
             kept["mix"] = {k: int(mix.get(k) or 0) for k in (("b3", "b2", "b1", "b0") if mix.get("by_area") else ("b3", "b2", "b0"))}
     ms: dict = {"form": form_kind, "buildings": buildings}
+    if not catalogue and isinstance(O.get("between"), dict) and any((O["between"].get("levels") or {}).values()):
+        # one exit stair between the courtyard form's buildings (r11 access "between"): its figures and the floors each
+        # building is entered on above grade, for the plans to draw it in the courtyard (stair_between.courtyard)
+        ms["between"] = {k: O["between"][k] for k in ("walk_m", "flight_m", "landing_m", "stair_l_m", "stair_d_m", "floor_to_floor_m")}
     if catalogue:
         # the floor area of all the buildings is the catalogue's, not their boxes' (drawn to the roof peak, every floor full)
         ms.update(catalogue=O.get("key"), gfa_m2=gfa)

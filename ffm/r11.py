@@ -172,6 +172,15 @@ ACCESS: list = [
     {"key": "exterior", "name": "Exterior stair and open walkway", "note": "Upper units are reached by an exterior single exit stair and an open walkway on the face they are entered from."},
     {"key": "core", "name": "Shared single exit stair (internal core)", "note": "One internal stair in a " + _num(CORE_W) + " m core across the depth of the building, with a vestibule on the street and a corridor on every floor that the units open onto; "
      "a single exit stair is permitted for a building of this size under the BC Building Code 2024 and the Vancouver Building By-law (sprinklered; to be confirmed with the code consultant). The core counts as floor area and is only offered where the layout has at most two units across."},
+    # one stair for both buildings of the courtyard form (8 Dec 2026, Kai: "add the stair between buildings to the R1-1
+    # courtyard form as an option as well"; the precedent is Capitol Hill Urban Cohousing, ffm/stair_between.py)
+    {"key": "between", "name": "One exit stair between the buildings, in the courtyard",
+     "note": "One exit stair outside, in the courtyard between the front and rear buildings, serves the upper units of both: an open walkway along each "
+             "building's courtyard face leads to it, and where the stair stands back from a walkway a bridge on the floor landing's end reaches it. One "
+             "stair for both buildings is read under the Vancouver Building By-law's external single egress stair (approved by Council on 10 Dec 2025, for "
+             "buildings up to six storeys), whose conditions are not in the rules: confirm with the code consultant. Whether the walkways, the stair and a "
+             "bridge in the courtyard keep the two buildings two principal buildings at least 6.1 m apart [3.1.2.11(c)] is the City's to confirm. The "
+             "two buildings' upper floors are taken to meet the stair at the same levels. Offered on the courtyard form only."},
 ]
 # unit types by floor area: a 3-bed from 105 m2, a 2-bed from 65, a 1-bed from 38, a studio below that (and from 28 m2)
 TYPE_MIN_M2: dict = {3: 105, 2: 65, 1: 38, 0: 28}
@@ -208,6 +217,45 @@ def stair_length(fh: float) -> float:
 def core_stair_len(fh: float) -> float:
     """The straight stair of the core for one floor-to-floor height (units.js coreStairLen)."""
     return _round(((math.ceil(fh / 0.2) - 1) * 0.26 + 1.0) * 100) / 100
+
+
+def between_stair(blds: list) -> dict | None:
+    """The one exit stair between a courtyard form's two buildings (access "between"), in the exterior stair's own
+    figures: its two flights side by side across the courtyard's depth (`stair_d_m`), its length along the buildings'
+    faces for the taller floor-to-floor of the two (`stair_l_m`, stair_length), a walkway on each courtyard face.
+    `fits` and `why` say whether the courtyard and the width the buildings face each other across hold it. None where
+    the buildings are not two, one behind the other. Pure."""
+    if len(blds) != 2:
+        return None
+    f, r = sorted(blds, key=lambda b: float(b["y"]))
+    S = EXTERIOR_STAIR
+    gap = float(r["y"]) - (float(f["y"]) + float(f["d"]))
+    across = min(float(f["x"]) + float(f["w"]), float(r["x"]) + float(r["w"])) - max(float(f["x"]), float(r["x"]))
+    fh = max(float(b["height_m"]) / _floors_of(b) for b in blds)
+    length, depth = stair_length(fh), _r2(2 * S["flight_w_m"])
+    need = _r2(2 * S["walk_w_m"] + depth)
+    why = None
+    if across < length - 1e-6:
+        why = ("the two buildings face each other across " + _fmt(across, 2) + " m, under the " + _num(length) + " m the stair runs along them")
+    elif gap < need - 1e-6:
+        why = ("the courtyard is " + _fmt(gap, 2) + " m deep, under the " + _num(need) + " m a walkway on each face and the stair's two flights take")
+    return {"walk_m": S["walk_w_m"], "flight_m": S["flight_w_m"], "landing_m": S["landing_m"], "stair_l_m": length, "stair_d_m": depth,
+            "floor_to_floor_m": _r2(fh), "courtyard_m": _r2(gap), "needs_m": need, "fits": why is None, "why": why}
+
+
+def _upper_entries(block: dict) -> list:
+    """The floors above grade on which a block's homes are entered (a home is entered on the first floor it is on). Pure."""
+    seen: set = set()
+    kinds = {u["key"] for u in block.get("unit_list") or [] if u.get("kind")}
+    out: list = []
+    for f, fl in enumerate(block.get("floors") or []):
+        for k in fl.get("units") or []:
+            if k in seen or k in kinds:
+                continue
+            seen.add(k)
+            if f > 0 and f not in out:
+                out.append(f)
+    return out
 
 
 # ------------------------------------------------------------------ evaluate (core.js)
@@ -533,7 +581,7 @@ def _norm_opts(opts: Any) -> dict:
     o = opts if isinstance(opts, dict) else {}
     tenure = o.get("tenure") if o.get("tenure") in ("other", "rental") else "other"
     ground = o.get("ground") if any(g["key"] == o.get("ground") for g in GROUND_USES) else "residential"
-    access = o.get("access") if o.get("access") in ("exterior", "core") else "exterior"
+    access = o.get("access") if o.get("access") in ("exterior", "core", "between") else "exterior"
     units = o.get("units")
     if isinstance(units, float) and _is_num(units) and units.is_integer():
         units = int(units)
@@ -1061,8 +1109,19 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
         o = dict(o, ground=ground["key"], access="exterior")
     first = _first_cells(o)
     form = form or {}
+    # one stair between the buildings is the courtyard form's alone, and only where the courtyard holds it: elsewhere
+    # each building's upper units use their own exterior stair, and a note says why
+    fell_back = None
+    if access["key"] == "between" and form.get("status") == "ok" and ev and ev.get("status") == "ok":
+        spec = between_stair(effective(form, ev, o)["buildings"]) if form.get("scheme") == "courtyard" else None
+        if not spec or not spec["fits"]:
+            other = {"single": "one building", "side_by_side": "two buildings side by side"}.get(form.get("scheme"), "this form")
+            fell_back = ("One exit stair between the buildings needs the courtyard form, not " + other
+                         if not spec else "One exit stair between the buildings does not fit: " + spec["why"]) + "; the upper units use an exterior stair and walkway instead."
+            access = _access_of("exterior")
+            o = dict(o, access="exterior")
     out: dict = {"key": None, "name": None, "kind": "bylaw", "source": "bylaw", "dims_like": form.get("dims_like") or form.get("scheme"),
-                 "blocks": [], "gaps": form.get("gaps") or [], "checks": [], "notes": [], "tenure": tenure, "ground_use": ground["key"],
+                 "blocks": [], "gaps": form.get("gaps") or [], "checks": [], "notes": [fell_back] if fell_back else [], "tenure": tenure, "ground_use": ground["key"],
                  "access": access["key"], "units": 0, "ok": False, "reason": None, "mix": None, "achievable": []}
     out["homes_as"] = o["homes_as"]
     if rows_note:
@@ -1106,6 +1165,21 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
             out["notes"].append(b["name"] + ": no internal core (" + ("a rear building is reached from the courtyard" if b["key"] == "rear" else "the layout needs more than two units across, or the building is too shallow for the stair") + "); its upper units use an exterior stair and walkway.")
     if access["key"] == "core":
         out["notes"].append(access["note"])
+    if access["key"] == "between":
+        spec = between_stair(eff["buildings"])
+        entries = {b["key"]: _upper_entries(b) for b in out["blocks"]}
+        floors_w = lambda ks: " and ".join(str(f + 1) for f in ks)
+        out["between"] = {**spec, "levels": entries}
+        out["notes"].append(access["note"])
+        if not any(entries.values()):
+            out["notes"].append("Every unit in these layouts is entered at grade, so the stair between the buildings serves none and is not drawn.")
+        else:
+            out["notes"].append("The stair between the buildings: two " + _num(spec["flight_m"]) + " m flights side by side, " + _num(spec["stair_d_m"]) + " x "
+                                + _num(spec["stair_l_m"]) + " m with its landings, for the taller floor-to-floor of the two buildings (" + _num(spec["floor_to_floor_m"])
+                                + " m); a " + _num(spec["walk_m"]) + " m open walkway along the courtyard face "
+                                + ", and ".join("of the " + b["name"].lower() + " on level" + ("s " if len(entries[b["key"]]) > 1 else " ") + floors_w(entries[b["key"]])
+                                                for b in out["blocks"] if entries[b["key"]])
+                                + ". The walkways and the stair are outside and open, so they are not counted as floor area here; the by-law's own reading of them is not checked.")
     out["notes"].extend(eff["notes"])
     out["units"] = sum(b["units"] for b in out["blocks"])
     need, dwellings = family_min(out["units"], tenure), []
@@ -1389,6 +1463,15 @@ def read(frontage_m: float, depth_m: float, area_m2: float | None = None, opts: 
     for a in ACCESS:
         if a["key"] == "exterior":
             access_ch.append({"key": a["key"], "name": a["name"], "note": a["note"], "offered": form_ok, "why": None if form_ok else form["reason"]})
+            continue
+        if a["key"] == "between":
+            # listed for the courtyard form only: the other forms have no courtyard between their buildings
+            if form.get("scheme") != "courtyard":
+                continue
+            spec = between_stair(effective(form, ev, o)["buildings"]) if form_ok else None
+            offered = bool(spec and spec["fits"])
+            why = None if offered else (form["reason"] if not form_ok else spec["why"] if spec else "the form is not two buildings one behind the other")
+            access_ch.append({"key": a["key"], "name": a["name"], "note": a["note"], "offered": offered, "why": (_cap1(why) + ".") if why and not why.endswith(".") else why})
             continue
         offered, why = False, None
         if not form_ok:

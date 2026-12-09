@@ -12,7 +12,8 @@ across the strip at one end, an open walkway along each building's face (`corrid
 open courtyard between the walkways (`void` zones named "Courtyard", not floor area). `arrange(L)` lays that strip on a
 layout's floors and sets aside what stood in it; the homes board's twin is ffm/ui/homes-board.js `toBetween`, which
 uses the same figures (tests/test_stair_between.py keeps them equal). `read(eg, floors, plate)` reads the exits of a
-floor that the stair outside serves; layout.egress passes every reading through it.
+floor that the stair outside serves; layout.egress passes every reading through it. The R1-1 courtyard form, whose two
+buildings already stand apart, takes the same stair in its courtyard: `courtyard` (the last section).
 
 The exits. BCBC 2024 3.4.2.1 asks for two exits from a floor over 150 m² or 60 people (rule `bcbc.exits`). In
 Vancouver the Building By-law governs, and on 10 Dec 2025 Council approved additions to it for buildings up to six
@@ -287,3 +288,119 @@ def read(eg: dict | None, floors: list[dict], plate: dict) -> dict | None:
                               if storeys <= MAX_STOREYS else
                               f"; one exit stair outside, between the two buildings, but the by-law's external single egress stair serves at most {MAX_STOREYS} storeys.")
     return eg
+
+
+# ------------------------------------------------------------------ the R1-1 courtyard form's own two buildings
+
+# Kai, 8 Dec 2026: "add the stair between buildings to the R1-1 courtyard form as an option as well". There the two
+# buildings are already apart, a front building and a rear one with the courtyard between them (R1-1 3.1.2.11(c): at
+# least 6.1 m), each laid out on its own plate (layout._solve_buildings). The stair is not a zone on either plate: it
+# stands in the courtyard, in the exterior stair's own figures (r11.between_stair: two 1.2 m flights side by side, its
+# length along the faces for the taller floor-to-floor), against the walkway of the building with the higher upper
+# entries, centred on the width the two buildings face each other across. A 1.2 m open walkway runs along each
+# building's courtyard face on every floor where a home is entered above grade, and where the stair stands back from
+# the other building's walkway (the FSR trim shortens the front building, so the courtyard drawn is often wider than
+# 6.1 m) a bridge as wide as the floor landing crosses to it from the stair's landing end.
+
+COURT_NOTE = ("one exit stair outside, in the courtyard between the two buildings, serves the upper homes of both: one stair is taken to serve "
+              "them under the Vancouver Building By-law's external single egress stair (approved 10 Dec 2025, up to six storeys), whose "
+              "conditions are not in the rules: confirm with the code consultant")
+SEPARATION_NOTE = ("whether the walkways, the stair and a bridge in the courtyard keep the two buildings two principal buildings at least "
+                   "6.1 m apart (R1-1 3.1.2.11(c)) is the City's to confirm")
+
+
+def entry_levels(L: dict) -> list[int]:
+    """The floors above grade on which a building's homes are entered (a home's zone carries `unit` on its entry floor
+    only, layout.place_zones). Pure."""
+    return sorted({int(fl["level"]) for fl in L.get("floors") or [] if int(fl["level"]) > 0 and any(z.get("unit") for z in fl.get("zones") or [])})
+
+
+def courtyard_plan(front: dict, rear: dict, spec: dict, at_front: list[int], at_rear: list[int]) -> dict:
+    """Where the stair, the walkways and any bridge stand, in the lot's metres, between a front plate and a rear plate
+    (layout plates {x, y, width_m, depth_m}) for the floors each building is entered on above grade. {drawn, why,
+    against ("front" | "rear"), courtyard_m, stair {x, y, w, d, levels [first, last]}, walks [{building, x, y, w, d,
+    levels}], bridges [{x, y, w, d, levels}]}. Pure."""
+    walk, land = float(spec.get("walk_m") or 1.2), float(spec.get("landing_m") or 1.2)
+    sl, sd = float(spec.get("stair_l_m") or STAIR_D_M), float(spec.get("stair_d_m") or 2.4)
+    face_f, face_r = float(front["y"]) + float(front["depth_m"]), float(rear["y"])
+    gap = face_r - face_f
+    x0 = max(float(front["x"]), float(rear["x"]))
+    x1 = min(float(front["x"]) + float(front["width_m"]), float(rear["x"]) + float(rear["width_m"]))
+    rec: dict = {"drawn": False, "why": None, "against": None, "courtyard_m": _r2(gap), "stair": None, "walks": [], "bridges": [], "spec": dict(spec)}
+    if not at_front and not at_rear:
+        rec["why"] = "every home is entered at grade: the stair serves none"
+        return rec
+    need = sd + (walk if at_front else 0) + (walk if at_rear else 0)
+    if x1 - x0 < sl - 1e-6:
+        rec["why"] = f"the two buildings face each other across {x1 - x0:.2f} m, under the {sl:g} m the stair runs along them"
+        return rec
+    if gap < need - 1e-6:
+        rec["why"] = f"the courtyard is {gap:.2f} m deep, under the {need:g} m the walkways and the stair take"
+        return rec
+    # the stair against the walkway of the building entered higher up (the front building, three storeys, as a rule)
+    near = "front" if (max(at_front, default=0), len(at_front)) >= (max(at_rear, default=0), len(at_rear)) else "rear"
+    sx = _r2(x0 + (x1 - x0 - sl) / 2)
+    sy = _r2(face_f + (walk if at_front else 0)) if near == "front" else _r2(face_r - (walk if at_rear else 0) - sd)
+    top = max(at_front + at_rear)
+    rec.update(drawn=True, against=near, stair={"x": sx, "y": sy, "w": _r2(sl), "d": _r2(sd), "levels": [0, top], "landing_m": _r2(land)})
+    if at_front:
+        rec["walks"].append({"building": "front", "x": _r2(front["x"]), "y": _r2(face_f), "w": _r2(front["width_m"]), "d": _r2(walk), "levels": list(at_front)})
+    if at_rear:
+        rec["walks"].append({"building": "rear", "x": _r2(rear["x"]), "y": _r2(face_r - walk), "w": _r2(rear["width_m"]), "d": _r2(walk), "levels": list(at_rear)})
+    # the bridge from the stair's landing end to the far building's walkway, where the stair stands back from it
+    far = at_rear if near == "front" else at_front
+    a, b = ((sy + sd, face_r - walk) if near == "front" else (face_f + walk, sy))
+    if far and b - a > 0.05:
+        rec["bridges"].append({"x": sx, "y": _r2(a), "w": _r2(land), "d": _r2(b - a), "levels": list(far)})
+    return rec
+
+
+def courtyard(each: list[dict], spec: dict) -> dict | None:
+    """An R1-1 courtyard form's two layouts (layout._solve_buildings, the front building and the rear one) with the one
+    exit stair between them (r11 access "between"; `spec` its figures, option.massing.between from limits.r11_design):
+    the stair, the walkways and any bridge go on both layouts as `between` (courtyard_plan), and each floor on which a
+    home is entered above grade, or that holds the upper floor of such a home, reads conditional (COURT_NOTE), the
+    farthest door's walk to the stair's landing said. In place; returns the record."""
+    if len(each) != 2 or not all(isinstance(L.get("plate"), dict) for L in each):
+        return None
+    F, R = sorted(each, key=lambda L: float(L["plate"]["y"]))
+    at = {"front": entry_levels(F), "rear": entry_levels(R)}
+    rec = courtyard_plan(F["plate"], R["plate"], spec, at["front"], at["rear"])
+    for L in each:
+        L["between"] = rec
+        L.setdefault("assumptions", [])
+        L["assumptions"] = list(L["assumptions"]) + [
+            {"key": "courtyard_stair_m", "value": [rec["spec"].get("stair_d_m"), rec["spec"].get("stair_l_m")],
+             "note": "the stair between the buildings with its landings: two flights side by side across the courtyard's depth, its length along the "
+                     f"faces for a {rec['spec'].get('floor_to_floor_m')} m floor-to-floor (the R1-1 exterior stair's own figures, r11.EXTERIOR_STAIR)"},
+            {"key": "courtyard_walkway_m", "value": rec["spec"].get("walk_m"), "note": "an open walkway's width along each building's courtyard face (r11.EXTERIOR_STAIR)"},
+            {"key": "exterior_single_stair", "value": MAX_STOREYS, "note": ASSUMPTIONS["exterior_single_stair"][1]}]
+        if not rec["drawn"]:
+            L.setdefault("warnings", []).append(f"One exit stair between the buildings is not drawn: {rec['why']}.")
+    if not rec["drawn"]:
+        return rec
+    stair = rec["stair"]
+    land_x = stair["x"] + stair["landing_m"] / 2
+    bridge = rec["bridges"][0]["d"] if rec["bridges"] else 0.0
+    for key, L in (("front", F), ("rear", R)):
+        eg = L.get("egress")
+        if not eg:
+            continue
+        by_level = {int(fl["level"]): fl for fl in L["floors"]}
+        across = bridge if key != rec["against"] else 0.0
+        for f in eg.get("floors") or []:
+            lv = int(f["level"])
+            if lv in at[key]:
+                doors = [z["x"] + z["w"] / 2 for z in by_level[lv]["zones"] if z.get("unit")]
+                far = max((abs(x - land_x) for x in doors), default=0.0) + across
+                f.update(exits=1, exits_required=1, status="conditional",
+                         notes=[f"each upper home on this floor opens onto the open walkway along the building's courtyard face, which leads "
+                                f"{'across a bridge ' if across else ''}to the stair: the farthest door is {far:.1f} m from the stair's landing", COURT_NOTE])
+            elif lv > 0 and f.get("status") == "uncertain":
+                f.update(status="conditional", notes=["the upper floor of homes entered from the walkway below, whose exit is the stair between the two buildings", COURT_NOTE])
+        eg["status"] = _rank([f["status"] for f in eg["floors"]])
+        eg["summary"] = ("Egress (ground-oriented homes): every home at grade has its own door; the upper homes open onto an open walkway along the courtyard "
+                         "face that leads to one exit stair between the two buildings, read under the Vancouver Building By-law's external single egress "
+                         f"stair (approved 10 Dec 2025, up to six storeys), its conditions to confirm with the code consultant; {SEPARATION_NOTE}.")
+        eg["exterior_stair"] = {"served": True, "storeys": max(len(F["floors"]), len(R["floors"])), "storeys_max": MAX_STOREYS, "source": dict(SOURCE), "courtyard": True}
+    return rec

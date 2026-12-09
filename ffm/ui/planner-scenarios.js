@@ -46,6 +46,7 @@ export function r11Words(r) {
   if (r.units) bits.push(`${r.units} homes a lot`);
   if (R11_GROUND[r.ground]) bits.push(R11_GROUND[r.ground]);
   if (r.access === "core") bits.push("a shared stair inside");
+  if (r.access === "between" && r.scheme === "courtyard") bits.push("one stair between the buildings");
   return bits.join(", ");
 }
 

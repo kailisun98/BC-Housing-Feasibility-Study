@@ -3095,6 +3095,10 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-env.tested.side.r { fill: var(--c-envelope-line); fill-opacity: .72; }
 .ax-env.tested.top { fill: color-mix(in srgb, var(--c-envelope) 35%, var(--c-paper)); fill-opacity: .92; }
 .ax-env.zoned { pointer-events: none; }
+/* the tested envelope as the limit a scheme stands inside: an outline, not a solid (9 Dec 2026) */
+.ax-env.limit { pointer-events: none; }
+.ax-env.limit .cage-top, .ax-env.limit line { fill: none; stroke: var(--c-envelope-line); stroke-width: 1.4; stroke-opacity: .95; vector-effect: non-scaling-stroke; }
+.pl-key i.k-limit-env { background: transparent; border: 1.5px solid var(--c-envelope-line); }
 .ax-env.zoned .cage-top, .ax-env.zoned line { fill: none; stroke: var(--c-drawink); stroke-width: 1; stroke-dasharray: 5 3; stroke-opacity: .85; vector-effect: non-scaling-stroke; }
 .ax-building.side, .ax-building.top { stroke: var(--c-drawmuted); stroke-opacity: .28; stroke-width: .5; }
 .ax-building.top { fill: var(--c-paper); }
@@ -3175,6 +3179,19 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-res-dot.is-fail { background: var(--st-fail); }
 .pl-res-dot.is-conditional { background: var(--st-conditional); }
 .pl-res-dot.is-uncertain { background: var(--st-uncertain); }
+/* what the rezoning changes: in force beside asked, the moved limits washed (9 Dec 2026) */
+.pl-rezoning { margin-top: 12px; padding: 10px 10px 4px; border: 1px solid color-mix(in srgb, var(--c-envelope-line) 45%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--c-envelope) 6%, transparent); }
+.pl-rz-said { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
+.pl-rz-t { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pl-rz-t th, .pl-rz-t td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pl-rz-t thead th { font-weight: 600; font-size: 11px; color: var(--muted); }
+.pl-rz-t tbody th { font-weight: 600; }
+.pl-rz-t tr.is-change td.pl-rz-asked { font-weight: 600; color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 16%, transparent); }
+.pl-rz-dir { margin-left: 4px; font-size: 9px; }
+/* the planning department's own items: a tag, a wash and a rule on the left, first in the list (9 Dec 2026) */
+.pl-res.is-planning { background: color-mix(in srgb, var(--c-envelope) 9%, transparent); box-shadow: inset 2px 0 0 var(--c-envelope-line); padding-left: 6px; margin-left: -6px; }
+.pl-res-tag { display: inline-block; margin: 0 0 2px; padding: 1px 6px; border-radius: 999px; font: 600 10.5px/1.5 var(--sans); letter-spacing: .02em; color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 18%, transparent); }
+.pl-res.is-done .pl-res-tag { opacity: .5; }
 .pl-res-t b { display: block; font-weight: 600; }
 .pl-res-w { display: block; }
 .pl-res-who { display: block; font-size: 11.5px; color: var(--muted); }

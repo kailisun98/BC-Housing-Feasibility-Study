@@ -965,7 +965,13 @@ function axoInner() {
   };
   // an envelope, or, where R1-1 is tested in a form, the form's own buildings (area._r11_on), each to its own height,
   // far ones first
-  const envelope = (e, base, dx, dy) => (e.buildings && e.buildings.length
+  // with a scheme on the map the envelope is the limit it is read against, drawn as an outline it stands inside, not a
+  // second solid beside it (9 Dec 2026, Kai: "two purple boxes and a blue box … very confusing"); its words are the sheet's
+  const limitOnly = !!SR;
+  const envelope = (e, base, dx, dy) => limitOnly
+    ? (e.buildings && e.buildings.length ? e.buildings.map(b => cage(b.ring.map(p => [p[0] + dx, p[1] + dy]), base, b.height_m, "ax-env limit")).join("")
+      : cage(e.ring.map(p => [p[0] + dx, p[1] + dy]), base, e.height_m, "ax-env limit"))
+    : (e.buildings && e.buildings.length
     ? e.buildings.map(b => ({ ring: b.ring.map(p => [p[0] + dx, p[1] + dy]), hgt: b.height_m }))
       .sort((a, b) => depth(...ringMid(b.ring)) - depth(...ringMid(a.ring)))
       .map(b => prism(b.ring, base, b.hgt, "ax-env tested r11")).join("")
@@ -978,7 +984,9 @@ function axoInner() {
   for (const l of order) {
     const on = V.chosen.has(l.id), r = tested.get(l.id);
     if (on) reach(l.ring_m, gz(l), gz(l) + Math.max(6, (l.envelope_as_zoned || {}).height_m || 0, ((r || {}).envelope_scenario || {}).height_m || 0));
-    if (on && l.envelope_as_zoned) zoned += cage(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env zoned");
+    // under a scheme read against a tested district, that district's outline is the one limit drawn (the zoning in
+    // force is in the sheet); with none tested, the zoning in force is the limit
+    if (on && l.envelope_as_zoned && !(limitOnly && (V.tested || ownGiven()))) zoned += cage(l.envelope_as_zoned.ring, gz(l), l.envelope_as_zoned.height_m, "ax-env zoned");
     if (!showsTest(l)) continue;
     if (r.assembly) {
       // adjoining lots chosen together: one envelope over their merged outline, drawn once
@@ -990,7 +998,7 @@ function axoInner() {
       const y = a.scenario;
       test += envelope(a.envelope_scenario, base, dx, dy);
       const said = `${a.own ? "Your envelope" : `${V.tested}${y.most ? " at most" : ""}`}${formWord(y)} · ${fmtNum(a.envelope_scenario.height_m)} m · ${y.homes} homes · ${a.lots.length} lots as one`;
-      label(ring, base, a.envelope_scenario, h(said), said.length);
+      if (!limitOnly) label(ring, base, a.envelope_scenario, h(said), said.length);
       continue;
     }
     const [dx, dy] = shiftOf(l, r);
@@ -998,7 +1006,7 @@ function axoInner() {
     const y = r.own || r.tested;
     test += envelope(r.envelope_scenario, gz(l), dx, dy);
     const said = `${r.own ? "Your envelope" : `${V.tested}${y.most ? " at most" : ""}`}${formWord(y)} · ${fmtNum(e.height_m)} m · ${y.homes} homes`;
-    label(e.ring, gz(l), e, h(said), said.length);
+    if (!limitOnly) label(e.ring, gz(l), e, h(said), said.length);
   }
   // a block or a corridor (8 Dec 2026): past a few envelopes, one label for each kind of envelope, on the one nearest the
   // viewer, counting the lots it stands for; a label on each of fifteen lots buried the drawing
@@ -1027,7 +1035,9 @@ function axoInner() {
     if (topPart) {
       // the drawing's label is short (9 Dec 2026, Kai: four lots' addresses ran across the view): what it is and how tall;
       // the sheet carries the addresses
-      const g = SR.figures, said = `${(V.scheme.from || {}).revision || "The scheme"} · ${fmtNum(g.height_m)} m${g.storeys ? ` · ${g.storeys} storeys` : ""}`;
+      // a stepped scheme is one building: its storeys as a range, said once (9 Dec 2026, Kai saw two purple boxes)
+      const g = SR.figures, st = steps(SR, g);
+      const said = `${(V.scheme.from || {}).revision || "The scheme"} · ${fmtNum(g.height_m)} m${st ? ` · stepped, ${st.low}–${g.storeys} storeys` : g.storeys ? ` · ${g.storeys} storeys` : ""}`;
       label(topPart.ring, topPart.base, { height_m: topPart.hgt }, h(said), said.length);
     }
   }
@@ -1516,22 +1526,24 @@ function schemeHtml(R) {
     const row = k => rd.rows.find(x => x.figure === k) || {};
     const tile = (k, big, small, st) => `<div class="pl-tile${st ? ` is-${st}` : ""}"><span class="pl-tile-k">${h(k)}</span><span class="pl-tile-v">${h(big)}</span><span class="pl-tile-s">${h(small)}</span></div>`;
     const lim = (x, unit = "") => (x.limit == null ? "no limit read" : `limit ${fmtNum(x.limit)}${unit}`);
-    const H = row("Height"), F = row("FSR"), N = row("Homes");
+    const H = row("Height"), F = row("FSR"), N = row("Homes"), st = steps(SR, g);
     const tiles = `<div class="pl-tiles">
-        ${tile("Height", `${fmtNum(g.height_m)} m`, `${g.storeys ? `${fmtNum(g.storeys)} storeys · ` : ""}${lim(H, " m")}`, H.status)}
+        ${tile("Height", `${fmtNum(g.height_m)} m`, `${st ? `${st.low}–${fmtNum(g.storeys)} storeys · ` : g.storeys ? `${fmtNum(g.storeys)} storeys · ` : ""}${lim(H, " m")}`, H.status)}
         ${tile("FSR", g.fsr == null ? "not given" : fmtNum(g.fsr), lim(F), F.status)}
         ${tile("Homes", g.homes ? fmtNum(g.homes) : "not given", N.limit == null ? "" : `about ${fmtNum(N.limit)} as zoned`, "")}
       </div>`;
     const tenure = (TENURES.find(x => x[0] === SR.tenure) || [0, ""])[1];
     const against = rd.basis === "tested" ? `Against ${rd.district}, the district asked · ${SR.readings.filter(r => r.basis !== "tested").map(r => r.district || "the zoning").join(", ")} in force` : `Against ${rd.district || "the zoning"}, in force`;
     const facts = `<p class="pl-scheme-facts">${[S.route, tenure ? tenure.charAt(0).toUpperCase() + tenure.slice(1) : "", nLots ? `${nLots} lot${nLots === 1 ? "" : "s"}, ${fmtNum(Math.round(g.site_area_m2))} m²` : ""].filter(Boolean).map(h).join(" · ")}</p>
-      <p class="pl-fine">${h(against)}.${V.tested ? "" : " Choose a district in the test below to read it against a rezoning too."}</p>`;
+      ${st ? `<p class="pl-scheme-facts">One building, stepped: ${st.low} storeys over its ${fmtNum(st.base_m2)} m² footprint, ${fmtNum(g.storeys)} on ${fmtNum(st.top_m2)} m² of it.</p>` : ""}
+      <p class="pl-fine">${h(against)}.${V.tested ? ` In the axonometric, ${h(V.tested)}'s limit is the blue outline it stands inside.` : " Choose a district in the test below to read it against a rezoning too."}</p>`;
     const val = (k, v) => (v == null ? "—" : k === "Height" ? `${fmtNum(v)} m` : fmtNum(v));
     const tables = SR.readings.map(r => `<table class="pl-scheme-t"><caption>${r.basis === "tested" ? `Against ${h(r.district)}, tested here, not in force` : `Against ${h(r.district || "the zoning in force")}, in force`}</caption>
         <thead><tr><th scope="col">Figure</th><th scope="col">Scheme</th><th scope="col">Limit</th><th scope="col">Reads</th></tr></thead>
         <tbody>${r.rows.map(x => `<tr><th scope="row">${h(x.figure)}</th><td>${h(val(x.figure, x.scheme))}</td><td>${h(val(x.figure, x.limit))}</td><td>${x.status === "info" ? h(x.words) : marked(x.status, x.words)}</td></tr>`).join("")}</tbody></table>`).join("");
     body = `${tiles}${facts}
       ${resolveHtml(S, SR, rd)}
+      ${rezoningHtml(SR)}
       <details class="pl-scheme-more"${V.schemeTablesOpen ? " open" : ""}><summary>Each figure, schedule by schedule</summary>
         <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h(tenure || "the tenure in the test")}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}. ${h(fmtNum(g.storeys || 0))} storeys, ${h(fmtNum(Math.round(g.footprint_m2)))} m² on the ground.</p>
         ${tables}
@@ -1541,6 +1553,60 @@ function schemeHtml(R) {
   return `<section class="pl-scheme pl-after is-open" id="pl-scheme" aria-labelledby="pl-sheet-h">
       ${head}${body}
       <p class="pl-scheme-actions"><button type="button" class="btn btn-small btn-quiet" id="pl-scheme-drop">Take it off the map</button>${file}</p></section>`;
+}
+
+/* What the rezoning the scheme asks for would change (9 Dec 2026, Kai: "a highlighted comparison of what has been
+   proposed as changes with a rezoning"): each figure's limit under the zoning in force beside the district tested, the
+   limits the rezoning moves marked, and the scheme's own figure read against the district asked. Only where the scheme
+   is read against a tested district and the zoning in force both. */
+function rezoningHtml(SR) {
+  const asked = (SR.readings || []).find(r => r.basis === "tested");
+  const now = (SR.readings || []).find(r => r.basis !== "tested");
+  if (!asked || !now) return "";
+  const figs = [];
+  for (const r of [asked, now]) for (const x of r.rows || []) if (!figs.includes(x.figure)) figs.push(x.figure);
+  const of = (r, k) => (r.rows || []).find(x => x.figure === k) || {};
+  const val = (k, v) => (v == null || v === "" ? "not set" : typeof v !== "number" ? String(v) : k === "Height" ? `${fmtNum(v)} m` : fmtNum(v));
+  const moved = [];
+  // the yards row carries its depths in its words ("… (front 3.7 m, rear 3.1 m, sides 1.8 m)", area._scheme_read)
+  const yardsOf = x => { const m = /front ([\d.]+) m, rear ([\d.]+) m, sides ([\d.]+) m/.exec(x.words || ""); return m ? `front ${m[1]}, rear ${m[2]}, sides ${m[3]} m` : null; };
+  const rows = figs.map(k => {
+    const a0 = of(now, k), b0 = of(asked, k);
+    const a = k === "Yards" ? { ...a0, limit: yardsOf(a0) } : a0, b = k === "Yards" ? { ...b0, limit: yardsOf(b0), scheme: b0.status === "pass" ? "inside" : b0.status === "fail" ? "into the yards" : null } : b0;
+    const num = typeof a.limit === "number" && typeof b.limit === "number";
+    const change = num ? b.limit !== a.limit : (a.limit ?? null) !== (b.limit ?? null) && b.limit != null;
+    const dir = num ? (b.limit > a.limit ? "up" : b.limit < a.limit ? "down" : "") : "";
+    if (change && num) moved.push(`${k === "FSR" ? "the FSR" : k === "Homes" ? "the homes as zoned" : `the ${k.toLowerCase()}`} from ${val(k, a.limit)} to ${val(k, b.limit)}`);
+    else if (change && k === "Yards") moved.push(`the yards to ${b.limit}`);
+    const scheme = b.scheme ?? a.scheme;
+    const st = b.status && b.status !== "info" ? b.status : "";
+    return `<tr${change ? ` class="is-change"` : ""}><th scope="row">${h(k)}</th>
+        <td>${h(val(k, a.limit))}</td>
+        <td class="pl-rz-asked">${h(val(k, b.limit))}${dir ? `<span class="pl-rz-dir" aria-label="${dir === "up" ? "raised" : "lowered"}">${dir === "up" ? "▲" : "▼"}</span>` : ""}</td>
+        <td>${st ? marked(st, val(k, scheme)) : h(val(k, scheme))}</td></tr>`;
+  }).join("");
+  const said = moved.length ? `Rezoning to ${asked.district} moves ${moved.join(", ")}.` : `Rezoning to ${asked.district} moves none of the limits read here.`;
+  return `<section class="pl-rezoning" aria-labelledby="pl-rz-h">
+      <h3 class="pl-resolve-h" id="pl-rz-h">What the rezoning changes <span class="cont">· ${h(now.district || "in force")} to ${h(asked.district)}</span></h3>
+      <p class="pl-rz-said">${h(said)}</p>
+      <table class="pl-rz-t"><thead><tr><th scope="col">Limit</th><th scope="col">${h(now.district || "In force")} today</th><th scope="col">${h(asked.district)} asked</th><th scope="col">The scheme</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p class="pl-fine">Marked rows are the limits the rezoning moves; the scheme's figure is read against ${h(asked.district)}.</p>
+    </section>`;
+}
+
+/* A stepped scheme (a mass in tiers): the storeys of its lowest tier, and the ground the top tier covers against the
+   whole footprint, from the tiers' own outlines in metres; null for a scheme that is one box. */
+const ringArea = r => Math.abs((r || []).reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+function steps(SR, g) {
+  const tiers = ((SR.masses || []).find(m => m.tiers && m.tiers.length > 1) || {}).tiers;
+  if (!tiers || !g || !(g.storeys > 1) || !(g.height_m > 0)) return null;
+  const f2f = g.height_m / g.storeys;
+  const sorted = tiers.slice().sort((a, b) => (a.base_z || 0) - (b.base_z || 0));
+  const low = Math.max(1, Math.round((sorted[0].height_m || 0) / f2f));
+  if (low >= g.storeys) return null;
+  const top = sorted[sorted.length - 1];
+  return { low, top_m2: Math.round(ringArea(top.ring)), base_m2: Math.round(ringArea(sorted[0].ring)) };
 }
 
 /* "2026-12-09" → "9 Dec 2026"; anything else as it came. */
@@ -1569,6 +1635,16 @@ function setResolved(S, id, on) {
 const itemWords = a => String(a || "").replace(/^[A-Z][A-Za-z ,]{0,40}:\s+/, "").replace(/\s*Ask:.*$/, "").trim();
 const whoWords = c => String(c || "").replace(/^the City of Vancouver's\s+/i, "").replace(/\s*\(.*\)\s*$/, "");
 const STATUS_ORDER = { fail: 0, conditional: 1, uncertain: 2 };
+/* Whether an item is the planning department's to answer: the scheme read against a district's figures, the rezoning
+   itself, a district schedule's clause, or an item that asks a rezoning planner or planning staff. Not the permit desk's
+   facts (a bus stop's distance), a surveyor's consolidation, or an arborist. */
+const PLANNING_WHO = /rezoning|planning staff|planner\b/i;
+function planningOwns(it, S) {
+  if (/^read:/.test(it.id) || it.id === "rule:coverage.tested_district" || it.id === "rule:rezoned-only") return true;
+  const raw = ((S && S.open_items) || []).find(i => `rule:${i.rule_id}` === it.id);
+  if (raw && /^cov\.[a-z0-9_]+\.(outright_|setbacks|uses|site_coverage)/.test(raw.rule_id)) return true;
+  return PLANNING_WHO.test(it.who || "");
+}
 function resolveHtml(S, SR, rd) {
   const done = resolvedSet(S);
   const mine = [], others = [];
@@ -1593,13 +1669,18 @@ function resolveHtml(S, SR, rd) {
     if (rz) rz.words = `${rz.words} ${said}`;
     else mine.push({ id: "rule:rezoned-only", status: "conditional", title: "Only if rezoned", words: said, who: "" });
   }
-  mine.sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3));
-  const li = it => `<li class="pl-res${done.has(it.id) ? " is-done" : ""}">
+  // the planning department's own calls (9 Dec 2026, Kai: "highlight … specifically in the ballpark for planning"): the
+  // scheme against the district's figures, the rezoning, and what a rezoning planner or the district's planning staff
+  // are asked; first, and marked. The rest of the City's list (the permit desk, a surveyor's consolidation) follows.
+  for (const it of mine) it.planning = planningOwns(it, S);
+  mine.sort((a, b) => (b.planning - a.planning) || ((STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3)));
+  const nPlan = mine.filter(it => it.planning).length;
+  const li = it => `<li class="pl-res${done.has(it.id) ? " is-done" : ""}${it.planning ? " is-planning" : ""}">
       <label><input type="checkbox" data-resolve="${h(it.id)}"${done.has(it.id) ? " checked" : ""}><span class="pl-res-dot is-${h(it.status)}" aria-hidden="true"></span>
-      <span class="pl-res-t"><b>${h(it.title)}</b><span class="pl-res-w">${h(it.words.charAt(0).toUpperCase() + it.words.slice(1))}</span>${it.who ? `<span class="pl-res-who">Asks: ${h(it.who)}</span>` : ""}</span></label></li>`;
+      <span class="pl-res-t">${it.planning ? `<span class="pl-res-tag">Planning</span>` : ""}<b>${h(it.title)}</b><span class="pl-res-w">${h(it.words.charAt(0).toUpperCase() + it.words.slice(1))}</span>${it.who ? `<span class="pl-res-who">Asks: ${h(it.who)}</span>` : ""}</span></label></li>`;
   const open = mine.filter(it => !done.has(it.id)).length;
   return `<div class="pl-resolve" id="pl-resolve">
-      <h3 class="pl-resolve-h">For you to resolve <span class="cont">· ${mine.length ? `${open} of ${mine.length} open` : "nothing asked of the City"}</span></h3>
+      <h3 class="pl-resolve-h">For you to resolve <span class="cont">· ${mine.length ? `${open} of ${mine.length} open${nPlan ? `, ${nPlan} for planning` : ""}` : "nothing asked of the City"}</span></h3>
       ${mine.length ? `<ul class="pl-res-list">${mine.map(li).join("")}</ul>` : ""}
       ${others.length ? `<details class="pl-res-others"${V.othersOpen ? " open" : ""}><summary>${others.length} more for the architect or others</summary><ul class="pl-res-list">${others.map(li).join("")}</ul></details>` : ""}
     </div>`;
@@ -1983,8 +2064,9 @@ function chromeHtml() {
   const key = (cls, words) => `<span class="pl-key"><i class="${cls}"></i>${words}</span>`;
   const keys = [
     V.scheme ? key("k-scheme", "the architect's scheme") : "",
-    axo && n ? key("k-tested", "envelope tested") : "",
-    axo && n ? key("k-env", "envelope as zoned") : "",
+    // with a scheme the tested envelope is its limit, an outline (axoInner limitOnly), and the zoning in force steps aside
+    axo && n && V.scheme && (V.tested || ownGiven()) ? key("k-limit-env", `${V.tested ? `${h(V.tested)}'s` : "your"} limit`) : axo && n ? key("k-tested", "envelope tested") : "",
+    axo && n && !(V.scheme && (V.tested || ownGiven())) ? key("k-env", "envelope as zoned") : "",
     key("k-chosen", "chosen"),
     !axo && (V.area || V.draw) ? key("k-area", (V.area || V.draw).kind === "corridor" ? "the corridor drawn" : "the block drawn") : "",
     n ? key("k-limit", "setback line") : "",

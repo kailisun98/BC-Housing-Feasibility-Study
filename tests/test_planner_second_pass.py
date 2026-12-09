@@ -136,6 +136,27 @@ class SchemeInOneColumn(unittest.TestCase):
         self.assertIn('z.basis === "tested" && z.district && testableDistricts().includes(z.district)', open_)
         self.assertIn("V.tenure = V.scheme.tenure", open_)
 
+    def test_one_building_inside_the_limit(self):
+        # 9 Dec 2026, Kai: "two purple boxes? and a blue box? this is very confusing": the stepped scheme is one building
+        # said once, the tested envelope an outline with no label, the as-zoned cage left off under a tested district
+        self.assertIn("const limitOnly = !!SR;", self.pl)
+        self.assertIn('"ax-env limit"', self.pl)
+        self.assertIn("if (!limitOnly) label(e.ring", self.pl)
+        self.assertIn("!(limitOnly && (V.tested || ownGiven()))", self.pl)
+        self.assertIn("stepped, ${st.low}–${g.storeys} storeys", self.pl)
+        css = (UI / "app.css").read_text(encoding="utf-8")
+        self.assertIn(".ax-env.limit .cage-top", css)
+
+    def test_planning_items_first_and_the_rezoning_compared(self):
+        # Kai: "highlight the changes to resolve that are specifically in the ballpark for planning dept" and "below the
+        # existing column, show a highlighted comparison of what has been proposed as changes with a rezoning"
+        self.assertIn("function planningOwns(it, S)", self.pl)
+        self.assertIn("(b.planning - a.planning)", self.pl)
+        self.assertIn('<span class="pl-res-tag">Planning</span>', self.pl)
+        self.assertIn("function rezoningHtml(SR)", self.pl)
+        self.assertIn("${rezoningHtml(SR)}", self.pl)
+        self.assertIn("What the rezoning changes", self.pl)
+
     def test_open_items_travel_with_the_scheme_but_not_to_the_engine(self):
         self.assertIn("open_items: (pkg.open_items || [])", self.pl)
         self.assertIn("const { from, address, zoning, option_name, route, open_items, ...asked } = V.scheme;", self.pl)

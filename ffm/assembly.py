@@ -354,7 +354,7 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
         return None
     ll = _open(poly)
     c = {"lat": sum(p[1] for p in ll) / len(ll), "lon": sum(p[0] for p in ll) / len(ll)}
-    block = {k: v for k, v in osm.items() if k not in ("roads", "buildings", "trees", "center", "frame", "counts", "buildings_on_site_omitted")}
+    block = {k: v for k, v in osm.items() if k not in ("roads", "buildings", "trees", "sidewalks", "center", "frame", "counts", "buildings_on_site_omitted")}
     block["center"] = {**(osm.get("center") or {}), "lat": round(c["lat"], 6), "lon": round(c["lon"], 6)}
     frame = {k: v for k, v in (osm.get("frame") or {}).items() if k != "snapped_m"}
     frame["snapped_m"] = {"x": 0.0, "y": 0.0, "cross_street": ((osm.get("frame") or {}).get("snapped_m") or {}).get("cross_street")}
@@ -381,9 +381,12 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
     # far side of a long assembly is drawn too
     # buildings already left out as standing on a lot: those with an outline are moved and sorted again below, the
     # older records that carry none are kept as they are
-    roads, buildings, trees = [], [], []
+    roads, buildings, trees, walks = [], [], [], []
     on_site = [x for x in (osm.get("buildings_on_site_omitted") or []) if not x.get("polygon")]
-    seen = {"roads": set(), "buildings": set(), "trees": set()}
+    seen = {"roads": set(), "buildings": set(), "trees": set(), "sidewalks": set()}
+    # the sidewalks (9 Dec 2026) only where the first lot's lookup recorded them: a block from before has none, and the
+    # drawings tell "none recorded" from "never asked" by the key
+    has_walks = "sidewalks" in osm
     for src in [first] + [s for s in (others or []) if s.get("osm")]:
         fr = _context_frame(src)
         if not fr:
@@ -395,6 +398,12 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
                 continue
             seen["roads"].add(key)
             roads.append({**r, "points": [move(p) for p in r.get("points") or []]})
+        for w in (so.get("sidewalks") or []) if has_walks else []:
+            key = (w.get("id"), len(w.get("points") or []))
+            if key in seen["sidewalks"]:
+                continue
+            seen["sidewalks"].add(key)
+            walks.append({**w, "points": [move(p) for p in w.get("points") or []]})
         for b in (so.get("buildings") or []) + [x for x in (so.get("buildings_on_site_omitted") or []) if x.get("polygon")]:
             if b.get("id") in seen["buildings"]:
                 continue
@@ -416,6 +425,9 @@ def _replace_context(first: dict, merged: dict, others: list[dict] | None = None
             trees.append({**t, "x": x, "y": y})
     block.update({"roads": roads, "buildings": buildings, "trees": trees, "buildings_on_site_omitted": on_site,
                   "counts": {"roads": len(roads), "buildings": len(buildings), "trees": len(trees), "buildings_on_site_omitted": len(on_site)}})
+    if has_walks:
+        block["sidewalks"] = walks
+        block["counts"]["sidewalks"] = len(walks)
     return block
 
 

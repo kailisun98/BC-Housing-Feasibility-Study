@@ -162,7 +162,8 @@ class TheSpreads(unittest.TestCase):
         self.assertIn("{ aspect: PLAN_BOX[0] / PLAN_BOX[1], paper: true, sidewalks: true }", self.js)
         plan = read("figures/plan.js")
         self.assertIn("export function figPlan(m, ctx, fsIn = null, opts = {})", plan)
-        self.assertIn("export const SIDEWALK_M = 1.8;", plan)
+        # the sidewalks moved to figures/common.js with the City's and OpenStreetMap's records (tests/test_sidewalks.py)
+        self.assertIn("drawnSidewalks(ctx, m, !!opts.sidewalks)", plan)
         self.assertIn('clip-path="url(#${clipId})"', plan)
         # FIG 01 in the tool passes no options and keeps its own ground
         self.assertIn("fill=\"${ctx.osm && !opts.paper ? HALF.parcel : FIG.paper}\"", plan)

@@ -343,7 +343,7 @@ export function siteContext(site, m) {
   const streetTreeList = [];
   for (let i = 0; i < streetTrees; i++) streetTreeList.push({ x: W * (i + 0.5) / streetTrees, y: -3, crown: 2.5 });
   const labels = ground.map(g => ({ text: g.label, at: g.at, angle: g.rotate ? 90 : 0 }));
-  const base = { W, D, street, lane, cross, neighbours, streetTrees: streetTreeList, trees, schematic, ground, labels, buildings: [], osmTrees: [], roads: [], xmin, xmax, ymin, ymax, osm: null };
+  const base = { W, D, street, lane, cross, neighbours, streetTrees: streetTreeList, trees, schematic, ground, labels, buildings: [], osmTrees: [], roads: [], sidewalks: [], sidewalksRecorded: false, xmin, xmax, ymin, ymax, osm: null };
   return site && site.osm ? osmContext(site, m, base) : base;
 }
 
@@ -407,8 +407,13 @@ function osmContext(site, m, base) {
   const osmTrees = (o.trees || []).map(t => ({ x: t.x, y: t.y, crown: t.crown_m || 3 }));
   // the roads as lines, for the plan's labels (set where they fall in its frame) and the section's streets and lanes
   const roads = (o.roads || []).filter(rd => (rd.points || []).length > 1).map(rd => ({ name: rd.name || null, kind: rd.highway || "", width: rd.width_m || 8, points: rd.points, front: !!front && rd.name === front }));
+  // the sidewalks recorded with the context, on the ground over the streets' paving, whose width is reckoned while
+  // theirs is placed (every drawing that draws the ground draws them: the block editor's site, the 3D view; the plan
+  // draws its own from `sidewalks`, edges first)
+  const sidewalks = sidewalkBands(o, roads, m.lot.polygon || [[0, 0], [W, 0], [W, D], [0, D]]);
+  ground.push(...sidewalks.map(b => ({ ring: offsetLine(b.points, b.width / 2).concat(offsetLine(b.points, -b.width / 2).reverse()), fill: SIDEWALK_FILL, walk: true })));
   return Object.assign({}, base, {
-    ground, labels, buildings, osmTrees, streetTrees: [], roads,
+    ground, labels, buildings, osmTrees, streetTrees: [], roads, sidewalks, sidewalksRecorded: Array.isArray(o.sidewalks),
     xmin: W / 2 - r, xmax: W / 2 + r, ymin: D / 2 - r, ymax: D / 2 + r, frameRadius: r * 0.75,
     osm: { attribution: o.attribution, fetched: fetchedOn(o.fetched_at), radius: o.radius_m, counts: o.counts || {}, omitted: o.buildings_on_site_omitted || [], frontStreet: front || (o.frame && o.frame.front_street),
            // the turned lot's x axis: new = R(θ)·old with θ counter-clockwise (boundary.oriented_ring), so the new x axis
@@ -419,7 +424,7 @@ function osmContext(site, m, base) {
   });
 }
 
-/* The stored context with the lot's orientation applied to every point (roads, buildings, trees). Pure. */
+/* The stored context with the lot's orientation applied to every point (roads, buildings, trees, sidewalks). Pure. */
 function orientedOsm(o, or) {
   const th = (or.rotate_deg || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
   const T = ([x, y]) => [c * x - s * y + (or.tx || 0), s * x + c * y + (or.ty || 0)];
@@ -427,5 +432,145 @@ function orientedOsm(o, or) {
     roads: (o.roads || []).map(rd => Object.assign({}, rd, { points: (rd.points || []).map(T) })),
     buildings: (o.buildings || []).map(b => Object.assign({}, b, { polygon: (b.polygon || []).map(T) })),
     trees: (o.trees || []).map(t => { const [x, y] = T([t.x, t.y]); return Object.assign({}, t, { x, y }); }),
+  }, o.sidewalks ? { sidewalks: o.sidewalks.map(w => Object.assign({}, w, { points: (w.points || []).map(T) })) } : {});
+}
+
+/* The sidewalks (9 Dec 2026, Kai's markup on the package's site plan: "also show the sidewalks"; then "place them" from
+   the City's inventory, "OpenStreetMap, else City", "make these visible in the site plans of all views", "where
+   applicable"). The context's `sidewalks` (osm.sidewalks_in_frame) holds OpenStreetMap's mapped ones, drawn where they
+   were traced at their tagged width or SIDEWALK_M, and the City's, a line for each side of a block that has one. The
+   City's line stands about 5 m off the street's centre line on every street, so it says which side has a sidewalk and
+   how far along, not where across: the drawings put it against the property line at SIDEWALK_M, both figures
+   placeholders. The property line is the lot's own where the street runs along the lot (measured from its outline),
+   the same distance across the street (a right-of-way is taken as even), else half a right-of-way as osm._snap
+   reckons it. A context fetched before 9 Dec 2026 has no `sidewalks`; then only a drawing with a key that says so
+   (the package's) draws them, on both sides of every street (`assumedSidewalks`). Lanes and paths have none. */
+export const SIDEWALK_M = 1.8;
+// between the street's tone and the ground's (HALF.street #e9e9e6, HALF.parcel #f4f4f2), so it reads on either ground
+export const SIDEWALK_FILL = "#eeeeeb";
+const WALKED = /^(residential|primary|secondary|tertiary|unclassified|trunk|living_street|[a-z]+_link)$/;
+const rowHalf = w => Math.max(10, w / 2 + 3);
+const streetFold = s => String(s || "").toLowerCase().replace(/\b(street)\b/g, "st").replace(/\b(avenue|av)\b/g, "ave").replace(/[^a-z0-9]+/g, " ").trim();
+
+/* The nearest point of a polyline to p: {d, q, dir (unit), side (+1 left of the line's direction, -1 right)}. Pure. */
+function nearestOnLine(pts, p) {
+  let best = null;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+    if (!L2) continue;
+    const t = Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / L2));
+    const q = [x1 + t * dx, y1 + t * dy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (!best || d < best.d) {
+      const L = Math.sqrt(L2), dir = [dx / L, dy / L];
+      best = { d, q, dir, side: dir[0] * (p[1] - q[1]) - dir[1] * (p[0] - q[0]) >= 0 ? 1 : -1 };
+    }
+  }
+  return best;
+}
+
+/* A polyline moved sideways by `d` (positive to its left), each corner mitred. Pure. */
+export function offsetLine(pts, d) {
+  const n = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], L = Math.hypot(x2 - x1, y2 - y1) || 1;
+    n.push([-(y2 - y1) / L, (x2 - x1) / L]);
+  }
+  if (!n.length) return [];
+  return pts.map((p, i) => {
+    const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)];
+    let mx = a[0] + b[0], my = a[1] + b[1];
+    const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+    const k = Math.min(3, 1 / Math.max(0.33, mx * b[0] + my * b[1]));
+    return [p[0] + mx * d * k, p[1] + my * d * k];
   });
+}
+
+/* How far a street's property lines stand from its centre line: the lot's own edge where one runs along any block of
+   the street (within 20° of parallel and 25 m), the same on both sides (a right-of-way taken as even) and on every block
+   (a street's width taken as kept: per block, a measured block beside a reckoned one stepped the band 9 m at Keefer St
+   and Princess Ave), else half a right-of-way as osm._snap reckons it from the pavement. `rds` the street's blocks. Pure. */
+function propertyLine(rds, ring, width) {
+  let best = null;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 2) continue;
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    for (const rd of rds) {
+      const n = nearestOnLine(rd.points, mid);
+      if (!n || n.d > 25) continue;
+      if (Math.abs(((b[0] - a[0]) * n.dir[0] + (b[1] - a[1]) * n.dir[1]) / L) < Math.cos(20 * Math.PI / 180)) continue;
+      if (best == null || n.d < best) best = n.d;
+    }
+  }
+  return best != null ? best : rowHalf(width || 8);
+}
+
+/* The sidewalks to draw, each {points (its centre line), width, source: "osm" | "city" | "assumed"}, in the lot frame.
+   `roads` as osmContext gives them; `ring` the lot's outline. Pure. */
+export function sidewalkBands(o, roads, ring, assumed = false) {
+  const walked = roads.filter(rd => WALKED.test(rd.kind || "") && rd.points.length > 1);
+  // a street's blocks, by its name (an unnamed road is a street of its own)
+  const blocksOf = rd => (rd.name ? walked.filter(r => r.name && streetFold(r.name) === streetFold(rd.name)) : [rd]);
+  const lines = new Map();
+  const lineOf = (rds, width) => {
+    const k = rds.map(r => walked.indexOf(r)).join(",");
+    if (!lines.has(k)) lines.set(k, propertyLine(rds, ring, width));
+    return lines.get(k);
+  };
+  if (!o.sidewalks) {
+    if (!assumed) return [];
+    const out = [];
+    for (const rd of walked) for (const side of [1, -1]) {
+      const pts = offsetLine(rd.points, side * (lineOf(blocksOf(rd), rd.width) - SIDEWALK_M / 2));
+      if (pts.length > 1) out.push({ points: pts, width: SIDEWALK_M, source: "assumed" });
+    }
+    return out;
+  }
+  const out = [];
+  for (const w of o.sidewalks) {
+    const pts = w.points || [];
+    if (pts.length < 2) continue;
+    if (w.source !== "city") { out.push({ points: pts, width: w.width_m || SIDEWALK_M, source: "osm" }); continue; }
+    // the City's line: its street by name (else the nearest street within 15 m of its middle), its side of that street,
+    // then each point (every 5 m along it) moved across to the property line less half the band
+    const mid = pts[Math.floor(pts.length / 2)];
+    const named = walked.filter(rd => w.street && streetFold(rd.name) === streetFold(w.street));
+    const near = (named.length ? named : walked).map(rd => ({ rd, n: nearestOnLine(rd.points, mid) })).filter(c => c.n).sort((a, b) => a.n.d - b.n.d);
+    if (!near.length || (!named.length && near[0].n.d > 15)) continue;
+    // each point against its nearest block of the street (a street's blocks need not run the same way, so the side is
+    // read against each), at the street's one property-line distance, the pavement's width read at the line's middle
+    const set = named.length ? named : [near[0].rd], at = lineOf(set, near[0].rd.width) - SIDEWALK_M / 2;
+    const dense = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], k = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 5));
+      for (let j = 0; j < k; j++) dense.push([x1 + (x2 - x1) * j / k, y1 + (y2 - y1) * j / k]);
+    }
+    dense.push(pts[pts.length - 1]);
+    const placed = dense.map(p => {
+      const m = set.map(rd => ({ rd, n: nearestOnLine(rd.points, p) })).filter(c => c.n).sort((a, b) => a.n.d - b.n.d)[0];
+      if (!m) return null;
+      const { q, dir, side } = m.n, off = side * at;
+      return [q[0] - dir[1] * off, q[1] + dir[0] * off];
+    }).filter(Boolean);
+    // a point past the street's end lands on its end: those repeats are dropped
+    const band = placed.filter((p, i) => !i || Math.hypot(p[0] - placed[i - 1][0], p[1] - placed[i - 1][1]) > 0.05);
+    if (band.length > 1) out.push({ points: band, width: SIDEWALK_M, source: "city" });
+  }
+  return out;
+}
+
+/* What the sidewalks drawn are, in a few words for a key or a caption: "mapped" (OpenStreetMap's only), "recorded" (the
+   City's only), "mapped or recorded", "assumed", or "" where none are drawn. Pure. */
+export function sidewalkKind(bands) {
+  const has = k => (bands || []).some(b => b.source === k);
+  return has("assumed") ? "assumed" : has("osm") && has("city") ? "mapped or recorded" : has("osm") ? "mapped" : has("city") ? "recorded" : "";
+}
+
+/* The sidewalks a plan draws, {bands, kind}: those the context recorded; where it predates the record and the drawing
+   has a key to say so (`assumed`, the package's site plan), the assumed ones; none on a schematic context. Pure. */
+export function drawnSidewalks(ctx, m, assumed = false) {
+  if (!ctx || !ctx.osm) return { bands: [], kind: "" };
+  const W = m.lot.frontage_m, D = m.lot.depth_m;
+  const bands = ctx.sidewalksRecorded ? ctx.sidewalks || [] : assumed ? sidewalkBands({}, ctx.roads || [], m.lot.polygon || [[0, 0], [W, 0], [W, D], [0, D]], true) : [];
+  return { bands, kind: sidewalkKind(bands) };
 }

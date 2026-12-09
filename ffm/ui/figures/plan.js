@@ -3,7 +3,7 @@
 
 import { fmtNum, h } from "../core/util.js";
 import { bnd, state } from "../core/state.js";
-import { BLOCK_TONE, crossingsAtX, FIG, HALF, halo, massParts, northArrow, NS, polyEl, programLayouts, projectTurn, scaleBar, sectionCut, sunShadows, SVG_OPEN, upright } from "./common.js";
+import { BLOCK_TONE, crossingsAtX, drawnSidewalks, FIG, HALF, halo, massParts, northArrow, NS, polyEl, programLayouts, projectTurn, scaleBar, sectionCut, SIDEWALK_FILL, sunShadows, SVG_OPEN, upright } from "./common.js";
 import { VIEW3D } from "./fig3d.js";
 
 /* The plan frames the lot and about this much around it (20 Nov 2026: it framed the whole 240 m of context, so the lot
@@ -12,41 +12,15 @@ const MARGIN = 25;
 const r1 = v => (Math.round(v * 10) / 10).toFixed(1);
 const f2 = v => v.toFixed(2);
 const SKIP_NAMES = /^(footway|cycleway|path|steps|pedestrian|track|bridleway)$/;
-
-/* The sidewalks as the plan assumes them (9 Dec 2026, Kai's markup on the package's site plan: "also show the
-   sidewalks"): along both sides of every street, against the property line, at the City's usual residential width.
-   The context places a street's centre line half a right-of-way from the lot line (osm._snap: at least 10 m, or the
-   pavement's half and 3 m), so the sidewalk is the outer 1.8 m of that half. Both figures are placeholders: the
-   drawing's legend says so. Lanes and paths have none. */
-export const SIDEWALK_M = 1.8;
-const WALKED = /^(residential|primary|secondary|tertiary|unclassified|trunk|living_street|[a-z]+_link)$/;
-const rowHalf = w => Math.max(10, w / 2 + 3);
-export const SIDEWALK_FILL = "#f2f2ef";
 let clipSeq = 0;
 
-/* A polyline moved sideways by `d` (positive to its left), each corner mitred. Pure. */
-function offsetLine(pts, d) {
-  const n = [];
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], L = Math.hypot(x2 - x1, y2 - y1) || 1;
-    n.push([-(y2 - y1) / L, (x2 - x1) / L]);
-  }
-  if (!n.length) return [];
-  return pts.map((p, i) => {
-    const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)];
-    let mx = a[0] + b[0], my = a[1] + b[1];
-    const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
-    const k = Math.min(3, 1 / Math.max(0.33, mx * b[0] + my * b[1]));
-    return [p[0] + mx * d * k, p[1] + my * d * k];
-  });
-}
-
-/* `opts` (the pre-application package's site plan; FIG 01 passes none and is drawn as before):
+/* The sidewalks the context recorded (common.js `sidewalkBands`) are drawn in every plan; `opts` are the
+   pre-application package's site plan's (FIG 01 passes none):
    - aspect: the box's width over its height; the frame grows to it, so the drawing fills its box and its north arrow
      and scale bar stand in the box's corners, and the context is clipped at the frame (it ran past it on the white
      page, a second tone: Kai, "why are there two tones?");
    - paper: the ground white round the lot, one tone with the lot's own paper;
-   - sidewalks: the sidewalks drawn (SIDEWALK_M). */
+   - sidewalks: where the context predates the sidewalks' record, the assumed ones drawn (the package's key says so). */
 export function figPlan(m, ctx, fsIn = null, opts = {}) {
   const W = m.lot.frontage_m, D = m.lot.depth_m;
   // a polygon lot is dimensioned on its own extent; the boundary editor's ring stands in for the lot while open
@@ -99,26 +73,27 @@ export function figPlan(m, ctx, fsIn = null, opts = {}) {
   const FW = fx1 - fx0, FH = fy1 - fy0;
   const toPage = p => { const [u, v] = rot(p); return [u - fx0, v - fy0]; };
   const clipId = opts.aspect > 0 ? `plan-clip-${++clipSeq}` : "";
-  const head = `<svg ${SVG_OPEN} viewBox="0 0 ${f2(FW)} ${f2(FH)}" data-x0="${x0.toFixed(3)}" data-y1="${y1.toFixed(3)}" aria-label="Plan${turn ? ", north up" : ", the street at the bottom"}: the lot and about ${MARGIN} m round it, its streets${opts.sidewalks ? ", sidewalks" : ""}, buildings and trees in half tone, the yards and the setback envelope, the massing footprint${(m.masses || []).length > 1 ? "s" : ""} and the section line A–A">`
+  const walks = drawnSidewalks(ctx, m, !!opts.sidewalks);
+  const walkWords = { mapped: ", sidewalks as mapped", recorded: ", sidewalks where the City records one, placed at the property line", "mapped or recorded": ", sidewalks as mapped or as the City records them", assumed: ", sidewalks assumed at the property line" }[walks.kind] || "";
+  const head = `<svg ${SVG_OPEN} viewBox="0 0 ${f2(FW)} ${f2(FH)}" data-x0="${x0.toFixed(3)}" data-y1="${y1.toFixed(3)}" aria-label="Plan${turn ? ", north up" : ", the street at the bottom"}: the lot and about ${MARGIN} m round it, its streets${walkWords}, buildings and trees in half tone, the yards and the setback envelope, the massing footprint${(m.masses || []).length > 1 ? "s" : ""} and the section line A–A">`
     + (clipId ? `<defs><clipPath id="${clipId}"><rect x="0" y="0" width="${f2(FW)}" height="${f2(FH)}"/></clipPath></defs>` : "")
     + `<rect x="0" y="0" width="${f2(FW)}" height="${f2(FH)}" fill="${ctx.osm && !opts.paper ? HALF.parcel : FIG.paper}"/>`;
   const open = `${clipId ? `<g clip-path="url(#${clipId})">` : ""}<g class="plan-turn" transform="translate(${f2(-fx0)} ${f2(-fy0)}) rotate(${turn.toFixed(2)} ${f2(cx)} ${f2(cy)})">`;
 
   // the context a step quieter than the lot: the roads at their tone, the buildings and trees faded behind them
   let s = "";
-  // the sidewalks under the roads, so a street's pavement covers where another's sidewalk crosses it: every edge
-  // first, then every band, so a crossing of two bands shows no edge (the strokes are in metres, the plan's unit)
-  if (opts.sidewalks && ctx.osm) {
-    const lines = [];
-    for (const rd of ctx.roads || []) {
-      if (!WALKED.test(rd.kind || "")) continue;
-      const d = rowHalf(rd.width || 8) - SIDEWALK_M / 2;
-      for (const side of [1, -1]) { const pts = offsetLine(rd.points, side * d); if (pts.length > 1) lines.push(P(pts).map(([x, y]) => `${f2(x)},${f2(y)}`).join(" ")); }
-    }
+  // the sidewalks: every edge first, then every band, so a crossing of two bands shows no edge (the strokes are in
+  // metres, the plan's unit). Assumed ones run along whole streets, so they go under the paving, which covers them
+  // where they would cross another street; recorded ones stand where they were placed, so over the paving, whose width
+  // is only reckoned from the street's class
+  const walkSvg = !walks.bands.length ? "" : (() => {
+    const lines = walks.bands.map(b => ({ pts: P(b.points).map(([x, y]) => `${f2(x)},${f2(y)}`).join(" "), w: b.width }));
     const pl = (pts, stroke, w) => `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="butt"/>`;
-    s += `<g class="plan-sidewalks">${lines.map(p => pl(p, HALF.line, f2(SIDEWALK_M + 0.35))).join("")}${lines.map(p => pl(p, SIDEWALK_FILL, f2(SIDEWALK_M))).join("")}</g>`;
-  }
-  for (const g of ctx.ground) s += polyEl(P(g.ring), g.seam ? `fill="${g.fill}" stroke="${g.fill}" stroke-width="0.6" stroke-linejoin="round"` : `fill="${g.fill}" stroke="${HALF.line}" stroke-width="0.8"${g.dash ? ` stroke-dasharray="3 2"` : ""}`);
+    return `<g class="plan-sidewalks">${lines.map(l => pl(l.pts, HALF.line, f2(l.w + 0.35))).join("")}${lines.map(l => pl(l.pts, SIDEWALK_FILL, f2(l.w))).join("")}</g>`;
+  })();
+  if (walks.kind === "assumed") s += walkSvg;
+  for (const g of ctx.ground) if (!g.walk) s += polyEl(P(g.ring), g.seam ? `fill="${g.fill}" stroke="${g.fill}" stroke-width="0.6" stroke-linejoin="round"` : `fill="${g.fill}" stroke="${HALF.line}" stroke-width="0.8"${g.dash ? ` stroke-dasharray="3 2"` : ""}`);
+  if (walks.kind !== "assumed") s += walkSvg;
   let soft = "";
   for (const b of ctx.buildings) soft += polyEl(P(b.polygon), `fill="${HALF.building}" stroke="${HALF.line}" stroke-width="0.6"`);
   for (const tr of ctx.streetTrees.concat(ctx.osmTrees)) soft += `<circle cx="${f2(X(tr.x))}" cy="${f2(Y(tr.y))}" r="${tr.crown}" fill="${HALF.tree}" fill-opacity="0.35" stroke="${HALF.treeLine}" stroke-width="0.6" ${NS}/>`;

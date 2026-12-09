@@ -3616,6 +3616,38 @@ level 4 which is not laying out the 14 homes that is shown on the starting size.
 - Not done: a lift-only core for 4 to 6 storeys, with the end stairs as the exits. It would change the committed 998 and
   Glen Drive runs and their money, so it waits until after the review.
 
+## Sidewalks placed (9 Dec 2026)
+
+Kai, of the package's assumed sidewalks: "Yes, place them", then "make these visible in the site plans of all views",
+"where applicable", and "OpenStreetMap, else City" (asked: City records only / OpenStreetMap, else City / keep assumed).
+- **The records.** The City's `sidewalk-condition-rating` (2021) has one line per block side ("600 KEEFER ST S"), drawn
+  about 5 m off the street's centre line on every street: it says which side has a sidewalk and how far along, not where
+  across, and no width. OpenStreetMap's `footway=sidewalk` ways are traced where they stand. The City's right-of-way
+  widths dataset was tried for the far property line and left out: 6 points within 130 m of 602 Keefer St, none on Keefer.
+- **The lookup** (`lookup.py`): `CITY_CONTEXT["sidewalks"]`, `sidewalk_side(hblock)`, and `city_elements(..., lanes,
+  sidewalks)` makes each City line (each line of a MultiLineString) a way tagged `footway=sidewalk` with `ffm:source`
+  city, `ffm:street`, `ffm:side`, and no `name`. `osm.overpass_sidewalks` (25 s) runs in a thread beside the City's
+  fetches; a timeout leaves the City's alone, and the query line says so. The web build does the same in
+  `core/api.js` `staticLookup` (an AbortController, 25 s). `assemble` names OpenStreetMap in the block's source and
+  attribution (`OSM_SIDEWALKS_CREDIT`) and adds its source to `site.sources` only where one of its sidewalks is kept.
+- **The context** (`osm.build`): sidewalks never count as roads (`is_sidewalk`), so a named one is never the front street.
+  `sidewalks_in_frame` gives `osm.sidewalks` [{id, source "osm" | "city", street, side, width_m, points}]: OpenStreetMap's
+  first (a tagged width of 0.5 to 6 m, else None), then the runs of each City line farther than `SIDEWALK_SAME_M` (7 m)
+  from every mapped one, at least 4 m long. No `sidewalks` key means a context from before this; an empty list means
+  none recorded. `assembly._replace_context` moves them like roads and writes the key only where a lot's context had it.
+- **The drawing** (`figures/common.js`, `SIDEWALK_M`, `SIDEWALK_FILL`, `sidewalkBands`, `drawnSidewalks`, `sidewalkKind`):
+  OpenStreetMap's as traced; the City's placed per point on the nearest block of their street at the property line less
+  0.9 m, on their own side. The property line is per street, the same on all its blocks and both sides: measured from the
+  lot outline where a block runs along the lot (within 20° and 25 m), else `rowHalf(width)`, the half right-of-way the
+  context frame assumes. `osmContext` pushes them onto `ctx.ground` after the roads (the block editor's site and the 3D
+  view draw them over the paving); `plan.js` draws recorded bands after the ground and assumed ones before it, and
+  `opts.sidewalks` (the package's site and shadow plans) asks for assumed bands only where the context has no record.
+  `preapp.js` keys and captions say which kind (`walkKey`, `walkNote`); the Lot Today note keeps the City's credit only.
+- `tests/test_sidewalks.py` (12). Checked on 602 Keefer St + 616 Princess Ave (11 bands, all OpenStreetMap's) and on
+  603 Princess Ave with Overpass timed out (14 City bands), in FIG 01, the 3D view and the package. Committed sample
+  sites and older lookups carry no record and show none except the package's assumed ones until looked up again.
+  FIG 01's caption (cards.js) credits the attribution but does not say how the City's are placed.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

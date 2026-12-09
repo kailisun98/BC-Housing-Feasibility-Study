@@ -32,8 +32,8 @@ import { dateWords, memoRefs, takesRef } from "./memo/memo.js";
 import { frontOf } from "./memo/front.js";
 import { layoutOpenItems } from "./memo/answers.js";
 import { splitValues, withPlans } from "./memo/clauses.js";
-import { BLOCK_TONE, BLOCK_WORD, FIG, HALF, northArrow, paperFit, projectTurn, siteContext } from "./figures/common.js";
-import { figPlan, SIDEWALK_FILL, SIDEWALK_M } from "./figures/plan.js";
+import { BLOCK_TONE, BLOCK_WORD, drawnSidewalks, FIG, HALF, northArrow, paperFit, projectTurn, SIDEWALK_FILL, SIDEWALK_M, siteContext } from "./figures/common.js";
+import { figPlan } from "./figures/plan.js";
 import { figSection } from "./figures/section.js";
 import { fig3d, VIEW3D } from "./figures/fig3d.js";
 import { yardWords } from "./figures/cards.js";
@@ -674,7 +674,8 @@ function existingOf(site, E) {
     use: String(E.use || "").trim() || tags.join(", "), homes: E.homes != null && E.homes !== "" ? Number(E.homes) : null,
     rental: E.rental != null && E.rental !== "" ? Number(E.rental) : null, names: on.map(b => b.name).filter(Boolean),
     trees: Array.isArray(site.existing_trees_on_site) ? site.existing_trees_on_site.length : null, keep: site.keep_existing_buildings,
-    attribution: (site.osm || {}).attribution || "",
+    // the footprints' credit only: the context's line also credits OpenStreetMap for its mapped sidewalks (lookup.py)
+    attribution: String((site.osm || {}).attribution || "").split(". Sidewalks where mapped")[0],
   };
 }
 
@@ -965,14 +966,22 @@ export function preappDocument(run, info = {}) {
   if (m) {
     try { planFig = unHalo(paperFit(fsx => figPlan(mPlan, ctx, fsx, planOpts), PLAN_BOX[0], PLAN_BOX[1], 2.5)); } catch (e) { planFig = ""; }
   }
-  const osmPlan = !!(ctx && ctx.osm);
+  // the sidewalks as the plan draws them (common.js drawnSidewalks): OpenStreetMap's where mapped, else the City's
+  // inventory placed at the property line, else (a context from before 9 Dec 2026) assumed; the key and caption say which
+  const walkKind = m && ctx ? drawnSidewalks(ctx, mPlan, true).kind : "";
+  const atLine = `${num(SIDEWALK_M, 1)} m at the property line (assumed)`;
+  const walkKey = { mapped: "Sidewalk, as mapped", recorded: `Sidewalk the City records, ${atLine}`, "mapped or recorded": `Sidewalk, as mapped; else as the City records it, ${atLine}`, assumed: `Sidewalk, ${atLine}` }[walkKind];
+  const walkNote = { mapped: "; the sidewalks are OpenStreetMap's, where its mappers traced them",
+    recorded: "; the sidewalks stand on the sides of the blocks where the City's 2021 inventory records one, against the property line until a survey places them",
+    "mapped or recorded": "; the sidewalks are OpenStreetMap's where its mappers traced them, else on the sides of the blocks where the City's 2021 inventory records one, against the property line until a survey places them",
+    assumed: "; the sidewalks are drawn where a street's right-of-way usually puts them, until a survey places them" }[walkKind] || "";
   const planKey = [["property", "Property line"], ["setback", "Setback line"], ["proposed", "Proposed mass"], ["street", "Street"],
-    ...(osmPlan ? [["sidewalk", `Sidewalk, ${num(SIDEWALK_M, 1)} m at the property line (assumed)`]] : []), ["building", "Neighbouring buildings"], ["tree", "Trees"], ["cut", "Section A–A"]];
+    ...(walkKey ? [["sidewalk", walkKey]] : []), ["building", "Neighbouring buildings"], ["tree", "Trees"], ["cut", "Section A–A"]];
   const ctxFacts = [["Street", streetName], ["Cross street", cross || (corner ? "A corner lot; the cross street is not named in the site record" : laneB === undefined ? "" : "None: an interior lot")], ["Lane behind", laneB === true ? "Yes" : laneB === false ? "No" : ""], ["Transit", transit]];
   add(2, "Site and Context", `<h2 class="pt">Site and Context</h2><div class="body split">
       <div><p class="lead">${h(intro)}</p>${facts(ctxFacts.filter(([, v]) => v))}
         ${m ? `<p class="note">Drawn to project north. The setback envelope ${h(num(env.width_m, 1))} × ${h(num(env.depth_m, 1))} m (${h(yardWords(env))}). ${ctx && ctx.osm ? `${h(creditOf(ctx.osm.attribution || "OpenStreetMap", "Context"))}.` : "Context schematic."}</p>` : ""}</div>
-      ${planFig ? `<figure class="dwg"><div class="sv">${planFig}</div><figcaption>${keyOf(planKey)}<b>Site plan in context.</b> Drawn to project north${osmPlan ? "; the sidewalks are drawn where a street's right-of-way usually puts them, until a survey places them" : ""}.</figcaption></figure>` : `<p class="note">No massing in this run, so no site plan is drawn.</p>`}</div>`);
+      ${planFig ? `<figure class="dwg"><div class="sv">${planFig}</div><figcaption>${keyOf(planKey)}<b>Site plan in context.</b> Drawn to project north${walkNote}.</figcaption></figure>` : `<p class="note">No massing in this run, so no site plan is drawn.</p>`}</div>`);
 
   const trees = Array.isArray(site.existing_trees_on_site) ? site.existing_trees_on_site : [];
   const tbc = trees.some(t => !t.species || /unknown/i.test(t.species) || t.dbh_cm == null);
@@ -1089,7 +1098,7 @@ export function preappDocument(run, info = {}) {
     add(3, "Shadows", `<h2 class="pt">Shadows</h2><div class="body split">
         <div><p class="lead">The proposed mass's shadow at the spring and autumn equinox, at 10 am, noon and 2 pm daylight time, on flat ground.</p>
           <p>A first reading of where the shadow falls on the street and the neighbours; the shadow study the City asks for with an application follows the City's own times and terrain.</p></div>
-        <figure class="dwg"><div class="sv">${shadowPlan}</div><figcaption>${keyOf([["shadow", "Shadow, at the hour marked"], ["proposed", "Proposed mass"], ["property", "Property line"], ["setback", "Setback line"], ["street", "Street"], ...(osmPlan ? [["sidewalk", "Sidewalk (assumed)"]] : []), ["building", "Neighbouring buildings"], ["tree", "Trees"]])}<b>Shadows at the equinox.</b> 10 am, noon and 2 pm, drawn to project north.</figcaption></figure></div>`);
+        <figure class="dwg"><div class="sv">${shadowPlan}</div><figcaption>${keyOf([["shadow", "Shadow, at the hour marked"], ["proposed", "Proposed mass"], ["property", "Property line"], ["setback", "Setback line"], ["street", "Street"], ...(walkKind ? [["sidewalk", walkKind === "assumed" ? "Sidewalk (assumed)" : walkKind === "mapped" ? "Sidewalk" : "Sidewalk, placed as on the site plan"]] : []), ["building", "Neighbouring buildings"], ["tree", "Trees"]])}<b>Shadows at the equinox.</b> 10 am, noon and 2 pm, drawn to project north.</figcaption></figure></div>`);
   }
   if (S.elevations) {
     add(3, "Preliminary Elevations", `<h2 class="pt">Preliminary Elevations</h2><div class="body">

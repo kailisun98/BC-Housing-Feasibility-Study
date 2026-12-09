@@ -36,12 +36,12 @@ ABBREV = {"e": "east", "w": "west", "n": "north", "s": "south", "ne": "northeast
           "pl": "place", "hwy": "highway", "ln": "lane", "ct": "court", "pkwy": "parkway"}
 
 
-def _get(url: str, params: dict | None = None, data: str | None = None) -> Any:
+def _get(url: str, params: dict | None = None, data: str | None = None, timeout: float = 90) -> Any:
     if params:
         url += "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, data=data.encode("utf-8") if data else None,
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -72,6 +72,27 @@ def overpass(lat: float, lon: float, radius_m: float) -> tuple[list[dict], str]:
          f");out tags geom;")
     res = _get(OVERPASS, data="data=" + urllib.parse.quote(q))
     return res.get("elements", []), q
+
+
+# the sidewalks (9 Dec 2026, Kai: "OpenStreetMap, else City"): the ways OpenStreetMap's mappers traced along a street,
+# where they did, at their true place; the City's inventory says only which side of a block has one
+SIDEWALK_TIMEOUT_S = 25
+
+
+def overpass_sidewalks(lat: float, lon: float, radius_m: float, timeout: float = SIDEWALK_TIMEOUT_S) -> list[dict]:
+    """OpenStreetMap's mapped sidewalks within the radius (ways tagged footway=sidewalk), asked on their own and
+    quickly, beside the City's context. Raises on a slow or failed server: the caller goes on without them."""
+    q = (f"[out:json][timeout:{int(timeout)}];"
+         f'way(around:{radius_m:.0f},{lat:.6f},{lon:.6f})["footway"="sidewalk"];'
+         f"out tags geom;")
+    res = _get(OVERPASS, data="data=" + urllib.parse.quote(q), timeout=timeout + 5)
+    return [e for e in res.get("elements", []) if e.get("type") == "way" and is_sidewalk(e.get("tags") or {})]
+
+
+def is_sidewalk(tags: dict) -> bool:
+    """A sidewalk way, as OpenStreetMap tags one (highway=footway with footway=sidewalk) and as the City's inventory
+    is converted (lookup.city_elements)."""
+    return (tags or {}).get("footway") == "sidewalk"
 
 
 def norm_name(name: str) -> str:
@@ -228,7 +249,9 @@ def build(site: dict, elements: list[dict], center: tuple[float, float], radius_
         raise ValueError("Site needs frontage_m and depth_m to place the context.")
     proj = _projector(center[0], center[1])
     ways = [e for e in elements if e.get("type") == "way" and e.get("geometry")]
-    roads = [e for e in ways if "highway" in (e.get("tags") or {})]
+    # a sidewalk is no road: it is kept apart (never the front street, never a strip of pavement) as `sidewalks`
+    walks = [e for e in ways if is_sidewalk(e.get("tags") or {})]
+    roads = [e for e in ways if "highway" in (e.get("tags") or {}) and not is_sidewalk(e.get("tags") or {})]
     # the front street: the named way matching the site's street, else the nearest road that is not a path
     ctx = site.get("context") or {}
     want = norm_name((ctx.get("street") or {}).get("name") or (site.get("street_trees") or {}).get("street") or "")
@@ -286,6 +309,7 @@ def build(site: dict, elements: list[dict], center: tuple[float, float], radius_
             x, y = to_lot(frame, proj(e["lat"], e["lon"]))
             t = e.get("tags") or {}
             out_trees.append({"id": e["id"], "x": x, "y": y, "species": t.get("species") or t.get("genus"), "crown_m": _num(t.get("diameter_crown")) and _num(t.get("diameter_crown")) / 2})
+    out_walks = sidewalks_in_frame(walks, lambda g: to_lot(frame, proj(g["lat"], g["lon"])), centre_lot, keep_r)
     return {
         "source": "OpenStreetMap via Nominatim and the Overpass API",
         "attribution": ATTRIBUTION,
@@ -297,11 +321,74 @@ def build(site: dict, elements: list[dict], center: tuple[float, float], radius_
                             "and any cross street sit half a right-of-way outside the lot lines (see snapped_m)",
                   "x_axis_bearing_deg": frame["x_axis_bearing_deg"], "front_street": front_name or None, "front_street_way": front["id"],
                   "front_street_matched_by_name": rank == 0, "snapped_m": frame.get("snapped")},
-        "counts": {"roads": len(out_roads), "buildings": len(out_buildings), "trees": len(out_trees), "buildings_on_site_omitted": len(on_site)},
+        "counts": {"roads": len(out_roads), "buildings": len(out_buildings), "trees": len(out_trees), "sidewalks": len(out_walks), "buildings_on_site_omitted": len(on_site)},
         "buildings_on_site_omitted": on_site,
-        "roads": out_roads, "buildings": out_buildings, "trees": out_trees,
+        "roads": out_roads, "buildings": out_buildings, "trees": out_trees, "sidewalks": out_walks,
         "query": query,
     }
+
+
+# a stretch of the City's line this close to a mapped sidewalk is that sidewalk: the City draws its line about 5 m off
+# the street's centre line, a mapped sidewalk on the same side stands a few metres further out, one across the street
+# at least 12 m away
+SIDEWALK_SAME_M = 7.0
+SIDEWALK_STEP_M = 2.0
+SIDEWALK_RUN_MIN_M = 4.0
+SIDEWALK_WIDTH_MAX_M = 6.0
+
+
+def _densify(pts: list[list[float]], step: float) -> list[list[float]]:
+    out = [list(pts[0])]
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        n = max(1, int(math.ceil(math.hypot(x2 - x1, y2 - y1) / step)))
+        out.extend([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n] for k in range(1, n + 1))
+    return out
+
+
+def _uncovered(pts: list[list[float]], others: list[list[list[float]]], near: float) -> list[list[list[float]]]:
+    """The runs of a polyline (densified) farther than `near` from every line in `others`, each at least
+    SIDEWALK_RUN_MIN_M long. Pure."""
+    if not others:
+        return [pts]
+    dense = _densify(pts, SIDEWALK_STEP_M)
+    free = [min(_nearest_on_polyline([tuple(q) for q in o], tuple(p))[0] for o in others) > near for p in dense]
+    runs, cur = [], []
+    for p, ok in zip(dense, free):
+        if ok:
+            cur.append(p)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    return [[[round(x, 1), round(y, 1)] for x, y in r] for r in runs if len(r) > 1 and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) >= SIDEWALK_RUN_MIN_M]
+
+
+def sidewalks_in_frame(walks: list[dict], place, centre: tuple[float, float], keep_r: float) -> list[dict]:
+    """The sidewalk ways in the lot frame (`place` turns one geometry point into lot metres), OpenStreetMap's first:
+    each mapped one where it was traced, with its tagged width where one is given; then the City's inventory (ways
+    `lookup.city_elements` tags `ffm:source` city, a line for each side of a block, with its street and side) only
+    where no mapped sidewalk runs along it. The City's line is not where the sidewalk is (it stands about 5 m off the
+    centre line on every street); the drawings place it at the property line (figures/common.js). Pure."""
+    osm_out, city = [], []
+    for e in walks:
+        t = e.get("tags") or {}
+        pts = [place(g) for g in e.get("geometry") or []]
+        if t.get("ffm:source") == "city":
+            city.append((e, t, pts))
+            continue
+        w = _num(t.get("width"))
+        for run in _clip_polyline(pts, centre, keep_r):
+            osm_out.append({"id": e["id"], "source": "osm", "street": t.get("name") or None, "side": None,
+                            "width_m": round(w, 1) if w and 0.5 <= w <= SIDEWALK_WIDTH_MAX_M else None, "points": run})
+    mapped = [s["points"] for s in osm_out]
+    city_out = []
+    for e, t, pts in city:
+        for run in _clip_polyline(pts, centre, keep_r):
+            for part in _uncovered(run, mapped, SIDEWALK_SAME_M):
+                city_out.append({"id": e["id"], "source": "city", "street": t.get("ffm:street") or None, "side": t.get("ffm:side") or None,
+                                 "width_m": None, "points": part})
+    return osm_out + city_out
 
 
 def fetch_for_site(site: dict, radius_m: float = DEFAULT_RADIUS_M, center: tuple[float, float] | None = None) -> dict:

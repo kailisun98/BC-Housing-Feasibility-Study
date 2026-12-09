@@ -113,8 +113,8 @@ def ffm_parse_address(address):
 def ffm_civic_address(number, street):
     return json.dumps(lookup.civic_address(number, street))
 
-def ffm_city_elements(streets_json, buildings_json, trees_json, lanes_json="[]"):
-    return json.dumps(lookup.city_elements(json.loads(streets_json), json.loads(buildings_json), json.loads(trees_json), json.loads(lanes_json or "[]")))
+def ffm_city_elements(streets_json, buildings_json, trees_json, lanes_json="[]", sidewalks_json="[]"):
+    return json.dumps(lookup.city_elements(json.loads(streets_json), json.loads(buildings_json), json.loads(trees_json), json.loads(lanes_json or "[]"), json.loads(sidewalks_json or "[]")))
 
 def ffm_lookup_assemble_from(address, lat, lon, display, zoning_json, parcels_json, elements_json, radius_m, query, source, extra_json="{}"):
     elements = json.loads(elements_json) if elements_json else None

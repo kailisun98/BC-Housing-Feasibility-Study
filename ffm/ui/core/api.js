@@ -130,12 +130,25 @@ async function staticLookup(q, siteId = null) {
     return out;
   };
   let elements = null, source = "osm", query = "";
+  // OpenStreetMap's mapped sidewalks beside the City's (9 Dec 2026, as lookup.py): asked at once, waited for no longer
+  // than 25 s, and a failure leaves the City's sidewalk inventory alone
+  const mappedWalks = (async () => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const ov = `[out:json][timeout:20];way(around:${radius},${c[0].toFixed(6)},${c[1].toFixed(6)})["footway"="sidewalk"];out tags geom;`;
+      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(ov), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+      return r.ok ? ((await r.json()).elements || []).filter(e => e.type === "way" && (e.tags || {}).footway === "sidewalk") : null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  })();
   try {
-    const [streets, buildings, trees, lanes] = await Promise.all([within("public-streets"), within("building-footprints-2009"), within("public-trees"), within("lanes")]);
+    const [streets, buildings, trees, lanes, walks] = await Promise.all([within("public-streets"), within("building-footprints-2009"), within("public-trees"), within("lanes"), within("sidewalk-condition-rating").catch(() => [])]);
     if (streets.length) {
-      elements = JSON.parse(engine.cityElements(JSON.stringify(streets), JSON.stringify(buildings), JSON.stringify(trees), JSON.stringify(lanes)));
+      elements = JSON.parse(engine.cityElements(JSON.stringify(streets), JSON.stringify(buildings), JSON.stringify(trees), JSON.stringify(lanes), JSON.stringify(walks)));
       source = "city";
-      query = `City of Vancouver Open Data within ${radius} m: ${streets.length} streets, ${buildings.length} buildings, ${trees.length} trees`;
+      query = `City of Vancouver Open Data within ${radius} m: ${streets.length} streets, ${buildings.length} buildings, ${trees.length} trees, ${walks.length} sidewalks`;
+      const mapped = await mappedWalks;
+      if (mapped) { elements = elements.concat(mapped); query += `; OpenStreetMap: ${mapped.length} mapped sidewalks`; }
+      else query += "; OpenStreetMap's sidewalks not fetched";
     }
   } catch (e) { elements = null; }
   if (!elements) {

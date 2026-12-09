@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from .osm import DEFAULT_RADIUS_M, MINOR, USER_AGENT, build as build_context, geocode, norm_name, overpass
+from .osm import DEFAULT_RADIUS_M, MINOR, USER_AGENT, build as build_context, geocode, is_sidewalk, norm_name, overpass, overpass_sidewalks
 
 COV_RECORDS = "https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/{dataset}/records"
 ZONING_DATASET = "zoning-districts-and-labels"
@@ -32,14 +32,19 @@ STREET_STD = {"AVENUE": "AV", "AVE": "AV", "STREET": "ST", "BOULEVARD": "BLVD", 
 STREET_SUFFIXES = {"AV", "ST", "BLVD", "DR", "RD", "PL", "CRES", "HWY", "LANE", "CRT", "WAY", "MEWS", "DIVERSION", "CONNECTOR"}
 # the surroundings from the City too: street centrelines, the 2009 LiDAR building footprints (with heights) and
 # the public trees. Three requests of a second or so, against half a minute from the public Overpass server.
-CITY_CONTEXT = {"streets": "public-streets", "buildings": "building-footprints-2009", "trees": "public-trees", "lanes": "lanes"}
-CITY_ATTRIBUTION = "Contains information licensed under the Open Government Licence – Vancouver (streets, lanes, building footprints 2009, public trees)"
+# The City's sidewalk inventory joined them on 9 Dec 2026 (Kai: "place them", the sidewalks, "OpenStreetMap, else City"):
+# a line for each side of a block that has a sidewalk; OpenStreetMap's mapped sidewalks are asked beside it.
+CITY_CONTEXT = {"streets": "public-streets", "buildings": "building-footprints-2009", "trees": "public-trees", "lanes": "lanes",
+                "sidewalks": "sidewalk-condition-rating"}
+CITY_ATTRIBUTION = "Contains information licensed under the Open Government Licence – Vancouver (streets, lanes, building footprints 2009, public trees, sidewalks 2021)"
+CITY_SOURCE = "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees, sidewalk condition rating 2021"
+OSM_SIDEWALKS_CREDIT = "Sidewalks where mapped: Map data © OpenStreetMap contributors, ODbL 1.0"
 STREETUSE_HIGHWAY = {"arterial": "primary", "secondary arterial": "secondary", "collector": "tertiary", "residential": "residential",
                      "lane": "service", "private": "service", "leased": "service", "recreational": "path", "closed": "service"}
 SOURCES = {
     "zoning": {"title": "City of Vancouver Open Data: zoning districts and labels", "url": "https://opendata.vancouver.ca/explore/dataset/zoning-districts-and-labels/"},
     "parcel": {"title": "City of Vancouver Open Data: property parcel polygons", "url": "https://opendata.vancouver.ca/explore/dataset/property-parcel-polygons/"},
-    "context": {"title": "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees (Open Government Licence – Vancouver)", "url": "https://opendata.vancouver.ca/explore/"},
+    "context": {"title": f"{CITY_SOURCE} (Open Government Licence – Vancouver)", "url": "https://opendata.vancouver.ca/explore/"},
     "geocode": {"title": "OpenStreetMap Nominatim", "url": "https://nominatim.openstreetmap.org/"},
     "address": {"title": "City of Vancouver Open Data: property addresses", "url": "https://opendata.vancouver.ca/explore/dataset/property-addresses/"},
 }
@@ -181,7 +186,7 @@ def records_within(dataset: str, lat: float, lon: float, radius_m: float, max_pa
 
 
 def city_records(lat: float, lon: float, radius_m: float) -> dict[str, list[dict]]:
-    """The three context datasets around a point, fetched side by side."""
+    """The context datasets around a point (CITY_CONTEXT), fetched side by side."""
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=len(CITY_CONTEXT)) as pool:
         futs = {k: pool.submit(records_within, ds, lat, lon, radius_m) for k, ds in CITY_CONTEXT.items()}
@@ -197,12 +202,33 @@ def street_name_from_hblock(hblock: Any) -> str:
     return civic[2:] if civic.startswith("0 ") else civic
 
 
-def city_elements(streets: list[dict], buildings: list[dict], trees: list[dict], lanes: list[dict] | None = None) -> list[dict]:
+def sidewalk_side(hblock: Any) -> tuple[str, str | None]:
+    """'600 E GEORGIA ST N' as the sidewalk inventory writes a side of a block becomes ('E Georgia St', 'N'). Pure."""
+    words = str(hblock or "").split()
+    side = words.pop() if len(words) > 2 and words[-1] in ("N", "S", "E", "W") else None
+    return street_name_from_hblock(" ".join(words)), side
+
+
+def city_elements(streets: list[dict], buildings: list[dict], trees: list[dict], lanes: list[dict] | None = None,
+                  sidewalks: list[dict] | None = None) -> list[dict]:
     """The City's records in the shape the context builder reads (Overpass elements: ways with a geometry of
     lat/lon points and tags; nodes for trees). Pure. Streets carry a highway class from their use and their name
     from the block; buildings their height above ground; trees their species and a crown from their height; lanes
-    (the City's `lanes` dataset, 25 Nov 2026) are service ways tagged as OpenStreetMap tags a lane."""
+    (the City's `lanes` dataset, 25 Nov 2026) are service ways tagged as OpenStreetMap tags a lane; sidewalks (the
+    City's sidewalk inventory, 9 Dec 2026) are footway=sidewalk ways, one a line, with `ffm:source` city and the
+    street and side of the block in `ffm:street` / `ffm:side` (never `name`, so no street is matched to one)."""
     out: list[dict] = []
+    for i, s in enumerate(sidewalks or []):
+        geom = ((s.get("geom") or {}).get("geometry") or {})
+        lines = [geom.get("coordinates") or []] if geom.get("type") == "LineString" else (geom.get("coordinates") or []) if geom.get("type") == "MultiLineString" else []
+        street, side = sidewalk_side(s.get("hundred_block"))
+        for j, coords in enumerate(lines):
+            if len(coords) >= 2:
+                tags = {"highway": "footway", "footway": "sidewalk", "ffm:source": "city", "ffm:street": street}
+                if side:
+                    tags["ffm:side"] = side
+                out.append({"type": "way", "id": 5_000_000 + i * 10 + j, "tags": tags,
+                            "geometry": [{"lat": float(p[1]), "lon": float(p[0])} for p in coords]})
     for i, s in enumerate(lanes or []):
         geom = ((s.get("geom") or {}).get("geometry") or {})
         coords = geom.get("coordinates") or []
@@ -357,7 +383,7 @@ def street_bearing(elements: list[dict], center_latlon: tuple[float, float], str
     ways: list[tuple[int, float, float, str]] = []     # (rank, distance, bearing, name) per way, at its nearest segment
     for e in elements or []:
         tags = e.get("tags") or {}
-        if e.get("type") != "way" or "highway" not in tags or not e.get("geometry"):
+        if e.get("type") != "way" or "highway" not in tags or not e.get("geometry") or is_sidewalk(tags):
             continue
         pts = [P(g["lon"], g["lat"]) for g in e["geometry"]]
         name = tags.get("name", "")
@@ -668,11 +694,23 @@ def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_
     elements, q, source, note = None, "", "osm", ""
     if context:
         c = pc or (lat, lon)
+        # OpenStreetMap's mapped sidewalks are asked beside the City's datasets (9 Dec 2026); a slow or failed server
+        # leaves the City's inventory alone, and the lookup waits for it no longer than its timeout
+        from concurrent.futures import ThreadPoolExecutor
+        pool = ThreadPoolExecutor(max_workers=1)
+        fwalk = pool.submit(overpass_sidewalks, c[0], c[1], radius_m)
+        pool.shutdown(wait=False)
         try:
             recs = city_records(c[0], c[1], radius_m)
             if recs["streets"]:
-                elements, source = city_elements(recs["streets"], recs["buildings"], recs["trees"], recs.get("lanes")), "city"
+                elements, source = city_elements(recs["streets"], recs["buildings"], recs["trees"], recs.get("lanes"), recs.get("sidewalks")), "city"
                 q = f"City of Vancouver Open Data within {radius_m:.0f} m: " + ", ".join(f"{len(recs[k])} {k}" for k in recs)
+                try:
+                    mapped = fwalk.result(timeout=30)
+                    elements += mapped
+                    q += f"; OpenStreetMap: {len(mapped)} mapped sidewalks"
+                except Exception as e:  # noqa: BLE001 (any failure of the extra request leaves the City's sidewalks)
+                    q += f"; OpenStreetMap's sidewalks not fetched ({type(e).__name__})"
         except (OSError, ValueError) as e:
             note = f"The City's context datasets could not be fetched ({e})."
         if elements is None:
@@ -892,10 +930,15 @@ def assemble(address: str, lat: float, lon: float, display: str, zoning: list[di
         try:
             block = build_context(site, elements, center, radius_m, query, display)
             if source == "city":
-                block["source"] = "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees"
+                block["source"] = CITY_SOURCE
                 block["attribution"] = CITY_ATTRIBUTION
                 block["licence_url"] = "https://opendata.vancouver.ca/pages/licence/"
                 site["sources"].append(SOURCES["context"])
+                if any(s.get("source") == "osm" for s in block.get("sidewalks") or []):
+                    # the mapped sidewalks drawn are OpenStreetMap's, so its licence is credited beside the City's
+                    block["source"] += "; OpenStreetMap's mapped sidewalks"
+                    block["attribution"] += f". {OSM_SIDEWALKS_CREDIT}"
+                    site["sources"].append({"title": "OpenStreetMap contributors, ODbL (the sidewalks mapped there)", "url": "https://www.openstreetmap.org/copyright"})
             else:
                 site["sources"].append({"title": "OpenStreetMap contributors, ODbL (the roads, buildings and trees drawn around the lot)", "url": "https://www.openstreetmap.org/copyright"})
             site["osm"] = block

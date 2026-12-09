@@ -1499,8 +1499,13 @@ Vancouver, and the package says so on the cover and the contents page.
   as the drawing draws it, then its words. The floor plans' own key (`.key`) stays at that page's foot.
 - **Site plan in context:** white ground, drawn to fill its box (the frame grows to the box's proportions and is
   clipped, so the context never runs past it in a second tone), project north, the north arrow bottom right. The
-  sidewalks are drawn on walked streets as the outer 1.8 m of the right-of-way at the property line, light grey with
-  a grey edge, and called assumed in the legend and the caption. The lot as it stands today is not drawn.
+  sidewalks (9 Dec 2026) are a light band (#eeeeeb) with a grey edge, drawn as recorded wherever the context holds
+  them: OpenStreetMap's where its mappers traced them, at their own width (1.8 m untagged), else the City's 2021
+  inventory's block sides, 1.8 m against the property line. Recorded bands lie over the street's paving, since its
+  width is only reckoned from the street's class. A lookup from before the record has none; there, and only on this
+  plan and the shadow plan, every walked street gets assumed bands under the paving at the property line. The legend
+  and the caption say which: "as mapped", "the City records … (assumed)", or "assumed". The lot as it stands today is
+  not drawn.
 - **Massing in Context:** the form beside a table of the proposal against the allowances: the district sought and the
   zoning in force under a rezoning, else the zoning or the CD-1; a row past an allowance is ruled at its ends. The
   grey mass is named for the schedule it was drawn from (R3-1's under a tested R3-1, never "outright").

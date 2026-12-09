@@ -46,6 +46,21 @@ const VERDICT_STATUS = { no: "fail", yes: "pass", "yes, with conditions": "condi
 
 export function verdictStatus(word) { return VERDICT_STATUS[word] || ""; }
 
+/* The floor area and FSR every screen prints (8 Dec 2026, an architects' panel: the title block, the plain summary, Side
+   by side and the enquiry each divided the option's floor area by the lot, while the ledger counted a building kept
+   and the drawings drew another floor area). The proposed mass's figures as the engine draws them (its FSR counts a
+   building kept, as the FSR check does), else the FSR the ledger checked, else the option's floor area with no FSR:
+   {gfa, fsr, kept, asked}, `asked` the option's figure where the mass draws another. Nothing is worked out here. */
+export function floorOf(ledger, massing) {
+  const opt = (ledger && ledger.inputs && ledger.inputs.option) || {};
+  const pm = massing && (massing.masses || []).find(x => x.name === "proposed");
+  if (pm && Number(pm.gfa_m2) > 0) {
+    return { gfa: Number(pm.gfa_m2), fsr: pm.fsr != null ? Number(pm.fsr) : null, kept: Number(pm.kept_floor_m2) || 0, asked: pm.gfa_asked_m2 != null ? Number(pm.gfa_asked_m2) : null };
+  }
+  const row = ((ledger && ledger.results) || []).find(r => r.check === "district_outright_fsr" && r.status !== "not_applicable" && r.values && r.values.fsr != null);
+  return { gfa: opt.gfa_m2 != null ? Number(opt.gfa_m2) : null, fsr: row ? Number(row.values.fsr) : null, kept: 0, asked: null };
+}
+
 export function fmtNum(x) {
   if (typeof x === "number") {
     if (Number.isInteger(x)) return x.toLocaleString("en-CA");

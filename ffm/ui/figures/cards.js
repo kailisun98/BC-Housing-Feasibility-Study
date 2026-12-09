@@ -246,6 +246,15 @@ export function plateWords(x) {
     return `podium ${fmtNum(x.plate_area_m2)} m² × ${P} + tower ${fmtNum(x.tower.area_m2)} m² × ${S - P}`;
   }
   if (x.tower) return `tower plate ${fmtNum(x.tower.area_m2)} m² × ${x.storeys}`;
+  // more than one building, or a stepped mass (8 Dec 2026, an architects' panel: the caption read the first building's
+  // plate, or the base plate times every storey, beside a total that was neither): each building, or each tier
+  if (Array.isArray(x.buildings) && x.buildings.length > 1) {
+    const names = x.buildings.map(b => String(b.name || "").toLowerCase());
+    return x.gfa_from ? `${h(names.join(" and "))}, the design's stated gross area`
+      : x.buildings.map((b, i) => `${h(names[i])} ${fmtNum(b.plate_area_m2)} m² × ${h(b.storeys)}`).join(" + ");
+  }
+  if (Array.isArray(x.tiers) && x.tiers.length > 1 && x.plates_m2 != null)
+    return x.tiers.map(t => `${fmtNum(Math.round(t.width_m * t.depth_m * 10) / 10)} m² × ${h(t.storeys)}`).join(" + ");
   return `plate ${fmtNum(x.plate_area_m2)} m² × ${x.storeys}`;
 }
 
@@ -322,8 +331,13 @@ function sectionCaption(m) {
   const parts = [];
   // the FSR counts a building kept on the lot with the new floor (5 Dec 2026): said, so 160 m² does not read as FSR 0.60
   const kept = om && om.kept_floor_m2 ? ` with the ${fmtNum(Math.round(om.kept_floor_m2))} m² kept` : "";
+  // two buildings or more: the storeys of each and the tallest's height, not the first building's alone
+  const blds = pm && Array.isArray(pm.buildings) && pm.buildings.length > 1 ? pm.buildings : null;
+  const head = !pm ? "" : blds
+    ? `${blds.length} buildings, ${h([...new Set(blds.map(b => b.storeys))].join(" and "))} storeys, up to ${hm(Math.max(...blds.map(b => Number(b.height_m) || 0)))} m`
+    : `${h(pm.storeys)} storeys, ${hm(pm.height_m)} m`;
   if (pm) parts.push(pm.plate_area_m2 > 0
-    ? `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}${kept}.`
+    ? `<b>Proposed: ${head}</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}${kept}.`
     : `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>; ${m.envelope && m.envelope.clear_of_kept_m ? "no plate fits clear of the building kept" : "no plate fits on the lot as fronted"}.`);
   if (om) parts.push(`<b>Outright: ${h(om.storeys)} storeys, ${hm(om.height_m)} m</b>${lim ? (Math.abs(lim - om.height_m) > 0.05 ? `, whole storeys under the ${hm(lim)} m limit` : `, at the ${hm(lim)} m limit`) : ""}, FSR ${h(om.fsr)}${kept}${om.plate_area_m2 > 0 ? "" : "; no plate fits"}.`);
   if (b && b.height_m) parts.push(`Staff benchmark ${hm(b.height_m[0])} to ${hm(b.height_m[1])} m, about FSR ${h(b.fsr)} (<code>${h(b.rule_id)}</code>).`);

@@ -5,7 +5,7 @@
    so "Save as PDF" makes the file, as the planner's page does. Nothing is sent anywhere. Imports nothing from memo.js
    (memo.js wires the button). */
 
-import { cap, fmtNum, getPath, h, setStatus } from "../core/util.js";
+import { cap, floorOf, fmtNum, getPath, h, setStatus } from "../core/util.js";
 import { ANSWERS, districtOf, optWord } from "../fields.js";
 import { sentence } from "./lanes.js";
 
@@ -30,14 +30,16 @@ export function openSiteQuestions(site) {
 }
 
 /* What is proposed, in a few lines a planner reads at the counter. */
-function proposed(L) {
+function proposed(L, massing) {
   const site = L.inputs.site || {}, opt = L.inputs.option || {};
-  const homes = unitsOf(opt), area = Number(site.site_area_m2) || 0, gfa = Number(opt.gfa_m2) || 0;
+  // the floor area as drawn and its FSR as the engine counts it, a building kept included (core/util.js floorOf)
+  const F = floorOf(L, massing);
+  const homes = unitsOf(opt), area = Number(site.site_area_m2) || 0, gfa = Number(F.gfa) || 0;
   const rows = [
     ["Option", opt.name || opt.id || ""],
     ["Homes", homes ? fmtNum(homes) : ""],
     ["Housing", [opt.housing_type ? optWord("option", "housing_type", opt.housing_type) : "", opt.tenure ? optWord("option", "tenure", opt.tenure) : ""].filter(Boolean).join(", ")],
-    ["Floor area", gfa ? `${fmtNum(Math.round(gfa))} m²${area ? ` · FSR ${(gfa / area).toFixed(2)} on a ${fmtNum(Math.round(area))} m² lot` : ""}` : ""],
+    ["Floor area", gfa ? `${fmtNum(Math.round(gfa))} m²${F.fsr != null ? ` · FSR ${F.fsr.toFixed(2)}${area ? ` on a ${fmtNum(Math.round(area))} m² lot` : ""}${F.kept ? `, with the ${fmtNum(Math.round(F.kept))} m² kept` : ""}` : ""}` : ""],
     ["Height", [opt.storeys ? `${opt.storeys} storeys` : "", opt.height_m ? `${Number(opt.height_m).toFixed(1)} m` : ""].filter(Boolean).join(", ")],
     ["Route", opt.rezoning_approved_on ? `rezoning approved ${dayWords(opt.rezoning_approved_on)}` : (opt.rezoning_path || (opt.approval_route ? optWord("option", "approval_route", opt.approval_route) : ""))],
   ].filter(([, v]) => v);
@@ -62,7 +64,7 @@ export function enquiryHtml(run, refOf = () => "") {
       <h1>${h(address)}</h1>
       <p class="enq-sub">${h(district)}${lot ? ` · ${h(lot)}` : ""} · rules as of ${h(dayWords(run.as_of))}</p>
     </header>
-    <section><h2>What is proposed</h2>${proposed(L)}</section>
+    <section><h2>What is proposed</h2>${proposed(L, run.massing)}</section>
     ${toCity.length ? `<section><h2>Questions for City staff</h2>
       <p class="enq-note">Each is an open item in the memo. Under it, what the memo reads meanwhile.</p>
       <ol class="enq-list">${toCity.map(u => q(`${refOf(u.rule_id) ? `<span class="enq-ref">${h(refOf(u.rule_id))}</span> ` : ""}${h(u.title)}`,

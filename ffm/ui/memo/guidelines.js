@@ -60,8 +60,8 @@ export function guidelinesHtml(run) {
     return `<tr>
       <th scope="row">${h(r.figure || "")}</th>
       <td class="num">${limit}</td>
-      <td class="num">${figure(r.proposed, r.unit)}</td>
-      <td>${pill(r.status)}</td>
+      <td class="num">${r.drawn != null ? `${figure(r.drawn, r.unit)}<br><span class="gl-kind">${figure(r.proposed, r.unit)} asked</span>` : figure(r.proposed, r.unit)}</td>
+      <td>${pill(r.drawn_status || r.status)}</td>
       <td class="gl-clause">${clause} <span class="gl-ref">${doc}</span>${r.verified === false ? ` <span class="gl-unverified">unverified</span>` : r.to_confirm ? ` <span class="gl-unverified" title="${h(r.verify || "")}">cited at second hand, to confirm</span>` : ""}</td>
     </tr>`;
   }).join("");

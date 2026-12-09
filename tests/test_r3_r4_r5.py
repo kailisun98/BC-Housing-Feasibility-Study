@@ -87,7 +87,9 @@ class TheSchedulesAreInTheRules(unittest.TestCase):
 
 class TheTowerStandards(unittest.TestCase):
     def test_a_tower_on_a_lot_too_small_for_the_typical_setbacks_is_conditional_never_a_fail(self):
-        t = read()["tower_guidelines"]
+        # floor area enough for the placeholder plate on every storey above the podium (26 × 650 m²): with less, the
+        # plate is the option's floor area over its storeys (checks.tower_plate_of, 8 Dec 2026), 442 m², which fits
+        t = read(option={"gfa_m2": 17000})["tower_guidelines"]
         self.assertEqual(t["status"], "conditional")
         v = t["values"]
         self.assertEqual((v["tower_room_w_m"], v["tower_room_d_m"], v["tower_room_m2"]), (23.6, 21.6, 510.0))       # 48 - 2 x 12.2; 37.5 - 3.7 - 12.2

@@ -3307,6 +3307,43 @@ the local server).
   own checks); a corner lot's exterior side yard is read as a side yard; nothing goes back from the planner to the
   architect yet.
 
+## One floor area on every screen and in the package (8 Dec 2026; fix 1 of the four architects' panel)
+
+`docs/user-tests-2026-12-08/architects.md` (four AI role-plays: a midrise rezoning, a high-rise rezoning, an R1-1
+multiplex, a laneway home; never quote or credit them) found one scheme's floor area read four ways: the title block
+said the option's figure, the drawing another, the area schedule a third, the package's Meets column the ledger's.
+Kai: "Yes, fix 1". What a later session must know:
+- **The proposed mass's `gfa_m2` is the floor area drawn.** A stepped mass sums its tiers (`plates_m2` keeps plate ×
+  storeys); a tower adds podium and tower. New keys on the proposed mass: `kept_floor_m2` (a kept house),
+  `gfa_asked_m2` (only where drawn and asked differ by more than max(1 m², 0.5%)), `gfa_from` ("option.massing.gfa_m2"
+  where a design states its gross area), and `coverage_m2` for a form of several buildings (every footprint). A single
+  mass has no `coverage_m2` (its outline is its coverage), so the committed massing.json files keep their keys.
+- **The tower plate** has one source, `checks.tower_plate_of(option)`, read by `massing.build` and `tower_guidelines`.
+  It takes a stated `tower_plate_m2` (at least `TOWER_PLATE_MIN_M2`, 250 m²). Otherwise it takes the floor area over the
+  storeys, at least 250 m², unless a podium is given and the floor area covers the 650 m² placeholder on every storey;
+  then, and with nothing to go on, it is the placeholder. `basis` "given" | "floor area" | "placeholder" is recorded
+  as `tower.plate_basis` and `values.tower_plate_basis`. 375 Glen Drive's tower (15 storeys, 14,727 m², no plate) drew
+  9,750 m² at FSR 4.57 against the 6.9 asked; it now draws 14,727 m² at 6.90. A podium tower draws within 0.5% of its
+  floor area. `tests/test_r3_r4_r5.py`'s small-lot tower now asks 17,000 m² so that it still stands the placeholder plate.
+- **Layout.** `capacity` reads `plates_m2` (else `gfa_m2`) less the voids. `area_schedule` counts the white the blocks
+  leave on a plate (W × D less voids less the blocks) as spare, so its gross equals the mass's floor area. The 998
+  step-back: 8,252.4 m² in the header, 8,253 m² in the schedule.
+- **Package.** `package._drawn(rows, massing, tested, site, option, results)` gives the FSR and height rows `drawn` and
+  `drawn_status` where the massing differs from the option. The FSR moves by (drawn − asked) / area, on a CD-1's fixed
+  area where the check recorded one. A maximum the drawing crosses and the asked figure did not is a fail; one only the
+  asked figure crossed is a pass (conditional on a tested district).
+  `preapp.js` prints the drawn figure in the Meets column with the asked one beside it, so a departure and its staff
+  question follow the drawing. The 24-storey tower at 1755 E 11th Ave: 2.81 drawn against 2.4 asked, Exceeds, Q1.
+- **Page.** `floorOf(ledger, massing)` (core/util.js) returns {gfa, fsr, kept, asked} from the proposed mass, else the
+  ledger. The title block (memo.js), the plain read, Side by side and the enquiry read it. The guideline tables
+  (`memo/guidelines.js`, `architect-read.js`) print `r.drawn ?? r.proposed` with "X asked" under it, and
+  `r.drawn_status || r.status`. The section caption names each building (`cards.js` `plateWords`, `sectionCaption`).
+  For a stepped mass it gives each tier's plate × storeys. preapp's coverage reads `coverage_m2` first.
+- `tests/test_one_floor_area.py` (17 tests). Checked in the browser at desktop and phone width, on Glen Drive, the 998
+  step-back, 828 E 22nd Ave (two buildings and a kept house: 373.3 m², FSR 1.48 with the 180 m² kept) and 1755 E 11th Ave.
+- Not done: the R1-1 panel's own FSR (`r11.py`'s `gfa / area`, and `r11.js`) does not count a kept house. Those files
+  were another session's uncommitted work.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

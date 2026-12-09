@@ -1016,8 +1016,16 @@ def area_schedule(L: dict) -> dict[str, Any]:
     """The area schedule: for each floor, the homes by type and the floor area by use (homes net of their partitions,
     circulation, cores, program, amenity, services, non-residential, spare), the floor's gross area and its efficiency
     (the homes' net over the gross). A home over more than one floor counts once, on its entry floor, and its area on
-    each floor it spans. Totals for the building and a flag where the efficiency is under EFFICIENCY_FLOOR. Pure."""
+    each floor it spans. Totals for the building and a flag where the efficiency is under EFFICIENCY_FLOOR. The white a
+    floor's blocks leave (a strip too short to draw as spare, the ground round a tower) is spare too, so a floor's gross
+    is its plate less its cut-outs and the schedule sums to the mass's floor area (8 Dec 2026, an architects' panel: a
+    stepped scheme read 8,145 m² here against 8,252.4 m² in the header, the 107 m² between in neither). Pure."""
     partition, _ = LAYOUT_ASSUMPTIONS["partition_allowance"]
+    pl = L.get("plate") or {}
+    try:
+        plate_m2 = float(pl.get("width_m") or 0) * float(pl.get("depth_m") or 0)
+    except (TypeError, ValueError):
+        plate_m2 = 0.0
     rows = []
     # the brief's spaces marked "not homes" (a hall, offices) count as non-residential (25 Nov 2026)
     community = {b["label"] for b in (L.get("program") or []) if b.get("use") == "community"}
@@ -1034,6 +1042,10 @@ def area_schedule(L: dict) -> dict[str, Any]:
                 homes[z["block"]] += 1
         walls = sum(float(z["area_m2"]) for z in fl["zones"] if z["block"] in UNIT_KEYS) - by["homes"]
         gross = sum(by.values()) + walls
+        left = plate_m2 - sum(float(z["area_m2"]) for z in fl["zones"] if z["block"] == "void") - gross
+        if plate_m2 and left > 0.05:
+            by["spare"] += left
+            gross += left
         rows.append({"level": fl["level"], "name": fl["name"], "homes": {k: v for k, v in homes.items() if v}, "homes_total": sum(homes.values()),
                      "m2": {g: round(v, 1) for g, v in by.items()}, "partitions_m2": round(walls, 1), "gross_m2": round(gross, 1),
                      "efficiency": round(by["homes"] / gross, 3) if gross else None})
@@ -1048,7 +1060,7 @@ def area_schedule(L: dict) -> dict[str, Any]:
             "efficiency_floor": EFFICIENCY_FLOOR, "flag": bool(eff is not None and eff < EFFICIENCY_FLOOR and sum(homes.values()) and built),
             "groups": [{"key": g, "label": lab} for g, lab in AREA_GROUPS],
             "note": (f"Homes are counted net of their partitions ({int(round((partition - 1) * 100))}% of a home's gross is its walls, shown apart); a home over more than one floor is "
-                     "counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area. Efficiency is the homes' net over the gross; "
+                     "counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area; the white the blocks leave is spare. Efficiency is the homes' net over the gross; "
                      f"under {int(EFFICIENCY_FLOOR * 100)}% is flagged (a placeholder for what a cost consultant would query).")}
 
 
@@ -2407,8 +2419,9 @@ def capacity(site: dict, massing: dict, outright: dict, void_m2: float = 0.0) ->
         limit, frm, rule_id = float(bench["fsr"]), "the rezoning policy's benchmark", bench.get("rule_id")
     elif isinstance(outright.get("fsr"), (int, float)) and outright["fsr"] > 0:
         limit, frm, rule_id = float(outright["fsr"]), "the district schedule's outright maximum", (outright.get("rule_ids") or [None])[0]
-    # the cut-outs the architect drew (`void` zones) are not floor area: they come off the plates' total
-    gfa, plate = max(0.0, float(pm["gfa_m2"]) - float(void_m2 or 0)), float(pm["plate_area_m2"])
+    # the cut-outs the architect drew (`void` zones) are not floor area: they come off the plates' total (a stepped
+    # mass's `gfa_m2` is already net of its steps, so the plates' total is `plates_m2`, 8 Dec 2026)
+    gfa, plate = max(0.0, float(pm.get("plates_m2") or pm["gfa_m2"]) - float(void_m2 or 0)), float(pm["plate_area_m2"])
     room = None if limit is None else round(limit * area - gfa, 1)
     # the height beside it, read the same way: the benchmark's upper height where the policy fired, else the outright
     # maximum (23 Nov 2026: a level added on the FSR alone took a test scheme past the benchmark height unsaid)

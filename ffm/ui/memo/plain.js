@@ -5,7 +5,7 @@
    The same sentences make the summary an owner downloads, one page that prints, with the plan and the list of who to
    ask. */
 
-import { fmtNum, h, PLAIN_STATUS_WORD, pill, setStatus, toast } from "../core/util.js";
+import { floorOf, fmtNum, h, PLAIN_STATUS_WORD, pill, setStatus, toast } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { dateWords } from "./memo.js";
@@ -35,11 +35,13 @@ export function plainSentences(run) {
   const L = run.ledger, site = L.inputs.site, opt = L.inputs.option;
   const m = run.massing || {}, env = m.envelope || {}, lot = m.lot || {};
   const homes = homesOf(opt);
-  const fsr = opt.gfa_m2 && site.site_area_m2 ? Math.round(opt.gfa_m2 / site.site_area_m2 * 100) / 100 : null;
+  // the floor area as drawn and its FSR as the engine counts it, a building kept included (core/util.js floorOf)
+  const F = floorOf(L, run.massing);
+  const fsr = F.fsr != null ? Math.round(F.fsr * 100) / 100 : null;
   const out = [];
   out.push(`${String(site.address || site.id).split(",")[0]} is a lot of ${site.site_area_m2 ? `${fmtNum(site.site_area_m2)} m²` : "a size not recorded"}${site.frontage_m ? `, about ${fmtNum(site.frontage_m)} m wide and ${fmtNum(site.depth_m)} m deep` : ""}, zoned ${site.zoning_district || "a district not found"}.`);
   if (site.intent && INTENT_WORDS[site.intent]) out.push(`You said you want to ${INTENT_WORDS[site.intent]}.`);
-  out.push(`What was tested: ${homes ? `${homes} home${homes === 1 ? "" : "s"}` : "a building"} on ${opt.storeys || "an unstated number of"} storey${opt.storeys === 1 ? "" : "s"}${opt.height_m ? `, ${fmtNum(opt.height_m)} m tall` : ""}${opt.gfa_m2 ? `, with ${fmtNum(opt.gfa_m2)} m² of floor${fsr != null ? ` (${fsr.toFixed(2)} times the lot's area)` : ""}` : ""}.`);
+  out.push(`What was tested: ${homes ? `${homes} home${homes === 1 ? "" : "s"}` : "a building"} on ${opt.storeys || "an unstated number of"} storey${opt.storeys === 1 ? "" : "s"}${opt.height_m ? `, ${fmtNum(opt.height_m)} m tall` : ""}${F.gfa ? `, with ${fmtNum(F.gfa)} m² of floor${fsr != null ? ` (${fsr.toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the building you keep` : ""})` : ""}` : ""}.`);
   if (env.width_m && env.depth_m) out.push(`The yards the zoning asks for leave a building area of about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m${lot.area_m2 && env.area_m2 ? `, ${Math.round(env.area_m2 / lot.area_m2 * 100)}% of the lot` : ""}.`);
   // the first plans place fewer homes than were asked for: said here, because the count above is the one tested
   const lay = run.layout;

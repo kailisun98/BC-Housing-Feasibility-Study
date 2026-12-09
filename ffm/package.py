@@ -95,6 +95,7 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
     order = ["Use", "Site frontage", "Floor space ratio", "Building height", "Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard", "Yards"]
     rows.sort(key=lambda x: order.index(x["figure"]) if x["figure"] in order else len(order))
     tested = zoning.get("basis") == "tested"
+    _drawn(rows, massing, tested, site, option, results)
     district = district_of(site) or None
     note = None
     if not rows:
@@ -110,6 +111,39 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
                 f"so this table is {district}, the zoning before it: a fail here is what the rezoning was for.")
     return {"district": district, "basis": "tested" if tested else "in force", "in_force": in_force_district_of(site) or None, "rows": rows, "note": note,
             "fire": fire.read(site, massing)}
+
+
+def _drawn(rows: list[dict], massing: dict | None, tested: bool, site: dict, option: dict, results: list[dict]) -> None:
+    """The floor space ratio and the height as the massing draws them, beside the option's figure the ledger tested,
+    where the two differ (8 Dec 2026, an architects' panel: a tower drawn at FSR 7.29 read "6.9 | Pass" in the table, as
+    the row carried the option's 5,133 m² and the drawing 15,600 m²): `drawn` is the massing's figure and
+    `drawn_status` its standing against the row's limit, as the check stands an option's figure (over a maximum a fail,
+    within it a pass, a conditional for a district tested and not in force). The drawn FSR is the checked one moved by
+    the floor area drawn past the option's, on the site area the check read (a CD-1 can fix it), so whatever else the
+    check counts (a building kept) stays counted. Where they agree the row is as the ledger has it. In place."""
+    pm = next((x for x in (massing or {}).get("masses") or [] if x.get("name") == "proposed"), None)
+    if not pm:
+        return
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None      # noqa: E731
+    fixed = next((num((r.get("values") or {}).get("site_area_m2")) for r in results if r.get("check") == "district_outright_fsr"
+                  and r.get("status") != "not_applicable" and (r.get("values") or {}).get("fsr_site_area_fixed")), None)
+    area = fixed or num(site.get("site_area_m2"))
+    drawn_m2, asked_m2 = num(pm.get("gfa_m2")), num(option.get("gfa_m2"))
+    # the floor area drawn past the option's: more than a square metre and half a percent, never the rounding of a plate
+    past = drawn_m2 - asked_m2 if drawn_m2 is not None and asked_m2 and abs(drawn_m2 - asked_m2) > max(1.0, 0.005 * asked_m2) else 0.0
+    for r in rows:
+        key, near = {"Floor space ratio": ("fsr", 0.005), "Building height": ("height_m", 0.05)}.get(r.get("figure"), (None, 0))
+        asked, limit = num(r.get("proposed")), num(r.get("limit"))
+        if key == "fsr":
+            drawn = asked + past / area if asked is not None and area and past else None
+        else:
+            drawn = num(pm.get(key)) if key else None
+        if drawn is None or (asked is not None and abs(drawn - asked) <= near):
+            continue
+        r["drawn"] = round(drawn, 2)
+        if limit is not None and r.get("limit_kind") == "maximum":
+            over_drawn, over_asked = drawn > limit + near, asked is not None and asked > limit + near
+            r["drawn_status"] = r["status"] if over_drawn == over_asked else "fail" if over_drawn else "conditional" if tested else "pass"
 
 
 def schedule(layout: dict | None, option: dict | None = None) -> list[dict]:

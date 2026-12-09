@@ -2,7 +2,7 @@
    answers, figures, clauses, ledger, inputs, sources, stamp), with the run tools moved into its title block. */
 
 import { areaScheduleHtml, operatorDesk, wireAreaSchedule, wireOperatorDesk } from "./operator.js";
-import { $, $$, cap, fmtNum, h, leadCont, pill, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
+import { $, $$, cap, floorOf, fmtNum, h, leadCont, pill, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
 import { archBoard, archCoop, archHome, archMoney, guide, state, STATIC } from "../core/state.js";
 import { limitsHtml, wireLimits } from "../limits.js";
 import { guideReadSite } from "../guide.js";
@@ -427,9 +427,15 @@ export const optionName = L => (L && L.inputs && L.inputs.option && (L.inputs.op
 function optionFiguresHtml(site, opt, run) {
   const units = opt.units || {};
   const n = Object.values(units).reduce((t, v) => t + (v || 0), 0);
-  const fsr = opt.gfa_m2 && site.site_area_m2 ? (opt.gfa_m2 / site.site_area_m2).toFixed(2) : null;
   const tiers = opt.rent_tiers_units;
   const pm = run && run.massing && run.massing.masses && run.massing.masses.find(x => x.name === "proposed");
+  // the floor area as drawn and its FSR as the engine counts it, a building kept included (8 Dec 2026, an architects'
+  // panel: this cell read FSR 1.00, the option's floor area over the lot, where the ledger read 1.48 with the house
+  // kept, and 9,750 m² drawn for a tower read 14,727 m² here); the option's figure beside it where the two differ.
+  // Without a massing, the FSR the ledger checked.
+  const F = floorOf(run && run.ledger, run && run.massing);
+  const gfaShown = F.gfa;
+  const fsrSub = F.fsr != null ? `· FSR&nbsp;${h(F.fsr.toFixed(2))}${F.kept ? ` with the ${h(fmtNum(Math.round(F.kept)))}&nbsp;m² kept` : ""}${F.asked ? ` · <span class="nw">${h(fmtNum(F.asked))}&nbsp;m² asked</span>` : ""}` : "";
   // the interpunct that opens a cell's second part is tied to what follows it, so it never hangs at a line's end
   const cell = (k, v, sub) => `<div><b>${h(k)}</b><span>${v}${sub ? ` <span class="cont">${String(sub).replace(/^· /, "·&nbsp;")}</span>` : ""}</span></div>`;
   // the homes the plans place, beside the count the money and the funders read (17 Nov 2026: the title block said 170
@@ -441,7 +447,7 @@ function optionFiguresHtml(site, opt, run) {
   const mix = Object.entries(units).filter(([, v]) => v).map(([k, v]) => `<span class="nw">${v} ${UNIT_WORD[k] || k}</span>`).join(", ");
   return `<div class="memo-figures">
     ${cell("Storeys", opt.storeys != null ? h(opt.storeys) : "<i>not given</i>", opt.height_m != null ? `· ${h(opt.height_m)}&nbsp;m` : "")}
-    ${cell("Floor area", opt.gfa_m2 != null ? `${h(fmtNum(opt.gfa_m2))}&nbsp;m²` : "<i>not given</i>", fsr ? `· FSR&nbsp;${h(fsr)}` : "")}
+    ${cell("Floor area", gfaShown != null ? `${h(fmtNum(gfaShown))}&nbsp;m²` : "<i>not given</i>", fsrSub)}
     ${cell("Homes", n ? h(n) : "<i>not given</i>", placed != null ? `<span class="warn-text">·&nbsp;<span class="nw">${h(placed)} fit</span> the floors in the first plans (answer 3)</span>` : "")}
     ${mix ? `<div class="mix-cell"><b>Mix</b><span>${mix}</span></div>` : ""}
     ${cell("Rent tiers", tiers ? tierWords(tiers, n) : "<i>not split</i>", "")}

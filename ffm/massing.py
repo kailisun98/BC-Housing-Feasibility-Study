@@ -467,7 +467,8 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                         + f"), {h - float(parapet):.1f} m above the option's height of {parapet} m, which is the height the rules tested. "
                           "Lower the floor to floor, the storeys, or raise the stated height so the two agree.")
     masses.append({
-        "name": "proposed", "label": (f"Proposed: {storeys} storeys, FSR {(gfa + kept_m2) / area:.2f}" if gfa else f"Proposed: {storeys} storeys") if storeys_given else "Proposed: storeys not given, drawn at one storey as a placeholder",
+        # the label's FSR is the floor drawn, as `fsr` is (8 Dec 2026: it read the option's while the plate box cut the plate)
+        "name": "proposed", "label": (f"Proposed: {storeys} storeys, FSR {(plate * storeys + kept_m2) / area:.2f}" if gfa else f"Proposed: {storeys} storeys") if storeys_given else "Proposed: storeys not given, drawn at one storey as a placeholder",
         "footprint": p_ring, "plate_width_m": round(p_w, 2), "plate_depth_m": round(depth, 2), "at_street_corner": "right" if at_right else "left",
         "base_z": 0.0, "height_m": round(h, 2), "storeys": storeys, "floor_to_floor_m": f2f,
         # the level of each floor, a taller ground floor and each storey's own height counted, so Revit's plates stand
@@ -497,20 +498,23 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         total = plate + part["w"] * part["d"]
         masses[-1].update({"parts": [main, part], "footprint": boundary.rects_outline([main, part]), "plate_origin": [round(bx0, 2), round(by0, 2)],
                            "plate_width_m": round(bx1 - bx0, 2), "plate_depth_m": round(by1 - by0, 2),
-                           "plate_area_m2": round(total, 1), "gfa_m2": round(total * storeys, 1), "fsr": round((total * storeys + kept_m2) / area, 3)})
+                           "plate_area_m2": round(total, 1), "gfa_m2": round(total * storeys, 1), "fsr": round((total * storeys + kept_m2) / area, 3),
+                           "label": f"Proposed: {storeys} storeys, FSR {(total * storeys + kept_m2) / area:.2f}" if storeys_given and gfa else masses[-1]["label"]})
         masses[-1]["derived_from"].append("the setback envelope (a wing beside the plate box)")
     # A tower (`option.building_type` "tower", 24 Nov 2026): a podium of `podium_storeys` on the plate the floor area
-    # gives, and a tower plate of `tower_plate_m2` (a placeholder, 650 m²) over it, centred on the podium; without a
-    # podium the tower plate runs from the ground. `tower` is the tower plate in the plate's frame, which the layout lays
-    # out apart; `tiers` are the two boxes the 3D view stacks.
-    from .layout import building_type, TYPOLOGY_ASSUMPTIONS
+    # gives, and a tower plate over it (`checks.tower_plate_of`: the option's `tower_plate_m2`, else the plate that holds
+    # the option's floor area, else a placeholder of 650 m²); without a podium the tower plate runs from the ground.
+    # `tower` is the tower plate in the plate's frame, which the layout lays out apart; `tiers` are the two boxes the 3D
+    # view stacks.
+    from .layout import building_type
+    from .checks import TOWER_PLATE_MIN_M2, tower_plate_of
     if building_type(option) == "tower" and storeys > 1 and not wing:
         try:
             P = max(0, min(storeys - 1, int(option.get("podium_storeys") or 0)))
         except (TypeError, ValueError):
             P = 0
-        T = float(option.get("tower_plate_m2") or TYPOLOGY_ASSUMPTIONS["tower_plate_m2"][0])
-        T = max(250.0, min(T, plate_cap))
+        tplate = tower_plate_of(option)
+        T = max(TOWER_PLATE_MIN_M2, min(tplate["m2"], plate_cap))
         side = math.sqrt(T)
         tw_ = min(env_w, max(side, T / env_d)) if env_d else env_w
         td_ = min(env_d, T / tw_) if tw_ else 0.0
@@ -565,15 +569,18 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
                            "podium_storeys": P, "gfa_m2": round(total, 1), "fsr": round((total + kept_m2) / area, 3) if area else None,
                            # "a tower of 18 storeys on a 3-storey podium" read as 21 (25 Nov 2026): the storeys in all, then the parts
                            "label": f"Proposed: {storeys} storeys" + (f", a {P}-storey podium and a {storeys - P}-storey tower" if P else ", a tower") + (f", FSR {(total + kept_m2) / area:.2f}" if area else "")})
+        masses[-1]["tower"]["plate_basis"] = tplate["basis"]
         masses[-1]["derived_from"].append("option.building_type (tower), option.podium_storeys, option.tower_plate_m2")
         if P:
             t_ring = lot_rect(tx, ty, tw_, td_)
             masses[-1]["tiers"] = [{"from_level": 0, "storeys": P, "base_z": 0.0, "width_m": round(p_w, 2), "depth_m": round(depth, 2), "footprint": p_ring, "height_m": pod_top},
                                    {"from_level": P, "storeys": storeys - P, "base_z": pod_top, "width_m": round(tw_, 2), "depth_m": round(td_, 2), "footprint": t_ring,
                                     "height_m": round(h - pod_top, 2)}]
+        t_basis = {"given": f"the tower plate given, {T:,.0f} m²", "floor area": f"the plate the option's floor area asks, {T:,.0f} m²"}.get(tplate["basis"], f"the tower plate a placeholder of {T:,.0f} m²")
         warnings.append(f"A tower: " + (f"a {P}-storey podium of {p_w:.1f} × {depth:.1f} m and " if P else "")
-                        + f"{storeys - P} floors of {tw_:.1f} × {td_:.1f} m ({t_area:,.0f} m², the tower plate a placeholder of {T:,.0f} m²): {total:,.0f} m² in all"
+                        + f"{storeys - P} floors of {tw_:.1f} × {td_:.1f} m ({t_area:,.0f} m², {t_basis}): {total:,.0f} m² in all"
                         + (f", against the option's {gfa:,.0f} m²" if gfa and abs(total - gfa) > 0.02 * gfa else "") + "."
+                        + (" The floor area asked leaves the podium no larger than the tower: a larger podium needs more floor area or fewer storeys." if P and plate <= t_area + 1 else "")
                         + (f" The tower stands inside the City's typical tower setbacks: {placed_by['front']:g} m from the street, {placed_by['left']:g} m and {placed_by['right']:g} m from the sides, "
                            f"{placed_by['rear']:g} m from the rear (the Design and Development Guidelines, weighed by the Director)." if placed_by else
                            " The tower is centred: the room the City's typical tower setbacks leave does not hold its plate, as the tower guidelines' finding says." if tg else ""))
@@ -597,8 +604,9 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
 
     # the mass stepped back above a level (`option.massing.steps`: [{from_level, front, rear, left, right}], metres in
     # from each side of the plate): `tiers` are the boxes the 3D view stacks, each with its own outline; the plan's
-    # footprint and the plate stay the base, and the floor area the steps take off is the layout's to count (its
-    # cut-outs), so `gfa_m2` here is still the plate times the storeys.
+    # footprint and the plate stay the base. `gfa_m2` is the tiers' floor (8 Dec 2026, an architects' panel: a step-back
+    # read 8,430.9 m², FSR 3.00 in the section beside 8,252.4 m², FSR 2.94 in the title block, as the mass kept the plate
+    # times the storeys); `plates_m2` keeps the plate times the storeys, whose step cut-outs the layout counts.
     steps = _given_steps(option.get("massing"), storeys)
     if steps:
         bx, by = float(p_ring[0][0]), float(p_ring[0][1])
@@ -623,6 +631,11 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             t["height_m"] = round(top - t["base_z"], 2)
         if len(tiers) > 1:
             masses[-1]["tiers"] = tiers
+            if not masses[-1].get("tower") and not wing:
+                # the tiers stand on the one plate rectangle; a tower's or a wing's floors are not theirs to count
+                stepped = sum(t["width_m"] * t["depth_m"] * t["storeys"] for t in tiers)
+                masses[-1].update({"plates_m2": masses[-1]["gfa_m2"], "gfa_m2": round(stepped, 1), "fsr": round((stepped + kept_m2) / area, 3) if area else None,
+                                   "label": f"Proposed: {storeys} storeys, stepped back" + (f", FSR {(stepped + kept_m2) / area:.2f}" if area else "")})
             masses[-1]["derived_from"].append("option.massing.steps")
 
     # more than one building (`option.massing.buildings`, an R1-1 courtyard or side-by-side form): each stands where it
@@ -644,6 +657,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         stated = (option.get("massing") or {}).get("gfa_m2")
         if isinstance(stated, (int, float)) and not isinstance(stated, bool) and stated > 0:
             total = float(stated)
+            masses[-1]["gfa_from"] = "option.massing.gfa_m2"
         one = blds[0]
         masses[-1].update({"footprint": one["footprint"], "plate_width_m": one["width_m"], "plate_depth_m": one["depth_m"], "plate_area_m2": one["plate_area_m2"],
                            "storeys": one["storeys"], "height_m": one["height_m"], "floor_to_floor_m": round(one["height_m"] / one["storeys"], 2),
@@ -656,6 +670,19 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             warnings.append(f"{' and '.join(past)} {'runs' if len(past) == 1 else 'run'} past what the setbacks leave on the lot as it is drawn: the form was read on the lot's equivalent rectangle, {W:g} × {D:g} m. Check it against the lot's own outline.")
         if len(blds) > 1:
             warnings.append(f"{len(blds)} buildings on the lot ({', '.join(b['name'].lower() for b in blds)}): more than one principal building needs the Director of Planning's approval. Each building has plans of its own.")
+        # the ground the buildings cover (8 Dec 2026, an architects' panel: a two-building form's coverage and captions
+        # read the first building only, whose outline is the mass's); one building covers its own outline, and the
+        # committed massing.json files keep their keys
+        masses[-1]["coverage_m2"] = round(sum(b["w"] * b["d"] for b in given_blds), 1)
+    if masses and masses[-1].get("name") == "proposed":
+        pmx = masses[-1]
+        # the floor kept on the lot, which the mass's FSR counts, said on the mass so a screen can say it beside the FSR
+        if kept_m2:
+            pmx["kept_floor_m2"] = round(kept_m2, 1)
+        # the floor area the option asked, where the mass draws another (the plate box too small for it, a tower plate's
+        # least): the screens print the drawn figure and this beside it
+        if gfa and isinstance(pmx.get("gfa_m2"), (int, float)) and not pmx.get("gfa_from") and abs(pmx["gfa_m2"] - gfa) > max(1.0, 0.005 * gfa):
+            pmx["gfa_asked_m2"] = round(gfa, 1)
 
     # Outright mass: what the schedule allows with no rezoning.
     max_fsr, max_h, used = _outright_params(results)

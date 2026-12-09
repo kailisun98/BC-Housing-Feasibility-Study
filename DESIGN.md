@@ -673,6 +673,13 @@ Muted after a middot, a chevron that turns a quarter, 44px tall under a coarse p
 above it, and a fold holding something not met opens by itself. Status shares This build's shade, so the build and
 what it meets read as one block.
 
+**The Drawn Figure Leads (8 Dec 2026, the architects' panel: one floor area everywhere).** Where the massing draws a
+floor area, FSR or height other than the option's, every table prints the drawn figure in This build's cell and its
+status follows the drawing. The option's figure sits under it as a second line, "2.4 asked", in the small Muted
+`.gl-kind` type, never struck through and never in a second column. The title block's Floor area cell does the same
+after a middot ("6,000 m² · FSR 2.81 · 5,133 m² asked"), and a kept house's floor area is named there ("with the 180
+m² kept"). The pre-application package prints the drawn figure in its Meets column, so a departure is the drawing's.
+
 **Who Resolves It, in Colour (8 Dec 2026, Kai: "colour code who").** Each party has a hue of its own (`--who-*`:
 manager violet, architect teal, city magenta, funder brown, operator blue, owner plum, developer olive), kept away
 from the six status colours, lighter at night. The colour marks a dot and the name's text, and tints a lane's cards. The

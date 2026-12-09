@@ -6,7 +6,7 @@
    by Council", "R2 · What-if (hypothetical)"); every difference reads right less left ("Change"); numbers and their
    headers are right-aligned in fixed columns; one overlaid section replaces the two separate ones. */
 
-import { $, cap, fmtNum, h, marked, pill, verdictStatus } from "../core/util.js";
+import { $, cap, floorOf, fmtNum, h, marked, pill, verdictStatus } from "../core/util.js";
 import { archClient, archMoney, state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { briefName, compareKind, dateWords, idBreak, optionName } from "./memo.js";
@@ -244,14 +244,15 @@ export function renderSideBySide(run) {
     if (Math.abs(dv) < 1e-9) return `<span class="cont">same</span>`;
     return unit === "%" ? `${dv > 0 ? "+" : "−"}${Math.abs(dv).toFixed(digits)} points` : `${dv > 0 ? "+" : ""}${numCell(dv, unit, digits)}`;
   };
-  const fsr = s => (s.opt.gfa_m2 && s.L.inputs.site.site_area_m2 ? s.opt.gfa_m2 / s.L.inputs.site.site_area_m2 : null);
+  // the floor area as drawn and its FSR as the engine counts it, a building kept included (core/util.js floorOf)
+  const fsr = s => floorOf(s.L, s.m).fsr;
   const fam = o => (Number((o.units || {}).two_bed) || 0) + (Number((o.units || {}).three_bed_plus) || 0) + (Number((o.units || {}).four_bed) || 0);
   const yards = o => `${(o.setbacks_m || {}).front ?? "—"} / ${(o.setbacks_m || {}).rear ?? "—"} / ${(o.setbacks_m || {}).side ?? "—"}${(o.setbacks_m || {}).lane != null ? ` / lane ${o.setbacks_m.lane}` : ""} m`;
   const pfv = (s, f) => (s.pf ? f(s.pf) : null);
   const moneyRows = [
     ["Storeys", s => s.opt.storeys, "", 0],
     ["Height", s => s.opt.height_m, " m", 1],
-    ["Floor area", s => s.opt.gfa_m2, " m²", 0],
+    ["Floor area", s => floorOf(s.L, s.m).gfa, " m²", 0],
     ["FSR", fsr, "", 2],
     ["Yards front / rear / side", null, "", 0, s => yards(s.opt)],
     ["Homes asked", s => unitsOf(s.opt) || null, "", 0],

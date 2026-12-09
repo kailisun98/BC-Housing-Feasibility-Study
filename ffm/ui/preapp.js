@@ -482,7 +482,11 @@ export function preappFacts(run, info = {}) {
   const drawn = lay && lay.units_placed != null ? lay.units_placed : homes.reduce((t, r) => t + r[2], 0);
   // the figures the zoning table compares, the package's own numbers standing in where the ledger left none
   const own = { "Floor space ratio": fsr, "Building height": height };
-  const rows = ((g && g.rows) || []).filter(r => r.figure).map(r => (r.proposed == null && own[r.figure] != null ? { ...r, proposed: Math.round(own[r.figure] * 100) / 100 } : r));
+  // a figure drawn other than the option's (the engine's `drawn`, package.guidelines): the row stands on the drawn
+  // figure and its standing, so the Meets column and the departures read what the drawings show (8 Dec 2026, an
+  // architects' panel: "7.29 … Meets" where the ledger had tested 2.40)
+  const rows = ((g && g.rows) || []).filter(r => r.figure).map(r => (r.drawn != null ? { ...r, asked: r.proposed, proposed: r.drawn, status: r.drawn_status || r.status }
+    : r.proposed == null && own[r.figure] != null ? { ...r, proposed: Math.round(own[r.figure] * 100) / 100 } : r));
   const cd1 = P.cd1 || {};
   // the by-law's number is the architect's, from the flow: the site's `cd1_bylaw_number` is the CD-1's own number
   // (324 in "CD-1 (324)"), not its by-law's (7248), and had printed as "By-law No. 324"
@@ -633,9 +637,11 @@ function questionFor(v, route) {
   return `${what}; would staff support it ${how}, or advise what they would?`;
 }
 
-/* The footprint's share of the lot: the proposed mass's outline (shoelace), else its plate. */
+/* The footprint's share of the lot: the ground the engine says the new building covers (`coverage_m2`: every
+   building of a form of several), else the proposed mass's outline (shoelace), else its plate. */
 function coverageOf(pm, lay, area) {
   if (!area) return null;
+  if (pm && Number(pm.coverage_m2) > 0) return Number(pm.coverage_m2) / area;
   const ring = pm && Array.isArray(pm.footprint) && pm.footprint.length > 2 ? pm.footprint : null;
   let a = 0;
   if (ring) { for (let i = 0; i < ring.length; i++) { const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length]; a += x1 * y2 - x2 * y1; } a = Math.abs(a) / 2; }
@@ -785,9 +791,10 @@ export function preappDocument(run, info = {}) {
     env ? `Setbacks: ${yardWords(env)}.` : "",
     storeys && height ? `Height: ${plural(Number(storeys), "storey")}${opt.floor_to_floor_m ? ` at ${num(opt.floor_to_floor_m, 1)} m floor to floor` : ""}, ${num(height, 1)} m.` : "",
     opt.construction_type ? `Built in ${optWord("option", "construction_type", opt.construction_type).toLowerCase()}.` : "",
-    lay && lay.plate && lay.plate.width_m ? `Laid out as ${buildW} on a ${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m plate.` : "",
+    // a form of several buildings: each building's own plate, not the first's as the whole (8 Dec 2026)
+    lay && lay.plate && lay.plate.width_m && !(pm && pm.buildings && pm.buildings.length > 1) ? `Laid out as ${buildW} on a ${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m plate.` : "",
     mix.length ? `Homes: ${and(mix)}.` : "",
-    pm && pm.buildings && pm.buildings.length > 1 ? `Buildings: ${and(pm.buildings.map(b => `${b.name}${b.storeys ? `, ${plural(Number(b.storeys), "storey")}` : ""}`))}.` : "",
+    pm && pm.buildings && pm.buildings.length > 1 ? `Buildings: ${and(pm.buildings.map(b => `${b.name}${b.storeys ? `, ${plural(Number(b.storeys), "storey")}` : ""}${b.width_m ? ` on ${num(b.width_m, 1)} × ${num(b.depth_m, 1)} m` : ""}`))}.` : "",
   ].filter(Boolean);
   // the letter's blocks; one page where they fit (the finish review: the letter ran to "continued" with two thirds of
   // both pages white), else two, as the precedent's letter runs over
@@ -926,7 +933,8 @@ export function preappDocument(run, info = {}) {
   const cov = coverageOf(pm, lay, area);
   const form = [
     ["Form", cap(buildW)],
-    ["Plate", lay && lay.plate && lay.plate.width_m ? `${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m` : ""],
+    ["Plate", pm && pm.buildings && pm.buildings.length > 1 ? pm.buildings.map(b => `${cap(String(b.name || "").toLowerCase())} ${num(b.width_m, 1)} × ${num(b.depth_m, 1)} m`).join("; ")
+      : lay && lay.plate && lay.plate.width_m ? `${num(lay.plate.width_m, 1)} × ${num(lay.plate.depth_m, 1)} m` : ""],
     ["Storeys and height", [storeys ? plural(Number(storeys), "storey") : "", height ? `${num(height, 1)} m` : ""].filter(Boolean).join(", ")],
     ["Floor area", gfa ? `${m2(gfa)}, FSR ${num(fsr, 2)}` : ""],
     ["Site coverage", cov != null ? pct(cov) : ""],
@@ -1252,7 +1260,9 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
     ["Frontage × depth", ex(site.frontage_m ? `${num(site.frontage_m, 1)} × ${num(site.depth_m, 1)} m` : ""), limitOf(G("Site frontage")), "", h("No change"), G("Site frontage") ? standing(G("Site frontage"), route, tested) : null, "Site frontage"],
     ["Use", ex(E.use, "Not provided"), permitted.use, sought && sought.use, h(cap(((G("Use") || {}).proposed) || buildingWords(run, pm))), useSt, "use"],
     ["Floor area", ex(E.floor ? `${m2(E.floor)}${E.floorBasis === "entered" ? "" : ", estimated"}` : ""), permitted.floor, sought && sought.floor, h(gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""), null, ""],
-    ["Floor space ratio", ex(E.floor && area ? num(E.floor / area, 2) : ""), permitted.fsr, sought && sought.fsr, h(fsr != null ? num(fsr, 2) : ""), st("Floor space ratio", "fsr"), approved ? "fsr" : "Floor space ratio"],
+    // the figure beside its standing is the row's, so the two are one reading (the row's site area can be a CD-1's own)
+    ["Floor space ratio", ex(E.floor && area ? num(E.floor / area, 2) : ""), permitted.fsr, sought && sought.fsr,
+      h((G("Floor space ratio") || {}).proposed != null && !approved ? num(G("Floor space ratio").proposed, 2) : fsr != null ? num(fsr, 2) : ""), st("Floor space ratio", "fsr"), approved ? "fsr" : "Floor space ratio"],
     ["Height", ex(E.height ? `${num(E.height, 1)} m${E.storeys ? `, ${plural(E.storeys, "storey")}` : ""}` : ""), permitted.height, sought && sought.height,
       h([height ? `${num(height, 1)} m` : "", storeys ? plural(Number(storeys), "storey") : ""].filter(Boolean).join(", ")), hSt, hKey],
     ["Site coverage", ex(E.footprint && area ? pct(E.footprint / area) : ""), permitted.coverage, sought && sought.coverage, h(cov != null ? pct(cov) : ""), vOf("coverage") ? ["conditional", past] : null, "coverage"],

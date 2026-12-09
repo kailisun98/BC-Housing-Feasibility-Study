@@ -1940,7 +1940,33 @@ def assumption(site, option, p) -> Result:
 
 TOWER_PLATE_DEPTH_M = 21.0      # the depth the massing gives a tower plate (massing.PLATE_TOWER_DEPTH_M); a placeholder
 TOWER_PLATE_DEFAULT_M2 = 650.0  # the plate the massing draws where the option states none (layout TYPOLOGY_ASSUMPTIONS)
+TOWER_PLATE_MIN_M2 = 250.0      # the smallest tower plate the massing draws (a declared placeholder)
 TOWER_ROOM_MIN_M = 15.0         # a declared placeholder: narrower than this, the room the setbacks leave is no tower's
+
+
+def tower_plate_of(option: dict) -> dict[str, Any]:
+    """The tower's floor plate, {m2, basis} (8 Dec 2026, an architects' panel: a 24-storey tower was drawn at the
+    placeholder plate, 15,600 m², while its option asked 5,133 m², so the drawing, the checks and the package read three
+    floor areas). The option's `tower_plate_m2` where it states one (basis "given"); else the plate that holds the
+    option's floor area ("floor area"): every storey alike with no podium; over a podium the placeholder plate where the
+    floor area leaves the podium at least that large, else every storey alike; else the placeholder ("placeholder").
+    Never under TOWER_PLATE_MIN_M2. massing.build draws it (held to the plate box) and tower_guidelines reads it, so the
+    two name one plate. Pure."""
+    num = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None      # noqa: E731
+    given = num(option.get("tower_plate_m2"))
+    if given:
+        return {"m2": max(TOWER_PLATE_MIN_M2, given), "basis": "given"}
+    gfa, storeys = num(option.get("gfa_m2")), num(option.get("storeys"))
+    if gfa and storeys and storeys > 1:
+        s = int(storeys)
+        try:
+            pod = max(0, min(s - 1, int(option.get("podium_storeys") or 0)))
+        except (TypeError, ValueError):
+            pod = 0
+        if pod and gfa >= s * TOWER_PLATE_DEFAULT_M2:
+            return {"m2": TOWER_PLATE_DEFAULT_M2, "basis": "placeholder"}
+        return {"m2": max(TOWER_PLATE_MIN_M2, round(gfa / s, 1)), "basis": "floor area"}
+    return {"m2": TOWER_PLATE_DEFAULT_M2, "basis": "placeholder"}
 
 
 def tower_guidelines(site, option, p) -> Result:
@@ -1959,15 +1985,15 @@ def tower_guidelines(site, option, p) -> Result:
     said, out = [], []
     # the floorplate (Table 2.3): the baseline's upper figure, or the larger one for non-market housing and tall towers
     fp = p.get("floorplate_m2") or {}
-    plate = num(option.get("tower_plate_m2"))
-    plate_said = plate is not None
-    plate = plate if plate_said else TOWER_PLATE_DEFAULT_M2
+    tp = tower_plate_of(option)
+    plate, plate_said = tp["m2"], tp["basis"] == "given"
     non_market = option.get("tenure") == SOCIAL
     tall = h is not None and h > float(p.get("tall_tower_over_m") or 90)
     cap = float(fp.get("non_market") if non_market else fp.get("tall") if tall else (fp.get("baseline") or [0, 0])[1])
     kind = "a non-market residential tower" if non_market else "a tall residential tower" if tall else "a residential tower"
-    vals = {"tower_plate_m2": plate, "tower_plate_is_placeholder": not plate_said, "max_tower_floorplate_m2": cap, "floorplate_kind": kind}
-    plate_words = f"a floorplate of {plate:,.0f} m²" + ("" if plate_said else " (the plate the first massing draws, a placeholder)")
+    vals = {"tower_plate_m2": plate, "tower_plate_is_placeholder": tp["basis"] == "placeholder", "tower_plate_basis": tp["basis"], "max_tower_floorplate_m2": cap, "floorplate_kind": kind}
+    plate_words = f"a floorplate of {plate:,.0f} m²" + ("" if plate_said else " (the option's floor area over its storeys, as the massing draws it)" if tp["basis"] == "floor area"
+                                                         else " (the plate the first massing draws, a placeholder)")
     (said if plate <= cap + 0.5 else out).append(f"{plate_words} against about {cap:,.0f} m² for {kind} (Table 2.3)")
     # the tower's longer dimension (S2.3.1): a plate too large to be shaped inside it either way is outside the standard
     max_dim = num(p.get("max_tower_dimension_m"))

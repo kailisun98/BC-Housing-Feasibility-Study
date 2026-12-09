@@ -89,7 +89,7 @@ function buildHtml(run, L) {
     const limit = r.limit_kind === "listed" ? figure(r.limit, "") : `${KIND[r.limit_kind] ? `<span class="gl-kind">${KIND[r.limit_kind]}</span> ` : ""}${figure(r.limit, r.unit)}`;
     const mine = r.figure === "Use" && r.building && r.building !== r.proposed ? ` title="${h(cap(r.building))}"` : "";
     // the status is the build's: shaded with its column (8 Dec 2026, Kai: "status should be shaded in with 'this build'")
-    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num ar-this"${mine}><b>${figure(r.proposed, r.unit)}</b></td><td class="ar-st">${pill(r.status)}</td></tr>`;
+    return `<tr><th scope="row">${h(r.figure)}</th>${tested ? `<td class="num ar-before" data-before="${h(r.figure)}"><span class="ar-none">reading…</span></td>` : ""}<td class="num ar-on">${limit}</td><td class="num ar-this"${mine}><b>${figure(r.drawn ?? r.proposed, r.unit)}</b>${r.drawn != null ? `<br><span class="gl-kind">${figure(r.proposed, r.unit)} asked</span>` : ""}</td><td class="ar-st">${pill(r.drawn_status || r.status)}</td></tr>`;
   }).join("");
   const most = tested ? `<tr class="ar-most"><th scope="row">The most the limits allow</th><td class="num ar-before" data-before-fill><span class="ar-none">reading…</span></td><td class="num ar-on" data-after-fill><span class="ar-none">reading…</span></td><td class="num ar-this"><b>${pm && pm.gfa_m2 ? `${h(fmtNum(Math.round(pm.gfa_m2)))} m² · ${h(pm.storeys)} ${pm.storeys === 1 ? "storey" : "storeys"}` : `<span class="ar-none">not set</span>`}</b></td><td class="ar-st"></td></tr>` : "";
   const table = rows.length

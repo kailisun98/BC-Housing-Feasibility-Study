@@ -347,6 +347,8 @@ def _lane_end(lane: str | None, across: bool) -> str:
 # A point tower's plate: no longer than this many times its width (a longer one reads as a slab, its corridor through
 # it), and every strip of homes round the ring at least MIN_HOME_DEPTH_M deep.
 POINT_ASPECT_MAX = 1.4
+PLATE_WAY_SHARE_MAX = 0.45        # a declared placeholder: a floor whose stairs, elevator and corridor take this share of it is too small for its building
+POINT_COMPACT_MIN_DEPTH_M = 3.8   # a declared placeholder: the shallowest homes round a small tower plate's compact core
 
 # The stairs a building may use (9 Dec 2026, Kai: "When generating a tower typology, add the allowance for scissor
 # stairs and single exit stairs into the code", of a six-storey mass timber plan on a 14.6 m plate). Declared
@@ -392,7 +394,7 @@ def single_exit_ok(storeys: int) -> bool:
     return 0 < storeys <= STAIR_ASSUMPTIONS["single_exit_max_storeys"][0]
 
 
-def _point_geometry(option: dict, massing: dict, stubs: bool = True) -> dict | None:
+def _point_geometry(option: dict, massing: dict, stubs: bool = True, corners: str = "ends") -> dict | None:
     """A compact tower plate laid out as a point tower (17 Nov 2026): a core at the centre (a scissor stair, the
     elevators and the risers, `core_bay_m` square), a corridor ringing it, and the homes round that on all four
     sides, the street and lane strips taking the corners. Only above six storeys (the scissor stair: none in a 5 or 6
@@ -429,16 +431,29 @@ def _point_geometry(option: dict, massing: dict, stubs: bool = True) -> dict | N
     cw, cd = round(max(cw, W - 2 * corr - 2 * deep_max), 2), round(max(cd, D - 2 * corr - 2 * deep_max), 2)
     iw, idp = cw + 2 * corr, cd + 2 * corr                 # the core and its ring
     ux, uy = (W - iw) / 2, (D - idp) / 2                   # the homes' depth beside it, and in front and behind
+    (ls, ds), _ = STAIR_ASSUMPTIONS["scissor_stair_m"]
+    shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
     if min(ux, uy) < LAYOUT_ASSUMPTIONS["min_home_depth_m"][0] - 1e-9:
-        return None
+        # a small plate (9 Dec 2026, Kai, of an 18.2 m square tower plate drawn as a corridor with an 11.2 m core on one
+        # side and homes on the other: "it should resemble" a scissor stair at the centre, the elevators beside it, the
+        # corridor round them and the homes round that): the core no larger than the scissor stair's own shaft with
+        # one row of elevators beside it, its length along the plate's longer side, and the homes round it as shallow
+        # as POINT_COMPACT_MIN_DEPTH_M
+        cw, cd = (ls, round(ds + shaft, 2)) if W >= D else (round(ds + shaft, 2), ls)
+        iw, idp = cw + 2 * corr, cd + 2 * corr
+        ux, uy = (W - iw) / 2, (D - idp) / 2
+        if min(ux, uy) < POINT_COMPACT_MIN_DEPTH_M - 1e-9:
+            return None
     ix0, iy0 = x0 + ux, y0 + uy
     r2 = lambda v: round(v, 2)
     seg = lambda x, y, w, d: {"block": "corridor", "label": "Corridor", "x": r2(x), "y": r2(y), "w": r2(w), "d": r2(d), "area_m2": round(w * d, 1), "through": "core"}
     # the elevators drawn in the core beside the stair (`_stair_boxes`): the ones the homes want, at least one, as many
     # as the core's length holds
     long_, short_ = max(cw, cd), min(cw, cd)
-    shaft, _ = LAYOUT_ASSUMPTIONS["lift_shaft_m"]
-    fit = int(long_ / shaft + 1e-6) if long_ - short_ < 0.5 else 2 * int((long_ - STAIR_ASSUMPTIONS["scissor_stair_m"][0][1]) / 2 / shaft + 1e-6)
+    if long_ <= ls + 1.0:        # a compact core: a row of cars in front of the stair, and behind it where both fit
+        fit = int(long_ / shaft + 1e-6) * (2 if (short_ - ds) / 2 >= 2.0 - 1e-6 else 1)
+    else:
+        fit = 2 * int((long_ - ds) / 2 / shaft + 1e-6)
     n_lift = max(1, min(max(1, lifts_needed(homes, storeys, beds=int(beds_in or 0))["lifts"]), fit))
     core = {"block": "core", "label": BLOCK_LABEL["core"], "x": r2(ix0 + corr), "y": r2(iy0 + corr), "w": cw, "d": cd, "area_m2": round(cw * cd, 1), "stairs": "scissor",
             "lift": True if n_lift == 1 else n_lift}
@@ -461,6 +476,12 @@ def _point_geometry(option: dict, massing: dict, stubs: bool = True) -> dict | N
     runs = [run("front", "left", "x", x0, y0, uy, W), run("rear", "left", "x", x0, y0 + D - uy, uy, W),
             *([run("left", "mid", "y", iy0 + corr, x0, ux, cd), run("right", "mid", "y", iy0 + corr, x0 + W - ux, ux, cd)] if stub else
               [run("left", "mid", "y", y0 + uy, x0, ux, D - 2 * uy), run("right", "mid", "y", y0 + uy, x0 + W - ux, ux, D - 2 * uy)])]
+    if corners == "sides" and not stub:
+        # the homes beside the core take the plate's corners instead, the plate's whole depth each, and the street and
+        # lane homes stand between them (9 Dec 2026): on a small plate, whose strips beside a compact core are too short
+        # between the street and lane homes to be a home, every strip is then long enough for one
+        runs = [run("left", "mid", "y", y0, x0, ux, D), run("right", "mid", "y", y0, x0 + W - ux, ux, D),
+                run("front", "left", "x", ix0, y0, uy, iw), run("rear", "left", "x", ix0, y0 + D - uy, uy, iw)]
     return {"core": core, "ring": ring, "runs": runs, "ux": ux, "uy": uy, "core_m": [cw, cd], "stub_m": stub}
 
 
@@ -1971,7 +1992,7 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     # the ring with its stubs to the corner homes, and the ring alone (9 Dec 2026): the one that leaves no home without a
     # door on a corridor, then the one that places more homes
     off = lambda L: int(L["plate"].get("homes_off_corridor") or 0)
-    points = [_solve(site, option, ledger, massing, copy.deepcopy(prog), g) for g in (pt, _point_geometry(option, massing, stubs=False)) if g]
+    points = [_solve(site, option, ledger, massing, copy.deepcopy(prog), g) for g in (pt, _point_geometry(option, massing, stubs=False), _point_geometry(option, massing, stubs=False, corners="sides")) if g]
     point = min(points, key=lambda L: (off(L), -L["units_placed"], rank(L)))
     return point if point["units_placed"] >= slab["units_placed"] and rank(point) <= rank(slab) and off(point) <= off(slab) else slab
 
@@ -3177,6 +3198,24 @@ def _assemble(site, option, ledger, massing, prog, plate, floors, shortfall, war
     if L["area_schedule"]["flag"]:
         L["warnings"].append(f"The homes are {L['area_schedule']['totals']['efficiency'] * 100:.0f}% of the floor area (net to gross), under the {int(EFFICIENCY_FLOOR * 100)}% this screen flags: "
                              "cores, corridors or spare floor take more than a cost consultant would expect.")
+    # a floor too small for its building (9 Dec 2026, Kai, of a 15-storey plan on a 7.6 × 19.3 m plate, 146 m², its stairs
+    # and corridor half the floor and one home on it: "definitely wrong"): the plan is drawn, and its first line says the
+    # floor is the trouble, with the fewer, larger floors the same floor area would make inside the setbacks
+    top = floors[-1] if floors else None
+    if top and not edited and len(floors) > WALKUP_MAX_STOREYS and plate.get("arrangement") != "walkup":
+        way = sum(z["w"] * z["d"] for z in top["zones"] if z["block"] in ("core", "corridor"))
+        area = float(plate.get("width_m") or 0) * float(plate.get("depth_m") or 0)
+        if area > 0 and way / area >= PLATE_WAY_SHARE_MAX:
+            env = (massing.get("envelope") or {}).get("box") or massing.get("envelope") or {}
+            room = float(env.get("area_m2") or 0)
+            gfa = float(massing["masses"][0].get("gfa_m2") or 0)
+            fewer = math.ceil(gfa / room - 1e-9) if room > area * 1.2 and gfa else 0
+            L["warnings"].insert(0, f"The floor is too small for a building of {len(floors)} storeys: {area:,.0f} m² a floor, of which the stairs, the elevator and "
+                                    f"the corridor take {way:,.0f} m² ({way / area * 100:.0f}%), so few homes fit and the plan below is not one to build. "
+                                    + (f"The same floor area on fewer, larger floors would hold far more: the setbacks leave room for about {room:,.0f} m² a floor, "
+                                       f"which is {fewer} storey{'s' if fewer != 1 else ''} for this floor area. " if 0 < fewer < len(floors) else "")
+                                    + "Fewer storeys, or more floor area, is the way to a plan.")
+            plate["too_small"] = {"plate_m2": round(area, 1), "core_and_corridor_m2": round(way, 1), **({"storeys_instead": fewer} if 0 < fewer < len(floors) else {})}
     return L
 
 
@@ -3203,6 +3242,10 @@ def _wide_deep(z: dict, x0: float, y0: float, W: float, D: float, tol: float = 0
         elif min(z["y"] + z["d"], v["y"] + v["d"]) - max(z["y"], v["y"]) > 0.5 and (abs(v["x"] + v["w"] - z["x"]) <= tol or abs(z["x"] + z["w"] - v["x"]) <= tol):
             along_y = True
     wide, deep = (z["w"], z["d"]) if along_x or not along_y else (z["d"], z["w"])
+    if along_y and f_ and r_ and z["d"] > z["w"]:
+        # a home down a side of the plate from the street side to the lane side (9 Dec 2026, a small point tower's side
+        # homes): its window wall is the plate's side, its depth what it runs in from there
+        return z["d"], z["w"]
     if f_ and r_:
         deep = deep / 2
     if not along_x and not along_y:
@@ -3572,7 +3615,10 @@ def _egress_along(L_floors: list[dict], plate: dict, prog: dict, params: dict, s
         corridors = [_corridor_frame(z) for z in zones if z["block"] == "corridor"]
         units = [z for z in zones if z.get("unit")]
         load =sum(per_room * float(rooms.get(z["unit"], 1)) for z in units)
-        required = 2 if (floor_area > area_cap + 1e-9 or load > load_cap + 1e-9) else 1
+        # one exit only for a small floor of few people in a low building (3.4.2.1.(2); kept here to WALKUP_MAX_STOREYS, the walk-up's declared placeholder,
+        # typed from recollection, 9 Dec 2026: a 15-storey plate of 146 m² read "2 exits, 1 required" and passed with its
+        # two stairs side by side); the single-exit allowance below is the other way to one stair
+        required = 2 if (floor_area > area_cap + 1e-9 or load > load_cap + 1e-9 or len(L_floors) > WALKUP_MAX_STOREYS) else 1
         # the stairs: two at the ends of a core a bay wide or wider, one in a narrower core; a scissor stair in a core
         # the corridor rings (a point tower) has its doors on the core's opposite faces, and the separation is the way
         # smoke would go between them, round the fire-separated core (3.4.2.3.(3)): half its perimeter
@@ -4477,14 +4523,22 @@ def _stair_boxes(z: dict, zones: list[dict]) -> list[dict]:
         turn = d > w + 0.05
         bx, by, bw, bd = (y, x, d, w) if turn else (x, y, w, d)
         ds = min(ds, bd)
-        if bw - bd < 0.5:
-            # a square core: the stair across its width, the elevators in front of it
-            sy = by + (bd - ds) / 2
+        if bw <= STAIR_ASSUMPTIONS["scissor_stair_m"][0][0] + 1.0:
+            # a compact core, no longer than the stair's own shaft (9 Dec 2026, Kai's reference, a scissor stair at the
+            # middle of the core with an elevator bank on each side of it): the stair along the core's length, a door at
+            # each end on the corridor beside the core, and the elevators in a row in front of it and behind it, each
+            # row opening onto the corridor it faces. A core too shallow for a row on both sides (under a car's depth
+            # each) has the stair at its back and one row in front.
+            per = int(bw / shaft + 1e-6)
+            both = (bd - ds) / 2 >= 2.0 - 1e-6
+            sy = by + (bd - ds) / 2 if both else by + bd - ds
             boxes = [{"x": bx, "y": sy, "w": bw, "d": ds, "kind": "scissor", "doors": [(bx, sy + ds / 2 - DOOR_M / 2, "x0"), (bx + bw, sy + ds / 2 - DOOR_M / 2, "x1")]}]
-            n = min(n, int(bw / shaft + 1e-6))
             ld = min(2.2, sy - by)
-            if ld >= 1.2:
-                boxes += [car(bx + (bw - n * shaft) / 2 + i * shaft, by, ld) for i in range(n)]
+            if ld >= 1.2 and per:
+                n = min(n, per * (2 if both else 1))
+                front = min(per, (n + 1) // 2 if both else n)
+                boxes += [car(bx + (bw - front * shaft) / 2 + i * shaft, by, ld) for i in range(front)]
+                boxes += [car(bx + (bw - (n - front) * shaft) / 2 + i * shaft, by + bd - ld, ld) for i in range(n - front)]
         else:
             # a longer core: the stair across it at the middle of its length, the elevators beside the stair
             sx = bx + (bw - ds) / 2

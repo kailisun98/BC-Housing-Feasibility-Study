@@ -3909,6 +3909,27 @@ in `ffm/layout.py`; `tests/test_core_and_corridor.py`.
   of 60 with two end stairs (27 before). `test_the_family_homes_take_the_corners` now asks one family home on a corner:
   end stairs leave two corners a floor and the family homes go to the lowest floors first. Committed runs were not
   regenerated (their plans differ from a fresh run). BCHFT's own `bchft/ffm/layout.py` is not changed.
+- **A small tower plate, a floor too small, the editor on a plate without strips (same day, Kai's three screenshots).**
+  - *Tower, 18.2 m square, 15 storeys* (drawn as a corridor with an 11.2 m core on the lane side; Kai's reference: a
+    scissor stair at the centre, elevators beside it, the corridor round, homes round that). `_point_geometry`: where
+    the `core_bay_m` square leaves strips under `min_home_depth_m`, the core is the scissor shaft with one row of
+    elevators (6.8 × 5.4 m) and the strips may be `POINT_COMPACT_MIN_DEPTH_M` (3.8, a placeholder) deep. A third
+    variant, `corners="sides"`: the homes beside the core take the plate's whole depth and the street and lane homes
+    stand between them; `_solve_plate` tries it with the other two. `_stair_boxes`: a core no longer than the stair
+    has the stair along it, a door at each end, a row of cars in front and, where the core is deep enough, behind.
+    `_wide_deep` reads a home down the plate's side by its side wall. On that plate: 35 of 58 homes, four a floor,
+    exits pass (24 before).
+  - *Two exits above a walk-up.* `_egress_along` asked one exit of any floor under 150 m² and 60 people, whatever the
+    height; now only up to `WALKUP_MAX_STOREYS` (3.4.2.1.(2) is two storeys, from recollection: the third is the
+    walk-up's own declared placeholder). A 15-storey 7.6 × 19.3 m plate now fails its exits (two stairs 2.6 m apart).
+  - *A floor too small.* `_assemble`: where a top floor's cores and corridors take `PLATE_WAY_SHARE_MAX` (45%, a
+    placeholder) of the plate in a building over three storeys, the first warning says so and names the storeys the
+    same floor area makes on the plate the setbacks leave; `plate.too_small`. No better plan is drawn: none fits.
+  - *Block editor* (`editors/blocks.js`): `bandsOf` returns `loose` for a plate whose homes are not in a street and a
+    lane strip (corridor across, walk-up, a strip over 12.5 m) and `size`, a new block's starting depth. There a
+    program row reads "sized to its place", and a click or a drop takes the largest free place (`freeSpot`,
+    `placeAt`). `fitGap`: a place on the plate's edge both ways has its window wall on its longer side (a home dropped
+    on a 4.85 × 33.4 m side strip was sized 13.5 × 33.4 m and refused). Syntax-checked; not dragged in a browser.
 
 ## The site brought up to the tool of 9 Dec 2026
 

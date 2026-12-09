@@ -144,6 +144,65 @@ class ACorridorPlan(unittest.TestCase):
         self.assertEqual([b["kind"] for b in bs], ["switchback", "switchback", "lift"])
         self.assertTrue(all(apart(a, b) for a in bs for b in bs if a is not b))
 
+SMALL_LOT = {**LOT, "id": "small-lot", "site_area_m2": 915.0, "frontage_m": 36.5, "depth_m": 25.1}
+SMALL_TOWER = {"id": "t", "site": "small-lot", "storeys": 15, "height_m": 49.5, "floor_to_floor_m": 3.3, "tenure": "secured_market_rental",
+               "building_type": "tower", "setbacks_m": {"front": 0, "rear": 1.8, "side": 0}, "non_residential_m2": 497, "non_residential_gfa_m2": 497,
+               "gfa_m2": 4969.5, "units": {"studio": 12, "one_bed": 23, "two_bed": 18, "three_bed_plus": 5}}
+SLIVER = {**SMALL_TOWER, "id": "s", "building_type": "apartment", "construction_type": "mass_timber", "gfa_m2": 2195, "non_residential_m2": 100,
+          "non_residential_gfa_m2": 100, "massing": {"width_m": 7.59, "depth_m": 19.27}, "units": {"studio": 5, "one_bed": 9, "two_bed": 7, "three_bed_plus": 2}}
+
+
+class ASmallTowerPlate(unittest.TestCase):
+    """9 Dec 2026, Kai, of an 18.2 m square tower plate drawn with an 11.2 m core on the lane side and homes on the
+    street side only: a scissor stair at the centre, the elevators beside it, the corridor round them, homes all round."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.L = plan(SMALL_LOT, SMALL_TOWER)
+
+    def test_it_is_a_point_tower_round_a_compact_core(self):
+        p = self.L["plate"]
+        self.assertEqual((p["width_m"], p["depth_m"], p["arrangement"]), (18.2, 18.2, "point"))
+        self.assertEqual(sorted(p["core_m"]), [5.4, 6.8])
+        self.assertEqual(self.L["egress"]["status"], "pass")
+
+    def test_homes_stand_on_all_four_sides_with_a_door_each_and_no_floor_left_spare(self):
+        fl = self.L["floors"][10]
+        homes = [z for z in fl["zones"] if z.get("unit")]
+        self.assertEqual(len(homes), 4)
+        self.assertEqual(off_corridor(fl), [])
+        self.assertFalse([z for z in fl["zones"] if z["block"] == "spare"])
+        self.assertEqual(self.L["proportions"].get("narrow_units", 0), 0)
+
+    def test_the_stair_is_at_the_core_with_the_elevators_beside_it(self):
+        core, bx = boxes(self.L["floors"][10])[0]
+        stair = [b for b in bx if b["kind"] == "scissor"]
+        lifts = [b for b in bx if b["kind"] == "lift"]
+        self.assertEqual(len(stair), 1)
+        self.assertGreaterEqual(len(lifts), 2)
+        self.assertAlmostEqual(stair[0]["w"], core["w"], places=2)          # along the core, a door at each end
+        self.assertEqual(sorted(f for _, _, f in stair[0]["doors"]), ["x0", "x1"])
+        for b in lifts:
+            self.assertTrue(apart(b, stair[0]))
+
+
+class AFloorTooSmallForItsBuilding(unittest.TestCase):
+    """The same day: fifteen storeys on a 7.6 x 19.3 m plate, its two stairs side by side read as "2 exits, 1 required"."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.L = plan(SMALL_LOT, SLIVER)
+
+    def test_a_tall_building_needs_two_exits_however_small_its_floor(self):
+        eg = self.L["egress"]
+        self.assertTrue(all(f["exits_required"] == 2 for f in eg["floors"] if f["exits"]))
+        self.assertEqual(eg["status"], "fail")
+
+    def test_the_plan_says_first_that_the_floor_is_too_small(self):
+        self.assertIn("too_small", self.L["plate"])
+        self.assertTrue(self.L["warnings"][0].startswith("The floor is too small for a building of 15 storeys"))
+        self.assertNotIn("too_small", plan(SMALL_LOT, SMALL_TOWER)["plate"])
+
 
 if __name__ == "__main__":
     unittest.main()

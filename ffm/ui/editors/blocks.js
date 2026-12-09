@@ -92,7 +92,12 @@ function bandsOf(p, level = editor.level) {
   const strip = p.unit_depth_m, corr = r2(p.y + strip);
   // a stepped floor's strips are shallower by what the step-back took off the street and the lane side
   const st = stepAt(level), cutF = Math.min(st.front || 0, Math.max(0, strip - 1)), cutR = Math.min(st.rear || 0, Math.max(0, strip - 1));
-  return { strip, front: r2(p.y + cutF), frontD: r2(strip - cutF), rearD: r2(strip - cutR), corr, rear: p.double_loaded ? r2(corr + CORR) : (p.arrangement === "point" || p.arrangement === "ends") ? r2(p.y + p.depth_m - strip) : null };
+  // a plate whose homes do not stand in a street strip and a lane strip along its width (9 Dec 2026: the corridor
+  // running from the street to the lane, a walk-up, whose `unit_depth_m` is not a strip's depth: a home from the
+  // program was sized for a strip 33.4 m deep, 13.5 m wide = 451 m², and no place held it). There a new block is
+  // sized for the free place it is dropped on (`loose`), and starts at `size` deep
+  const loose = p.corridor === "across" || !["double", "single", "point", "ends"].includes(p.arrangement) || strip > 12.5;
+  return { strip, loose, size: loose ? Math.min(strip || 8, 8) : strip, front: r2(p.y + cutF), frontD: r2(strip - cutF), rearD: r2(strip - cutR), corr, rear: p.double_loaded ? r2(corr + CORR) : (p.arrangement === "point" || p.arrangement === "ends") ? r2(p.y + p.depth_m - strip) : null };
 }
 
 /* What the program asks for against what the editor has placed on every floor: one row per block, with what is
@@ -552,7 +557,7 @@ function programHtml(L, tr, zs, B) {
     const pct = r.need > 0 ? Math.min(100, r.placed / r.need * 100) : 100;
     if (r.unit) {
       const count = r.short ? `<b>${r.left}</b> to place` : (r.over ? `<b>${-r.left}</b> over` : "placed");
-      return row(r.key, r.label, ZONE_TONE[r.key], `${fmtNum(Math.round(r.each))} m² · ${L.plate.arrangement === "point" ? "sized to its bay" : B.strip ? `${unitW(r.each, r.min, B.strip, r.minW)} m wide = ${fmtNum(Math.round(unitW(r.each, r.min, B.strip, r.minW) * B.strip))} m²` : "?"} · ${r.placed} of ${r.need}`, count, cls, pct,
+      return row(r.key, r.label, ZONE_TONE[r.key], `${fmtNum(Math.round(r.each))} m² · ${L.plate.arrangement === "point" ? "sized to its bay" : B.loose ? "sized to its place" : B.strip ? `${unitW(r.each, r.min, B.strip, r.minW)} m wide = ${fmtNum(Math.round(unitW(r.each, r.min, B.strip, r.minW) * B.strip))} m²` : "?"} · ${r.placed} of ${r.need}`, count, cls, pct,
         `${r.label}: ${r.placed} of ${r.need} placed${r.short ? `, ${r.left} to place` : ""}. Enter adds one to this floor.`);
     }
     const count = r.below ? `${fmtNum(r.below)} m² below grade` : r.short ? `<b>${fmtNum(r.left)} m²</b> to place` : (r.over ? `<b>${fmtNum(-r.left)} m²</b> over` : "placed");
@@ -837,7 +842,7 @@ function newBlock(kind, label, L, p, B) {
   if (kind === "corridor") { w = p.width_m; d = Math.min(CORR, p.depth_m); }
   else if (kind === "core") { w = ceilM(CORE_MIN); d = p.depth_m; }
   else {
-    d = B.strip || Math.min(8, p.depth_m);
+    d = B.size || Math.min(8, p.depth_m);
     const area = row ? (row.unit ? row.each : (row.left > 1 ? row.left : row.need)) : null;
     w = row && row.unit ? unitW(row.each, row.min, d, row.minW) : (area ? ceilM(area / d) : ceilM(6));
   }
@@ -871,6 +876,11 @@ function moduleXs(z, p) {
    lane strip, then anywhere in 0.5 m rows, always on the module; null when there is none. Pure. */
 function freeSpot(zones, z, p, B) {
   if (z.block === "corridor") return [p.x, B.corr];
+  if (B.loose && z.block !== "core") {
+    // no strips to try: the largest free place on the floor, the block sized for it
+    const others = zones.filter(o => o !== z), g = bestGap(others, p);
+    return g && fitGap(z, g, [g.x + g.w / 2, g.y + g.d / 2], others, p) ? [z.x, z.y] : null;
+  }
   const clear = clearOf(z, zones.filter(o => o !== z && o.block !== "corridor"));
   // the two strips first, the block sized for each where a step-back left it shallower
   if (z.block !== "core") for (const [y, d] of [[B.front, B.frontD], ...(B.rear != null ? [[B.rear, B.rearD]] : [])]) {
@@ -910,7 +920,9 @@ function fitGap(z, gap, pt, zs, p) {
   const tol = 0.06, fit = z._fit || {}, voids = zs.filter(o => o.block === "void");
   const onX = gap.y <= p.y + tol || gap.y + gap.d >= p.y + p.depth_m - tol || voids.some(v => Math.abs(v.y + v.d - gap.y) < tol || Math.abs(gap.y + gap.d - v.y) < tol);
   const onY = gap.x <= p.x + tol || gap.x + gap.w >= p.x + p.width_m - tol;
-  const alongX = onX || !onY, deep = alongX ? gap.d : gap.w, room = alongX ? gap.w : gap.d;
+  // a place on the plate's edge both ways (a strip down the plate's side, from the street to the lane) has its window
+  // wall on its longer side (9 Dec 2026: a home dropped there was sized 33.4 m deep and refused)
+  const alongX = onX && onY ? gap.w >= gap.d : (onX || !onY), deep = alongX ? gap.d : gap.w, room = alongX ? gap.w : gap.d;
   const len = fit.each ? unitW(fit.each, fit.min, deep, fit.minW) : (fit.area ? ceilM(fit.area / deep) : (alongX ? z.w : z.d));
   if (len > room + 0.01 && room < len * 0.85) return false;
   const run = r2(Math.min(len, room)), m = mod();
@@ -939,6 +951,10 @@ function placeAt(z, pt, zs, p, B) {
   // a free place under the pointer takes the block, whatever strip or bay it is; else the strip's nearest free place
   const gap = z.block !== "core" ? gapAt(pt, zs, p) : null;
   if (gap && Math.min(gap.w, gap.d) >= 2 && fitGap(z, gap, pt, zs, p)) return;
+  if (B.loose && z.block !== "core") {
+    const others = zs.filter(o => o !== z), g = bestGap(others, p);
+    if (g && fitGap(z, g, [g.x + g.w / 2, g.y + g.d / 2], others, p)) return;
+  }
   const lane = z.block !== "core" && B.rear != null && pt[1] > B.corr + CORR / 2;
   if (z.block !== "core") fitBand(z, lane ? B.rearD : B.frontD, B);
   const y = z.block === "core" ? p.y : (lane ? B.rear : B.front);

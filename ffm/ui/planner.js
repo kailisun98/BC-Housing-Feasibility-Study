@@ -15,7 +15,7 @@ import { state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { syncRunButton } from "./runs.js";
-import { tok } from "./figures/common.js";
+import { sunShadows, tok } from "./figures/common.js";
 import { policyHtml, policyRead } from "./planner-policy.js";
 import { homesHtml, homesOf, homesPrint } from "./planner-homes.js";
 import { OUTCOMES, answered, takeServerResponses, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
@@ -54,6 +54,8 @@ const districtWords = d => { const f = familyOf(d); return f.words ? `${d} · ${
 /* What is on screen: the map, the records fetched for the view, the engine's reading of them, and what is chosen. */
 const V = {
   map: null, layers: null, mode: "plan", busy: false, hint: "", seq: 0, timer: 0,
+  shadows: (() => { try { return localStorage.getItem("ffm.planner.shadows") === "1"; } catch (e) { return false; } })(),
+  axoWhole: false,              // the axonometric shows it all (the fit button offers the frame again)
   data: null, read: null, districts: null,
   chosen: new Map(),            // lot id -> {parcel, address, district, area_m2, centre}
   zoning: new Map(), buildings: new Map(),     // every record seen, so chosen lots off screen are still read
@@ -689,6 +691,7 @@ function paintMap() {
   if (!L || !map) return;
   V.layers.clearLayers();
   const ink = tok("--c-drawink", "#1f2933"), blue = tok("--c-envelope-line", "#2a6fb8"), wash = tok("--c-envelope", "#3c8cdc");
+  const P = proposedOn();
   if (V.districts) {
     const names = [...new Set(V.districts.map(d => d.district || "not found"))].sort();
     for (const d of V.districts) {
@@ -714,7 +717,8 @@ function paintMap() {
       poly.bindTooltip(`${h(l.address || "A lot")} · ${h(l.district || "district not found")} · ${fmtNum(l.area_m2)} m²<br>${z.assessed ? `as zoned: ${z.homes} homes, ${z.storeys} storeys, FSR ${z.fsr}` : "as zoned: not assessed (the rules hold no schedule for it)"}${l.toa ? `<br>transit-oriented tier ${h(l.toa.tier)}: ${fmtNum(l.toa.distance_m)} m from ${h(l.toa.station)}${l.toa_min && l.toa_min.toa ? `; ${l.toa_min.homes} homes at the tier's minimum` : ""}` : ""}${l.existing.buildings ? `<br>stands today: about ${fmtNum(l.existing.floor_m2_rough)} m² of floor` : ""}`, { sticky: true });
       poly.on("click", () => toggleLot(l));
       poly.addTo(V.layers);
-      for (const b of l.buildings_m || []) {
+      // what stands today on a lot with a building proposed is left out, so the proposal reads alone
+      if (!P.lots.has(l.id)) for (const b of l.buildings_m || []) {
         const tall = b.height_m || 0;
         L.polygon(b.ring_lonlat.map(p => [p[1], p[0]]), { stroke: false, fillColor: ink, fillOpacity: tall >= 12 ? 0.62 : tall >= 6 ? 0.46 : 0.32, interactive: false, className: "pl-building" }).addTo(V.layers);
       }
@@ -802,6 +806,22 @@ function paintMap() {
     else if (ll.length === 2) L.polyline(ll, { color: blue, weight: 2, dashArray: "6 5", interactive: false, className: cls }).addTo(V.layers);
     if (drawing) for (const p of ll) L.circleMarker(p, { radius: 4, color: blue, weight: 2, fillColor: tok("--c-paper", "#fff"), fillOpacity: 1, interactive: false, className: "pl-area-pt" }).addTo(V.layers);
   }
+  // the equinox shadows of what is proposed, under it (Kai: the shadows' toggle), each hour a wash of its own
+  if (V.shadows && P.parts.length) {
+    const res0 = P.parts[0].res;
+    for (const s of proposedShadows(P)) for (const ring of s.rings) {
+      L.polygon(llOf(res0, ring), { stroke: false, fillColor: ink, fillOpacity: 0.13, className: "pl-shadow" })
+        .bindTooltip(`Shadow at ${h(s.label)} at the equinox, ${fmtNum(Math.round(s.len))} m long: a first reading on flat ground, not the City's shadow study`, { sticky: true }).addTo(V.layers);
+    }
+  }
+  // a tested district's (or the planner's own) envelope on each chosen lot, where no scheme stands: the building the
+  // rezoning would allow, in plan as in the axonometric
+  if (P.kind === "test") {
+    for (const p of P.parts) {
+      L.polygon(llOf(p.res, p.ring), { color: blue, weight: 1.8, fillColor: wash, fillOpacity: 0.5, className: "pl-test-mass" })
+        .bindTooltip(`${h(p.words || V.tested || "The test")} · ${h(fmtNum(p.height_m))} m`, { sticky: true }).addTo(V.layers);
+    }
+  }
   // an architect's scheme: its masses' footprints (a stepped one's ground tier) over the lots, in the scheme's own tone
   if (V.scheme) {
     const tone = tok("--c-scheme", "#7a4fa3"), S = V.scheme;
@@ -879,6 +899,60 @@ function shiftOf(lotRead, lotResult) {
   const [ax, ay] = ringMid(lotRead.ring_m), [bx, by] = ringMid(lotResult.ring_m);
   return [ax - bx, ay - by];
 }
+
+/* What is proposed on the chosen lots (9 Dec 2026, Kai: "on a rezoning, we cannot see the proposed building in plan …
+   you should also hide the existing building"): the scheme's masses where one stands, else each tested envelope (an
+   assembly's once), in V.result's metres, each part with the result lot that places it (`res`); `lots` are the lots
+   they stand on, whose buildings standing today are left out of both drawings. */
+function proposedOn() {
+  const res = V.result, none = { parts: [], lots: new Set(), kind: "" };
+  if (!res || !V.read) return none;
+  const byRes = new Map((res.lots || []).map(l => [l.id, l]));
+  const SR = V.scheme && res.scheme;
+  if (SR) {
+    const anchor = SR.lots.map(id => byRes.get(id)).find(Boolean);
+    if (!anchor) return none;
+    const parts = [];
+    for (const m of SR.masses) for (const tr of (m.tiers && m.tiers.length ? m.tiers : [m])) parts.push({ ring: tr.ring, base_z: tr.base_z || 0, height_m: tr.height_m || 0, res: anchor });
+    return { parts, lots: new Set(SR.lots), kind: "scheme" };
+  }
+  if (!(V.tested || ownGiven())) return none;
+  const groups = new Map((res.assemblies || []).map(a => [a.id, a]));
+  const parts = [], lots = new Set(), seen = new Set();
+  const add = (e, r, words) => { for (const b of (e.buildings && e.buildings.length ? e.buildings : [e])) parts.push({ ring: b.ring, base_z: 0, height_m: b.height_m || e.height_m || 0, res: r, words }); };
+  for (const id of V.chosen.keys()) {
+    const r = byRes.get(id);
+    if (!r) continue;
+    if (r.assembly) {
+      const a = groups.get(r.assembly);
+      if (!a || !a.envelope_scenario) continue;
+      for (const x of a.lots || []) lots.add(x);
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
+      add(a.envelope_scenario, r, `${a.own ? "Your envelope" : V.tested} on ${(a.lots || []).length} lots as one`);
+      continue;
+    }
+    const y = r.own || r.tested;
+    if (!(y && y.assessed && r.envelope_scenario)) continue;
+    lots.add(id);
+    add(r.envelope_scenario, r, `${r.own ? "Your envelope" : V.tested}${y.homes != null ? ` · ${y.homes} homes` : ""}`);
+  }
+  return { parts, lots, kind: parts.length ? "test" : "" };
+}
+/* A ring in V.result's metres as [lat, lon] for the map, placed from the result lot's first corner. */
+const llOf = (res, ring) => {
+  const r0 = res.ring_m[0], g0 = res.ring_lonlat[0], M = metresAt(g0[1]);
+  return ring.map(([x, y]) => [g0[1] + M.lat(y - r0[1]), g0[0] + M.lon(x - r0[0])]);
+};
+/* The equinox shadows of what is proposed, at 10 am, noon and 2 pm (figures/common.js sunShadows, as the architect's
+   FIG 01 draws them): on flat ground, a first reading, not the City's shadow study. */
+function proposedShadows(P) {
+  const parts = P.parts.map(p => ({ ring: p.ring, top: p.base_z + p.height_m })).filter(p => p.ring && p.ring.length >= 3 && p.top > 0);
+  if (!parts.length) return [];
+  const g0 = (P.parts[0].res.ring_lonlat || [])[0];
+  return sunShadows(parts, 90, g0 ? g0[1] : 49.26);
+}
+const SHADOWS_KEY = "ffm.planner.shadows";
 
 /* The lots in view as an axonometric on white paper (1 Dec 2026, redrawn the same day after Kai: "pan and zoom in
    axon... show the proposed rezoning envelopes... annotations for streets and topography"; turned and planted the same
@@ -1042,7 +1116,9 @@ function axoInner() {
     return d > 140 ? ` opacity=".4"` : d > 80 ? ` opacity=".6"` : "";
   };
   for (const l of R.lots) {
-    const ghost = showsTest(l) || schemeLots.has(l.id);
+    // what stands today on a lot with a building proposed is left out (9 Dec 2026, Kai: "hide the existing building")
+    if (showsTest(l) || schemeLots.has(l.id)) continue;
+    const ghost = false;
     for (const b of l.buildings_m || []) {
       const [mx, my] = ringMid(b.ring);
       // a building on a lot with a tested envelope is ghosted, so the envelope reads through it
@@ -1150,13 +1226,23 @@ function axoInner() {
     const [dx, dy] = shiftOf(y.lot, y.res), base = gz(y.lot) + 0.05;
     chosen += poly(y.ring.map(p => pr(p[0] + dx, p[1] + dy, base)), "ax-setback");
   }
+  // the equinox shadows of what is proposed, on the ground of the lot it stands on
+  let shade = "";
+  if (V.shadows) {
+    const P = proposedOn();
+    if (P.parts.length) {
+      const res0 = P.parts[0].res, lot0 = byId.get(res0.id);
+      const [dx, dy] = lot0 ? shiftOf(lot0, res0) : [0, 0], base = (lot0 ? gz(lot0) : 0) + 0.03;
+      for (const s of proposedShadows(P)) for (const ring of s.rings) shade += poly(ring.map(p => pr(p[0] + dx, p[1] + dy, base)), "ax-shadow");
+    }
+  }
   const labelsG = `<g class="ax-labels">${placeLabels(labels, labelScale())}</g>`;
   // which way north points on screen, for the compass beside the drawing (it stays put while the drawing pans)
   const n0 = pr(0, 0, 0), n1 = pr(0, 12, 0);
   V.axoNorthDeg = Math.atan2(n1[1] - n0[1], n1[0] - n0[0]) * 180 / Math.PI;
   // from the ground up, and what matters last (the UX review of 8 Dec 2026): the street names over the buildings, the
   // chosen lots over those, the tested envelopes, the as-zoned cage over them so the difference always shows, the labels
-  return `${ground}${lots}${streets}${mass}${streetNames}<g class="ax-chosen">${chosen}</g>${limitOnly ? "" : test}${scheme}${limitOnly ? test : ""}${zoned}<g class="ax-yards">${yardNums}</g>${labelsG}`;
+  return `${ground}${lots}${streets}${mass}${streetNames}<g class="ax-shadows">${shade}</g><g class="ax-chosen">${chosen}</g>${limitOnly ? "" : test}${scheme}${limitOnly ? test : ""}${zoned}<g class="ax-yards">${yardNums}</g>${labelsG}`;
 }
 
 /* The compass beside the drawing: an arrow to north, turned with the drawing, with N at its tip, and where the viewer stands. */
@@ -1244,6 +1330,16 @@ function axoReachOut() {
   V.map.setView([lat, lon], V.map.getZoom(), { animate: false });      // moveend reads the area there (loadView)
 }
 
+/* One button, two views (9 Dec 2026, Kai: "the text for frame and all can be replaced by one icon which does both"):
+   framed on the chosen lots it offers the whole drawing, and seeing it all it offers the frame again. */
+const FIT_ICON = {
+  frame: `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 5.5V2h3.5M10.5 2H14v3.5M14 10.5V14h-3.5M5.5 14H2v-3.5"/><rect x="5.5" y="5.5" width="5" height="5" rx=".5"/></svg>`,
+  all: `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2H2v4M10 2h4v4M14 10v4h-4M2 10v4h4M2 2l4.5 4.5M14 2l-4.5 4.5M14 14l-4.5-4.5M2 14l4.5-4.5"/></svg>`,
+};
+const fitWant = () => (V.axoFocus && V.axoWhole ? "frame" : "all");
+const fitWords = k => (k === "frame" ? `Frame the ${V.scheme ? "scheme" : "chosen lots"}` : "See it all, from the south-west, at the isometric's tilt");
+const fitButton = () => { const k = fitWant(); return `<button type="button" data-axo="fit" class="pl-axo-fit" aria-label="${h(fitWords(k))}" title="${h(fitWords(k))}">${FIT_ICON[k]}</button>`; };
+
 function axoSvg() {
   const R = V.read;
   if (!R || !R.lots.length) return `<p class="pl-empty">Zoom in on the map until the lots are drawn, then switch to the axonometric.</p>`;
@@ -1266,7 +1362,7 @@ function axoSvg() {
   }
   const view = (V.axoView || [0, 0, AXO_W, AXO_H]).map(v => +v.toFixed(1)).join(" ");
   return `<svg class="pl-axo" viewBox="${view}" data-zoom="${zoomWord()}" style="--s:${labelScale().toFixed(4)}" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="The lots in view from the ${from} and above, on the ground's contours: the buildings standing today as massing, the street trees, the streets by name, and over each chosen lot its setback line, the envelope its schedule allows and the tested one. Drag to move, scroll or press plus and minus to zoom, 0 to see it all; drag with the right button (or Shift and drag) to turn and tilt it, or use the Turn and Tilt dials, the turn buttons or the square brackets.">${inner}</svg>
-    <div class="pl-axo-tools" role="group" aria-label="Zoom, turn and tilt the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left 15 degrees">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right 15 degrees">⟳</button>${V.axoFocus ? `<button type="button" data-axo="frame" aria-label="Frame the ${V.scheme ? "scheme" : "chosen lots"}">Frame</button>` : ""}<button type="button" data-axo="all" aria-label="See it all, from the south-west, at the isometric's tilt">All</button>
+    <div class="pl-axo-tools" role="group" aria-label="Zoom, turn and tilt the axonometric"><button type="button" data-axo="in" aria-label="Zoom in">+</button><button type="button" data-axo="out" aria-label="Zoom out">−</button><button type="button" data-axo="left" aria-label="Turn the drawing left 15 degrees">⟲</button><button type="button" data-axo="right" aria-label="Turn the drawing right 15 degrees">⟳</button>${fitButton()}
       <div class="pl-axo-dials" title="Or drag with the right button: across to turn, up and down to tilt">
         <label>Turn <input type="range" data-dial="turn" min="0" max="359" step="1" value="${V.axoAngle || 0}"><output data-out="turn">${V.axoAngle || 0}°</output></label>
         <label>Tilt <input type="range" data-dial="tilt" min="${AXO_TILT[0]}" max="${AXO_TILT[1]}" step="1" value="${Math.round(axoTiltOf())}"><output data-out="tilt">${Math.round(axoTiltOf())}°</output></label>
@@ -1373,7 +1469,7 @@ function wireAxo(box) {
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoom(1.25); }
     else if (e.key === "[") { e.preventDefault(); turnTo((V.axoAngle || 0) - 15); }
     else if (e.key === "]") { e.preventDefault(); turnTo((V.axoAngle || 0) + 15); }
-    else if (e.key === "0") { e.preventDefault(); all(); }
+    else if (e.key === "0") { e.preventDefault(); all(); V.axoWhole = true; const fb = $("[data-axo='fit']", box); if (fb) { fb.innerHTML = FIT_ICON.frame; fb.setAttribute("aria-label", fitWords("frame")); fb.title = fitWords("frame"); } }
   });
   $$(".pl-axo-tools button", box).forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.axo;
@@ -1381,9 +1477,12 @@ function wireAxo(box) {
     // away from the scheme"), the view's middle otherwise; "Frame" brings the frame round them back
     const fp = focusPoint(get());
     if (k === "in") zoom(0.75, ...fp); else if (k === "out") zoom(1 / 0.75, ...fp);
-    else if (k === "frame") { V.axoUser = false; V.axoView = V.axoFocus ? frameOn(V.axoFocus) : null; svg.setAttribute("viewBox", (V.axoView || [0, 0, W, H]).join(" ")); relabel(); }
     else if (k === "left") turnTo((V.axoAngle || 0) - 15); else if (k === "right") turnTo((V.axoAngle || 0) + 15);
-    else { all(); if (V.axoAngle || V.axoTilt != null) turnTo(0, AXO_ISO_TILT); V.axoTilt = null; syncDials(); }
+    else if (k === "fit") {
+      if (fitWant() === "frame") { V.axoWhole = false; V.axoUser = false; V.axoView = frameOn(V.axoFocus); svg.setAttribute("viewBox", V.axoView.join(" ")); relabel(); }
+      else { all(); if (V.axoAngle || V.axoTilt != null) turnTo(0, AXO_ISO_TILT); V.axoTilt = null; syncDials(); V.axoWhole = true; }
+      const w = fitWant(); b.innerHTML = FIT_ICON[w]; b.setAttribute("aria-label", fitWords(w)); b.title = fitWords(w);
+    }
   }));
   // the two dials: the turn (the bearing the viewer stands at) and the tilt, each to the degree
   $$(".pl-axo-dials input", box).forEach(inp => inp.addEventListener("input", () => {
@@ -2274,6 +2373,9 @@ function chromeHtml() {
     // with a scheme the tested envelope is its limit, an outline (axoInner limitOnly), and the zoning in force steps aside
     axo && n && V.scheme && (V.tested || ownGiven()) ? key("k-limit-env", `${V.tested ? `${h(V.tested)}'s` : "your"} limit`) : axo && n ? key("k-tested", "envelope tested") : "",
     axo && n && !(V.scheme && (V.tested || ownGiven())) ? key("k-env", "envelope as zoned") : "",
+    // in plan, the building the test allows (paintMap) and the shadows, where drawn
+    !axo && proposedOn().kind === "test" ? key("k-tested", `${V.tested ? `the building ${h(V.tested)} allows` : "your envelope"}`) : "",
+    V.shadows && proposedOn().parts.length ? key("k-shadow", "shadows at the equinox, 10 am, noon, 2 pm") : "",
     key("k-chosen", "chosen"),
     !axo && (V.area || V.draw) ? key("k-area", (V.area || V.draw).kind === "corridor" ? "the corridor drawn" : "the block drawn") : "",
     n ? key("k-limit", "setback line") : "",
@@ -2307,9 +2409,18 @@ function chromeHtml() {
   return `<div class="pl-bar arch-bar">
       ${!V.sheetOpen ? `<button type="button" class="btn btn-small" id="pl-sheet-open">${n ? `Show the steps · ${n} lot${n === 1 ? "" : "s"}` : "Show the steps"}</button>` : ""}
       <div class="seg pl-mode" role="group" aria-label="The drawing"><button type="button" class="segbtn" data-mode="plan" aria-pressed="${V.mode === "plan"}">Plan</button><button type="button" class="segbtn" data-mode="axo" aria-pressed="${axo}">Axonometric</button></div>
+      ${shadowsButton()}
     </div>
     ${drawBar}
     <p class="pl-caption" role="status">${compass}<span class="pl-hint">${V.busy ? "Reading…" : h(V.hint)}</span><span class="pl-keys">${keys}</span>${zkey}</p>`;
+}
+
+/* The shadows' toggle (9 Dec 2026, Kai: "I also do not see the toggles for shadows"): the equinox shadows of what is
+   proposed, in plan and in the axonometric; kept per browser. Live once a scheme stands or a test is read. */
+function shadowsButton() {
+  const live = proposedOn().parts.length > 0;
+  const why = live ? "The shadows of what is proposed at the equinox, 10 am, noon and 2 pm" : "Shadows show once a building is proposed: a scheme from an architect, or a district tested on the lots chosen";
+  return `<button type="button" class="btn btn-small pl-shadows-btn" id="pl-shadows" aria-pressed="${!!(V.shadows && live)}"${live ? "" : ` aria-disabled="true"`} title="${h(why)}">Shadows</button>`;
 }
 
 /* The bar, the caption and the sheet are drawn again; the map itself is kept. */
@@ -2340,6 +2451,14 @@ function wire(root) {
   if (find) find.addEventListener("input", () => { V.find = find.value; });
   if (form) form.addEventListener("submit", e => { e.preventDefault(); findAddress(); });
   $$(".pl-mode .segbtn", root).forEach(b => b.addEventListener("click", () => { V.mode = b.dataset.mode; paint(); }));
+  const shadeBtn = $("#pl-shadows", root);
+  if (shadeBtn) shadeBtn.addEventListener("click", () => {
+    if (shadeBtn.getAttribute("aria-disabled") === "true") { setStatus(shadeBtn.title + ".", "info"); return; }
+    V.shadows = !V.shadows;
+    try { localStorage.setItem(SHADOWS_KEY, V.shadows ? "1" : "0"); } catch (e) { /* kept for this visit only */ }
+    paint();
+    const again = $("#pl-shadows"); if (again) again.focus();
+  });
   const open = $("#pl-sheet-open", root); if (open) open.addEventListener("click", () => { V.sheetOpen = true; paint(); const s = $("#pl-sheet-close"); if (s) s.focus(); });
   const close = $("#pl-sheet-close", root); if (close) close.addEventListener("click", () => { V.sheetOpen = false; paint(); const s = $("#pl-sheet-open"); if (s) s.focus(); });
   // a step's head opens or folds it; the others stay as they are

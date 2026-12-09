@@ -141,7 +141,7 @@ class ThePlannersPage(unittest.TestCase):
         self.assertIn("a rezoning is still needed", self.pl)
 
     def test_the_axonometric_frames_the_scheme(self):
-        self.assertIn('data-axo="frame"', self.pl)
+        self.assertIn('data-axo="fit"', self.pl)
         self.assertIn("${limitOnly ? test : \"\"}", self.pl)
 
 
@@ -201,6 +201,33 @@ class TheRemainder(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
         self.assertIn("pushResponse(c.dataset.outcome);", self.pl)
         self.assertIn("takeServerResponses(V.scheme, await api(`/api/runs/${issue.run_id}/responses`))", self.pl)
+
+
+class TheDrawingsAfterKai(unittest.TestCase):
+    """9 Dec 2026, Kai: the proposed building in plan, what stands today hidden under it, shadows, one fit button."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+
+    def test_the_building_a_test_allows_is_drawn_in_plan(self):
+        self.assertIn('className: "pl-test-mass"', self.pl)
+        self.assertIn("if (!P.lots.has(l.id)) for (const b of l.buildings_m || [])", self.pl)
+
+    def test_the_axonometric_leaves_out_what_stands_under_it(self):
+        self.assertIn("if (showsTest(l) || schemeLots.has(l.id)) continue;", self.pl)
+
+    def test_shadows_toggle_in_both_drawings(self):
+        self.assertIn('id="pl-shadows"', self.pl)
+        self.assertIn('const SHADOWS_KEY = "ffm.planner.shadows";', self.pl)
+        self.assertIn('className: "pl-shadow"', self.pl)
+        self.assertIn('"ax-shadow"', self.pl)
+        self.assertIn("import { sunShadows, tok } from", self.pl)
+
+    def test_one_button_frames_or_shows_it_all(self):
+        self.assertNotIn('data-axo="frame"', self.pl)
+        self.assertNotIn('data-axo="all"', self.pl)
+        self.assertIn('data-axo="fit"', self.pl)
 
 
 if __name__ == "__main__":

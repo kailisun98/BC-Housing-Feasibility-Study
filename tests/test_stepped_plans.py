@@ -14,7 +14,7 @@ import re
 import unittest
 from datetime import date
 
-from ffm import layout, massing, suggest
+from ffm import layout, limits, massing, suggest
 from ffm.engine import evaluate
 
 ON = date(2026, 12, 9)
@@ -169,6 +169,77 @@ class BlocksPastThePlateStayOffTheKey(unittest.TestCase):
         plans = svg.split('<g transform="translate(0.0 ')[0]
         bottoms = [float(y) + float(hh) for y, hh in re.findall(r'<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.]+" height="([\d.]+)"', plans)]
         self.assertLess(max(bottoms), key_y - 9)
+
+
+# The same lot at four storeys (9 Dec 2026, Kai, of the Site plan tab at 906 m² over four storeys: "the plate is incorrect
+# now... it is not extending to the end of the lot as it is supposed to", and of the block editor, "it also does not show
+# the correct unit counts"). Two whole storeys left 62 m² a storey for the top two, so the step-back was dropped and every
+# storey shrank to the floor area over the storeys; the start then kept the floor area's 15 homes while the plans placed 3.
+FOUR = {"front": 1.8, "rear": 1.8, "side": 1.8}
+MINE = {"studio": 0.5, "one_bed": 0.4, "two_bed": 0.1, "three_bed_plus": 0.0}
+
+
+def four_storeys():
+    return suggest.read_design(LOT, ON, {"tenure": "secured_market_rental", "storeys": 4, "setbacks_m": FOUR})["design"]
+
+
+class FourStoreysRunToTheLotsEnd(unittest.TestCase):
+    def test_one_whole_storey_where_two_would_leave_a_sliver(self):
+        self.assertEqual(limits.step_back(906, 384, 4), {"whole": 1, "upper_m2": 174.0})
+        self.assertEqual(limits.step_back(906, 384, 3), {"whole": 2, "upper_m2": 138.0}, "a step that works with the most whole storeys keeps them")
+        self.assertIsNone(limits.step_back(1530, 384, 4), "the top within 5% of the plate: no step")
+        self.assertIsNone(limits.step_back(420, 384, 4), "a sliver over the one whole storey: no step")
+
+    def test_the_lower_storey_fills_the_plate_the_setbacks_leave(self):
+        d = four_storeys()
+        self.assertIs(d["option"]["top_steps_back"], True)
+        self.assertIn("1 of the whole", d["words"])
+        _, m, _ = run(dict(d["option"], construction_type="mass_timber"))
+        pm = next(x for x in m["masses"] if x["name"] == "proposed")
+        self.assertEqual((pm["plate_width_m"], pm["plate_depth_m"]), (33.6, 11.6))
+        self.assertEqual(pm["upper"]["from_level"], 1)
+        self.assertAlmostEqual(pm["upper"]["x"] + pm["upper"]["w"], pm["footprint"][1][0], delta=0.05, msg="the top stands at the street corner")
+
+    def test_the_stairs_and_the_elevator_run_up_into_a_top_of_two_exits(self):
+        d = four_storeys()
+        opt = dict(d["option"], construction_type="mass_timber", units={"studio": 5, "one_bed": 4, "two_bed": 4, "three_bed_plus": 1})
+        _, m, L = run(opt)
+        up = L["plate"]["upper"]
+        self.assertGreater(up["w"] * up["d"], 150, "a top that needs two exits")
+        self.assertEqual(up["cores"], "through")
+        self.assertEqual(L["egress"]["status"], "pass")
+        self.assertEqual({f["status"] for f in L["egress"]["floors"]}, {"pass"})
+        self.assertEqual(L["egress"]["floors"][-1]["exits_required"], 2)
+        top = cores(L["floors"][-1])
+        self.assertEqual(len(top), 2)
+        for c in top:
+            self.assertTrue(up["x"] - 0.05 <= c[0] and c[0] + c[2] <= up["x"] + up["w"] + 0.05, "each of the top's cores stands inside it")
+            self.assertIn(c, cores(L["floors"][0]), "and on the ground floor under it")
+
+    def test_the_start_counts_what_the_plans_place(self):
+        d = four_storeys()
+        o = d["option"]
+        fixed = {"storeys": 4, "height_m": d["height_m"], "gfa_m2": d["gfa_m2"], "construction_type": "mass_timber", "setbacks_m": o["setbacks_m"], "top_steps_back": True}
+        S = suggest.suggest(LOT, [], ON, "outright", fixed=fixed, mix_shares=dict(MINE))
+        n = sum(S["option"]["units"].values())
+        self.assertGreater(n, 1, "the search no longer falls to a single studio")
+        note = S["fields"]["units.studio"]["note"]
+        self.assertIn(f"the plans place {n} on 4 floors of 33.6 × 11.6 m, the top stepped back, so {n} it is", note)
+        _, _, L = run(dict(S["option"], **o, construction_type="mass_timber", building_type="apartment"))
+        self.assertEqual((L["units_placed"], L["units_total"]), (n, n), "the block editor shows every home of the start placed")
+        self.assertEqual(L["egress"]["status"], "pass")
+
+
+class TheFamilyMinimumsKeepYourShares(unittest.TestCase):
+    def test_homes_moved_up_come_from_studios_and_one_bedrooms_alike(self):
+        mins = {"studio": 33, "one_bed": 49, "two_bed": 67, "three_bed_plus": 86}
+        fam = {"min_two_plus_bed_share": 0.35, "min_three_plus_bed_share": 0.05}
+        c, _ = suggest.unit_mix(705, mins, fam, 1.1, dict(MINE))
+        self.assertEqual(c, {"studio": 5, "one_bed": 4, "two_bed": 4, "three_bed_plus": 1}, "8 studios and 1 one-bedroom before")
+        self.assertGreaterEqual((c["two_bed"] + c["three_bed_plus"]) / sum(c.values()), 0.35)
+        # studios only (supportive housing): nothing to move, as before
+        c, _ = suggest.unit_mix(705, mins, fam, 1.1, {"studio": 1.0, "one_bed": 0.0, "two_bed": 0.0, "three_bed_plus": 0.0})
+        self.assertEqual((c["two_bed"], c["three_bed_plus"]), (0, 0))
 
 
 if __name__ == "__main__":

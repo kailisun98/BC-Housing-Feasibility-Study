@@ -261,6 +261,21 @@ def construction_values(results: list[dict]) -> dict[str, Any]:
     return v if v.get("construction_type") else {}
 
 
+def street_corner_right(site: dict, oriented: dict | None = None) -> bool:
+    """Whether the proposed mass stands at the lot's right-hand street corner, as `build` places it: the side the cross
+    street is on, read from the site's context frame; on a lot turned to a chosen front (`oriented`, boundary.oriented_ring),
+    where the old front street now meets the new front. `suggest.plans_for` steps the top back from the same end. Pure."""
+    cross = (((site.get("osm") or {}).get("frame") or {}).get("snapped_m") or {}).get("cross_street") or {}
+    at_right = cross.get("side") == "right"
+    if oriented is None:
+        oriented = boundary.oriented_ring(site)
+    if oriented and oriented["orientation"]["rotate_deg"] != 0:
+        # the lot was turned: the corner that matters is where the old front street now meets the new front.
+        # The old street side's outward normal (0, -1) turns to (sin θ, -cos θ); it is on the right where sin θ > 0.7.
+        at_right = math.sin(math.radians(oriented["orientation"]["rotate_deg"])) > 0.7
+    return at_right
+
+
 def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     results = ledger["results"]
     from .rules_loader import tested_district
@@ -408,12 +423,7 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     # 12 m; a shallow box gives what it has) and gives up width instead, so a wide, shallow lot gets a block,
     # not a strip. On a corner lot the block stands at the street corner: the side the cross street is on, read
     # from the site's context frame where one has been fetched.
-    cross = (((site.get("osm") or {}).get("frame") or {}).get("snapped_m") or {}).get("cross_street") or {}
-    at_right = cross.get("side") == "right"
-    if oriented and oriented["orientation"]["rotate_deg"] != 0:
-        # the lot was turned: the corner that matters is where the old front street now meets the new front.
-        # The old street side's outward normal (0, -1) turns to (sin θ, -cos θ); it is on the right where sin θ > 0.7.
-        at_right = math.sin(math.radians(oriented["orientation"]["rotate_deg"])) > 0.7
+    at_right = street_corner_right(site, oriented or {})
 
     # a tower slab as deep as its homes want (layout.program_slab_m: their areas over their rooms' window walls)
     from .layout import program_slab_m

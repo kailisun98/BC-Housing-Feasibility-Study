@@ -1096,6 +1096,31 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
                 B3 = _solve(site, option, ledger, sub(tw, S - P), copy.deepcopy(prog_b), geo)
                 if B3["units_placed"] >= B["units_placed"] and rank(B3) <= rank(B) and not (landed and B3["units_placed"] == B["units_placed"]):
                     B, aligned, landed = B3, True, True
+        # a top that needs two exits and takes no core from below: the lower floors laid out again with their largest
+        # core (its stairs and the elevator) moved inside the top, so the stairs and the elevator run through, kept where
+        # the building's exits are better, or no worse with as many homes (9 Dec 2026, Kai, 906 m² over four storeys of a
+        # 381 m² plate: the top's own core stood over no stair below, its two stairs 5.2 m apart against the 9 m asked)
+        lay = option.get("layout") if isinstance(option.get("layout"), dict) else {}
+        if not aligned and not lay.get("cores") and tw["w"] * tw["d"] > one_exit + 1e-6:
+            lower = [{k: z[k] for k in ("x", "y", "w", "d")} for z in A["floors"][-1]["zones"] if z["block"] == "core"]
+            big = max(range(len(lower)), key=lambda i: lower[i]["w"] * lower[i]["d"]) if lower else None
+            c = lower[big] if big is not None else None
+            if c and c["w"] <= tw["w"] + 1e-6 and c["y"] >= tw["y"] - 0.05 and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05:
+                nx = round(min(max(c["x"], tw["x"]), tw["x"] + tw["w"] - c["w"]), 2)
+                moved = [dict(k, x=nx) if i == big else k for i, k in enumerate(lower)]
+                clash = any(i != big and k["x"] < nx + c["w"] - 0.05 and nx < k["x"] + k["w"] - 0.05
+                            and k["y"] < c["y"] + c["d"] - 0.05 and c["y"] < k["y"] + k["d"] - 0.05 for i, k in enumerate(moved))
+                through = [k for k in moved if meets(k)]
+                whole = all(k["x"] >= tw["x"] - 0.05 and k["x"] + k["w"] <= tw["x"] + tw["w"] + 0.05 for k in through)
+                if abs(nx - c["x"]) > 0.05 and not clash and whole:
+                    A4 = _solve_plate(site, {**option, "layout": {**lay, "cores": moved}}, ledger, sub(pod, P), copy.deepcopy(prog))
+                    owed4 = {s["block"]: int(s["units"]) for s in A4["shortfall"] if s.get("units")}
+                    prog_b4 = {**prog_b, "units_total": sum(owed4.values()),
+                               "blocks": [{**b, "count": owed4[b["key"]], "area_m2": round(owed4[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed4.get(b["key"])]}
+                    B4 = _solve_plate(site, {**option, "layout": {**lay, "cores": through}}, ledger, sub(tw, S - P), prog_b4) if prog_b4["units_total"] else None
+                    both = lambda a, b: (max(rank(a), rank(b) if b else 0), -(a["units_placed"] + (b["units_placed"] if b else 0)))
+                    if both(A4, B4) <= both(A, B):
+                        A, B, aligned = A4, B4, True
     f2f = float(pm["floor_to_floor_m"])
     top = A["floors"][-1]["z"] + f2f
     floors = [dict(fl) for fl in A["floors"]]

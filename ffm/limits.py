@@ -259,13 +259,20 @@ def step_back(gfa_m2: Any, plate_m2: Any, storeys: Any) -> dict[str, Any] | None
         return None
     if p <= 0 or g <= 0 or n < 2:
         return None
-    whole = int(math.floor(g / p + 1e-9))
-    if whole < 1 or whole >= n:
+    most = int(math.floor(g / p + 1e-9))
+    if most < 1 or most >= n:
         return None
-    upper = (g - whole * p) / (n - whole)
-    if upper >= (1 - SPARE_MAX) * p or upper < PART_FLOOR_MIN * p:
-        return None
-    return {"whole": whole, "upper_m2": round(upper, 2)}
+    # the most storeys of the whole plate that leave each storey above them a floor of its own: where the rest over the
+    # top storeys is under PART_FLOOR_MIN of the plate each, one storey fewer takes the whole plate (9 Dec 2026, Kai, of
+    # 906 m² over four storeys of a 381 m² plate: two whole storeys left 62 m² a storey for the top two, so the step-back
+    # was dropped and every storey shrank to 226 m², "it is not extending to the end of the lot as it is supposed to")
+    for whole in range(most, 0, -1):
+        upper = (g - whole * p) / (n - whole)
+        if upper >= (1 - SPARE_MAX) * p:
+            return None
+        if upper >= PART_FLOOR_MIN * p:
+            return {"whole": whole, "upper_m2": round(upper, 2)}
+    return None
 
 
 def stepped_words(st: dict, plate_m2: float, storeys: int) -> str:

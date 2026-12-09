@@ -504,13 +504,15 @@ def floor_area_for_homes(units: dict[str, int], mins: dict[str, float], allowanc
 
 
 def plans_for(counts: dict[str, int], plate_w: float, plate_d: float, storeys: int, mins: dict[str, float], building: str | None = None,
-              step: dict | None = None, core_bay_m: float | None = None) -> dict | None:
+              step: dict | None = None, core_bay_m: float | None = None, step_right: bool = False, exits: dict | None = None) -> dict | None:
     """The layout's own solver (ffm/layout.py) on a bare massing of `storeys` plates of plate_w × plate_d m, the ground
     floor's amenity and services first, as a run lays them; a low building tried as a walk-up too; ground-oriented homes
     where `building` says so (25 Nov 2026: stop 02 counted townhouses with the corridor solver and said "a walk-up").
     `step` (limits.step_back: {"whole", "upper_m2"}): the top storeys stepped back, as massing.build draws the architect's
     building, the lower ones on the whole plate and the top ones on what is left along its longer side; `core_bay_m`, the
-    construction type's core bay (9 Dec 2026). None where there is nothing to lay out. Pure."""
+    construction type's core bay (9 Dec 2026); `step_right`, the top at the plate's right end, where massing.build puts it
+    on a lot whose street corner is on the right (`massing.street_corner_right`); `exits`, the exit rule's params
+    (bcbc.exits), so the plans keep the arrangement whose exits a run would keep. None where there is nothing to lay out. Pure."""
     from . import layout   # layout reads this module's ASSUMPTIONS, so it is imported here, not at the top
     n = sum(int(v or 0) for v in counts.values())
     if not (plate_w > 0 and plate_d > 0 and storeys and n):
@@ -522,23 +524,38 @@ def plans_for(counts: dict[str, int], plate_w: float, plate_d: float, storeys: i
     if step and building != "ground_oriented" and 0 < int(step.get("whole") or 0) < int(storeys) and float(step.get("upper_m2") or 0) > 0:
         a = float(step["upper_m2"])
         uw, ud = (a / plate_d, plate_d) if plate_w >= plate_d else (plate_w, a / plate_w)
-        mass["upper"] = {"x": 0.0, "y": 0.0, "w": round(uw, 2), "d": round(ud, 2), "area_m2": round(uw * ud, 1), "from_level": int(step["whole"])}
+        mass["upper"] = {"x": round(plate_w - uw, 2) if step_right and plate_w >= plate_d else 0.0, "y": 0.0, "w": round(uw, 2), "d": round(ud, 2), "area_m2": round(uw * ud, 1), "from_level": int(step["whole"])}
     m = {"origin": "", "warnings": [], "masses": [mass]}
     ledger = {"results": [{"rule_id": "bch.design_guidelines.unit_areas", "check": "unit_area_flags", "status": "info",
-                           "values": {"min_net_area_m2": dict(mins)}}], "run": {"as_of": "", "stamp": {"stamp": ""}}}
+                           "values": {"min_net_area_m2": dict(mins)}}]
+                         + ([{"rule_id": "bcbc.exits", "check": "info_only", "status": "info", "version_effective_from": "in force",
+                              "values": dict(exits)}] if exits else []),
+              "run": {"as_of": "", "stamp": {"stamp": ""}}}
     return layout.solve({}, {"units": dict(counts), "storeys": int(storeys), **({"building_type": building} if building == "ground_oriented" else {})}, ledger, m)
 
 
 def homes_placed(counts: dict[str, int], plate_w: float, plate_d: float, storeys: int, mins: dict[str, float], building: str | None = None,
-                 step: dict | None = None, core_bay_m: float | None = None) -> int:
+                 step: dict | None = None, core_bay_m: float | None = None, step_right: bool = False, exits: dict | None = None) -> int:
     """How many of these homes the plans place (`plans_for`); all of them where there is no plate to test. Pure."""
-    L = plans_for(counts, plate_w, plate_d, storeys, mins, building, step, core_bay_m)
+    L = plans_for(counts, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits)
     return sum(int(v or 0) for v in counts.values()) if L is None else int(L["units_placed"])
+
+
+def placed_by_type(L: dict | None) -> dict[str, int]:
+    """The homes a layout places, by type ({studio, one_bed, two_bed, three_bed_plus}), each counted once on its entry
+    floor; none where there is no layout. Pure."""
+    out = {k: 0 for k in MIX_KEYS}
+    for fl in (L or {}).get("floors") or []:
+        for z in fl.get("zones") or []:
+            if z.get("unit") in out:
+                out[z["unit"]] += 1
+    return out
 
 
 def fit_to_plans(net_area_m2: float, mins: dict[str, float], family: dict | None, allowance: float, shares: dict[str, float],
                  plate_w: float, plate_d: float, storeys: int, building: str | None = None,
-                 step: dict | None = None, core_bay_m: float | None = None) -> tuple[dict[str, int], float, int, int]:
+                 step: dict | None = None, core_bay_m: float | None = None, step_right: bool = False,
+                 exits: dict | None = None) -> tuple[dict[str, int], float, int, int]:
     """The homes `unit_mix` gives, cut to the most the plans place on the plate (17 Nov 2026: the floor area held 170
     homes at the minimums while the plans placed 114, and the money and the funders counted all 170). Returns the
     counts, the average area, how many the floor area alone held, and how many of the counts the plans place. A search
@@ -547,7 +564,9 @@ def fit_to_plans(net_area_m2: float, mins: dict[str, float], family: dict | None
     fell to zero), the floor area's count is kept and the placed number says how many of it the plans hold. Pure."""
     counts, avg = unit_mix(net_area_m2, mins, family, allowance, shares)
     alone = sum(counts.values())
-    placed = homes_placed(counts, plate_w, plate_d, storeys, mins, building, step, core_bay_m) if alone else 0
+    plans = lambda c: plans_for(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits)
+    places = lambda c: homes_placed(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits)
+    placed = places(counts) if alone else 0
     if not alone or placed >= alone:
         return counts, avg, alone, alone
     lo, hi, best = 0.0, net_area_m2, None
@@ -555,10 +574,25 @@ def fit_to_plans(net_area_m2: float, mins: dict[str, float], family: dict | None
         mid = (lo + hi) / 2
         c, a = unit_mix(mid, mins, family, allowance, shares)
         k = sum(c.values())
-        if k and homes_placed(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m) >= k:
+        if k and places(c) >= k:
             lo, best = mid, (c, a)
         else:
             hi = mid
+    if step and placed > (sum(best[0].values()) if best else 0):
+        # the architect's stepped building, where a home the mix asks for fits no floor of it (9 Dec 2026, a
+        # three-bedroom home 21 m long on the 4.9 m strips of a 11.6 m deep plate: every smaller count kept one, so the
+        # search fell to a single studio while the plans of the full count placed five): the homes are the ones those
+        # plans place, by type, so the start and the plans say the same number
+        got = placed_by_type(plans(counts))
+        for _ in range(3):
+            n_got = sum(got.values())
+            again = plans(got) if n_got else None
+            if again is None or int(again["units_placed"]) >= n_got:
+                break
+            got = placed_by_type(again)
+        n_got = sum(got.values())
+        if n_got:
+            return got, round(sum(got[k] * mins[k] * allowance for k in got if k in mins) / n_got, 1), alone, n_got
     if best is None:
         return counts, avg, alone, placed
     return best[0], best[1], alone, sum(best[0].values())
@@ -582,8 +616,13 @@ def unit_mix(net_area_m2: float, mins: dict[str, float], family: dict | None, al
     counts = _largest_remainder(n, shares)
     if family and n:
         s2, s3 = family.get("min_two_plus_bed_share", 0), family.get("min_three_plus_bed_share") or 0
+        # each home moved up to two bedrooms comes from the studios or the one-bedrooms, whichever is further over its
+        # share, so the two keep the proportion the shares give them (9 Dec 2026, Kai's 50 / 40 / 10 / 0: taken from the
+        # one-bedrooms alone, 15 homes became 8 studios and 1 one-bedroom); none moves once the one-bedrooms are gone
+        weight = lambda k: counts[k] / shares[k] if shares.get(k) else (float("inf") if counts[k] else -1.0)
         while (counts["two_bed"] + counts["three_bed_plus"]) / n + 1e-9 < s2 and counts["one_bed"] > 0:
-            counts["one_bed"] -= 1
+            src = "studio" if counts["studio"] > 0 and weight("studio") > weight("one_bed") else "one_bed"
+            counts[src] -= 1
             counts["two_bed"] += 1
         while counts["three_bed_plus"] / n + 1e-9 < s3 and counts["two_bed"] > 0:
             counts["two_bed"] -= 1
@@ -1058,6 +1097,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
     p_fam = _params(rules, on, "cov.family_units", district)
     p_areas = _params(rules, on, "bch.design_guidelines.unit_areas", district)
     step = None             # limits.step_back, where the homes were fitted on the architect's stepped building
+    from_plans = False      # the homes are the ones the stepped building's plans place, not a mix of the shares
     if gfa and p_areas:
         counts, avg = unit_mix(res_gfa * eff, p_areas["min_net_area_m2"], p_fam, allowance, shares)
         # the homes are the ones the plans place on the plate the massing draws, not only what the floor area holds;
@@ -1083,8 +1123,13 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                 if step:
                     pw, pd = bw, bd
             bay = (built or {}).get("core_bay_m")
+            # the top steps back from the end massing.build puts it at, so the plans tried here are the run's
+            from .massing import street_corner_right
+            right = bool(step) and street_corner_right(site)
+            # and with the exit rule a run reads, which decides how a stepped top takes its stairs (`layout._solve_tower`)
+            exits = _params(rules, on, "bcbc.exits", district) if step else None
             by_area = dict(counts)
-            counts, avg, alone, placed = fit_to_plans(res_gfa * eff, p_areas["min_net_area_m2"], p_fam, allowance, shares, pw, pd, int(storeys), building, step, bay)
+            counts, avg, alone, placed = fit_to_plans(res_gfa * eff, p_areas["min_net_area_m2"], p_fam, allowance, shares, pw, pd, int(storeys), building, step, bay, right, exits)
             kept = sum(counts.values())
             floors_words = f"{int(storeys)} floors of {pw:.1f} × {pd:.1f} m" + (", the top stepped back" if step else "")
             # the architect's own stepped building: the homes are the ones its plans place, however few (9 Dec 2026, Kai:
@@ -1101,7 +1146,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
                                "who": "Architect: lay out the plan in Edit blocks; the count here is the floor area's, not a plan's"})
             elif placed < kept:
                 # no count places whole: the floor area's count stands and the plan is the architect's (20 Nov 2026)
-                plans = plans_for(counts, pw, pd, int(storeys), p_areas["min_net_area_m2"], building, step, bay) or {}
+                plans = plans_for(counts, pw, pd, int(storeys), p_areas["min_net_area_m2"], building, step, bay, right, exits) or {}
                 short = [s for s in plans.get("shortfall") or [] if s.get("units")]
                 short_words = ", ".join(f"{s['units']} {s['label'].lower()} ({s['area_m2'] / s['units']:,.0f} m² each)" for s in short)
                 how = {"walkup": "beside one stair (a walk-up)", "point": "round a point tower's core", "ends": "at the street and lane ends of the plate, the stairs between them",
@@ -1114,6 +1159,18 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
             elif alone > kept:
                 fit_words = (f"; the floor area alone holds {alone} at these sizes, the plans place {kept} on {floors_words}, so {kept} it is"
                              + (" (the corridor, the stairs and the ground floor's amenity and services take the rest)" if step else ""))
+                # the homes the stepped building's plans place (`fit_to_plans`), where they fall short of the family-unit
+                # minimums: the larger homes those ask for fit no floor of it, and that is the architect's to resolve
+                s2 = float((p_fam or {}).get("min_two_plus_bed_share") or 0)
+                s3 = float((p_fam or {}).get("min_three_plus_bed_share") or 0)
+                two_plus = counts.get("two_bed", 0) + counts.get("three_bed_plus", 0)
+                if step and kept and (two_plus / kept + 1e-9 < s2 or counts.get("three_bed_plus", 0) / kept + 1e-9 < s3):
+                    from_plans = True
+                    fit_words += "; these are the homes those plans place, short of the family-unit minimums (cov.family_units)"
+                    unsure.append({"key": "plan", "why": f"the plans place {two_plus} of {kept} homes with two or more bedrooms ({two_plus / kept * 100:.0f}%, against {s2 * 100:.0f}%)"
+                                                        + (f" and {counts.get('three_bed_plus', 0)} with three ({s3 * 100:.0f}% asked)" if s3 else "")
+                                                        + f" on {floors_words}: the larger homes the family-unit minimums ask for fit no floor of these plans",
+                                   "who": "Architect: a wider plate or fewer storeys, or the larger homes laid out by hand in Edit blocks"})
         # an outright building holds no more homes than the schedule allows on a lot (5 Dec 2026, the cohousing
         # walk-through: "Outright · 10 homes" at stop 02, then "7 homes exceed the schedule's 6" in the memo); the floor
         # area stays, so each home is larger
@@ -1131,7 +1188,7 @@ def suggest(site: dict, programs: list[str] | None, on: date, candidate: str = "
         base = _largest_remainder(n, shares) if n else counts
         moved = sum(max(0, counts[k] - base[k]) for k in ("two_bed", "three_bed_plus"))
         moved_words = (f"; the family-unit minimums (cov.family_units) moved {moved} home{'s' if moved != 1 else ''} to more bedrooms than {'your' if mine is not None else 'the starting'} shares gave"
-                       if moved else "")
+                       if moved and not from_plans else "")
         for k, v in counts.items():
             fields[f"units.{k}"] = {"value": v, "rule_id": "bch.design_guidelines.unit_areas", "basis": mix_basis,
                                     "note": f"{n} units at an average {avg} m² net ({int((allowance - 1) * 100)}% over the BC Housing minimums) in {gfa * eff:,.0f} m² net, in {shares_words}; family minimums from cov.family_units" + moved_words + fit_words}

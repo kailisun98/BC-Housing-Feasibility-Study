@@ -3694,6 +3694,46 @@ addresses stay out of the repository). `tests/test_dec9_fixes.py`.
   building's blocks and places one in its own building. Checked in the browser on a 15.24 × 38.1 m R1-1 test lot
   (ground and floor 2, a pick in the rear building, a drag flagged as an overlap, Start again).
 
+## Four storeys stepped to the lot's end, the stairs through the top, the start's count (9 Dec 2026)
+
+Kai, of 609 Heatley Ave (R3-1 tested, yards 1.8 m all round, 906 m² over four storeys of mass timber, a mix of
+50/40/10/0): "the plate is incorrect now... it is not extending to the end of the lot as it is supposed to", then "it
+also does not show the correct unit counts", "in the blocking tool". Each fixed in the engine:
+- **The plate.** `limits.step_back` took only the most whole storeys (floor of floor area over plate). Where that left
+  the storeys above under `PART_FLOOR_MIN` of a plate, it gave no step, and the plate shrank to the floor area over the
+  storeys (226 m²). It now tries one whole storey fewer each time and takes the first that leaves each storey above at
+  least `PART_FLOOR_MIN`; still None where the top would be within `SPARE_MAX` of the plate. 906 m² on a 381 m² plate
+  over four storeys: one whole storey and three of 175 m². This stands over "under `PART_FLOOR_MIN` (25%) of it" in the
+  8 Dec section (`step_back(720, 352.26, 3)` is now {1, 183.87}; `step_back(400, 352.26, 3)` is still None).
+- **The stairs through the top.** In `_solve_tower`, a top over one exit's 150 m² with no core aligned and no
+  `layout.cores` tries the lower floors again with their largest core moved inside the top (clamped to it; skipped on a
+  clash, or where a core the top meets is not wholly inside), and the top on those cores (B4). It is kept where it
+  places as many homes with exits no worse, and the plate says "through". On Heatley the 7.4 m core and the end stair
+  stand under the 15.3 m top at the Keefer end.
+- **The start's count.** It now equals what the run places:
+  - `plans_for(..., step_right, exits)` puts the top at the plate's right end where the street corner is on the right
+    (`massing.street_corner_right`, factored out of `build`), as the run does. It carries the exit rule (bcbc.exits,
+    with a `version_effective_from`) in its bare ledger, since `_solve_tower` reads a top's exits only with it; without
+    it the start skipped B4 and counted a home the run could not place (5 against 4).
+  - `fit_to_plans` on a stepped building takes what the plans place of the full count where that beats the bisected
+    count (`placed_by_type`, checked again up to three times). The three-bedroom fitted nowhere and the bisection fell
+    to one studio.
+  - Where those homes miss the family-unit minimums (cov.family_units), the units' note says so and an unsure item
+    `plan` names the architect's ways round: a wider plate, fewer storeys, the larger homes by hand.
+- **The mix.** `unit_mix`'s family move takes from whichever of studio and one-bed is furthest over its share (count
+  over share), and stops when the one-beds run out, so a studio-only supportive mix stays studios. Kai's 50/40/10/0 at
+  705 m² net: 5 studios, 4 one-beds, 4 two-beds, 1 three-bed by area (the one-beds had been emptied first). The
+  family minimums (35% with two or more bedrooms, 5% with three, on a rezoning) are why the larger homes rise.
+- **Checked in the browser** on 609 Heatley Ave as Kai had it: the Site plan's plate is 33.3 × 11.43 m, the whole plate
+  box, its top stepped to the Keefer end; the start says 4 homes (3 one-bed, 1 two-bed) and the block editor places
+  4 of 4, exits passing. Start against run on that lot: 3 storeys 8 of 8, 4 storeys 4 of 4, 5 storeys 6 of 6,
+  6 storeys 7 of 7, exits passing in each.
+- The yield at four storeys is low: the 11.4 m plate gives 4.9 m strips, the homes at the asked sizes run 8 to 21 m
+  along them, and the 7.4 m lift core takes much of a 175 m² top. Three storeys place 8.
+- All 27 committed runs are unchanged. `tests/test_stepped_plans.py` (`FourStoreysRunToTheLotsEnd`,
+  `TheFamilyMinimumsKeepYourShares`), `tests/test_setbacks_north_up.py`; 1,278 tests.
+- Not done: three stairs for 4 to 6 storey slabs (a lift-only core), after the review.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -50,7 +50,10 @@ class TheTopStepsBack(unittest.TestCase):
     def test_no_step_where_none_is_wanted(self):
         self.assertIsNone(limits.step_back(1056.8, 352.26, 3), "the floor area fills every storey")
         self.assertIsNone(limits.step_back(1040, 352.26, 3), "the top would stand within 5% of the plate")
-        self.assertIsNone(limits.step_back(720, 352.26, 3), "a sliver of a top storey is not drawn")
+        self.assertIsNone(limits.step_back(400, 352.26, 3), "a sliver of a top storey is not drawn")
+        # where two whole storeys would leave a sliver on top, one whole storey and two of what is left are drawn
+        # (9 Dec 2026, Kai: the plate is to run to the end of the lot)
+        self.assertEqual(limits.step_back(720, 352.26, 3), {"whole": 1, "upper_m2": 183.87})
         self.assertIsNone(limits.step_back(300, 352.26, 1))
         self.assertIsNone(limits.step_back(906, 0, 3))
 

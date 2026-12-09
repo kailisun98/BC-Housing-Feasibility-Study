@@ -2380,6 +2380,9 @@ html:not(.settled) .panes { transition: none; }
 .coh-cap { margin: 0 0 6px; }
 .coh-block tr.coh-over th, .coh-block tr.coh-over td:not(:last-child) { color: var(--muted); }
 .coh-over-note { display: block; font-size: 11.5px; font-weight: 500; color: var(--s-uncertain-text); white-space: nowrap; }
+/* the room a space has in an R1-1 form's shared rooms (8 Dec 2026), on a line under its name, in the page's own case */
+.coh-block .coh-room { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.coh-rooms .btn { margin-top: 6px; }
 .cohousing-card { margin-top: 14px; }
 .cohousing-card h3 { margin: 0 0 6px; font: 600 15px/1.3 var(--sans); }
 

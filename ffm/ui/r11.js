@@ -67,13 +67,21 @@ export function r11ChecksHtml(R, all = true) {
     ${rows ? `<div class="r11-scroll" tabindex="0" role="region" aria-label="The R1-1 figures against their limits"><table class="r11-table"><thead><tr><th scope="col">Figure</th><th scope="col">This form</th><th scope="col">Limit</th><th scope="col">Standing</th><th scope="col">Clause</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}`;
 }
 
+/* What was cut from a building to keep every storey full within FSR 1.00: its depth, and its width once the depth was
+   at its least (r11.effective, 8 Dec 2026). */
+function cutWords(b) {
+  const m = v => `${fmtNum(Number(v).toFixed(1))} m`;
+  const cuts = [b.trimmed_from_m ? `depth cut from ${m(b.trimmed_from_m)}` : "", b.narrowed_from_m ? `width cut from ${m(b.narrowed_from_m)}` : ""].filter(Boolean);
+  return cuts.length ? h(` · ${cuts.join(" and ")} to keep FSR 1.00`) : "";
+}
+
 /* The buildings as configured: each one's size, storeys and what is laid into it, floor by floor. */
 export function r11BuildingsHtml(R) {
   const O = (R || {}).option || {};
   const blocks = (O.blocks || []).map(b => {
     const floors = (b.floors || []).map(f => `<li><span class="cont">${h(f.name)}</span> ${h(f.units.join(" · "))}${f.core ? " · stair core" : ""}</li>`).join("");
     const homes = (b.unit_list || []).map(u => u.kind ? `${u.key} ${String(u.name).toLowerCase()}` : `${u.key} ${u.beds ? `${u.beds}-bed` : "studio"}${u.den ? " + den" : ""} ${m2(u.area_est_m2)}`).join(", ");
-    return `<div><dt>${h(b.name)}</dt><dd><b>${h(dims(b))}</b> <span class="cont">${h(b.storeys)} ${Number(b.storeys) === 1 ? "storey" : "storeys"}, ${h(fmtNum(b.height_m))} m${b.trimmed_from_m ? ` · depth cut from ${h(fmtNum(Number(b.trimmed_from_m).toFixed(1)))} m to keep FSR 1.00` : ""}</span>
+    return `<div><dt>${h(b.name)}</dt><dd><b>${h(dims(b))}</b> <span class="cont">${h(b.storeys)} ${Number(b.storeys) === 1 ? "storey" : "storeys"}, ${h(fmtNum(b.height_m))} m${cutWords(b)}</span>
         <span class="arch-why">${h(String((b.design || {}).layout || "").replace(/ x /g, " × "))}</span>
         <ul class="r11-floors">${floors}</ul><span class="arch-why">${h(homes)}${isCat(R) ? " (each a share of the footprint)" : ""}</span></dd></div>`;
   }).join("");
@@ -129,13 +137,40 @@ export function r11Body(D, ask, busy, err) {
   const ten = (C.tenures || []).find(t => t.key === O.tenure) || {};
   const acc = C.access || [];
   const accNow = acc.find(a => a.key === O.access) || {};
-  const picks = `<div class="arch-pair">
-      ${select("r11-units", "Number of homes", (C.dwellings || []).map(n => [n, String(n)]), O.units, ten.max_units ? `Up to ${ten.max_units} here: ${one(ten.name).toLowerCase()} (s.${cl(ten.clause)}). The tenure is set at zoning and setbacks.` : "")}
-      ${select("r11-ground", "Ground floor", (C.ground_uses || []).map(g => [g.key, g.name]), O.ground_use)}
+  // rowhouses or the tool's pick (8 Dec 2026, Kai: "rowhouses should work?"), each with the most homes it lays out here
+  const hs = C.homes_as || [], asNow = O.homes_as || "any", rows = asNow === "rows";
+  const homesAs = hs.length ? `<div class="arch-field"><span class="arch-label" id="r11-homes-as-l">Homes laid out as</span>
+      <div class="arch-chips" role="group" aria-labelledby="r11-homes-as-l">${hs.map(x => `<button type="button" class="arch-chip" id="r11-homes-as-${h(x.key)}" data-r11-homes-as="${h(x.key)}" aria-pressed="${asNow === x.key}"${x.offered ? "" : " disabled"} title="${h(x.offered ? x.note : x.why || "")}">${h(x.key === "any" ? "The tool's pick" : x.name)}${x.most ? ` <span>up to ${h(x.most)}</span>` : ""}</button>`).join("")}</div>
+      <span class="arch-note">${h((hs.find(x => x.key === asNow) || {}).note || "")}</span></div>` : "";
+  const units = select("r11-units", "Number of homes", (C.dwellings || []).map(n => [n, String(n)]), O.units, ten.max_units ? `Up to ${ten.max_units} here: ${one(ten.name).toLowerCase()} (s.${cl(ten.clause)}). The tenure is set at zoning and setbacks.` : "");
+  // a row has homes on its ground floor and no upper home for a stair to reach: a shop, a day care or a shared stair is
+  // not asked of it; the residents' shared space is, as a whole row, the common house (8 Dec 2026)
+  const grounds = (C.ground_uses || []).filter(g => !rows || g.key === "residential" || g.key === "collective")
+    .map(g => [g.key, rows ? (g.key === "collective" ? "A common house" : "Homes only") : g.name]);
+  const ground = select("r11-ground", rows ? "Shared space" : "Ground floor", grounds, O.ground_use);
+  const picks = rows ? `<div class="arch-pair">${units}${ground}</div>` : `<div class="arch-pair">
+      ${units}
+      ${ground}
     </div>
     ${select("r11-access", "Upper homes reached by", acc.map(a => [a.key, a.name + (a.offered === false ? " (does not fit)" : ""), a.offered === false]), O.access, (acc.find(a => a.offered === false) || {}).why || "")}`;
   const mixCtl = mixChooser(O.mix || {});
-  return `${form}${court}${picks}${drawnHtml(D, R, busy, err, lane, mixCtl)}`;
+  return `${form}${court}${homesAs}${picks}${sharedRooms(C, O, rows)}${drawnHtml(D, R, busy, err, lane, mixCtl)}`;
+}
+
+/* How many of the first building's ground-floor cells (with rowhouses, whole rows) are the residents' shared rooms
+   (8 Dec 2026, the cohousing walk-through: the group's shared spaces go in them, cohousing.place). Each choice says the
+   most homes it leaves that meet the family-unit minimum (r11.configure's own pick) and the floor of one room; more rooms
+   can leave more homes (a whole shared ground floor under stacked flats), so no order is promised. Shown with the
+   collective space only. */
+function sharedRooms(C, O, rows) {
+  const ch = C.common || [];
+  if (!ch.length || O.ground_use !== "collective") return "";
+  const now = Number(O.common) || 1;
+  const chips = ch.map(c => `<button type="button" class="arch-chip" data-r11-common="${h(c.key)}" aria-pressed="${now === c.key}"${c.offered ? "" : " disabled"} title="${h(c.offered ? `${c.name}${c.room_m2 ? `, about ${fmtNum(c.room_m2)} m² each` : ""}, up to ${c.most} homes` : c.why || "")}">${h(c.name)} <span>${c.offered ? `${h(c.most)} ${c.most === 1 ? "home" : "homes"}` : "none fit"}</span></button>`).join("");
+  const cur = ch.find(c => c.key === now) || {};
+  return `<div class="arch-field"><span class="arch-label" id="r11-common-l">${rows ? "Common houses" : "Shared rooms"}</span>
+      <div class="arch-chips" role="group" aria-labelledby="r11-common-l">${chips}</div>
+      <span class="arch-note">${cur.room_m2 ? `About ${h(fmtNum(cur.room_m2))} m² ${rows ? "a floor in each house" : "each"}, in the ${rows ? "first row" : "first building's ground floor"}: ` : ""}the residents' own rooms, not homes, where the shared spaces go. Each choice gives the most homes it leaves that still meet the family-unit minimum.</span></div>`;
 }
 
 /* The homes by type (8 Dec 2026, Kai: "Allow architect to choose unit count ... look at total area available and show
@@ -201,11 +236,21 @@ export function wireR11(el, ask, set) {
   $$("[data-r11-scheme]").forEach(b => b.addEventListener("click", () => set(a => { a.scheme = b.dataset.r11Scheme; fresh(a); })));
   // a catalogue design that fits: drawn as the building (the engine falls back to the first that fits)
   $$("[data-r11-cat]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.scheme = CAT; a.catalogue = b.dataset.r11Cat; }); }));
+  // rowhouses or the tool's pick: the counts that fit change, so the count and the mix start over
+  $$("[data-r11-homes-as]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.homes_as = b.dataset.r11HomesAs; fresh(a); }); }));
   const pick = (id, key, num, restart) => { const s = $(id); if (s) s.addEventListener("change", () => set(a => { a[key] = num ? numOr(s.value) : s.value; if (restart) fresh(a); })); };
   pick("#r11-courtyard", "courtyard_m", true, true);
   pick("#r11-rear", "rear_depth_m", true, true);
   pick("#r11-ground", "ground", false, true);
   pick("#r11-access", "access", false, true);
+  // how many shared rooms (or common houses): the homes that fit change, so the count and the mix start over
+  $$("[data-r11-common]").forEach(b => b.addEventListener("click", () => { if (b.getAttribute("aria-pressed") !== "true") set(a => { a.common = Number(b.dataset.r11Common); fresh(a); }); }));
+  // a change asked from elsewhere on the step (the households' "Give them the ground floor", cohousing.js roomsLine)
+  $$("[data-r11-set]").forEach(b => b.addEventListener("click", () => {
+    let ask = null;
+    try { ask = JSON.parse(b.dataset.r11Set); } catch (e) { return; }
+    if (ask && typeof ask === "object") set(a => { Object.assign(a, ask); fresh(a); });
+  }));
   const u = $("#r11-units");
   if (u) u.addEventListener("change", () => set(a => { a.units = numOr(u.value); delete a.mix; }));
   const auto = $("#r11-mix-auto");

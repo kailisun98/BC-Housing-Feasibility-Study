@@ -4,7 +4,7 @@
    (ffm/cohousing.py); this asks, shows and puts the answers on the option. The shared spaces are the option's own
    programs (option.layout.extra_programs), so the plans, the package and the Revit schedule already carry them. */
 
-import { $, $$, fmtNum, h, setStatus, toast, todayISO } from "./core/util.js";
+import { $, $$, fmtNum, h, marked, setStatus, toast, todayISO } from "./core/util.js";
 import { guide, state } from "./core/state.js";
 import { postJSON } from "./core/api.js";
 import { OPTION_FIELDS } from "./fields.js";
@@ -96,20 +96,62 @@ function capLine(cap) {
   return `<p class="dd-line coh-cap">${h(d)} allows up to <b>${h(cap.homes)} homes</b> on a lot outright${h(cap.words)} <span class="cont">(${h(cap.clause)})</span>. A mix with more households needs a rezoning, which only City Council can grant.</p>`;
 }
 
-/* Stop 02's row: "Shared spaces and the mixes that may work". Empty unless the reader is a cohousing planner. */
-export function cohousingBlock(o, renderAgain) {
+/* Where the option is an R1-1 form (8 Dec 2026, the cohousing walk-through): the room each shared space has, from the
+   engine's first fit into the form's shared rooms (cohousing.place, the same the plans draw), or that it has none. */
+function roomOf(C, s) {
+  const list = (C && C.rooms && C.shared) || [];
+  const hit = list.find(x => x.in !== "common_house" && x.label === s.label && Number(x.area_m2) === Number(s.area_m2));
+  if (!hit) return "";
+  return hit.room ? `<span class="cont">${h(hit.room)}</span>` : marked("uncertain", "No room");
+}
+
+/* The line under the list on an R1-1 form: how its shared rooms hold the list, and, at the architect's step 03 where the
+   form's controls are (`withControls`), a button that gives what has no room a place: the ground floor's collective
+   space, or one more shared room (a common house with rowhouses). r11.js wires [data-r11-set]. */
+function roomsLine(C, withControls) {
+  const R = C && C.rooms;
+  if (!R) return "";
+  const m2 = x => `${fmtNum(Math.round(x))} m²`;
+  const word = R.rows ? "common house" : "shared room";
+  const btn = (ask, label) => withControls ? ` <button type="button" class="btn btn-small" data-r11-set="${h(JSON.stringify(ask))}">${h(label)}</button>` : "";
+  if (!R.rooms.length) {
+    return `<p class="dd-line warn-text coh-rooms">This form's ground floor is homes, so the shared spaces have no room in it.${btn({ ground: "collective" }, R.rows ? "Make a row a common house" : "Give them the ground floor")}`
+      + `${withControls ? "" : " The architect gives them one at step 03."}</p>`;
+  }
+  const n = R.common || 1;
+  const free = R.rooms.reduce((t, r) => t + Number(r.free_m2 || 0), 0), most = Math.max(...R.rooms.map(r => Number(r.free_m2 || 0)));
+  const whole = Math.max(...R.rooms.map(r => Number(r.area_m2 || 0)));
+  const where = `${n} ${word}${n === 1 ? "" : "s"}${R.rows ? "" : " on the ground floor"}, ${m2(R.rooms_m2)}`;
+  const listed = xs => h(xs.map(s => `${s.label} ${m2(s.area_m2)}`).join(", "));
+  // larger than a whole room (with rowhouses, one floor of a common house): another room of the same size does not help
+  const big = R.left.filter(s => Number(s.area_m2) > whole + 1), rest = R.left.filter(s => !big.includes(s));
+  if (R.left.length) {
+    return `<p class="dd-line warn-text coh-rooms">In ${h(where)}: `
+      + (big.length ? `${listed(big)} ${big.length === 1 ? "is" : "are"} larger than a whole room (${h(m2(whole))}${R.rows ? ", one floor of a common house" : ""}): make ${big.length === 1 ? "it" : "them"} smaller, or split ${big.length === 1 ? "it" : "them"} in two. ` : "")
+      + (rest.length ? `No room for ${listed(rest)}; the largest room left has ${h(m2(most))}. Make ${rest.length === 1 ? "it" : "them"} smaller, or give ${rest.length === 1 ? "it" : "them"} a room.` : "")
+      + `${rest.length && n < 3 ? btn({ ground: "collective", common: n + 1 }, `Make it ${n + 1} ${word}s`) : ""}</p>`;
+  }
+  return `<p class="dd-line coh-rooms">Every space has a room, in ${h(where)}${free >= 1 ? `; ${h(m2(free))} not yet given a use` : ""}. The plans draw each one where it is listed.</p>`;
+}
+
+/* Stop 02's row: "Shared spaces and the mixes that may work". Empty unless the reader is a cohousing planner.
+   `withControls`: drawn at the architect's step 03, beside the R1-1 form's own controls. */
+export function cohousingBlock(o, renderAgain, withControls = false) {
   if (!isCohousing() || !o) return "";
   const C = guide.cohousing;
-  // read again whenever the floor, the homes or the shared area on the card changed since the last reading
-  const key = [o.gfa_m2, Object.values(o.units || {}).join("-"), sharedOf(o).map(s => s.area_m2).join("-")].join("|");
+  // read again whenever the floor, the homes, the shared area or the R1-1 form's ground floor changed since the last reading
+  const r11 = o.r11 || {};
+  const key = [o.gfa_m2, Object.values(o.units || {}).join("-"), sharedOf(o).map(s => s.area_m2).join("-"), [r11.scheme, r11.ground, r11.common, r11.homes_as].join(",")].join("|");
   if ((!C || guide.cohousingKey !== key) && !guide.cohousingBusy) { guide.cohousingKey = key; setTimeout(() => load(o, renderAgain), 0); }
   stageOption = o;
   const shared = sharedOf(o);
-  const rows = shared.map((s, i) => `<tr><th scope="row">${h(s.label)}</th><td class="num"><input type="number" class="coh-area" data-i="${i}" min="1" step="1" value="${h(s.area_m2)}" aria-label="${h(s.label)}, area in square metres"> m²</td><td><button type="button" class="btn btn-quiet btn-small coh-remove" data-i="${i}" aria-label="Remove ${h(s.label)}">Remove</button></td></tr>`).join("");
+  const rooms = !!(C && C.rooms) && !inHouse();
+  // the room a space has sits under its name: a column of its own pushed Remove out of the sheet's narrow column
+  const rows = shared.map((s, i) => `<tr><th scope="row">${h(s.label)}${rooms ? `<span class="coh-room">${roomOf(C, s)}</span>` : ""}</th><td class="num"><input type="number" class="coh-area" data-i="${i}" min="1" step="1" value="${h(s.area_m2)}" aria-label="${h(s.label)}, area in square metres"> m²</td><td><button type="button" class="btn btn-quiet btn-small coh-remove" data-i="${i}" aria-label="Remove ${h(s.label)}">Remove</button></td></tr>`).join("");
   const total = shared.reduce((t, s) => t + Number(s.area_m2), 0);
   const usual = C && C.usual ? C.usual : [];
   const share = inHouse() ? ` <span class="cont">· in the common house</span>` : o.gfa_m2 ? ` <span class="cont">· ${Math.round(total / o.gfa_m2 * 100)}% of the floor</span>` : "";
-  const table = houseLine(C) + (shared.length ? `<table class="plain coh-shared"><tbody>${rows}</tbody><tfoot><tr><th scope="row">Shared, in all</th><td class="num"><b>${h(fmtNum(Math.round(total)))} m²</b>${share}</td><td></td></tr></tfoot></table>`
+  const table = houseLine(C) + (shared.length ? `<table class="plain coh-shared"><tbody>${rows}</tbody><tfoot><tr><th scope="row">Shared, in all</th><td class="num"><b>${h(fmtNum(Math.round(total)))} m²</b>${share}</td><td></td></tr></tfoot></table>${rooms ? roomsLine(C, withControls) : ""}`
     : `<p class="help">No shared spaces yet. A group usually shares a common room with a kitchen, a guest room, a workshop and a laundry.</p>`);
   const add = `<div class="form-actions coh-add">
       ${!shared.length && usual.length ? `<button type="button" class="btn btn-small" id="coh-usual">Add the usual shared spaces${C && C.households ? ` for ${C.households} households` : ""}</button>` : ""}
@@ -120,8 +162,9 @@ export function cohousingBlock(o, renderAgain) {
     : C && (C.mixes || []).length ? `${capLine(C.mixes[0].cap)}<table class="plain coh-mixes"><thead><tr><th scope="col">Mix</th><th scope="col">Households</th><th scope="col">Homes</th><th><span class="sr-only">Use</span></th></tr></thead><tbody>${C.mixes.map((m, i) => `<tr${m.over_cap ? ` class="coh-over"` : ""}><th scope="row">${h((m.id.charAt(0).toUpperCase() + m.id.slice(1)).replace(/_/g, " "))} <span class="cont">· ${h(m.note)}</span></th><td class="num"><b>${h(m.households)}</b>${m.over_cap ? `<span class="coh-over-note">over ${h(m.cap.homes)}: a rezoning</span>` : ""}</td><td>${h(mixWords(m.units))}</td><td><button type="button" class="btn btn-small coh-use" data-i="${i}">Use this mix</button></td></tr>`).join("")}</tbody></table>
         <p class="help">What ${h(fmtNum(Math.round(C.mixes[0].net_for_homes_m2)))} m² of home floor holds ${inHouse() ? "with the shared spaces in the common house" : "once the shared spaces are out"}, at the smallest home sizes the rules name plus a tenth. A starting point: the run tests the mix you keep.</p>`
     : C ? `<p class="help">No mix could be worked out: the option has no floor area yet, or the rules hold no home sizes.</p>` : "";
+  // an R1-1 form lays out its own homes and their mix (the homes by type under "The homes and the buildings")
   return `<div><dt>Shared spaces</dt><dd><div class="coh-block" id="coh-block">${table}${add}</div></dd></div>
-      <div><dt>Mixes that may work</dt><dd><div class="coh-block">${mixes}</div></dd></div>`;
+      ${C && C.rooms ? "" : `<div><dt>Mixes that may work</dt><dd><div class="coh-block">${mixes}</div></dd></div>`}`;
 }
 
 export function wireCohousing(el, renderAgain) {

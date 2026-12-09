@@ -1008,7 +1008,7 @@ function adopt(o) {
   A.d = { storeys: Number(o.storeys) || null, f2f: Number(o.floor_to_floor_m) || null, sb, gfa: Number(o.gfa_m2) || null, ctype: o.construction_type || null, btype: o.building_type || null, r11: {} };
   // an R1-1 form: what was asked of it comes back, and its own figures are the engine's again, not asked ones
   if (o.r11 && typeof o.r11 === "object") {
-    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
+    for (const k of ["scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "catalogue", "homes_as", "common"]) if (o.r11[k] != null) A.d.r11[k] = clone(o.r11[k]);
     A.d.storeys = null; A.d.f2f = null; A.d.sb = {}; A.d.gfa = null; A.d.btype = null;
   }
   A.less = false;
@@ -1067,7 +1067,7 @@ function railHtml() {
       ${groupHtml("parcel", archHome() ? "Your lot" : "The site", siteSum(), `${parcelFacts(site, false)}<p><button type="button" class="btn btn-quiet btn-small" id="arch-another">${archHome() ? "Another lot" : "Another site"}</button></p>`)}
       ${groupHtml("lot", archHome() ? "What your zoning allows" : "Zoning and setbacks", lotSum(), lotBody())}
       ${groupHtml("building", archHome() ? "Your building" : "The building", buildingSum(), buildingBody())}
-      ${archCoop() && !isR11(A.D) ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
+      ${archCoop() ? groupHtml("homes", "Households and shared spaces", coopHouseholdsSum(previewOption()), coopHouseholdsHtml(previewOption(), redraw).replace(/<h3 class="pl-sub" id="coop-hh-h">[^<]*<\/h3>/, "")) : ""}
       ${isR11(A.D) || archCoop() ? "" : groupHtml("homes", "Homes and sizes", (k => `${k} ${k === 1 ? "home" : "homes"}`)(homesOf(A.touched && A.S ? (A.S.option || {}).units : o.units)), homesBody().replace(/<h3 class="pl-sub" id="arch-homes-h">[^<]*<\/h3>/, ""))}
       ${archMoney() ? groupHtml("money", archHome() ? "A rough cost" : "The money", moneySum(), moneyBody()) : ""}
       ${archCoop() ? groupHtml("coop", "Co-op funding and cost", coopSum(), coopBody()) : ""}

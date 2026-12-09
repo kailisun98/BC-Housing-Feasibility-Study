@@ -1164,10 +1164,18 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
     # where no plan was drawn for it: homes with their own doors, so no corridor, lobby or shared core is asked for
     cells = spec.get("cells") if isinstance(spec.get("cells"), list) else None
     from_form = False
+    if i:
+        # the spaces the brief adds (a cohousing group's shared spaces) are the first building's to hold, once: every
+        # building took a copy, and the plans listed each one as short once a building (8 Dec 2026, the cohousing walk-through)
+        lay.pop("extra_programs", None)
     if cells and not lay.get("zones") and not lay.get("cores"):
         zs = form_zones(b, cells)
         if zs:
             lay["zones"], from_form = zs, True
+            if i == 0:
+                lay["zones"] = shared_rooms(zs, spec, lay.get("extra_programs"))
+                from .cohousing import rooms_of
+                whole = max([r["area_m2"] for r in rooms_of(spec)] or [0.0])
     sub = {**option, "units": dict(units or {}), "storeys": b["storeys"], "height_m": b["height_m"], "gfa_m2": b["gfa_m2"], "layout": lay,
            "massing": {k: v for k, v in (option.get("massing") or {}).items() if k not in ("buildings", "form")}}
     sub.pop("residential_gfa_m2", None)
@@ -1177,6 +1185,8 @@ def building_option(option: dict, massing: dict, blds: list[dict], i: int) -> tu
         lay["form"] = {"no_amenity": True, **({"unit_gross_m2": spec["unit_min_m2"]} if isinstance(spec.get("unit_min_m2"), dict) else {})}
     if from_form:
         sub["_from_form"] = True
+        if i == 0 and cells and any(c.get("kind") == "common" for row in cells for c in row or [] if isinstance(c, dict)):
+            sub["_shared_room_m2"] = whole      # the largest shared room, for what the plans could not put in one
     if i:
         for k in ("non_residential_gfa_m2", "accessible_units", "beds"):
             sub.pop(k, None)
@@ -1230,12 +1240,62 @@ def form_zones(b: dict, cells: list) -> dict[str, list[dict]]:
             except (TypeError, ValueError, KeyError):
                 continue
             z = {"block": str(c.get("block")), "x": round(xa, 2), "y": round(ya, 2), "w": round(round(xb, 2) - round(xa, 2), 2), "d": round(round(yb, 2) - round(ya, 2), 2)}
-            for k in ("home", "levels", "name", "stairs"):
+            for k in ("home", "levels", "name", "stairs", "key", "kind"):
                 if c.get(k) is not None:
                     z[k] = c[k]
             zs.append(z)
         out[str(lv)] = zs
     return out if any(out.values()) else {}
+
+
+SPARE_SHARED = "Shared, not yet given a use"
+
+
+def shared_rooms(zones: dict[str, list[dict]], spec: dict, extra: Any) -> dict[str, list[dict]]:
+    """An R1-1 form's shared rooms (the cells of kind "common", limits.r11_cells) given to the group's shared spaces
+    (option.layout.extra_programs) as cohousing.place puts them, first fit in the list's order: each room is cut along
+    its longer side into one block a space (kind "other", by its label, so the plans count it against the program),
+    and what is left of it stays an amenity named as not yet given a use. A space no room holds is left to the program,
+    where the plans list it once as short. Unchanged without shared rooms or spaces (8 Dec 2026). Pure."""
+    from .cohousing import _spaces, place, rooms_of
+    spaces = _spaces(extra)
+    rms = rooms_of(spec)
+    if not spaces or not rms:
+        return zones
+    plan = place(spaces, rms)
+    by_room = {(r["level"], r["key"]): j for j, r in enumerate(plan["rooms"])}
+    sizes: dict[int, list] = {}
+    for p in plan["placed"]:
+        sizes.setdefault(p["room"], []).append((p["label"], p["area_m2"]))
+    out: dict[str, list[dict]] = {}
+    for lv, zs in zones.items():
+        row: list[dict] = []
+        for z in zs:
+            j = by_room.get((int(lv), str(z.get("key") or ""))) if z.get("kind") == "common" else None
+            holds = sizes.get(j, []) if j is not None else []
+            if not holds:
+                row.append(z)
+                continue
+            along_x = z["w"] >= z["d"]
+            span, other = (z["w"], z["d"]) if along_x else (z["d"], z["w"])
+            at = z["x"] if along_x else z["y"]
+            end = at + span
+            for label, area in holds:
+                cut = min(end - at, area / other) if other > 0 else 0.0
+                nxt = round(at + cut, 2)
+                piece = {"block": "other", "label": label, "x": round(at, 2) if along_x else z["x"], "y": z["y"] if along_x else round(at, 2),
+                         "w": round(nxt - round(at, 2), 2) if along_x else z["w"], "d": z["d"] if along_x else round(nxt - round(at, 2), 2)}
+                row.append(piece)
+                at = nxt
+            if end - at > 0.3:
+                row.append({"block": "amenity", "name": SPARE_SHARED, "x": round(at, 2) if along_x else z["x"], "y": z["y"] if along_x else round(at, 2),
+                            "w": round(end - at, 2) if along_x else z["w"], "d": z["d"] if along_x else round(end - at, 2)})
+            elif row and end - at > 0:
+                # a sliver left by the rounding goes to the last space
+                last = row[-1]
+                last["w" if along_x else "d"] = round(last["w" if along_x else "d"] + end - at, 2)
+        out[lv] = row
+    return out
 
 
 def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds: list[dict]) -> dict[str, Any]:
@@ -1258,6 +1318,12 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
         if (sub.get("layout") or {}).get("form"):
             # the adjacency rules are an apartment building's (a corridor, a core, an amenity room): not read on a multiplex
             Li["adjacencies"] = []
+        whole = sub.get("_shared_room_m2")
+        if whole:
+            # a shared space larger than a whole shared room (one floor of a common house): another room does not hold it
+            for s in Li.get("shortfall") or []:
+                if isinstance(s, dict) and s.get("block") == "other" and float(s.get("area_m2") or 0) > whole + 1.0:
+                    s["larger_than_room_m2"] = round(whole, 1)
         each.append(Li)
     listed = [{"key": str(b["key"]), "name": b["name"], "storeys": b["storeys"], "width_m": b["width_m"], "depth_m": b["depth_m"],
                "units_total": L.get("units_total"), "units_placed": L.get("units_placed"), "problems": len(L.get("geometry") or []),

@@ -179,16 +179,25 @@ export function unverifiedLine(L) {
 /* What the drawings found that the rules did not: homes that did not fit the plate, and hand-placed blocks that
    overlap or sit outside it. They join answer 3 with the architect named (15 Nov 2026: before, they stayed on FIG 03
    while the answers priced every home). Pure. */
+export function sharedSpacesItem(spaces) {
+  const m2 = spaces.reduce((t, s) => t + (Number(s.area_m2) || 0), 0);
+  return { title: "Shared spaces with no room", status: "conditional",
+    action: `Architect: the plans give no room to ${spaces.map(s => `${s.label} ${fmtNum(Math.round(Number(s.area_m2) || 0))} m²${s.larger_than_room_m2 ? `, larger than a whole shared room (${fmtNum(Math.round(Number(s.larger_than_room_m2)))} m²)` : ""}`).join("; ")} (${fmtNum(Math.round(m2))} m² in all). Give them one (on an R1-1 lot, the collective space on the ground floor, more shared rooms, or a common house in a row of rowhouses), make them smaller, or take them off the list.` };
+}
+
 export function layoutOpenItems(run) {
   const lay = run && run.layout;
   if (!lay) return [];
   const out = [];
-  const short = (lay.shortfall || []).filter(s => s.units || s.area_m2);
+  // the spaces the brief adds (a cohousing group's shared spaces) on a row of their own (8 Dec 2026; twin of memo.py)
+  const all = (lay.shortfall || []).filter(s => s.units || s.area_m2);
+  const spaces = all.filter(s => s.block === "other" && !s.units), short = all.filter(s => !spaces.includes(s));
   if (short.length && lay.units_total) {
     const words = short.map(s => `${s.units ? s.units + " " : ""}${String(s.label || "").toLowerCase()}`).join(", ");
     out.push({ title: "Homes that do not fit the plate", status: "conditional",
       action: `Architect: ${lay.units_placed} of ${lay.units_total} homes fit the plate on ${(lay.floors || []).length} floors; did not fit: ${words}. More storeys, a larger plate or a smaller program. ${archMoney() ? "The rules" : "The funders' checks"} count all ${lay.units_total}; the money counts the ${lay.units_placed} placed.` });
   }
+  if (spaces.length) out.push(sharedSpacesItem(spaces));
   // the floor area the rules test against the floor area the plans draw (25 Nov 2026; twin of memo.layout_open_items)
   const tot = lay.totals || {}, tested = Number(tot.gfa_tested_m2), drawn = ((lay.area_schedule || {}).totals || {}).gross_m2;
   if (tested && drawn != null && tested - drawn > Math.max(10, 0.05 * tested)) {

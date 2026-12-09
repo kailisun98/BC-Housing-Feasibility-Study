@@ -13,6 +13,8 @@ capital cost) and does the group's arithmetic on it:
     guide(site, option, on)              what stop 02 shows before a run (the server and the static page both return it)
     common_house(site, option)           the house kept on the lot as the group's common house, and whether the shared
                                          spaces put in it fit its floor
+    rooms(option), place(spaces, rooms)  an R1-1 form's shared rooms (r11's collective space) and the list put in them,
+                                         first fit; the plans draw the same placement (layout.shared_rooms)
 
 The shared spaces live on the option as `layout.extra_programs` [{label, area_m2}], which the plans already place as
 blocks, so they are in the floor area, the plans, the package and the Revit schedule with nothing new to carry.
@@ -71,6 +73,95 @@ def _shared_of(option: dict) -> list[dict[str, Any]]:
     return _spaces((option.get("layout") or {}).get("extra_programs"))
 
 
+FIT_GRACE_M2 = 1.0      # the plans' own grace on a program's area (layout.place_zones reads 1 m² short as placed)
+FLOOR_WORDS = lambda lv: "ground floor" if lv == 0 else f"level {lv + 1}"
+
+
+def rooms_of(building: dict | None) -> list[dict[str, Any]]:
+    """The rooms an R1-1 form gives the residents in one of its buildings (r11 ground use "collective", 8 Dec 2026, the
+    cohousing walk-through): each shared cell (limits.r11_cells, kind "common") floor by floor, with its floor area
+    from the building's width and depth. A common house in a row of rowhouses is a room on each of its floors.
+    [{key, name, level, area_m2}], in the order the plans draw them. Pure."""
+    b = building if isinstance(building, dict) else {}
+    try:
+        w, d = float(b.get("w") or 0), float(b.get("d") or 0)
+    except (TypeError, ValueError):
+        return []
+    out = []
+    for lv, row in enumerate(b.get("cells") or []):
+        for c in row or []:
+            if not (isinstance(c, dict) and c.get("kind") == "common"):
+                continue
+            try:
+                a = w * d * (float(c["a1"]) - float(c["a0"])) * (float(c["b1"]) - float(c["b0"]))
+            except (TypeError, ValueError, KeyError):
+                continue
+            out.append({"key": str(c.get("key") or ""), "name": str(c.get("name") or "Common room"), "level": lv, "area_m2": round(a, 1)})
+    return out
+
+
+def rooms(option: dict) -> list[dict[str, Any]] | None:
+    """The shared rooms of the option's R1-1 form (its first building, where limits.r11_design puts them), or None
+    where the option is not an R1-1 form drawn from its cells (another building places the spaces as programs)."""
+    blds = (option.get("massing") or {}).get("buildings") if isinstance(option.get("massing"), dict) else None
+    if not (isinstance(blds, list) and blds and isinstance(blds[0], dict) and isinstance(blds[0].get("cells"), list)):
+        return None
+    return rooms_of(blds[0])
+
+
+def place(spaces: list[dict[str, Any]], rms: list[dict[str, Any]]) -> dict[str, Any]:
+    """The group's shared spaces put into the form's shared rooms, first fit in the list's order (the group's own
+    order, the common room first): each space into the first room with floor left for it. A space larger than every
+    room left has no room; it is listed once, as not placed. The plans draw the same placement
+    (layout.building_option), so the page, the memo and the drawings agree. Pure.
+
+    {"rooms": [{key, name, level, area_m2, holds: [label], free_m2}], "placed": [{label, area_m2, room}], "left": [...]}"""
+    out = [{**r, "holds": [], "free_m2": float(r["area_m2"])} for r in rms]
+    placed, left = [], []
+    for s in spaces:
+        at = next((i for i, r in enumerate(out) if s["area_m2"] <= r["free_m2"] + FIT_GRACE_M2), None)
+        if at is None:
+            left.append(dict(s))
+            continue
+        r = out[at]
+        r["holds"].append(s["label"])
+        r["free_m2"] = max(0.0, r["free_m2"] - s["area_m2"])
+        placed.append({**s, "room": at, "room_words": f"{r['name']}, {FLOOR_WORDS(r['level'])}"})
+    for r in out:
+        r["free_m2"] = round(r["free_m2"], 1)
+    return {"rooms": out, "placed": placed, "left": left,
+            "rooms_m2": round(sum(r["area_m2"] for r in out), 1), "left_m2": round(sum(s["area_m2"] for s in left), 1)}
+
+
+def _form_rooms(option: dict, spaces: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Where the option is an R1-1 form: its shared rooms and what the list puts in each, with what the ground floor
+    asks (option.r11 {ground, common, homes_as}) so the page can offer a room for what has none. None otherwise."""
+    rms = rooms(option)
+    if rms is None:
+        return None
+    r11 = option.get("r11") if isinstance(option.get("r11"), dict) else {}
+    return {**place(spaces, rms), "ground": r11.get("ground") or "residential", "common": len({r["key"] for r in rms}),
+            "rows": r11.get("homes_as") == "rows"}
+
+
+def _with_rooms(shared: list[dict[str, Any]], form: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Each shared space in the new building with the room it has in an R1-1 form (`room`, words) or none
+    (`room` None, `no_room` True). Unchanged where the option is no R1-1 form."""
+    if not form:
+        return shared
+    at = {}
+    for p in form["placed"]:
+        at.setdefault((p["label"], p["area_m2"]), []).append(p["room_words"])
+    out = []
+    for s in shared:
+        if s.get("in") == "common_house":
+            out.append(s)
+            continue
+        got = at.get((s["label"], s["area_m2"])) or []
+        out.append({**s, "room": got.pop(0)} if got else {**s, "room": None, "no_room": True})
+    return out
+
+
 def _in_house_of(option: dict) -> list[dict[str, Any]]:
     """The shared spaces the group puts in the house it keeps (option.common_house.shared; 5 Dec 2026, wish list piece 2)."""
     return _spaces((option.get("common_house") or {}).get("shared") if isinstance(option.get("common_house"), dict) else None)
@@ -102,11 +193,13 @@ def guide(site: dict, option: dict, on: date, rules: list[Rule] | None = None) -
     house = common_house(site, option)
     new = _shared_of(option)
     inside = _in_house_of(option) if house else []
-    shared = [{**s, "in": "common_house"} for s in inside] + [{**s, "in": "new"} for s in new]
+    form = _form_rooms(option, new)
+    shared = _with_rooms([{**s, "in": "common_house"} for s in inside] + [{**s, "in": "new"} for s in new], form)
     new_m2 = round(sum(s["area_m2"] for s in new), 1)
+    # an R1-1 form lays out its own homes and mix (r11.py), so the presets' mixes are not offered for it
     return {"households": households, "shared": shared, "shared_m2": round(sum(s["area_m2"] for s in shared), 1), "new_shared_m2": new_m2,
-            "usual": shared_spaces(households), "common_house": house,
-            "mixes": mixes(site, on, option.get("gfa_m2"), new_m2, rules)}
+            "usual": shared_spaces(households), "common_house": house, "rooms": form,
+            "mixes": [] if form is not None else mixes(site, on, option.get("gfa_m2"), new_m2, rules)}
 
 
 def mixes(site: dict, on: date, gfa_m2: float | None, shared_m2: float = 0.0, rules: list[Rule] | None = None) -> list[dict[str, Any]]:
@@ -157,7 +250,8 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
     # take none of the new floor and none of its cost
     house = common_house(site, option)
     new = _shared_of(option)
-    shared = [{**s, "in": "common_house"} for s in (_in_house_of(option) if house else [])] + [{**s, "in": "new"} for s in new]
+    form = _form_rooms(option, new)
+    shared = _with_rooms([{**s, "in": "common_house"} for s in (_in_house_of(option) if house else [])] + [{**s, "in": "new"} for s in new], form)
     shared_m2 = round(sum(s["area_m2"] for s in shared), 1)
     new_m2 = round(sum(s["area_m2"] for s in new), 1)
     gfa = option.get("gfa_m2") if isinstance(option.get("gfa_m2"), (int, float)) else None
@@ -189,7 +283,7 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         "households": households,
         "shared": shared, "shared_m2": shared_m2, "new_shared_m2": new_m2,
         "shared_share": round(new_m2 / gfa, 3) if gfa else None,
-        "common_house": house,
+        "common_house": house, "rooms": form,
         "floor_m2": gfa,
         "floor_per_household_m2": round(gfa / households, 1) if (gfa and households) else None,
         "homes": homes,

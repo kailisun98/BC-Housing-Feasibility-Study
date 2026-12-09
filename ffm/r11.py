@@ -141,6 +141,27 @@ GROUND_USES: list = [
     {"key": "daycare", "name": "Child day care facility", "cell": {"key": "D", "name": "Child day care", "kind": "daycare"},
      "note": "A child day care facility is a conditional approval use [2.1]; up to 10% of the permitted floor area is excluded from floor area if the Director of Planning is satisfied there is a need in the neighbourhood [4.1.2(m)]."},
 ]
+# How many of the first building's ground-floor homes give way to the residents' shared rooms (8 Dec 2026, the cohousing
+# walk-through: a group's common room, guest room, workshop and laundry had no room in any R1-1 form, so the plans
+# listed them as not fitting). One room by default, up to COMMON_MAX; where the homes are rowhouses a shared room is a
+# whole row from the ground to the roof, the common house.
+COMMON_MAX = 3
+
+
+def _ground_cells(ground: dict, common: Any = 1, rows: bool = False) -> list:
+    """The cells the first building's ground floor gives to its ground use: one for a shop or a day care; `common` of
+    them for the residents' collective space, keyed C (one) or C1, C2… (several), each a common house where the homes
+    are rows. None for a residential ground floor."""
+    cell = ground.get("cell")
+    if not cell:
+        return []
+    if cell["kind"] != "common":
+        return [dict(cell)]
+    k = max(1, min(COMMON_MAX, int(common or 1)))
+    name = "Common house" if rows else cell["name"]
+    return [{**cell, "name": name, **({"key": "C" + str(j + 1)} if k > 1 else {})} for j in range(k)]
+
+
 MIN_UNIT_WIDTH_M = 4.5
 MIN_UNIT_DEPTH_M = 6.5
 TARGET_UNIT_WIDTH_M = 5.8
@@ -444,25 +465,46 @@ def _a2(c: dict) -> str:
     return "|" + str(c["across"]) + "x" + str(c["deep"]) + ("m" if c.get("mixed") else "")
 
 
-def candidates(b: dict, reserve_ground: bool, access: str) -> list:
-    """Candidate layouts of one building: `across` units wide, `deep` units deep."""
+# What the homes are laid out as (8 Dec 2026, Kai on a corner assembly fronted on its long side: "rowhouses should
+# work?"). "any" is Lotwise's own pick, the layout whose smallest home is largest for each count; "rows" holds every
+# building to a row of townhouses one deep, each home with its own door at grade and running from the ground to the
+# roof, front to back. A row is still one building, so the 17.4 m maximum width [3.1.2.10] keeps it to three homes
+# at the 4.5 m least; a longer front takes two rows in the side-by-side form.
+HOMES_AS: list = [
+    {"key": "any", "name": "Flats or two-level homes, the tool's pick", "note": "For each count of homes, the layout whose smallest home is largest: stacked flats, flats under two-level homes, or townhouses."},
+    {"key": "rows", "name": "Rowhouses", "note": "Every building a row of townhouses one deep: each home its own door at grade, from the ground to the roof and from the front wall to the back. "
+     "One building is at most " + _num(RULES["max_width_m"]["value"]) + " m wide [" + RULES["max_width_m"]["clause"] + "], so a row holds at most three homes of at least " + _num(MIN_UNIT_WIDTH_M) + " m; "
+     "a longer front takes two rows side by side."},
+]
+ROWS_NOTE = "Rowhouses are each entered at grade by their own door and run from the ground to the roof"
+
+
+def candidates(b: dict, reserve_ground: int, access: str, rows: bool = False) -> list:
+    """Candidate layouts of one building: `across` units wide, `deep` units deep. `reserve_ground`: how many of the
+    ground floor's cells are not homes (a shop, a day care, the residents' shared rooms; True reads as one). `rows`:
+    townhouses one deep only (HOMES_AS "rows"), whatever the stair asked, which a row has no room for; a reserved cell
+    is then a whole row, the common house, and at least one home stays in the building."""
+    rg = int(reserve_ground or 0)
+    if rows:
+        w, nf = b["width_m"], _floors_of(b)
+        return [{"layout": "townhouse", "across": a, "deep": 1, "cells": a, "total": a - rg, "levels": nf}
+                for a in (1, 2, 3) if (a == 1 or w / a >= MIN_UNIT_WIDTH_M) and a - rg >= 1]
     w = b["width_m"] - CORE_W if access == "core" else b["width_m"]
     d, nf, out = b["depth_m"], _floors_of(b), []
     across_opts = [a for a in (1, 2, 3) if (a == 1 or w / a >= MIN_UNIT_WIDTH_M) and (access != "core" or a <= 2)]
     deep_opts = [1, 2] if d >= MIN_TWO_DEEP_M else [1]
-    rg = 1 if reserve_ground else 0
     for a in across_opts:
         for dp in deep_opts:
             cells = a * dp
             if cells == 1 and dp == 2:
                 continue
-            if not reserve_ground:
+            if not rg:
                 out.append({"layout": "townhouse", "across": a, "deep": dp, "cells": cells, "total": cells, "levels": nf})
-            if nf >= 3:
+            if nf >= 3 and rg <= cells:
                 out.append({"layout": "flats_over", "across": a, "deep": dp, "cells": cells, "total": 2 * cells - rg, "levels": nf})
-            if nf >= 2 or reserve_ground:
+            if (nf >= 2 or rg) and rg <= cells:
                 out.append({"layout": "stacked", "across": a, "deep": dp, "cells": cells, "total": nf * cells - rg, "levels": nf})
-            if nf == 1 and not reserve_ground:
+            if nf == 1 and not rg:
                 out.append({"layout": "stacked", "across": a, "deep": dp, "cells": cells, "total": cells, "levels": 1})
             # "mixed": one unit fewer on the ground floor (a wider ground unit), for the counts in between
             if dp == 1 and a >= 2:
@@ -510,7 +552,20 @@ def _norm_opts(opts: Any) -> dict:
     else:
         mix = None
     fsr_fit = o.get("fsr_fit") is not False
-    return {"tenure": tenure, "ground": ground, "access": access, "units": units, "mix": mix, "fsr_fit": fsr_fit}
+    homes_as = "rows" if o.get("homes_as") == "rows" else "any"
+    common = o.get("common")
+    if isinstance(common, float) and _is_num(common) and common.is_integer():
+        common = int(common)
+    common = common if isinstance(common, int) and not isinstance(common, bool) and 1 <= common <= COMMON_MAX else 1
+    return {"tenure": tenure, "ground": ground, "access": access, "units": units, "mix": mix, "fsr_fit": fsr_fit, "homes_as": homes_as, "common": common}
+
+
+def _first_cells(o: dict) -> list:
+    """The first building's ground cells as the (normalised) options ask them. With rowhouses only shared rows: a shop
+    or a day care needs a ground floor under homes, and configure sets it aside and says so."""
+    rows = o["homes_as"] == "rows"
+    cells = _ground_cells(_ground_of(o["ground"]), o["common"], rows)
+    return [] if rows and any(c["kind"] != "common" for c in cells) else cells
 
 
 def effective(form: dict, ev: dict, opts: dict | None = None) -> dict:
@@ -544,17 +599,47 @@ def effective(form: dict, ev: dict, opts: dict | None = None) -> dict:
                 nb.update(depth_m=d, d=d, footprint_m2=b["footprint_m2"] * d / b["depth_m"], trimmed_from_m=b["depth_m"])
                 new.append(nb)
             blds = new
-    return {"buildings": blds, "notes": notes}
+            # where the depth stops at MIN_UNIT_DEPTH_M and every storey full is still over (8 Dec 2026, Kai: "narrow
+            # them", two rows of rowhouses side by side on a shallow long front), the front-row buildings are narrowed
+            # too, by one ratio, each against its own side yard (building B, side 2, against the right one) so that a
+            # gap between two only grows; never under MIN_BUILDING_WIDTH_M
+            front = sum(b["footprint_m2"] * _floors_of(b) for b in blds if b["key"] != "rear")
+            if fixed + front > allowed + 1e-6 and front > 0:
+                rw = max(0.0, allowed - fixed) / front
+                new = []
+                for b in blds:
+                    w = max(MIN_BUILDING_WIDTH_M, math.floor(b["width_m"] * rw * 100) / 100)
+                    if b["key"] == "rear" or w >= b["width_m"] - 0.005:
+                        new.append(b)
+                        continue
+                    notes.append(b["name"] + " width trimmed from " + _fmt(b["width_m"], 2) + " to " + _fmt(w, 2) + " m, against its side yard: at the "
+                                 + _num(MIN_UNIT_DEPTH_M) + " m least depth every storey full was still over FSR " + _num(UNIT_RULES["fsr_max"]["value"])
+                                 + " [" + UNIT_RULES["fsr_max"]["clause"] + "].")
+                    nb = dict(b)
+                    nb.update(width_m=w, w=w, x=b["x"] + b["width_m"] - w if b["key"] == "B" else b["x"],
+                              footprint_m2=b["footprint_m2"] * w / b["width_m"], narrowed_from_m=b["width_m"])
+                    new.append(nb)
+                blds = new
+    # the side-by-side gap as the buildings now stand: it grows where they were narrowed
+    gaps = list(form.get("gaps") or [])
+    ab = {b["key"]: b for b in blds}
+    if "A" in ab and "B" in ab and any(b.get("narrowed_from_m") for b in blds):
+        gap = ab["B"]["x"] - (ab["A"]["x"] + ab["A"]["width_m"])
+        gaps = [dict(g, value_m=round(gap, 4)) if g.get("kind") == "side" else g for g in gaps]
+        notes.append("The gap between the two buildings grows to " + _fmt(gap, 2) + " m.")
+    return {"buildings": blds, "notes": notes, "gaps": gaps}
 
 
 def achievable(form: dict, ev: dict, opts: dict | None = None) -> list:
     """Every total unit count the form can hold, each with the best combination of layouts (the one whose smallest
     unit is largest), under the tenure's maximum: [{"total", "picks", "score"}] by total."""
     o = _norm_opts(opts)
-    ground = _ground_of(o["ground"])
     lim = max_units(ev, o["tenure"])["value"]
     blds = effective(form, ev, o)["buildings"]
-    cands = [candidates(b, bool(ground["cell"]) and i == 0, "core" if o["access"] == "core" and b["key"] != "rear" else "exterior") for i, b in enumerate(blds)]
+    rows = o["homes_as"] == "rows"
+    first = len(_first_cells(o))
+    cands = [candidates(b, first if i == 0 else 0, "core" if o["access"] == "core" and b["key"] != "rear" else "exterior", rows)
+             for i, b in enumerate(blds)]
     by_total: dict = {}
     if blds:
         for picks in product(*cands):
@@ -746,19 +831,19 @@ def _size_homes(blocks: list, t_of: dict) -> None:
             u["upgraded"] = False
 
 
-def _blocks_for_total(eff: list, by_total: dict, total: int, ground: dict, access: dict) -> list | None:
+def _blocks_for_total(eff: list, by_total: dict, total: int, first: list, access: dict) -> list | None:
     pick = by_total.get(total)
     if not pick:
         return None
     out, nxt = [], 1
     for i, b in enumerate(eff):
-        blk, nxt = _block_for(b, pick["picks"][i], nxt, ground["cell"] if i == 0 else None,
+        blk, nxt = _block_for(b, pick["picks"][i], nxt, first if i == 0 else None,
                               "core" if access["key"] == "core" and b["key"] != "rear" else "exterior")
         out.append(blk)
     return out
 
 
-def mix_room(eff: list, all_: list, counts: dict, cap: int, ground: dict, access: dict) -> dict:
+def mix_room(eff: list, all_: list, counts: dict, cap: int, first: list, access: dict) -> dict:
     """What the floor area holds: for each type the most homes of it that fit with the other counts as they are (under
     the tenure's cap on homes), the floor area for homes, and an example of what is buildable (as many three-bedrooms as
     fit, then two-bedrooms, one-bedrooms and studios)."""
@@ -769,11 +854,11 @@ def mix_room(eff: list, all_: list, counts: dict, cap: int, ground: dict, access
         key = tuple(c.get(t, 0) for t in MIX_TYPES)
         if key not in cache:
             total = sum(key)
-            blks = _blocks_for_total(eff, by_total, total, ground, access) if 0 < total <= cap else None
+            blks = _blocks_for_total(eff, by_total, total, first, access) if 0 < total <= cap else None
             cache[key] = bool(blks) and _assign(blks, c)[1]
         return cache[key]
     best = all_[-1]["total"] if all_ else 0
-    blks = _blocks_for_total(eff, by_total, best, ground, access) if best else None
+    blks = _blocks_for_total(eff, by_total, best, first, access) if best else None
     home_m2 = sum(_home_floors(blks)[0].values()) if blks else 0.0
 
     def most(t: int, c: dict) -> int:
@@ -799,24 +884,42 @@ def _floor_name(f: int) -> str:
     return ["Ground", "Second", "Third", "Fourth"][f] if f < 4 else "Level " + str(f + 1)
 
 
-def _layout_text(c: dict, b: dict) -> str:
+def _layout_text(c: dict, b: dict, ground_cells: list | None = None) -> str:
+    """The form in a sentence. `ground_cells` (_ground_cells) are the ground cells given to a shop, a day care or the
+    residents' shared rooms: said by name, not counted as flats (8 Dec 2026: "2 ground-floor flats" read over a common
+    room and one flat)."""
     cell_w, cell_d, nf = b["width_m"] / c["across"], b["depth_m"] / c["deep"], _floors_of(b)
     cell = _fmt(cell_w, 1) + " x " + _fmt(cell_d, 1) + " m"
+    gc = [x for x in (ground_cells or []) if x]
+    k = len(gc)
+    nm = str(gc[0]["name"]).lower() if k else ""
+    shared = (str(k) + " " + nm + "s" if k > 1 else ("an " if nm[:1] in "aeiou" else "a ") + nm) if k else ""
+
+    def ground(n: int, word: str) -> str:
+        homes = n - k
+        flats = str(homes) + " " + word + ("s" if homes > 1 else "")
+        return shared if k and homes <= 0 else flats + " and " + shared if k else flats
     if c["layout"] == "townhouse":
-        return str(c["cells"]) + " townhouse" + ("s" if c["cells"] > 1 else "") + " of " + cell + " over " + str(nf) + " levels."
+        return ground(c["cells"], "townhouse") + " of " + cell + " over " + str(nf) + " levels."
     mixed = bool(c.get("mixed"))
     g_n = c["cells"] - 1 if mixed else c["cells"]
     g_cell = _fmt(b["width_m"] / max(1, g_n), 1) + " x " + _fmt(cell_d, 1) + " m" if mixed else cell
     if c["layout"] == "flats_over":
-        return (str(g_n) + " ground-floor flat" + ("s" if g_n > 1 else "") + " of " + g_cell + " under " + str(c["cells"]) + " unit"
+        return (ground(g_n, "ground-floor flat") + " of " + g_cell + " under " + str(c["cells"]) + " unit"
                 + ("s" if c["cells"] > 1 else "") + " of " + cell + " on the " + str(nf - 1) + " floors above.")
-    return ((str(g_n) + " wider flat" + ("s" if g_n > 1 else "") + " of " + g_cell + " on the ground floor and " if mixed else "")
-            + str(c["cells"]) + " flat" + ("s" if c["cells"] > 1 else "") + " of " + cell + " per " + ("upper " if mixed else "") + "floor"
-            + ("" if mixed else " on " + str(nf) + " floor" + ("s" if nf > 1 else "")) + ".")
+    if mixed:
+        return (ground(g_n, "wider flat") + " of " + g_cell + " on the ground floor and " + str(c["cells"]) + " flat"
+                + ("s" if c["cells"] > 1 else "") + " of " + cell + " per upper floor.")
+    return (str(c["cells"]) + " flat" + ("s" if c["cells"] > 1 else "") + " of " + cell + " per floor on " + str(nf) + " floor"
+            + ("s" if nf > 1 else "") + "." + (" On the ground floor " + shared + " in place of " + ("a flat" if k == 1 else str(k) + " flats") + "." if k else ""))
 
 
-def _block_for(b: dict, c: dict, start: int, ground_cell: dict | None, access: str) -> tuple[dict, int]:
+def _block_for(b: dict, c: dict, start: int, ground_cells: list | None, access: str) -> tuple[dict, int]:
+    """One building laid out as candidate `c`. `ground_cells`: the cells its ground floor gives to a shop, a day care
+    or the residents' shared rooms (_ground_cells), first along the floor; in a row of townhouses each is a whole row."""
     nf = _floors_of(b)
+    gc = [x for x in (ground_cells or []) if x]
+    gkeys = [x["key"] for x in gc]
     split = "grid" if c["deep"] == 2 else "across"
     cols, cells = c["across"], c["cells"]
     floors: list = []
@@ -833,14 +936,15 @@ def _block_for(b: dict, c: dict, start: int, ground_cell: dict | None, access: s
         nxt[0] += 1
         return k
     mixed = bool(c.get("mixed"))
-    ground_cells = cells - 1 if mixed else cells
-    g_count = ground_cells - (1 if ground_cell else 0)
+    n_ground = cells - 1 if mixed else cells
+    g_count = n_ground - len(gc)
     if c["layout"] == "townhouse":
-        keys_ground = [new_key() for _ in range(cells)]
+        # a row's shared house runs from the ground to the roof, as its homes do
+        keys_ground = list(gkeys) + [new_key() for _ in range(cells - len(gc))]
         for f in range(nf):
             floors.append({"name": _floor_name(f), "units": list(keys_ground), "split": split, "cols": cols})
     elif c["layout"] == "flats_over":
-        g = [ground_cell["key"]] if ground_cell else []
+        g = list(gkeys)
         for _ in range(g_count):
             g.append(new_key())
         for _ in range(cells):
@@ -850,7 +954,7 @@ def _block_for(b: dict, c: dict, start: int, ground_cell: dict | None, access: s
             floors.append({"name": _floor_name(f), "units": list(keys_upper), "split": split, "cols": cols})
     else:   # stacked
         for f in range(nf):
-            ks = [ground_cell["key"]] if f == 0 and ground_cell else []
+            ks = list(gkeys) if f == 0 else []
             for _ in range(g_count if f == 0 else cells):
                 ks.append(new_key())
             floors.append({"name": _floor_name(f), "units": ks, "split": "across" if f == 0 and mixed else split, "cols": cols})
@@ -863,22 +967,26 @@ def _block_for(b: dict, c: dict, start: int, ground_cell: dict | None, access: s
     for f in floors:
         for k in f["units"]:
             areas[k] = areas.get(k, 0.0) + usable / len(f["units"])
-    if ground_cell:
-        unit_list.append({"key": ground_cell["key"], "name": ground_cell["name"], "kind": ground_cell["kind"], "beds": 0, "baths": 0})
+    for x in gc:
+        # its floor is the cell's share of the footprint on each floor it takes (a shared room is no dwelling unit)
+        unit_list.append({"key": x["key"], "name": x["name"], "kind": x["kind"], "beds": 0, "baths": 0,
+                          "area_est_m2": areas.get(x["key"], 0.0), "levels": sum(1 for f in floors if x["key"] in f["units"])})
     for k, a in areas.items():
-        if ground_cell and k == ground_cell["key"]:
+        if k in gkeys:
             continue
         bd = _beds_for(a)
         unit_list.append({"key": k, "beds": bd["beds"], "baths": bd["baths"], "den": bool(bd["den"]), "area_est_m2": a,
                           "levels": sum(1 for f in floors if k in f["units"])})
-    unit_list.sort(key=lambda u: (0, 0) if u.get("kind") else (1, int(u["key"][1:])))
+    unit_list.sort(key=lambda u: (0, gkeys.index(u["key"])) if u.get("kind") else (1, int(u["key"][1:])))
     block = {"key": b["key"], "name": b["name"],
-             "design": {"key": "bylaw", "name": "By-law form: " + LAYOUTS[c["layout"]], "slug": None, "layout": _layout_text(c, b)}, "part": None,
+             "design": {"key": "bylaw", "name": "By-law form: " + LAYOUTS[c["layout"]], "slug": None, "layout": _layout_text(c, b, gc)}, "part": None,
              "width_m": b["width_m"], "depth_m": b["depth_m"], "trimmed_from_m": b.get("trimmed_from_m"), "storeys": nf,
              "height_m": b["height_m"], "height_mid_m": b["height_m"], "footprint_m2": b["footprint_m2"], "gfa_m2": b["footprint_m2"] * nf,
              "units": sum(1 for u in unit_list if not u.get("kind")), "unit_list": unit_list, "floors": floors, "layout": c["layout"],
              "rotated": False, "n": None, "core": core,
              "x": b["x"], "y": b["y"], "w": b["w"], "d": b["d"]}
+    if b.get("narrowed_from_m"):
+        block["narrowed_from_m"] = b["narrowed_from_m"]     # narrowed for FSR 1.00 once the depth was at its least (effective)
     return block, nxt[0]
 
 
@@ -886,20 +994,50 @@ def _check(name: str, ok: bool, detail: str, clause: str) -> dict:
     return {"name": name, "ok": bool(ok), "detail": detail, "clause": clause or ""}
 
 
+R11_FAMILY_CLAUSE = "s." + UNIT_RULES["family_min"]["clause"]
+
+
+def _most_meeting_family(form: dict, ev: dict, o: dict, all_: list) -> int:
+    """The most homes whose layout, in the tool's own mix, meets the family-unit minimum; the most of all if none does."""
+    for a in reversed(all_):
+        cf = configure(form, ev, dict(o, units=a["total"], mix=None))
+        if all(ch["ok"] for ch in cf["checks"] if ch["name"] == "family units"):
+            return a["total"]
+    return all_[-1]["total"]
+
+
 def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
     """The option for opts["units"] dwellings (default: the most the tenure allows here) with the tenure, ground use
     and access given."""
     o = _norm_opts(opts)
     tenure, ground, access = o["tenure"], _ground_of(o["ground"]), _access_of(o["access"])
+    # rowhouses (HOMES_AS "rows"): a home from the ground to the roof leaves no floor for a shop or day care under it,
+    # and no upper home for a stair to reach; what was asked of either is said and set aside. The residents' shared
+    # space stays: it is a whole row, the common house (8 Dec 2026, the cohousing walk-through)
+    rows_note = None
+    if o["homes_as"] == "rows":
+        shop = bool(ground["cell"]) and ground["cell"]["kind"] != "common"
+        set_aside = ([ground["name"].lower() + " on the ground floor"] if shop else []) + ([access["name"].lower()] if access["key"] != "exterior" else [])
+        if set_aside:
+            rows_note = ROWS_NOTE + ", so " + " and ".join(set_aside) + " " + ("are" if len(set_aside) > 1 else "is") + " set aside."
+        if shop:
+            ground = _ground_of("residential")
+        access = _access_of("exterior")
+        o = dict(o, ground=ground["key"], access="exterior")
+    first = _first_cells(o)
     form = form or {}
     out: dict = {"key": None, "name": None, "kind": "bylaw", "source": "bylaw", "dims_like": form.get("dims_like") or form.get("scheme"),
                  "blocks": [], "gaps": form.get("gaps") or [], "checks": [], "notes": [], "tenure": tenure, "ground_use": ground["key"],
                  "access": access["key"], "units": 0, "ok": False, "reason": None, "mix": None, "achievable": []}
+    out["homes_as"] = o["homes_as"]
+    if rows_note:
+        out["notes"].append(rows_note)
     if not ev or ev.get("status") != "ok" or form.get("status") != "ok" or not form.get("buildings"):
         out["reason"] = "No form to configure."
         return out
     lim = max_units(ev, tenure)
     eff, all_ = effective(form, ev, o), achievable(form, ev, o)
+    out["gaps"] = eff["gaps"]
     if not all_:
         out["reason"] = ("No unit layout fits these buildings (units need at least " + _num(MIN_UNIT_WIDTH_M) + " m of width"
                          + (" beside the " + _num(CORE_W) + " m core" if access["key"] == "core" else "") + ").")
@@ -907,6 +1045,15 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
     full = o["mix"] is not None and "b1" in o["mix"]
     asked = {t: o["mix"][MIX_KEYS[t]] for t in MIX_TYPES} if full else None
     want = sum(asked.values()) if full else (o["units"] or all_[-1]["total"])
+    if not full and not o["units"] and any(x.get("kind") == "common" for x in first):
+        # the residents' shared rooms take ground cells, and the most homes left can be one-bedrooms too small to meet
+        # the family-unit minimum (2.2.8): the tool's pick is then the most homes that meet it (8 Dec 2026: two shared
+        # rooms on a 10 m lot offered four 62 m2 one-bedrooms, "0 of 4" family units)
+        meets = _most_meeting_family(form, ev, o, all_)
+        if meets < want:
+            out["notes"].append("The tool's pick is " + str(meets) + " homes, not " + str(want) + ": with the shared rooms on the ground floor, "
+                                + str(want) + " homes would leave too few with 2 or more bedrooms (" + R11_FAMILY_CLAUSE + ").")
+            want = meets
     pick = next((a for a in all_ if a["total"] == want), None)
     if pick is None:
         best = None
@@ -917,7 +1064,7 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
         out["notes"].append(str(want) + " units cannot be laid out in these buildings; " + str(pick["total"]) + " shown.")
     nxt = 1
     for i, b in enumerate(eff["buildings"]):
-        blk, nxt = _block_for(b, pick["picks"][i], nxt, ground["cell"] if i == 0 else None,
+        blk, nxt = _block_for(b, pick["picks"][i], nxt, first if i == 0 else None,
                               "core" if access["key"] == "core" and b["key"] != "rear" else "exterior")
         out["blocks"].append(blk)
         if access["key"] == "core" and not blk["core"]:
@@ -971,7 +1118,7 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
     ml = mix_limits(dwellings, out["mix"]["b3"], out["mix"]["b2"])
     out["mix"]["limits"] = {"max3": ml["max3"], "max2": ml["max2"], "max0": ml["max0"], "min_m2": dict(TYPE_MIN_M2)}
     # what the floor area holds with this mix: each type's most with the others as they are (the architect's chooser)
-    out["mix"]["limits"]["room"] = mix_room(eff["buildings"], all_, {t: out["mix"][MIX_KEYS[t]] for t in MIX_TYPES}, lim["value"], ground, access)
+    out["mix"]["limits"]["room"] = mix_room(eff["buildings"], all_, {t: out["mix"][MIX_KEYS[t]] for t in MIX_TYPES}, lim["value"], first, access)
     R = UNIT_RULES
     out["checks"].append(_check("units", out["units"] <= lim["value"], str(out["units"]) + " dwelling units; maximum " + str(lim["value"]) + " for " + _tenure_of(tenure)["name"].lower(), lim["clause"]))
     out["checks"].append(_check("family units", fam >= need, str(fam) + " units with 2 or more bedrooms; minimum " + str(need) + " for " + str(out["units"]) + " units, " + ("rental" if tenure == "rental" else "other tenure"), R["family_min"]["clause"]))
@@ -987,8 +1134,14 @@ def configure(form: dict, ev: dict, opts: dict | None = None) -> dict:
     for b in out["blocks"]:
         if LAYOUTS[b["layout"]] not in names:
             names.append(LAYOUTS[b["layout"]])
-    out["name"] = str(out["units"]) + " units, " + " + ".join(names).lower() + (", " + ground["cell"]["name"].lower() + " at ground" if ground["cell"] else "")
-    out["key"] = "bylaw_" + str(out["units"]) + "_" + tenure + "_" + ground["key"] + "_" + access["key"] + "_" + "-".join(b["layout"] for b in out["blocks"])
+    shared = [u for u in (out["blocks"][0]["unit_list"] if out["blocks"] else []) if u.get("kind") == "common"]
+    out["name"] = str(out["units"]) + " units, " + " + ".join(names).lower() + (", " + _cells_words(shared) if shared else (", " + ground["cell"]["name"].lower() + " at ground" if ground["cell"] else ""))
+    out["key"] = ("bylaw_" + str(out["units"]) + "_" + tenure + "_" + ground["key"] + "_" + access["key"] + "_" + "-".join(b["layout"] for b in out["blocks"])
+                  + ("_c" + str(len(shared)) if len(shared) > 1 else ""))
+    if shared:
+        out["common"] = len(shared)
+        out["notes"].append("Shared, not homes: " + _cells_words(shared) + ", about " + str(_round(sum(u["area_est_m2"] for u in shared)))
+                            + " m2 of the floor area. A shared room is no dwelling unit, so the homes do not count it; the floor area does.")
     if ground["cell"]:
         out["notes"].append(ground["note"])
     m = out["mix"]
@@ -1021,18 +1174,33 @@ def option_lines(o: dict) -> list:
     return L
 
 
+def _cells_words(cells: list) -> str:
+    """The ground cells that are not homes, in words: "a common room at ground", "2 common rooms at ground", "a common
+    house" (a whole row)."""
+    if not cells:
+        return ""
+    name = str(cells[0]["name"]).lower()
+    row = (cells[0].get("levels") or 1) > 1
+    many = len(cells) > 1
+    return (str(len(cells)) + " " + name + ("s" if many else "") if many else ("an " if name[:1] in "aeiou" else "a ") + name) + ("" if row else " at ground")
+
+
 def _unit_mix(o: dict) -> str:
-    """A short mix line in the manner of Lotwise's unitMix: "4 x 1-bed, 4 x 2-bed", then any non-dwelling cell."""
+    """A short mix line in the manner of Lotwise's unitMix: "4 x 1-bed, 4 x 2-bed". Only dwellings: a shop, a day care
+    or the residents' shared room is no dwelling unit (8 Dec 2026, the cohousing walk-through read "1 x common room" in
+    the dwelling count), and `_cells_line` says them."""
     counts: dict = {}
-    extra: list = []
     for b in o.get("blocks") or []:
         for u in b["unit_list"]:
-            if u.get("kind"):
-                extra.append("1 x " + u["name"].lower())
-            else:
+            if not u.get("kind"):
                 counts[u["beds"]] = counts.get(u["beds"], 0) + 1
     parts = [str(counts[t]) + " x " + TYPE_NAMES[t] for t in (0, 1, 2, 3) if counts.get(t)]
-    return ", ".join(parts + extra)
+    return ", ".join(parts)
+
+
+def _cells_line(o: dict) -> str:
+    """The cells that are not dwellings, with their floor: "Common room 28 m2, Common room 28 m2"."""
+    return ", ".join(u["name"] + " " + str(_round(u.get("area_est_m2") or 0)) + " m2" for b in o.get("blocks") or [] for u in b["unit_list"] if u.get("kind"))
 
 
 # ------------------------------------------------------------------ statistics (summary.js)
@@ -1079,7 +1247,8 @@ def stats(ev: dict, form: dict | None, option: dict | None) -> dict:
         lim_h, lim_s, cl = (rh["value"], rh["storeys"], rh["clause"]) if b["key"] == "rear" else (hm["value"], hm["storeys"], hm["clause"])
         row(b["name"], _fmt(b["width_m"], 2) + " x " + _fmt(b["depth_m"], 2) + " m, " + _fmt(b["footprint_m2"], 1) + " m2, " + _num(b["height_m"]) + " m / " + _num(b["storeys"]) + (" storey" if b["storeys"] == 1 else " storeys"),
             limit=_num(lim_h) + " m / " + _num(lim_s) + " storeys", ok=b["height_m"] <= lim_h + 1e-9 and b["storeys"] <= lim_s, clause=_first(cl))
-    for g in (form.get("gaps") or []) if form and form.get("status") == "ok" else []:
+    # a by-law option's own gaps: a side-by-side gap grows where its buildings were narrowed for FSR (effective)
+    for g in (o["gaps"] if o and o.get("source") == "bylaw" and o.get("gaps") else (form.get("gaps") or [])) if form and form.get("status") == "ok" else []:
         mn = g.get("min_m")
         row(_cap1(g["name"].lower()), _fmt(g["value_m"], 2) + " m" + (" (min " + _num(mn) + " m)" if mn else ""),
             limit=(_num(mn) + " m" if mn else None), ok=(g["value_m"] >= mn - 1e-6 if mn else None), clause=g["clause"])
@@ -1099,6 +1268,8 @@ def stats(ev: dict, form: dict | None, option: dict | None) -> dict:
         row("Tenure", _tenure_of(tenure)["name"])
         if o.get("ground_use"):
             row("Ground floor", _ground_of(o["ground_use"])["name"])
+        if _cells_line(o):
+            row("Not dwellings", _cells_line(o) + " (share of the footprint)")
         if dw:
             row("Average unit area", str(_round(sum(u["area_est_m2"] for u in dw) / len(dw))) + " m2 (share of the footprint)")
     return {"fsr": fsr, "coverage": fp / ev["area"], "gfa_m2": gfa, "footprint_m2": fp, "rows": rows}
@@ -1151,7 +1322,7 @@ def _rules_list() -> list:
 
 
 def _empty_choices() -> dict:
-    return {"schemes": [], "tenures": [], "ground_uses": [], "access": [], "dwellings": [], "courtyards_m": [], "rear_depths_m": [], "mix_limits": None}
+    return {"schemes": [], "tenures": [], "ground_uses": [], "access": [], "homes_as": [], "dwellings": [], "courtyards_m": [], "rear_depths_m": [], "mix_limits": None}
 
 
 def _pick_len(v: Any, lo: float, default: float) -> float:
@@ -1198,14 +1369,51 @@ def read(frontage_m: float, depth_m: float, area_m2: float | None = None, opts: 
                 why = ("No layout of at most two units across leaves " + _num(MIN_UNIT_WIDTH_M) + " m per unit beside the " + _num(CORE_W)
                        + " m core with depth for the stair in the street building" + ("s" if len(blds) > 1 and blds[1]["key"] != "rear" else "") + ".")
         access_ch.append({"key": a["key"], "name": a["name"], "note": a["note"], "offered": offered, "why": why})
+    # rowhouses or the tool's pick (HOMES_AS), each with the most homes it lays out here; a row has no upper home for
+    # a stair to reach, so with rows the shared stairs are not offered
+    if o["homes_as"] == "rows":
+        access_ch = [a if a["key"] == "exterior" else {**a, "offered": False, "why": ROWS_NOTE + ": no stair is shared."} for a in access_ch]
+    homes_as_ch = []
+    for x in HOMES_AS:
+        most = achievable(form, ev, dict(o, homes_as=x["key"])) if form_ok else []
+        homes_as_ch.append({"key": x["key"], "name": x["name"], "note": x["note"], "offered": bool(most), "most": most[-1]["total"] if most else 0,
+                            "why": None if most else form["reason"]})
     choices = {
         "schemes": schemes,
         "tenures": [{"key": t["key"], "name": t["name"], "clause": t["clause"], "max_units": max_units(ev, t["key"])["value"]} for t in TENURES],
         "ground_uses": [{"key": g["key"], "name": g["name"], "note": g["note"]} for g in GROUND_USES],
         "access": access_ch,
+        "homes_as": homes_as_ch,
         "dwellings": [a["total"] for a in achievable(form, ev, o)] if form_ok else [],
         "courtyards_m": list(COURTYARDS_M),
         "rear_depths_m": list(REAR_DEPTHS_M),
         "mix_limits": ({k: option["mix"]["limits"][k] for k in ("max3", "max2", "max0")} if option.get("mix") else None),
+        "common": _common_choices(form, ev, o) if form_ok else [],
     }
     return {"ev": ev, "form": form, "option": option, "stats": st, "choices": choices, "rules": rules}
+
+
+def _common_choices(form: dict, ev: dict, o: dict) -> list:
+    """With the collective space on the ground floor: how many of the first building's ground cells (with rowhouses,
+    whole rows) become the residents' shared rooms, each with the most homes that leaves and the floor of one room
+    (8 Dec 2026, the cohousing walk-through). Empty for any other ground floor."""
+    if (_ground_of(o["ground"]).get("cell") or {}).get("kind") != "common":
+        return []
+    rows = o["homes_as"] == "rows"
+    out = []
+    for k in range(1, COMMON_MAX + 1):
+        ok = dict(o, common=k, units=None, mix=None)
+        most = achievable(form, ev, ok)
+        room, homes = None, 0
+        if most:
+            # the tool's own pick for this count: the most homes that still meet the family-unit minimum (configure)
+            cf = configure(form, ev, ok)
+            homes = cf["units"]
+            blk = cf["blocks"][:1]
+            cells = [u for u in (blk[0]["unit_list"] if blk else []) if u.get("kind") == "common"]
+            # one floor of it: what a shared space must fit in (a common house is a room on each of its floors)
+            room = _round(cells[0]["area_est_m2"] / max(1, cells[0].get("levels") or 1)) if cells else None
+        word = ("common house" if rows else "room") + ("s" if k > 1 else "")
+        out.append({"key": k, "name": str(k) + " " + word, "offered": bool(most), "most": homes, "room_m2": room,
+                    "why": None if most else ("The first building has no " + str(k) + " " + ("rows" if rows else "ground-floor cells") + " to give and still a home.")})
+    return out

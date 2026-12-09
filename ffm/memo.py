@@ -81,6 +81,17 @@ GLOSSARY = [
 ]
 
 
+def shared_spaces_item(spaces: list[dict]) -> dict:
+    """The open item for the spaces the plans gave no room: each with its area, once (the page's sharedSpacesItem in
+    memo/answers.js is the twin). Pure."""
+    words = "; ".join(f"{s.get('label')} {float(s.get('area_m2') or 0):,.0f} m²"
+                      + (f", larger than a whole shared room ({float(s['larger_than_room_m2']):,.0f} m²)" if s.get("larger_than_room_m2") else "") for s in spaces)
+    m2 = sum(float(s.get("area_m2") or 0) for s in spaces)
+    return {"title": "Shared spaces with no room", "status": "conditional",
+            "action": f"Architect: the plans give no room to {words} ({m2:,.0f} m² in all). Give them one (on an R1-1 lot, the collective space on the ground "
+                      f"floor, more shared rooms, or a common house in a row of rowhouses), make them smaller, or take them off the list."}
+
+
 def layout_open_items(lay: dict | None) -> list[dict]:
     """What the first layout leaves open, as rows of answer 3: homes that do not fit the plates, blocks placed by hand
     that break the plate, and floors that do not pass the exit clauses. The page's memo/answers.js layoutOpenItems is the
@@ -90,12 +101,19 @@ def layout_open_items(lay: dict | None) -> list[dict]:
         return []
     out: list[dict] = []
     short = [s for s in lay.get("shortfall") or [] if s.get("units") or s.get("area_m2")]
+    # the spaces the brief adds (a cohousing group's shared spaces, an operator's rooms) are said on a row of their own:
+    # under "Homes that do not fit" a plan that placed every home read "5 of 5 homes fit; did not fit: guest room…"
+    # (8 Dec 2026, the cohousing walk-through)
+    spaces = [s for s in short if s.get("block") == "other" and not s.get("units")]
+    short = [s for s in short if s not in spaces]
     total, placed = lay.get("units_total"), lay.get("units_placed")
     if short and total:
         words = ", ".join((f"{s['units']} " if s.get("units") else "") + str(s.get("label") or "").lower() for s in short)
         out.append({"title": "Homes that do not fit the plates", "status": "conditional",
                     "action": f"Architect: {placed} of {total} homes fit the plates on {len(lay.get('floors') or [])} floors at the unit sizes assumed; did not fit: {words}. "
                               f"More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all {total}; the money counts the {placed} placed."})
+    if spaces:
+        out.append(shared_spaces_item(spaces))
     # the floor area the rules test against the floor area the plans draw (25 Nov 2026: 340 m² tested, 307 m² drawn)
     tot = lay.get("totals") or {}
     tested, drawn = tot.get("gfa_tested_m2"), ((lay.get("area_schedule") or {}).get("totals") or {}).get("gross_m2")

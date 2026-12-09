@@ -3191,6 +3191,86 @@ is inaccurate. Multiple Dwelling. Also add hierarchy by distinguishing 'This Bui
   in the file name, not the query) would make a mix impossible even for a tab whose app.html came from the cache.
 - `tests/test_build_use_and_stale_parts.py`.
 
+## Rowhouses in the R1-1 multiplex (8 Dec 2026)
+
+Kai, on a three-lot R1-1 corner assembly fronted on its long side (37 × 15.2 m; addresses out of the repository), with
+the CMHC rowhouses all failing on depth: "rowhouses should work?" The catalogue rowhouse is 12.8 m deep in a 9.1 m
+envelope there, and placed as drawn, never turned, so it still fails. The by-law form now offers rows of its own:
+- **`r11.HOMES_AS`**: "any" (Lotwise's pick, unchanged) or "rows". `r11.read(..., {"homes_as": "rows"})` holds every
+  building to townhouses one deep (`candidates(..., rows=True)`), each home its own door at grade and running from the
+  ground to the roof. A row is one building, so the 17.4 m maximum width [3.1.2.10] keeps it to three homes at the
+  4.5 m least; a longer front takes two rows in the side-by-side form. A ground-floor shop or day care and a shared
+  stair are set aside with a note (`ROWS_NOTE`); `choices.homes_as` gives each choice's `most` homes, and with rows
+  the shared stairs are not offered. `option.r11.homes_as` is written only for rows (`limits.r11_design`), and the
+  page's `adopt` reads it back.
+- **The page** (`r11.js` `r11Body`): "Homes laid out as" chips, The tool's pick | Rowhouses, each "up to N", under the
+  form; with rows the ground floor and stair questions are not asked.
+- **Narrowed for FSR** (the same evening; Kai: "narrow them"). `effective` trims depth first, never under
+  `MIN_UNIT_DEPTH_M` 6.5 m (Lotwise's), and where every storey full is still over FSR 1.00 it now narrows the front-row
+  buildings by one ratio, each against its own side yard (B, side 2, against the right one), never under
+  `MIN_BUILDING_WIDTH_M`; a block carries `narrowed_from_m`, the side-by-side gap grows (`effective` returns `gaps`,
+  `configure` and `stats` read them) and a note says each cut. This applies to every layout, not rows alone: before,
+  such an option failed the floor area check. Step 3 says "depth cut from … and width cut from … to keep FSR 1.00"
+  (`cutWords` in r11.js).
+- On the assembly (and the invented lot in `tests/test_r11_rows.py`): one building is a row of three, 5.8 × 9.1 m over
+  three storeys, FSR 0.84; two rows side by side are six two-bedroom rowhouses of 4.8 × 6.5 m over three storeys (about
+  94 m² each), the buildings 14.5 m wide with 5.6 m between them, FSR 1.00. Both pass. The row of six in one 34.6 m
+  building, first offered in chat, breaks 3.1.2.10 and is not made.
+- Not changed: `cmhc_catalogue` still checks no 17.4 m width cap (Lotwise's own gap), so its rowhouse x4 to x6 can read as
+  fitting on a long, deep front; the planner's R1-1 test has no rowhouse choice (`area.R11_PLANNER_ASKS`).
+
+## The shared spaces have a place (8 Dec 2026; fix 1 of the cohousing walk-through)
+
+`docs/user-tests-2026-12-08/` (six cohousing households and a Schemata Workshop architect, AI role-plays: never quote or
+credit them) ranked first that a group's shared spaces never fit an R1-1 form and were listed twice, while the form's own
+ground-floor "common room" was a separate cell counted as a dwelling ("1 x common room"). Kai chose to fix it first. Now
+the form's shared rooms are the one place for the group's list:
+- **`r11`**: `opts.common` (1 to `COMMON_MAX` 3, default 1) is how many of the first building's ground cells the
+  collective space takes (`_ground_cells`, keys C, or C1, C2…); with rowhouses each is a whole row from the ground to the
+  roof, a "Common house" (the collective space is no longer set aside with rows; a shop or day care still is,
+  `_first_cells`). `candidates(b, reserve_ground: int, …)` reserves that many cells. A shared cell carries `area_est_m2`
+  and `levels`; `_unit_mix` lists dwellings only and `stats` has a "Not dwellings" row (`_cells_line`); the option's name
+  says "a common room at ground" / "2 common rooms at ground" / "a common house" (`_cells_words`), its key ends `_c<n>`
+  past one, `option.common` is the count and a note says the floor ("Shared, not homes: …"). `choices.common` (with the
+  collective space only) gives each count's `most` homes and `room_m2`, one floor of one room (`_common_choices`).
+- **`limits`**: `R11_ASKS` has "common"; `option.r11.common` is written past one. `r11_cells` makes a shared cell an
+  `amenity` block with `kind: "common"` (a shop or day care stays `non_residential`).
+- **`cohousing`**: `rooms_of(building)` / `rooms(option)` (the form's shared rooms floor by floor, from the cells; None
+  for an option that is no R1-1 form), `place(spaces, rooms)` (first fit in the list's order, 1 m² of grace;
+  {rooms with `holds` and `free_m2`, placed, left}). `guide` and `read` return `rooms` and mark each new-building space
+  with `room` (words) or `no_room`; `guide` offers no preset mixes for a form (the form lays out its own).
+- **`layout`**: `building_option` drops `layout.extra_programs` from every building but the first (each building took a
+  copy, so each space was short once a building) and, on the first building's form plan, `shared_rooms` cuts each shared
+  room along its longer side into one `other` block a space (by label, so `place_zones` counts it against the program)
+  and leaves the rest an amenity named `SPARE_SHARED` ("Shared, not yet given a use"). `form_zones` keeps `key` and
+  `kind`. A space larger than a whole room is short with `larger_than_room_m2`.
+- **The open item**: `memo.shared_spaces_item` / answers.js `sharedSpacesItem` (twins): "Shared spaces with no room",
+  each space once with its area and, where it applies, "larger than a whole shared room (31 m²)". The homes' row
+  ("Homes that do not fit the plates") no longer lists them.
+- **The page**: step 03's R1-1 controls (`r11.js` `sharedRooms`) show "Shared rooms" or "Common houses" chips 1 to 3,
+  each with its homes, under the ground floor (with rows the ground question is back, Homes only | A common house). The
+  households list (`cohousing.js`, `cohousingBlock(o, renderAgain, withControls)`) has a Room column and a line under it
+  (`roomsLine`): every space has a room, or what has none and why, with a `data-r11-set` button ("Give them the ground
+  floor", "Make it 2 shared rooms") that `wireR11` applies. The households group shows after a run on an R1-1 lot too;
+  `adopt` reads `common` back.
+- On the invented corner lot (`tests/test_shared_rooms.py`, 37 × 15.3 m, side by side): one common room of 94 m² holds
+  the usual list for six households (86 m²) with 6 homes; with rowhouses a common house leaves 5 homes but each floor is
+  31 m², so the 40 m² common room has no room in it however many houses are added (the line says so).
+- **Checked in the browser** the same evening, as a cohousing planner on a public 10 × 37.3 m R1-1 inside lot (the run
+  folder deleted after): the usual list, "Give them the ground floor", the chips, "Make it 2 shared rooms", a run, the
+  open item and the homes board (the shared room drawn cut into Common 40 m², Guest room 16 m² and a 6 m² spare strip;
+  the two left over under "Not on a floor yet"). It found three things, fixed then:
+  - The Room column pushed Remove out of the sheet's narrow column: the room is now a line under the space's name
+    (`.coh-room`, app.css).
+  - The form's sentence counted a shared cell as a flat ("2 ground-floor flats" over a common room and one flat):
+    `_layout_text(c, b, ground_cells)` names it ("1 ground-floor flat and a common room of …", "2 townhouses and a common
+    house of …"); a shop or day care had been miscounted the same way.
+  - Two rooms there left four 62 m² one-bedrooms, "0 of 4" family units, and the chip offered "4 homes". With shared
+    rooms and no count asked, `configure` now picks the most homes that meet the family-unit minimum
+    (`_most_meeting_family`, a note "The tool's pick is 2 homes, not 4: …") and `choices.common[].most` is that pick, so
+    more rooms can show more or fewer homes (the chips' note no longer says fewer). A count asked by hand stands.
+  `tests/test_shared_rooms.py` `ANarrowLot`; 18 tests.
+
 ## An architect's scheme sent to the city planner (8 Dec 2026)
 
 Kai: "allow architects to send files for testing to the city planner"; Kai's choices: **stand it on the map** (the masses

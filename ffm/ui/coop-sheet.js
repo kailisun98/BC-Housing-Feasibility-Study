@@ -104,8 +104,8 @@ export function coopHouseholdsHtml(o, renderAgain) {
   const n = Object.values(units).reduce((t, v) => t + (Number(v) || 0), 0);
   const kinds = Object.entries(units).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${v} ${UNIT_WORD[k] || k.replace(/_/g, " ")}`).join(", ");
   return `<h3 class="pl-sub" id="coop-hh-h">Households and shared spaces</h3>
-    <p class="arch-homes"><b>${n} household${n === 1 ? "" : "s"}</b>${kinds ? `: ${h(kinds)} homes` : ""}. <span class="cont">A mix below changes them.</span></p>
-    <dl class="arch-derived coh-dl">${cohousingBlock(o, renderAgain)}</dl>`;
+    <p class="arch-homes"><b>${n} household${n === 1 ? "" : "s"}</b>${kinds ? `: ${h(kinds)} homes` : ""}. <span class="cont">${o.r11 ? "The homes by type above change them." : "A mix below changes them."}</span></p>
+    <dl class="arch-derived coh-dl">${cohousingBlock(o, renderAgain, true)}</dl>`;
 }
 
 export const coopHouseholdsSum = o => {

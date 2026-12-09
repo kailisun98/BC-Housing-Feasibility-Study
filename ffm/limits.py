@@ -532,7 +532,7 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
 
 
 R11_DISTRICT = "R1-1"
-R11_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix")
+R11_ASKS = ("scheme", "courtyard_m", "rear_depth_m", "units", "ground", "access", "mix", "homes_as", "common")
 R11_CATALOGUE = "cmhc"      # d.r11.scheme for a CMHC catalogue design (d.r11.catalogue names it)
 R11_HOMES = (("b0", "studio"), ("b1", "one_bed"), ("b2", "two_bed"), ("b3", "three_bed_plus"))
 
@@ -545,9 +545,10 @@ def r11_back_as_side(site: dict, W: float, D: float) -> bool:
 
 
 def r11_cells(b: dict) -> list[list[dict]]:
-    """One building of an R1-1 form as the plan the form itself gives, floor by floor: each home (or the shop or day
-    care at grade, or the stair core) as a cell {block, a0, a1, b0, b1} in shares of the building's width (a) and depth
-    (b), a home on several floors carrying `home` and `levels` [first, last]. From r11's own floors (`units`, `split`,
+    """One building of an R1-1 form as the plan the form itself gives, floor by floor: each home (or the shop, day care
+    or the residents' shared room at grade, or the stair core) as a cell {block, a0, a1, b0, b1} in shares of the
+    building's width (a) and depth (b), a home on several floors carrying `home` and `levels` [first, last], a cell that
+    is not a home its `name` and `kind` (r11's shop, daycare or common). From r11's own floors (`units`, `split`,
     `cols`, `core`); the plans' first placement for the building (layout.building_option). Pure."""
     word = dict((n, w) for n, (_, w) in enumerate(R11_HOMES))
     units = {u["key"]: u for u in b.get("unit_list") or []}
@@ -583,10 +584,13 @@ def r11_cells(b: dict) -> list[list[dict]]:
             for j, k in enumerate(ks):
                 u = units.get(k) or {}
                 (a0, a1), r = edges[j % cols], j // cols
-                cell = {"block": "non_residential" if u.get("kind") else word.get(int(u.get("beds") or 0), "one_bed"),
-                        "a0": round(a0, 4), "a1": round(a1, 4), "b0": round(r / rows, 4), "b1": round((r + 1) / rows, 4), "key": k}
+                # a shop or a day care is floor that is not housing; the residents' shared room is part of the housing,
+                # an amenity (8 Dec 2026, the cohousing walk-through), which the group's shared spaces are put in
+                block = ("amenity" if u.get("kind") == "common" else "non_residential") if u.get("kind") else word.get(int(u.get("beds") or 0), "one_bed")
+                cell = {"block": block, "a0": round(a0, 4), "a1": round(a1, 4), "b0": round(r / rows, 4), "b1": round((r + 1) / rows, 4), "key": k}
                 if u.get("kind"):
                     cell["name"] = str(u.get("name") or "")
+                    cell["kind"] = str(u["kind"])
                 elif span[k][1] > span[k][0]:
                     cell.update(home=k, levels=list(span[k]))
                 row.append(cell)
@@ -691,6 +695,10 @@ def r11_design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | 
         kept = {"scheme": R11_CATALOGUE, "catalogue": O.get("key"), "tenure": opts["tenure"]}
     else:
         kept = {k: O.get(j) for k, j in (("units", "units"), ("ground", "ground_use"), ("access", "access"))}
+        if O.get("homes_as") == "rows":
+            kept["homes_as"] = "rows"       # rowhouses (r11.HOMES_AS); the tool's own pick is not written
+        if int(O.get("common") or 0) > 1:
+            kept["common"] = int(O["common"])   # the residents' shared rooms beyond the one (r11.COMMON_MAX)
         kept.update(scheme=form.get("scheme"), tenure=opts["tenure"])
         if court:
             kept.update(courtyard_m=(form.get("params") or {}).get("courtyard_m"), rear_depth_m=(form.get("params") or {}).get("rear_depth_m"))

@@ -4326,6 +4326,35 @@ what would it show"; "it still feels really high..."; then, on the count below, 
   (money read per household), the co-op sheet's three fields and the PDF's HTML all show the month and its terms.
   `tests/test_units_numbered_export.py` `TheMoneyCountsEveryBuilding`; `tests/test_cohousing_fixes.py`.
 
+## Each home in its colour, as the R1-1 tool tags its units (10 Dec 2026)
+
+Kai: "/impeccable polish how these look" on the cohousing homes board, then "show units by colour code and a small
+annotation like the R1-1 tool" (Lotwise: each unit tinted, a coloured "U1" chip at its top left, "1 bed / 1 bath, ~83 m2"
+beside it).
+- **Colours** (`homes-board.js` `HOME_COLOURS`, `homeColour(no)`, `homeWash(no, t)`, `chipInk(hex)`, all exported): the
+  R1-1 tool's eight by the home's number, its teal and rose a shade off so the chip's figure reads at 4.5:1 or more,
+  white or ink chosen by contrast. A home's rooms take `ROOM_WASH` (0.2 of the way from white), the block round them
+  `FRAME_WASH` (0.5), a home with its rooms off `BLOCK_WASH` (0.32); a stair in a home stays grey.
+- **The chip** (`chipHtml`): "U1" at the home's top left as the page shows it (`CORNER`, `RIGHT`, `DOWN` by the board's
+  turn), and beside it the longest of `homeNotes` that fits ("3 bed / 2 bath · 110 m²"), haloed in the home's wash. Room
+  names under the chip move below it, or are left off under 0.44 m. With the rooms off the chip is a size up and the
+  kind and area sit under it. `homeWord` is "U1"; the summary's area schedule and household table use the same chips
+  (`coop-front.js` `chip`), and the key lists each home in its colour with its note (`homeKeys`; the room-type tones
+  left the key, but for "Stair in a home"). The door's room is named "Entry".
+- **Words level on a turned board.** The old tag was a group turned back by -T, and `upright` (figures/common.js) reads
+  only each word's own turn, so it turned those words again: the tags printed upside down on a board turned 180°. Each
+  piece now carries its own turn. `upright` also turns a word set on its middle (`dominant-baseline` central) about its
+  own y, not 0.35 of its size above it, which had moved the dimension figures off their lines.
+- **The drawing:** the exit stair has treads, its name beside it at the rooms' size (0.62 m, was 0.8); the dimension
+  figures are 0.8 of the street's size; a short end part's figure stands past the whole's string (a 0.92 m rear yard's
+  figure had crossed the lot line's extension); a bedroom reads "Bedroom" only where that is near "Bed"'s size; the
+  shared rooms' bold names keep a margin; "No room on floor 3" (it said "the floor 3 floor").
+- Checked in the browser on throwaway runs turned 0°, 90°, -90° and 180° (each chip at its home's top left, no word
+  tilted or upside down, rooms on and off), a common room and a guest room placed from the tray, the summary's
+  tables and plans, and the PDF's HTML. A lot whose frame bearing was changed by hand put the courtyard across the lot:
+  that test site was wrong (the parcel's outline turns with the bearing), not the board. `tests/test_unit_chips.py`.
+- Not done: the section and the 3D view do not colour the homes yet.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -39,24 +39,29 @@ class EachHomeHasItsNumber(unittest.TestCase):
 
     def test_the_number_is_drawn_said_and_listed(self):
         b = text("homes-board.js")
+        # (10 Dec 2026, Kai: "show units by colour code and a small annotation like the R1-1 tool": the number is the
+        # home's chip, U1 in its colour, at its top left; the shared spaces keep their name tag)
         self.assertIn("function tagHtml(", b)
-        self.assertIn('class="hb-no"', b)
-        self.assertIn("const plain = !rooms && isUnit(z) && z.no ? tagHtml(", b)
+        self.assertIn("function chipHtml(", b)
+        self.assertIn('class="hb-chip"', b)
+        self.assertIn("const homeWord = z => (isUnit(z) && z.no ? `U${z.no}` : \"\");", b)
+        self.assertIn("const chip = home ? chipHtml(z, py, [], T, 0.8) : null;", b)
         self.assertIn("${homeWord(z) ? `${homeWord(z)}, ` : \"\"}${longOf(z)}", b)              # the block's name to a reader
         self.assertIn("<b>${homeWord(sel.z) ? `${homeWord(sel.z)} · ` : \"\"}${h(nameOf(sel.z))}</b>", b)   # the selection
         self.assertIn("${homeWord(t) ? `${homeWord(t)} · ` : \"\"}${h(nameOf(t))} · ", b)          # the tray
         css = text("app.css")
-        self.assertIn(".hb-svg .hb-no { fill: var(--c-drawink, #1f2933);", css)
+        self.assertIn(".hb-svg .hb-chip-t { font-weight: 700;", css)
         self.assertIn(".hb-b.rooms > rect { stroke: var(--c-drawink, #1f2933); stroke-width: 1.8px; }", css)
         # the outline over the rooms comes before the selection's, so a picked or wrong block still shows as one
         self.assertLess(css.index(".hb-b.rooms > rect"), css.index(".hb-b.sel rect"))
 
     def test_the_summary_lists_the_homes_by_the_same_numbers(self):
         b = text("homes-board.js")
-        self.assertIn("return { floors, key: [...keys], homes: homes.sort((a, b) => a.no - b.no), shared };", b)
+        self.assertIn("return { floors, key: [...homeKey, ...keys], homes: homes.sort((a, b) => a.no - b.no), shared };", b)
         c = text("memo/coop-front.js")
-        self.assertIn('<span class="no">${h(x.no)}</span>', c)
-        self.assertIn("`${n.length === 1 ? \"Home\" : \"Homes\"} ${h(n.join(\", \"))}`", c)
+        self.assertIn('import { boardPlans, chipInk, homeColour } from "../homes-board.js";', c)
+        self.assertIn("row(`${chip(x.no)} ${h(x.kind)}", c)
+        self.assertIn('<span class="nos">${n.map(chip).join("")}</span>', c)
 
 
 NODE = shutil.which("node")

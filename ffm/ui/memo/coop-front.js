@@ -24,8 +24,11 @@ import { todoOf, whoOf } from "./lanes.js";
 import { downloadPackage } from "../handoff.js";
 import { loadPaper } from "../core/lazy.js";
 import { axonOf } from "../figures/lane-plans.js";
-import { boardPlans } from "../homes-board.js";
+import { boardPlans, chipInk, homeColour } from "../homes-board.js";
 import { monthTerms } from "../cohousing.js";
+
+// a home's chip as the plans draw it: "U1" in the home's colour (10 Dec 2026, as the R1-1 tool names its units)
+const chip = no => { const c = homeColour(no); return `<span class="no" style="background:${c};color:${chipInk(c)}">U${h(no)}</span>`; };
 
 const DONE_KEY = "ffm.coop.done";
 const NOT_AN_APPROVAL = "A first read by an independent student tool, not the City's and not advice. It reads the written rules as of the date shown; only the City approves a building, and an architect draws it.";
@@ -143,7 +146,7 @@ function areaTable(A) {
   const sharedN = A.rooms.length + A.noRoom.length + A.inHouse.length;
   return `<table class="sched"><caption>Area schedule: each home by its number on the plans, and the rooms the group shares</caption>
     <thead><tr><th scope="col">Space</th><th scope="col">Where</th><th scope="col" class="num">Area</th></tr></thead>
-    <tbody>${grp("Homes", A.homes.length)}${A.homes.map(x => row(`<span class="no">${h(x.no)}</span> ${h(x.kind)}${x.accessible ? " · accessible" : ""}`, h(cap(x.at)), m2(x.m2))).join("")}
+    <tbody>${grp("Homes", A.homes.length)}${A.homes.map(x => row(`${chip(x.no)} ${h(x.kind)}${x.accessible ? " · accessible" : ""}`, h(cap(x.at)), m2(x.m2))).join("")}
       ${row("Homes in all", "", m2(A.homesM2), "sub")}</tbody>
     <tbody>${grp("Shared", sharedN)}${A.rooms.map(x => row(h(x.name), h(cap(x.at)), m2(x.m2))).join("")}
       ${A.noRoom.map(s => row(h(s.label), "No room on the plans yet", `<span class="muted">${m2(s.area_m2)} asked</span>`, "none")).join("")}
@@ -180,7 +183,7 @@ function householdTable(run, A) {
   const month = homes.some(x => x.monthly_cad != null);
   return `<table class="sched homes"><caption>What each household carries: its home's own floor and an equal share of the rest</caption>
     <thead><tr><th scope="col">Home</th><th scope="col">On the plans</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th>${month ? `<th scope="col" class="num">A month</th>` : ""}</tr></thead>
-    <tbody>${homes.map(x => { const n = nos(x.key); return `<tr><th scope="row">${h(x.label)} <span class="muted">× ${h(x.count)}</span></th><td>${n.length ? `${n.length === 1 ? "Home" : "Homes"} ${h(n.join(", "))}` : ""}</td><td class="num">${x.home_m2 != null ? m2(x.home_m2) : ""}</td><td class="num">${x.carries_m2 != null ? m2(x.carries_m2) : ""}</td><td class="num">${x.cost_cad != null ? `<b>${dollars(x.cost_cad)}</b>` : ""}</td>${month ? `<td class="num">${x.monthly_cad != null ? `<b>${perMonth(x.monthly_cad)}</b>` : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table>
+    <tbody>${homes.map(x => { const n = nos(x.key); return `<tr><th scope="row">${h(x.label)} <span class="muted">× ${h(x.count)}</span></th><td>${n.length ? `<span class="nos">${n.map(chip).join("")}</span>` : ""}</td><td class="num">${x.home_m2 != null ? m2(x.home_m2) : ""}</td><td class="num">${x.carries_m2 != null ? m2(x.carries_m2) : ""}</td><td class="num">${x.cost_cad != null ? `<b>${dollars(x.cost_cad)}</b>` : ""}</td>${month ? `<td class="num">${x.monthly_cad != null ? `<b>${perMonth(x.monthly_cad)}</b>` : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table>
   <p class="note">"It carries" is the home's own floor and an equal share of the shared spaces, the halls and the stairs; the cost is spread the same way, so the shares add up to the building's cost.${month ? ` ${h(monthTerms(c.month))}` : ""}</p>`;
 }
 
@@ -266,8 +269,8 @@ const PLAN_CSS = `
   .hb-b.rooms > rect { stroke: #1f2933; stroke-width: 1.8px; }
   .hb-b.out rect, .hb-b.hb-xstair rect { stroke: #1f2933; stroke-width: 2px; stroke-dasharray: none; }
   .hb-rooms rect.hb-room { stroke: rgba(31,41,51,.35); stroke-width: .6px; } .hb-svg .hb-room-t { fill: #39414b; }
-  .hb-svg .hb-room-tag { fill: #1f2933; font-weight: 600; } .hb-svg .hb-no { fill: #1f2933; } .hb-svg .hb-no-t { fill: #fff; font-weight: 700; }
-  .hb-flight { stroke: #1f2933; stroke-width: 1px; } .hb-roof { fill: none; stroke: #1f2933; stroke-dasharray: 6 4; stroke-width: 1px; }
+  .hb-svg .hb-room-tag { fill: #1f2933; font-weight: 600; } .hb-b rect.hb-chip { stroke: none; } .hb-svg .hb-chip-t { font-weight: 700; letter-spacing: .02em; } .hb-svg .hb-ann { font-weight: 500; }
+  .hb-flight { stroke: #1f2933; stroke-width: 1px; } .hb-tread { stroke: #5f6672; stroke-width: .6px; } .hb-roof { fill: none; stroke: #1f2933; stroke-dasharray: 6 4; stroke-width: 1px; }
   .hb-dim { stroke: #5f6672; stroke-width: .6px; } .hb-street { stroke: #5f6672; stroke-width: 1px; stroke-dasharray: 6 4; }
   .hb-lot { fill: #fff; stroke: #1f2933; stroke-width: 1.2px; } .hb-lotline { fill: none; stroke: #5f6672; stroke-width: .8px; }
   .hb-kept { fill: #5f6672; fill-opacity: .12; stroke: #5f6672; stroke-width: .9px; }
@@ -333,7 +336,8 @@ export function coopDocument(run) {
   table.sched tr.sub th, table.sched tr.sub td { font-weight: 600; color: #39414b; }
   table.sched tr.tot th, table.sched tr.tot td { font-weight: 700; border-top: 1.5px solid #1c2430; border-bottom: none; padding-top: 6px; }
   table.sched tr.none th, .muted { color: #6b7380; }
-  table.sched .no { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: #1f2933; color: #fff; font-size: 10.5px; font-weight: 700; text-align: center; margin-right: 5px; }
+  table .no { display: inline-block; min-width: 24px; height: 18px; line-height: 18px; padding: 0 4px; border-radius: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; text-align: center; margin-right: 5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table .nos { display: inline-flex; flex-wrap: wrap; gap: 3px; } table .nos .no { margin-right: 0; }
   table.check { margin: 4px 0 8px; }
   table.check td { vertical-align: top; padding: 9px 10px 9px 0; border-bottom: 1px solid #e3e6ea; } table.check tr { break-inside: avoid; }
   table.check .cb { width: 22px; padding-right: 6px; } table.check td.n { width: 24px; font-weight: 600; color: #5b6470; text-align: right; padding-right: 10px; }

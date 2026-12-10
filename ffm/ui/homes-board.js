@@ -29,7 +29,7 @@ import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
 import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
-import { homeRooms, ROOM_KEY, sharedRooms, windowFace } from "./figures/home-rooms.js";
+import { homeRooms, ROOM_KEY, roomsOf, sharedRooms, windowFace } from "./figures/home-rooms.js";
 
 // each home's rooms drawn in its block (9 Dec 2026, Kai: "add bubble diagrams showing diagrammatic programs in units like
 // the homeowners plan views"; figures/home-rooms.js): on unless put away, kept per browser; always on in the plans the
@@ -86,6 +86,9 @@ const longOf = z => (isOut(z) ? `the stair${liftsOf(z) ? ` and ${liftsOf(z) > 1 
   : isWalk(z) ? "an open walkway" : isCourt(z) ? "the open courtyard" : LONG[z.block] || nameOf(z));
 const toneOf = z => (isCourt(z) ? COURT_TONE : BLOCK_TONE[z.block] || BLOCK_TONE.other);
 const floorWord = fl => (fl.level === 0 ? "Ground" : `Floor ${fl.level + 1}`);
+// a floor in a sentence: "the ground floor", "floor 3" (10 Dec 2026: the board said "No room on the floor 3 floor")
+const floorName = fl => (fl.level === 0 ? "ground floor" : `floor ${fl.level + 1}`);
+const onFloor = fl => (fl.level === 0 ? "the ground floor" : floorName(fl));
 // how many floors a home spans: `levels` is [first, last] (layout.py), so a three-floor rowhouse is [0, 2], not three
 // entries (8 Dec 2026: the board said "2 floors" over the group's three-floor rows)
 const spanOf = z => (Array.isArray(z.levels) && z.levels.length >= 2 ? Math.max(1, Number(z.levels[z.levels.length - 1]) - Number(z.levels[0]) + 1) : 1);
@@ -249,8 +252,17 @@ function fixedWords() {
 }
 const LEAD = "Each block is a home, or a room you share, drawn at its own size; each home has its number, the same on every floor it covers. Drag one to move it, or pick it and use the arrow keys.";
 const homesOn = fl => { const seen = new Set(); return fl.zones.filter(z => isUnit(z) && (z.home == null || (!seen.has(z.home) && seen.add(z.home)))).length; };
-// the key's word for a block
-const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
+// the key's word for a block; a home is keyed on its own (homeKeys)
+const keyOf = z => (isUnit(z) && z.no ? null : isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
+/* The key's homes, as the R1-1 tool's legend has its units: each home on `pairs` ([building, floor]) once, by its
+   number, in its colour, with its note ("U1 · 2 bed / 1 bath · 87 m²"). */
+function homeKeys(pairs) {
+  const seen = new Map();
+  for (const [s, f] of pairs) for (const z of f.zones) if (isUnit(z) && z.no && !seen.has(z.no)) seen.set(z.no, `U${z.no} · ${homeNotes(z, s.floors)[0]}`);
+  return [...seen].sort((a, b) => a[0] - b[0]).map(([no, words]) => [words, homeColour(no)]);
+}
+// with the rooms shown a home's rooms are in its colour: the key keeps only the stair in a home from the rooms' tones
+const STAIR_KEY = ROOM_KEY.filter(([w]) => w === "Stair in a home");
 
 /* Every floor of the run's own plans, drawn as the board draws them and made still, for the group's summary and the
    file it hands an architect (9 Dec 2026, Kai: "show a summary, followed by a checklist of what they need to answer, and
@@ -276,7 +288,7 @@ export function boardPlans(run) {
       const svg = canvasHtml(k).replace(/\sid="hb-svg"/, "").replace(/\stabindex="0"|\srole="button"|\saria-pressed="(true|false)"|\sdata-id="-?\d+"/g, "")
         .replace(/hb-bname on/g, "hb-bname").replace(/hb-clip/g, `hb-clip-${lv}`);
       for (const s of B.list) for (const f of s.floors) if (f.level === lv) for (const z of f.zones) { const w = keyOf(z); if (w && !k.has(w)) k.set(w, toneOf(z)); }
-      if (B.list.some(s => s.floors.some(f => f.level === lv && f.zones.some(isUnit)))) for (const [w, t] of ROOM_KEY) if (w !== "Stair in a home" || anyHomeStair(lv)) k.set(w, t);
+      if (anyHomeStair(lv)) for (const [w, t] of STAIR_KEY) k.set(w, t);
       for (const [w, t] of k) if (!keys.has(w)) keys.set(w, t);
       const homes = B.list.reduce((t, s) => { const f = s.floors.find(x => x.level === lv); return t + (f ? homesOn(f) : 0); }, 0);
       return { level: lv, name: lv === 0 ? "Ground floor" : `Floor ${lv + 1}`, homes, svg };
@@ -289,7 +301,9 @@ export function boardPlans(run) {
         m2: Math.round([z, ...linked(z, s.floors).map(o => o.z)].reduce((t, x) => t + x.w * x.d, 0) * 10) / 10, at: at(s, f.level) });
       else if (isShared(z) && !z.step) shared.push({ name: nameOf(z), m2: Math.round(z.w * z.d * 10) / 10, at: at(s, f.level) });
     }
-    return { floors, key: [...keys], homes: homes.sort((a, b) => a.no - b.no), shared };
+    // the key: every home in its colour first, then the rest the floors show
+    const homeKey = homeKeys(B.list.flatMap(s => s.floors.map(f => [s, f])));
+    return { floors, key: [...homeKey, ...keys], homes: homes.sort((a, b) => a.no - b.no), shared };
   } catch (e) {
     return null;
   } finally {
@@ -319,37 +333,94 @@ function numberHomes() {
   }
   for (const s of B.list) for (const t of s.tray) if (isUnit(t)) t.no = ++no;
 }
-const homeWord = z => (isUnit(z) && z.no ? `Home ${z.no}` : "");
+// a home is U1, U2… on the board, the summary and its file, as the R1-1 tool names its units (10 Dec 2026)
+const homeWord = z => (isUnit(z) && z.no ? `U${z.no}` : "");
 // a room the residents share (a common room, a guest room, a workshop: amenity and the group's own spaces)
 const isShared = z => z.block === "amenity" || z.block === "other";
 
-/* A tag: a home's number in a dark disc over its kind and area, or a shared space's name over its area, set level on
-   the page in the middle of a box `pw` × `ph` on the page at (cx, cy); the area goes first where they do not all fit,
-   then the words; the number stays. `names` the words, longest first. */
-function tagHtml(cx, cy, pw, ph, no, names, m2, cap, T) {
-  const MIN = 0.34, room = pw - 0.2, gap = 0.12;
-  const R = no ? Math.max(0.28, Math.min(0.55, room / 2, ph / 2.6)) : 0;
+/* Each home in its own colour (10 Dec 2026, Kai: "show units by colour code and a small annotation like the R1-1 tool"):
+   the R1-1 tool's eight (Lotwise's UNIT_COLORS) by the home's number, teal and rose a shade off theirs so the chip's
+   figure reads at 4.5:1 or more. The chip is in the colour; the home's floor and rooms are washed in it (`homeWash`, `t`
+   of the way from white to the colour), whatever the page's theme, as the drawing's other tones are. */
+export const HOME_COLOURS = ["#33a395", "#e76f51", "#e9c46a", "#457b9d", "#8ab17d", "#f4a261", "#6d597a", "#a95c6d"];
+export const homeColour = no => HOME_COLOURS[(Math.max(1, Math.round(Number(no)) || 1) - 1) % HOME_COLOURS.length];
+export function homeWash(no, t) {
+  const n = parseInt(homeColour(no).slice(1), 16);
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(255 - (255 - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+// the chip's figure in white or ink, whichever reads better on its colour
+const CHIP_INK = "#1f2933";
+const lumOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].reduce((t, v, i) => { const c = v / 255; return t + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); }, 0); };
+export const chipInk = hex => (1.05 / (lumOf(hex) + 0.05) >= (lumOf(hex) + 0.05) / (lumOf(CHIP_INK) + 0.05) ? "#ffffff" : CHIP_INK);
+
+/* A home's note beside its chip, the longest that fits first: "2 bed / 1 bath · 87 m²" (the baths its rooms draw, its
+   whole floor where it covers several), then shorter. */
+function homeNotes(z, floors) {
+  const r = roomsOf(z.block), beds = [...r.night[0]].filter(k => k === "primary" || k === "bed").length;
+  const baths = [...r.day[1], ...r.night[1]].filter(k => k === "bath").length || 1;
+  const m2 = `${spanOf(z) > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`, bb = beds ? `${beds} bed / ${baths} bath` : "Studio";
+  return [`${bb} · ${m2}${z.accessible ? " · accessible" : ""}`, `${bb} · ${m2}`, `${nameOf(z)} · ${m2}`, nameOf(z)];
+}
+
+/* The board turned to project north (B.turn): the page's right and down as lot-drawing vectors, and which corner of a
+   block is its top left on the page (in shares of its width and depth, the drawing's y running down). */
+const RIGHT = { 0: [1, 0], 180: [-1, 0], 90: [0, -1], [-90]: [0, 1] }, DOWN = { 0: [0, 1], 180: [0, -1], 90: [1, 0], [-90]: [-1, 0] };
+const CORNER = { 0: [0, 0], 180: [1, 1], 90: [0, 1], [-90]: [1, 0] };
+
+/* A home's chip (10 Dec 2026, as the R1-1 tool tags its units): "U1" in the home's colour at its top left as the page
+   shows it and, beside it, the longest of `notes` that fits, haloed in the home's wash so it reads over the rooms. Each
+   piece is turned back level about that corner on its own (a turned group would be turned once more by figures/
+   common.js upright, which reads each word's own turn: the tags stood upside down on a board turned to the north).
+   {svg, band, wide, ox, oy}: the corner, and how far down and across the page the chip reaches from it. */
+function chipHtml(z, py, notes, T, cap = 0.6) {
+  const q = Math.abs(T) === 90, pw = q ? z.d : z.w, ph = q ? z.w : z.d;
+  const [fx, fy] = CORNER[T] || CORNER[0];
+  const ox = r2(z.x + fx * z.w), oy = r2(py(z.y + z.d) + fy * z.d);
+  const lvl = T ? ` transform="rotate(${-T} ${ox} ${oy})"` : "";
+  const word = `U${z.no}`, fc = r2(Math.max(0.36, Math.min(cap, pw / 6.5, ph / 3)));
+  const pad = 0.26, cw = r2(word.length * 0.62 * fc + fc * 0.8), ch = r2(fc * 1.5), col = homeColour(z.no);
+  let s = `<rect class="hb-chip" x="${r2(ox + pad)}" y="${r2(oy + pad)}" width="${cw}" height="${ch}" rx="${r2(fc * 0.22)}" fill="${col}"${lvl}/>`
+    + `<text class="hb-chip-t" x="${r2(ox + pad + cw / 2)}" y="${r2(oy + pad + ch / 2)}" font-size="${fc}" text-anchor="middle" dominant-baseline="central" style="fill:${chipInk(col)}"${lvl}>${word}</text>`;
+  const fa = r2(fc * 0.88), room = pw - 2 * pad - cw - fc * 0.4;
+  const note = notes.find(n => n.length * 0.55 * fa <= room);
+  let wide = pad + cw;
+  if (note) {
+    s += `<text class="hb-ann" x="${r2(ox + pad + cw + fc * 0.4)}" y="${r2(oy + pad + ch / 2)}" font-size="${fa}" dominant-baseline="central" stroke="${homeWash(z.no, ROOM_WASH)}" stroke-width="${r2(fa * 0.32)}" stroke-linejoin="round" paint-order="stroke"${lvl}>${h(note)}</text>`;
+    wide += fc * 0.4 + note.length * 0.55 * fa;
+  }
+  return { svg: s, band: r2(pad + ch + 0.12), wide: r2(wide + 0.1), ox, oy };
+}
+// a home's rooms, and its floor round them, washed in its colour
+const ROOM_WASH = 0.2, FRAME_WASH = 0.5, BLOCK_WASH = 0.32;
+
+/* A shared space's name over its area, level on the page in the middle of a box `pw` × `ph` on the page at (cx, cy);
+   the area goes first where both do not fit. `names` the words, longest first. Each line is turned back level about
+   (cx, cy) on its own (chipHtml says why). */
+function tagHtml(cx, cy, pw, ph, names, m2, cap, T) {
+  // (the name is set bold, a tenth wider than `fit` measures: a margin each side so it does not touch the bubble)
+  const MIN = 0.34, room = (pw - 0.5) / 1.1, gap = 0.12, lvl = T ? ` transform="rotate(${-T} ${cx} ${cy})"` : "";
   let nm = null, fs = 0;
   for (const n of names) { const f = Math.min(fit(n, cap, room), fit(m2, cap, room) / 0.85); if (f >= MIN) { nm = n; fs = f; break; } }
-  const lines = [...(R ? [["no", 2 * R]] : []), ...(nm ? [["name", fs * 1.1], ["m2", fs * 0.95]] : [])];
+  if (!nm) return "";
+  const lines = [["name", fs * 1.1], ["m2", fs * 0.95]];
   const total = () => lines.reduce((t, l) => t + l[1], 0) + gap * (lines.length - 1);
-  while (lines.length > 1 && total() > ph - 0.1) lines.splice(lines.findIndex(l => l[0] === "m2") >= 0 ? lines.findIndex(l => l[0] === "m2") : lines.findIndex(l => l[0] === "name"), 1);
-  if (!lines.length || (lines.length === 1 && lines[0][0] === "name" && total() > ph)) return "";
+  if (total() > ph - 0.1) lines.pop();
+  if (total() > ph) return "";
   let y = cy - total() / 2, s = "";
   for (const [k, hh] of lines) {
     const my = r2(y + hh / 2);
-    if (k === "no") s += `<circle class="hb-no" cx="${cx}" cy="${my}" r="${r2(R)}"/><text class="hb-no-t" x="${cx}" y="${my}" font-size="${r2(R * (String(no).length > 1 ? 1.0 : 1.2))}" text-anchor="middle" dominant-baseline="central">${no}</text>`;
-    else if (k === "name") s += `<text class="hb-room-tag" x="${cx}" y="${my}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central">${h(nm)}</text>`;
-    else s += `<text class="hb-m2" x="${cx}" y="${my}" font-size="${r2(fs * 0.85)}" text-anchor="middle" dominant-baseline="central">${h(m2)}</text>`;
+    s += k === "name" ? `<text class="hb-room-tag" x="${cx}" y="${my}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${lvl}>${h(nm)}</text>`
+      : `<text class="hb-m2" x="${cx}" y="${my}" font-size="${r2(fs * 0.85)}" text-anchor="middle" dominant-baseline="central"${lvl}>${h(m2)}</text>`;
     y += hh + gap;
   }
-  return `<g${T ? ` transform="rotate(${-T} ${cx} ${cy})"` : ""}>${s}</g>`;
+  return s;
 }
 
 /* A home's rooms in its block, or a shared space's (figures/home-rooms.js): bubbles inset from the block, so the block's
    tone frames them and its outline reads round them as one home, each named level on the page (up the bubble where it
-   is taller than wide and the name does not fit across); one bubble holds the tag (a home's number, kind and area at
-   its door, or in its stair on the floors above; a shared space's name and area), so the block's own words give way.
+   is taller than wide and the name does not fit across). A home's rooms are washed in its colour (its stair stays grey)
+   and its chip stands at its top left (chipHtml), the names of the rooms under the chip moved down clear of it; a shared
+   space's name and area are in its own room, so the block's own words give way. The door's room is the entry.
    `P` the building's plate and the walkways, for the face its windows look out of. */
 function roomsHtml(z, P, py, floors) {
   const unit = isUnit(z), span = unit ? spanOf(z) : 1, lv0 = Array.isArray(z.levels) && z.levels.length ? Number(z.levels[0]) : B.level;
@@ -358,38 +429,48 @@ function roomsHtml(z, P, py, floors) {
   const face = windowFace(z, P, walks);
   const rooms = unit ? homeRooms(z, face, z.block, span, Math.max(0, B.level - lv0)) : sharedRooms(z, face, nameOf(z));
   const T = B.turn || 0, q = Math.abs(T) === 90, inset = 0.18, MIN = 0.34;
+  const chip = unit && z.no ? chipHtml(z, py, homeNotes(z, floors), T) : null;
+  const [rx, ry] = RIGHT[T] || RIGHT[0], [dx, dy] = DOWN[T] || DOWN[0];
   let s = "", t = "";
   for (const r of rooms) {
     const w = r.w - 2 * inset, d = r.d - 2 * inset;
     if (w < 0.3 || d < 0.3) continue;
-    s += `<rect class="hb-room" x="${r2(r.x + inset)}" y="${r2(py(r.y + r.d) + inset)}" width="${r2(w)}" height="${r2(d)}" rx="${r2(Math.min(0.45, Math.min(w, d) / 3))}" fill="${r.tone}" vector-effect="non-scaling-stroke"/>`;
-    const pw = q ? d : w, ph = q ? w : d, cx = r2(r.x + r.w / 2), cy = r2(py(r.y + r.d) + r.d / 2);
-    const rot = a => (a ? ` transform="rotate(${a} ${cx} ${cy})"` : "");
-    if (r.tag) {
-      if (unit) {
-        const kind = nameOf(z), m2 = `${span > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`;
-        t += tagHtml(cx, cy, pw, ph, z.no, [`${kind}${z.accessible ? ", accessible" : ""}`, kind], m2, Math.min(0.7, ph / 3), T);
-      } else {
-        // a shared space's name, shortened where it must be ("Common room and kitchen", "Common room", "Common")
-        const full = nameOf(z), words = full.split(/\s+/);
-        const names = [full, ...[...new Set([full.split(/ and |,/)[0], words.slice(0, 2).join(" "), words[0]])].filter(n => n && n !== full)];
-        t += tagHtml(cx, cy, pw, ph, null, names, `${Math.round(z.w * z.d)} m²`, Math.min(0.75, ph / 2.6), T);
-      }
+    const X = r2(r.x + inset), Y = r2(py(r.y + r.d) + inset);
+    const fill = unit && r.key !== "stair" ? homeWash(z.no, ROOM_WASH) : r.tone;
+    s += `<rect class="hb-room" x="${X}" y="${Y}" width="${r2(w)}" height="${r2(d)}" rx="${r2(Math.min(0.45, Math.min(w, d) / 3))}" fill="${fill}" vector-effect="non-scaling-stroke"/>`;
+    let pw = q ? d : w, ph = q ? w : d, cx = r2(r.x + r.w / 2), cy = r2(py(r.y + r.d) + r.d / 2);
+    if (r.tag && !unit) {
+      // a shared space's name, shortened where it must be ("Common room and kitchen", "Common room", "Common")
+      const full = nameOf(z), words = full.split(/\s+/);
+      const names = [full, ...[...new Set([full.split(/ and |,/)[0], words.slice(0, 2).join(" "), words[0]])].filter(n => n && n !== full)];
+      t += tagHtml(cx, cy, pw, ph, names, `${Math.round(z.w * z.d)} m²`, Math.min(0.75, ph / 2.6), T);
       continue;
     }
-    if (!r.name) continue;
-    // across the bubble, the name or its short form; else up it
+    const name = r.name || (r.key === "door" || r.key === "entry" ? "Entry" : ""), short = r.short || name;
+    if (!name) continue;
+    // under the chip: the bubble's page box from the chip's corner, its name in what the chip leaves below it, or left off
+    // where that is too little for a name that reads (10 Dec 2026: "Den" and "Entry" came out at a third of a metre)
+    let least = MIN;
+    if (chip) {
+      const as = [X, X + w].flatMap(x => [Y, Y + d].map(y => (x - chip.ox) * rx + (y - chip.oy) * ry));
+      const bs = [X, X + w].flatMap(x => [Y, Y + d].map(y => (x - chip.ox) * dx + (y - chip.oy) * dy));
+      const a0 = Math.min(...as), b0 = Math.min(...bs), b1 = Math.max(...bs);
+      if (b0 < chip.band && a0 < chip.wide) {
+        const top = Math.min(chip.band, b1), move = (top - b0) / 2;
+        ph = r2(b1 - top); least = 0.44;
+        cx = r2(cx + move * dx); cy = r2(cy + move * dy);
+      }
+    }
+    const rot = a => (a ? ` transform="rotate(${a} ${cx} ${cy})"` : "");
+    // across the bubble, the name or its short form; else up it. The name only where it reads near the short form's size
+    // (10 Dec 2026: a home's three bedrooms read "Bed", "Bed" and a smaller "Bedroom" side by side)
     const across = Math.min(0.6, ph / 1.8), up = Math.min(0.6, pw / 1.8);
-    const fa = fit(r.name, across, pw - 0.2), fu = fit(r.name, up, ph - 0.2), fsh = fit(r.short, across, pw - 0.2);
-    const [word, fs, a] = fa >= MIN ? [r.name, fa, -T] : fu >= MIN && fu >= fsh ? [r.name, fu, -T - 90] : fsh >= MIN ? [r.short, fsh, -T] : [null, 0, 0];
+    const fa = fit(name, across, pw - 0.2), fu = fit(name, up, ph - 0.2), fsh = fit(short, across, pw - 0.2);
+    const whole = fa >= least && fa >= 0.9 * fsh;
+    const [word, fs, a] = whole ? [name, fa, -T] : fu >= least && fu >= fsh ? [name, fu, -T - 90] : fsh >= least ? [short, fsh, -T] : fa >= least ? [name, fa, -T] : [null, 0, 0];
     if (word) t += `<text class="hb-room-t" x="${cx}" y="${cy}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${rot(a)}>${h(word)}</text>`;
   }
-  // a home whose tag's bubble was too small to draw keeps its number, in the middle of the home
-  if (unit && z.no && !t.includes('class="hb-no"')) {
-    const q2 = Math.abs(T) === 90;
-    t += tagHtml(r2(z.x + z.w / 2), r2(py(z.y + z.d) + z.d / 2), q2 ? z.d : z.w, q2 ? z.w : z.d, z.no, [], "", 0.6, T);
-  }
-  return `<g class="hb-rooms">${s}${t}</g>`;
+  return `<g class="hb-rooms">${s}${t}${chip ? chip.svg : ""}</g>`;
 }
 
 // ---- drawing
@@ -471,16 +552,28 @@ function extraHtml(x, py) {
   const f = fit(name, fs, pw - 0.3);
   const tx = stair && along && r.w > 1.2 ? r2(r.x + r.w * 0.27) : r2(r.x + r.w / 2);
   const ty = stair && !along && r.d > 1.2 ? r2(y + r.d * 0.25) : r2(y + r.d / 2);
-  const flight = !stair ? "" : along
+  let flight = !stair ? "" : along
     ? (r.d > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + r.w / 2)}" x2="${r2(r.x + r.w / 2)}" y1="${r2(y + land)}" y2="${r2(y + r.d - land)}" vector-effect="non-scaling-stroke"/>` : "")
     : (r.w > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + land)}" x2="${r2(r.x + r.w - land)}" y1="${r2(y + r.d / 2)}" y2="${r2(y + r.d / 2)}" vector-effect="non-scaling-stroke"/>` : "");
-  // the stair's name beside it in the courtyard, at a size that reads, where one flight is too small to hold it (9 Dec
-  // 2026: "the fonts and text is quite squished"); level on the page, on the side along the faces with more room
-  let word = f >= 0.36 ? `<text x="${tx}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${tx} ${ty})"` : ""}>${name}</text>` : "";
+  // the treads across both flights between the landings, as a stair is drawn (10 Dec 2026): one a going, or fewer, at
+  // most eight a flight, so a small plan reads them as a stair and not as a grey patch
+  if (flight) {
+    const run = (along ? r.d : r.w) - 2 * land, n = Math.min(8, Math.floor(run / 0.28));
+    for (let k = 1; k < n; k++) {
+      const t = r2(land + k * run / n);
+      flight += along ? `<line class="hb-tread" x1="${r2(r.x)}" x2="${r2(r.x + r.w)}" y1="${r2(y + t)}" y2="${r2(y + t)}" vector-effect="non-scaling-stroke"/>`
+        : `<line class="hb-tread" x1="${r2(r.x + t)}" x2="${r2(r.x + t)}" y1="${r2(y)}" y2="${r2(y + r.d)}" vector-effect="non-scaling-stroke"/>`;
+    }
+  }
+  // the stair's name beside it, at a size that reads (9 Dec 2026: "the fonts and text is quite squished"), level on the
+  // page, on the side along the faces with more room; in it, over the treads and haloed in the stair's grey, only where
+  // there is no room beside it
+  let word = f >= 0.36 ? `<text x="${tx}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central"${stair ? ` stroke="${BLOCK_TONE.core}" stroke-width="${r2(f * 0.35)}" stroke-linejoin="round" paint-order="stroke"` : ""}${T ? ` transform="rotate(${-T} ${tx} ${ty})"` : ""}>${name}</text>` : "";
   // (an exterior stair's along its own building's face; the courtyard stair's along the width the buildings share)
   const own = x.ext ? (bldOf(r.building) || {}).plate : null;
-  if (stair && f < 0.7 && (own || B.list.length > 1)) {
-    const ps = own ? [own] : B.list.map(s => s.plate), lf = 0.8, tw = name.length * 0.55 * lf;
+  if (stair && (own || B.list.length > 1)) {
+    // (at the rooms' size, not over it: 0.8 m stood larger than the homes' own words)
+    const ps = own ? [own] : B.list.map(s => s.plate), lf = 0.62, tw = name.length * 0.55 * lf;
     const cx0 = Math.max(...ps.map(p => p.x)), cx1 = Math.min(...ps.map(p => p.x + p.w));
     const roomR = cx1 - (r.x + r.w), roomL = r.x - cx0, need = q ? lf * 1.4 : tw + 0.6, off = q ? lf * 0.9 : tw / 2 + 0.35;
     if (Math.max(roomR, roomL) >= need) {
@@ -586,14 +679,16 @@ function canvasHtml(keys = null) {
   // further; each figure beside its own line, outward, the same distance off it on every string; a part too short for
   // its figure has it stepped half-way to the next string, so two short parts side by side do not read as one
   const edges = vs => vs.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 0.05);
-  const sv = vRight ? 1 : -1, sh = hBottom ? 1 : -1, step = r2(fd * 3.2), gap = r2(fd * 0.9);
+  // the figures a step smaller than the street's and the strings' spacing (10 Dec 2026: at 1 m they stood larger than the
+  // rooms' names and the homes' notes)
+  const sv = vRight ? 1 : -1, sh = hBottom ? 1 : -1, step = r2(fd * 3.2), gap = r2(fd * 0.9), ft = r2(fd * 0.8);
   const dx = r2(vRight ? (frame ? frame.lx1 : maxX) + off : (frame ? frame.lx0 : minX) - off);
   const dy = r2(hBottom ? yb + off : py(frame ? frame.ly1 : maxY) - off);
   const tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
-  const wordW = len => metres(len).length * 0.55 * fd;
+  const wordW = len => metres(len).length * 0.55 * ft;
   const ys = edges([...Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]), ...(bb ? [r2(bb[1]), r2(bb[3])] : [])]);
-  const vText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${fd}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${x} ${y})">${metres(len)}</text>`;
-  const hText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
+  const vText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${ft}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${x} ${y})">${metres(len)}</text>`;
+  const hText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${ft}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
   let d = `<line class="hb-dim" x1="${dx}" x2="${dx}" y1="${py(ys[ys.length - 1])}" y2="${py(ys[0])}" vector-effect="non-scaling-stroke"/>`;
   const vWhole = ys.length > 2, dx2 = r2(dx + sv * step);
   for (const y of ys) {
@@ -603,8 +698,12 @@ function canvasHtml(keys = null) {
     const end = vWhole && (y === ys[0] || y === ys[ys.length - 1]) ? dx2 : dx;
     d += `<line class="hb-dim" x1="${r2(from + 0.25 * sv)}" x2="${r2(end + 0.3 * sv)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
   }
+  // a part too short for its figure has it half-way to the whole's string; at an end of the string, past the whole's
+  // string, clear of the lot's line that runs on to it (10 Dec 2026: a 0.92 m rear yard's figure stood across that line
+  // and its tick)
   for (let i = 1; i < ys.length; i++) {
-    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + sv * (len >= wordW(len) + 0.4 ? gap : gap + step / 2));
+    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), end = i === 1 || i === ys.length - 1;
+    const tx = r2(len >= wordW(len) + 0.4 ? dx + sv * gap : end && vWhole ? dx2 + sv * (gap + 0.1) : dx + sv * (gap + step / 2));
     if (len >= 0.3) d += vText(tx, cy, len);
   }
   if (vWhole) {
@@ -630,7 +729,7 @@ function canvasHtml(keys = null) {
     if (len >= wordW(len) + 0.4) { d += hText(r2((xe[i] + xe[i - 1]) / 2), r2(dy + sh * gap), len); continue; }
     const first = i === 1, last = i === xe.length - 1, ty = r2(dy + sh * gap);
     const anchor = first !== flipped ? "end" : "start";
-    if (first || last) d += `<text class="hb-dim-t" x="${r2(first ? xe[0] - 0.3 : xe[xe.length - 1] + 0.3)}" y="${ty}" font-size="${fd}" text-anchor="${anchor}" dominant-baseline="central">${metres(len)}</text>`;
+    if (first || last) d += `<text class="hb-dim-t" x="${r2(first ? xe[0] - 0.3 : xe[xe.length - 1] + 0.3)}" y="${ty}" font-size="${ft}" text-anchor="${anchor}" dominant-baseline="central">${metres(len)}</text>`;
     else d += hText(r2((xe[i] + xe[i - 1]) / 2), r2(dy + sh * (gap + step / 2)), len);
   }
   if (hWhole) {
@@ -758,13 +857,20 @@ function blockHtml(z, bad, py, floors, P = B.plate) {
     const label = fixed ? `${longOf(z)}, fixed`
       : isOut(z) ? `${longOf(z)}; it moves along the courtyard with the up and down arrows`
       : `${homeWord(z) ? `${homeWord(z)}, ` : ""}${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
-    // the rooms off: a home's number over its kind and area, as its tag reads with the rooms
-    const plain = !rooms && isUnit(z) && z.no ? tagHtml(cx, cy, pw, ph, z.no, [words, nameOf(z).split(/[ ,]/)[0]], m2t, fs, T) : "";
+    // the rooms off: the home in its colour, its chip at its top left and its kind and area in the middle, below the chip
+    const home = !rooms && isUnit(z) && z.no;
+    // (the chip a size up: with no rooms it is the block's one mark beside its middle words)
+    const chip = home ? chipHtml(z, py, [], T, 0.8) : null;
+    // (the words' middle moved down the page by half the chip's depth where the block is deep enough; each word stands off
+    // that middle in the drawing's y and is turned level about it, as `level` turns them about the block's middle)
+    const down = chip && ph - chip.band >= fs * 2.2 ? chip.band / 2 : 0, [ddx, ddy] = DOWN[T] || DOWN[0];
+    const mx = r2(cx + down * ddx), my = r2(cy + down * ddy), lv = T ? ` transform="rotate(${-T} ${mx} ${my})"` : "";
+    const fill = home ? homeWash(z.no, BLOCK_WASH) : isUnit(z) && z.no ? homeWash(z.no, FRAME_WASH) : toneOf(z);
     return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${rooms ? " rooms" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
-        <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
-        ${rooms || plain || `${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
-        ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= MIN_FS ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central"${level}>${m2t}</text>` : ""}
-        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}`}
+        <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${fill}" vector-effect="non-scaling-stroke"/>
+        ${rooms || `${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${mx}" y="${r2(my - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${lv}>${h(name)}</text>` : ""}
+        ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= MIN_FS ? `<text class="hb-m2" x="${mx}" y="${r2(my + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central"${lv}>${m2t}</text>` : ""}
+        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}${chip ? chip.svg : ""}`}
       </g>`;
 }
 
@@ -824,13 +930,14 @@ function render(focusId = null) {
   const tray = trays.length
     ? `<div class="hb-tray" aria-labelledby="hb-tray-h"><h3 id="hb-tray-h">Not on a floor yet <span class="cont">· ${trays.length}</span></h3>
         <ul>${trays.map(({ t, s }) => { const where = B.many && s.name ? ` of the ${s.name.toLowerCase()}` : "";
-          return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord({ level: B.level }).toLowerCase())} floor${h(where)}, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${homeWord(t) ? `${homeWord(t)} · ` : ""}${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
+          return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on ${h(onFloor({ level: B.level }))}${h(where)}, where there is room"><i style="background:${isUnit(t) && t.no ? homeColour(t.no) : BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${homeWord(t) ? `${homeWord(t)} · ` : ""}${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
     : "";
-  const kinds = new Map();
+  // the key: this floor's homes, each in its colour, then the rest it shows
+  const kinds = new Map(homeKeys(at(B.level)));
   const canvas = canvasHtml(kinds);
   for (const [, f] of at(B.level)) for (const z of f.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
   const homesHere = at(B.level).some(([, f]) => f.zones.some(isUnit));
-  if (roomsOn && homesHere) for (const [w, t] of ROOM_KEY) if (w !== "Stair in a home" || anyHomeStair(B.level)) kinds.set(w, t);
+  if (roomsOn && anyHomeStair(B.level)) for (const [w, t] of STAIR_KEY) kinds.set(w, t);
   const roomsBtn = homesHere || roomsOn ? `<button type="button" class="btn btn-small hb-rooms-btn" id="hb-rooms" aria-pressed="${roomsOn}" title="${roomsOn ? "Draw each home and shared room as one block with its name and area" : "Draw the rooms in each home (living, kitchen, bedrooms, bath) and in each shared room"}">${roomsOn ? "Rooms shown" : "Show rooms"}</button>` : "";
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
@@ -912,7 +1019,7 @@ function putAside(z) {
 function place(t) {
   const fl = here();
   const spot = freeSpot(fl, t.w, t.d);
-  if (!spot) { setStatus(`No room on the ${floorWord(fl).toLowerCase()} floor for ${nameOf(t)} (${Math.round(t.w * t.d)} m²): put another block aside, or try another floor.`, "info"); return null; }
+  if (!spot) { setStatus(`No room on ${onFloor(fl)} for ${nameOf(t)} (${Math.round(t.w * t.d)} m²): put another block aside, or try another floor.`, "info"); return null; }
   let first = null;
   if (t.zones) {
     // a home over more than one floor comes back on each of its floors, at the place found on this one
@@ -1254,12 +1361,12 @@ function wire(body) {
       keep();
       const i = B.list.findIndex(s => s.tray.some(x => x._id === id));
       if (i < 0) return;
-      if (!B.list[i].floors.some(f => f.level === B.level)) { setStatus(`The ${String(B.list[i].name || "building").toLowerCase()} has no ${floorWord({ level: B.level }).toLowerCase()} floor: pick one it has.`, "info"); return; }
+      if (!B.list[i].floors.some(f => f.level === B.level)) { setStatus(`The ${String(B.list[i].name || "building").toLowerCase()} has no ${floorName({ level: B.level })}: pick one it has.`, "info"); return; }
       B.sel = null; show(i);
     }
     const t = B.tray.find(x => x._id === id);
     const z = t && place(t);
-    if (z) { B.sel = z._id; render(z._id); setStatus(`${nameOf(z)} placed on the ${floorWord(here()).toLowerCase()} floor. Drag it where you want it.`, "ok"); }
+    if (z) { B.sel = z._id; render(z._id); setStatus(`${nameOf(z)} placed on ${onFloor(here())}. Drag it where you want it.`, "ok"); }
   }));
   on("#hb-reset", () => { if (state.run) { load(state.run); render(); setStatus("Back to the memo's own plans.", "info"); } });
   $$("[data-hb-stair]", body).forEach(b => b.addEventListener("click", () => {

@@ -2912,7 +2912,9 @@ details.qs-fold[open] > summary { margin-bottom: 8px; }
 .coop-front table.sched tr.sub th, .coop-front table.sched tr.sub td { font-weight: 600; }
 .coop-front table.sched tr.tot th, .coop-front table.sched tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: none; }
 .coop-front table.sched tr.none th, .coop-front table.sched .muted { color: var(--muted); }
-.coop-front table.sched .no { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; border-radius: 50%; background: var(--c-drawink, #1f2933); color: var(--c-paper, #fff); font-size: 11px; font-weight: 700; text-align: center; margin-right: 6px; }
+/* a home's chip as the plans draw it (homes-board.js chipHtml): "U1" in the home's colour, set inline with its figure's */
+.coop-front table .no { display: inline-block; min-width: 26px; height: 20px; line-height: 20px; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 700; letter-spacing: .02em; text-align: center; margin-right: 6px; box-sizing: border-box; }
+.coop-front table .nos { display: inline-flex; flex-wrap: wrap; gap: 4px; } .coop-front table .nos .no { margin-right: 0; }
 .cf-tables .note { margin: 4px 0 10px; color: var(--muted); font-size: 13px; max-width: 72ch; }
 .cf-do > summary { display: inline-block; margin-top: 3px; font-size: 12.5px; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .cf-do p { margin: 4px 0 0; max-width: 72ch; font-size: 13.5px; line-height: 1.5; }
@@ -3553,10 +3555,12 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .hb-svg .hb-b .hb-rooms rect.hb-room { stroke: var(--c-drawmuted, #5f6672); stroke-width: .7px; stroke-dasharray: none; pointer-events: none; }
 .hb-svg .hb-room-t { fill: var(--c-drawink, #1f2933); }
 .hb-svg .hb-room-tag { fill: var(--c-drawink, #1f2933); font-weight: 600; }
-/* each home's number (9 Dec 2026, Kai: "label by unit"): ink disc, paper figure; and the home's or shared room's own
-   outline in ink round its bubbles, so the rooms read as one home (selection and problems still restyle it below) */
-.hb-svg .hb-no { fill: var(--c-drawink, #1f2933); stroke: none; pointer-events: none; }
-.hb-svg .hb-no-t { fill: var(--c-paper, #fff); font-weight: 700; pointer-events: none; }
+/* each home's chip (10 Dec 2026, Kai: "show units by colour code and a small annotation like the R1-1 tool"): "U1" in the
+   home's colour, its figure white or ink as set on it (homes-board.js chipInk), and its note beside it in ink; and the
+   home's or shared room's own outline in ink round its bubbles, so the rooms read as one home (selection and problems
+   still restyle it below) */
+.hb-svg .hb-chip-t { font-weight: 700; letter-spacing: .02em; }
+.hb-svg .hb-ann { font-weight: 500; }
 .hb-b.rooms > rect { stroke: var(--c-drawink, #1f2933); stroke-width: 1.8px; }
 .hb-floors .segbtn { position: relative; }
 .hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }
@@ -3598,6 +3602,7 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
    than anything drawn, to the right and the bottom (Kai's drawing conventions, 8 Dec 2026). */
 .hb-b.hb-xstair rect { stroke: var(--c-drawink, #1f2933); stroke-width: 2px; stroke-dasharray: none; }
 .hb-flight { stroke: var(--c-drawink, #1f2933); stroke-width: 1px; }
+.hb-tread { stroke: var(--c-drawmuted, #5f6672); stroke-width: .6px; }
 /* the exit stair between the buildings moves and turns (homes-board.js placeStair, 9 Dec 2026): picked, it wears the
    selection's blue like a block */
 .hb-b.hb-xstair { cursor: move; }
@@ -3617,5 +3622,7 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .hb-kept { fill: var(--c-drawmuted, #5f6672); fill-opacity: .12; stroke: var(--c-drawmuted, #5f6672); stroke-width: .9px; }
 .hb-svg .hb-kept-t, .hb-svg .hb-ctx-t { fill: var(--c-drawmuted, #5f6672); }
 .hb-svg .hb-ctx-t { letter-spacing: .04em; }
+/* a home's chip keeps no outline whatever the block's state (it is a label, not the block) */
+.hb-svg .hb-b rect.hb-chip, .hb-svg .hb-b:hover rect.hb-chip, .hb-svg .hb-b.sel rect.hb-chip, .hb-svg .hb-b.prob rect.hb-chip, .hb-svg .hb-b:focus-visible rect.hb-chip { stroke: none; pointer-events: none; }
 @media (pointer: coarse) { .hb-tools .btn, .hb-place, .hb-floors .segbtn, .hb-stair .segbtn { min-height: 44px; } }
 @media print { .homes-board { display: none !important; } }

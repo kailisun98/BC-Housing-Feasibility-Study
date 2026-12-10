@@ -263,7 +263,11 @@ export function upright(s, a) {
     const tm = attrs.match(/transform="rotate\((-?[\d.]+)/);
     const total = (((a + (tm ? parseFloat(tm[1]) : 0)) % 360) + 540) % 360 - 180;
     if (total <= 90 && total > -90) return all;
-    const flip = `rotate(180 ${num("x").toFixed(2)} ${(num("y") - 0.35 * (num("font-size") || 10)).toFixed(2)})`;
+    // turned about the word's middle: a word set on its middle (dominant-baseline central) about its own y, else 0.35 of
+    // its size above the baseline (10 Dec 2026: the homes board's dimension figures, set on their middle, were moved 0.7
+    // of their size off their lines on a plan turned to the north)
+    const mid = /dominant-baseline="(central|middle)"/.test(attrs) ? 0 : 0.35 * (num("font-size") || 10);
+    const flip = `rotate(180 ${num("x").toFixed(2)} ${(num("y") - mid).toFixed(2)})`;
     return /transform="/.test(attrs) ? `<text${attrs.replace(/transform="([^"]*)"/, (m, v) => `transform="${v} ${flip}"`)}>` : `<text${attrs} transform="${flip}">`;
   });
 }

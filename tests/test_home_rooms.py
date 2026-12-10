@@ -55,7 +55,7 @@ class TheSectionMeasuresEachBuilding(unittest.TestCase):
 class RoomsOnTheBoard(unittest.TestCase):
     def test_the_board_draws_rooms_with_a_switch_it_keeps(self):
         b = text("homes-board.js")
-        self.assertIn('import { homeRooms, ROOM_KEY, sharedRooms, windowFace } from "./figures/home-rooms.js";', b)
+        self.assertIn('import { homeRooms, ROOM_KEY, roomsOf, sharedRooms, windowFace } from "./figures/home-rooms.js";', b)
         self.assertIn('"ffm.hb.rooms"', b)
         self.assertIn('id="hb-rooms"', b)
         self.assertIn("windowFace(z, P, walks)", b)

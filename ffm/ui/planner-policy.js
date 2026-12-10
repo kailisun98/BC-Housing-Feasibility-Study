@@ -119,8 +119,8 @@ export async function policyRead({ c0, lots, masses, streets, stations }) {
 const m = x => `${fmtNum(Math.round(x))} m`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function policyHtml(P, busy) {
-  if (busy) return `<details class="pl-policy" open><summary>Policies to weigh</summary><p class="pl-fine">Reading the heritage register and the parks round the lots…</p></details>`;
+export function policyHtml(P, busy, open, items) {
+  if (busy) return `<details class="pl-policy pl-fold"${open ? " open" : ""}><summary>Policies to weigh <span class="cont">· reading…</span></summary><p class="pl-fine">Reading the heritage register and the parks round the lots…</p></details>`;
   if (!P) return "";
   const her = P.heritage;
   const herLine = !her ? "" : her.on.length
@@ -142,13 +142,25 @@ export function policyHtml(P, busy) {
     S.park ? `the nearest park, ${h(S.park.name)}, is ${m(S.park.gap)} away` : "",
     S.station ? `the nearest SkyTrain station, ${h(S.station.name)}, is about ${m(S.station.gap)} away` : "",
   ].filter(Boolean).join("; ");
-  return `<details class="pl-policy" open><summary>Policies to weigh</summary>
-      <dl class="pl-policy-l">
-        <dt>Heritage and character</dt><dd>${herLine || "The heritage register was not read."} ${charLine}</dd>
-        <dt>Shadows on parks</dt><dd>${parkLine || "The parks were not read."} Drawn from the scheme's masses on flat ground; a first reading, not the City's shadow study.</dd>
-        <dt>Secured Rental Policy, location</dt><dd>${cap(srpFacts)}. The policy's own tests (which streets, how near shops, transit and parks) are not in the rules: read these facts against it.</dd>
-        <dt>Rental Housing Stock ODP and the Tenant Relocation and Protection Policy</dt><dd>Whether they apply turns on the rental homes standing today and who lives in them, which the City's open data does not say: ask the applicant for the tenancies. Not read here.</dd>
-      </dl>
+  // folded to one line (9 Dec 2026, Kai: "collapse the text by default"): the line names what asks a look
+  const flags = [her && her.on.length ? "on the heritage register" : "", ch && ch.length ? "built before 1940" : "", shaded.length ? "shadow on a park" : ""].filter(Boolean);
+  // each policy folded to its name and a few words (9 Dec 2026, Kai: "the text is a little overwhelming … in the sidebar
+  // for things to consider for the planner"); the whole reading opens under it
+  const gists = {
+    heritage: [!her ? "register not read" : her.on.length ? `${her.on.length} on the register` : "none on the register", ch && ch.length ? `${ch.length} built before 1940` : ""].filter(Boolean).join(", "),
+    parks: !P.parks ? "parks not read" : !parks.length ? "no park within 250 m" : shaded.length ? `falls on ${shaded.map(p => p.name).join(", ")}` : "reaches no park",
+    srp: S.arterial ? (S.fronts ? `fronts ${S.arterial.name}` : `arterial ${m(S.arterial.gap)} away`) : "no arterial read",
+    tenants: "ask for the tenancies",
+  };
+  const flag = { heritage: !!((her && her.on.length) || (ch && ch.length)), parks: shaded.length > 0, srp: false, tenants: false };
+  const pol = (k, title, body) => `<li><details class="pl-pol${flag[k] ? " is-flag" : ""}" data-pol="${k}"${(items || {})[k] ? " open" : ""}><summary><b>${h(title)}</b> <span class="cont">· ${h(gists[k])}</span></summary><p>${body}</p></details></li>`;
+  return `<details class="pl-policy pl-fold"${open ? " open" : ""}><summary>Policies to weigh <span class="cont">· 4 policies${flags.length ? `; to look at: ${h(flags.join(", "))}` : ", nothing flagged"}</span></summary>
+      <ul class="pl-policy-l">
+        ${pol("heritage", "Heritage and character", `${herLine || "The heritage register was not read."} ${charLine}`)}
+        ${pol("parks", "Shadows on parks", `${parkLine || "The parks were not read."} Drawn from the scheme's masses on flat ground; a first reading, not the City's shadow study.`)}
+        ${pol("srp", "Secured Rental Policy, location", `${cap(srpFacts)}. The policy's own tests (which streets, how near shops, transit and parks) are not in the rules: read these facts against it.`)}
+        ${pol("tenants", "Rental housing stock and tenant relocation", "The Rental Housing Stock ODP and the Tenant Relocation and Protection Policy: whether they apply turns on the rental homes standing today and who lives in them, which the City's open data does not say. Ask the applicant for the tenancies. Not read here.")}
+      </ul>
       ${P.problems.length ? `<p class="pl-fine warn-text">${h(P.problems.join("; "))}.</p>` : ""}
       <p class="pl-fine">From the City of Vancouver's open data (the heritage register, parks). None of these policies is in the rules: nothing here passes or fails.</p>
     </details>`;

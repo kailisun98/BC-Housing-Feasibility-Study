@@ -127,7 +127,7 @@ class ThePlannersPage(unittest.TestCase):
 
     def test_the_scheme_kept_and_its_revisions(self):
         self.assertIn("restoreScheme();", self.pl)
-        self.assertIn("revisionHtml(S, SR, rd, V.revPick)", self.pl)
+        self.assertIn("revisionHtml(S, SR, rd, V.revPick, V.revOpen)", self.pl)
         self.assertIn("Read here before", self.pl)
 
     def test_the_policies_say_they_are_not_rules(self):
@@ -261,6 +261,32 @@ class TheSchemeSheetInKaisOrder(unittest.TestCase):
         self.assertNotIn('class="ax-contour', self.pl)
         self.assertNotIn('key("k-contour"', self.pl)
         self.assertIn('const ground = "";', self.pl)
+
+class TheSheetLighter(unittest.TestCase):
+    """9 Dec 2026, Kai: the things to consider folded to a line each, and a side panel the planner can pull wider."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+        cls.pol = (UI / "planner-policy.js").read_text(encoding="utf-8")
+        cls.css = (UI / "app.css").read_text(encoding="utf-8")
+
+    def test_each_policy_is_a_line_that_opens_on_its_reading(self):
+        self.assertIn('<details class="pl-pol${flag[k] ? " is-flag" : ""}" data-pol="${k}"${(items || {})[k] ? " open" : ""}>', self.pol)
+        for k in ("heritage", "parks", "srp", "tenants"):
+            self.assertIn(f'pol("{k}", ', self.pol)
+
+    def test_the_rezoning_and_the_items_stay_open_by_default(self):
+        self.assertIn('id="pl-rz"${V.rzOpen ?? true ? " open" : ""}', self.pl)
+        self.assertIn('id="pl-resolve"${V.resolveOpen ?? true ? " open" : ""}', self.pl)
+
+    def test_the_panel_widens_by_its_grip_its_keys_or_wider(self):
+        self.assertIn('id="pl-sheet-grip" role="separator"', self.pl)
+        self.assertIn('const SHEET_W = 384, SHEET_WIDE = 640, SHEET_KEY = "ffm.planner.sheetw";', self.pl)
+        self.assertIn('id="pl-sheet-wide"', self.pl)
+        self.assertIn("width: min(var(--pl-sheet-w), calc(100vw - 24px))", self.css)
+        self.assertIn(".planner.has-sheet .pl-chrome { left: calc(var(--pl-sheet-w) + 24px); }", self.css)
+
 
 if __name__ == "__main__":
     unittest.main()

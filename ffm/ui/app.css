@@ -3313,6 +3313,52 @@ details.pl-res-who > summary { cursor: pointer; width: max-content; min-height: 
 .pl-res-add textarea { min-height: 44px; font: 12px/1.4 var(--sans); color: var(--ink); background: var(--panel, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; resize: vertical; field-sizing: content; max-height: 12em; }
 .pl-scheme-own { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 @media (max-width: 520px) { .pl-res-add { grid-template-columns: minmax(0, 1fr); } }
+/* the scheme sheet's folds (9 Dec 2026): each section a line with a turning arrow, folded or open as the planner leaves it;
+   its count or gist after its name; the heading inside a summary keeps the sheet's outline */
+.pl-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; min-height: 30px; padding: 4px 0; }
+.pl-fold > summary::-webkit-details-marker { display: none; }
+.pl-fold > summary::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent var(--muted); transform: translateY(-1px); transition: transform .15s ease; }
+.pl-fold[open] > summary::before { transform: translateY(-1px) rotate(90deg); }
+.pl-fold > summary .pl-resolve-h { margin: 0; }
+.pl-fold > summary .cont { font-weight: 400; color: var(--muted); }
+.pl-fold > summary:hover .pl-resolve-h, .pl-fold > summary:hover { color: var(--ink); }
+.pl-fold > summary:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 2px; border-radius: 4px; }
+.pl-rezoning:not([open]) { padding-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .pl-fold > summary::before { transition: none; } }
+/* the policies, each a line (its name and a few words) that opens on its reading; a flagged one marked */
+ul.pl-policy-l { list-style: none; margin: 2px 0 0; padding: 0; }
+ul.pl-policy-l > li { border-bottom: 1px solid var(--line); }
+ul.pl-policy-l > li:last-child { border-bottom: 0; }
+.pl-pol > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; min-height: 30px; padding: 5px 0; font-size: 12.5px; line-height: 1.4; }
+.pl-pol > summary::-webkit-details-marker { display: none; }
+.pl-pol > summary::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent var(--muted); transform: translateY(-1px); transition: transform .15s ease; }
+.pl-pol[open] > summary::before { transform: translateY(-1px) rotate(90deg); }
+.pl-pol > summary b { font-weight: 600; color: var(--ink); }
+.pl-pol > summary .cont { color: var(--muted); }
+.pl-pol.is-flag > summary .cont { color: var(--st-conditional-text, var(--ink)); font-weight: 500; }
+.pl-pol > p { margin: 0 0 8px 12px; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+.pl-pol > summary:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .pl-pol > summary::before { transition: none; } }
+/* the side panel widened by its grip, the arrow keys on it, or Wider (Kai: room to type comments); --pl-sheet-w is set
+   on .planner by planner.js, and what stands beside the panel moves with it */
+.planner { --pl-sheet-w: 384px; }
+.planner .pl-sheet { width: min(var(--pl-sheet-w), calc(100vw - 24px)); }
+.planner.has-sheet .pl-chrome { left: calc(var(--pl-sheet-w) + 24px); }
+.planner.has-sheet .leaflet-bottom.leaflet-left { left: calc(var(--pl-sheet-w) + 12px); }
+.planner.has-sheet .pl-caption { left: calc(var(--pl-sheet-w) + 24px); max-width: calc(100vw - var(--pl-sheet-w) - 88px); }
+.pl-sheet-acts { display: inline-flex; gap: 4px; }
+.pl-sheet-grip { position: absolute; top: 0; bottom: 0; right: -7px; width: 14px; z-index: 4; cursor: ew-resize; touch-action: none; }
+.pl-sheet-grip::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--line); transition: background .15s ease, height .15s ease; }
+.pl-sheet-grip:hover::after, .pl-sheet-grip:focus-visible::after, .planner.is-sizing .pl-sheet-grip::after { background: var(--c-envelope-line); height: 64px; margin-top: -32px; }
+.pl-sheet-grip:focus-visible { outline: none; }
+.planner.is-sizing, .planner.is-sizing * { cursor: ew-resize !important; user-select: none; }
+@media (max-width: 760px) {
+  .pl-sheet-grip, #pl-sheet-wide { display: none; }
+  .planner .pl-sheet { width: auto; }
+  .planner.has-sheet .pl-chrome { left: 8px; }
+  .planner.has-sheet .leaflet-bottom.leaflet-left { left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pl-sheet-grip::after { transition: none; } }
 /* the scheme's homes (feature 6) */
 .pl-homes { margin-top: 10px; }
 .pl-homes > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }

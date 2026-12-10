@@ -67,7 +67,7 @@ export function homesHtml(H, open) {
     `Parking: ${H.parking == null ? "not given" : `${fmtNum(H.parking)} space${H.parking === 1 ? "" : "s"}`}; the City asks for none since ${PARKING.from} (${h(PARKING.rule_id)}).`,
     `Bicycle spaces: ${H.bicycles == null ? "not given" : fmtNum(H.bicycles)}; the Parking By-law's bicycle minimums are not in the rules, so they are not read.`,
   ].filter(Boolean);
-  return `<details class="pl-homes"${open ? " open" : ""}><summary>The homes · ${fmtNum(asked)} asked${anyDrawn ? `, ${fmtNum(drawn)} drawn` : ""}${asked ? ` · ${pct(fam / asked)} with two bedrooms or more` : ""}</summary>
+  return `<details class="pl-homes pl-fold"${open ? " open" : ""}><summary>The homes · ${fmtNum(asked)} asked${anyDrawn ? `, ${fmtNum(drawn)} drawn` : ""}${asked ? ` · ${pct(fam / asked)} with two bedrooms or more` : ""}</summary>
       ${H.mix.length ? `<table class="pl-scheme-t pl-homes-t"><thead><tr><th scope="col">Home</th><th scope="col">Asked</th><th scope="col">Share</th>${anyDrawn ? `<th scope="col">Drawn</th>` : ""}</tr></thead><tbody>${mixRows}</tbody></table>` : ""}
       ${anyDrawn && drawn < asked ? `<p class="pl-fine">The architect's first plans draw ${fmtNum(drawn)} of the ${fmtNum(asked)} homes asked; the rest have no place on the plates yet.</p>` : ""}
       ${bmTable}

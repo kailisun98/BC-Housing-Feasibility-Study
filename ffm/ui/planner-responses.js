@@ -128,7 +128,7 @@ const FIGS = [["height_m", "Height", " m"], ["storeys", "Storeys", ""], ["fsr", 
 const STATUS_WORD = { pass: "within", fail: "past the limit", conditional: "conditional", uncertain: "to confirm", info: "for information" };
 
 /* The scheme beside an earlier revision of it: each figure and each reading that moved. */
-export function revisionHtml(S, SR, rd, pick) {
+export function revisionHtml(S, SR, rd, pick, open) {
   const revs = revisionsOf(S);
   if (!revs.length || !SR) return "";
   const was = revs.find(x => x.key === pick) || revs[0];
@@ -143,7 +143,7 @@ export function revisionHtml(S, SR, rd, pick) {
   const readRows = (was.rows || []).filter(x => now.has(x.figure) && now.get(x.figure).status !== x.status)
     .map(x => `<li><b>${h(x.figure)}</b>: ${h(STATUS_WORD[x.status] || x.status)} → ${h(STATUS_WORD[now.get(x.figure).status] || now.get(x.figure).status)}</li>`).join("");
   const opts = revs.map(x => `<option value="${h(x.key)}"${x.key === was.key ? " selected" : ""}>${h(x.revision || x.label)}${x.on ? ` · ${h(x.on)}` : ""}${x.by ? ` · ${h(x.by)}` : ""}</option>`).join("");
-  return `<details class="pl-revisions" id="pl-revisions" open><summary>Against an earlier revision · ${revs.length} read here</summary>
+  return `<details class="pl-revisions pl-fold" id="pl-revisions"${open ? " open" : ""}><summary>Against an earlier revision <span class="cont">· ${revs.length} read here</span></summary>
       <label class="field pl-rev-pick"><span class="label">Set beside</span><select id="pl-rev-pick">${opts}</select></label>
       <table class="pl-rz-t pl-rev-t"><thead><tr><th scope="col">Figure</th><th scope="col">${h(was.revision || "Earlier")}</th><th scope="col">${h(S.from.revision || "This one")}</th><th scope="col"><span class="sr-only">Moved</span></th></tr></thead><tbody>${figRows}</tbody></table>
       ${readRows ? `<p class="pl-fine">Against ${h(rd.district || "the zoning")}, what changed:</p><ul class="pl-rev-moves">${readRows}</ul>` : `<p class="pl-fine">No reading against ${h(rd.district || "the zoning")} changed its status.</p>`}

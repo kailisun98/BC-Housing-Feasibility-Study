@@ -1,16 +1,25 @@
 /* FIG 01 in 3D: a dependency-free orbitable axonometric drawn from massing.json. VIEW3D holds the view. */
 
 import { h } from "../core/util.js";
-import { BLOCK_TONE, FIG, HALF, halo, massParts, NS, programLayouts, sunShadows, SVG_OPEN } from "./common.js";
+import { BLOCK_TONE, BLOCK_WORD, FIG, HALF, halo, massParts, NS, programLayouts, sunShadows, SVG_OPEN } from "./common.js";
 import { storeyZs } from "./section.js";   // the floor levels, as the section draws them (was used here unimported)
 import { state } from "../core/state.js";
 
-/* FIG 01 in three dimensions: an orbitable axonometric of the lot, the setback envelope and the two masses, drawn
-   from the same massing.json. The camera turns about the lot's centre; azimuth and elevation live in VIEW3D so the
+/* FIG 01 in three dimensions: an orbitable axonometric of the lot, the setback envelope and the proposed mass (the
+   outright mass is the plan's and the section's since 9 Dec 2026), drawn from the same massing.json. The camera turns about the lot's centre; azimuth and elevation live in VIEW3D so the
    view survives a re-render. No library: the boxes are projected and painted far to near. */
 /* `shadows` and `program` are FIG 01's two switches, read by the plan as well: the equinox shadows on the ground, and
    the mass drawn as its program (every floor's blocks in their tones) in place of the plain box. */
 export const VIEW3D = { mode: "plan", az: 35, el: 28, shadows: false, program: false };
+
+/* What a block's walls say in the 3D program view, as Lotwise writes a unit on its faces ("U3 · 2 BED"): a home by its
+   bedrooms (and its id where it spans floors), a shared room by its name, the stairs; halls and walkways say nothing. */
+const BEDS = { studio: "STUDIO", one_bed: "1 BED", two_bed: "2 BED", three_bed_plus: "3 BED", four_bed: "4 BED" };
+const wallWords = z => (BEDS[z.block] ? `${z.home ? `${z.home} · ` : ""}${BEDS[z.block]}`
+  : z.block === "corridor" ? "" : z.block === "core" ? (z.stairs === "exterior" ? "EXIT STAIR" : "STAIR")
+  : String(z.name || z.label || BLOCK_WORD[z.block] || z.block).toUpperCase());
+/* a block's tone darkened for its words, as Lotwise's are (its colour at 42%) */
+const inkOf = hex => { const n = parseInt(String(hex).slice(1), 16); return Number.isFinite(n) ? `rgb(${Math.round(((n >> 16) & 255) * 0.42)},${Math.round(((n >> 8) & 255) * 0.42)},${Math.round((n & 255) * 0.42)})` : "#333"; };
 
 /* a height as the section and the captions print it: one decimal, or two where the massing has them (88.45) */
 const heightWords = v => { const r = Math.round(Number(v) * 100) / 100; return Math.abs(r * 10 - Math.round(r * 10)) < 1e-6 ? r.toFixed(1) : r.toFixed(2); };
@@ -43,10 +52,29 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
     return line([t.x, t.y, 0], [t.x, t.y, top], `stroke="${HALF.treeLine}" stroke-width="0.8"`) +
       `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="${t.crown}" fill="${HALF.tree}" fill-opacity="${opacity}" stroke="${HALF.treeLine}" stroke-width="0.6" ${NS}/>`;
   };
-  // a box from a footprint ring: the top and the four sides, painted far to near
-  const box = (ring, z0, z1, fill, stroke, opacity, floors) => {
+  // words on a wall, as Kai's R1-1 tool (Lotwise) paints a home's name on its faces (9 Dec 2026, Kai: "with program
+  // selected, show the units in text on the surfaces like the R1-1 tool"): laid in the wall's own plane by an affine
+  // map of the picture (the projection is parallel), reading left to right on the page, sized to the wall; left off a
+  // wall seen nearly edge on, or one too small for words that read
+  const faceText = (p, q, z0, z1, words, ink) => {
+    let a0 = p, b0 = q;
+    if (proj([q[0], q[1], z0]).x < proj([p[0], p[1], z0]).x) [a0, b0] = [q, p];
+    const len = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), tall = z1 - z0;
+    if (len < 0.8 || !words) return "";
+    const o = proj([a0[0], a0[1], z0]), b = proj([b0[0], b0[1], z0]), u = proj([a0[0], a0[1], z0 + 1]);
+    const ex = [(b.x - o.x) / len, (b.y - o.y) / len], ey = [u.x - o.x, u.y - o.y];
+    if (Math.abs(ex[0] * ey[1] - ex[1] * ey[0]) < 0.3) return "";
+    const size = Math.min(tall * 0.34, (len - 0.4) / Math.max(1, words.length * 0.64));
+    if (size < 0.75) return "";
+    return `<text transform="matrix(${ex[0].toFixed(4)} ${ex[1].toFixed(4)} ${(-ey[0]).toFixed(4)} ${(-ey[1]).toFixed(4)} ${o.x.toFixed(2)} ${o.y.toFixed(2)})" x="${(len / 2).toFixed(2)}" y="${(-tall / 2).toFixed(2)}" font-size="${size.toFixed(2)}" font-weight="700" letter-spacing="0.04" fill="${ink}" text-anchor="middle" dominant-baseline="central">${h(words)}</text>`;
+  };
+  // a box from a footprint ring: the top and the four sides, painted far to near; `label` {words, ink} on the sides
+  // that face the viewer
+  const box = (ring, z0, z1, fill, stroke, opacity, floors, label = null) => {
     const faces = [];
     const n = ring.length;
+    // the ring's turn, so each side's outward normal is known
+    const ccw = ring.reduce((s, p, i) => { const q = ring[(i + 1) % n]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) > 0;
     for (let i = 0; i < n; i++) {
       const p = ring[i], q = ring[(i + 1) % n];
       faces.push({ ring: [[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1]], side: [p, q] });
@@ -57,6 +85,11 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
     let s = "";
     for (const f of faces) {
       s += poly(f.ring, `fill="${fill}" fill-opacity="${f.top ? Math.min(1, opacity + 0.15) : opacity}" stroke="${stroke}" stroke-width="1" stroke-linejoin="round"`);
+      if (label && f.side) {
+        const [p, q] = f.side, dx = q[0] - p[0], dy = q[1] - p[1], nx = ccw ? dy : -dy, ny = ccw ? -dx : dx;
+        // facing the viewer: its outward normal against the direction the depth grows in
+        if (nx * sa + ny * ca < -1e-9) s += faceText(p, q, z0, z1, label.words, label.ink);
+      }
       if (floors && f.side) {
         // the floors' own levels where the mass carries them (a taller ground floor, a storey's own height, 5 Dec 2026)
         const zs = floors.zs ? floors.zs.filter(z => z > z0 + 0.05 && z < z1 - 0.05) : Array.from({ length: Math.max(0, floors.storeys - 1) }, (_, k) => z0 + (k + 1) * floors.f2f).filter(z => z < z1);
@@ -94,8 +127,8 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
   }
   for (const t of ctx.streetTrees.concat(ctx.osmTrees)) items.push({ d: proj([t.x, t.y, 0]).d, s: tree(t, 0.35) });
   for (const t of ctx.trees) if (t.retained) items.push({ d: proj([t.x, t.y, 0]).d, s: tree(t, 0.45) });
-  // the outright mass stands inside the proposed one and would hide the program's colours: left out of that view
-  if (masses.outright && !(VIEW3D.program && state.run && state.run.layout)) items.push({ d: -1e9, s: box(masses.outright.footprint, masses.outright.base_z || 0, (masses.outright.base_z || 0) + masses.outright.height_m, FIG.outrightFill, FIG.outrightStroke, 0.9, null) });
+  // the outright mass is not drawn in 3D (9 Dec 2026, Kai: "in 3d, hide the outright as well"; it hid the program's
+  // colours before): the plan's dashed outline and the section's outline say it
   if (masses.proposed) {
     const p = masses.proposed;
     const depth = p.footprint.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / p.footprint.length;
@@ -113,11 +146,27 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
         for (const fl of Lp.floors) {
           const blocks = fl.zones.filter(z => z.block !== "spare" && z.block !== "void").map(z => {
             const ring = [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(([x, y]) => [mx + (x - mx) * ct - (y - my) * st, my + (x - mx) * st + (y - my) * ct]);
-            return { ring, tone: BLOCK_TONE[z.block] || "#eeeeee", d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
+            return { ring, tone: BLOCK_TONE[z.block] || "#eeeeee", words: wallWords(z), d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
           }).sort((u, v) => v.d - u.d);
-          for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null);
+          for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null, b.words ? { words: b.words, ink: inkOf(b.tone) } : null);
         }
         items.push({ d: ringDepth(mass.footprint), s });
+      }
+      // the exit stairs outside and the open walkways to them (stair_between: one stair between a courtyard form's
+      // buildings, or each building's own beyond the face its upper homes open onto), as Lotwise draws them: a grey box
+      // to the top landing and a guard over it, named, and a slab at each floor a walkway serves
+      for (const rec of [state.run.layout.between, state.run.layout.exterior]) {
+        if (!rec || !rec.drawn || drawn.some(x => Number(x.L.plate.angle_deg) || 0)) continue;
+        const zAt = lv => Math.max(0, ...drawn.map(x => { const f = x.L.floors.find(g => Number(g.level) === Number(lv)); return f ? Number(f.z) || 0 : 0; }));
+        const ringOf = r => [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.d], [r.x, r.y + r.d]];
+        for (const w of [...(rec.walks || []), ...(rec.bridges || [])]) for (const lv of w.levels || []) {
+          const z = zAt(lv);
+          items.push({ d: ringDepth(ringOf(w)) - 1e-3, s: box(ringOf(w), z - 0.25, z, "#b8bec6", "#5f6672", 0.97, null) });
+        }
+        for (const st of rec.stairs || (rec.stair ? [rec.stair] : [])) {
+          const top = zAt((st.levels || [0, 0])[1]) + 1.07;
+          items.push({ d: ringDepth(ringOf(st)), s: box(ringOf(st), 0, top, "#b8bec6", "#5f6672", 0.97, null, { words: "EXIT STAIR", ink: inkOf("#b8bec6") }) });
+        }
       }
       for (const b of (p.buildings && p.buildings.length > 1 ? p.buildings : [])) if (!drawn.some(x => x.mass === b)) items.push({ d: ringDepth(b.footprint), s: plainBuilding(b) });
     } else if (p.buildings && p.buildings.length > 1) p.buildings.forEach(b => items.push({ d: ringDepth(b.footprint), s: plainBuilding(b) }));
@@ -176,7 +225,7 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
   for (const x of m.masses) for (const [px, py] of x.footprint) for (const z of [x.base_z || 0, (x.base_z || 0) + x.height_m]) pts.push(proj([px, py, z]));
   const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
   let lastY = null;
-  for (const [name, colour, weight] of [["proposed", FIG.proposedStroke, 600], ["outright", FIG.lot, 400]]) {
+  for (const [name, colour, weight] of [["proposed", FIG.proposedStroke, 600]]) {
     const x = masses[name]; if (!x) continue;
     const c = nearest(x.footprint); const t = proj([c[0], c[1], (x.base_z || 0) + x.height_m]);
     const room = { "-1": minX - fs * 0.9 - x0, "1": x1 - (maxX + fs * 0.9) };
@@ -200,5 +249,5 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
     if (c.x - half < x0 || c.x + half > x1 || c.y < y0 + fs || c.y > y1 - fs * 0.5) continue;   // only the names the frame holds whole
     streets += `<text x="${c.x.toFixed(2)}" y="${(c.y + fs * 0.35).toFixed(2)}" font-size="${(fs * 0.9).toFixed(2)}" text-anchor="middle" fill="${l.strong ? FIG.grey : HALF.text}"${l.strong ? ` font-weight="600"` : ""} ${halo(fs)}>${h(l.text)}</text>`;
   }
-  return `<svg ${SVG_OPEN} viewBox="${x0.toFixed(2)} ${y0.toFixed(2)} ${(x1 - x0).toFixed(2)} ${(y1 - y0).toFixed(2)}" tabindex="0" aria-label="Axonometric of the lot, its surroundings in half tone, the setback envelope and the two masses; drag or use the arrow keys to turn it">${body}${streets}${labels.join("")}</svg>`;
+  return `<svg ${SVG_OPEN} class="fig-axon" viewBox="${x0.toFixed(2)} ${y0.toFixed(2)} ${(x1 - x0).toFixed(2)} ${(y1 - y0).toFixed(2)}" tabindex="0" aria-label="Axonometric of the lot, its surroundings in half tone, the setback envelope and the proposed mass; drag or use the arrow keys to turn it">${body}${streets}${labels.join("")}</svg>`;
 }

@@ -1259,6 +1259,13 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 /* the architect's Download PDF is the pre-application package (preapp.js, 8 Dec 2026); the memo itself is Memo PDF under
    More formats, and the formats note's sentence about it, both for the architect's layout only */
 :root:not([data-mode="architect"]) #pdf-memo-btn, :root:not([data-mode="architect"]) .formats-note .for-architect { display: none; }
+/* the board's two pages are the non-profit manager's, for the board that decides (9 Dec 2026, Kai: "remove the board pdf
+   button from all the views that dont apply"): no board reads the architect's sheet (the developer's, the homeowner's,
+   the cohousing group's or the architect's own), the planner's reader or the operator's desk */
+:root:not([data-mode="manager"]) #pdf-board-btn, :root:not([data-mode="manager"]) #board-panel,
+:root:not([data-mode="manager"]) .formats-note .for-board { display: none !important; }
+/* the 3D view draws no outright mass (9 Dec 2026, Kai: "in 3d, hide the outright as well"), so its key leaves it out */
+.figure[data-fig="plan"]:has(svg.fig-axon) .leg-outright { display: none; }
 /* the architect's Revit leads: moved first in the DOM by modes.js, so the keyboard meets it first too (24 Nov 2026: a
    CSS order put it first on screen and last in the tab order) */
 [data-mode="architect"] #export-actions #revit-btn { background: var(--ink); color: var(--panel); border-color: transparent; }

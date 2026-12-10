@@ -4030,13 +4030,43 @@ answer, and schematic plans they can handoff to the architect".
   across the courtyard). `placeStair` is the page's twin of the engine; Use these plans writes
   `option.massing.between` `x_m`, `against`, `turned`, which `stair_between.courtyard_plan` reads (clamped to the faces;
   a turned stair needs the courtyard deep enough for its length and the walkways, else it is refused with the reason).
-  `limits.r11_design` still writes the stair's figures only, so deriving the form again at 02 puts the stair back in the
-  middle. `layout.svg_plans_together` names the courtyard in the widest stretch nothing crosses at the name's height.
+  `limits.r11_design` still writes the stair's figures only; since the section below, the page keeps where the stair was
+  put when the form is read again. `layout.svg_plans_together` names the courtyard in the widest stretch nothing crosses at the name's height.
   `tests/test_stair_between.py` `CourtyardStairMoves`. Checked in the browser on a throwaway R1-1 courtyard run (dragged,
   turned, run again: the run kept it at x 8.5 m against the rear walkway, turned, exits conditional).
 - **Words that read.** The stair's name is two-thirds of a flight's depth, or beside the stair where a flight cannot hold
   it. FIG 02's section looks 15 m past the lot (was 25) and puts a label over 28 characters on two lines (`tagLines`): on
   648 Keefer St its view box went from 130 × 20 m to 94 × 18 m, about 40% larger on the page.
+
+## Each building's exterior stair drawn and moved, the stair kept on a re-read, the 3D's words (9 Dec 2026)
+
+Kai: "keep the stair where it was put when the form is re-derived also it should show the stair location if selecting
+exterior stair and open walkway", "in 3d, hide the outright as well", "with program selected, show the unis in text on
+the surfaces like the R1-1 tool", and "remove the board pdf button from all the views that dont apply".
+- **Exterior stairs** (r11 access "exterior", the default): `stair_between.exterior_plan` / `exterior`, called from
+  `layout._solve_buildings` on every R1-1 form (one building too), put each building's stair where Lotwise's access.js
+  does: beyond a 1.2 m open walkway on the face its upper homes open onto (a rear building's courtyard face only), a rear
+  face's stair at the left end and a front face's at the right, `r11.stair_length` long. `L["exterior"]` {drawn, stairs,
+  walks, faces, notes, spec}; `faces[key]` is where every upper home touches, so where a stair may go.
+  `option.massing.exterior` {<building key>: {face, x_m, turned}} moves, sends and turns it; a turned stair past the lot
+  line or into another building runs along the face again, said in the warnings. `svg_plans_together` draws the walks
+  dashed and the stairs as switchbacks; a single building's plans sheet is now drawn there too (`sheets`).
+- **On the homes board** (homes-board.js `B.ext`, ids `EXT_ID - i`, `placeExterior` the engine's twin, `setExt`,
+  `bldOf`): dragged along the face or to the other face where `faces` allows, arrow keys, R and "Turn it"; Use these
+  plans writes `option.massing.exterior`.
+- **Kept on a re-read** (architect.js `writeOption`): the design read writes the stairs afresh, so the previous option's
+  `massing.between` `x_m` / `against` / `turned` and `massing.exterior` are carried over on the same site. A courtyard
+  stair turned in a courtyard the re-read made too shallow runs along the buildings again with a note
+  (`courtyard_plan`), where before it was not drawn.
+- **3D** (fig3d.js): no outright mass and no outright label (FIG 01's key drops it in 3D, `.leg-outright`); the program
+  view writes each block's words on the walls that face the viewer (`faceText`, an affine map of the wall's plane, bold,
+  the tone at 42%: `wallWords` "2 BED", with the home's id before it where the zone has one, a shared room's name, STAIR) and draws the exit stairs and walkways
+  ("EXIT STAIR") of `layout.between` and `layout.exterior`, unturned forms only.
+- **Board PDF** only in the manager's layout (app.css; `.for-board` in the formats note): no board reads the architect's
+  sheet (developer, architect, homeowner, cohousing), the planner's reader or the operator's desk.
+- `tests/test_exterior_stair.py`. Checked in the browser on a throwaway R1-1 courtyard run: the stairs on every floor and
+  the walkways from floor 2, one dragged and turned, run again at x 7 m turned; on 648 Keefer St tested as R1-1, a
+  changed home count kept the front stair at 1.5 m turned and the courtyard stair at 8 m.
 
 ## Rules from the assignment brief (binding)
 

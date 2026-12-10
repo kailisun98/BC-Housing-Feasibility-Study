@@ -356,7 +356,7 @@ export function renderFigures(run) {
     const lotNote = lotAreaNote(m);
     out.push(`<figure class="card figure" data-fig="plan">
       <div id="fig-01">${figOne(m, ctx)}</div>
-      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright, dashed over it</span><span><i class="fig-lot"></i>property line</span><span><i class="fig-env"></i>setback line</span><span><i class="fig-tree"></i>tree</span><span><i class="fig-building"></i>building</span><span><i class="fig-context"></i>road</span></div>
+      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span class="leg-outright"><i class="fig-outright"></i>outright, dashed over it</span><span><i class="fig-lot"></i>property line</span><span><i class="fig-env"></i>setback line</span><span><i class="fig-tree"></i>tree</span><span><i class="fig-building"></i>building</span><span><i class="fig-context"></i>road</span></div>
       <figcaption>${planCaption(m, ctx)}</figcaption>
       ${lotNote ? `<p class="note">${h(lotNote)}</p>` : ""}
     </figure>`);

@@ -47,10 +47,15 @@ const COURTYARD = "Courtyard";
 const COURT_TONE = "#e2ecd9";
 // the one exit stair between a courtyard form's two buildings, as a block on the board (`placeStair`)
 const STAIR_ID = -1;
+// each building's own exterior stair (an R1-1 form's "Exterior stair and open walkway", `placeExterior`): the i-th is
+// EXT_ID - i on the board
+const EXT_ID = -10;
+const extIdOf = i => EXT_ID - i;
+const extIndex = id => (Number.isFinite(id) && id <= EXT_ID ? EXT_ID - id : -1);
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
   out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0,
-  between: null, bearing: null, turn: 0, site: null };
+  between: null, ext: null, why: "", bearing: null, turn: 0, site: null };
 /* A form of several buildings (an R1-1 courtyard or side-by-side form, 8 Dec 2026, the cohousing walk-through: the board
    drew one building's plate beside a memo of two, "3 of 6 homes on the floors"): each building keeps its own plate,
    floors, tray and edits in B.list, and the one in hand is swapped into B. Since 9 Dec 2026 the canvas draws them all
@@ -108,6 +113,9 @@ function load(run) {
   // the one exit stair between an R1-1 courtyard form's two buildings, as the run drew it (stair_between.courtyard_plan);
   // a copy, since the board moves and turns it (`placeStair`)
   B.between = B.many && L.between && L.between.drawn ? JSON.parse(JSON.stringify(L.between)) : null;
+  // each building's own exterior stair and open walkway (stair_between.exterior, 9 Dec 2026, Kai: "it should show the
+  // stair location if selecting exterior stair and open walkway"), a copy the board moves and turns (`placeExterior`)
+  B.ext = L.exterior && L.exterior.drawn ? JSON.parse(JSON.stringify(L.exterior)) : null;
   B.stairDirty = false;
   // north, where the site's frame gives it (figures/common.js siteContext), less any turn of the plate
   const ms = run.massing, site = state.site || ((run.ledger || {}).inputs || {}).site;
@@ -329,10 +337,14 @@ function courtHtml(c, xs, py) {
 function extraHtml(x, py) {
   const r = x.r, stair = x.kind === "stair";
   const name = stair ? "Exit stair" : x.kind === "bridge" ? "Bridge" : "Walkway";
-  const sel = stair && B.sel === STAIR_ID;
+  const id = x.id != null ? x.id : STAIR_ID;
+  const sel = stair && B.sel === id;
   // the stair moves and turns (9 Dec 2026, Kai: "allow users to change and rotate location of exit stair"): a button,
   // as a block is; the walkways and a bridge follow it
-  const what = stair ? `the one exit stair, outside in the courtyard between the two buildings, ${r.d > r.w ? "its flights running across the courtyard" : "its flights running along the buildings"}; it moves along the courtyard and across it to either building's walkway, and turns`
+  const what = x.ext
+    ? (stair ? `the exit stair of the ${bnameOf(r.building)}, outside beyond the open walkway on its ${faceWord(r.building, r.face)}, its flights ${r.turned ? "running out from the face" : "running along it"}; it moves along the face${(((B.ext.faces || {})[r.building]) || []).length > 1 ? " and to the building's other face" : ""}, and turns`
+      : `an open walkway along the ${bnameOf(r.building)}'s ${faceWord(r.building, r.face)}, to its exit stair`)
+    : stair ? `the one exit stair, outside in the courtyard between the two buildings, ${r.d > r.w ? "its flights running across the courtyard" : "its flights running along the buildings"}; it moves along the courtyard and across it to either building's walkway, and turns`
     : x.kind === "bridge" ? "a bridge from the stair's landing to the walkway; it follows the stair" : "an open walkway along the building's courtyard face, to the stair";
   const y = py(r.y + r.d), land = Number(r.landing_m) || 1.2;
   // the flights side by side, a line between them: along the stair's longer side
@@ -352,8 +364,10 @@ function extraHtml(x, py) {
   // the stair's name beside it in the courtyard, at a size that reads, where one flight is too small to hold it (9 Dec
   // 2026: "the fonts and text is quite squished"); level on the page, on the side along the faces with more room
   let word = f >= 0.36 ? `<text x="${tx}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${tx} ${ty})"` : ""}>${name}</text>` : "";
-  if (stair && f < 0.7 && B.list.length > 1) {
-    const ps = B.list.map(s => s.plate), lf = 0.8, tw = name.length * 0.55 * lf;
+  // (an exterior stair's along its own building's face; the courtyard stair's along the width the buildings share)
+  const own = x.ext ? (bldOf(r.building) || {}).plate : null;
+  if (stair && f < 0.7 && (own || B.list.length > 1)) {
+    const ps = own ? [own] : B.list.map(s => s.plate), lf = 0.8, tw = name.length * 0.55 * lf;
     const cx0 = Math.max(...ps.map(p => p.x)), cx1 = Math.min(...ps.map(p => p.x + p.w));
     const roomR = cx1 - (r.x + r.w), roomL = r.x - cx0, need = q ? lf * 1.4 : tw + 0.6, off = q ? lf * 0.9 : tw / 2 + 0.35;
     if (Math.max(roomR, roomL) >= need) {
@@ -361,7 +375,7 @@ function extraHtml(x, py) {
       word = `<text x="${lx}" y="${ly}" font-size="${lf}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${lx} ${ly})"` : ""}>${name}</text>`;
     }
   }
-  return `<g class="hb-b${stair ? " hb-xstair" : " fixed"} hb-x${sel ? " sel" : ""}"${stair ? ` data-id="${STAIR_ID}" tabindex="0" role="button" aria-pressed="${sel}"` : ""} aria-label="${h(what)}">
+  return `<g class="hb-b${stair ? " hb-xstair" : " fixed"} hb-x${sel ? " sel" : ""}"${stair ? ` data-id="${id}" tabindex="0" role="button" aria-pressed="${sel}"` : ""} aria-label="${h(what)}">
       <rect x="${r2(r.x)}" y="${y}" width="${r2(r.w)}" height="${r2(r.d)}" fill="${stair ? BLOCK_TONE.core : BLOCK_TONE.corridor}" vector-effect="non-scaling-stroke"/>
       ${flight}
       ${word}
@@ -380,8 +394,10 @@ function canvasHtml(keys = null) {
   const lv = B.level;
   const parts = B.list.map((s, i) => { const fl = s.floors.find(f => f.level === lv) || null; return { i, s, fl, bad: fl ? problems(fl, s.plate) : new Map() }; });
   const Ps = parts.map(p => p.s.plate);
-  const minX = Math.min(...Ps.map(p => p.x)), maxX = Math.max(...Ps.map(p => p.x + p.w));
-  const minY = Math.min(...Ps.map(p => p.y)), maxY = Math.max(...Ps.map(p => p.y + p.d));
+  // the exterior stairs and walkways stand outside the plates: the drawing holds them too
+  const exR = B.ext ? [...B.ext.stairs, ...B.ext.walks] : [];
+  const minX = Math.min(...Ps.map(p => p.x), ...exR.map(r => r.x)), maxX = Math.max(...Ps.map(p => p.x + p.w), ...exR.map(r => r.x + r.w));
+  const minY = Math.min(...Ps.map(p => p.y), ...exR.map(r => r.y)), maxY = Math.max(...Ps.map(p => p.y + p.d), ...exR.map(r => r.y + r.d));
   // the whole lot with what is round it, where the run gives the lot (9 Dec 2026, Kai: "it should not need a click to
   // look at the whole site. Also show some context with neighbours, street, property line"); else the plates alone
   const lot = B.site && B.site.lot, bb = lot ? (lot.bbox || [0, 0, Number(lot.frontage_m) || 0, Number(lot.depth_m) || 0]) : null;
@@ -426,6 +442,10 @@ function canvasHtml(keys = null) {
     for (const b of bw.bridges || []) if ((b.levels || []).includes(lv)) xs.push({ r: b, kind: "bridge" });
     const st = bw.stair, ls = (st && st.levels) || [0, 0];
     if (st && lv >= ls[0] && lv <= ls[ls.length - 1]) xs.push({ r: st, kind: "stair" });
+  }
+  if (B.ext) {
+    for (const w of B.ext.walks) if ((w.levels || []).includes(lv)) xs.push({ r: w, kind: "walk", ext: true });
+    B.ext.stairs.forEach((st, i) => { const ls = st.levels || [0, 0]; if (lv >= ls[0] && lv <= ls[ls.length - 1]) xs.push({ r: st, kind: "stair", id: extIdOf(i), ext: true }); });
   }
   let s = frame ? siteHtml(frame, x0, W, H, py, fd) : "";
   s += court ? courtHtml(court, xs, py) : "";
@@ -663,6 +683,9 @@ function render(focusId = null) {
   const tools = B.sel === STAIR_ID && B.between
     ? `<p class="hb-sel"><b>Exit stair</b> <span class="cont">· outside, ${stairWords()}. Drag it along the courtyard or across it to the other building's walkway, or use the arrow keys; it stands on every floor.</span></p>
        <button type="button" class="btn btn-small" id="hb-turn">Turn it</button>`
+    : extIndex(B.sel) >= 0 && B.ext && B.ext.stairs[extIndex(B.sel)]
+    ? `<p class="hb-sel"><b>Exit stair</b> <span class="cont">· outside, ${extWords(extIndex(B.sel))}. Drag it along the face${((B.ext.faces || {})[B.ext.stairs[extIndex(B.sel)].building] || []).length > 1 ? " or to the building's other face" : ""}, or use the arrow keys; it stands on every floor.</span></p>
+       <button type="button" class="btn btn-small" id="hb-turn">Turn it</button>`
     : sel && sel.fl === fl && isOut(sel.z)
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· outside, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m. Drag it along the courtyard, or use the up and down arrows: it moves on every floor.</span></p>`
     : sel && sel.fl === fl
@@ -708,7 +731,8 @@ function render(focusId = null) {
     ? " The stair stands outside, between the two buildings: drag it along the courtyard."
     : fixedWords()) + (!B.many ? ""
     : ` The ${B.list.length === 2 ? "two" : B.list.length} buildings are drawn where they stand on the lot${B.list.length === 2 ? ", the courtyard between them" : ""}; a block in either moves.`
-      + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: drag it along the courtyard or across it, or pick it and turn it." : ""));
+      + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: drag it along the courtyard or across it, or pick it and turn it." : ""))
+    + (B.ext ? ` ${B.ext.stairs.length === 1 ? "The exit stair stands" : "Each exit stair stands"} outside, beyond an open walkway on the face the upper homes open onto: drag it along the face, or pick it and turn it.` : "");
   body.innerHTML = `${stair}${floors}
     <div class="hb-tools">${tools}</div>
     <div class="hb-canvas">${canvas}</div>
@@ -963,6 +987,69 @@ const stairWords = () => {
   return `${fmtNum(r2(st.w))} × ${fmtNum(r2(st.d))} m, against the ${h(name(near))}'s walkway, its flights ${st.turned ? "across the courtyard" : "along the buildings"}`;
 };
 
+/* Each building's own exterior stair (B.ext; an R1-1 form's "Exterior stair and open walkway", 9 Dec 2026, Kai: "it
+   should show the stair location if selecting exterior stair and open walkway"): beyond an open walkway on the face its
+   upper homes open onto, as Kai's R1-1 tool (Lotwise's access.js) puts it. It moves along that face, goes to the
+   building's other face where every upper home touches that one too (its walkway follows), and turns, its flights then
+   running out from the face. ffm/stair_between.py exterior_plan places it from option.massing.exterior {<building key>:
+   {face, x_m, turned}} once the plans are used; this is its twin. `want` {x, face, turned}: {face, stair}, or {why}. */
+// the building a stair is of (a form of one building: the one on the board, whatever its key)
+const bldOf = key => B.list.find(s => s.key === key) || (B.list.length === 1 ? B.list[0] : null);
+const bnameOf = key => String((bldOf(key) || {}).name || "building").toLowerCase();
+const faceWord = (key, face) => (face === "front" ? (key === "rear" ? "courtyard face" : "street face")
+  : B.list.some(s => s.key === "rear") && key !== "rear" ? "courtyard face" : "rear face");
+function placeExterior(i, want) {
+  const E = B.ext, st = E.stairs[i], s = bldOf(st.building);
+  if (!s) return { why: "That stair's building is not on the board." };
+  const P = s.plate, sp = E.spec || {}, walk = Number(sp.walk_m) || 1.2, flight = Number(sp.flight_m) || 1.2;
+  const len = Number(st.length_m) || Math.max(st.w, st.d);
+  const face = want.face === "front" || want.face === "rear" ? want.face : st.face, turned = !!want.turned;
+  if (face !== st.face) {
+    if (!((E.faces || {})[st.building] || []).includes(face)) return { why: st.building === "rear"
+      ? `The ${bnameOf(st.building)}'s stair stays on its courtyard face: its rear yard is too shallow for a walkway.`
+      : `The ${bnameOf(st.building)}'s stair stays on its ${faceWord(st.building, st.face)}: not every upper home there touches the ${faceWord(st.building, face)}.` };
+    if (E.stairs.some((o, j) => j !== i && o.building === st.building && o.face === face)) return { why: `The ${bnameOf(st.building)} already has a stair on its ${faceWord(st.building, face)}.` };
+  }
+  const w = turned ? 2 * flight : len, d = turned ? len : 2 * flight;
+  const x = r2(Math.min(Math.max(snap(want.x != null ? want.x : st.x), P.x), P.x + Math.max(0, P.w - w)));
+  const y = face === "rear" ? r2(P.y + P.d + walk) : r2(P.y - walk - d);
+  const r = { x, y, w: r2(w), d: r2(d) };
+  const lot = B.site && B.site.lot, bb = lot ? (lot.bbox || [0, 0, Number(lot.frontage_m) || 0, Number(lot.depth_m) || 0]) : null;
+  if (bb && bb[3] && (y < bb[1] - EPS || y + d > bb[3] + EPS)) return { why: turned
+    ? `Turned, the stair runs ${fmtNum(r2(len))} m out from the ${faceWord(st.building, face)}, past the lot line.`
+    : `On the ${faceWord(st.building, face)} the stair would stand past the lot line.` };
+  const inOther = B.list.find(b => b !== s && overlaps(r, b.plate));
+  if (inOther) return { why: `There the stair would stand in the ${String(inOther.name || "other building").toLowerCase()}.` };
+  const onStair = E.stairs.find((o, j) => j !== i && overlaps(r, o));
+  if (onStair) return { why: `There it would stand over the ${bnameOf(onStair.building)}'s exit stair.` };
+  const onWalk = E.walks.find(k => k.building !== st.building && overlaps(r, k));
+  if (onWalk) return { why: `There it would stand on the ${bnameOf(onWalk.building)}'s walkway.` };
+  return { face, stair: { ...r, turned } };
+}
+
+/* An exterior stair moved, sent to the other face or turned: `change` over where it stands now. False where it does not
+   fit (said, or kept in B.why when `quiet`), or where nothing moved. */
+function setExt(i, change, quiet = false) {
+  const E = B.ext, st = E && E.stairs[i];
+  if (!st) return false;
+  const now = { x: st.x, face: st.face, turned: !!st.turned };
+  const r = placeExterior(i, { ...now, ...change });
+  if (r.why) { B.why = r.why; if (!quiet) setStatus(r.why, "info"); return false; }
+  if (Math.abs(r.stair.x - st.x) < EPS && r.face === now.face && r.stair.turned === now.turned) return false;
+  if (r.face !== st.face) {
+    const P = (bldOf(st.building) || {}).plate, walk = Number((E.spec || {}).walk_m) || 1.2;
+    for (const k of E.walks) if (k.building === st.building && k.face === st.face) { k.face = r.face; k.y = r2(r.face === "rear" ? P.y + P.d : P.y - walk); }
+  }
+  Object.assign(st, r.stair, { face: r.face, id: `${st.building}|${r.face}`, moved: true });
+  B.why = "";
+  B.stairDirty = true;
+  return true;
+}
+const extWords = i => {
+  const st = B.ext.stairs[i];
+  return `${fmtNum(r2(st.w))} × ${fmtNum(r2(st.d))} m, beyond the open walkway on the ${h(bnameOf(st.building))}'s ${faceWord(st.building, st.face)}, its flights ${st.turned ? "out from the face" : "along it"}`;
+};
+
 /* What leads to the stair outside on a floor: the stair, the walkways, and the halls that meet them. */
 function route(fl) {
   const r = fl.zones.filter(z => isOut(z) || isWalk(z));
@@ -993,6 +1080,14 @@ function useThem() {
     ms.between = Object.assign({}, ms.between || {}, { x_m: st.x, against: B.between.against, turned: !!st.turned });
     state.option.massing = ms;
   }
+  // each building's own exterior stair where it was moved, sent to its other face or turned (`placeExterior`;
+  // stair_between.exterior_plan reads it)
+  if (B.stairDirty && B.ext) {
+    const ms = Object.assign({}, state.option.massing || {}), ex = Object.assign({}, ms.exterior || {});
+    for (const st of B.ext.stairs) if (st.moved) ex[st.building] = { face: st.face, x_m: st.x, turned: !!st.turned };
+    ms.exterior = ex;
+    state.option.massing = ms;
+  }
   if (B.many) {
     // a form of several buildings, as the block editor writes it: the first building's plans as `layout.zones`, another's
     // under `layout.by_building[<key>]`; only the buildings changed here, so the others keep the form's own plans
@@ -1020,6 +1115,8 @@ function wire(body) {
   const on = (sel, fn) => { const b = $(sel, body); if (b) b.addEventListener("click", fn); };
   on("#hb-turn", () => {
     if (B.sel === STAIR_ID) { if (setStair({ turned: !B.between.stair.turned })) { render(STAIR_ID); setStatus(`The exit stair turned: its flights run ${B.between.stair.turned ? "across the courtyard" : "along the buildings"}.`, "ok"); } return; }
+    const xi = extIndex(B.sel);
+    if (xi >= 0 && B.ext) { if (setExt(xi, { turned: !B.ext.stairs[xi].turned })) { render(extIdOf(xi)); setStatus(`The exit stair turned: its flights run ${B.ext.stairs[xi].turned ? "out from the face" : "along the face"}.`, "ok"); } return; }
     const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id);
   });
   on("#hb-aside", () => { const s = zoneById(B.sel); if (s) { putAside(s.z); render(); const t = $$(".hb-place").pop(); if (t) t.focus(); } });
@@ -1078,6 +1175,18 @@ function wire(body) {
       redrawCanvas();
       return;
     }
+    // a building's own exterior stair: along its face, and to the other face where the homes allow (`placeExterior`)
+    const xi = g ? extIndex(Number(g.dataset.id)) : -1;
+    if (xi >= 0 && B.ext && B.ext.stairs[xi]) {
+      e.preventDefault();
+      const pt = toSvg(e), st = B.ext.stairs[xi];
+      B.sel = extIdOf(xi);
+      B.why = "";
+      B.drag = { ext: xi, sx: pt.x, sy: pt.y, x0: st.x, cy0: st.y + st.d / 2, moved: false };
+      svg.setPointerCapture(e.pointerId);
+      redrawCanvas();
+      return;
+    }
     const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
     if (!s || isFixed(s.z)) { if (B.sel != null) { B.sel = null; render(); } return; }
     e.preventDefault();
@@ -1098,6 +1207,18 @@ function wire(body) {
       if (setStair({ x: D.x0 + (pt.x - D.sx), against: cy > mid ? "rear" : "front" })) { D.moved = true; redrawCanvas(); }
       return;
     }
+    if (D.ext != null) {
+      // along: the pointer's run along the face; to the other face: the side of the building the stair's middle is on,
+      // where every upper home touches that face too; a crossing refused still moves it along, the reason said at the end
+      const st = B.ext.stairs[D.ext], P = (bldOf(st.building) || {}).plate;
+      const cy = D.cy0 - (pt.y - D.sy), x = D.x0 + (pt.x - D.sx);
+      const face = P && ((B.ext.faces || {})[st.building] || []).length > 1 ? (cy > P.y + P.d / 2 ? "rear" : "front") : st.face;
+      let moved = face !== st.face && setExt(D.ext, { x, face }, true);
+      if (!moved) moved = setExt(D.ext, { x }, face !== st.face);
+      if (face !== st.face && !moved) D.why = B.why;
+      if (moved) { D.moved = true; D.why = ""; redrawCanvas(); }
+      return;
+    }
     if (D.stair) {
       // the stair outside moves along the courtyard only, on every floor
       if (moveStair(D.y0 - (pt.y - D.sy))) { D.moved = true; redrawCanvas(); }
@@ -1109,7 +1230,11 @@ function wire(body) {
     D.moved = true;
     redrawCanvas();
   });
-  const end = () => { const D = B.drag; if (!D) return; B.drag = null; render(D.between ? STAIR_ID : D.z._id); };
+  const end = () => {
+    const D = B.drag; if (!D) return; B.drag = null;
+    render(D.between ? STAIR_ID : D.ext != null ? extIdOf(D.ext) : D.z._id);
+    if (D.ext != null && D.why) setStatus(D.why, "info");
+  };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
   svg.addEventListener("keydown", e => {
@@ -1125,6 +1250,20 @@ function wire(body) {
       else if (e.key === "Escape") { B.sel = null; render(); return; }
       else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); setStatus("The exit stair stays: the upper homes reach it. Move it or turn it.", "info"); return; }
       if (moved !== null) { e.preventDefault(); B.sel = STAIR_ID; if (moved) render(STAIR_ID); }
+      return;
+    }
+    const xi = g ? extIndex(Number(g.dataset.id)) : -1;
+    if (xi >= 0 && B.ext && B.ext.stairs[xi]) {
+      // a building's own exterior stair: along its face by the arrows, to the other face, R turns it
+      const st = B.ext.stairs[xi], kv = keyVec(e.key, e.shiftKey ? 2 : SNAP), me = extIdOf(xi);
+      let moved = null;
+      if (kv && kv[0]) moved = setExt(xi, { x: st.x + kv[0] });
+      else if (kv && kv[1]) moved = setExt(xi, { face: kv[1] > 0 ? "rear" : "front" });
+      else if (e.key === "r" || e.key === "R") moved = setExt(xi, { turned: !st.turned });
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); B.sel = B.sel === me ? null : me; render(me); return; }
+      else if (e.key === "Escape") { B.sel = null; render(); return; }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); setStatus("The exit stair stays: the upper homes reach it. Move it or turn it.", "info"); return; }
+      if (moved !== null) { e.preventDefault(); B.sel = me; if (moved) render(me); }
       return;
     }
     const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;

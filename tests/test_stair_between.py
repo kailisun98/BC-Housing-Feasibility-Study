@@ -179,9 +179,11 @@ class CourtyardStairMoves(unittest.TestCase):
         r = self.plan(turned=True)
         self.assertTrue(r["drawn"])
         self.assertEqual((r["stair"]["w"], r["stair"]["d"], r["stair"]["turned"]), (2.4, 5.5, True))
+        # a courtyard too shallow for it turned (the form read again): it runs along the buildings again, and says so
         tight = sb.courtyard_plan(self.FRONT, {**self.REAR, "y": 23.1}, {**self.SPEC, "turned": True}, [1, 2], [1])
-        self.assertFalse(tight["drawn"])
-        self.assertIn("flights across the courtyard", tight["why"])
+        self.assertTrue(tight["drawn"])
+        self.assertNotIn("turned", tight["stair"])
+        self.assertIn("no longer holds it so", tight["note"])
 
     def test_the_board_is_the_engines_twin(self):
         for word in ("function placeStair", "x_m: st.x", "against: B.between.against", "turned: !!st.turned", 'id="hb-turn"'):

@@ -1124,7 +1124,17 @@ function writeOption(fresh) {
   if (!site || !D || !D.option) return false;
   const keep = !fresh && state.option ? state.option : null;
   const r11 = isR11(D);
+  // where the exit stairs were put on the homes board (homes-board.js: option.massing.between's x_m, against and turned;
+  // option.massing.exterior), kept when the form is read again (9 Dec 2026, Kai: "keep the stair where it was put when
+  // the form is re-derived"): the design read writes the stair's figures afresh, not where it stood
+  const was = state.option && (state.option.site || null) === (site.id || null) ? clone(state.option.massing || {}) : {};
   const o = Object.assign(keep || blankOption(site.id), S && S.option && !r11 ? clone(S.option) : {}, clone(D.option));
+  if (r11) {
+    const at = was.between || {}, ms = o.massing || {};
+    if (ms.between) for (const k of ["x_m", "against", "turned"]) if (k in at) ms.between[k] = at[k];
+    if (was.exterior && !ms.exterior) ms.exterior = was.exterior;
+    if (Object.keys(ms).length) o.massing = ms;
+  }
   if (keep && !S && !r11) o.units = keep.units;
   // a laneway house's own place (ffm/laneway.py) leaves with it: the next building is drawn in the house's yards
   if (!D.option.rear_building) delete o.rear_building;

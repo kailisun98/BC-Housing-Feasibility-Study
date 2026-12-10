@@ -144,7 +144,8 @@ class ThePlans(unittest.TestCase):
         P0 = layout.sheets(L0, SITE, m0, led0)["plans"]
         legend_y = lambda s: re.search(r'<text x="[\d.]+" y="([\d.]+)"[^>]*>One-bedroom', s).group(1)
         self.assertEqual(legend_y(P), legend_y(P0))
-        self.assertNotIn("open walkway", P0)
+        # without the stair between, each building has its own exterior stair (the default access): no bridge
+        self.assertNotIn("bridge", " ".join(re.findall(r">([^<]+)</text>", P0)))
 
     def test_a_plan_with_no_upper_entry_draws_no_stair(self):
         F = {"plate": {"x": 0, "y": 0, "width_m": 12, "depth_m": 10}}

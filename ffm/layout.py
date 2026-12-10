@@ -1765,6 +1765,14 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
     if isinstance(between, dict) and len(each) == 2:
         from .stair_between import courtyard
         courtyard(each, between)
+    # each building's own exterior stair and open walkway (r11 access "exterior", 9 Dec 2026, Kai: "it should show the
+    # stair location if selecting exterior stair and open walkway"), where the group put them on the homes board
+    r11_ = option.get("r11") if isinstance(option.get("r11"), dict) else {}
+    if r11_.get("access") == "exterior" and not isinstance(between, dict):
+        from .stair_between import exterior
+        lot = massing.get("lot") or {}
+        box = lot.get("bbox") or [0.0, 0.0, float(lot.get("frontage_m") or site.get("frontage_m") or 0), float(lot.get("depth_m") or site.get("depth_m") or 0)]
+        exterior(each, (option.get("massing") or {}).get("exterior"), [(str(b["key"]), str(b.get("name") or "")) for b in blds], box if box[3] else None)
     listed = [{"key": str(b["key"]), "name": b["name"], "storeys": b["storeys"], "width_m": b["width_m"], "depth_m": b["depth_m"],
                "units_total": L.get("units_total"), "units_placed": L.get("units_placed"), "problems": len(L.get("geometry") or []),
                "edited": bool(L.get("edited"))} for b, L in zip(blds, each)]
@@ -5215,8 +5223,13 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
         return u0, v0, max(c[0] for c in cs) - u0, max(c[1] for c in cs) - v0
 
     boxes = [box(p["x"], p["y"], p["width_m"], p["depth_m"]) for p in plates]
-    U0, V0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
-    U1, V1 = max(b[0] + b[2] for b in boxes), max(b[1] + b[3] for b in boxes)
+    # each building's own exterior stairs and walkways (stair_between.exterior, 9 Dec 2026), which stand outside the
+    # plates: the sheet holds them too
+    ex_rec = next((x["exterior"] for x in every if isinstance(x.get("exterior"), dict) and x["exterior"].get("drawn")), None)
+    ex_rects = [r for r in (ex_rec["stairs"] + ex_rec["walks"] if ex_rec else [])]
+    bounds = boxes + [box(r["x"], r["y"], r["w"], r["d"]) for r in ex_rects]
+    U0, V0 = min(b[0] for b in bounds), min(b[1] for b in bounds)
+    U1, V1 = max(b[0] + b[2] for b in bounds), max(b[1] + b[3] for b in bounds)
     Wm, Dm = max(U1 - U0, 1.0), max(V1 - V0, 1.0)
     top_x, left_x, _ = _plan_room(sdir)
     pad = 48
@@ -5241,6 +5254,9 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
               + ("across a bridge where the stair stands back, " if bw_rec and bw_rec.get("bridges") else "")
               + "to one exit stair outside in the courtyard: the Vancouver Building By-law's external single egress stair, its conditions to confirm."
               if bw_rec and bw_rec.get("drawn") else
+              "Each home at grade has its own door; the upper homes open onto an open walkway (dashed) on the face they are entered from, which leads to "
+              "the building's own exterior stair: a single exit stair to confirm with the code consultant."
+              if ex_rec else
               "Each home has its own door at grade or its own stair to it; the upper homes' stairs are a placeholder to confirm against Part 9 (9.9.9), not in the rules."),
              f'The homes are drawn with partitions {int((LAYOUT_ASSUMPTIONS["partition_allowance"][0] - 1) * 100)}% over their net areas (declared placeholders).',
              _stamp_line(every[0])]
@@ -5327,6 +5343,29 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
             # homes board, 9 Dec 2026, stood under "COURTYARD")
             free = ([(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["d"])] if s["levels"][0] <= lv <= s["levels"][1] else []) \
                 + [(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["d"]) for b in bw_rec["bridges"] if lv in b["levels"]]
+        # each building's own exterior stair beyond an open walkway on the face its upper homes are entered from
+        # (stair_between.exterior): the walkways on the floors they serve, the stairs on every floor they rise through
+        if ex_rec:
+            for r in [w for w in ex_rec["walks"] if lv in w["levels"]]:
+                rx, ry, rw, rd = RR(r["x"], r["y"], r["w"], r["d"])
+                out.append(f'<rect x="{rx:.1f}" y="{ry:.1f}" width="{rw:.1f}" height="{rd:.1f}" fill="{TONES["corridor"]}" stroke="{TONES["muted"]}" stroke-width="0.7" stroke-dasharray="3 2"/>')
+                long_ = max(rw, rd)
+                lab = _fit(["open walkway", "walkway"], long_ - 4, 8)
+                if lab and min(rw, rd) >= 9:
+                    cx, cy_ = rx + rw / 2, ry + rd / 2
+                    turn = "" if rw >= rd else f' transform="rotate(-90 {cx:.1f} {cy_:.1f})"'
+                    out.append(f'<text x="{cx:.1f}" y="{cy_ + 2.8:.1f}" font-size="8" text-anchor="middle" fill="{TONES["muted"]}"{turn}>{_esc(lab)}</text>')
+            ex_here = [s for s in ex_rec["stairs"] if s["levels"][0] <= lv <= s["levels"][1]]
+            for s in ex_here:
+                sx_, sy_, sw_, sd_ = RR(s["x"], s["y"], s["w"], s["d"])
+                _draw_stair(out, {"x": sx_ / scale, "y": -(sy_ + sd_) / scale, "w": sw_ / scale, "d": sd_ / scale, "kind": "switchback", "doors": []},
+                            lambda x, y: (x * scale, -y * scale), scale)
+                room_r, room_l = ox_ + pw - (sx_ + sw_), sx_ - ox_
+                lab = _fit(["exit stair", "stair"], max(room_r, room_l), 9)
+                if lab:
+                    right = room_r >= room_l
+                    out.append(f'<text x="{(sx_ + sw_ + 3) if right else (sx_ - 3):.1f}" y="{sy_ + sd_ / 2 + 3:.1f}" font-size="9" text-anchor="{"start" if right else "end"}" fill="{TONES["ink"]}">{_esc(lab)}</text>')
+            free = (free or []) + [(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["d"]) for s in ex_here]
         # a courtyard between two buildings one behind the other, named in it (clear of a bridge across it)
         rows = sorted(range(len(every)), key=lambda i: plates[i]["y"])
         for a, b in zip(rows, rows[1:]):
@@ -6124,6 +6163,10 @@ def sheets(L: dict, site: dict, massing: dict, ledger: dict) -> dict[str, str]:
     plate_bearing = None if bearing is None else (bearing - angle) % 360
     out = {"stacking": svg_stacking(L), "plans": svg_plans(L, plate_bearing, street), "elevations": svg_elevations(L, massing), "axon": svg_axon(L),
            "site-plan": svg_site_plan(L, site, massing, ledger, bearing, street)}
+    # one building of an R1-1 form with its own exterior stairs (stair_between.exterior): drawn at its place on the lot,
+    # so the stairs and walkways outside its plate show (9 Dec 2026)
+    if not L.get("others") and (L.get("exterior") or {}).get("drawn") and not angle:
+        out["plans"] = svg_plans_together([L], plate_bearing, street)
     # a form of several buildings (8 Dec 2026, Kai: "show both buildings in the memo's plan sheets"): the plans, the
     # stacking and the axonometric draw every building, one under another, each under its name
     others = [o for o in (L.get("others") or []) if isinstance(o, dict) and o.get("plate")]

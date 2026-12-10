@@ -77,6 +77,10 @@ def _r2(v: float) -> float:
     return round(float(v) + 0.0, 2)
 
 
+def cap(s: str) -> str:
+    return s[:1].upper() + s[1:]
+
+
 def is_outside(z: dict) -> bool:
     return z.get("block") == "core" and z.get("stairs") == "exterior"
 
@@ -326,7 +330,6 @@ def courtyard_plan(front: dict, rear: dict, spec: dict, at_front: list[int], at_
     # stair"; ffm/ui/homes-board.js placeStair is the twin): `turned` runs its flights across the courtyard, `x_m` is its
     # left edge along the faces, `against` the building whose walkway it stands on
     turned = bool(spec.get("turned"))
-    w, d = (sd, sl) if turned else (sl, sd)
     face_f, face_r = float(front["y"]) + float(front["depth_m"]), float(rear["y"])
     gap = face_r - face_f
     x0 = max(float(front["x"]), float(rear["x"]))
@@ -335,7 +338,16 @@ def courtyard_plan(front: dict, rear: dict, spec: dict, at_front: list[int], at_
     if not at_front and not at_rear:
         rec["why"] = "every home is entered at grade: the stair serves none"
         return rec
-    need = d + (walk if at_front else 0) + (walk if at_rear else 0)
+    walks_d = (walk if at_front else 0) + (walk if at_rear else 0)
+    # a stair turned on the board that a form chosen again no longer has room for turned (a shallower courtyard): it
+    # runs along the buildings again, and says so, rather than going undrawn (9 Dec 2026, Kai: "keep the stair where it
+    # was put when the form is re-derived")
+    if turned and (gap < sl + walks_d - 1e-6 or x1 - x0 < sd - 1e-6) and gap >= sd + walks_d - 1e-6 and x1 - x0 >= sl - 1e-6:
+        turned = False
+        rec["note"] = (f"the stair was turned to run across the courtyard, which at {gap:.2f} m deep no longer holds it so: it runs "
+                       "along the buildings again")
+    w, d = (sd, sl) if turned else (sl, sd)
+    need = d + walks_d
     if x1 - x0 < w - 1e-6:
         rec["why"] = f"the two buildings face each other across {x1 - x0:.2f} m, under the {w:g} m the stair runs along them"
         return rec
@@ -389,6 +401,8 @@ def courtyard(each: list[dict], spec: dict) -> dict | None:
             {"key": "exterior_single_stair", "value": MAX_STOREYS, "note": ASSUMPTIONS["exterior_single_stair"][1]}]
         if not rec["drawn"]:
             L.setdefault("warnings", []).append(f"One exit stair between the buildings is not drawn: {rec['why']}.")
+        elif rec.get("note"):
+            L.setdefault("warnings", []).append(cap(rec["note"]) + ".")
     if not rec["drawn"]:
         return rec
     stair = rec["stair"]
@@ -416,4 +430,128 @@ def courtyard(each: list[dict], spec: dict) -> dict | None:
                          "face that leads to one exit stair between the two buildings, read under the Vancouver Building By-law's external single egress "
                          f"stair (approved 10 Dec 2025, up to six storeys), its conditions to confirm with the code consultant; {SEPARATION_NOTE}.")
         eg["exterior_stair"] = {"served": True, "storeys": max(len(F["floors"]), len(R["floors"])), "storeys_max": MAX_STOREYS, "source": dict(SOURCE), "courtyard": True}
+    return rec
+
+
+# ------------------------------------------------------------------ each building's own exterior stair (access "exterior")
+
+# Kai, 9 Dec 2026: "it should show the stair location if selecting exterior stair and open walkway". The R1-1 form's
+# "Exterior stair and open walkway" (r11.ACCESS "exterior") gave the exits in words only. Where they stand is Lotwise's
+# access.js (Kai's R1-1 tool, which r11.py ports): an upper home is reached by an open walkway on the face it is entered
+# from and an exterior switchback stair beyond the walkway, two 1.2 m flights side by side along the face (its length
+# r11.stair_length for the building's floor-to-floor), one stair a face. The rear (lane or courtyard) face of a building
+# on the street, the courtyard face of a rear building (never across its rear yard), the street face for an upper home
+# that touches only the front. A rear walkway's stair stands at the side-1 end (the left, from the street) and a front
+# walkway's at the side-2 end, so the stairs of a front and a rear building never meet across the courtyard. The group
+# moves a stair along its face, sends it to the building's other face where every upper home touches that face, and
+# turns it (its flights out from the face) on the homes board; option.massing.exterior {<building key>: {face, x_m,
+# turned}} keeps that, and ffm/ui/homes-board.js placeExterior is the twin. Here the walkway runs the face's whole width
+# on each floor it serves (Lotwise's runs from the stair to the last home on it).
+
+def _touch_faces(z: dict, P: dict, rear_building: bool) -> list[str]:
+    """The faces of plate P an upper home's zone touches that a walkway can run along: the front (street, or the courtyard
+    for a rear building) and the rear (not for a rear building, whose rear yard is too shallow). Pure."""
+    out = []
+    if abs(float(z["y"]) - float(P["y"])) < 0.05:
+        out.append("front")
+    if not rear_building and abs(float(z["y"]) + float(z["d"]) - (float(P["y"]) + float(P["depth_m"]))) < 0.05:
+        out.append("rear")
+    return out
+
+
+def _overlap(a: dict, b: dict, t: float = 0.02) -> bool:
+    return not (a["x"] + a["w"] <= b["x"] + t or b["x"] + b["w"] <= a["x"] + t or a["y"] + a["d"] <= b["y"] + t or b["y"] + b["d"] <= a["y"] + t)
+
+
+def exterior_plan(blds: list[dict], spec: dict | None = None, lot: list | None = None) -> dict:
+    """Where each building's exterior stairs and walkways stand, in the lot's metres. `blds` [{key, name, plate (layout
+    plate), upper [(level, zone)] the homes entered above grade}], `spec` option.massing.exterior, `lot` the lot's box
+    [x0, y0, x1, y1] a turned stair stays inside. {drawn, stairs [{id, building, face, x, y, w, d, levels [0, top],
+    landing_m, length_m, turned?}], walks [{building, face, x, y, w, d, levels}], faces {key: the faces every upper home
+    of that building touches, where its walkway may go}, notes}. Pure."""
+    from .r11 import EXTERIOR_STAIR, stair_length
+    S = EXTERIOR_STAIR
+    walk, flight, land = float(S["walk_w_m"]), float(S["flight_w_m"]), float(S["landing_m"])
+    spec = spec if isinstance(spec, dict) else {}
+    rec: dict = {"drawn": False, "stairs": [], "walks": [], "faces": {}, "notes": [],
+                 "spec": {"walk_m": walk, "flight_m": flight, "landing_m": land}}
+    plates = [{"key": str(b["key"]), "x": float(b["plate"]["x"]), "y": float(b["plate"]["y"]), "w": float(b["plate"]["width_m"]), "d": float(b["plate"]["depth_m"])} for b in blds]
+    for b in blds:
+        key, P = str(b["key"]), b["plate"]
+        rear_b = key == "rear"
+        want = (spec.get(key) or {}) if isinstance(spec.get(key), dict) else {}
+        upper = list(b.get("upper") or [])
+        if not upper:
+            continue
+        opts = [_touch_faces(z, P, rear_b) for _, z in upper]
+        rec["faces"][key] = [f for f in ("rear", "front") if all(f in o for o in opts)]
+        groups: dict[str, set] = {}
+        for (lv, z), o in zip(upper, opts):
+            face = want.get("face") if want.get("face") in o else ("front" if rear_b else "rear") if ("front" if rear_b else "rear") in o else (o[0] if o else None)
+            if not face:
+                rec["notes"].append(f"a home on the {_floor_word(lv)} floor of the {str(b.get('name') or 'building').lower()} touches no face a walkway can run along")
+                continue
+            groups.setdefault(face, set()).add(int(lv))
+        x0, y0, W, D = float(P["x"]), float(P["y"]), float(P["width_m"]), float(P["depth_m"])
+        fh = float(P.get("floor_to_floor_m") or 0) or (float(P.get("height_m") or 0) / max(1, int(P.get("storeys") or 1))) or 3.0
+        length = stair_length(fh)
+        for face, levels in sorted(groups.items()):
+            mine = want.get("face") == face or (not want.get("face") and len(groups) == 1)
+            turned = bool(want.get("turned")) and mine
+            w, d = (2 * flight, length) if turned else (length, 2 * flight)
+            # Lotwise's ends: a rear walkway's stair at side 1, a front walkway's at side 2
+            sx = x0 if face == "rear" else x0 + W - w
+            if mine and isinstance(want.get("x_m"), (int, float)):
+                sx = float(want["x_m"])
+            sx = min(max(sx, x0), x0 + max(0.0, W - w))
+            sy = y0 + D + walk if face == "rear" else y0 - walk - d
+            st = {"id": f"{key}|{face}", "building": key, "face": face, "x": _r2(sx), "y": _r2(sy), "w": _r2(w), "d": _r2(d),
+                  "levels": [0, max(levels)], "landing_m": land, "length_m": length, **({"turned": True} if turned else {})}
+            # turned out into a courtyard or a yard the other building stands in, or past the lot line: along the face
+            # again, said
+            past = bool(lot) and (st["y"] < float(lot[1]) - 0.02 or st["y"] + st["d"] > float(lot[3]) + 0.02)
+            if turned and (past or any(_overlap(st, p) for p in plates if p["key"] != key)):
+                w, d = length, 2 * flight
+                sx = min(max(sx, x0), x0 + max(0.0, W - w))
+                sy = y0 + D + walk if face == "rear" else y0 - walk - d
+                st.update(x=_r2(sx), y=_r2(sy), w=_r2(w), d=_r2(d))
+                st.pop("turned", None)
+                rec["notes"].append(f"the {str(b.get('name') or 'building').lower()}'s exit stair was turned to run out from its {face} face, "
+                                    f"{'past the lot line' if past else 'where the other building now stands'}: it runs along the face again")
+            rec["stairs"].append(st)
+            wy = y0 + D if face == "rear" else y0 - walk
+            rec["walks"].append({"building": key, "face": face, "x": _r2(x0), "y": _r2(wy), "w": _r2(W), "d": _r2(walk), "levels": sorted(levels)})
+    # two stairs that meet (a stair moved along a courtyard to where the other building's stands), said
+    for i, a in enumerate(rec["stairs"]):
+        for b2 in rec["stairs"][i + 1:]:
+            if _overlap(a, b2):
+                rec["notes"].append("two exit stairs stand over each other: move one on the homes board")
+        for p in plates:
+            if p["key"] != a["building"] and _overlap(a, p):
+                rec["notes"].append(f"the exit stair of the {a['building']} building stands over another building: move it on the homes board")
+    rec["drawn"] = bool(rec["stairs"])
+    return rec
+
+
+def _floor_word(lv: int) -> str:
+    return "ground" if lv == 0 else {1: "second", 2: "third", 3: "fourth", 4: "fifth", 5: "sixth"}.get(int(lv), f"level {int(lv) + 1}")
+
+
+def exterior(each: list[dict], spec: dict | None = None, names: list[tuple[str, str]] | None = None, lot: list | None = None) -> dict | None:
+    """An R1-1 form's layouts (layout._solve_buildings, one building or more; `names` each one's (key, name); `lot` the
+    lot's box) with each
+    building's exterior stairs and walkways (r11 access "exterior"; `spec` option.massing.exterior, the group's places for
+    them): `exterior_plan` on every layout as `exterior`, its notes in the warnings. In place; returns the record."""
+    if not each or not all(isinstance(L.get("plate"), dict) for L in each):
+        return None
+    blds = []
+    for i, L in enumerate(each):
+        upper = [(int(fl["level"]), z) for fl in L.get("floors") or [] if int(fl["level"]) > 0 for z in fl.get("zones") or [] if z.get("unit")]
+        key, name = names[i] if names and i < len(names) else (f"b{i}", f"Building {i + 1}")
+        blds.append({"key": str(key), "name": name, "plate": L["plate"], "upper": upper})
+    rec = exterior_plan(blds, spec, lot)
+    for L in each:
+        L["exterior"] = rec
+        for n in rec["notes"]:
+            L.setdefault("warnings", []).append(cap(n) + ".")
     return rec

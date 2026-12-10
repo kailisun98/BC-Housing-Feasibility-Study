@@ -3083,7 +3083,19 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 #panel-drawings[data-draw="layout"] .figures > :not([data-sheet="plans"]),
 #panel-drawings[data-draw="axon"] .figures > :not([data-sheet="plans"]),
 #panel-drawings[data-draw="section"] .figures > :not([data-fig="section"]),
-#panel-drawings[data-draw="more"] .figures > :not([data-sheet="stacking"]):not([data-sheet="elevations"]) { display: none; }
+#panel-drawings[data-draw="more"] .figures > :not([data-sheet="stacking"]):not([data-sheet="elevations"]),
+#panel-drawings[data-draw="bubbles"] .figures > :not([data-sheet="bubbles"]) { display: none; }
+/* the bubble plans (figures/bubbles.js, 9 Dec 2026): only on the architect's Drawings switch; each run of floors alike
+   drawn once, side by side, the key under them */
+#panel-drawings:not([data-draw="bubbles"]) .figure[data-sheet="bubbles"] { display: none; }
+.bubble-floors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 20px 28px; align-items: start; }
+.bubble-floor { min-width: 0; }
+.bubble-head { font-size: 14px; margin-bottom: 6px; }
+.figure.sheet .bubble-floor svg { margin-inline: 0; }
+.bubble-keys { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+.bubble-key { display: inline-flex; align-items: center; gap: 7px; }
+.bubble-key i { display: inline-block; width: 20px; height: 12px; border: 1.2px solid; border-radius: 6px; }
+.bubble-key i.bubble-link { width: 14px; height: 0; border: 0; border-top: 1.2px solid #5f6672; border-radius: 0; }
 /* the layout and its axonometric are chosen above: the sheet's own switch would say it twice */
 #panel-drawings[data-draw] .figure[data-sheet="plans"] .fig-tools > .seg { display: none; }
 #panel-drawings[data-draw] .figures { grid-template-columns: minmax(0, 1fr); }

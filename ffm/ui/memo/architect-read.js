@@ -224,7 +224,8 @@ export function archUnitsHtml(run) {
 
 let drawView = "layout";
 // 8 Dec 2026 (Kai: "change 'layout' to 'plans'"): the label only; the key stays, so the CSS and the state read as before
-const DRAW = [["layout", "Plans"], ["axon", "Axonometric"], ["section", "Section"], ["more", "Stacking and elevations"]];
+// 9 Dec 2026 (Kai: "show approximate bubble program floor plans in the drawings tab"): Bubble plans, after the plans
+const DRAW = [["layout", "Plans"], ["bubbles", "Bubble plans"], ["axon", "Axonometric"], ["section", "Section"], ["more", "Stacking and elevations"]];
 
 /* The drawing switch, and the block editor's one way in at its right end (8 Dec 2026, Kai: "Edit blocks is too hidden",
    laid out by a UX designer's brief the same day): an Ink pill on every view, where it had been a small grey pill in

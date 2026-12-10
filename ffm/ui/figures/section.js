@@ -1,9 +1,9 @@
 /* FIG 02: section A–A through the lot, across its depth, where FIG 01 marks it (20 Nov 2026: it was an elevation of
    the frontage titled a section, with no ground, no street, no yards and no levels). The street is on the left and
    the lane or the rear neighbour on the right; the ground is hatched, the yards dimensioned under it; the proposed
-   mass is cut with its levels and a height chain; the outright limit is a line of its own, apart from the outright
-   mass, so "limit 10.7 m" and "outright 3 storeys, 9.9 m" never read as two answers to one question; the staff
-   benchmark is a band; mapped neighbours stand at their heights. */
+   mass is cut with its levels and a height chain; the outright limit is a line of its own; the staff benchmark is a
+   band; mapped neighbours stand at their heights. The outright mass is not drawn (9 Dec 2026, Kai: "this looks too
+   busy... hide the outright envelope"). */
 
 import { h } from "../core/util.js";
 import { crossingsAtX, FIG, HALF, halo, NS, outrightLimit, sectionCut, SVG_OPEN } from "./common.js";
@@ -58,7 +58,7 @@ export function lotBuildings(m, ctx) {
 
 export function figSection(m, fsIn = null, ctx = null) {
   const masses = Object.fromEntries(m.masses.map(x => [x.name, x]));
-  const p = masses.proposed, o = masses.outright;
+  const p = masses.proposed;
   const xc = sectionCut(m);
   const ring = m.lot.polygon || [[0, 0], [m.lot.frontage_m, 0], [m.lot.frontage_m, m.lot.depth_m], [0, m.lot.depth_m]];
   const span = (poly, fb) => { const c = crossingsAtX(poly || [], xc); return c.length >= 2 ? [c[0], c[c.length - 1]] : fb; };
@@ -71,7 +71,7 @@ export function figSection(m, fsIn = null, ctx = null) {
     const ys = x.footprint.map(q => q[1]);
     return [Math.min(...ys), Math.max(...ys)];
   };
-  const pS = massSpan(p), oS = massSpan(o);
+  const pS = massSpan(p);
   // more than one building cut by the line (a courtyard's front and rear buildings): the string under the ground measures
   // each building and the space between them, the yards at its ends, and the lot's whole depth in a second string under
   // it (9 Dec 2026, Kai: "this title of envelope is incorrect. should be measured for each individual building in this
@@ -124,7 +124,7 @@ export function figSection(m, fsIn = null, ctx = null) {
 
   const lim = outrightLimit(m);
   const b = m.policy_benchmark && Array.isArray(m.policy_benchmark.height_m) && m.policy_benchmark.height_m.length === 2 ? m.policy_benchmark.height_m : null;
-  const zTop = Math.max(3, p ? p.height_m : 0, o ? o.height_m : 0, lim || 0, b ? b[1] : 0, ...nbs.map(n => n.h), ...here.map(x => x.h));
+  const zTop = Math.max(3, p ? p.height_m : 0, lim || 0, b ? b[1] : 0, ...nbs.map(n => n.h), ...here.map(x => x.h));
   const fs = fsIn || Math.max(1.6, (s1 - s0) * 1.5 / 42);
 
   // the labels at the right, each at its height, pushed apart where two would overprint
@@ -133,15 +133,23 @@ export function figSection(m, fsIn = null, ctx = null) {
   if (p && pS) tags.push({ z: p.height_m, ax: pS[1], fill: FIG.proposedStroke, weight: 600, text: `${m.filled ? "filled" : "proposed"} ${p.storeys} storeys, ${m1(p.height_m)} m` });
   else if (p) tags.push({ z: 0, ax: L1, fill: FIG.proposedStroke, weight: 600, text: m.envelope && m.envelope.clear_of_kept_m ? "proposed: no plate fits clear of the building kept" : "proposed: no plate fits on the lot as fronted" });
   if (b) tags.push({ z: (b[0] + b[1]) / 2, ax: s1, fill: FIG.benchText, text: `staff benchmark ${m1(b[0])}–${m1(b[1])} m` });
-  const atLimit = o && lim && Math.abs(lim - o.height_m) < 0.05;
-  if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: atLimit ? `limit ${m1(lim)} m, the outright mass at it (${o.storeys} storeys)` : `limit ${m1(lim)} m`,
-    ...(atLimit ? { lines: [`limit ${m1(lim)} m`, `the outright mass at it, ${o.storeys} storeys`] } : {}) });
-  if (o && oS && !atLimit) tags.push({ z: o.height_m, ax: oS[1], fill: FIG.lot, text: `outright ${o.storeys} storeys, ${m1(o.height_m)} m` });
-  // a building now on the lot under the one asked is named in the column, its words clear of the mass's levels; one
-  // standing apart is named over its own roof
+  // the outright limit is named; the outright mass is no longer drawn (9 Dec 2026, Kai: "this looks too busy... hide the
+  // outright envelope"): the limit's line says what the schedule allows, and the caption no longer repeats it
+  if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: `outright limit ${m1(lim)} m` });
+  // the buildings now on the lot under the one asked are named in the column in one label a kind (kept, there now), at
+  // the tallest, its words clear of the mass's levels (9 Dec 2026: five "there now" labels and leaders crowded the
+  // column); one standing apart is named over its own roof
   const hereWords = x => `${x.kept ? "kept" : "there now"}${x.known ? `, ${m1(x.h)} m` : ""}`;
   for (const x of here) x.under = !!(pS && x.a < pS[1] && x.z > pS[0]);
-  for (const x of here) if (x.under) tags.push({ z: x.h, ax: x.z, fill: FIG.grey, text: hereWords(x) });
+  for (const kept of [true, false]) {
+    const set = here.filter(x => x.under && x.kept === kept);
+    if (!set.length) continue;
+    const top = set.reduce((u, v) => (v.h > u.h ? v : u));
+    if (set.length === 1) { tags.push({ z: top.h, ax: top.z, fill: FIG.grey, text: hereWords(top) }); continue; }
+    const hs = set.filter(x => x.known).map(x => x.h), lo = Math.min(...hs), hi = Math.max(...hs);
+    const range = !hs.length ? "" : hi - lo < 0.05 ? `, ${m1(hi)} m` : `, ${m1(lo)}–${m1(hi)} m`;
+    tags.push({ z: top.h, ax: top.z, fill: FIG.grey, text: `${kept ? "kept" : "there now"}: ${set.length} buildings${range}` });
+  }
   for (const t of tags) t.lines = tagLines(t);
   const labelW = Math.max(8, ...tags.flatMap(t => t.lines.map(l => l.length))) * fs * 0.56;
 
@@ -173,7 +181,7 @@ export function figSection(m, fsIn = null, ctx = null) {
   const ROW2 = fs * 2.5;
   const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55 + (byBld ? ROW2 : 0);
 
-  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}${here.length ? `, the ${here.length === 1 ? "building" : "buildings"} on the lot now` : ""}">`;
+  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}${lim ? ", the outright height limit" : ""}${b ? ", the staff benchmark" : ""}${here.length ? `, the ${here.length === 1 ? "building" : "buildings"} on the lot now` : ""}">`;
   s += `<rect x="0" y="${f2(yMin)}" width="${f2(vbW)}" height="${f2(yMax - yMin)}" fill="${FIG.paper}"/>`;
   const line = (xa, ya, xb, yb, attrs) => `<line x1="${f2(xa)}" y1="${f2(ya)}" x2="${f2(xb)}" y2="${f2(yb)}" ${attrs} ${NS}/>`;
 
@@ -188,7 +196,7 @@ export function figSection(m, fsIn = null, ctx = null) {
     const cx = X((n.a + n.z) / 2);
     s += `<text x="${f2(cx)}" y="${f2(Yz(n.h) - fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${HALF.text}" ${halo(fs)}>${h(m1(n.h))} m</text>`;
   }
-  // the proposed mass, cut: its floors, then the outright mass over it as a heavy dashed outline, as in plan
+  // the proposed mass, cut: its floors
   if (p && pS) {
     const H = p.height_m, zs = storeyZs(p);
     // a stepped mass (massing's `tiers`) is cut tier by tier, each at its own depth; else the one box
@@ -204,7 +212,6 @@ export function figSection(m, fsIn = null, ctx = null) {
       for (const zk of (t.own || zs).slice(1)) if (zk < H - 0.05 && zk > t.z0 + 0.05 && zk < t.z1 - 0.05) s += line(X(t.a), Yz(zk), X(t.z), Yz(zk), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
     }
   }
-  if (o && oS) s += `<rect x="${f2(X(oS[0]))}" y="${f2(Yz(o.height_m))}" width="${f2(oS[1] - oS[0])}" height="${f2(o.height_m)}" fill="${FIG.outrightFill}" fill-opacity="${pS ? 0.3 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3" ${NS}/>`;
   // the buildings on the lot now: one kept in the plan's tone for it (a light fill, a short dash); one the proposal
   // takes the place of as a dashed outline only, so the building asked reads through it; each named over its roof
   for (const x of here) {

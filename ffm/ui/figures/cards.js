@@ -12,6 +12,7 @@ import { egressLine } from "../memo/answers.js";
 import { BLOCK_TONE, BLOCK_WORD, fitLabels, northArrow, outrightLimit, projectTurn, siteContext, turnFrame, upright } from "./common.js";
 import { boundaryTools, figPlan } from "./plan.js";
 import { figSection } from "./section.js";
+import { bubblePlansHtml } from "./bubbles.js";
 import { fig3d, VIEW3D } from "./fig3d.js";
 import { laneAxon } from "./lane-plans.js";
 import { applyModeToMemo } from "../modes.js";
@@ -347,7 +348,9 @@ function sectionCaption(m) {
   // levels below grade (9 Dec 2026, ffm/basement.py): said here, as the section's text is too large to name a 3 m level
   const bs = pm && pm.basement && pm.basement.levels > 0 ? pm.basement : null;
   if (bs) parts.push(`${h(bs.levels)} ${bs.levels === 1 ? "level" : "levels"} below grade, ${hm(bs.depth_m)} m deep, not counted in the FSR.`);
-  if (om) parts.push(`<b>Outright: ${h(om.storeys)} storeys, ${hm(om.height_m)} m</b>${lim ? (Math.abs(lim - om.height_m) > 0.05 ? `, whole storeys under the ${hm(lim)} m limit` : `, at the ${hm(lim)} m limit`) : ""}, FSR ${h(om.fsr)}${kept}${om.plate_area_m2 > 0 ? "" : "; no plate fits"}.`);
+  // the outright mass is no longer drawn in the section (9 Dec 2026, Kai: "too busy... hide the outright envelope"):
+  // the caption names the limit's line instead (answer 1 still sets the outright figures beside the proposed)
+  if (lim) parts.push(`Outright height limit ${hm(lim)} m.`);
   if (b && b.height_m) parts.push(`Staff benchmark ${hm(b.height_m[0])} to ${hm(b.height_m[1])} m, about FSR ${h(b.fsr)} (<code>${h(b.rule_id)}</code>).`);
   return parts.join(" ");
 }
@@ -371,7 +374,7 @@ export function renderFigures(run) {
     out.push(`<figure class="card figure" data-fig="section">
       <div class="eyebrow">FIG 02 · Section A–A through the lot</div>
       <div class="fig-section" id="fig-02">${figSection(m, null, ctx)}</div>
-      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback line</span></div>
+      <div class="legend"><span><i class="fig-proposed"></i>proposed</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback line</span></div>
       <figcaption>${sectionCaption(m)}</figcaption>
       ${notes.map(w => `<p class="note">${h(String(w).replace(/(\d) x (\d)/g, "$1 × $2"))}</p>`).join("")}
     </figure>`);
@@ -426,6 +429,13 @@ function renderSheets(run, n0) {
     <ul class="finding-list sheet-rules">${broken}${rules.map(c => `<li>${pill(c.status)}<span><span class="title">${h(c.block.replace(/_/g, " "))}:</span> <span class="cont">${h(c.rule)}. ${h(c.note ? c.note[0].toUpperCase() + c.note.slice(1) : "")}</span></span></li>`).join("")}</ul>
     ${egressHtml(L.egress)}
   </figure>`);
+  // the bubble plans (9 Dec 2026, Kai: "show approximate bubble program floor plans in the drawings tab"): the architect's
+  // Drawings switch shows them (CSS hides them elsewhere), unnumbered so the figures after keep their numbers
+  const bm = run.massing, bctx = bm && bm.lot ? siteContext(run.ledger && run.ledger.inputs && run.ledger.inputs.site, bm) : null;
+  const bBearing = bctx && bctx.osm && bctx.osm.bearing != null ? bctx.osm.bearing - ((L.plate || {}).angle_deg || 0) : null;
+  out.push(`<figure class="card figure sheet" data-sheet="bubbles"><div class="fig-head"><div class="eyebrow">Bubble plans · approximate</div></div>
+    <div class="sheet-body">${bubblePlansHtml(everyBuilding(L), { bearing: bBearing })}</div>
+    <figcaption>The program of each floor as bubbles, where the first plans place it: homes that sit together are one bubble with their count, mix and area; a dot and a stroke where a space opens off the corridor or the core. Floors laid out alike are drawn once. The places and areas are the plans'; the shapes are a diagram, not a design.</figcaption></figure>`);
   out.push(`<figure class="card figure sheet layout-sheet" data-sheet="stacking"><div class="fig-head"><div class="eyebrow">${fig(n0 + 1)} · Stacking</div>${stamp}</div><div class="sheet-body">${S.stacking || ""}</div>
     <figcaption>One bar per floor, top first; each segment the share of the plate a block takes. Core and corridor are the same on every floor; what is left after the units is spare, dashed.</figcaption></figure>`);
   out.push(`<figure class="card figure sheet" data-sheet="elevations"><div class="eyebrow">${fig(n0 + 2)} · Preliminary elevations</div><div class="sheet-body">${S.elevations || ""}</div>

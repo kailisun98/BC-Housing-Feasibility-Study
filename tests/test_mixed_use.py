@@ -91,10 +91,11 @@ class AMixedUseBuilding(unittest.TestCase):
         L = layout.solve(site, o, ledger, massing.build(site, o, ledger))
         self.assertGreater(n, 0)
         self.assertEqual((L["units_total"], L["units_placed"]), (n, n))
-        # a corridor from the street to the lane, a stair at each end of it and the elevators' own core between
-        # (9 Dec 2026; a scissor stair between two corridors while the corridor plan's 7 m core left one home out)
-        self.assertEqual(L["plate"]["arrangement"], "cross")
-        self.assertEqual([z.get("stairs") for z in L["floors"][1]["zones"] if z["block"] == "core"], [None, "none", None])
+        # the homes at the street end and the lane end, a scissor stair and the elevator between their corridors (9 Dec
+        # 2026, later: a corridor from the street to the lane now takes a third stair beside the elevators at six storeys,
+        # and on this plate places fewer homes than this plan)
+        self.assertEqual((L["plate"]["arrangement"], L["plate"]["stairs"]), ("ends", "scissor"))
+        self.assertEqual([z.get("stairs") for z in L["floors"][1]["zones"] if z["block"] == "core"], ["scissor", "none"])
 
     def test_the_architects_page_offers_it_under_the_tenure(self):
         js = (ROOT / "ffm" / "ui" / "architect.js").read_text(encoding="utf-8")

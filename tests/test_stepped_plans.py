@@ -78,7 +78,12 @@ class StairsWhereTheyAreNeeded(unittest.TestCase):
         _, _, L = run(opt)
         for fl in L["floors"]:
             self.assertEqual(len(cores(fl)), 3, fl["name"])
-            # the elevators' own core, no stair in it (9 Dec 2026: never an elevator between two stairs)
+            # the elevators' core with an exit stair beside them, three stairs a floor at five storeys (9 Dec 2026: never an
+            # elevator between two stairs; later that day, Kai: three stairs for four to six storeys)
+            self.assertEqual(sum(1 for z in fl["zones"] if z["block"] == "core" and z.get("stairs") == "beside"), 1, fl["name"])
+        # asked for two stairs, the elevators' own core, no stair in it
+        _, _, L2 = run(dict(opt, layout={"stairs": "two"}))
+        for fl in L2["floors"]:
             self.assertEqual(sum(1 for z in fl["zones"] if z["block"] == "core" and z.get("stairs") == "none"), 1, fl["name"])
 
     def test_the_stepped_top_takes_the_stair_from_below(self):

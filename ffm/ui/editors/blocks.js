@@ -82,7 +82,7 @@ function say(text, tone) {
    outside stair back as an ordinary core). */
 function zonesFromLayout(L) {
   const out = {};
-  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(["scissor", "single", "none", "exterior"].includes(z.stairs) ? { stairs: z.stairs } : {}), ...(z.lift ? { lift: z.lift } : {}), ...(z.open ? { open: true } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
+  for (const fl of L.floors) out[String(fl.level)] = fl.zones.filter(z => z.block !== "spare").map(z => ({ block: z.block, x: z.x, y: z.y, w: z.w, d: z.d, ...(z.accessible ? { accessible: true } : {}), ...(z.block === "other" ? { label: z.label } : {}), ...(["scissor", "single", "none", "exterior", "beside"].includes(z.stairs) ? { stairs: z.stairs } : {}), ...(z.lift ? { lift: z.lift } : {}), ...(z.open ? { open: true } : {}), ...(z.name ? { name: z.name } : {}), ...(z.step ? { step: true } : {}),
     ...(z.home != null && z.levels ? { home: z.home, levels: [...z.levels] } : {}) }));
   return out;
 }

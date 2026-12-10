@@ -55,8 +55,9 @@ class Egress(unittest.TestCase):
             # a 69.6 m plate (17 Nov 2026): the centre core and an exit stair at each end of the corridor, four
             # stairs, the end ones 67.4 m apart, no dead end; before, one 7 m core left two stairs 4.8 m apart and
             # 22 m dead ends, and no floor could pass
-            # (9 Dec 2026: the core between the end stairs is the elevators' own, no stair in it, so two exits, not four)
-            self.assertEqual(f["exits"], 2)
+            # (9 Dec 2026: the core between the end stairs is the elevators' own, no stair in it, so two exits, not four;
+            # later that day, Kai: three stairs for four to six storeys, so an exit stair beside the elevators, three)
+            self.assertEqual(f["exits"], 3)
             self.assertAlmostEqual(f["separation_m"], 67.4, places=1)
             self.assertEqual(f["separation_min_m"], 9.0)
             self.assertEqual(f["dead_end_m"], 0.0)

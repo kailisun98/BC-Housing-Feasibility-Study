@@ -52,7 +52,7 @@ const CONSTRUCTION_OPTIONS = [["", "Not said (the option's own floor to floor an
   ...CONSTRUCTION_TYPES.map(([k, l, n, f]) => [k, `${l}: ${n ? `up to ${n} storeys` : "no storey limit from the type"}, ${f.toFixed(1)} m floor to floor`])];
 // the stairs the plans may draw (layout.STAIR_CHOICES; 9 Dec 2026)
 const STAIR_OPTIONS = [["", "Let the plans choose, among what the building allows"], ["scissor", "A scissor stair: two stairs in one shaft"],
-  ["two", "Two exit stairs"], ["single", "One exit stair, under the single-exit allowance"]];
+  ["two", "Two exit stairs"], ["three", "Three stairs: one at each end and one beside the elevators"], ["single", "One exit stair, under the single-exit allowance"]];
 const HOUSING_TYPES = [["", "Not said (read as independent rental)"], ["independent", "Independent rental: families, seniors, singles"],
   ["supportive", "Supportive housing"], ["transitional", "Transitional housing"], ["shelter", "A shelter"]];
 const AREA_PLANS = [["", "None, or not sure"], ["downtown_eastside", "The Downtown Eastside Plan"]];
@@ -271,7 +271,7 @@ const FIELDS = [
       why: "Sets the storeys the building may have, its floor to floor and its core: wood frame to six storeys, mass timber to 18 round a concrete core, concrete with no limit from the type. Each figure is a placeholder, and the type is not costed." },
     info: "Wood frame to six storeys, mass timber to 18 (encapsulated, under the VBBL) round a concrete core, concrete with no limit from the type. Choosing one sets the floor to floor to the type's placeholder and the core the plans draw; more storeys than the type allows is a condition in the memo. The hard cost does not change with the type: no cost source for the types has been found." },
   { on: "option", key: "layout.stairs", group: "Building", label: "Stairs", type: "select", options: STAIR_OPTIONS, need: "figure",
-    info: "The exit stairs the plans draw where a narrow plate has its homes at the street end and the lane end. Blank tries each kind the building allows and keeps the plan that places the most homes with the best exits: a scissor stair above six storeys, or at six or fewer where the building is concrete or mass timber (not wood frame); one exit stair only where the building and each floor are small enough for the single-exit allowance, whose limits are placeholders, so its exits read conditional." },
+    info: "The exit stairs the plans draw. Along a corridor with a stair at each end, a building of four to six storeys also gets a stair beside the elevators, three a floor; Two exit stairs leaves the elevators on their own. Where a narrow plate has its homes at the street end and the lane end, blank tries each kind the building allows and keeps the plan that places the most homes with the best exits: a scissor stair above six storeys, or at six or fewer where the building is concrete or mass timber (not wood frame); one exit stair only where the building and each floor are small enough for the single-exit allowance, whose limits are placeholders, so its exits read conditional." },
   { on: "option", key: "tower_plate_m2", group: "Building", label: "Tower plate (m²)", type: "number", need: "figure",
     info: "A tower floor's area. Blank uses 650 m², a placeholder within the 550 to 750 m² one core with a scissor stair serves well." },
   { on: "option", key: "indigenous_led", group: "Option", label: "Indigenous-led or partnered", type: TRI, need: "rule", reads: ["program_match"],

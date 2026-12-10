@@ -80,8 +80,11 @@ class Editor(unittest.TestCase):
         cores = [z for z in lay["floors"][0]["zones"] if z["block"] == "core"]
         for c in cores:   # the centre core and the end stairs (17 Nov 2026), every one on the module
             self.assertAlmostEqual((c["x"] - p["x"]) / 3.0, round((c["x"] - p["x"]) / 3.0), places=6)
-        # (9 Dec 2026: the core between the end stairs is the elevators' own, two shafts on the 3 m module)
-        self.assertEqual([c["w"] for c in cores if c.get("stairs") == "none"], [6.0])
+        # (9 Dec 2026: the core between the end stairs is the elevators' own, two shafts on the 3 m module; later the
+        # same day, a six-storey building's third stair beside them, 2.2 + 5.2 m up to the module)
+        self.assertEqual([(c.get("stairs"), c["w"]) for c in cores if c.get("stairs") in ("none", "beside")], [("beside", 9.0)])
+        two = layout.solve(SITE, dict(OPTION, layout={"grid": {"bay_m": 6, "divide": 2}, "stairs": "two"}), self.L, self.m)
+        self.assertEqual([c["w"] for c in two["floors"][0]["zones"] if c["block"] == "core" and c.get("stairs") == "none"], [6.0])
         # the suggestion round-trips through the editor's form with nothing broken
         again = layout.solve(SITE, dict(OPTION, layout={"grid": {"bay_m": 6, "divide": 2}, "zones": layout.zones_of(lay)}), self.L, self.m)
         self.assertEqual(again["geometry"], [])

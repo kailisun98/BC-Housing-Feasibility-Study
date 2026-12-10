@@ -109,7 +109,19 @@ class APointTower(unittest.TestCase):
 class ACorridorPlan(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.L = plan(LOT, WOOD)
+        # asked for two stairs (9 Dec 2026: five storeys otherwise take a third, beside the elevators; tests/test_three_stairs.py)
+        cls.L = plan(LOT, dict(WOOD, layout={"stairs": "two"}))
+        cls.three = plan(LOT, WOOD)
+
+    def test_by_default_a_third_stair_stands_beside_the_elevators(self):
+        for fl in self.three["floors"]:
+            cores = sorted((z for z in fl["zones"] if z["block"] == "core"), key=lambda z: z["x"])
+            self.assertEqual([z.get("stairs") for z in cores], [None, "beside", None], fl["name"])
+            kinds = sorted((b for b in layout._stair_boxes(cores[1], fl["zones"])), key=lambda b: b["x"])
+            self.assertEqual(kinds[0]["kind"], "switchback")                                   # the stair, then the elevators
+            self.assertTrue(all(b["kind"] == "lift" for b in kinds[1:]) and len(kinds) > 1, kinds)
+        self.assertEqual(self.three["egress"]["status"], "pass", self.three["egress"]["summary"])
+        self.assertEqual(next(i for i in self.three["operability"]["items"] if i["key"] == "lifts")["status"], "pass")
 
     def test_the_stairs_stand_at_the_corridors_ends_and_the_elevators_in_their_own_core(self):
         self.assertIn(self.L["plate"]["arrangement"], ("double", "cross"))

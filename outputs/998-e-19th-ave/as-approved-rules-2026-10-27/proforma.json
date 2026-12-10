@@ -3,13 +3,13 @@
   "available": true,
   "inputs": {
     "units": {
-      "studio": 4,
-      "one_bed": 23,
+      "studio": 5,
+      "one_bed": 24,
       "two_bed": 26,
       "three_bed_plus": 12,
       "four_bed": 0
     },
-    "units_total": 65,
+    "units_total": 67,
     "units_entered": 105,
     "homes_basis": "placed",
     "gfa_m2": 8299.0,
@@ -27,16 +27,16 @@
   },
   "operating": {
     "revenue": {
-      "market": 1655940,
+      "market": 1703052,
       "rgi": 0,
       "deep_subsidy": 0
     },
-    "gross": 1655940,
-    "vacancy": 61270,
-    "operating_cost": 422500,
-    "reserve": 39000,
+    "gross": 1703052,
+    "vacancy": 63013,
+    "operating_cost": 435500,
+    "reserve": 40200,
     "support_staffing": null,
-    "noi": 1133170,
+    "noi": 1164339,
     "subsidy": null,
     "page": {
       "housing_type": "independent",
@@ -44,9 +44,9 @@
         {
           "key": "market",
           "label": "Market rent",
-          "homes": 65,
-          "rent_year": 1655940,
-          "rent_month_per_home": 2123,
+          "homes": 67,
+          "rent_year": 1703052,
+          "rent_month_per_home": 2118,
           "from": "rule"
         },
         {
@@ -66,35 +66,35 @@
           "from": "rule"
         }
       ],
-      "gross": 1655940,
-      "vacancy": 61270,
-      "operating_cost": 422500,
+      "gross": 1703052,
+      "vacancy": 63013,
+      "operating_cost": 435500,
       "operating_cost_per_home": 6500,
       "operating_cost_from": "placeholder",
       "beds_operating_cost": null,
       "beds_cost_per_bed": null,
       "beds_cost_from": null,
-      "reserve": 39000,
+      "reserve": 40200,
       "support_staffing": null,
       "staffing_missing": false,
       "staffed_parts": {},
       "subsidy_term_years": null,
       "subsidy_lends": false,
       "own_figures": false,
-      "net_before_subsidy": 1133170,
+      "net_before_subsidy": 1164339,
       "subsidy": null,
       "subsidy_confirmed": false,
       "subsidy_source": null,
-      "net_after_subsidy": 1133170,
-      "debt_service": 1030155,
-      "after_debt_service": 103015,
+      "net_after_subsidy": 1164339,
+      "debt_service": 1058490,
+      "after_debt_service": 105849,
       "subsidy_to_run": 0,
       "subsidy_to_run_per_home_month": 0,
       "if_gap_financed": {
         "loan": 54114027,
         "annual_payment": 3659292,
-        "subsidy_year": 2526122,
-        "per_home_month": 3239,
+        "subsidy_year": 2494953,
+        "per_home_month": 3103,
         "rate_pct": 6.19,
         "amortization_years": 40,
         "on_program_terms": {
@@ -103,8 +103,8 @@
           "rate_pct": 4.55,
           "amortization_years": 35,
           "annual_payment": 3093318,
-          "subsidy_year": 1960148,
-          "per_home_month": 2513
+          "subsidy_year": 1928979,
+          "per_home_month": 2399
         }
       },
       "vacancy_rate": 0.037,
@@ -119,38 +119,38 @@
       {
         "program": "bch.chf.eligibility",
         "label": "Community Housing Fund grant",
-        "value": 11573835,
+        "value": 11929953,
         "why": "the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2)"
       }
     ],
     "equity": 0.0,
     "debt": {
-      "supportable": 15234044,
+      "supportable": 15653072,
       "rate_pct": 6.19,
       "amortization_years": 40,
       "dcr": 1.1,
-      "annual_service": 1030155
+      "annual_service": 1058490
     },
-    "total": 15234044,
+    "total": 15653072,
     "sources": [
       {
         "label": "Mortgage the net income carries",
         "kind": "loan",
-        "value": 15234044,
+        "value": 15653072,
         "status": "sized",
         "counted": true
       },
       {
         "label": "Community Housing Fund grant",
         "kind": "grant",
-        "value": 11573835,
+        "value": 11929953,
         "status": "not counted",
         "counted": false
       },
       {
         "label": "Still to find",
         "kind": "gap",
-        "value": 38879983,
+        "value": 38460955,
         "status": "to find",
         "counted": false
       }
@@ -159,16 +159,16 @@
     "land_contribution": null
   },
   "gap": {
-    "value": 38879983,
-    "share_of_capital": 0.718
+    "value": 38460955,
+    "share_of_capital": 0.711
   },
   "verdict": {
     "word": "unlikely",
     "why": [
-      "the gap is $38,879,983, 72% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule)",
+      "the gap is $38,460,955, 71% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule)",
       "no Community Housing Fund grant is counted: the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2)",
       "placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve",
-      "it counts the 65 homes the first plans place, of the 105 entered; the floor area and its cost are the option's"
+      "it counts the 67 homes the first plans place, of the 105 entered; the floor area and its cost are the option's"
     ],
     "unsure": [
       "a hard cost for this building (1,250 m² that is not homes, priced as if it were): the base is a small wood-frame catalogue figure, so enter a cost consultant's rate a square metre",
@@ -243,10 +243,10 @@
     {
       "key": "rev_market",
       "label": "Market rent",
-      "value": 1655940,
+      "value": 1703052,
       "unit": "$/yr",
       "rule_id": "f.rents",
-      "note": "CMHC October 2025, 65 units; some unit types priced at the CMHC all-units average: the table has no figure for them",
+      "note": "CMHC October 2025, 67 units; some unit types priced at the CMHC all-units average: the table has no figure for them",
       "placeholder": false
     },
     {
@@ -270,7 +270,7 @@
     {
       "key": "vacancy",
       "label": "Vacancy",
-      "value": 61270,
+      "value": 63013,
       "unit": "$/yr",
       "rule_id": "f.rents",
       "note": "3.7% of gross rent, the CMHC survey's rate",
@@ -279,7 +279,7 @@
     {
       "key": "opex",
       "label": "Operating cost",
-      "value": 422500,
+      "value": 435500,
       "unit": "$/yr",
       "rule_id": "f.operating",
       "note": "$6,500 per unit",
@@ -288,7 +288,7 @@
     {
       "key": "reserve",
       "label": "Replacement reserve",
-      "value": 39000,
+      "value": 40200,
       "unit": "$/yr",
       "rule_id": "f.operating",
       "note": "$600 per unit",
@@ -306,7 +306,7 @@
     {
       "key": "noi",
       "label": "Net operating income",
-      "value": 1133170,
+      "value": 1164339,
       "unit": "$/yr",
       "rule_id": null,
       "note": "gross rent less vacancy, operating cost, reserve and support staffing, before any operating subsidy",
@@ -327,7 +327,7 @@
       "value": 0,
       "unit": "$",
       "rule_id": "bch.chf.eligibility",
-      "note": "not counted: the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2); $178,059 per unit × 65 = $11,573,835 is what the 2026-27 provisional rate would give if it did",
+      "note": "not counted: the rent tiers are not entered, so the fund's 30 / 50 / 20 mix is not tested (answer 2); $178,059 per unit × 67 = $11,929,953 is what the 2026-27 provisional rate would give if it did",
       "placeholder": false
     },
     {
@@ -342,16 +342,16 @@
     {
       "key": "debt",
       "label": "Supportable debt",
-      "value": 15234044,
+      "value": 15653072,
       "unit": "$",
       "rule_id": "f.mortgage",
-      "note": "the largest loan the net operating income carries: the lender wants net income 1.10 times the loan payment (the debt coverage ratio), at 6.19% repaid over 40 years (the amortization), $1,030,155 a year in payments",
+      "note": "the largest loan the net operating income carries: the lender wants net income 1.10 times the loan payment (the debt coverage ratio), at 6.19% repaid over 40 years (the amortization), $1,058,490 a year in payments",
       "placeholder": false
     },
     {
       "key": "funding",
       "label": "Funding",
-      "value": 15234044,
+      "value": 15653072,
       "unit": "$",
       "rule_id": null,
       "note": "grants + equity + supportable debt",
@@ -360,7 +360,7 @@
     {
       "key": "gap",
       "label": "Gap",
-      "value": 38879983,
+      "value": 38460955,
       "unit": "$",
       "rule_id": null,
       "note": "capital cost less funding; a negative gap is headroom, and a gap above the 15% line (this tool's screening line, not a funder's rule) of the capital cost reads Needs more sources",
@@ -369,10 +369,10 @@
     {
       "key": "homes",
       "label": "Homes counted",
-      "value": 65,
+      "value": 67,
       "unit": "homes",
       "rule_id": null,
-      "note": "the 65 homes the first plans place, of the 105 the option enters (answer 3 names the rest); the rents, running costs, grant and debt count these",
+      "note": "the 67 homes the first plans place, of the 105 the option enters (answer 3 names the rest); the rents, running costs, grant and debt count these",
       "placeholder": false
     }
   ],

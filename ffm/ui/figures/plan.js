@@ -144,9 +144,10 @@ export function figPlan(m, ctx, fsIn = null, opts = {}) {
   // the setback line and the property line over the buildings (8 Dec 2026, Kai: "the massing currently placed goes over
   // the setbacks. Show property line and setback line."): drawn under the footprints, the setback line went out of sight
   // wherever a building stood on it, and a building at its yard read as one past it. The property line is a phantom
-  // line (long, short, short), apart from the section line's long and short
+  // line (long, short, short), apart from the section line's long and short; the setback line as heavy as the section's
+  // (9 Dec 2026, Kai: "Setback lines are also barely visible")
   if (!bnd.open) {
-    s += polyEl(P(m.envelope.polygon), `class="setback-line" fill="none" stroke="${FIG.env}" stroke-width="1.3" stroke-dasharray="4 3" pointer-events="none"`);
+    s += polyEl(P(m.envelope.polygon), `class="setback-line" fill="none" stroke="${FIG.env}" stroke-width="1.6" stroke-dasharray="8 4" pointer-events="none"`);
     s += polyEl(P(lotRing), `class="property-line" fill="none" stroke="${FIG.lot}" stroke-width="1.4" stroke-dasharray="10 2.5 2 2.5 2 2.5" pointer-events="none"`);
   }
   // tree ids only where there is room for them: at the label size, schematic trees along the rear would overprint

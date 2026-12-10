@@ -667,7 +667,7 @@ html:not([data-mode="reader"]) #panel-comparison .compare-fold > summary { displ
 .fig-proposed { background: var(--c-envelope); opacity: .55; }
 .fig-outright { background: color-mix(in srgb, var(--c-lane) 45%, var(--c-paper)); border: 1.5px dashed var(--c-street) !important; }
 .fig-bench { background: none; border: 0 !important; border-top: 2px dashed var(--c-bench) !important; height: 0 !important; }
-.fig-env { background: none; border: 1px dashed var(--c-env) !important; }
+.fig-env { background: none; border: 0 !important; border-top: 2px dashed var(--c-env) !important; height: 0 !important; }
 /* the property line in FIG 01's key: a phantom line, long and two short, as the plan draws it (8 Dec 2026) */
 .fig-lot { border: 0 !important; height: 1.5px !important; width: 22px !important; background: repeating-linear-gradient(90deg, var(--c-drawink) 0 9px, transparent 9px 11px, var(--c-drawink) 11px 13px, transparent 13px 15px, var(--c-drawink) 15px 17px, transparent 17px 19px); }
 /* the outright height limit in FIG 02, a dash-dot line of its own apart from the outright mass (20 Nov 2026) */
@@ -3483,6 +3483,14 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .lp-plan figcaption b { color: var(--ink); font-weight: 600; }
 .lp-notes { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; max-width: 72ch; }
 .hb-floors { flex-wrap: wrap; margin-bottom: 10px; }
+/* each home's rooms in its block (9 Dec 2026, figures/home-rooms.js): the switch beside the floors; the bubbles a thin
+   grey line whatever the block's state (the block's own outline wears the selection's blue and a problem's red) */
+.hb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.hb-head .hb-floors { margin-bottom: 0; }
+.hb-rooms-btn[aria-pressed="true"] { background: var(--panel-2, var(--panel)); border-color: var(--ink); }
+.hb-svg .hb-b .hb-rooms rect.hb-room { stroke: var(--c-drawmuted, #5f6672); stroke-width: .7px; stroke-dasharray: none; pointer-events: none; }
+.hb-svg .hb-room-t { fill: var(--c-drawink, #1f2933); }
+.hb-svg .hb-room-tag { fill: var(--c-drawink, #1f2933); font-weight: 600; }
 .hb-floors .segbtn { position: relative; }
 .hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }
 .hb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; }

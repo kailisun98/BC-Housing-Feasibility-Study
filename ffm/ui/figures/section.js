@@ -57,6 +57,15 @@ export function figSection(m, fsIn = null, ctx = null) {
     return [Math.min(...ys), Math.max(...ys)];
   };
   const pS = massSpan(p), oS = massSpan(o);
+  // more than one building cut by the line (a courtyard's front and rear buildings): the string under the ground measures
+  // each building and the space between them, the yards at its ends, and the lot's whole depth in a second string under
+  // it (9 Dec 2026, Kai: "this title of envelope is incorrect. should be measured for each individual building in this
+  // case"); one building, the yards and the envelope as before
+  const cutBlds = p && Array.isArray(p.buildings) && p.buildings.length > 1 ? p.buildings.map(bd => {
+    const c = crossingsAtX(bd.footprint || [], xc);
+    return c.length >= 2 ? { a: Math.max(L0, c[0]), z: Math.min(L1, c[c.length - 1]), name: String(bd.name || "building") } : null;
+  }).filter(x => x && x.z - x.a > 0.3).sort((u, v) => u.a - v.a) : [];
+  const byBld = cutBlds.length > 1;
 
   // what the line crosses beyond the lot: streets and lanes, and the neighbours whose height is mapped
   const roads = [];
@@ -134,7 +143,9 @@ export function figSection(m, fsIn = null, ctx = null) {
     for (let k = tags.length - 2; k >= 0; k--) tags[k].y = Math.min(tags[k].y, tags[k + 1].y - tall(tags[k]) - step);
   }
   const yMin = Math.min(0, ...tags.map(t => t.y - fs * 1.1));
-  const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55;
+  // the second string, the lot's whole depth, a row under the buildings' string and the names under its figures
+  const ROW2 = fs * 2.5;
+  const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55 + (byBld ? ROW2 : 0);
 
   let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}">`;
   s += `<rect x="0" y="${f2(yMin)}" width="${f2(vbW)}" height="${f2(yMax - yMin)}" fill="${FIG.paper}"/>`;
@@ -151,8 +162,6 @@ export function figSection(m, fsIn = null, ctx = null) {
     const cx = X((n.a + n.z) / 2);
     s += `<text x="${f2(cx)}" y="${f2(Yz(n.h) - fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${HALF.text}" ${halo(fs)}>${h(m1(n.h))} m</text>`;
   }
-  // the setback envelope at the cut, red dashed, from the ground to the top of the drawing
-  if (env) for (const e of env) s += line(X(e), Yz(0), X(e), Yz(zTop + fs * 0.6), `stroke="${FIG.env}" stroke-width="1" stroke-dasharray="4 3"`);
   // the proposed mass, cut: its floors, then the outright mass over it as a heavy dashed outline, as in plan
   if (p && pS) {
     const H = p.height_m, zs = storeyZs(p);
@@ -170,6 +179,13 @@ export function figSection(m, fsIn = null, ctx = null) {
     }
   }
   if (o && oS) s += `<rect x="${f2(X(oS[0]))}" y="${f2(Yz(o.height_m))}" width="${f2(oS[1] - oS[0])}" height="${f2(o.height_m)}" fill="${FIG.outrightFill}" fill-opacity="${pS ? 0.3 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3" ${NS}/>`;
+  // the setback lines at the cut, red dashed from the ground to the top of the drawing, drawn over the masses and named
+  // at their tops (9 Dec 2026, Kai: "Setback lines are also barely visible": they were 1 px, 4-3 dashed, under the mass's
+  // fill); each name over its line's top, running away from the other, so the two never meet on a shallow envelope
+  if (env) env.forEach((e, i) => {
+    s += line(X(e), Yz(0), X(e), Yz(zTop + fs * 0.6), `stroke="${FIG.env}" stroke-width="1.6" stroke-dasharray="8 4"`);
+    s += `<text x="${f2(X(e) + (i ? -1 : 1) * fs * 0.1)}" y="${f2(Yz(zTop + fs * 0.6) - fs * 0.2)}" font-size="${f2(fs * 0.72)}" text-anchor="${i ? "start" : "end"}" fill="${FIG.env}" font-weight="600" ${halo(fs)}>${i ? "rear setback" : "front setback"}</text>`;
+  });
   // the outright limit: a line of its own over the lot, out to its label
   if (lim) s += line(X(L0), Yz(lim), X(s1), Yz(lim), `stroke="${FIG.lot}" stroke-width="1" stroke-dasharray="10 3 2 3"`);
 
@@ -201,17 +217,42 @@ export function figSection(m, fsIn = null, ctx = null) {
 
   // the yards and the envelope at the cut, dimensioned under the ground
   const cy = Yz(chainZ), tk = fs * 0.28;
-  const ticks = env ? [L0, env[0], env[1], L1] : [L0, L1];
-  s += `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${line(X(L0), cy, X(L1), cy, "")}${ticks.map(t => line(X(t) - tk, cy + tk, X(t) + tk, cy - tk, "")).join("")}</g>`;
+  const ticks = byBld ? [L0, ...cutBlds.flatMap(x => [x.a, x.z]), L1] : env ? [L0, env[0], env[1], L1] : [L0, L1];
+  const chainLine = (y, at) => `<g stroke="${FIG.grey}" stroke-width="0.8" ${NS}>${line(X(L0), y, X(L1), y, "")}${at.map(t => line(X(t) - tk, y + tk, X(t) + tk, y - tk, "")).join("")}</g>`;
+  s += chainLine(cy, ticks);
   const ty = cy + fs * 1.05, tfs = fs * 0.85;
-  const chainText = (a, z, words, value, side) => {
+  const chainText = (a, z, words, value, side, y = ty) => {
     const len = (w) => w.length * tfs * 0.55;
     let text = `${words} ${value}`;
-    if (len(text) < z - a - fs * 0.3) return `<text x="${f2(X((a + z) / 2))}" y="${f2(ty)}" font-size="${f2(tfs)}" text-anchor="middle" fill="${FIG.grey}">${h(text)}</text>`;
-    if (side === "mid") { text = value; if (len(text) > z - a) return ""; return `<text x="${f2(X((a + z) / 2))}" y="${f2(ty)}" font-size="${f2(tfs)}" text-anchor="middle" fill="${FIG.grey}">${h(text)}</text>`; }
-    return `<text x="${f2(X(side === "front" ? z : a))}" y="${f2(ty)}" font-size="${f2(tfs)}" text-anchor="${side === "front" ? "end" : "start"}" fill="${FIG.grey}">${h(text)}</text>`;
+    if (len(text) < z - a - fs * 0.3) return `<text x="${f2(X((a + z) / 2))}" y="${f2(y)}" font-size="${f2(tfs)}" text-anchor="middle" fill="${FIG.grey}">${h(text)}</text>`;
+    if (side === "mid") { text = value; if (len(text) > z - a) return ""; return `<text x="${f2(X((a + z) / 2))}" y="${f2(y)}" font-size="${f2(tfs)}" text-anchor="middle" fill="${FIG.grey}">${h(text)}</text>`; }
+    return `<text x="${f2(X(side === "front" ? z : a))}" y="${f2(y)}" font-size="${f2(tfs)}" text-anchor="${side === "front" ? "end" : "start"}" fill="${FIG.grey}">${h(text)}</text>`;
   };
-  if (env) {
+  if (byBld) {
+    // the yards, each building, the space between (a courtyard where there are two); then the lot. A building's or the
+    // courtyard's figure sits on the string and its name under it, smaller, in the longest words its part holds
+    // ("front building", "front bldg", "building", "bldg"), so "10.1 · 14.7 · 7.5" never reads without saying which is
+    // which
+    const first = cutBlds[0], last = cutBlds[cutBlds.length - 1], nfs = tfs * 0.8;
+    const named = (a, z, words) => {
+      const value = short(z - a), room = z - a - fs * 0.2;
+      let out = value.length * tfs * 0.55 <= room ? `<text x="${f2(X((a + z) / 2))}" y="${f2(ty)}" font-size="${f2(tfs)}" text-anchor="middle" fill="${FIG.grey}">${value}</text>` : "";
+      const word = words.find(w => w.length * nfs * 0.55 <= room);
+      if (out && word) out += `<text x="${f2(X((a + z) / 2))}" y="${f2(ty + nfs * 1.15)}" font-size="${f2(nfs)}" text-anchor="middle" fill="${FIG.grey}">${h(word)}</text>`;
+      return out;
+    };
+    if (first.a - L0 > 0.05) s += chainText(L0, first.a, "front", short(first.a - L0), "front");
+    // the buildings named alike: the longest form every one of them holds
+    const forms = x => { const nm = x.name.toLowerCase(); return [nm, nm.replace(/building$/, "bldg"), "building", "bldg"]; };
+    const lvl = [0, 1, 2, 3].find(k => cutBlds.every(x => forms(x)[k].length * nfs * 0.55 <= x.z - x.a - fs * 0.2));
+    cutBlds.forEach((x, i) => {
+      s += named(x.a, x.z, lvl == null ? [] : [forms(x)[lvl]]);
+      const nx = cutBlds[i + 1];
+      if (nx && nx.a - x.z > 0.05) s += named(x.z, nx.a, cutBlds.length === 2 ? ["courtyard", "court"] : ["between"]);
+    });
+    if (L1 - last.z > 0.05) s += chainText(last.z, L1, "rear", short(L1 - last.z), "rear");
+    s += chainLine(cy + ROW2, [L0, L1]) + chainText(L0, L1, "lot", `${short(L1 - L0)} m`, "mid", ty + ROW2);
+  } else if (env) {
     if (env[0] - L0 > 0.05) s += chainText(L0, env[0], "front", short(env[0] - L0), "front");
     s += chainText(env[0], env[1], "envelope", short(env[1] - env[0]), "mid");
     if (L1 - env[1] > 0.05) s += chainText(env[1], L1, "rear", short(L1 - env[1]), "rear");

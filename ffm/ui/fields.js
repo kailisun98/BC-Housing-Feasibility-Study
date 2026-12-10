@@ -66,6 +66,11 @@ const INTENTS = [["", "Not said"], ["convert", "Keep the house and divide it int
 // on an assembly of lots, one house kept or a choice lot by lot (9 Dec 2026, Kai; lots.js, site.lot_plans)
 const INTENTS_ALL = [...INTENTS.slice(0, -1), ["keep_one", "Keep one house, build new on the other lots"], ["mix", "Choose for each lot"], INTENTS[INTENTS.length - 1]];
 const manyLots = site => !!(site && site.assembly && Array.isArray(site.assembly.lots) && site.assembly.lots.length > 1);
+// "What do you want to do with the house?" is asked of a homeowner and a cohousing group, or once answered; its answer
+// sets whether the buildings stay (lots.js syncHouses), so "Do the buildings on the lot stay?" is not asked beside it
+// (9 Dec 2026, Kai: the two "are redundant"). `val` is the stage's answerValue, which holds an answer not yet on the site.
+const intentAsked = (site, val) => ["homeowner", "cohousing"].includes(document.documentElement.dataset.role || "")
+  || !!(val ? val("intent") : (site || {}).intent);
 // where a cohousing group's common house goes, whatever is built (9 Dec 2026, Kai: "allow residents to add a common house
 // space for all the development options"; lots.js syncHouses, limits.r11_design)
 const COMMON_HOUSE = [["", "Not decided yet"], ["kept", "In a house that stays"], ["new", "In the new building"], ["none", "None"]];
@@ -176,7 +181,7 @@ const FIELDS = [
     ask: { stop: 1, q: "What do you want to do with the house?", who: "you", kind: "select", options: INTENTS_ALL,
       // the two choices lot by lot only where there are lots to choose among
       optionsFor: site => (manyLots(site) ? INTENTS_ALL : INTENTS),
-      when: site => ["homeowner", "cohousing"].includes(document.documentElement.dataset.role || "") || !!site.intent,
+      when: (site, val) => intentAsked(site, val),
       why: "Keeping the house, adding a laneway house and building new are read under the same zoning limits. Where your zoning's rules hold a building behind the house (RT-3 does), the laneway house is sized behind yours; elsewhere, and for what converting a house takes, the memo says what is not read and names who to ask." },
     info: "Laneway or both: where the district's rules hold a rear building's clauses (RT-3 s.3.1.2.13), the laneway house is placed behind the house kept and sized under them, the house's floor counted toward the FSR; elsewhere an open item says the rules hold none. Convert or both add an open item for the building by-law's demands on a converted house. Rebuild reads the lot as a clear one." },
   { on: "site", key: "lot_plans", group: "Owner", label: "The house on each lot", type: "lots", need: "", only: manyLots,
@@ -185,7 +190,7 @@ const FIELDS = [
       why: "Each house that stays is drawn where it stands, its floor counts toward the floor space ratio, and the new building stands clear of it; the lots whose house comes down are built on." },
     info: "On lots put together: what becomes of the house on each. A house kept stays as homes or, for a cohousing group, as its common house; the others come down for the new building. Read by the massing (what stays is drawn and kept clear of) and by the floor area counted." },
   { on: "site", key: "keep_existing_buildings", group: "Owner", label: "The buildings on the lot stay", type: TRI, need: "rule", ref: "open item",
-    ask: { stop: 1, q: "Do the buildings on the lot stay?", who: "you, then the architect",
+    ask: { stop: 1, q: "Do the buildings on the lot stay?", who: "you, then the architect", when: (site, val) => !intentAsked(site, val),
       why: "The drawings assume a clear lot; a building that stays changes the massing." },
     info: "No means the lot is cleared; Not sure becomes an open item with the manager's name. Yes keeps the building the lookup found on the lot: the plan draws it, the new plate stands 3 m clear of it all round (a placeholder until the City says the separation), and its floor counts toward the floor space ratio with the new floor. The open item asks the City to confirm both." },
   // wish list piece 2 (5 Dec 2026): the kept building's floor, the person's figure first (checks.kept_floor), else the

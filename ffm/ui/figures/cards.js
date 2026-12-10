@@ -367,7 +367,7 @@ export function renderFigures(run) {
     out.push(`<figure class="card figure" data-fig="section">
       <div class="eyebrow">FIG 02 · Section A–A through the lot</div>
       <div class="fig-section" id="fig-02">${figSection(m, null, ctx)}</div>
-      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback envelope</span></div>
+      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span><i class="fig-outright"></i>outright</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback line</span></div>
       <figcaption>${sectionCaption(m)}</figcaption>
       ${notes.map(w => `<p class="note">${h(String(w).replace(/(\d) x (\d)/g, "$1 × $2"))}</p>`).join("")}
     </figure>`);

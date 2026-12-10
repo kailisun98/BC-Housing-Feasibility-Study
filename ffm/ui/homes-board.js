@@ -29,6 +29,13 @@ import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
 import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
+import { homeRooms, ROOM_KEY, windowFace } from "./figures/home-rooms.js";
+
+// each home's rooms drawn in its block (9 Dec 2026, Kai: "add bubble diagrams showing diagrammatic programs in units like
+// the homeowners plan views"; figures/home-rooms.js): on unless put away, kept per browser; always on in the plans the
+// group's summary hands an architect (`boardPlans`)
+const ROOMS_KEY = "ffm.hb.rooms";
+let roomsOn = (() => { try { return localStorage.getItem(ROOMS_KEY) !== "0"; } catch (e) { return true; } })();
 
 const UNITS = ["studio", "one_bed", "two_bed", "three_bed_plus", "four_bed"];
 const FIXED = new Set(["core", "corridor", "void"]);
@@ -252,10 +259,11 @@ const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt
 export function boardPlans(run) {
   const L = run && run.layout;
   if (!L || !(L.floors || []).length || !L.plate || L.plate.tower) return null;
-  const was = { ...B };
+  const was = { ...B }, wasRooms = roomsOn;
   try {
     load(run);
     B.sel = null;
+    roomsOn = true;
     const levels = [...new Set(B.list.flatMap(s => s.floors.map(f => f.level)))].sort((a, b) => a - b);
     const keys = new Map();
     const floors = levels.map(lv => {
@@ -267,6 +275,7 @@ export function boardPlans(run) {
       const svg = canvasHtml(k).replace(/\sid="hb-svg"/, "").replace(/\stabindex="0"|\srole="button"|\saria-pressed="(true|false)"|\sdata-id="-?\d+"/g, "")
         .replace(/hb-bname on/g, "hb-bname").replace(/hb-clip/g, `hb-clip-${lv}`);
       for (const s of B.list) for (const f of s.floors) if (f.level === lv) for (const z of f.zones) { const w = keyOf(z); if (w && !k.has(w)) k.set(w, toneOf(z)); }
+      if (B.list.some(s => s.floors.some(f => f.level === lv && f.zones.some(isUnit)))) for (const [w, t] of ROOM_KEY) if (w !== "Stair in a home" || anyHomeStair(lv)) k.set(w, t);
       for (const [w, t] of k) if (!keys.has(w)) keys.set(w, t);
       const homes = B.list.reduce((t, s) => { const f = s.floors.find(x => x.level === lv); return t + (f ? homesOn(f) : 0); }, 0);
       return { level: lv, name: lv === 0 ? "Ground floor" : `Floor ${lv + 1}`, homes, svg };
@@ -276,7 +285,47 @@ export function boardPlans(run) {
     return null;
   } finally {
     Object.assign(B, was);
+    roomsOn = wasRooms;
   }
+}
+
+/* Whether a home on floor `lv` runs over more than one floor, so its stair is drawn in it. */
+const anyHomeStair = lv => B.list.some(s => s.floors.some(f => f.level === lv && f.zones.some(z => isUnit(z) && spanOf(z) > 1)));
+
+/* A home's rooms in its block (figures/home-rooms.js): bubbles inset from the block, so the home's tone frames them, each
+   named level on the page (up the bubble where it is taller than wide and the name does not fit across); the door's
+   bubble holds the home's name and area, so the block's own words give way. `P` the building's plate and the walkways,
+   for the face its windows look out of. */
+function roomsHtml(z, P, py, floors) {
+  const span = spanOf(z), lv0 = Array.isArray(z.levels) && z.levels.length ? Number(z.levels[0]) : B.level;
+  // the open walkways along the buildings' faces, on any floor: a home at grade below one is entered from that face too
+  const walks = [...((B.ext && B.ext.walks) || []), ...((B.between && B.between.walks) || [])];
+  const rooms = homeRooms(z, windowFace(z, P, walks), z.block, span, Math.max(0, B.level - lv0));
+  const T = B.turn || 0, q = Math.abs(T) === 90, inset = 0.12, MIN = 0.34;
+  let s = "", t = "";
+  for (const r of rooms) {
+    const w = r.w - 2 * inset, d = r.d - 2 * inset;
+    if (w < 0.3 || d < 0.3) continue;
+    s += `<rect class="hb-room" x="${r2(r.x + inset)}" y="${r2(py(r.y + r.d) + inset)}" width="${r2(w)}" height="${r2(d)}" rx="${r2(Math.min(0.45, Math.min(w, d) / 3))}" fill="${r.tone}" vector-effect="non-scaling-stroke"/>`;
+    const pw = q ? d : w, ph = q ? w : d, cx = r2(r.x + r.w / 2), cy = r2(py(r.y + r.d) + r.d / 2);
+    const rot = a => (a ? ` transform="rotate(${a} ${cx} ${cy})"` : "");
+    if (r.key === "door") {
+      // the home's name over its area, at the door
+      const name = `${nameOf(z)}${z.accessible ? ", accessible" : ""}`, m2 = `${span > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`;
+      const cap = Math.min(0.7, ph / 2.7);
+      const nm = fit(name, cap, pw - 0.2) >= MIN ? name : nameOf(z), fs = Math.min(fit(nm, cap, pw - 0.2), fit(m2, cap, pw - 0.2) / 0.85);
+      if (fs >= MIN) t += `<text class="hb-room-tag" x="${cx}" y="${r2(cy - fs * 0.55)}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${h(nm)}</text>`
+        + `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.6)}" font-size="${r2(fs * 0.85)}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${m2}</text>`;
+      else if (fit(nameOf(z), Math.min(0.7, ph / 1.4), pw - 0.2) >= MIN) t += `<text class="hb-room-tag" x="${cx}" y="${cy}" font-size="${r2(fit(nameOf(z), Math.min(0.7, ph / 1.4), pw - 0.2))}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${h(nameOf(z))}</text>`;
+      continue;
+    }
+    // across the bubble, the name or its short form; else up it
+    const across = Math.min(0.6, ph / 1.8), up = Math.min(0.6, pw / 1.8);
+    const fa = fit(r.name, across, pw - 0.2), fu = fit(r.name, up, ph - 0.2), fsh = fit(r.short, across, pw - 0.2);
+    const [word, fs, a] = fa >= MIN ? [r.name, fa, -T] : fu >= MIN && fu >= fsh ? [r.name, fu, -T - 90] : fsh >= MIN ? [r.short, fsh, -T] : [null, 0, 0];
+    if (word) t += `<text class="hb-room-t" x="${cx}" y="${cy}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${rot(a)}>${h(word)}</text>`;
+  }
+  return `<g class="hb-rooms">${s}${t}</g>`;
 }
 
 // ---- drawing
@@ -462,7 +511,7 @@ function canvasHtml(keys = null) {
       continue;
     }
     s += `<rect class="hb-plate" x="${r2(P.x)}" y="${py(P.y + P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>`;
-    s += p.fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => blockHtml(z, p.bad, py, p.s.floors)).join("");
+    s += p.fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => blockHtml(z, p.bad, py, p.s.floors, P)).join("");
   }
   // the buildings' names, beside each, the one in hand in ink, on the side away from the depths' strings
   // (with the lot drawn, outside its line, clear of the property line in a narrow side yard)
@@ -619,8 +668,10 @@ function siteHtml(fr, x0, W, H, py, fd) {
 }
 
 /* One block at its place; `floors` are its building's (a home over several floors reads its whole area). */
-function blockHtml(z, bad, py, floors) {
+function blockHtml(z, bad, py, floors, P = B.plate) {
     const fixed = isFixed(z), on = B.sel === z._id, prob = bad.get(z._id);
+    // a home's rooms in place of its words, where they are shown (roomsHtml)
+    const rooms = roomsOn && isUnit(z) && !fixed ? roomsHtml(z, P, py, floors) : "";
     // the block as the page shows it, its words turned back to read level (9 Dec 2026, Kai: "the fonts and text is quite
     // squished in some of the drawings": on a board turned to north the area read above the name, and on a quarter turn
     // the words ran up the block, sized to its other side); `T` the board's turn, `pw` × `ph` the block on the page
@@ -645,9 +696,9 @@ function blockHtml(z, bad, py, floors) {
       : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
     return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
         <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
-        ${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
+        ${rooms || `${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
         ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= MIN_FS ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central"${level}>${m2t}</text>` : ""}
-        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}
+        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}`}
       </g>`;
 }
 
@@ -712,6 +763,9 @@ function render(focusId = null) {
   const kinds = new Map();
   const canvas = canvasHtml(kinds);
   for (const [, f] of at(B.level)) for (const z of f.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
+  const homesHere = at(B.level).some(([, f]) => f.zones.some(isUnit));
+  if (roomsOn && homesHere) for (const [w, t] of ROOM_KEY) if (w !== "Stair in a home" || anyHomeStair(B.level)) kinds.set(w, t);
+  const roomsBtn = homesHere || roomsOn ? `<button type="button" class="btn btn-small hb-rooms-btn" id="hb-rooms" aria-pressed="${roomsOn}" title="${roomsOn ? "Draw each home as one block with its name and area" : "Draw each home's rooms in it: living, kitchen, bedrooms, bath"}">${roomsOn ? "Rooms shown" : "Show rooms"}</button>` : "";
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
   const anyBad = B.list.some(s => s.floors.some(f => problems(f, s.plate).size));
@@ -733,7 +787,7 @@ function render(focusId = null) {
     : ` The ${B.list.length === 2 ? "two" : B.list.length} buildings are drawn where they stand on the lot${B.list.length === 2 ? ", the courtyard between them" : ""}; a block in either moves.`
       + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: drag it along the courtyard or across it, or pick it and turn it." : ""))
     + (B.ext ? ` ${B.ext.stairs.length === 1 ? "The exit stair stands" : "Each exit stair stands"} outside, beyond an open walkway on the face the upper homes open onto: drag it along the face, or pick it and turn it.` : "");
-  body.innerHTML = `${stair}${floors}
+  body.innerHTML = `${stair}<div class="hb-head">${floors}${roomsBtn}</div>
     <div class="hb-tools">${tools}</div>
     <div class="hb-canvas">${canvas}</div>
     ${key}
@@ -1120,6 +1174,13 @@ function wire(body) {
     const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id);
   });
   on("#hb-aside", () => { const s = zoneById(B.sel); if (s) { putAside(s.z); render(); const t = $$(".hb-place").pop(); if (t) t.focus(); } });
+  on("#hb-rooms", () => {
+    roomsOn = !roomsOn;
+    try { localStorage.setItem(ROOMS_KEY, roomsOn ? "1" : "0"); } catch (e) { /* kept for this page only */ }
+    render(B.sel);
+    const again = $("#hb-rooms"); if (again) again.focus();
+    setStatus(roomsOn ? "Each home's rooms are drawn in it: a first sketch at their usual sizes, not a plan." : "Each home is one block again, with its name and area.", "info");
+  });
   $$("[data-hb-place]", body).forEach(b => b.addEventListener("click", () => {
     const id = Number(b.dataset.hbPlace);
     // a block of another building goes back into its own, on the floor on show where it has one

@@ -4118,6 +4118,36 @@ sites:
   1.3 s → 0.8–1.0 s, 998 E 19th Ave 0.4–0.6 s → 0.3 s. What is left is the reading itself in Pyodide (Glen 0.7–0.9 s,
   mostly `lot_reading`'s layouts) and Pyodide's own start.
 
+## One house question, each building measured, setback lines, rooms in the homes (9 Dec 2026)
+
+Kai, on a cohousing courtyard form: "do the buildings on the lot stay" and "what do you want to do with the house" "are
+redundant"; FIG 02's "envelope" string "should be measured for each individual building in this case"; "Setback lines
+are also barely visible"; "add bubble diagrams showing diagrammatic programs in units like the homeowners plan views".
+- **One question.** `fields.js` `intentAsked(site, val)`: "What do you want to do with the house?" is asked of a homeowner
+  and a cohousing group, or wherever `intent` is answered; "Do the buildings on the lot stay?" is asked only where it is
+  not (its `when`), since `lots.js` `syncHouses` sets `keep_existing_buildings` from the intent.
+- **FIG 02 by building** (`figures/section.js`): where the cut crosses more than one building (`cutBlds`, `byBld`), the
+  string under the ground is front yard, each building, the courtyard (or "between" past two), rear yard, each figure
+  with its name under it in the longest form every building holds ("front building", "front bldg", "building", "bldg");
+  the lot's whole depth is a second string under it (`ROW2`). One building: the yards and the envelope as before.
+- **Setback lines** in FIG 01 and FIG 02: 1.6 px, 8-4 dashed (were 1 to 1.3 px, 4-3); in the section drawn over the masses
+  and named "front setback" / "rear setback" at their tops. The legend reads "setback line", its swatch a 2 px dash.
+- **Rooms in the homes** (`figures/home-rooms.js`, pure; `homes-board.js` `roomsHtml`): each home's block holds its rooms
+  as bubbles, the day side (living at the window, kitchen and the door behind, where the home's name and area are
+  written) and the night side (bedrooms at the window, the bath behind), each room its usual size against the others',
+  in the laneway plans' tones (`ROOM_TONE`). A rowhouse has living, kitchen and its stair on the entry floor and the
+  bedrooms upstairs, the stair at the same place on every floor. The window face (`windowFace`) is the one away from an
+  open walkway along the home (the run's exterior or courtyard walkways), else its building edge. "Rooms shown" / "Show
+  rooms" (`#hb-rooms`, localStorage `ffm.hb.rooms`, on by default) beside the floors; the key gains the room tones; the
+  summary's and the handoff PDF's plans always draw them (`boardPlans`). Schematic: no walls, doors or windows, and no
+  minimum is read from the bubbles. `tests/test_home_rooms.py` (its room checks run the module in node where node is
+  installed).
+- Checked in the browser on a throwaway R1-1 courtyard run (cohousing, exterior access, 8 homes): the questions list the
+  house question alone; FIG 02 reads "front 4.9 | 10.1 building | 14.7 courtyard | 7.5 building | rear 0.9" over "lot
+  38.1 m"; the gallery homes face away from the walkways; the switch hides and restores the rooms; the summary's three
+  floor plans carry 43 room bubbles. On that run the memo's FIG 02 card was not shown in the cohousing tabs, so the
+  section was checked by drawing `figSection` from the run at a readable size.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

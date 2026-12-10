@@ -134,7 +134,7 @@ export function coopFrontHtml(run) {
       </section>
       <section class="cf-part" aria-labelledby="cf-plans-h">
         <h3 class="cf-h" id="cf-plans-h"><span class="badge">3</span> Schematic plans</h3>
-        <p class="cf-lead">Each home and shared room is a block at its own area, floor by floor: what the group hands an architect to start from, not a design.</p>
+        <p class="cf-lead">Each home and shared room is a block at its own area, floor by floor, each home with its rooms sketched in it: what the group hands an architect to start from, not a design.</p>
         ${plans}
         <div class="form-actions cf-actions">
           <button type="button" class="btn btn-primary" id="cf-pdf">Download the summary and plans</button>
@@ -250,7 +250,7 @@ ${mine.length ? `<h3>What the group answers <span>· ${mine.length}</span></h3>$
 ${others.length ? `<h3>What others answer <span>· the architect, the City, a funder</span></h3>${table(others, "To settle")}` : ""}
 <div class="plans-part">
 <h2>3 Schematic plans</h2>
-${P && P.floors.length ? `<p class="note">Each home and shared room is a block at its own area, floor by floor, on the lot with its neighbours and the street. For the architect to start from: not a design, and not drawn to the Building Code.</p>
+${P && P.floors.length ? `<p class="note">Each home and shared room is a block at its own area, floor by floor, on the lot with its neighbours and the street; in each home its rooms as bubbles at their usual sizes. For the architect to start from: not a design, and not drawn to the Building Code.</p>
 <div class="plans${P.floors.length === 1 ? " one" : ""}">${P.floors.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b>${p.homes ? ` · ${p.homes} ${p.homes === 1 ? "home" : "homes"}` : ""}</figcaption></figure>`).join("")}</div>
 <ul class="key">${P.key.map(([k, tone]) => `<li><i style="background:${tone}"></i>${esc(k)}</li>`).join("")}</ul>` : "<p>This run has no plans to draw.</p>"}
 <p class="note">The file for an architect (First Read's package) carries the same plans as blocks with their program rows, to open in First Read or in Revit.</p>

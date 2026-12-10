@@ -74,21 +74,6 @@ def overpass(lat: float, lon: float, radius_m: float) -> tuple[list[dict], str]:
     return res.get("elements", []), q
 
 
-# the sidewalks (9 Dec 2026, Kai: "OpenStreetMap, else City"): the ways OpenStreetMap's mappers traced along a street,
-# where they did, at their true place; the City's inventory says only which side of a block has one
-SIDEWALK_TIMEOUT_S = 25
-
-
-def overpass_sidewalks(lat: float, lon: float, radius_m: float, timeout: float = SIDEWALK_TIMEOUT_S) -> list[dict]:
-    """OpenStreetMap's mapped sidewalks within the radius (ways tagged footway=sidewalk), asked on their own and
-    quickly, beside the City's context. Raises on a slow or failed server: the caller goes on without them."""
-    q = (f"[out:json][timeout:{int(timeout)}];"
-         f'way(around:{radius_m:.0f},{lat:.6f},{lon:.6f})["footway"="sidewalk"];'
-         f"out tags geom;")
-    res = _get(OVERPASS, data="data=" + urllib.parse.quote(q), timeout=timeout + 5)
-    return [e for e in res.get("elements", []) if e.get("type") == "way" and is_sidewalk(e.get("tags") or {})]
-
-
 def is_sidewalk(tags: dict) -> bool:
     """A sidewalk way, as OpenStreetMap tags one (highway=footway with footway=sidewalk) and as the City's inventory
     is converted (lookup.city_elements)."""

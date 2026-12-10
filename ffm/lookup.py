@@ -14,12 +14,11 @@ from __future__ import annotations
 import json
 import math
 import re
-import time
 import urllib.parse
 import urllib.request
 from typing import Any
 
-from .osm import DEFAULT_RADIUS_M, MINOR, USER_AGENT, build as build_context, geocode, is_sidewalk, norm_name, overpass, overpass_sidewalks
+from .osm import DEFAULT_RADIUS_M, MINOR, USER_AGENT, build as build_context, geocode, is_sidewalk, norm_name, overpass
 
 COV_RECORDS = "https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/{dataset}/records"
 ZONING_DATASET = "zoning-districts-and-labels"
@@ -33,17 +32,11 @@ STREET_STD = {"AVENUE": "AV", "AVE": "AV", "STREET": "ST", "BOULEVARD": "BLVD", 
 STREET_SUFFIXES = {"AV", "ST", "BLVD", "DR", "RD", "PL", "CRES", "HWY", "LANE", "CRT", "WAY", "MEWS", "DIVERSION", "CONNECTOR"}
 # the surroundings from the City too: street centrelines, the 2009 LiDAR building footprints (with heights) and
 # the public trees. Three requests of a second or so, against half a minute from the public Overpass server.
-# The City's sidewalk inventory joined them on 9 Dec 2026 (Kai: "place them", the sidewalks, "OpenStreetMap, else City"):
-# a line for each side of a block that has a sidewalk; OpenStreetMap's mapped sidewalks are asked beside it.
+# The City's sidewalk inventory joined them on 9 Dec 2026 (Kai: "place them", the sidewalks): a line for each side of a
+# block that has a sidewalk. OpenStreetMap's mapped sidewalks were asked beside it the same day ("OpenStreetMap, else
+# City") and cut that evening (Kai, "cut it then"): overpass-api.de refuses this network, and every lookup waited on it.
 CITY_CONTEXT = {"streets": "public-streets", "buildings": "building-footprints-2009", "trees": "public-trees", "lanes": "lanes",
                 "sidewalks": "sidewalk-condition-rating"}
-# How long the lookup waits for OpenStreetMap's sidewalks once the City's records are in, and how long a failed or slow
-# answer keeps it from asking again (9 Dec 2026, Kai: "still very slow at reading the site": every lookup waited the full
-# 25 s for a server that refused this network, where the City's records were in after a second). The twins are
-# core/api.js WALKS_WAIT_MS and WALKS_SKIP_MS.
-SIDEWALK_WAIT_S = 4.0
-SIDEWALK_SKIP_S = 24 * 3600
-_WALKS = {"failed_at": 0.0}     # when OpenStreetMap's sidewalks last failed in this process
 CITY_ATTRIBUTION = "Contains information licensed under the Open Government Licence – Vancouver (streets, lanes, building footprints 2009, public trees, sidewalks 2021)"
 CITY_SOURCE = "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees, sidewalk condition rating 2021"
 OSM_SIDEWALKS_CREDIT = "Sidewalks where mapped: Map data © OpenStreetMap contributors, ODbL 1.0"
@@ -725,30 +718,11 @@ def lookup(address: str, context: bool = True, radius_m: float = DEFAULT_RADIUS_
     elements, q, source, note = None, "", "osm", ""
     if context:
         c = pc or (lat, lon)
-        # OpenStreetMap's mapped sidewalks are asked beside the City's datasets (9 Dec 2026); a slow or failed server
-        # leaves the City's inventory alone. The lookup waits for them SIDEWALK_WAIT_S past the City's records, and a
-        # failure or a wait run out keeps them unasked for SIDEWALK_SKIP_S
-        from concurrent.futures import ThreadPoolExecutor
-        fwalk = None
-        if time.time() - _WALKS["failed_at"] >= SIDEWALK_SKIP_S:
-            pool = ThreadPoolExecutor(max_workers=1)
-            fwalk = pool.submit(overpass_sidewalks, c[0], c[1], radius_m)
-            pool.shutdown(wait=False)
         try:
             recs = city_records(c[0], c[1], radius_m)
             if recs["streets"]:
                 elements, source = city_elements(recs["streets"], recs["buildings"], recs["trees"], recs.get("lanes"), recs.get("sidewalks")), "city"
                 q = f"City of Vancouver Open Data within {radius_m:.0f} m: " + ", ".join(f"{len(recs[k])} {k}" for k in recs)
-                if fwalk is None:
-                    q += "; OpenStreetMap's sidewalks not asked (a request failed in the last day)"
-                else:
-                    try:
-                        mapped = fwalk.result(timeout=SIDEWALK_WAIT_S)
-                        elements += mapped
-                        q += f"; OpenStreetMap: {len(mapped)} mapped sidewalks"
-                    except Exception as e:  # noqa: BLE001 (any failure of the extra request leaves the City's sidewalks)
-                        _WALKS["failed_at"] = time.time()
-                        q += f"; OpenStreetMap's sidewalks not fetched ({type(e).__name__})"
         except (OSError, ValueError) as e:
             note = f"The City's context datasets could not be fetched ({e})."
         if elements is None:

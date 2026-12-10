@@ -55,16 +55,6 @@ async function loadStaticRun(runId) {
            downloads: { html: `${base}/memo.html`, md: `${base}/memo.md`, massing: massing ? `${base}/massing.json` : null } };
 }
 
-/* OpenStreetMap's sidewalks in a lookup (the twins of lookup.py SIDEWALK_WAIT_S, SIDEWALK_SKIP_S): waited for this long
-   past the City's records, and after a failure or a wait run out not asked again in this browser for a day. */
-const WALKS_WAIT_MS = 4000, WALKS_SKIP_MS = 24 * 3600 * 1000, WALKS_FAILED_KEY = "ffm.osm.walks.failed";
-function walksFailedLately() {
-  try { return Date.now() - Number(localStorage.getItem(WALKS_FAILED_KEY) || 0) < WALKS_SKIP_MS; } catch (e) { return false; }
-}
-function walksFailed() {
-  try { localStorage.setItem(WALKS_FAILED_KEY, String(Date.now())); } catch (e) { /* storage off: asked again next time */ }
-}
-
 /* On the web the browser fetches the point and the City's records itself (both sources allow it) and the engine
    assembles the site from them, as lookup.py does on the local server. */
 async function staticLookup(q, siteId = null) {
@@ -147,31 +137,14 @@ async function staticLookup(q, siteId = null) {
     return out;
   };
   let elements = null, source = "osm", query = "";
-  // OpenStreetMap's mapped sidewalks beside the City's (9 Dec 2026, as lookup.py): asked at once, and a failure leaves
-  // the City's sidewalk inventory alone. Waited for WALKS_WAIT_MS past the City's records, no longer; a failure or a
-  // wait run out is kept in this browser, and for WALKS_SKIP_MS they are not asked (9 Dec 2026, Kai: "still very slow
-  // at reading the site": every lookup waited the full 25 s for a server that refused this network)
-  const skipWalks = walksFailedLately();
-  const walksCtl = new AbortController();
-  const mappedWalks = skipWalks ? Promise.resolve(null) : (async () => {
-    const timer = setTimeout(() => walksCtl.abort(), 25000);
-    try {
-      const ov = `[out:json][timeout:20];way(around:${radius},${c[0].toFixed(6)},${c[1].toFixed(6)})["footway"="sidewalk"];out tags geom;`;
-      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(ov), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: walksCtl.signal });
-      if (!r.ok) { walksFailed(); return null; }
-      return ((await r.json()).elements || []).filter(e => e.type === "way" && (e.tags || {}).footway === "sidewalk");
-    } catch (e) { walksFailed(); return null; } finally { clearTimeout(timer); }
-  })();
+  // the sidewalks are the City's inventory only, as lookup.py (9 Dec 2026: OpenStreetMap's mapped sidewalks were asked
+  // beside it that day and cut that evening, Kai: "cut it then"; overpass-api.de refuses this network)
   try {
     const [streets, buildings, trees, lanes, walks] = await Promise.all([within("public-streets"), within("building-footprints-2009"), within("public-trees"), within("lanes"), within("sidewalk-condition-rating").catch(() => [])]);
     if (streets.length) {
       elements = JSON.parse(engine.cityElements(JSON.stringify(streets), JSON.stringify(buildings), JSON.stringify(trees), JSON.stringify(lanes), JSON.stringify(walks)));
       source = "city";
       query = `City of Vancouver Open Data within ${radius} m: ${streets.length} streets, ${buildings.length} buildings, ${trees.length} trees, ${walks.length} sidewalks`;
-      const mapped = await Promise.race([mappedWalks, new Promise(res => setTimeout(() => res(undefined), WALKS_WAIT_MS))]);
-      if (mapped === undefined) walksCtl.abort();      // too slow: given up, and kept as a failure
-      if (mapped) { elements = elements.concat(mapped); query += `; OpenStreetMap: ${mapped.length} mapped sidewalks`; }
-      else query += skipWalks ? "; OpenStreetMap's sidewalks not asked (a request failed in the last day)" : "; OpenStreetMap's sidewalks not fetched";
     }
   } catch (e) { elements = null; }
   if (!elements) {

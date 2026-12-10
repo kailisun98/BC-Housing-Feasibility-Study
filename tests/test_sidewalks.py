@@ -1,7 +1,9 @@
 """The sidewalks in the context (9 Dec 2026, Kai: "place them", "OpenStreetMap, else City", "make these visible in the
 site plans of all views"): the City's sidewalk inventory and OpenStreetMap's mapped sidewalks become the context's
 `sidewalks`, kept apart from the roads, OpenStreetMap's first and the City's only where none is mapped along it; the
-lookup credits OpenStreetMap when its sidewalks are drawn; an assembly carries them; the figures draw them."""
+lookup credits OpenStreetMap when its sidewalks are drawn; an assembly carries them; the figures draw them. Since that
+evening the lookups ask the City's inventory only (Kai: "cut it then"); OpenStreetMap's come in only with a context
+read from Overpass."""
 import re
 import unittest
 from pathlib import Path
@@ -154,10 +156,14 @@ class TheFigures(unittest.TestCase):
             self.assertRegex(self.preapp, re.escape(kind) + r': [`"]Sidewalk')
         self.assertIn("split(\". Sidewalks where mapped\")[0]", self.preapp)        # the footprints' credit stays the City's
 
-    def test_the_web_build_asks_for_both(self):
+    def test_the_lookups_ask_the_city_only(self):
+        # OpenStreetMap's mapped sidewalks were asked beside the City's on 9 Dec 2026 and cut that evening (Kai: "cut it
+        # then"); a context from Overpass (python -m ffm context, or the lookup's fallback) still carries its own
         api = (ROOT / "ffm/ui/core/api.js").read_text(encoding="utf-8")
         self.assertIn('within("sidewalk-condition-rating")', api)
-        self.assertIn('["footway"="sidewalk"]', api)
+        self.assertNotIn('["footway"="sidewalk"]', api)
+        self.assertNotIn("overpass_sidewalks", (ROOT / "ffm/lookup.py").read_text(encoding="utf-8"))
+        self.assertFalse(hasattr(osm, "overpass_sidewalks"))
         engine = (ROOT / "ffm/ui/core/engine.js").read_text(encoding="utf-8")
         self.assertIn('def ffm_city_elements(streets_json, buildings_json, trees_json, lanes_json="[]", sidewalks_json="[]"):', engine)
 

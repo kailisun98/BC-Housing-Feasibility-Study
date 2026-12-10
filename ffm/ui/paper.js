@@ -1,7 +1,7 @@
 /* The paper memo, loaded on first use: a self-contained layout of the memo for a reviewer, used by Download PDF and
    Print. Every rule is referred to as A1…E4. */
 
-import { cap, fmtNum, h, setStatus, STATUS_WORD, todayISO, verdictStatus } from "./core/util.js";
+import { cap, fmtNum, h, PRINT_FONT, PRINT_SVG, setStatus, STATUS_WORD, todayISO, verdictStatus } from "./core/util.js";
 import { archCoop, archHome, archMoney, state, STATIC } from "./core/state.js";
 // the homeowner's paper: the summary, a checklist of what is open and who to consult (9 Dec 2026)
 import { plainDocument } from "./memo/plain.js";
@@ -395,15 +395,17 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   const safe = s => String(s).replace(/["\\\n]/g, " ");
   const css = `
     @page { size: letter; margin: 20mm 16mm 18mm;
-      @top-left { content: "${safe(`First Read memo · ${address}`)}"; font: 500 7pt "IBM Plex Sans", Arial, sans-serif; color: #5f6672; }
-      @top-right { content: "${safe(`${revA} · rules as of ${asOf}`)}"; font: 600 7pt "IBM Plex Sans", Arial, sans-serif; color: #2c3e50; }
-      @bottom-left { content: "${safe(`Fingerprint ${st.stamp} · ${ran ? `run ${ran} · ` : ""}printed ${printed} · a feasibility screen, not legal, planning or funding advice`)}"; font: 400 6.5pt "IBM Plex Sans", Arial, sans-serif; color: #5f6672; }
-      @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 600 7pt "IBM Plex Sans", Arial, sans-serif; color: #2c3e50; } }
+      @top-left { content: "${safe(`First Read memo · ${address}`)}"; font: 500 7pt ${PRINT_FONT}; color: #5f6672; }
+      @top-right { content: "${safe(`${revA} · rules as of ${asOf}`)}"; font: 600 7pt ${PRINT_FONT}; color: #2c3e50; }
+      @bottom-left { content: "${safe(`Fingerprint ${st.stamp} · ${ran ? `run ${ran} · ` : ""}printed ${printed} · a feasibility screen, not legal, planning or funding advice`)}"; font: 400 6.5pt ${PRINT_FONT}; color: #5f6672; }
+      @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 600 7pt ${PRINT_FONT}; color: #2c3e50; } }
     @page :first { @top-left { content: none; } @top-right { content: none; } }
     * { box-sizing: border-box; }
     html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { margin: 0; font: 8.6pt/1.42 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
-    .mono, code, pre { font-family: "IBM Plex Mono", Consolas, Menlo, monospace; }
+    body { margin: 0; font: 8.6pt/1.42 ${PRINT_FONT}; color: #1f2933; font-variant-numeric: tabular-nums; }
+    /* one typeface throughout (10 Dec 2026): ids, hashes and commands too, in its tabular figures */
+    .mono, code, pre { font-family: ${PRINT_FONT}; }
+    ${PRINT_SVG}
     .muted { color: #5f6672; }
     .nowrap { white-space: nowrap; }
     a { color: #1f4f8a; text-decoration: none; }
@@ -441,14 +443,14 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     .answers .note { margin: 2pt 0 0; }
     .refs { margin: 0; padding: 0; list-style: none; }
     .refs li { margin: 0 0 1.5pt; }
-    .ref { font-weight: 600; color: #1f2933; font-family: "IBM Plex Mono", Consolas, monospace; font-size: 0.95em; }
+    .ref { font-weight: 600; color: #1f2933; font-family: ${PRINT_FONT}; font-size: 0.95em; }
     .refs .ref, .sources .ref { display: inline-block; min-width: 15pt; }
     /* a rule id wraps between its words, at the dots and underscores, never mid-word */
     td .mono { overflow-wrap: break-word; word-break: normal; }
     td.trans { white-space: normal; }
     td.trans .st { margin: 0 1pt; }
     .action { margin-top: 2pt; color: #7a5a00; }
-    .nums { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 6.6pt; line-height: 1.35; }
+    .nums { font-family: ${PRINT_FONT}; font-size: 6.6pt; line-height: 1.35; }
     .nums .k { color: #5f6672; }
     .kv th { width: 30%; font-weight: 500; color: #3d4752; }
     .sec.ask { margin-top: 6pt; } .sec.ask h2 { font-size: 10pt; }
@@ -479,7 +481,7 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     /* the first page: the disclaimer, the rules not yet checked, and the drawings beside the answers (20 Nov 2026) */
     .disclaimer { color: #1f2933; font-weight: 600; }
     .unv-line { font-size: 7.6pt; color: #3d4752; margin: 2pt 0 0; }
-    .unv { font: 600 6.4pt "IBM Plex Mono", Consolas, monospace; letter-spacing: .04em; color: #8f5a0e; border: 0.6pt solid #c77d14; border-radius: 2pt; padding: 0.4pt 2.5pt; margin-right: 3pt; }
+    .unv { font: 600 6.4pt ${PRINT_FONT}; letter-spacing: .04em; color: #8f5a0e; border: 0.6pt solid #c77d14; border-radius: 2pt; padding: 0.4pt 2.5pt; margin-right: 3pt; }
     .note.intake { color: #1f2933; }
     .p1-figs { display: grid; grid-template-columns: 1fr; gap: 6pt; margin: 4pt 0 0; break-inside: avoid; align-items: start; }
     .p1-figs.two { grid-template-columns: 1.15fr 1fr; }
@@ -584,8 +586,6 @@ export function paperDocument(run, { short = false, board = false, decision = nu
     </tbody></table></section>`;
   const words = s.words ? `<section class="sec words"><h2><span class="no">${s.words}</span> Words in this memo</h2><dl>${terms.map(([t, w]) => `<div><dt>${h(t)}</dt><dd>${h(w)}</dd></div>`).join("")}</dl></section>` : "";
   const head = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(`First Read ${board ? "board memo" : "memo"} ${revA} · ${address}`)}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>${css}${board ? BOARD_CSS : ""}</style></head><body>`;
   if (board) {
     // the board memo (26 Nov 2026, Kai): two pages a board reads before it votes. The decision first, then the four
@@ -632,8 +632,6 @@ export function paperDocument(run, { short = false, board = false, decision = nu
   </body></html>`;
   }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(`First Read memo ${revA} · ${address}`)}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>${css}</style></head><body>
     <h1>${h(address)}</h1>
     <p class="sub">First Read memo · ${h(revA)}${ran ? ` · run ${h(ran)}` : ""} · printed ${h(printed)}</p>

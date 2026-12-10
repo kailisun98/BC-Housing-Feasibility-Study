@@ -10,7 +10,7 @@
 
    The engine reads every lot (ffm/area.py): this page fetches, draws, asks and prints. Nothing here is a forecast. */
 
-import { $, $$, fmtNum, h, marked, setStatus, toast, todayISO } from "./core/util.js";
+import { $, $$, fmtNum, h, marked, PRINT_FONT, setStatus, toast, todayISO } from "./core/util.js";
 import { state, STATIC } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
@@ -2006,7 +2006,7 @@ function letterDialog() {
   dlg.querySelector("#pl-letter-print").addEventListener("click", () => {
     const w = window.open("", "_blank");
     if (!w) { toast("The browser blocked the print window.", true); return; }
-    w.document.write(`<!doctype html><title>Draft letter</title><pre style="font:11pt/1.5 Georgia,serif;white-space:pre-wrap;max-width:44em;margin:2.5cm auto">${h(dlg.querySelector("#pl-letter-t").value)}</pre>`);
+    w.document.write(`<!doctype html><title>Draft letter</title><pre style="font:11pt/1.5 ${PRINT_FONT.replace(/"/g, "'")};white-space:pre-wrap;max-width:44em;margin:2.5cm auto">${h(dlg.querySelector("#pl-letter-t").value)}</pre>`);
     w.document.close(); w.focus(); w.print();
   });
   dlg.showModal();

@@ -2652,6 +2652,15 @@ html:not(.settled) .panes { transition: none; }
 .pl-kept-acts { white-space: nowrap; }
 .pl-kept-acts .pl-drop + .pl-drop { margin-left: 4px; }
 
+/* Printed, the page is set in the exports' one typeface (10 Dec 2026, Kai: "for all the exports, change the fonts to
+   Helvetica Neue LT family"): the planner's view and its PDF, the enquiry sheet, a memo printed from the screen. The
+   stack is core/util.js's PRINT_FONT; tests/test_print_font.py keeps the two equal. */
+@media print {
+  :root { --sans: "Helvetica Neue LT Pro", "Helvetica Neue LT Std", "HelveticaNeueLT Pro", "HelveticaNeueLT Std", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: var(--sans); --serif: var(--sans); }
+  svg, svg text, svg tspan { font-family: var(--sans); }
+}
+
 /* the view on one printed page: hidden on screen, the only thing printed while it stands (planner.js printView) */
 .pl-print { display: none; }
 @media print {

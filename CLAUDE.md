@@ -3993,6 +3993,22 @@ from the existing options". Kai saved Section 11 (`02 A2\00 Research\zoning-by-l
   `998-e-19th-ave/as-approved` (3 pages). The check runs headless Edge over CDP: it loads the page from a local server,
   calls `plainDocument` on an `api/read` payload, prints it, and renders the PDF pages with `pypdfium2` (the scripts
   were scratch).
+- **Every export in Helvetica Neue** (10 Dec 2026; Kai: "for all the exports, change the fonts to Helvetica Neue LT
+  family"). `PRINT_FONT` in `core/util.js` is the one stack: "Helvetica Neue LT Pro", "Helvetica Neue LT Std" (and the
+  legacy "HelveticaNeueLT Pro/Std"), then "Helvetica Neue" (the name of the sixteen weights installed per-user on this
+  machine, `HelveticaNeue*.otf`, and a Mac's), Helvetica, Arial. Named, never embedded or hosted: the LT fonts are
+  licensed, so on the web build a reader without them gets Helvetica or Arial. `PRINT_SVG` sets it on the drawings (a
+  stylesheet outranks their `font-family` attribute, so the screen's figures keep Plex). Used by `paper.js` (the memo,
+  short and board), `preapp.js`, `memo/plain.js` (its serif titles are now the family's Medium, the lead its Light),
+  `memo/coop-front.js`, `memo/memo.js`'s print footer and `planner.js`'s draft letter; the Google Fonts links for Plex
+  are gone from the paper. app.css's `@media print` block sets `--sans`/`--mono`/`--serif` to the same stack (the
+  planner's view and its PDF, the enquiry sheet, a memo printed from the screen); `memo.py` `PRINT_FONT` sets memo.html;
+  `xlsx.js` names "Helvetica Neue" (a cell takes one name). `tests/test_print_font.py` keeps the three stacks equal.
+  Checked through `render_pdf`: the summary (3 pages), the memo (36), the board memo (2), the package (34, nothing past
+  any sheet's edge), the group summary and memo.html embed only Helvetica Neue weights, except a glyph the family lacks
+  (→ in Arial, ✗ in Segoe UI Symbol). Edge writes the `.otf` weights as Type 3 fonts: they print and search, but a
+  print shop's preflight may flag them. Not changed: the DXF (its text takes the CAD program's font), the screen, and
+  `bchft/` (frozen).
 
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 

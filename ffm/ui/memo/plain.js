@@ -6,7 +6,7 @@
    The same sentences make the summary an owner downloads, one page that prints, with the plan and the list of who to
    ask. */
 
-import { floorOf, fmtNum, h, PLAIN_STATUS_WORD, setStatus, toast } from "../core/util.js";
+import { floorOf, fmtNum, h, PLAIN_STATUS_WORD, PRINT_FONT, PRINT_SVG, setStatus, toast } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { dateWords } from "./memo.js";
@@ -196,21 +196,23 @@ function areasSection(run, esc) {
    and its facts stay side by side. `foot` is the margin's text, already a CSS string. */
 const DOC_CSS = foot => `
   :root { --ink: #1c2430; --muted: #5b6470; --rule: #c9ced5; --hair: #e4e7eb;
-    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; --serif: Georgia, "Times New Roman", serif;
+    --sans: ${PRINT_FONT};
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; font: 12.5px/1.45 var(--sans); color: var(--ink); }
   p, h1, h2, h3, figure, ul { margin: 0; }
+  ${PRINT_SVG}
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* the levels */
   .kicker { font: 600 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s2); }
-  h1 { font: 700 24px/1.2 var(--serif); }
+  /* one family (10 Dec 2026): the titles in its Medium, the lead in its Light, where a serif set them apart before */
+  h1 { font: 500 24px/1.2 var(--sans); letter-spacing: -.01em; }
   .meta { font-size: 12px; color: var(--muted); margin-top: var(--s1); }
   .doc-head { padding-bottom: var(--s4); border-bottom: 1.5px solid var(--ink); }
-  .lede { font: 15px/1.55 var(--serif); margin-top: var(--s4); max-width: 66ch; }
-  .part { font: 700 20px/1.25 var(--serif); padding-bottom: var(--s2); border-bottom: 1.5px solid var(--ink); }
+  .lede { font: 300 15px/1.55 var(--sans); margin-top: var(--s4); max-width: 66ch; }
+  .part { font: 500 20px/1.25 var(--sans); letter-spacing: -.01em; padding-bottom: var(--s2); border-bottom: 1.5px solid var(--ink); }
   .part-meta { color: var(--muted); margin-top: var(--s2); max-width: 78ch; }
   .sec { font: 700 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; margin: var(--s5) 0 var(--s3); padding-top: var(--s2); border-top: 1px solid var(--rule); break-after: avoid; }
   .sec span { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
@@ -268,8 +270,8 @@ const DOC_CSS = foot => `
 
   /* paper: letter, a part a page, the address and the page in the margin */
   @page { size: letter; margin: 14mm 16mm 16mm;
-    @bottom-left { content: ${foot}; font-family: "Segoe UI", system-ui, sans-serif; font-size: 8.5px; color: #5b6470; }
-    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Segoe UI", system-ui, sans-serif; font-size: 8.5px; color: #5b6470; } }
+    @bottom-left { content: ${foot}; font-family: ${PRINT_FONT}; font-size: 8.5px; color: #5b6470; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: ${PRINT_FONT}; font-size: 8.5px; color: #5b6470; } }
   @media print { .page + .page { break-before: page; } a { color: inherit; } }
   /* screen: the parts as sheets */
   @media screen {

@@ -9,6 +9,15 @@ export function h(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/* The exports' one typeface (10 Dec 2026, Kai: "for all the exports, change the fonts to Helvetica Neue LT family"):
+   every PDF, print and file the tool writes is set in it, footers, references and the drawings' labels included. The LT
+   family by its Pro and Std names first, then "Helvetica Neue" as this machine's copy and a Mac name it, then Helvetica
+   and Arial where it is not installed. Named, never embedded: the LT fonts are licensed, so a reader without them gets
+   the nearest. `PRINT_SVG` sets it on the drawings too, whose own font-family attribute a stylesheet outranks. app.css's
+   print block and memo.py's memo.html repeat the stack; a test keeps the three equal. */
+export const PRINT_FONT = `"Helvetica Neue LT Pro", "Helvetica Neue LT Std", "HelveticaNeueLT Pro", "HelveticaNeueLT Std", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+export const PRINT_SVG = `svg, svg text, svg tspan { font-family: ${PRINT_FONT}; }`;
+
 export const STATUS_WORD = { pass: "Pass", conditional: "Conditional", fail: "Fail", uncertain: "Uncertain", not_applicable: "Not applicable", info: "Info" };
 
 export const VERDICT_OUTRIGHT = { no: "Not outright.", yes: "Allowed outright.", "yes, with conditions": "Outright, with conditions.", "not yet confirmed": "Outright: not yet confirmed.", "not assessed": "Outright: not assessed." };

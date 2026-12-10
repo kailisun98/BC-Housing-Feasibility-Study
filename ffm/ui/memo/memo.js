@@ -2,7 +2,7 @@
    answers, figures, clauses, ledger, inputs, sources, stamp), with the run tools moved into its title block. */
 
 import { areaScheduleHtml, operatorDesk, wireAreaSchedule, wireOperatorDesk } from "./operator.js";
-import { $, $$, cap, floorOf, fmtNum, h, leadCont, pill, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
+import { $, $$, cap, floorOf, fmtNum, h, leadCont, pill, PRINT_FONT, REV, scrollBehavior, toast, todayISO } from "../core/util.js";
 import { archBoard, archCoop, archHome, archMoney, guide, state, STATIC } from "../core/state.js";
 import { limitsHtml, wireLimits } from "../limits.js";
 import { guideReadSite } from "../guide.js";
@@ -533,8 +533,8 @@ function setPrintFooter(run) {
   const site = (run.ledger && run.ledger.inputs && run.ledger.inputs.site) || {};
   const text = `First Read · ${site.address || site.id || ""} · rules as of ${dateWords(run.as_of)} · ${rev(run.run_id)}`.replace(/["\\\n]/g, " ");
   st.textContent = `@media print { @page { margin: 14mm 14mm 16mm;
-    @bottom-left { content: "${text}"; font: 7.5pt "IBM Plex Mono", monospace; color: #444; }
-    @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "IBM Plex Sans", sans-serif; color: #444; } } }`;
+    @bottom-left { content: "${text}"; font: 7.5pt ${PRINT_FONT}; color: #444; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt ${PRINT_FONT}; color: #444; } } }`;
 }
 
 /* The two run pickers. With two runs compared they head the Side by side card's A and B columns, so the choice

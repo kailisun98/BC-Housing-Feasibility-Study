@@ -22,6 +22,12 @@ from .coop import STRATA_WORD
 from .engine import counts_outright, sentence, takes_ref
 from .rules_loader import district_of
 
+# The exports' one typeface (10 Dec 2026, Kai: "for all the exports, change the fonts to Helvetica Neue LT family"):
+# memo.html is set in it, its drawings' labels too. The page's twin is PRINT_FONT in ffm/ui/core/util.js; a test keeps
+# the two equal. Named, never embedded (the LT fonts are licensed).
+PRINT_FONT = ('"Helvetica Neue LT Pro", "Helvetica Neue LT Std", "HelveticaNeueLT Pro", "HelveticaNeueLT Std", '
+              '"Helvetica Neue", Helvetica, Arial, sans-serif')
+
 STATUS_WORD = {
     "pass": "Pass", "conditional": "Conditional", "fail": "Fail", "uncertain": "Uncertain",
     "not_applicable": "Not applicable", "info": "Info",
@@ -766,13 +772,14 @@ def html_page(md: str, svg_text: str | None = None, svgs: dict[str, str] | None 
     body = "\n".join(out)
     css = """
     :root{--ink:#2c3e50;--muted:#5f6672;--line:#e1e5ea;--bg:#fff;--group:#e9eef4;--field:#f5f6f8;--blue:#2a6fb8}
-    body{font-family:"IBM Plex Sans","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.5px;color:var(--ink);background:var(--bg);max-width:1100px;margin:32px auto;padding:0 20px;line-height:1.45}
+    body{font-family:""" + PRINT_FONT + """;font-size:13.5px;color:var(--ink);background:var(--bg);max-width:1100px;margin:32px auto;padding:0 20px;line-height:1.45}
     h1{font-size:22px;font-weight:600;margin:0 0 8px;letter-spacing:-0.01em} h2{font-size:16px;font-weight:600;margin:28px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px} h3{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px;color:var(--muted)}
     blockquote{border-left:3px solid var(--line);margin:12px 0;padding:4px 14px;color:var(--muted);font-size:12.5px}
     table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0 16px} th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left} th{background:var(--group);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-    code{font-family:"IBM Plex Mono","SF Mono",Menlo,Consolas,monospace;background:var(--field);border:1px solid var(--line);padding:1px 4px;border-radius:3px;font-size:11.5px}
+    code{font-family:inherit;background:var(--field);border:1px solid var(--line);padding:1px 4px;border-radius:3px;font-size:11.5px}
     .pill{color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap}
     figure{margin:12px 0} figure svg{max-width:100%;height:auto;border:1px solid var(--line)} figcaption{font-size:12px;color:var(--muted)}
+    svg,svg text,svg tspan{font-family:""" + PRINT_FONT + """}
     li{margin:3px 0} a{color:var(--blue)}
     @media print{body{margin:0;max-width:none} h2{break-after:avoid}}
     """

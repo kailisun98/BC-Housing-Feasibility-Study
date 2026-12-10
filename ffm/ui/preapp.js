@@ -24,7 +24,7 @@
    package is drafted from the run. Loaded only through paper.js, which is itself loaded on first use; this module
    never imports paper.js. */
 
-import { cap, fmtNum, h, todayISO } from "./core/util.js";
+import { cap, fmtNum, h, PRINT_FONT, PRINT_SVG, todayISO } from "./core/util.js";
 import { state } from "./core/state.js";
 import { districtOf, optWord } from "./fields.js";
 import { myName } from "./issue.js";
@@ -235,7 +235,8 @@ function drawingOnly(svg) {
 }
 
 /* A block's name in the width it has (points, at a font size): the name, else what follows its "Shelter: " prefix, else
-   cut to what fits with an ellipsis; nothing where not three letters fit. Plex Sans averages about half an em a letter. */
+   cut to what fits with an ellipsis; nothing where not three letters fit. Helvetica Neue averages about half an em a
+   letter (0.49 its Roman, 0.52 its Bold, on the blocks' names), as Plex Sans did. */
 function fitWords(name, room, fs) {
   const fits = s => s.length * fs * 0.53 <= room;
   const s = String(name || "");
@@ -346,7 +347,7 @@ function stackingFor(lay, boxW, boxH) {
   for (const e of legend) out.push(`<rect x="${e.x}" y="${(ky + e.y).toFixed(1)}" width="9" height="7" fill="${tone(e.k)}" stroke="${MUTED}" stroke-width="0.4"/><text x="${e.x + 13}" y="${(ky + e.y + 6.4).toFixed(1)}" font-size="${FSS}" fill="${MUTED}">${h(e.t)}</text>`);
   const H = ky + legH;
   const said = groups.map(g => `${nameOf(g)}: ${g.bar.filter(s => s.k !== "spare").map(s => `${STACK_WORD[s.k] || s.k}${s.n ? ` × ${s.n}` : ""}`).join(", ")}`).reverse().join("; ");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${boxW.toFixed(1)} ${H.toFixed(1)}" style="width:${boxW.toFixed(1)}pt;height:${H.toFixed(1)}pt" role="img" aria-label="${h(`Stacking, top floor first. ${said}`)}" font-family="'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif">${out.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${boxW.toFixed(1)} ${H.toFixed(1)}" style="width:${boxW.toFixed(1)}pt;height:${H.toFixed(1)}pt" role="img" aria-label="${h(`Stacking, top floor first. ${said}`)}" font-family="${PRINT_FONT.replace(/"/g, "'")}">${out.join("")}</svg>`;
 }
 
 /* The floor plans' room on a page (points) and the scales they are drawn at: every plan in the package at one
@@ -443,7 +444,7 @@ function floorSvg(Lay, fl, cellW, s, { bearing = null, street = "" } = {}) {
   const bar = `<g class="scalebar"><rect x="${f(bx)}" y="${f(by - 3)}" width="${f(len * s / 2)}" height="3" fill="#1f2933"/><rect x="${f(bx + len * s / 2)}" y="${f(by - 3)}" width="${f(len * s / 2)}" height="3" fill="#ffffff" stroke="#1f2933" stroke-width="0.4"/>
     <text x="${f(bx)}" y="${f(by + 7.5)}" font-size="5.6" text-anchor="middle" fill="#1f2933">0</text><text x="${f(bx + len * s / 2)}" y="${f(by + 7.5)}" font-size="5.6" text-anchor="middle" fill="#1f2933">${len / 2}</text><text x="${f(bx + len * s)}" y="${f(by + 7.5)}" font-size="5.6" text-anchor="middle" fill="#1f2933">${len} m</text></g>`;
   const arrow = plateBearing != null ? northArrow(Math.min(boxW - 12, dimV + 30), foot + 30, plateBearing - turn, 6.4) : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(boxW)} ${f(boxH)}" style="width:${f(boxW)}pt;height:${f(boxH)}pt" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" role="img" aria-label="${h(fl.name || "Floor plan")}, project north up">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(boxW)} ${f(boxH)}" style="width:${f(boxW)}pt;height:${f(boxH)}pt" font-family="${PRINT_FONT.replace(/"/g, "'")}" role="img" aria-label="${h(fl.name || "Floor plan")}, project north up">
       <rect x="${f(plate.x)}" y="${f(plate.y)}" width="${f(plate.w)}" height="${f(plate.d)}" fill="#ffffff"/>${zones}
       <rect x="${f(plate.x)}" y="${f(plate.y)}" width="${f(plate.w)}" height="${f(plate.d)}" fill="none" stroke="#1f2933" stroke-width="1.1"/>
       ${dims}${streetText}${bar}${arrow}</svg>`;
@@ -1429,8 +1430,6 @@ export function preappDocument(run, info = {}) {
   for (let i = 1; i < pages.length; i += 2) spreads.push(`<div class="spread">${frame(pages[i], i)}${pages[i + 1] ? frame(pages[i + 1], i + 1) : ""}</div>`);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(`${project} · ${PREAPP_TITLE} · ${issued}`)}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>:root { --field: ${accent}; --field-ink: ${fieldInk}; }${CSS}</style></head><body>
     <div class="spread cover"><div class="pg l cv-left"></div><div class="pg r cv-front">${pages[0].body}</div></div>
     ${spreads.join("\n")}</body></html>`;
@@ -1709,7 +1708,8 @@ const CSS = `
   @page { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; font: 400 9.6pt/1.5 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #1f2933; font-variant-numeric: tabular-nums; }
+  body { margin: 0; font: 400 9.6pt/1.5 ${PRINT_FONT}; color: #1f2933; font-variant-numeric: tabular-nums; }
+  ${PRINT_SVG}
   ::selection { background: #eaf0f8; color: #14181d; }
   @media screen { body { background: #d9dde2; padding: 0.2in 0; } .spread { margin: 0 auto 0.3in; box-shadow: 0 1px 6px rgba(20, 24, 29, .25); } }
   .spread { display: flex; width: 34in; height: 11in; overflow: hidden; }
@@ -1734,7 +1734,7 @@ const CSS = `
   /* the running head (the section over a rule, on the outer edge) and the running foot (the number and the office on a
      left page, the project and the number on a right) */
   .rh { position: absolute; top: 0.42in; width: 7.6in; margin: 0; padding-bottom: 5pt; border-bottom: 0.6pt solid #1f2933;
-        font: 500 7.2pt/1 "IBM Plex Sans", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+        font: 500 7.2pt/1 ${PRINT_FONT}; letter-spacing: .09em; text-transform: uppercase; }
   .rh.l { left: 0.6in; } .rh.r { right: 0.6in; text-align: right; }
   .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 8pt; color: #5f6672; }
   .rf.l { left: 0.6in; } .rf.r { right: 0.6in; text-align: right; }
@@ -1743,7 +1743,7 @@ const CSS = `
   .rf.r .pn { color: #1f2933; margin-left: 10pt; }
 
   /* titles: light and large, as a presentation set's; the body below them on the page's margins */
-  .pt { position: absolute; left: 0.6in; top: 0.86in; margin: 0; font: 300 34pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
+  .pt { position: absolute; left: 0.6in; top: 0.86in; margin: 0; font: 300 34pt/1.1 ${PRINT_FONT}; letter-spacing: -0.012em; color: #14181d; }
   h3 { font-size: 12pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
   h3.gap { margin-top: 20pt; }
   h4 { font-size: 9.6pt; font-weight: 600; margin: 12pt 0 4pt; color: #14181d; }
@@ -1825,7 +1825,7 @@ const CSS = `
   .areas td.m0, .areas th.m0 { border-left: 0.6pt solid #9aa3ad; }
   .areas .zero { color: #9aa3ad; }
   .clauses td, .clauses tbody th { font-size: 8.6pt; }
-  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.2pt; color: #1f2933; }
+  .ref { font-family: ${PRINT_FONT}; font-weight: 600; font-size: 7.2pt; color: #1f2933; }
   /* the overview: one row a figure in five bands, a row past the zoning ruled at its two ends and keyed to its question */
   .ovw td, .ovw tbody th { font-size: 9.6pt; padding-top: 3pt; padding-bottom: 3pt; }
   .ovw tr.band th { padding: 10pt 0 2.5pt; font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.6pt solid #9aa3ad; }
@@ -1846,7 +1846,7 @@ const CSS = `
   /* the questions, the destination of the package: each numbered large, the figures it rests on under it */
   ol.qs { list-style: none; margin: 0; padding: 0; }
   ol.qs li.q { display: grid; grid-template-columns: 36pt minmax(0, 1fr); column-gap: 6pt; margin: 0 0 12pt; padding: 0 0 12pt; border-bottom: 0.4pt solid #d5dae0; max-width: none; }
-  .q-n { font: 300 20pt/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #14181d; }
+  .q-n { font: 300 20pt/1 ${PRINT_FONT}; color: #14181d; }
   .q-t { margin: 0 0 4pt; font-size: 12pt; line-height: 1.45; max-width: 6.4in; color: #14181d; }
   .q-f { margin: 0; font-size: 8pt; color: #5f6672; max-width: 6.4in; }
   .body.qpage { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
@@ -1855,7 +1855,7 @@ const CSS = `
   .q-contact .sig { margin-top: 4pt; }
   .sources { list-style: none; margin: 0; padding: 0; font-size: 8.6pt; columns: 2; column-gap: 0.6in; }
   .sources li { display: grid; grid-template-columns: 26pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; max-width: none; }
-  .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 7.2pt; color: #245f9c; overflow-wrap: anywhere; }
+  .url { font-family: ${PRINT_FONT}; font-size: 7.2pt; color: #245f9c; overflow-wrap: anywhere; }
   dl.why { margin: 0; }
   dl.why > div { margin: 0 0 9pt; }
   dl.why dt { font-weight: 400; }
@@ -1890,7 +1890,7 @@ const CSS = `
   ol.toc li b { font-weight: 400; }
   ol.toc .toc-sec { align-items: baseline; font-size: 12pt; font-weight: 600; margin-top: 18pt; padding: 0 0 4pt; border-bottom: 0.6pt solid #9aa3ad; margin-bottom: 3pt; }
   ol.toc .toc-sec:first-child { margin-top: 0; }
-  ol.toc .toc-sec i { font: 300 20pt/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; font-style: normal; margin-right: 10pt; }
+  ol.toc .toc-sec i { font: 300 20pt/1 ${PRINT_FONT}; font-style: normal; margin-right: 10pt; }
   ol.toc .toc-sec b { font-weight: 600; font-size: 12pt; }
   ol.toc .toc-p { padding-left: 12pt; color: #3d4752; }
   ol.toc .toc-top { color: #3d4752; }
@@ -1899,7 +1899,7 @@ const CSS = `
   /* the cover spread: the building alone on the left page, the field with the title on the right (the front) */
   .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 0; background: var(--field); color: var(--field-ink); text-align: right; }
   .cv-top { position: absolute; top: 1.2in; right: 0.9in; left: 3.6in; }
-  .cv-name { font: 300 58pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 12pt; letter-spacing: -0.015em; }
+  .cv-name { font: 300 58pt/1.05 ${PRINT_FONT}; margin: 0 0 12pt; letter-spacing: -0.015em; }
   .cv-addr { font-size: 14pt; font-weight: 500; margin: 0; }
   .cv-legal { font-size: 9.6pt; margin: 6pt 0 0; opacity: .9; }
   .cv-mid { position: absolute; top: 5in; right: 0.9in; left: 3.6in; }
@@ -1914,7 +1914,7 @@ const CSS = `
   .cv-credit { font-size: 8pt; margin: 14pt 0 0; opacity: .85; }
   .field { background: var(--field); }
   .divider .dv-title { position: absolute; right: 0.6in; left: 3in; top: 4.6in; text-align: right; }
-  .dv-name { font: 300 40pt/1.1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; color: #14181d; }
+  .dv-name { font: 300 40pt/1.1 ${PRINT_FONT}; margin: 0 0 16pt; color: #14181d; }
 
   /* a standing: its mark and its words, readable in grey on paper */
   /* a figure's standing is words set in weight, never a glyph in a coloured disc: a City submission, not the screen's

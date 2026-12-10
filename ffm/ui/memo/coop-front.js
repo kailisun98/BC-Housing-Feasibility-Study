@@ -14,7 +14,7 @@
    Each household's month: hidden on 9 Dec 2026 ("also hide the by month cost") and back the same day over 40 years ("add it
    back in"), the rate said to be the banks' posted one (cohousing.js monthTerms). */
 
-import { cap, floorOf, fmtNum, h, marked, pill, PLAIN_STATUS_WORD, toast } from "../core/util.js";
+import { cap, floorOf, fmtNum, h, marked, pill, PLAIN_STATUS_WORD, PRINT_FONT, PRINT_SVG, toast } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { dateWords } from "./memo.js";
@@ -263,7 +263,7 @@ export function wireCoopFront(run, selectTab) {
 /* The plans' drawing as the page draws it (app.css .hb-*), for a document with no app.css. */
 const PLAN_CSS = `
   .hb-svg { display: block; width: 100%; height: auto; max-height: 430px; }
-  .hb-svg text { fill: #1f2933; font-family: system-ui, sans-serif; }
+  .hb-svg text { fill: #1f2933; font-family: ${PRINT_FONT}; }
   .hb-svg .hb-m2, .hb-svg .hb-dim-t, .hb-svg .hb-street-t, .hb-svg .hb-kept-t, .hb-svg .hb-ctx-t, .hb-svg .hb-roof-t, .hb-svg .hb-bname { fill: #5f6672; }
   .hb-plate { fill: none; stroke: #1f2933; stroke-width: 2px; }
   .hb-b rect { stroke: rgba(31,41,51,.55); stroke-width: 1px; } .hb-b.fixed rect { stroke-dasharray: 3 2; } .hb-b.court rect { stroke-dasharray: 1 3; }
@@ -275,7 +275,7 @@ const PLAN_CSS = `
   .hb-dim { stroke: #5f6672; stroke-width: .6px; } .hb-street { stroke: #5f6672; stroke-width: 1px; stroke-dasharray: 6 4; }
   .hb-lot { fill: #fff; stroke: #1f2933; stroke-width: 1.2px; } .hb-lotline { fill: none; stroke: #5f6672; stroke-width: .8px; }
   .hb-kept { fill: #5f6672; fill-opacity: .12; stroke: #5f6672; stroke-width: .9px; }
-  ul.key { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 11.5px/1.4 system-ui, sans-serif; color: #5b6470; }
+  ul.key { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 11.5px/1.4 ${PRINT_FONT}; color: #5b6470; }
   ul.key i { display: inline-block; width: 11px; height: 11px; border: 1px solid rgba(31,41,51,.4); margin-right: 5px; vertical-align: -1px; }`;
 
 /* The group's summary, areas and cost, checklist and plans as one document, a part a sheet: Download PDF and Print give
@@ -311,12 +311,14 @@ export function coopDocument(run) {
 <style>
   @page { size: letter; margin: 15mm 14mm 16mm; }
   * { box-sizing: border-box; }
-  body { font: 14px/1.55 Georgia, "Times New Roman", serif; color: #1c2430; max-width: 820px; margin: 32px auto; padding: 0 20px; font-variant-numeric: tabular-nums; }
-  h1 { font: 400 28px/1.15 Georgia, "Times New Roman", serif; margin: 2px 0 6px; }
-  h2 { font: 600 15px/1.3 system-ui, sans-serif; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1.5px solid #1c2430; }
+  body { font: 14px/1.55 ${PRINT_FONT}; color: #1c2430; max-width: 820px; margin: 32px auto; padding: 0 20px; font-variant-numeric: tabular-nums; }
+  /* one family (10 Dec 2026): the title in its Medium, where a serif set it apart before */
+  h1 { font: 500 28px/1.15 ${PRINT_FONT}; letter-spacing: -.01em; margin: 2px 0 6px; }
+  ${PRINT_SVG}
+  h2 { font: 600 15px/1.3 ${PRINT_FONT}; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1.5px solid #1c2430; }
   h2 .pn { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: #1c2430; color: #fff; font-size: 12px; margin-right: 6px; vertical-align: 1px; }
-  h3 { font: 600 13px/1.3 system-ui, sans-serif; margin: 18px 0 6px; } h3 span { font-weight: 400; color: #5b6470; }
-  .eyebrow, .meta, .note, .sheet-head { font: 12.5px/1.5 system-ui, sans-serif; color: #5b6470; }
+  h3 { font: 600 13px/1.3 ${PRINT_FONT}; margin: 18px 0 6px; } h3 span { font-weight: 400; color: #5b6470; }
+  .eyebrow, .meta, .note, .sheet-head { font: 12.5px/1.5 ${PRINT_FONT}; color: #5b6470; }
   .eyebrow { letter-spacing: .06em; text-transform: uppercase; font-size: 11px; font-weight: 600; margin: 0; }
   .meta { margin: 0 0 18px; } p { margin: 0 0 9px; } .note { margin: 6px 0 14px; max-width: 72ch; }
   .sheet-head { display: none; justify-content: space-between; gap: 12px; font-size: 10.5px; padding-bottom: 6px; margin-bottom: 14px; border-bottom: 1px solid #dde1e6; }
@@ -324,9 +326,9 @@ export function coopDocument(run) {
   section.sheet + section.sheet { padding-top: 14px; }
   .build { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 14px; }
   .axon { margin: 0; } .axon svg { display: block; width: 100%; height: auto; max-height: 340px; background: #fff; border: 1px solid #dde1e6; border-radius: 4px; }
-  figcaption { font: 11.5px/1.45 system-ui, sans-serif; color: #5b6470; margin-top: 5px; }
-  table { width: 100%; border-collapse: collapse; font: 12.5px/1.45 system-ui, sans-serif; }
-  caption { text-align: left; font: 600 13px/1.3 system-ui, sans-serif; color: #1c2430; padding: 0 0 6px; caption-side: top; }
+  figcaption { font: 11.5px/1.45 ${PRINT_FONT}; color: #5b6470; margin-top: 5px; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px/1.45 ${PRINT_FONT}; }
+  caption { text-align: left; font: 600 13px/1.3 ${PRINT_FONT}; color: #1c2430; padding: 0 0 6px; caption-side: top; }
   .facts th { text-align: left; font-weight: 600; color: #5b6470; width: 30%; padding: 5px 8px 5px 0; vertical-align: top; border-bottom: 1px solid #eceef1; } .facts td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #eceef1; }
   .money { font-size: 15px; line-height: 1.5; margin: 4px 0 12px; }
   table.sched { margin: 12px 0 4px; break-inside: avoid; font-size: 12px; }
@@ -343,13 +345,13 @@ export function coopDocument(run) {
   table.check td { vertical-align: top; padding: 9px 10px 9px 0; border-bottom: 1px solid #e3e6ea; } table.check tr { break-inside: avoid; }
   table.check .cb { width: 22px; padding-right: 6px; } table.check td.n { width: 24px; font-weight: 600; color: #5b6470; text-align: right; padding-right: 10px; }
   .box { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #1c2430; border-radius: 2px; margin-top: 1px; }
-  .do { display: block; margin-top: 3px; font: 13.5px/1.5 Georgia, "Times New Roman", serif; color: #1c2430; }
+  .do { display: block; margin-top: 3px; font: 13.5px/1.5 ${PRINT_FONT}; color: #1c2430; }
   .contact { display: block; margin-top: 3px; font-size: 11.5px; color: #5b6470; }
-  .st { font: 600 10px/1 system-ui, sans-serif; border: 1px solid #1c2430; border-radius: 3px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+  .st { font: 600 10px/1 ${PRINT_FONT}; border: 1px solid #1c2430; border-radius: 3px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
   .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; } .plans figure { margin: 0; break-inside: avoid; }
   .plans figure svg { border: 1px solid #dde1e6; border-radius: 4px; }
   .plans.one { grid-template-columns: minmax(0, 1fr); }
-  .plans-key { align-self: end; padding: 0 0 26px 8px; } .plans-key .key-h { font: 600 12px/1.3 system-ui, sans-serif; margin: 0 0 4px; }
+  .plans-key { align-self: end; padding: 0 0 26px 8px; } .plans-key .key-h { font: 600 12px/1.3 ${PRINT_FONT}; margin: 0 0 4px; }
   .plans-key ul.key { flex-direction: column; gap: 6px; margin: 0; }
   ${PLAN_CSS}
   figure, .build { break-inside: avoid; }

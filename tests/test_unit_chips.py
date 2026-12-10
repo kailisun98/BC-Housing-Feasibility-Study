@@ -37,7 +37,9 @@ class EachHomeHasItsColour(unittest.TestCase):
         self.b = text("homes-board.js")
 
     def test_eight_colours_and_each_chip_figure_reads(self):
-        m = re.search(r"export const HOME_COLOURS = \[([^\]]+)\];", self.b)
+        # the colours live in figures/homes.js since the same evening, shared by every drawing of the homes
+        homes = text("figures/homes.js")
+        m = re.search(r"export const HOME_COLOURS = \[([^\]]+)\];", homes)
         self.assertIsNotNone(m)
         colours = re.findall(r'"(#[0-9a-f]{6})"', m.group(1))
         self.assertEqual(len(colours), 8)
@@ -46,7 +48,8 @@ class EachHomeHasItsColour(unittest.TestCase):
             with self.subTest(colour=c):
                 # chipInk picks white or ink, whichever reads better: that one reads at 4.5:1 or more
                 self.assertGreaterEqual(max(contrast(c, "#ffffff"), contrast(c, "#1f2933")), 4.5)
-        self.assertIn('export const chipInk = hex => (1.05 / (lumOf(hex) + 0.05) >= (lumOf(hex) + 0.05) / (lumOf(CHIP_INK) + 0.05) ? "#ffffff" : CHIP_INK);', self.b)
+        self.assertIn('export const chipInk = hex => (1.05 / (lumOf(hex) + 0.05) >= (lumOf(hex) + 0.05) / (lumOf(CHIP_INK) + 0.05) ? "#ffffff" : CHIP_INK);', homes)
+        self.assertIn('import { bedBath, chipInk, homeColour, homeNumbers, homeWash } from "./figures/homes.js";', self.b)
 
     def test_the_home_is_washed_in_its_colour_and_its_rooms_lighter(self):
         self.assertIn("const ROOM_WASH = 0.2, FRAME_WASH = 0.5, BLOCK_WASH = 0.32;", self.b)
@@ -64,7 +67,8 @@ class EachHomeHasItsColour(unittest.TestCase):
 
     def test_the_note_says_bedrooms_baths_and_area(self):
         self.assertIn("function homeNotes(z, floors)", self.b)
-        self.assertIn("`${beds} bed / ${baths} bath`", self.b)
+        self.assertIn("bb = bedBath(z.block);", self.b)
+        self.assertIn("return beds ? `${beds} bed / ${baths} bath` : \"Studio\";", text("figures/homes.js"))
 
     def test_the_key_lists_each_home_in_its_colour(self):
         self.assertIn("function homeKeys(pairs)", self.b)
@@ -102,7 +106,102 @@ class TheDrawingReadsCleanly(unittest.TestCase):
         self.assertNotIn("toLowerCase()} floor", self.b)
 
 
+class EveryDrawingOfTheHomesHasTheirColours(unittest.TestCase):
+    """The section and the 3D view colour and number each home as the homes board does (10 Dec 2026, Kai: "yes fix the
+    section and 3d")."""
+
+    def homes(self):
+        m = re.search(r"export const HOME_COLOURS = \[([^\]]+)\];", text("figures/homes.js"))
+        return re.findall(r'"(#[0-9a-f]{6})"', m.group(1))
+
+    def test_a_homes_words_read_on_its_wash(self):
+        # homeInk (the colour at 42%) on homeWash(no, PROGRAM_WASH) (half way from white): the 3D walls' and the cuts' words
+        homes = text("figures/homes.js")
+        self.assertIn("export const homeInk = no => hexOf(rgb(homeColour(no)).map(v => v * 0.42));", homes)
+        self.assertIn("export const PROGRAM_WASH = 0.5;", homes)
+        for c in self.homes():
+            n = int(c[1:], 16)
+            ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+            wash = "#" + "".join(f"{round(255 - (255 - v) * 0.5):02x}" for v in ch)
+            ink = "#" + "".join(f"{round(v * 0.42):02x}" for v in ch)
+            with self.subTest(colour=c):
+                self.assertGreaterEqual(contrast(ink, wash), 4.5)
+
+    def test_the_3d_view_washes_each_home_and_writes_its_number_on_its_walls(self):
+        f = text("figures/fig3d.js")
+        self.assertIn('import { homeInk, homeWash, layoutHomes, PROGRAM_WASH } from "./homes.js";', f)
+        self.assertIn("const nos = layoutHomes(state.run.layout).of;", f)
+        self.assertIn("tone: no ? homeWash(no, PROGRAM_WASH) : BLOCK_TONE[z.block]", f)
+        self.assertIn("ink: b.no ? homeInk(b.no) : inkOf(b.tone)", f)
+        self.assertIn("`${no ? `U${no} · ` : \"\"}${BEDS[z.block]}`", f)
+
+    def test_the_plan_numbers_the_ground_floors_homes_and_its_plate_label_gives_way(self):
+        p = text("figures/plan.js")
+        self.assertIn("fill=\"${no ? homeWash(no, PROGRAM_WASH) : BLOCK_TONE[z.block]", p)
+        self.assertIn(">U${no}</text>", p)
+        self.assertIn("if (!nos.size) s += plateLabel(masses.proposed, X, Y, fs, xc);", p)
+
+    def test_the_section_cuts_each_home_in_its_colour_and_number(self):
+        s = text("figures/section.js")
+        self.assertIn("function programCut(L, p, xc, X, Yz, fs) {", s)
+        self.assertIn("export function figSection(m, fsIn = null, ctx = null, program = null) {", s)
+        self.assertIn("const cut = program ? programCut(program, p, xc, X, Yz, fs) : \"\";", s)
+        c = text("figures/cards.js")
+        self.assertIn("if (sec) fitLabels(sec, fs => figSection(m, fs, ctx, program));", c)
+        self.assertIn('<span id="fig-02-program"', c)
+
+    def test_the_groups_own_3d_and_section_in_homes_and_drawings(self):
+        c = text("figures/cards.js")
+        self.assertIn("const homesView = run => archBoard() && !!(run && run.layout && run.massing) && !isLaneway(run);", c)
+        self.assertIn('if (homesView(run)) out.push(`<figure class="card figure" data-fig="homes3d">', c)
+        self.assertIn("HOMES3D.fs = fitLabels(h3, fs => homes3dSvg(m, ctx, fs));", c)
+        self.assertIn("function wireOrbit(svg, view, draw) {", c)
+        # the section cuts the program for the homes board's people with no switch to press
+        self.assertIn("program = (VIEW3D.program || homesView(run)) && run.layout ? run.layout : null;", c)
+        css = text("app.css")
+        self.assertIn('.figure[data-fig="homes3d"] { display: none; }', css)
+        self.assertIn('#panel-drawings.coop-draw[data-draw="axon"] .figures > .figure[data-fig="homes3d"] { display: block; }', css)
+        # shown after being drawn hidden, it is measured again
+        self.assertIn('if ((k === "section" || k === "axon") && refit) requestAnimationFrame(refit);', text("memo/architect-read.js"))
+
+    def test_figure_01s_key_lists_each_home(self):
+        c = text("figures/cards.js")
+        self.assertIn("function programKey(m, three)", c)
+        self.assertIn("const KEY_HOMES = 12;", c)
+
+
 NODE = shutil.which("node")
+NUMBERS = """
+const { layoutHomes, homeNumbers } = await import(%s);
+const z = (block, x, y, w, d, home) => ({ block, x, y, w, d, ...(home != null ? { home } : {}) });
+// a front building of two floors (a home over both, two homes on the ground) and a rear building, listed out of order
+const rear = { building: { index: 1 }, floors: [{ level: 0, zones: [z("three_bed_plus", 0, 0, 10, 13)] }] };
+const up = z("two_bed", 0, 6, 9, 8, "h1"), down = z("two_bed", 0, 6, 9, 8, "h1");
+const L = { building: { index: 0 }, others: [rear], floors: [
+  { level: 1, zones: [up, z("corridor", 0, 0, 20, 2)] },
+  { level: 0, zones: [z("one_bed", 10, 0, 6, 6), z("studio", 0, 0, 5, 6), down] } ] };
+const { of, homes } = layoutHomes(L);
+const board = homeNumbers([{ floors: L.floors }, { floors: rear.floors }]);
+console.log(JSON.stringify({ studio: of.get(L.floors[1].zones[1]), one: of.get(L.floors[1].zones[0]), up: of.get(up), down: of.get(down),
+  rear: of.get(rear.floors[0].zones[0]), m2: homes.get(of.get(up)).m2, same: [...of].every(([k, v]) => board.of.get(k) === v), n: homes.size }));
+"""
+
+
+@unittest.skipUnless(NODE, "node is not on this machine")
+class EveryDrawingNumbersTheHomesAsTheBoardDoes(unittest.TestCase):
+    def test_the_runs_plans_are_numbered_by_building_floor_then_street_side_first(self):
+        res = subprocess.run([NODE, "--input-type=module", "-e", NUMBERS % json.dumps((UI / "figures" / "homes.js").as_uri())],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        out = json.loads(res.stdout)
+        self.assertEqual((out["studio"], out["one"]), (1, 2))      # the ground floor first, left to right on the street side
+        self.assertEqual((out["down"], out["up"]), (3, 3))         # a home over two floors keeps one number
+        self.assertEqual(out["rear"], 4)                           # the rear building after the front
+        self.assertEqual(out["m2"], 144)                           # its area is both floors'
+        self.assertTrue(out["same"])
+        self.assertEqual(out["n"], 4)
+
+
 PROBE = """
 globalThis.document = { documentElement: {}, querySelector: () => null, querySelectorAll: () => [] };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });

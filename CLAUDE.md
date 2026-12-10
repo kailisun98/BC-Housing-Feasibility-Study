@@ -4353,7 +4353,34 @@ beside it).
   tilted or upside down, rooms on and off), a common room and a guest room placed from the tray, the summary's
   tables and plans, and the PDF's HTML. A lot whose frame bearing was changed by hand put the courtyard across the lot:
   that test site was wrong (the parcel's outline turns with the bearing), not the board. `tests/test_unit_chips.py`.
-- Not done: the section and the 3D view do not colour the homes yet.
+- Not done: the section and the 3D view do not colour the homes yet (done the same evening, below).
+
+## The section and the 3D view in the homes' colours (10 Dec 2026)
+
+Kai: "yes fix the section and 3d", after the homes board had coloured each home.
+- **One numbering for every drawing.** `figures/homes.js` (pure) holds the colours, `homeWash`, `homeInk` (the colour at
+  42%, a home's words on its `PROGRAM_WASH` 0.5 wash, 4.5:1 or more for all eight), `chipInk`, `bedBath` and
+  `homeNumbers(buildings)`, which the homes board's `numberHomes` now calls. `layoutHomes(L)` numbers the run's own plans
+  the same way (the main layout and `others` by `building.index`; cached per layout), so a home is U3 on the board, in
+  FIG 01, FIG 02 and the 3D view. `homes-board.js` no longer exports the colours: `memo/coop-front.js` imports them from
+  `figures/homes.js` (`test_ui_modules`' parser does not read `export { … }` lists).
+- **FIG 01, Program on.** The 3D view's blocks take the home's wash and "U3 · 3 BED" on their walls in `homeInk`; the
+  plan's ground floor takes the washes and a level "U1" at each home's middle, and the plate's size label gives way
+  (it lay over U1 and U2). The key (`programKey` in cards.js) lists each home "U1 · 3 bed / 2 bath · 110 m²" in its
+  colour up to `KEY_HOMES` 12, else one entry for the range, then the other blocks' tones.
+- **FIG 02.** `figSection(m, fs, ctx, program)`: with a layout, `programCut` cuts every building's floors where the
+  section crosses them, each home in its wash with "U4" once over all its floors, the other blocks in their tones, the
+  outlines stroked again over the cut. It cuts the program when FIG 01's Program is on, and always for the homes board's
+  people (`homesView(run)`: `archBoard()`, a layout, not a laneway house), whose Section sits beside their homes.
+- **"In 3D" in Homes and drawings** is now the group's own 3D (`data-fig="homes3d"`, `homes3dSvg`: `fig3d` with Program
+  on and shadows off, `HOMES3D` its own azimuth and tilt, `wireOrbit(svg, view, draw)` shared with FIG 01) in place of
+  the plans sheet's oblique stack, which drew every home in one blue. CSS shows it only on that view of a
+  `.coop-draw` panel; `showDraw` refits on "axon" as on "section", since it is measured while hidden.
+- Checked in the browser on a throwaway 6-home courtyard run (R1-1, exterior stairs): the 3D view's walls U1 to U6,
+  the key's six homes, the section's U2/U4 front and U5/U6 rear, the plan's U1, U2, U5 level, no console errors.
+  `tests/test_unit_chips.py` (`EveryDrawingOfTheHomesHasTheirColours`, `EveryDrawingNumbersTheHomesAsTheBoardDoes`).
+- Not done: the 3D view's words and the section's labels are small at the default zoom (about 7 to 12 px); a turned
+  plate's 3D blocks are drawn but not checked on a turned courtyard; the group's PDF has no 3D or section.
 
 ## Rules from the assignment brief (binding)
 

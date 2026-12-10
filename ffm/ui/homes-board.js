@@ -30,6 +30,9 @@ import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
 import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
 import { homeRooms, ROOM_KEY, roomsOf, sharedRooms, sideFace, windowFace } from "./figures/home-rooms.js";
+// each home's colour and number (10 Dec 2026, Kai: "show units by colour code and a small annotation like the R1-1 tool"),
+// shared with FIG 01's Program and FIG 02's section and the summary since the same evening
+import { bedBath, chipInk, homeColour, homeNumbers, homeWash } from "./figures/homes.js";
 
 // each home's rooms drawn in its block (9 Dec 2026, Kai: "add bubble diagrams showing diagrammatic programs in units like
 // the homeowners plan views"; figures/home-rooms.js): on unless put away, kept per browser; always on in the plans the
@@ -319,18 +322,12 @@ const anyHomeStair = lv => B.list.some(s => s.floors.some(f => f.level === lv &&
    buildings in their order, each from its lowest floor up, a floor's homes from the street side back and left to right
    as seen from the street; a home over several floors keeps one number on each; the homes not yet on a floor after
    them. The number is the page's (never written into the option) and stays with the home when it is moved, put aside
-   or placed again, so a household's home keeps its number while the group tries the plans. */
+   or placed again, so a household's home keeps its number while the group tries the plans. The order is
+   figures/homes.js `homeNumbers`, which FIG 01 and FIG 02 read the run's plans by, so a home is U3 in every drawing. */
 function numberHomes() {
-  let no = 0;
-  for (const s of B.list) {
-    const seen = new Map();
-    for (const fl of s.floors.slice().sort((a, b) => a.level - b.level)) {
-      for (const z of fl.zones.filter(isUnit).sort((a, b) => Math.round(a.y * 2) - Math.round(b.y * 2) || a.x - b.x)) {
-        if (z.home == null) z.no = ++no;
-        else { if (!seen.has(z.home)) seen.set(z.home, ++no); z.no = seen.get(z.home); }
-      }
-    }
-  }
+  const { of, last } = homeNumbers(B.list);
+  for (const [z, no] of of) z.no = no;
+  let no = last;
   for (const s of B.list) for (const t of s.tray) if (isUnit(t)) t.no = ++no;
 }
 // a home is U1, U2… on the board, the summary and its file, as the R1-1 tool names its units (10 Dec 2026)
@@ -338,27 +335,10 @@ const homeWord = z => (isUnit(z) && z.no ? `U${z.no}` : "");
 // a room the residents share (a common room, a guest room, a workshop: amenity and the group's own spaces)
 const isShared = z => z.block === "amenity" || z.block === "other";
 
-/* Each home in its own colour (10 Dec 2026, Kai: "show units by colour code and a small annotation like the R1-1 tool"):
-   the R1-1 tool's eight (Lotwise's UNIT_COLORS) by the home's number, teal and rose a shade off theirs so the chip's
-   figure reads at 4.5:1 or more. The chip is in the colour; the home's floor and rooms are washed in it (`homeWash`, `t`
-   of the way from white to the colour), whatever the page's theme, as the drawing's other tones are. */
-export const HOME_COLOURS = ["#33a395", "#e76f51", "#e9c46a", "#457b9d", "#8ab17d", "#f4a261", "#6d597a", "#a95c6d"];
-export const homeColour = no => HOME_COLOURS[(Math.max(1, Math.round(Number(no)) || 1) - 1) % HOME_COLOURS.length];
-export function homeWash(no, t) {
-  const n = parseInt(homeColour(no).slice(1), 16);
-  return `#${[n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(255 - (255 - v) * t).toString(16).padStart(2, "0")).join("")}`;
-}
-// the chip's figure in white or ink, whichever reads better on its colour
-const CHIP_INK = "#1f2933";
-const lumOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].reduce((t, v, i) => { const c = v / 255; return t + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); }, 0); };
-export const chipInk = hex => (1.05 / (lumOf(hex) + 0.05) >= (lumOf(hex) + 0.05) / (lumOf(CHIP_INK) + 0.05) ? "#ffffff" : CHIP_INK);
-
 /* A home's note beside its chip, the longest that fits first: "2 bed / 1 bath · 87 m²" (the baths its rooms draw, its
    whole floor where it covers several), then shorter. */
 function homeNotes(z, floors) {
-  const r = roomsOf(z.block), beds = [...r.night[0]].filter(k => k === "primary" || k === "bed").length;
-  const baths = [...r.day[1], ...r.night[1]].filter(k => k === "bath").length || 1;
-  const m2 = `${spanOf(z) > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`, bb = beds ? `${beds} bed / ${baths} bath` : "Studio";
+  const m2 = `${spanOf(z) > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`, bb = bedBath(z.block);
   return [`${bb} · ${m2}${z.accessible ? " · accessible" : ""}`, `${bb} · ${m2}`, `${nameOf(z)} · ${m2}`, nameOf(z)];
 }
 

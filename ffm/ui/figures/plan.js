@@ -5,6 +5,7 @@ import { fmtNum, h } from "../core/util.js";
 import { bnd, state } from "../core/state.js";
 import { BLOCK_TONE, crossingsAtX, drawnSidewalks, FIG, HALF, halo, massParts, northArrow, NS, polyEl, programLayouts, projectTurn, scaleBar, sectionCut, SIDEWALK_FILL, sunShadows, SVG_OPEN, upright } from "./common.js";
 import { VIEW3D } from "./fig3d.js";
+import { homeInk, homeWash, layoutHomes, PROGRAM_WASH } from "./homes.js";
 
 /* The plan frames the lot and about this much around it (20 Nov 2026: it framed the whole 240 m of context, so the lot
    was 150 px of a 440 px drawing and the context as loud as the subject). */
@@ -136,13 +137,22 @@ export function figPlan(m, ctx, fsIn = null, opts = {}) {
   if (masses.proposed) for (const b of (masses.proposed.buildings && masses.proposed.buildings.length ? masses.proposed.buildings : [masses.proposed])) s += polyEl(P(b.footprint), `fill="${FIG.proposedFill}" stroke="${FIG.proposedStroke}" stroke-width="1.2" fill-opacity="0.5"`);
   // the program on the ground floor, in its tones, where it is asked for: the layout's blocks, turned with the mass
   // (every building of a form, each from its own layout)
+  // each home in its own colour with its number, level on the page, as the homes board draws it (10 Dec 2026, Kai: "yes
+  // fix the section and 3d"; figures/homes.js), where the home holds the number
+  const nos = VIEW3D.program && state.run ? layoutHomes(state.run.layout).of : new Map();
   for (const { L: Lp } of VIEW3D.program && masses.proposed && state.run ? programLayouts(state.run.layout, masses.proposed) : []) {
     if (!Lp.floors[0]) continue;
     const pl = Lp.plate, a = (pl.angle_deg || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2;
     for (const z of Lp.floors[0].zones) {
       if (z.block === "spare" || z.block === "void") continue;
       const ring = [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(([x, y]) => [mx + (x - mx) * ca - (y - my) * sa, my + (x - mx) * sa + (y - my) * ca]);
-      s += polyEl(P(ring), `fill="${BLOCK_TONE[z.block] || "#eeeeee"}" stroke="#5f6672" stroke-width="0.5"`);
+      const no = nos.get(z);
+      s += polyEl(P(ring), `fill="${no ? homeWash(no, PROGRAM_WASH) : BLOCK_TONE[z.block] || "#eeeeee"}" stroke="#5f6672" stroke-width="0.5"`);
+      const nf = fs * 0.8;
+      if (no && Math.min(z.w, z.d) >= nf * 1.8) {
+        const [tx, ty] = P([[mx + (z.x + z.w / 2 - mx) * ca - (z.y + z.d / 2 - my) * sa, my + (z.x + z.w / 2 - mx) * sa + (z.y + z.d / 2 - my) * ca]])[0];
+        s += `<text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" font-size="${nf.toFixed(2)}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="${homeInk(no)}" transform="rotate(${-turn} ${tx.toFixed(2)} ${ty.toFixed(2)})">U${no}</text>`;
+      }
     }
   }
   if (masses.outright) s += polyEl(P(masses.outright.footprint), `fill="${FIG.outrightFill}" fill-opacity="${masses.proposed ? 0.35 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3"`);
@@ -188,7 +198,8 @@ export function figPlan(m, ctx, fsIn = null, opts = {}) {
 
   if (!bnd.open) {
     if (!chainYards) s += yardDims(m, lotRing, X, Y, fs);
-    s += plateLabel(masses.proposed, X, Y, fs, xc);
+    // the plate's size gives way to the homes' numbers where Program draws them: at its middle it lay over U1 and U2
+    if (!nos.size) s += plateLabel(masses.proposed, X, Y, fs, xc);
     // section A–A, where FIG 02 cuts: across the lot from the street to the rear, looking towards the lot's left
     // (the street on the section's left), lettered at both ends. The line is drawn only outside the lot, broken where
     // it crosses the property (8 Dec 2026, Kai: "split the section cutline so that the dash isn't seen on the actual

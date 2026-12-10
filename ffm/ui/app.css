@@ -3541,6 +3541,12 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 #panel-drawings .homes-board { display: none; }
 #panel-drawings[data-draw="layout"] .homes-board { display: block; }
 #panel-drawings.coop-draw[data-draw="layout"] .figures { display: none; }
+/* "In 3D" for the homes board's people is their own 3D, each home in its colour (figures/cards.js, 10 Dec 2026), in
+   place of the plans sheet's axonometric; nowhere else */
+.figure[data-fig="homes3d"] { display: none; }
+#panel-drawings.coop-draw[data-draw="axon"] .figures > .figure[data-fig="homes3d"] { display: block; }
+#panel-drawings.coop-draw[data-draw="axon"] .figures:has(> .figure[data-fig="homes3d"]) > .figure[data-sheet="plans"] { display: none; }
+#fig-homes3d svg { width: 100%; height: auto; max-height: calc(100vh - var(--bars-h) - var(--tabs-h) - 200px); cursor: grab; }
 .homes-board h2 { margin: 0 0 4px; }
 .hb-lead { margin: 0 0 12px; color: var(--muted); max-width: 72ch; }
 /* a laneway house's rooms, floor beside floor at one scale (figures/lane-plans.js); drawn in the paper's own colours */

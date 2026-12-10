@@ -3,6 +3,7 @@
 import { h } from "../core/util.js";
 import { BLOCK_TONE, BLOCK_WORD, FIG, HALF, halo, massParts, NS, programLayouts, sunShadows, SVG_OPEN } from "./common.js";
 import { storeyZs } from "./section.js";   // the floor levels, as the section draws them (was used here unimported)
+import { homeInk, homeWash, layoutHomes, PROGRAM_WASH } from "./homes.js";
 import { state } from "../core/state.js";
 
 /* FIG 01 in three dimensions: an orbitable axonometric of the lot, the setback envelope and the proposed mass (the
@@ -13,9 +14,10 @@ import { state } from "../core/state.js";
 export const VIEW3D = { mode: "plan", az: 35, el: 28, shadows: false, program: false };
 
 /* What a block's walls say in the 3D program view, as Lotwise writes a unit on its faces ("U3 · 2 BED"): a home by its
-   bedrooms (and its id where it spans floors), a shared room by its name, the stairs; halls and walkways say nothing. */
+   number, the homes board's (figures/homes.js), and its bedrooms; a shared room by its name, the stairs; halls and
+   walkways say nothing. */
 const BEDS = { studio: "STUDIO", one_bed: "1 BED", two_bed: "2 BED", three_bed_plus: "3 BED", four_bed: "4 BED" };
-const wallWords = z => (BEDS[z.block] ? `${z.home ? `${z.home} · ` : ""}${BEDS[z.block]}`
+const wallWords = (z, no) => (BEDS[z.block] ? `${no ? `U${no} · ` : ""}${BEDS[z.block]}`
   : z.block === "corridor" ? "" : z.block === "core" ? (z.stairs === "exterior" ? "EXIT STAIR" : "STAIR")
   : String(z.name || z.label || BLOCK_WORD[z.block] || z.block).toUpperCase());
 /* a block's tone darkened for its words, as Lotwise's are (its colour at 42%) */
@@ -139,16 +141,20 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach
     const ringDepth = ring => ring.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / ring.length;
     const plainBuilding = b => box(b.footprint, 0, b.height_m, FIG.proposedFill, FIG.proposedStroke, 0.45, { storeys: b.storeys, f2f: b.height_m / b.storeys, zs: Array.from({ length: b.storeys }, (_, k) => k * b.height_m / b.storeys) });
     if (drawn.length) {
-      // every building of a form from its own layout; one with no layout that matches it is drawn plain
+      // every building of a form from its own layout; one with no layout that matches it is drawn plain. Each home in
+      // its own colour with its number on its walls, as the homes board draws it (10 Dec 2026, Kai: "yes fix the section
+      // and 3d"); the other blocks in their tones
+      const nos = layoutHomes(state.run.layout).of;
       for (const { L: Lp, mass } of drawn) {
         const pl = Lp.plate, t = (pl.angle_deg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2, f2f = pl.floor_to_floor_m || mass.floor_to_floor_m || (mass.height_m && mass.storeys ? mass.height_m / mass.storeys : 3);
         let s = "";
         for (const fl of Lp.floors) {
           const blocks = fl.zones.filter(z => z.block !== "spare" && z.block !== "void").map(z => {
             const ring = [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(([x, y]) => [mx + (x - mx) * ct - (y - my) * st, my + (x - mx) * st + (y - my) * ct]);
-            return { ring, tone: BLOCK_TONE[z.block] || "#eeeeee", words: wallWords(z), d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
+            const no = nos.get(z);
+            return { ring, no, tone: no ? homeWash(no, PROGRAM_WASH) : BLOCK_TONE[z.block] || "#eeeeee", words: wallWords(z, no), d: ring.reduce((a, q) => a + proj([q[0], q[1], fl.z]).d, 0) / 4 };
           }).sort((u, v) => v.d - u.d);
-          for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null, b.words ? { words: b.words, ink: inkOf(b.tone) } : null);
+          for (const b of blocks) s += box(b.ring, fl.z, fl.z + f2f, b.tone, "#5f6672", 0.97, null, b.words ? { words: b.words, ink: b.no ? homeInk(b.no) : inkOf(b.tone) } : null);
         }
         items.push({ d: ringDepth(mass.footprint), s });
       }

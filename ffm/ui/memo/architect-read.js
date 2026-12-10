@@ -255,7 +255,9 @@ function showDraw(panel, k, refit) {
   }
   // the editor stands on the plans: another drawing puts it away
   if (k !== "layout" && editor.open && loaded.blocks) loaded.blocks.closeEditor();
-  if (k === "section" && refit) requestAnimationFrame(refit);
+  // a drawing measured while hidden is measured again once shown: the section, and the homes board's own 3D (figures/
+  // cards.js, 10 Dec 2026)
+  if ((k === "section" || k === "axon") && refit) requestAnimationFrame(refit);
 }
 
 /* Another drawing while the editor holds changes not applied asks first: closing it drops them (8 Dec 2026). */

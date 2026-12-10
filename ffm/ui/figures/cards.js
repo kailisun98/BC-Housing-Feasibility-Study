@@ -3,18 +3,19 @@
    Drawings tab. The block editor and the boundary editor load on first use (core/lazy.js). */
 
 import { $, $$, fmtNum, h, pill, setStatus, toast, todayISO } from "../core/util.js";
-import { bnd, editor, state } from "../core/state.js";
+import { archBoard, bnd, editor, state } from "../core/state.js";
 import { postJSON } from "../core/api.js";
 import { refreshSummary } from "../schedule.js";
 import { markStale } from "../files.js";
 import { refOf } from "../memo/memo.js";
 import { egressLine } from "../memo/answers.js";
-import { BLOCK_TONE, BLOCK_WORD, fitLabels, northArrow, outrightLimit, projectTurn, siteContext, turnFrame, upright } from "./common.js";
+import { BLOCK_TONE, BLOCK_WORD, fitLabels, northArrow, outrightLimit, programLayouts, projectTurn, siteContext, turnFrame, upright } from "./common.js";
+import { bedBath, homeColour, HOME_COLOURS, layoutHomes } from "./homes.js";
 import { boundaryTools, figPlan } from "./plan.js";
 import { figSection } from "./section.js";
 import { bubblePlansHtml } from "./bubbles.js";
 import { fig3d, VIEW3D } from "./fig3d.js";
-import { laneAxon } from "./lane-plans.js";
+import { isLaneway, laneAxon } from "./lane-plans.js";
 import { applyModeToMemo } from "../modes.js";
 import { loadBlocks, loadBoundary, loaded } from "../core/lazy.js";
 import { selectTab } from "../memo/tabs.js";
@@ -44,9 +45,39 @@ function figOne(m, ctx, fs = null) {
     </div>
     ${massTools(m)}
     <div class="fig-body${three ? " fig3d" : ""}">${three ? fig3d(m, ctx, VIEW3D.az, VIEW3D.el, fs) : figPlan(m, ctx, fs)}</div>
-    ${VIEW3D.program && state.run && state.run.layout ? `<p class="fig-legend">${[...new Set(state.run.layout.floors.flatMap(fl => fl.zones.map(z => z.block)))].filter(k => BLOCK_TONE[k]).map(k => `<span><i style="background:${BLOCK_TONE[k]}"></i>${h(BLOCK_WORD[k] || k)}</span>`).join("")}${three ? "" : `<span class="cont">the ground floor; the 3D view stacks every floor</span>`}</p>` : ""}
+    ${VIEW3D.program && state.run && state.run.layout ? programKey(m, three) : ""}
     ${VIEW3D.shadows && ctx.osm && ctx.osm.bearing != null ? `<p class="fig-hint">Shadows at the equinox at 10 am, noon and 2 pm daylight time, from the mass on flat ground: a first reading, not the shadow study the City asks for.</p>` : ""}
     ${three ? `<p class="fig-hint">Drag sideways to turn it; the arrow keys turn and tilt it. A straight axonometric of the same massing numbers, with storey lines every ${h(m.masses[0]?.floor_to_floor_m)} m.</p>` : ""}`;
+}
+
+/* The group's own 3D (10 Dec 2026, Kai: "yes fix the section and 3d"): for the everyday people of the homes board
+   (core/state.js archBoard), "In 3D" in Homes and drawings is the program in three dimensions, each home in its colour
+   with its number on its walls, turned by a drag or the arrow keys, in place of the plans sheet's oblique stack, which
+   drew every home in one blue. A laneway house keeps its own axonometric (figures/lane-plans.js). */
+const homesView = run => archBoard() && !!(run && run.layout && run.massing) && !isLaneway(run);
+const HOMES3D = { az: 35, el: 28, fs: null };
+function homes3dSvg(m, ctx, fs = null) {
+  const was = { program: VIEW3D.program, shadows: VIEW3D.shadows };
+  Object.assign(VIEW3D, { program: true, shadows: false });
+  try { return fig3d(m, ctx, HOMES3D.az, HOMES3D.el, fs); } finally { Object.assign(VIEW3D, was); }
+}
+
+/* FIG 01's key with Program on (10 Dec 2026, Kai: "yes fix the section and 3d"): each home the view draws by its number
+   in its colour, as the homes board keys them ("U1 · 2 bed / 1 bath · 87 m²"; the plan's from the ground floor), more
+   homes than the key holds in one line; then the other blocks' tones. */
+const KEY_HOMES = 12;
+function programKey(m, three) {
+  const L = state.run.layout, p = m.masses.find(x => x.name === "proposed");
+  const { of, homes } = layoutHomes(L), nos = new Set(), kinds = new Set();
+  for (const { L: Lp } of p ? programLayouts(L, p) : []) for (const fl of three ? Lp.floors : Lp.floors.slice(0, 1)) for (const z of fl.zones) {
+    const no = of.get(z);
+    if (no) nos.add(no); else if (BLOCK_TONE[z.block]) kinds.add(z.block);
+  }
+  const list = [...nos].sort((a, b) => a - b), sw = c => `<i style="background:${c}"></i>`;
+  const homeItems = list.length <= KEY_HOMES ? list.map(no => { const x = homes.get(no); return `<span>${sw(homeColour(no))}U${no} · ${h(bedBath(x.block))} · ${Math.round(x.m2)} m²${x.accessible ? " · accessible" : ""}</span>`; })
+    : [`<span><i style="background:linear-gradient(90deg, ${HOME_COLOURS.join(", ")})"></i>${list.length} homes, U${list[0]} to U${list[list.length - 1]}, each in its colour</span>`];
+  const items = homeItems.concat([...kinds].map(k => `<span>${sw(BLOCK_TONE[k])}${h(BLOCK_WORD[k] || k)}</span>`));
+  return items.length ? `<p class="fig-legend">${items.join("")}${three ? "" : `<span class="cont">the ground floor; the 3D view stacks every floor</span>`}</p>` : "";
 }
 
 const frontFaceWords = ff => ff.street ? ff.street : (ff.side ? `the ${ff.side} side` : (ff.edge != null ? `lot edge ${ff.edge}` : "the chosen face"));
@@ -160,9 +191,19 @@ export function wireFigures(run) {
   const fit = () => {
     const body = $(".fig-body", fig);
     if (body) VIEW3D.fs = fitLabels(body, fs => (VIEW3D.mode === "3d" ? fig3d(m, ctx, VIEW3D.az, VIEW3D.el, fs) : figPlan(m, ctx, fs)));
-    const sec = $("#fig-02");
-    if (sec) fitLabels(sec, fs => figSection(m, fs, ctx));
-    wireOrbit();
+    // FIG 02 cuts the program where FIG 01's Program switch asks for it, and always for the homes board's people (their
+    // Section sits beside their homes), and its key says so
+    const sec = $("#fig-02"), program = (VIEW3D.program || homesView(run)) && run.layout ? run.layout : null;
+    if (sec) fitLabels(sec, fs => figSection(m, fs, ctx, program));
+    const pk = $("#fig-02-program");
+    if (pk) pk.hidden = !program;
+    wireOrbit($(".fig3d svg", fig), VIEW3D, (az, el) => fig3d(m, ctx, az, el, VIEW3D.fs));
+    // the group's own 3D in Homes and drawings
+    const h3 = $("#fig-homes3d");
+    if (h3) {
+      HOMES3D.fs = fitLabels(h3, fs => homes3dSvg(m, ctx, fs));
+      wireOrbit($("svg", h3), HOMES3D, (az, el) => homes3dSvg(m, ctx, HOMES3D.fs));
+    }
     if (bnd.open) loaded.boundary.wireBoundaryCanvas(fig, redraw);   // open means its module is in
   };
   const redraw = () => { fig.innerHTML = figOne(m, ctx); wireFigures(run); };
@@ -181,18 +222,18 @@ export function wireFigures(run) {
     if (now) now.focus();
   }));
 
-  // the axonometric turns under a drag (one redraw per frame) or the arrow keys. Its box keeps the size it was first
+  // an axonometric turns under a drag (one redraw per frame) or the arrow keys. Its box keeps the size it was first
   // drawn at: a turn or a tilt changes only the viewBox, which the box fits by scaling (meet), so the figure and the
-  // page below it never move. A change of the card's width redraws it and measures the box again.
-  function wireOrbit() {
-    const svg = $(".fig3d svg", fig);
+  // page below it never move. A change of the card's width redraws it and measures the box again. `view` holds its
+  // azimuth and tilt (FIG 01's VIEW3D, the group's HOMES3D); `draw(az, el)` makes it again.
+  function wireOrbit(svg, view, draw) {
     if (!svg) return;
     const boxH = Math.round(svg.getBoundingClientRect().height);
     if (boxH > 0) { svg.style.width = "100%"; svg.style.height = `${boxH}px`; }
     const turn = (daz, del) => {
-      VIEW3D.az = (VIEW3D.az + daz) % 360;
-      VIEW3D.el = Math.max(8, Math.min(80, VIEW3D.el + del));
-      const fresh = document.createElement("div"); fresh.innerHTML = fig3d(m, ctx, VIEW3D.az, VIEW3D.el, VIEW3D.fs);
+      view.az = (view.az + daz) % 360;
+      view.el = Math.max(8, Math.min(80, view.el + del));
+      const fresh = document.createElement("div"); fresh.innerHTML = draw(view.az, view.el);
       svg.innerHTML = fresh.firstElementChild.innerHTML;
       svg.setAttribute("viewBox", fresh.firstElementChild.getAttribute("viewBox"));
     };
@@ -373,10 +414,16 @@ export function renderFigures(run) {
     const notes = (m.warnings || []).filter(w => !LOT_AREA_WARNING.test(w) && !/extra 0\.0 m/.test(w));
     out.push(`<figure class="card figure" data-fig="section">
       <div class="eyebrow">FIG 02 · Section A–A through the lot</div>
-      <div class="fig-section" id="fig-02">${figSection(m, null, ctx)}</div>
-      <div class="legend"><span><i class="fig-proposed"></i>proposed</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback line</span></div>
+      <div class="fig-section" id="fig-02">${figSection(m, null, ctx, (VIEW3D.program || homesView(run)) && run.layout ? run.layout : null)}</div>
+      <div class="legend"><span><i class="fig-proposed"></i>proposed</span><span id="fig-02-program"${(VIEW3D.program || homesView(run)) && run.layout ? "" : " hidden"}><i style="background:linear-gradient(90deg, ${HOME_COLOURS.join(", ")})"></i>each home cut, in its colour and number</span>${outrightLimit(m) ? `<span><i class="fig-limit"></i>outright limit</span>` : ""}${bench && bench.height_m ? `<span><i class="fig-bench"></i>staff benchmark</span>` : ""}<span><i class="fig-env"></i>setback line</span></div>
       <figcaption>${sectionCaption(m)}</figcaption>
       ${notes.map(w => `<p class="note">${h(String(w).replace(/(\d) x (\d)/g, "$1 × $2"))}</p>`).join("")}
+    </figure>`);
+    if (homesView(run)) out.push(`<figure class="card figure" data-fig="homes3d">
+      <div class="eyebrow">The homes in 3D</div>
+      <div class="fig-body fig3d" id="fig-homes3d">${homes3dSvg(m, ctx)}</div>
+      ${programKey(m, true)}
+      <p class="fig-hint">Each home in its colour, its number on its walls, as the homes board numbers it. Drag sideways to turn it; the arrow keys turn and tilt it.</p>
     </figure>`);
   } else if (run.massing_note) {
     out.push(`<div class="card figure"><div class="eyebrow">Massing</div><p class="note">${h(run.massing_note)}</p></div>`);

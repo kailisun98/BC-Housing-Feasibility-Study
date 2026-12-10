@@ -30,8 +30,11 @@ class EachHomeHasItsNumber(unittest.TestCase):
         self.assertIn("function numberHomes()", b)
         # numbered when the board is loaded, after the buildings are built
         self.assertLess(b.index("B.list = [L, ...(L.others || [])].map(Lx => oneBuilding(Lx, own(Lx)))"), b.index("  numberHomes();\n"))
-        # a home over several floors keeps one number; a home put aside and placed again keeps its own
-        self.assertIn("if (!seen.has(z.home)) seen.set(z.home, ++no); z.no = seen.get(z.home);", b)
+        # a home over several floors keeps one number; a home put aside and placed again keeps its own (the numbering is
+        # figures/homes.js's since 10 Dec 2026, so FIG 01, FIG 02 and the group's 3D number the homes as the board does)
+        self.assertIn("else { if (!seen.has(z.home)) seen.set(z.home, ++no); of.set(z, seen.get(z.home)); }", text("figures/homes.js"))
+        self.assertIn("const { of, last } = homeNumbers(B.list);", b)
+        self.assertIn("for (const [z, no] of of) z.no = no;", b)
         self.assertIn("...(z.no ? { no: z.no } : {}), w: z.w, d: z.d,", b)
         self.assertIn("...(t.no ? { no: t.no } : {}), ...spot };", b)
         # the number is the page's: never written back into the option
@@ -59,7 +62,8 @@ class EachHomeHasItsNumber(unittest.TestCase):
         b = text("homes-board.js")
         self.assertIn("return { floors, key: [...homeKey, ...keys], homes: homes.sort((a, b) => a.no - b.no), shared };", b)
         c = text("memo/coop-front.js")
-        self.assertIn('import { boardPlans, chipInk, homeColour } from "../homes-board.js";', c)
+        self.assertIn('import { boardPlans } from "../homes-board.js";', c)
+        self.assertIn('import { chipInk, homeColour } from "../figures/homes.js";', c)
         self.assertIn("row(`${chip(x.no)} ${h(x.kind)}", c)
         self.assertIn('<span class="nos">${n.map(chip).join("")}</span>', c)
 

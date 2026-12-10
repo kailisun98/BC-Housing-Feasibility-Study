@@ -125,7 +125,8 @@ class ThePage(unittest.TestCase):
     def test_the_3d_view_draws_no_outright_mass_and_names_the_homes_on_their_walls(self):
         self.assertNotIn("masses.outright.footprint", self.FIG)
         self.assertNotIn('["outright", FIG.lot', self.FIG)
-        for word in ("const faceText", "wallWords(z)", '"EXIT STAIR"', "inkOf("):
+        # a home's words lead with its number since 10 Dec 2026 ("U3 · 3 BED", figures/homes.js)
+        for word in ("const faceText", "wallWords(z, no)", '"EXIT STAIR"', "inkOf("):
             self.assertIn(word, self.FIG)
 
     def test_the_board_pdf_is_the_managers_only(self):

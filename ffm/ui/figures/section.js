@@ -6,7 +6,8 @@
    busy... hide the outright envelope"). */
 
 import { h } from "../core/util.js";
-import { crossingsAtX, FIG, HALF, halo, NS, outrightLimit, sectionCut, SVG_OPEN } from "./common.js";
+import { BLOCK_TONE, crossingsAtX, FIG, HALF, halo, NS, outrightLimit, programLayouts, sectionCut, SVG_OPEN } from "./common.js";
+import { homeInk, homeWash, layoutHomes, PROGRAM_WASH } from "./homes.js";
 
 const f2 = v => v.toFixed(2);
 // a level or a height keeps its second decimal where it has one (3.05 m storeys: 6.1, 9.15, 12.2; 88.45 m), so the
@@ -56,7 +57,43 @@ export function lotBuildings(m, ctx) {
   return kept.concat(now);
 }
 
-export function figSection(m, fsIn = null, ctx = null) {
+/* The program the section line cuts (10 Dec 2026, Kai: "yes fix the section and 3d", after the homes board coloured
+   each home): on every floor of every building, each block the line crosses, from where it meets the line to where it
+   leaves it; each home in its own colour (figures/homes.js, the homes board's numbers) and named once at its middle,
+   over every floor it covers; the other blocks in their tones. `L` is the run's layout. */
+function programCut(L, p, xc, X, Yz, fs) {
+  const { of } = layoutHomes(L);
+  const named = new Map();
+  let s = "";
+  for (const { L: Lp, mass } of programLayouts(L, p)) {
+    const pl = Lp.plate, t = (pl.angle_deg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), mx = pl.x + pl.width_m / 2, my = pl.y + pl.depth_m / 2;
+    const turn = ([x, y]) => [mx + (x - mx) * ct - (y - my) * st, my + (x - mx) * st + (y - my) * ct];
+    const f2f = pl.floor_to_floor_m || mass.floor_to_floor_m || (mass.height_m && mass.storeys ? mass.height_m / mass.storeys : 3);
+    for (const fl of Lp.floors || []) {
+      const lo = Number(fl.z) || 0, hi = lo + f2f;
+      for (const z of fl.zones || []) {
+        if (z.block === "spare" || z.block === "void") continue;
+        const c = crossingsAtX([[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.d], [z.x, z.y + z.d]].map(turn), xc);
+        if (c.length < 2 || c[c.length - 1] - c[0] < 0.05) continue;
+        const a = c[0], b = c[c.length - 1], no = of.get(z);
+        s += `<rect x="${f2(X(a))}" y="${f2(Yz(hi))}" width="${f2(b - a)}" height="${f2(f2f)}" fill="${no ? homeWash(no, PROGRAM_WASH) : BLOCK_TONE[z.block] || "#eeeeee"}" stroke="#5f6672" stroke-width="0.5" ${NS}/>`;
+        if (!no) continue;
+        // a home over several floors: where all its floors meet the line, from its lowest to its highest
+        const was = named.get(no);
+        named.set(no, was ? { a: Math.max(was.a, a), b: Math.min(was.b, b), lo: Math.min(was.lo, lo), hi: Math.max(was.hi, hi), first: was.first } : { a, b, lo, hi, first: { a, b, lo, hi } });
+      }
+    }
+  }
+  for (const [no, n0] of named) {
+    const n = n0.b - n0.a > 0.5 ? n0 : n0.first, nf = Math.min(fs * 0.85, (n.hi - n.lo) * 0.42);
+    if (n.b - n.a < nf * (String(no).length + 1) * 0.72 || nf < fs * 0.45) continue;
+    s += `<text x="${f2(X((n.a + n.b) / 2))}" y="${f2(Yz((n.lo + n.hi) / 2))}" font-size="${f2(nf)}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="${homeInk(no)}">U${no}</text>`;
+  }
+  return s;
+}
+
+/* `program`: the run's layout, where FIG 01's Program switch asks for the program (cards.js), else none. */
+export function figSection(m, fsIn = null, ctx = null, program = null) {
   const masses = Object.fromEntries(m.masses.map(x => [x.name, x]));
   const p = masses.proposed;
   const xc = sectionCut(m);
@@ -211,6 +248,9 @@ export function figSection(m, fsIn = null, ctx = null) {
       s += `<rect x="${f2(X(t.a))}" y="${f2(Yz(t.z1))}" width="${f2(t.z - t.a)}" height="${f2(t.z1 - t.z0)}" fill="${FIG.proposedFill}" fill-opacity="0.45" stroke="${FIG.proposedStroke}" stroke-width="1.4" ${NS}/>`;
       for (const zk of (t.own || zs).slice(1)) if (zk < H - 0.05 && zk > t.z0 + 0.05 && zk < t.z1 - 0.05) s += line(X(t.a), Yz(zk), X(t.z), Yz(zk), `stroke="${FIG.proposedStroke}" stroke-width="0.6" stroke-opacity="0.6"`);
     }
+    // the program where FIG 01's Program switch asks for it, the buildings' outlines over it again
+    const cut = program ? programCut(program, p, xc, X, Yz, fs) : "";
+    if (cut) s += cut + parts.map(t => `<rect x="${f2(X(t.a))}" y="${f2(Yz(t.z1))}" width="${f2(t.z - t.a)}" height="${f2(t.z1 - t.z0)}" fill="none" stroke="${FIG.proposedStroke}" stroke-width="1.4" ${NS}/>`).join("");
   }
   // the buildings on the lot now: one kept in the plan's tone for it (a light fill, a short dash); one the proposal
   // takes the place of as a dashed outline only, so the building asked reads through it; each named over its roof

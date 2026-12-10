@@ -24,7 +24,8 @@ import { todoOf, whoOf } from "./lanes.js";
 import { downloadPackage } from "../handoff.js";
 import { loadPaper } from "../core/lazy.js";
 import { axonOf } from "../figures/lane-plans.js";
-import { boardPlans, chipInk, homeColour } from "../homes-board.js";
+import { boardPlans } from "../homes-board.js";
+import { chipInk, homeColour } from "../figures/homes.js";
 import { monthTerms } from "../cohousing.js";
 
 // a home's chip as the plans draw it: "U1" in the home's colour (10 Dec 2026, as the R1-1 tool names its units)

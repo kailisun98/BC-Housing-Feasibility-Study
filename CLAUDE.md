@@ -3882,6 +3882,37 @@ Kai, on the homeowner's run at 856 Keefer St, asked for seven things. What was d
   not regenerated; the rules change moves every fingerprint. Browser-checked on the lot (port 8831); the test run's
   folder was deleted.
 
+### The laneway house's rooms, and the homeowner's summary (9 Dec 2026, third pass)
+
+Kai: "instead of having him drop the plans, for a laneway home, draw schematic plans with approximate area bubbles
+similar to the R1-1 tool", and "the summary … should be a summary of the build with a screen cap of the axon, and
+checklist of things to verify and do with whom can solve it". What a later session must know:
+- **The massing steps back** (`massing.py`): the stepped condition also admits a laneway house (`rear_bldg`), so its
+  66 m² ground floor and 33 m² upper floor are a stepped mass (`upper`, two `tiers`, the upper at the garden end) and
+  not two 49.5 m² floors 4.48 m wide. No step-back warning for it (the partial storey is the rule, s.3.1.2.13). This
+  supersedes the second pass's "the board draws the narrower home". `layout._solve_ground_oriented` still ignores
+  `upper`, so the engine's own axon sheet draws two full floors; the page does not use it for a laneway house.
+- **`figures/lane-plans.js`** (new): `isLaneway`, `laneGeometry`, `laneLayout`, `lanePlanSvg`, `lanePlans`,
+  `lanePlansHtml`, `laneAxon`, `axonOf`. The rooms come from `laneway_spaces` (`ROOM` table: a want in m², a minimum
+  width, front or back; `MIN_AREA`), packed by an order-preserving binary split scored by `badness`. A straight stair
+  runs across the plate at the upper floor's back edge (a U turn where it does not fit; 0.2 m rise, 0.26 m tread,
+  0.9 m landing), the entry beside it below, the hall above; a garage (18 m², 3.0 × 6.0 m) at the lane end; bedrooms
+  upstairs with one bath, the rest moved down with a note; a band wanted under 80% gets a "Flex room" (`withSpare`).
+  Every figure is a placeholder; the areas add to the floor areas. Each floor is drawn north up (`projectTurn`), labels
+  placed level after the turn (`turnPt`), dimensions thin on the page's right and bottom, the lane and garden named,
+  a scale bar and the north arrow in a strip under the plan. Kai's conventions held.
+- **The page:** Homes and drawings shows "Your laneway house, room by room" in place of the homes board
+  (`memo.js`; the switch reads "The rooms", `architect-read.js`). "In 3D" on a laneway run is fig3d seen from the lane,
+  12 m round the lot (`laneAxon` in `cards.js`; `fig3d(..., reach)` is new, 30 by default). fig3d now draws the
+  buildings kept (`m.lot.existing`) in grey.
+- **The summary** (`plain.js` `plainDocument`): The build (the axon as an SVG "screen cap", its caption, and a facts
+  table, `buildFacts`), In plain words, The rooms, roughly (laneway only), The zoning's figures (`limitRows`: the
+  guideline rows with both numbers; on a laneway house the yards are "the house kept"), the Checklist in two tables
+  (To verify: what nobody has checked; To do: a fail or a condition), each row with a box, a number, what to do and
+  "Who can settle it" (`ask <office>` under the person), Who to consult (numbers match), What this is.
+- Checked in the browser on 856 Keefer St (garage and den chosen) and on 998 as approved (no rooms, the homes board,
+  the summary with its axon and five checklist rows). No console errors. The test run's folder was deleted.
+
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 
 Kai, on 532 Main St's plans: "every unit must be accesible with a corridor. if using scissors stairs, why are they

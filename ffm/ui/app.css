@@ -3410,6 +3410,13 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 #panel-drawings.coop-draw[data-draw="layout"] .figures { display: none; }
 .homes-board h2 { margin: 0 0 4px; }
 .hb-lead { margin: 0 0 12px; color: var(--muted); max-width: 72ch; }
+/* a laneway house's rooms, floor beside floor at one scale (figures/lane-plans.js); drawn in the paper's own colours */
+.lp-plans { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 28px; }
+.lp-plan { margin: 0; max-width: 100%; }
+.lp-plan svg { display: block; max-width: 100%; height: auto; background: #ffffff; border: 1px solid var(--line); border-radius: 6px; }
+.lp-plan figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.lp-plan figcaption b { color: var(--ink); font-weight: 600; }
+.lp-notes { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; max-width: 72ch; }
 .hb-floors { flex-wrap: wrap; margin-bottom: 10px; }
 .hb-floors .segbtn { position: relative; }
 .hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }

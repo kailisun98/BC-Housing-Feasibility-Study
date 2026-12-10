@@ -15,7 +15,9 @@ export const VIEW3D = { mode: "plan", az: 35, el: 28, shadows: false, program: f
 /* a height as the section and the captions print it: one decimal, or two where the massing has them (88.45) */
 const heightWords = v => { const r = Math.round(Number(v) * 100) / 100; return Math.abs(r * 10 - Math.round(r * 10)) < 1e-6 ? r.toFixed(1) : r.toFixed(2); };
 
-export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
+/* `reach`: how far round the lot the frame reaches, in metres (a laneway house's own views take less, so the house reads
+   at a size, figures/lane-plans.js). */
+export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null, reach = 30) {
   const W = m.lot.frontage_m, D = m.lot.depth_m;
   const masses = Object.fromEntries(m.masses.map(x => [x.name, x]));
   const a = az * Math.PI / 180, e = el * Math.PI / 180;
@@ -81,6 +83,14 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
   for (const b of ctx.buildings) {
     const depth = b.polygon.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / b.polygon.length;
     items.push({ d: depth, s: box(b.polygon, 0, b.height, HALF.building, HALF.line, 0.95, null) });
+  }
+  // a building that stays on the lot (massing's lot.existing: the house an owner keeps, a common house), a box of its
+  // height a shade darker than the neighbours' (9 Dec 2026: a laneway house stood alone on its lot in 3D, the house it
+  // is built behind missing); 3 m a storey where only the storeys are known, else 7.5 m
+  for (const ex of m.lot.existing || []) {
+    if (!ex.ring || ex.ring.length < 3) continue;
+    const ht = Number(ex.height_m) || (Number(ex.levels) ? Number(ex.levels) * 3 : 7.5);
+    items.push({ d: ex.ring.reduce((s, [x, y]) => s + proj([x, y, 0]).d, 0) / ex.ring.length, s: box(ex.ring, 0, ht, "#d3d0c8", FIG.grey, 0.95, null) });
   }
   for (const t of ctx.streetTrees.concat(ctx.osmTrees)) items.push({ d: proj([t.x, t.y, 0]).d, s: tree(t, 0.35) });
   for (const t of ctx.trees) if (t.retained) items.push({ d: proj([t.x, t.y, 0]).d, s: tree(t, 0.45) });
@@ -150,7 +160,7 @@ export function fig3d(m, ctx, az = VIEW3D.az, el = VIEW3D.el, fsIn = null) {
   // context, so the lot was a thumbnail in it); the context past it runs to the card's edge
   const corners = [[ctx.xmin, ctx.ymin], [ctx.xmax, ctx.ymin], [ctx.xmax, ctx.ymax], [ctx.xmin, ctx.ymax]];
   const bbL = m.lot.bbox || [0, 0, W, D];
-  const lotR = Math.max(...[[bbL[0], bbL[1]], [bbL[2], bbL[1]], [bbL[2], bbL[3]], [bbL[0], bbL[3]]].map(([x, y]) => Math.hypot(x - cx, y - cy))) + 30;
+  const lotR = Math.max(...[[bbL[0], bbL[1]], [bbL[2], bbL[1]], [bbL[2], bbL[3]], [bbL[0], bbL[3]]].map(([x, y]) => Math.hypot(x - cx, y - cy))) + reach;
   const R = Math.min(ctx.frameRadius || Math.max(...corners.map(([x, y]) => Math.hypot(x - cx, y - cy))), lotR);
   const zmax = Math.max(...m.masses.map(x => (x.base_z || 0) + x.height_m), 1);
   const tilts = [8, 20, 35, 50, 65, 80].map(t => t * Math.PI / 180);

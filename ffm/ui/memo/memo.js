@@ -53,6 +53,7 @@ import { plainFrontHtml, wirePlainFront } from "./plain.js";
 import { cohousingCardHtml } from "../cohousing.js";
 import { coopFundingHtml } from "../coop-sheet.js";
 import { homesBoardHtml, wireHomesBoard } from "../homes-board.js";
+import { isLaneway, lanePlansHtml } from "../figures/lane-plans.js";
 import { printEnquiry } from "./enquiry.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
@@ -240,8 +241,10 @@ export function renderMemo(run) {
   const strataRun = !!((((L.summary || {}).answers || {}).funded || {}).strata);
   const coopPart = coop
     ? `<section class="memo-panel" id="panel-coop" data-tab="coop"${strataRun ? ` data-label="Funding and cost"` : ""}>${coopFundingHtml(run) || `<section class="card"><p class="quiet">This memo was not read for a housing co-operative: run the rules again from the sheet.</p></section>`}${answerMoney(run)}</section>` : "";
-  // the homes board in place of the block editor for the everyday people (core/state.js archBoard)
+  // the homes board in place of the block editor for the everyday people (core/state.js archBoard); a laneway house,
+  // one home, has its rooms drawn instead (figures/lane-plans.js, 9 Dec 2026)
   const board = archFirst && archBoard();
+  const boardHtml = !board ? "" : isLaneway(run) ? lanePlansHtml(run) : homesBoardHtml(run);
   if (archFirst) parts.push(`<div class="memo-panels ar-panels">
     <section class="memo-panel" id="panel-summary" data-tab="summary">
       ${home ? plainFrontHtml(run) : ""}
@@ -253,7 +256,7 @@ export function renderMemo(run) {
     ${coopPart}
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
     <section class="memo-panel" id="panel-siteplan" data-tab="siteplan"><aside class="figures ar-siteplan"></aside></section>
-    <section class="memo-panel${board ? " coop-draw" : ""}" id="panel-drawings" data-tab="drawings" data-label="${board ? "Homes and drawings" : "Drawings"}">${drawViewHtml(run, { homes: board })}${board ? homesBoardHtml(run) : ""}${figures}</section>
+    <section class="memo-panel${board ? " coop-draw" : ""}" id="panel-drawings" data-tab="drawings" data-label="${board ? "Homes and drawings" : "Drawings"}">${drawViewHtml(run, { homes: board })}${boardHtml}${figures}</section>
     <section class="memo-panel" id="panel-areas" data-tab="areas">${archUnitsHtml(run)}${areas ? `<div class="memo-areas">${areas}</div>` : archUnitsHtml(run) ? "" : `<div class="card"><p class="quiet">No area schedule in this run: the plans could not be laid out.</p></div>`}</section>
     <section class="memo-panel" id="panel-ledger" data-tab="ledger">
       ${rest[0]}

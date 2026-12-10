@@ -479,9 +479,11 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     # on the 33.8 m the setbacks leave).
     from .layout import building_type
     from .limits import step_back
+    # a laneway house steps back too, though it is laid out as one home (9 Dec 2026: writeLane makes it ground-oriented,
+    # and its 66 m² ground floor and 33 m² partial upper storey had been drawn as two floors of 49.5 m², 4.48 m wide)
     stepped = (step_back(gfa, plate_cap, storeys)
                if (option.get("top_steps_back") is True and storeys_given and 2 <= storeys <= MIDRISE_MAX_STOREYS and gfa and not wing and plate_cap > 0 and not turn
-                   and not option.get("massing") and building_type(option) == "apartment")
+                   and not option.get("massing") and (building_type(option) == "apartment" or rear_bldg))
                else None)
     if stepped:
         plate = plate_cap
@@ -581,9 +583,11 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
             "label": f"Proposed: {storeys} storeys, the top " + ("one" if k == 1 else str(k)) + " stepped back" + (f", FSR {(total + kept_m2) / area:.2f}" if area else "")})
         masses[-1]["derived_from"].append("the plate box the setbacks leave, the top stepped back to the floor area left")
         back = " and ".join(f"{v:g} m from the {s}" for s, v in (("rear", ins["rear"]), ("left side", ins["left"]), ("right side", ins["right"])) if v > 0.05)
-        warnings.append(f"The floor area, {gfa:,.0f} m², is less than {storeys} storeys of the {plate:,.0f} m² plate the setbacks leave: the lower {n} fill it "
-                        f"({p_w:.1f} × {depth:.1f} m) and the top " + ("storey" if k == 1 else f"{k} storeys") + f" take{'s' if k == 1 else ''} the rest, "
-                        f"{u_w:.1f} × {u_d:.1f} m ({u_area:,.0f} m²" + (" each" if k > 1 else "") + f"), stepped back {back}.")
+        # a laneway house's upper storey is partial by the rules (s.3.1.2.13), and its step says so: no warning
+        if not rear_bldg:
+            warnings.append(f"The floor area, {gfa:,.0f} m², is less than {storeys} storeys of the {plate:,.0f} m² plate the setbacks leave: the lower {n} fill it "
+                            f"({p_w:.1f} × {depth:.1f} m) and the top " + ("storey" if k == 1 else f"{k} storeys") + f" take{'s' if k == 1 else ''} the rest, "
+                            f"{u_w:.1f} × {u_d:.1f} m ({u_area:,.0f} m²" + (" each" if k > 1 else "") + f"), stepped back {back}.")
     # the plate in two parts: the box and its wing. The footprint is their outline, the plate's width and depth the
     # rectangle round both (`plate_origin` its front-left corner), and the layout reads `parts` to lay each out.
     if wing:

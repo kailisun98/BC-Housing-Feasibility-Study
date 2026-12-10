@@ -18,6 +18,7 @@ import { postJSON } from "../core/api.js";
 import { loaded } from "../core/lazy.js";
 import { answerAllowed, answerUnsure, unverifiedLine } from "./answers.js";
 import { r11BuildingsHtml, r11ChecksHtml, r11Lead, r11MixWords } from "../r11.js";
+import { isLaneway } from "../figures/lane-plans.js";
 
 const KIND = { maximum: "at most", minimum: "at least" };
 const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
@@ -234,7 +235,8 @@ export function drawViewHtml(run, { homes = false } = {}) {
   // a cohousing group (8 Dec 2026, Kai: "simple blocks sized by unit that can be played with by everyday people, not
   // specialized like architects"): the plans are the homes board (homes-board.js), the three drawings a group reads, and
   // no block editor
-  if (homes) return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW_HOMES.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${(drawView === "more" ? "layout" : drawView) === k}">${w}</button>`).join("")}</div></div>`;
+  // a laneway house is one home: its first view is its rooms (figures/lane-plans.js)
+  if (homes) return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW_HOMES.map(([k, w]) => [k, k === "layout" && isLaneway(run) ? "The rooms" : w]).map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${(drawView === "more" ? "layout" : drawView) === k}">${w}</button>`).join("")}</div></div>`;
   return `<div class="ar-draw-bar"><div class="seg ar-draw" role="group" aria-label="Which drawing">${DRAW.map(([k, w]) => `<button type="button" class="segbtn" data-draw="${k}" aria-pressed="${drawView === k}">${w}</button>`).join("")}</div>
       <button type="button" class="btn btn-primary" id="edit-blocks" aria-expanded="false" aria-controls="sheet-editor" title="Move, size, add or remove the blocks of the plans, floor by floor; the engine checks every move">Edit blocks</button></div>`;
 }

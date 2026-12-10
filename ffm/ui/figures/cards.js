@@ -13,6 +13,7 @@ import { BLOCK_TONE, BLOCK_WORD, fitLabels, northArrow, outrightLimit, projectTu
 import { boundaryTools, figPlan } from "./plan.js";
 import { figSection } from "./section.js";
 import { fig3d, VIEW3D } from "./fig3d.js";
+import { laneAxon } from "./lane-plans.js";
 import { applyModeToMemo } from "../modes.js";
 import { loadBlocks, loadBoundary, loaded } from "../core/lazy.js";
 import { selectTab } from "../memo/tabs.js";
@@ -415,7 +416,7 @@ function renderSheets(run, n0) {
       <div class="plans-overview"${planFloor == null ? "" : " hidden"}>${S.plans || ""}</div>
       <div class="plans-floor"${planFloor == null ? " hidden" : ""}>${planFloor == null ? "" : floorPlanHtml(pickedLayout(L), planFloor, everyBuilding(L))}</div>
     </div>
-    <div class="sheet-body" data-view="axon" hidden>${S.axon || ""}</div>
+    <div class="sheet-body" data-view="axon" hidden>${laneAxon(run) || S.axon || ""}</div>
     <div class="sheet-editor" id="sheet-editor" hidden></div>
     <figcaption><b>${h(L.units_placed)} of ${h(L.units_total)} units</b> on ${h(L.floors.length)} floors of ${h(L.plate.width_m)} × ${h(L.plate.depth_m)} m; ${L.plate.arrangement === "point" ? `a point tower, the homes round a corridor ringing the core, ${h(L.plate.unit_depth_m)} m deep in front and behind and ${h(L.plate.side_depth_m)} m beside` : L.plate.arrangement === "walkup" ? `a walk-up: one stair on the street side and no elevator, every home the plate's full depth (one exit taken for a small floor, a placeholder until the code's own clauses are in the rules)` : L.plate.arrangement === "ground_oriented" ? `homes with their own doors, no corridor, core or lift${L.buildings && L.buildings.length > 1 ? `; ${L.buildings.map(b => `${b.name.toLowerCase()} ${b.units_placed} of ${b.units_total}`).join(", ")}` : ""}` : L.plate.arrangement === "ends" ? `the homes across the plate at its street end and its lane end, ${h(L.plate.unit_depth_m)} m deep, two exit stairs and the elevator between them` :`${L.plate.double_loaded ? "a double-loaded corridor" : "single-loaded, the depth is the limit"}, units ${h(L.plate.unit_depth_m)} m deep`}. Program: ${h(prog)}.${h(short)}${L.edited ? " Placed by hand in the block editor and re-checked by the engine; the option carries the placement, so a run reproduces it." : ""}</figcaption>
     <ul class="finding-list sheet-rules">${broken}${rules.map(c => `<li>${pill(c.status)}<span><span class="title">${h(c.block.replace(/_/g, " "))}:</span> <span class="cont">${h(c.rule)}. ${h(c.note ? c.note[0].toUpperCase() + c.note.slice(1) : "")}</span></span></li>`).join("")}</ul>

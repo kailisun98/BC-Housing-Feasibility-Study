@@ -535,7 +535,7 @@ function laneBody() {
   const g = Number(D.gfa_m2) || 0, garage = L.parking === "garage";
   const left = Math.max(0, g - (garage ? GARAGE_M2 : 0));
   return `<h3 class="pl-sub" id="arch-homes-h">What goes in it</h3>
-    <p class="help">One home of ${h(fmtNum(g))} m² over ${h(D.storeys)} ${D.storeys === 1 ? "storey" : "storeys"}. Choose its rooms and where the car goes; the summary carries them, and the first plans draw the home, not the rooms in it.</p>
+    <p class="help">One home of ${h(fmtNum(g))} m² over ${h(D.storeys)} ${D.storeys === 1 ? "storey" : "storeys"}. Choose its rooms and where the car goes: Homes and drawings sketches them floor by floor at about their size, and the summary carries the sketch.</p>
     <p class="arch-label">Bedrooms</p>${seg("bedrooms", LANE_BEDS, L.bedrooms, "Bedrooms")}
     <p class="arch-label">Bathrooms</p>${seg("bathrooms", [[1, "1"], [2, "2"]], L.bathrooms, "Bathrooms")}
     <p class="arch-label">Also in it</p>${extras}

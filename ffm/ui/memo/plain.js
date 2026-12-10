@@ -12,6 +12,7 @@ import { dateWords } from "./memo.js";
 import { downloadPackage } from "../handoff.js";
 import { loadPaper } from "../core/lazy.js";
 import { todoOf, whoOf } from "./lanes.js";
+import { axonOf, isLaneway, lanePlans } from "../figures/lane-plans.js";
 
 const INTENT_WORDS = { convert: "keep the house and divide it into homes", laneway: "keep the house and add a laneway house",
   both: "divide the house and add a laneway house", rebuild: "take the house down and build new" };
@@ -123,37 +124,110 @@ export function plainFrontHtml(run) {
     </section>`;
 }
 
+/* The build in figures, for the summary's table: what it is, its floors, height, floor area, footprint, rooms, what the
+   zoning read here says and a rough cost. Every figure is the run's. */
+const OUTRIGHT_PLAIN = { yes: "Within the limits read here", "yes, with conditions": "Within the limits, with conditions", no: "Over a limit read here",
+  "not yet confirmed": "Not settled yet", "not assessed": "Not assessed" };
+function buildFacts(run) {
+  const L = run.ledger, opt = L.inputs.option, m = run.massing || {};
+  const p = (m.masses || []).find(x => x.name === "proposed") || {};
+  const F = floorOf(L, run.massing), lane = !!(opt.rear_building && opt.rear_building.kind === "laneway_house");
+  const homes = homesOf(opt), sp = opt.laneway_spaces, rows = [];
+  rows.push(["What", lane ? "A laneway house behind the house you keep" : homes ? `${homes} home${homes === 1 ? "" : "s"}` : "A building"]);
+  const st = Number(p.storeys || opt.storeys) || null;
+  if (st) {
+    const t = lane && p.tiers && p.tiers.length === 2 ? p.tiers : null;
+    rows.push(["Floors", t ? `${st}: ${t.map((x, k) => `${k ? "an upper floor" : "a ground floor"} of about ${fmtNum(Math.round(x.width_m * x.depth_m))} m²`).join(" and ")}, the upper one stepped back` : `${st} storey${st === 1 ? "" : "s"}`]);
+  }
+  if (opt.height_m) rows.push(["Height tested", `${fmtNum(opt.height_m)} m`]);
+  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
+  if (p.plate_width_m && p.plate_depth_m) rows.push(["Footprint", `about ${fmtNum(p.plate_width_m)} by ${fmtNum(p.plate_depth_m)} m`]);
+  if (lane && sp && typeof sp === "object") rows.push(["Rooms", laneRooms(sp)]);
+  const o = (L.summary.answers.allowed || {}).outright || {};
+  if (o.verdict) rows.push(["Zoning", OUTRIGHT_PLAIN[o.verdict] || o.verdict]);
+  const pf = run.proforma;
+  if (pf && pf.available && (pf.capital || {}).total != null) rows.push(["Rough cost", `about $${Math.round(pf.capital.total / 1000).toLocaleString("en-CA")},000, a placeholder, not a quote`]);
+  return rows;
+}
+
+/* The district's figures against the build's (run.guidelines, package.guidelines): only the rows with both numbers. On a
+   laneway house the yards are the house's (the option's setbacks; the laneway house has its own, ffm/laneway.py), so
+   they say so. */
+function limitRows(run) {
+  const o = run.ledger.inputs.option || {}, lane = !!(o.rear_building && o.rear_building.kind === "laneway_house");
+  return (((run.guidelines || {}).rows) || []).filter(r => typeof r.limit === "number" && typeof r.proposed === "number")
+    .map(r => ({ figure: lane && /yard/i.test(r.figure) ? `${r.figure}, the house kept` : r.figure, yours:`${fmtNum(Math.round(r.proposed * 100) / 100)}${r.unit ? ` ${r.unit}` : ""}`, limit: `${fmtNum(r.limit)}${r.unit ? ` ${r.unit}` : ""}`, word: PLAIN_STATUS_WORD[r.status] || r.status }));
+}
+
 /* The summary an owner keeps (9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a checklist of open
-   items and who to consult"): the plain sentences, the open items as a checklist (a box to tick, what to do, who does
-   it), and who to consult with the items each settles. One or two pages that print; the homeowner's Download PDF and
-   Print give it (paper.js), and the HTML opens anywhere. The rules, the drawings and every number stay in the memo and
-   in the file for an architect. */
+   items and who to consult"; then, the same day, "it should be a summary of the build with a screen cap of the axon. and
+   checklist of things to verify and do with whom can solve it"): the build in figures beside its axonometric (FIG 01's
+   3D view at the angle last turned to, figures/lane-plans.js axonOf), the plain sentences, a laneway house's rooms, the
+   zoning's figures against the build's, and the open items as a checklist in two parts: what to verify (what nobody has
+   checked: the uncertain items) and what to do (a condition to meet, a limit to fix: the conditional and failing ones),
+   each with a box to tick and who can settle it; then who to consult, once each. The homeowner's Download PDF and Print
+   give it (paper.js), and the HTML opens anywhere. The rules and every clause stay in the memo and the architect's file. */
 export function plainDocument(run) {
   const L = run.ledger, site = L.inputs.site;
-  const items = openItems(run), consult = consultList(items);
+  const all = openItems(run);
+  const verify = all.filter(i => i.status !== "fail" && i.status !== "conditional"), todo = all.filter(i => i.status === "fail" || i.status === "conditional");
+  const items = [...verify, ...todo], consult = consultList(items);
   const esc = h, cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+  // the axonometric as drawn on screen, made still: no keyboard focus, no "drag to turn" in its name
+  const axon = (axonOf(run) || "").replace(/\stabindex="0"/, "").replace(/aria-label="[^"]*"/, `aria-label="${esc("The building in 3D on its lot, with what is round it in grey")}"`);
+  const plans = lanePlans(run, 22);
+  const limits = limitRows(run);
+  const facts = buildFacts(run);
+  let n = 0;
+  const table = (list, head) => `<table class="check"><thead><tr><th class="cb" scope="col"><span class="sr">Done</span></th><th scope="col">${head}</th><th scope="col">Who can settle it</th></tr></thead><tbody>${list.map(i => `<tr>
+  <td class="cb"><span class="box" aria-hidden="true"></span></td>
+  <td><span class="n">${++n}.</span> <b>${esc(i.title)}</b> <span class="st">${esc(i.word)}</span><span class="do">${esc(i.todo || i.finding || "")}</span></td>
+  <td class="who">${esc(cap(i.person))}${i.contact && officeOf(i.contact).toLowerCase() !== String(i.person).toLowerCase() ? `<span class="contact">ask ${esc(i.contact)}</span>` : ""}</td></tr>`).join("\n")}</tbody></table>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>First Read summary: ${esc(String(site.address || site.id).split(",")[0])}</title>
 <style>
-  body { font: 15px/1.55 Georgia, "Times New Roman", serif; color: #1c2430; max-width: 720px; margin: 32px auto; padding: 0 20px; }
-  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; } h2 { font: 600 14px/1.3 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; margin: 26px 0 8px; }
-  .meta, .note { font: 13px/1.5 system-ui, sans-serif; color: #5b6470; } p { margin: 0 0 10px; }
-  ol.check { list-style: none; padding: 0; counter-reset: c; } ol.check li { counter-increment: c; display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; margin-bottom: 12px; break-inside: avoid; }
-  .box { width: 13px; height: 13px; border: 1.5px solid #1c2430; border-radius: 2px; margin-top: 5px; }
-  .n::before { content: counter(c) ". "; font: 600 13px/1 system-ui, sans-serif; }
-  .st { font: 600 11px/1 system-ui, sans-serif; border: 1px solid #1c2430; border-radius: 3px; padding: 2px 5px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
-  .do { display: block; } .who { display: block; font: 13px/1.5 system-ui, sans-serif; color: #5b6470; }
-  ul.consult { padding-left: 18px; } ul.consult li { margin-bottom: 6px; }
-  @media print { body { margin: 0 auto; } a { color: inherit; } }
+  body { font: 14.5px/1.55 Georgia, "Times New Roman", serif; color: #1c2430; max-width: 760px; margin: 32px auto; padding: 0 20px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; } h2 { font: 600 13.5px/1.3 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; margin: 26px 0 10px; padding-top: 8px; border-top: 1px solid #c9ced5; }
+  h3 { font: 600 14px/1.3 system-ui, sans-serif; margin: 16px 0 6px; } h3 span { font-weight: 400; color: #5b6470; }
+  .meta, .note { font: 13px/1.5 system-ui, sans-serif; color: #5b6470; } p { margin: 0 0 9px; }
+  .build { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .axon { margin: 0; } .axon svg { display: block; width: 100%; height: auto; max-height: 380px; background: #fff; border: 1px solid #dde1e6; border-radius: 4px; }
+  .axon figcaption, .plans figcaption { font: 12px/1.45 system-ui, sans-serif; color: #5b6470; margin-top: 5px; }
+  table { width: 100%; border-collapse: collapse; font: 13px/1.45 system-ui, sans-serif; }
+  .facts th { text-align: left; font-weight: 600; color: #5b6470; width: 34%; padding: 5px 8px 5px 0; vertical-align: top; } .facts td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #eceef1; } .facts th { border-bottom: 1px solid #eceef1; }
+  .plans { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; } .plans figure { margin: 0; } .plans svg { display: block; max-width: 100%; height: auto; }
+  ul.notes { font: 12.5px/1.5 system-ui, sans-serif; color: #5b6470; padding-left: 18px; margin: 8px 0 0; }
+  .limits th, .limits td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid #eceef1; } .limits thead th { color: #5b6470; font-weight: 600; }
+  table.check { margin-bottom: 6px; } table.check thead th { text-align: left; font-weight: 600; color: #5b6470; padding: 4px 8px 4px 0; border-bottom: 1.5px solid #1c2430; }
+  table.check td { vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid #e3e6ea; } table.check tr { break-inside: avoid; }
+  table.check .cb { width: 22px; } table.check td.who { width: 30%; } .contact { display: block; color: #5b6470; margin-top: 2px; }
+  .box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #1c2430; border-radius: 2px; margin-top: 2px; }
+  .n { font-weight: 600; } .do { display: block; margin-top: 3px; font-family: Georgia, "Times New Roman", serif; font-size: 14px; }
+  .st { font: 600 10.5px/1 system-ui, sans-serif; border: 1px solid #1c2430; border-radius: 3px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  ul.consult { padding-left: 18px; font: 13px/1.5 system-ui, sans-serif; } ul.consult li { margin-bottom: 5px; }
+  figure, .build, .plans { break-inside: avoid; }
+  @media (max-width: 640px) { .build { grid-template-columns: 1fr; } }
+  @media print { body { margin: 0 auto; } a { color: inherit; } h2 { break-after: avoid; } }
 </style></head><body>
 <p class="meta">First Read · the first read on what can be designed here</p>
 <h1>${esc(String(site.address || site.id))}</h1>
 <p class="meta">Rules as of ${esc(dateWords(L.run.as_of))} · ${esc(rev(run.run_id))}</p>
-<h2>Summary</h2>
-${plainSentences(run).map(s => `<p>${esc(s)}</p>`).join("\n")}
-<h2>Checklist: what is still open</h2>
-${items.length ? `<ol class="check">${items.map(i => `<li><span class="box" aria-hidden="true"></span><div><span class="n"></span><b>${esc(i.title)}</b><span class="st">${esc(i.word)}</span>
-  <span class="do">${esc(i.todo || i.finding || "")}</span><span class="who">Who: ${esc(cap(i.person))}${i.contact ? ` · ask ${esc(i.contact)}` : ""}</span></div></li>`).join("\n")}</ol>` : "<p>Nothing was left open by the rules read here.</p>"}
+<h2>The build</h2>
+<div class="build">
+  ${axon ? `<figure class="axon">${axon}<figcaption>In 3D on the lot${isLaneway(run) ? ", seen from the lane" : ""}: the building in blue, ${(((run.massing || {}).lot || {}).existing || []).length ? "the house kept and the neighbours" : "the neighbours"} in grey, the yards dashed. Drawn from the figures tested, not a design.</figcaption></figure>` : ""}
+  <table class="facts"><tbody>${facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+</div>
+<h3>In plain words</h3>
+${plainSentences(run).filter(s => !/^(What was tested|In it):/.test(s)).map(s => `<p>${esc(s)}</p>`).join("\n")}
+${plans ? `<h2>The rooms, roughly</h2>
+<div class="plans">${plans.plans.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b> · about ${fmtNum(p.area)} m²</figcaption></figure>`).join("")}</div>
+<ul class="notes"><li>Each room is drawn at about the size it could be, to show how the floors could be shared out. It is not a design: an architect draws the real plans.</li>${plans.L.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+${limits.length ? `<h2>The zoning's figures</h2>
+<table class="limits"><thead><tr><th scope="col">Figure</th><th scope="col">This build</th><th scope="col">The limit</th><th scope="col">Reads</th></tr></thead><tbody>${limits.map(r => `<tr><td>${esc(r.figure)}</td><td>${esc(r.yours)}</td><td>${esc(r.limit)}</td><td>${esc(r.word)}</td></tr>`).join("")}</tbody></table>` : ""}
+<h2>Checklist</h2>
+${items.length ? `${verify.length ? `<h3>To verify <span>· what nobody has checked yet</span></h3>${table(verify, "What to verify")}` : ""}
+${todo.length ? `<h3>To do <span>· a condition to meet or a limit to fix</span></h3>${table(todo, "What to do")}` : ""}` : "<p>Nothing was left open by the rules read here.</p>"}
 ${consult.length ? `<h2>Who to consult</h2><ul class="consult">${consult.map(c => `<li><b>${esc(cap(c.who))}</b>: ${c.ns.length === 1 ? "item" : "items"} ${c.ns.join(", ")}.</li>`).join("\n")}</ul>` : ""}
 <h2>What this is</h2>
 <p class="note">${esc(NOT_AN_APPROVAL)} The full memo, the drawings and the file for an architect hold every rule and number behind this page.</p>

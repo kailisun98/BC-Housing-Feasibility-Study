@@ -48,6 +48,8 @@ import { figSection } from "./figures/section.js";
 import { showInputs } from "./modes.js";
 import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
+// the sheet's explanations folded behind an (i) or two lines and More (9 Dec 2026, Kai: "too much text in the sidebar")
+import { foldHelp } from "./fold-help.js";
 // the cohousing planner's households at 03 and co-op funding at 04 (8 Dec 2026; core/state.js archCoop)
 import { coopAdopt, coopBody, coopForm, coopHouseholdsHtml, coopHouseholdsSum, coopPreview, coopReset, coopSnap, coopSum, coopTitle, coopWrite, isStrata, setCoopForm, wireCoop } from "./coop-sheet.js";
 
@@ -719,7 +721,7 @@ function sheetHtml(first, fresh) {
       <header class="pl-sheet-head"><h1 id="arch-h">${h(site && !guide.changing ? shortName(site) : archHome() ? "A first read of your lot" : "A first read of a site")}</h1><button type="button" class="btn btn-quiet btn-small" id="arch-hide">Hide</button></header>
       <div class="pl-sheet-body">
         <ol class="arch-steps">${stepList().map(n => stepHtml(n, fresh)).join("")}</ol>
-        <p class="pl-fine arch-then">${archHome() ? "Then the summary in plain words: what the rules say, a rough building cost, the homes to move about, and who to ask about the rest." : archCoop() ? "Then the memo: what is allowed, which co-op funding fits, what each household carries, and the homes to move about." : archMoney() ? "Then the memo: what is allowed, the money, the drawings, the clauses and the full ledger." :"Then the memo: what is allowed, the drawings, the clauses and the full ledger. The money and the funders are not asked here."} <button type="button" class="linkish" data-every>Every input, as the Site and Option schedules</button></p>
+        <p class="pl-fine arch-then">${archHome() ? "Then a summary in plain words." : "Then the memo."} <button type="button" class="linkish" data-every>See every input</button></p>
       </div>
       ${foot ? `<footer class="arch-foot">${foot}</footer>` : ""}
     </aside>`;
@@ -839,6 +841,7 @@ function paint() {
   root.classList.toggle("sheet-open", !A.hidden);
   $("#arch-chrome", root).innerHTML = chromeHtml();
   slot.innerHTML = A.hidden ? "" : sheetHtml(first, fresh);
+  foldHelp($(".pl-sheet-body", slot));
   const u = $("#arch-under-slot", slot);
   if (u) { u.replaceWith(A.under); pickRefresh(); }
   wire(root);
@@ -1311,6 +1314,7 @@ function drawRail() {
   const key = keyOf(act, el);
   if (state.run && !A.ran && A.D && !A.dBusy && !A.touched && !needDesign()) A.ran = snap();
   el.innerHTML = railHtml();
+  foldHelp(el);
   $$("[data-rail]", el).forEach(b => b.addEventListener("click", () => { everyInput(b.dataset.rail === "every"); const again = $(`[data-rail="${b.dataset.rail}"]`); if (again) again.focus(); }));
   $$("details.arch-group", el).forEach(d => d.addEventListener("toggle", () => { A.open[d.dataset.group] = d.open; }));
   const on = (sel, fn) => { const b = $(sel, el); if (b) b.addEventListener("click", fn); };

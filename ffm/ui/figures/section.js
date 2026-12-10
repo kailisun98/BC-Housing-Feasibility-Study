@@ -16,7 +16,21 @@ const lvl = v => { const r = Math.round(v * 100) / 100; return Math.abs(r * 10 -
 const m1 = lvl;
 const short = v => (Math.round(v * 10) / 10).toFixed(1);          // a yard measured at the cut: 3.7, 6.0, 27.5
 const SKIP = /^(footway|cycleway|path|steps|pedestrian|track|bridleway)$/;
-const REACH = 25;                                                 // how far past the lot the section looks, at most
+// how far past the lot the section looks, at most (25 m until 9 Dec 2026: the drawing ran six times as wide as it was
+// tall and its words crowded the mass; "the fonts and text is quite squished in some of the drawings")
+const REACH = 15;
+// a label at the right on two lines past this many characters, so the column of labels is not wider than the lot
+const TAG_CHARS = 28;
+const tagLines = t => {
+  if (t.lines) return t.lines;
+  if (t.text.length <= TAG_CHARS) return [t.text];
+  // at the comma nearest the middle, else the space nearest it
+  const mid = t.text.length / 2, near = re => [...t.text.matchAll(re)].map(x => x.index).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  const at = near(/, /g);
+  if (at != null) return [t.text.slice(0, at + 1), t.text.slice(at + 2)];
+  const sp = near(/ /g);
+  return sp != null ? [t.text.slice(0, sp), t.text.slice(sp + 1)] : [t.text];
+};
 
 /* Each floor's level and the top of the storeys, [z0 … zn]: the mass's level_z_m where it has one for every storey (a
    taller ground floor and each storey's own height counted, 5 Dec 2026), the last storey at its own height; else
@@ -90,9 +104,11 @@ export function figSection(m, fsIn = null, ctx = null) {
   else if (p) tags.push({ z: 0, ax: L1, fill: FIG.proposedStroke, weight: 600, text: m.envelope && m.envelope.clear_of_kept_m ? "proposed: no plate fits clear of the building kept" : "proposed: no plate fits on the lot as fronted" });
   if (b) tags.push({ z: (b[0] + b[1]) / 2, ax: s1, fill: FIG.benchText, text: `staff benchmark ${m1(b[0])}–${m1(b[1])} m` });
   const atLimit = o && lim && Math.abs(lim - o.height_m) < 0.05;
-  if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: atLimit ? `limit ${m1(lim)} m, the outright mass at it (${o.storeys} storeys)` : `limit ${m1(lim)} m` });
+  if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: atLimit ? `limit ${m1(lim)} m, the outright mass at it (${o.storeys} storeys)` : `limit ${m1(lim)} m`,
+    ...(atLimit ? { lines: [`limit ${m1(lim)} m`, `the outright mass at it, ${o.storeys} storeys`] } : {}) });
   if (o && oS && !atLimit) tags.push({ z: o.height_m, ax: oS[1], fill: FIG.lot, text: `outright ${o.storeys} storeys, ${m1(o.height_m)} m` });
-  const labelW = Math.max(8, ...tags.map(t => t.text.length)) * fs * 0.56;
+  for (const t of tags) t.lines = tagLines(t);
+  const labelW = Math.max(8, ...tags.flatMap(t => t.lines.map(l => l.length))) * fs * 0.56;
 
   // drawing coordinates: x = the depth coordinate from the window's front edge, z up from the ground
   const P0 = pS ? pS[0] : L0;
@@ -108,11 +124,14 @@ export function figSection(m, fsIn = null, ctx = null) {
   const step = fs * 1.35;
   for (const t of tags) t.y = Yz(t.z) + fs * 0.35;
   tags.sort((u, v) => u.y - v.y);
-  for (let k = 1; k < tags.length; k++) tags[k].y = Math.max(tags[k].y, tags[k - 1].y + step);
+  // a label of two lines takes two steps
+  const tall = t => step * (t.lines.length - 1);
+  for (let k = 1; k < tags.length; k++) tags[k].y = Math.max(tags[k].y, tags[k - 1].y + tall(tags[k - 1]) + step);
   const floor = Yz(0) - fs * 0.2;
-  if (tags.length && tags[tags.length - 1].y > floor) {
-    tags[tags.length - 1].y = floor;
-    for (let k = tags.length - 2; k >= 0; k--) tags[k].y = Math.min(tags[k].y, tags[k + 1].y - step);
+  const last = tags[tags.length - 1];
+  if (last && last.y + tall(last) > floor) {
+    last.y = floor - tall(last);
+    for (let k = tags.length - 2; k >= 0; k--) tags[k].y = Math.min(tags[k].y, tags[k + 1].y - tall(tags[k]) - step);
   }
   const yMin = Math.min(0, ...tags.map(t => t.y - fs * 1.1));
   const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55;
@@ -254,7 +273,9 @@ export function figSection(m, fsIn = null, ctx = null) {
   for (const t of tags) {
     const at = Yz(t.z), moved = Math.abs(t.y - (at + fs * 0.35)) > fs * 0.4;
     if (moved || t.ax < s1) s += line(X(t.ax), at, colX - fs * 0.25, t.y - fs * 0.35, `stroke="${t.fill}" stroke-width="0.6"`);
-    s += `<text x="${f2(colX)}" y="${f2(t.y)}" font-size="${f2(fs)}" fill="${t.fill}"${t.weight ? ` font-weight="${t.weight}"` : ""} ${halo(fs)}>${h(t.text)}</text>`;
+    t.lines.forEach((l, i) => {
+      s += `<text x="${f2(colX)}" y="${f2(t.y + i * step)}" font-size="${f2(fs)}" fill="${t.fill}"${t.weight ? ` font-weight="${t.weight}"` : ""} ${halo(fs)}>${h(l)}</text>`;
+    });
   }
   return s + `</svg>`;
 }

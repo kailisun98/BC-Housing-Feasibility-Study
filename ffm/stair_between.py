@@ -322,6 +322,11 @@ def courtyard_plan(front: dict, rear: dict, spec: dict, at_front: list[int], at_
     levels}], bridges [{x, y, w, d, levels}]}. Pure."""
     walk, land = float(spec.get("walk_m") or 1.2), float(spec.get("landing_m") or 1.2)
     sl, sd = float(spec.get("stair_l_m") or STAIR_D_M), float(spec.get("stair_d_m") or 2.4)
+    # where the group put it on the homes board (9 Dec 2026, Kai: "allow users to change and rotate location of exit
+    # stair"; ffm/ui/homes-board.js placeStair is the twin): `turned` runs its flights across the courtyard, `x_m` is its
+    # left edge along the faces, `against` the building whose walkway it stands on
+    turned = bool(spec.get("turned"))
+    w, d = (sd, sl) if turned else (sl, sd)
     face_f, face_r = float(front["y"]) + float(front["depth_m"]), float(rear["y"])
     gap = face_r - face_f
     x0 = max(float(front["x"]), float(rear["x"]))
@@ -330,26 +335,33 @@ def courtyard_plan(front: dict, rear: dict, spec: dict, at_front: list[int], at_
     if not at_front and not at_rear:
         rec["why"] = "every home is entered at grade: the stair serves none"
         return rec
-    need = sd + (walk if at_front else 0) + (walk if at_rear else 0)
-    if x1 - x0 < sl - 1e-6:
-        rec["why"] = f"the two buildings face each other across {x1 - x0:.2f} m, under the {sl:g} m the stair runs along them"
+    need = d + (walk if at_front else 0) + (walk if at_rear else 0)
+    if x1 - x0 < w - 1e-6:
+        rec["why"] = f"the two buildings face each other across {x1 - x0:.2f} m, under the {w:g} m the stair runs along them"
         return rec
     if gap < need - 1e-6:
-        rec["why"] = f"the courtyard is {gap:.2f} m deep, under the {need:g} m the walkways and the stair take"
+        rec["why"] = (f"the courtyard is {gap:.2f} m deep, under the {need:g} m the walkways and the stair take"
+                      + (" with its flights across the courtyard" if turned else ""))
         return rec
-    # the stair against the walkway of the building entered higher up (the front building, three storeys, as a rule)
+    # the stair against the walkway of the building entered higher up (the front building, three storeys, as a rule),
+    # unless the group put it against the other
     near = "front" if (max(at_front, default=0), len(at_front)) >= (max(at_rear, default=0), len(at_rear)) else "rear"
-    sx = _r2(x0 + (x1 - x0 - sl) / 2)
-    sy = _r2(face_f + (walk if at_front else 0)) if near == "front" else _r2(face_r - (walk if at_rear else 0) - sd)
+    if spec.get("against") in ("front", "rear"):
+        near = spec["against"]
+    sx = _r2(x0 + (x1 - x0 - w) / 2)
+    if isinstance(spec.get("x_m"), (int, float)):
+        sx = _r2(min(max(float(spec["x_m"]), x0), x1 - w))
+    sy = _r2(face_f + (walk if at_front else 0)) if near == "front" else _r2(face_r - (walk if at_rear else 0) - d)
     top = max(at_front + at_rear)
-    rec.update(drawn=True, against=near, stair={"x": sx, "y": sy, "w": _r2(sl), "d": _r2(sd), "levels": [0, top], "landing_m": _r2(land)})
+    rec.update(drawn=True, against=near, stair={"x": sx, "y": sy, "w": _r2(w), "d": _r2(d), "levels": [0, top], "landing_m": _r2(land),
+                                                **({"turned": True} if turned else {})})
     if at_front:
         rec["walks"].append({"building": "front", "x": _r2(front["x"]), "y": _r2(face_f), "w": _r2(front["width_m"]), "d": _r2(walk), "levels": list(at_front)})
     if at_rear:
         rec["walks"].append({"building": "rear", "x": _r2(rear["x"]), "y": _r2(face_r - walk), "w": _r2(rear["width_m"]), "d": _r2(walk), "levels": list(at_rear)})
     # the bridge from the stair's landing end to the far building's walkway, where the stair stands back from it
     far = at_rear if near == "front" else at_front
-    a, b = ((sy + sd, face_r - walk) if near == "front" else (face_f + walk, sy))
+    a, b = ((sy + d, face_r - walk) if near == "front" else (face_f + walk, sy))
     if far and b - a > 0.05:
         rec["bridges"].append({"x": sx, "y": _r2(a), "w": _r2(land), "d": _r2(b - a), "levels": list(far)})
     return rec
@@ -380,7 +392,8 @@ def courtyard(each: list[dict], spec: dict) -> dict | None:
     if not rec["drawn"]:
         return rec
     stair = rec["stair"]
-    land_x = stair["x"] + stair["landing_m"] / 2
+    # the landing a walk reaches: at the stair's end along the faces, or its middle where its flights cross the courtyard
+    land_x = stair["x"] + (stair["w"] / 2 if stair.get("turned") else stair["landing_m"] / 2)
     bridge = rec["bridges"][0]["d"] if rec["bridges"] else 0.0
     for key, L in (("front", F), ("rear", R)):
         eg = L.get("egress")

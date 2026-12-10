@@ -103,7 +103,10 @@ class TheRead(unittest.TestCase):
     memo = read("memo/memo.js")
 
     def test_the_plain_words_lead_the_summary(self):
-        self.assertIn('${home ? plainFrontHtml(run) : ""}\n      ${archSummaryHtml(run, L)}', self.memo)
+        # the homeowner's plain words first; the cohousing group's own summary takes the same place for the group
+        # (9 Dec 2026, memo/coop-front.js), and the full read follows
+        self.assertIn('${home ? plainFrontHtml(run) : ""}\n      ${coop ? coopFrontHtml(run) : ""}', self.memo)
+        self.assertLess(self.memo.index('${home ? plainFrontHtml(run) : ""}'), self.memo.index(': archSummaryHtml(run, L)}'))
         self.assertIn('["plain", ".memo-panel #plain-front", "In plain words"]', self.memo)
 
     def test_the_cost_is_a_part_of_its_own(self):

@@ -2,9 +2,10 @@
    Print. Every rule is referred to as A1…E4. */
 
 import { cap, fmtNum, h, setStatus, STATUS_WORD, todayISO, verdictStatus } from "./core/util.js";
-import { archHome, archMoney, state, STATIC } from "./core/state.js";
+import { archCoop, archHome, archMoney, state, STATIC } from "./core/state.js";
 // the homeowner's paper: the summary, a checklist of what is open and who to consult (9 Dec 2026)
 import { plainDocument } from "./memo/plain.js";
+import { coopDocument } from "./memo/coop-front.js";
 import { optWord } from "./fields.js";
 import { isDraft, rev } from "./runs.js";
 import { briefName, compareKind, dateWords, idBreak, issuedWords, memoRefs, optionName, takesRef } from "./memo/memo.js";
@@ -663,10 +664,15 @@ export function paperDocument(run, { short = false, board = false, decision = nu
 /* A reader in plain words (the homeowner, 9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a
    checklist of open items and who to consult"): Download PDF and Print give the summary (memo/plain.js), not the memo
    or the pre-application package. Memo PDF, under More formats where it shows, is still the memo. */
-const plainReader = () => archHome() || document.documentElement.dataset.plain === "1";
+/* A cohousing group (9 Dec 2026, Kai: "for an output, show a summary, followed by a checklist of what they need to answer,
+   and schematic plans they can handoff to the architect"): Download PDF and Print give the group's summary, checklist and
+   plans (memo/coop-front.js). */
+const plainReader = () => archHome() || archCoop() || document.documentElement.dataset.plain === "1";
+const summaryOf = run => (archCoop() ? coopDocument(run) : plainDocument(run));
 
 async function exportSummary(run) {
-  const html = plainDocument(run), name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_summary.pdf`;
+  const coop = archCoop();
+  const html = summaryOf(run), name = `${run.run_id.replace("/", "_")}_${rev(run.run_id)}_${coop ? "group-summary" : "summary"}.pdf`;
   if (!STATIC) {
     setStatus("Laying out the summary…", "busy");
     try {
@@ -675,7 +681,8 @@ async function exportSummary(run) {
         const url = URL.createObjectURL(await r.blob());
         const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
-        setStatus(`Saved ${name}: what was read about your lot, a checklist of what is still open, and who to consult.`, "ok");
+        setStatus(coop ? `Saved ${name}: the summary, the checklist of what the group answers, and the schematic plans for an architect.`
+          : `Saved ${name}: what was read about your lot, a checklist of what is still open, and who to consult.`, "ok");
         return;
       }
     } catch (e) { /* no server answer: print instead */ }
@@ -715,7 +722,7 @@ export async function exportPdf(mode = false, { decision = null } = {}) {
 /* What Print prints: the architect's pre-application package in the architect's layout (after its generation flow),
    the memo everywhere else. */
 export async function printRun(run) {
-  if (plainReader()) { printPaper(plainDocument(run)); return; }
+  if (plainReader()) { printPaper(summaryOf(run)); return; }
   if (state.mode !== "architect") { printPaper(paperDocument(run)); return; }
   const info = await preappFlow(run, { action: "print" });
   if (!info) { setStatus("The pre-application package was not printed; what you typed is kept in this browser.", "info"); return; }

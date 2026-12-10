@@ -146,6 +146,48 @@ class Engine(unittest.TestCase):
         self.assertIsNone(sb.arrange({"plate": {"x": 0, "y": 0, "width_m": 12, "depth_m": 20, "storeys": 3}, "floors": [], "units_total": 6})["zones"])
 
 
+class CourtyardStairMoves(unittest.TestCase):
+    """The stair between a courtyard form's two buildings moves and turns (9 Dec 2026, Kai: "allow users to change and
+    rotate location of exit stair"): option.massing.between's x_m, against and turned, as the homes board writes them."""
+    FRONT = {"x": 1.0, "y": 5.0, "width_m": 14.0, "depth_m": 12.0}
+    REAR = {"x": 1.0, "y": 25.0, "width_m": 14.0, "depth_m": 8.0}     # an 8 m courtyard
+    SPEC = {"walk_m": 1.2, "landing_m": 1.2, "stair_l_m": 5.5, "stair_d_m": 2.4, "floor_to_floor_m": 3.0}
+
+    def plan(self, **kw):
+        return sb.courtyard_plan(self.FRONT, self.REAR, {**self.SPEC, **kw}, [1, 2], [1])
+
+    def test_as_before_without_a_choice(self):
+        r = self.plan()
+        self.assertTrue(r["drawn"])
+        self.assertEqual(r["against"], "front")
+        self.assertEqual((r["stair"]["x"], r["stair"]["w"], r["stair"]["d"]), (5.25, 5.5, 2.4))
+        self.assertNotIn("turned", r["stair"])
+
+    def test_it_moves_along_the_faces_and_stays_between_them(self):
+        self.assertEqual(self.plan(x_m=2.0)["stair"]["x"], 2.0)
+        self.assertEqual(self.plan(x_m=40.0)["stair"]["x"], 15.0 - 5.5)     # held at the faces' end
+        self.assertEqual(self.plan(x_m=-3.0)["stair"]["x"], 1.0)
+
+    def test_it_goes_across_to_the_other_walkway_and_the_bridge_follows(self):
+        r = self.plan(against="rear")
+        self.assertEqual(r["against"], "rear")
+        self.assertAlmostEqual(r["stair"]["y"] + r["stair"]["d"], 25.0 - 1.2)
+        self.assertEqual(len(r["bridges"]), 1)
+        self.assertAlmostEqual(r["bridges"][0]["y"], 17.0 + 1.2)        # from the front building's walkway
+
+    def test_it_turns_where_the_courtyard_is_deep_enough(self):
+        r = self.plan(turned=True)
+        self.assertTrue(r["drawn"])
+        self.assertEqual((r["stair"]["w"], r["stair"]["d"], r["stair"]["turned"]), (2.4, 5.5, True))
+        tight = sb.courtyard_plan(self.FRONT, {**self.REAR, "y": 23.1}, {**self.SPEC, "turned": True}, [1, 2], [1])
+        self.assertFalse(tight["drawn"])
+        self.assertIn("flights across the courtyard", tight["why"])
+
+    def test_the_board_is_the_engines_twin(self):
+        for word in ("function placeStair", "x_m: st.x", "against: B.between.against", "turned: !!st.turned", 'id="hb-turn"'):
+            self.assertIn(word, BOARD)
+
+
 class Page(unittest.TestCase):
     def test_the_board_uses_the_engines_figures(self):
         for name in ("GAP_M", "WALKWAY_M", "STAIR_D_M", "END_SNAP_M", "MAX_STOREYS", "HOME_MIN_M", "BAY_M", "SHAFT_M"):

@@ -144,8 +144,11 @@ export function syncPdfLabel(mode = state.mode) {
   const pdfBtn = $("#pdf-btn");
   if (!pdfBtn) return;
   const home = state.role === "homeowner";
-  pdfBtn.textContent = home ? "Download the summary" : mode === "architect" ? "Pre-application PDF" : "Download PDF";
+  // a cohousing group's is its summary, checklist and schematic plans (memo/coop-front.js, 9 Dec 2026)
+  const coop = state.role === "cohousing" && mode === "architect";
+  pdfBtn.textContent = home ? "Download the summary" : coop ? "Summary and plans PDF" : mode === "architect" ? "Pre-application PDF" : "Download PDF";
   pdfBtn.title = home ? "A summary of what was read about your lot, a checklist of what is still open, and who to consult, as a PDF"
+    : coop ? "The summary, the checklist of what the group answers, and the schematic plans to hand an architect, as a PDF"
     : mode === "architect" ? "The run laid out for the City as a preliminary project inquiry, on 11 × 17 sheets: the site, the proposal against the zoning, the relaxations, the questions for staff and the floor plans" : "";
 }
 

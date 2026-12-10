@@ -50,6 +50,8 @@ import { renderTabs, selectTab, tabbed, tabOf, whenShown } from "./tabs.js";
 import { archSummaryHtml, archUnitsHtml, drawLayout, drawViewHtml, placeSitePlan, wireArchSummary, wireDrawView } from "./architect-read.js";
 import { guidelinesHtml } from "./guidelines.js";
 import { plainFrontHtml, wirePlainFront } from "./plain.js";
+// the cohousing group's summary, checklist and plans (9 Dec 2026)
+import { coopFrontHtml, wireCoopFront } from "./coop-front.js";
 import { cohousingCardHtml } from "../cohousing.js";
 import { coopFundingHtml } from "../coop-sheet.js";
 import { homesBoardHtml, wireHomesBoard } from "../homes-board.js";
@@ -248,8 +250,10 @@ export function renderMemo(run) {
   if (archFirst) parts.push(`<div class="memo-panels ar-panels">
     <section class="memo-panel" id="panel-summary" data-tab="summary">
       ${home ? plainFrontHtml(run) : ""}
-      ${archSummaryHtml(run, L)}
-      ${cohousingCardHtml(run)}
+      ${coop ? coopFrontHtml(run) : ""}
+      ${coop ? cohousingCardHtml(run) : ""}
+      ${coop ? `<details class="ar-fold cf-full" data-fold="coop-full"><summary>The full read: the build against the zoning, the routes and every open item</summary><div class="ar-fold-body">${archSummaryHtml(run, L)}</div></details>` : archSummaryHtml(run, L)}
+      ${coop ? "" : cohousingCardHtml(run)}
       <p class="quiet memo-disclaimer panel-disclaimer">${DISCLAIMER}</p>
     </section>
     ${moneyPart}
@@ -310,6 +314,7 @@ export function renderMemo(run) {
   wireOperatorDesk();
   wireFront(() => renderMemo(run));
   wirePlainFront(run);
+  if (archFirst && archCoop()) wireCoopFront(run, selectTab);
   wireAreaSchedule(run);
   setPrintFooter(run);
   syncStaleBand();

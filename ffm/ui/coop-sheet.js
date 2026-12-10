@@ -160,13 +160,13 @@ export function coopBody() {
     + Object.entries(MONEY).filter(month).map(moneyRow).join("");
   if (isStrata()) return `<p class="help" id="coop-strata-note">${h(STRATA_NOTE)}</p>
     <h3 class="pl-sub">The cost</h3>${money}
-    <p class="help">Only the group knows these. A blank is a fine answer: the memo says what it counts in its place.</p>`;
+    <p class="help">Blank is fine: the memo says what it counts instead.</p>`;
   return `<p class="help">Read for a housing co-operative: only the programs that fund a co-op's homes. Every other program is set aside.</p>
     <fieldset class="coop-picks"><legend class="arch-label">The programs to read</legend>${picks}
       ${C.programs.length ? "" : `<p class="arch-note">None ticked: Build Canada Homes is read.</p>`}</fieldset>
     <h3 class="pl-sub">What Build Canada Homes looks for</h3>${asks}${land}
     <h3 class="pl-sub">The cost</h3>${money}
-    <p class="help">Only the group knows these. Not sure, or a blank, is a fine answer: the memo says what it counts in its place.</p>`;
+    <p class="help">Blank or not sure is fine: the memo says what it counts instead.</p>`;
 }
 
 export function coopSum() {

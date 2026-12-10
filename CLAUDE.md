@@ -4002,6 +4002,42 @@ the same evening (Kai: "BCHFT too"; `bchft/README.md` has it).
 - Checked through headless Edge: every page 17.00 × 11.00 in; 602 Keefer St + 616 Princess Ave 33 sheets, 998 E 19th
   Ave 34 (its filler blank left off), 375 Glen Drive 35, 1010 Expo Blvd 35. Not checked: the print dialog itself.
 
+## Less text in the sidebar, the group's output, the drawings' spacing, the stair that moves (9 Dec 2026)
+
+Kai: "tooooooo much text in the sidebar. collapse or hide text where applicable", "afix spacing of dimension lines and
+do a general graphics check", "allow users to change and rotate location of exit stair", "the fonts and text is quite
+squished in some of the drawings", and for the cohousing output "a summary, followed by a checklist of what they need to
+answer, and schematic plans they can handoff to the architect".
+- **The sheet folds its explanations** (`fold-help.js` `foldHelp(root)`, called from architect.js `paint()` and
+  `drawRail()`): a label's long note goes behind an (i) (`.fold-tip` / `.fold-note`), a long paragraph shows two lines
+  and More (`.fold-clamp`), the questions left to confirm fold to one counted line (`details.qs-fold`), and who answers
+  moves into the row (`.ask-who-said`). Warnings, errors and live lines are never folded. r11.js `limitsFold` folds the
+  checks; the `.arch-then` line is one short sentence.
+- **The group's output** (`memo/coop-front.js`, the cohousing planner's Summary panel, before the full read, which folds
+  under `.cf-full`): 1 Summary (the figures, the routes and funding read in a line each, the cost a household), 2 What
+  the group answers (a checklist ticked in this browser, `ffm.coop.done`; what the architect, the City or a funder
+  answers folded under it; `checklistOf` drops an action's "Developer or architect:" head), 3 Schematic plans
+  (homes-board.js `boardPlans(run)`: every floor of the homes board as drawn, without its controls), with the summary
+  PDF, the package for an architect and Move the homes. `coopDocument(run)` is the same on paper (paper.js `summaryOf`:
+  `_group-summary.pdf`; modes.js labels the button "Summary and plans PDF").
+- **Two strings of dimensions** on the homes board (homes-board.js `canvasHtml`): the parts `off` from the lot, the
+  whole a step (3.2 × the figures' size) further out, each figure the same distance outward from its line, a part too
+  short for its figure stepped half-way out or, at a string's end, put past the end. The margins hold both strings
+  (`band`), and the street's, the lane's and the neighbours' names move clear of them (`frame.dims`); a building's name
+  goes on the side away from the depths' string. Block, courtyard and stair words stay level on a turned board.
+- **The exit stair between a courtyard form's buildings moves and turns.** On the board it is a block (`STAIR_ID` -1):
+  dragged along the courtyard and across it to either building's walkway, arrow keys and R, "Turn it" (its flights
+  across the courtyard). `placeStair` is the page's twin of the engine; Use these plans writes
+  `option.massing.between` `x_m`, `against`, `turned`, which `stair_between.courtyard_plan` reads (clamped to the faces;
+  a turned stair needs the courtyard deep enough for its length and the walkways, else it is refused with the reason).
+  `limits.r11_design` still writes the stair's figures only, so deriving the form again at 02 puts the stair back in the
+  middle. `layout.svg_plans_together` names the courtyard in the widest stretch nothing crosses at the name's height.
+  `tests/test_stair_between.py` `CourtyardStairMoves`. Checked in the browser on a throwaway R1-1 courtyard run (dragged,
+  turned, run again: the run kept it at x 8.5 m against the rear walkway, turned, exits conditional).
+- **Words that read.** The stair's name is two-thirds of a flight's depth, or beside the stair where a flight cannot hold
+  it. FIG 02's section looks 15 m past the lot (was 25) and puts a label over 28 characters on two lines (`tagLines`): on
+  648 Keefer St its view box went from 130 × 20 m to 94 × 18 m, about 40% larger on the page.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

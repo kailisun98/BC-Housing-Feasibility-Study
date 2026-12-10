@@ -5201,7 +5201,10 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
                 if lab:
                     right = room_r >= room_l
                     out.append(f'<text x="{(sx_ + sw_ + 3) if right else (sx_ - 3):.1f}" y="{sy_ + sd_ / 2 + 3:.1f}" font-size="9" text-anchor="{"start" if right else "end"}" fill="{TONES["ink"]}">{_esc(lab)}</text>')
-            free = max([s["x"] + s["w"] * 0.5] + [b["x"] + b["w"] for b in bw_rec["bridges"]])
+            # what stands in the courtyard on this floor, for its name to keep clear of (a stair moved or turned on the
+            # homes board, 9 Dec 2026, stood under "COURTYARD")
+            free = ([(s["x"], s["y"], s["x"] + s["w"], s["y"] + s["d"])] if s["levels"][0] <= lv <= s["levels"][1] else []) \
+                + [(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["d"]) for b in bw_rec["bridges"] if lv in b["levels"]]
         # a courtyard between two buildings one behind the other, named in it (clear of a bridge across it)
         rows = sorted(range(len(every)), key=lambda i: plates[i]["y"])
         for a, b in zip(rows, rows[1:]):
@@ -5209,9 +5212,26 @@ def svg_plans_together(every: list[dict], bearing: float | None = None, street: 
             gap = pb["y"] - (pa["y"] + pa["depth_m"])
             x0, x1 = max(pa["x"], pb["x"]), min(pa["x"] + pa["width_m"], pb["x"] + pb["width_m"])
             if gap > 0.5 and x1 > x0:
-                if free is not None and x1 - free > 4:
-                    x0 = free
-                cx, cy = P((x0 + x1) / 2, pa["y"] + pa["depth_m"] + gap / 2)
+                face = pa["y"] + pa["depth_m"]
+                lx, ly = (x0 + x1) / 2, face + gap / 2
+                if free:
+                    # the widest stretch along the faces that nothing crosses at the name's height, tried at the
+                    # courtyard's middle and a quarter either side; the first where the name fits, else the widest
+                    lw, lh = 72 / scale, 7 / scale
+
+                    def stretch(y: float) -> tuple[float, float]:
+                        cuts = sorted((ox0, ox1) for ox0, oy0, ox1, oy1 in free if oy0 < y + lh and oy1 > y - lh)
+                        best, at = 0.0, (x0 + x1) / 2
+                        edge = x0
+                        for c0, c1 in cuts + [(x1, x1)]:
+                            if c0 - 0.3 - edge > best:
+                                best, at = c0 - 0.3 - edge, (edge + c0 - 0.3) / 2
+                            edge = max(edge, c1 + 0.3)
+                        return best, at
+                    tries = [(y, *stretch(y)) for y in (ly, face + gap * 0.25, face + gap * 0.75)]
+                    y_, _, at = next((t for t in tries if t[1] >= lw), max(tries, key=lambda t: t[1]))
+                    lx, ly = at, y_
+                cx, cy = P(lx, ly)
                 along = abs(rot(1, 0)[0]) == 1          # the courtyard's long side across the sheet
                 turn = "" if along else f' transform="rotate(-90 {cx:.1f} {cy:.1f})"'
                 out.append(f'<text x="{cx:.1f}" y="{cy + 3.5:.1f}" font-size="9.5" letter-spacing="0.6" text-anchor="middle" fill="{TONES["muted"]}"{turn}>COURTYARD</text>')

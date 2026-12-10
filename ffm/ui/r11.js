@@ -247,6 +247,17 @@ function cutLine(mix, ask, n) {
   return !mix.custom && u > n ? `${u} homes asked; these buildings lay out ${n}.` : "";
 }
 
+/* The step's checks against the schedule, folded to their tally (9 Dec 2026, Kai: "too much text in the sidebar"): all
+   met reads as one line, opened for the list and the table; one not met keeps it open, so a failure is never hidden. */
+function limitsFold(R) {
+  const O = (R || {}).option || {}, S = (R || {}).stats || {};
+  const tests = (O.checks || []).map(c => !!c.ok).concat((S.rows || []).filter(r => r.ok != null).map(r => !!r.ok));
+  if (!tests.length) return "";
+  const bad = tests.filter(ok => !ok).length;
+  const word = bad ? marked("fail", `${bad} not met`) : marked("pass", `${tests.length} of ${tests.length} met`);
+  return `<details class="r11-notes r11-limits"${bad ? " open" : ""}><summary>The schedule's limits: ${word}</summary>${r11ChecksHtml(R, false)}</details>`;
+}
+
 function drawnHtml(D, R, busy, err, lane, mixCtl = "", ask = {}) {
   const O = R.option || {}, F = R.form || {}, ev = R.ev || {}, mix = O.mix || {};
   const n = Number(O.units) || 0;
@@ -263,7 +274,7 @@ function drawnHtml(D, R, busy, err, lane, mixCtl = "", ask = {}) {
       <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(Number(D.fsr).toFixed(2))} · ${isCat(R) ? "the catalogue's gross building area" : "every storey full"}</span>` : ""}</dd></div>
       <div><dt>Lot</dt><dd>${h(fmtNum(Number(ev.frontage).toFixed(1)))} × ${h(fmtNum(Number(ev.site_depth).toFixed(1)))} m, ${h(m2(ev.area))} <span class="cont">· ${h(String((ev.band || {}).clause || "").split(" ")[0] ? `the ${(ev.band || {}).max_units}-home site band, s.${String((ev.band || {}).clause).split(" ")[0]}` : "")}</span></dd></div>
     </dl>
-    ${r11ChecksHtml(R, false)}
+    ${limitsFold(R)}
     ${lane}
     ${notes.length ? `<details class="r11-notes"><summary>${notes.length} note${notes.length === 1 ? "" : "s"} on this ${isCat(R) ? "design" : "form"}</summary><ul>${notes.map(t => `<li>${h(String(t).replace(/m2/g, "m²"))}</li>`).join("")}</ul></details>` : ""}
     ${err ? `<p class="field-err" role="alert">${h(err)}</p>` : ""}`;

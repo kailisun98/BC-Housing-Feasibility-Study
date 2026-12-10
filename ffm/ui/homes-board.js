@@ -45,6 +45,8 @@ const SNAP = 0.5, EPS = 0.025;
 const GAP_M = 5.0, WALKWAY_M = 1.5, STAIR_D_M = 5.5, END_SNAP_M = 2.0, MAX_STOREYS = 6, HOME_MIN_M = 4.0, BAY_M = 7.0, SHAFT_M = 2.6;
 const COURTYARD = "Courtyard";
 const COURT_TONE = "#e2ecd9";
+// the one exit stair between a courtyard form's two buildings, as a block on the board (`placeStair`)
+const STAIR_ID = -1;
 
 const B = { runId: null, plate: null, floors: [], level: 0, sel: null, tray: [], drag: null, dirty: false, total: 0, n: 0,
   out: null, inside: null, lifts: 0, storeys: 0, many: false, ground: false, list: [], bi: -1, key: "", name: "", index: 0, own: 0,
@@ -103,8 +105,10 @@ function load(run) {
   B.list = [L, ...(L.others || [])].map(Lx => oneBuilding(Lx, own(Lx))).sort((a, b) => a.index - b.index);
   B.many = B.list.length > 1;
   B.total = B.many ? B.list.reduce((t, s) => t + s.own, 0) : Number(L.units_total) || 0;
-  // the one exit stair between an R1-1 courtyard form's two buildings, as the run drew it (stair_between.courtyard_plan)
-  B.between = B.many && L.between && L.between.drawn ? L.between : null;
+  // the one exit stair between an R1-1 courtyard form's two buildings, as the run drew it (stair_between.courtyard_plan);
+  // a copy, since the board moves and turns it (`placeStair`)
+  B.between = B.many && L.between && L.between.drawn ? JSON.parse(JSON.stringify(L.between)) : null;
+  B.stairDirty = false;
   // north, where the site's frame gives it (figures/common.js siteContext), less any turn of the plate
   const ms = run.massing, site = state.site || ((run.ledger || {}).inputs || {}).site;
   let ctx = null;
@@ -229,6 +233,43 @@ function fixedWords() {
 }
 const LEAD = "Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys.";
 const homesOn = fl => { const seen = new Set(); return fl.zones.filter(z => isUnit(z) && (z.home == null || (!seen.has(z.home) && seen.add(z.home)))).length; };
+// the key's word for a block
+const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
+
+/* Every floor of the run's own plans, drawn as the board draws them and made still, for the group's summary and the
+   file it hands an architect (9 Dec 2026, Kai: "show a summary, followed by a checklist of what they need to answer, and
+   schematic plans they can handoff to the architect"; memo/coop-front.js). The plans are the run's, as tested, not the
+   board's unsaved moves: the board in hand is put back as it was. {floors: [{level, name, homes, svg}], key: [[word,
+   tone]]}, or null where the run has no plans the board draws. */
+export function boardPlans(run) {
+  const L = run && run.layout;
+  if (!L || !(L.floors || []).length || !L.plate || L.plate.tower) return null;
+  const was = { ...B };
+  try {
+    load(run);
+    B.sel = null;
+    const levels = [...new Set(B.list.flatMap(s => s.floors.map(f => f.level)))].sort((a, b) => a - b);
+    const keys = new Map();
+    const floors = levels.map(lv => {
+      B.level = lv;
+      for (const s of B.list) s.level = lv;
+      const k = new Map();
+      // still: no ids, no focus, no buttons; each floor's clip its own
+      // a drawing to read, not to work on: no ids, buttons or the building in hand in ink
+      const svg = canvasHtml(k).replace(/\sid="hb-svg"/, "").replace(/\stabindex="0"|\srole="button"|\saria-pressed="(true|false)"|\sdata-id="-?\d+"/g, "")
+        .replace(/hb-bname on/g, "hb-bname").replace(/hb-clip/g, `hb-clip-${lv}`);
+      for (const s of B.list) for (const f of s.floors) if (f.level === lv) for (const z of f.zones) { const w = keyOf(z); if (w && !k.has(w)) k.set(w, toneOf(z)); }
+      for (const [w, t] of k) if (!keys.has(w)) keys.set(w, t);
+      const homes = B.list.reduce((t, s) => { const f = s.floors.find(x => x.level === lv); return t + (f ? homesOn(f) : 0); }, 0);
+      return { level: lv, name: lv === 0 ? "Ground floor" : `Floor ${lv + 1}`, homes, svg };
+    });
+    return { floors, key: [...keys] };
+  } catch (e) {
+    return null;
+  } finally {
+    Object.assign(B, was);
+  }
+}
 
 // ---- drawing
 
@@ -273,10 +314,13 @@ function courtHtml(c, xs, py) {
     if (c.y + c.d - at > best.d) best = { y: at, d: c.y + c.d - at };
     if (best.d > 0) label = best;
   }
-  const f = fit("Courtyard", Math.min(0.85, label.d / 2.2), c.w - 0.6);
+  // the word level on the page, sized to the courtyard as the page shows it (blockHtml)
+  const T = B.turn || 0, q = Math.abs(T) === 90, pw = q ? label.d : c.w, ph = q ? c.w : label.d;
+  const f = fit("Courtyard", Math.min(0.85, ph / 2.2), pw - 0.6);
+  const tx = r2(c.x + c.w / 2), ty = r2(py(label.y + label.d) + label.d / 2);
   return `<g class="hb-b fixed court hb-x" aria-label="the courtyard between the buildings, ${metres(c.along === "y" ? c.d : c.w)} across, open to the sky">
       <rect x="${c.x}" y="${py(c.y + c.d)}" width="${c.w}" height="${c.d}" fill="${COURT_TONE}" vector-effect="non-scaling-stroke"/>
-      ${f >= 0.36 ? `<text x="${r2(c.x + c.w / 2)}" y="${r2(py(label.y + label.d) + label.d / 2)}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">Courtyard</text>` : ""}
+      ${f >= 0.36 ? `<text x="${tx}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${tx} ${ty})"` : ""}>Courtyard</text>` : ""}
     </g>`;
 }
 
@@ -285,16 +329,42 @@ function courtHtml(c, xs, py) {
 function extraHtml(x, py) {
   const r = x.r, stair = x.kind === "stair";
   const name = stair ? "Exit stair" : x.kind === "bridge" ? "Bridge" : "Walkway";
-  const what = stair ? "the one exit stair, outside in the courtyard between the two buildings, fixed: it is the form's"
-    : x.kind === "bridge" ? "a bridge from the stair's landing to the walkway, fixed" : "an open walkway along the building's courtyard face, to the stair, fixed";
+  const sel = stair && B.sel === STAIR_ID;
+  // the stair moves and turns (9 Dec 2026, Kai: "allow users to change and rotate location of exit stair"): a button,
+  // as a block is; the walkways and a bridge follow it
+  const what = stair ? `the one exit stair, outside in the courtyard between the two buildings, ${r.d > r.w ? "its flights running across the courtyard" : "its flights running along the buildings"}; it moves along the courtyard and across it to either building's walkway, and turns`
+    : x.kind === "bridge" ? "a bridge from the stair's landing to the walkway; it follows the stair" : "an open walkway along the building's courtyard face, to the stair";
   const y = py(r.y + r.d), land = Number(r.landing_m) || 1.2;
-  const fs = Math.max(0.4, Math.min(0.9, r.w / 3.4, (stair ? r.d / 2 : r.d) / 2.2));
-  const f = fit(name, fs, r.w - 0.3);
-  const ty = stair && r.d > 1.2 ? r2(y + r.d * 0.27) : r2(y + r.d / 2);
-  return `<g class="hb-b fixed hb-x${stair ? " hb-xstair" : ""}" aria-label="${h(what)}">
+  // the flights side by side, a line between them: along the stair's longer side
+  const along = r.d > r.w;
+  // the words in one flight's half, level on the page
+  const T = B.turn || 0, q = Math.abs(T) === 90;
+  const hw = stair ? (along ? r.w / 2 : r.w) : r.w, hd = stair ? (along ? r.d : r.d / 2) : r.d;
+  const pw = q ? hd : hw, ph = q ? hw : hd;
+  // a flight's half holds a line of words two-thirds its depth (it held under half, and read at 4 px)
+  const fs = Math.max(0.4, Math.min(0.9, pw / 3.4, ph / (stair ? 1.5 : 2.2)));
+  const f = fit(name, fs, pw - 0.3);
+  const tx = stair && along && r.w > 1.2 ? r2(r.x + r.w * 0.27) : r2(r.x + r.w / 2);
+  const ty = stair && !along && r.d > 1.2 ? r2(y + r.d * 0.25) : r2(y + r.d / 2);
+  const flight = !stair ? "" : along
+    ? (r.d > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + r.w / 2)}" x2="${r2(r.x + r.w / 2)}" y1="${r2(y + land)}" y2="${r2(y + r.d - land)}" vector-effect="non-scaling-stroke"/>` : "")
+    : (r.w > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + land)}" x2="${r2(r.x + r.w - land)}" y1="${r2(y + r.d / 2)}" y2="${r2(y + r.d / 2)}" vector-effect="non-scaling-stroke"/>` : "");
+  // the stair's name beside it in the courtyard, at a size that reads, where one flight is too small to hold it (9 Dec
+  // 2026: "the fonts and text is quite squished"); level on the page, on the side along the faces with more room
+  let word = f >= 0.36 ? `<text x="${tx}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${tx} ${ty})"` : ""}>${name}</text>` : "";
+  if (stair && f < 0.7 && B.list.length > 1) {
+    const ps = B.list.map(s => s.plate), lf = 0.8, tw = name.length * 0.55 * lf;
+    const cx0 = Math.max(...ps.map(p => p.x)), cx1 = Math.min(...ps.map(p => p.x + p.w));
+    const roomR = cx1 - (r.x + r.w), roomL = r.x - cx0, need = q ? lf * 1.4 : tw + 0.6, off = q ? lf * 0.9 : tw / 2 + 0.35;
+    if (Math.max(roomR, roomL) >= need) {
+      const lx = r2(roomR >= roomL ? r.x + r.w + off : r.x - off), ly = r2(y + r.d / 2);
+      word = `<text x="${lx}" y="${ly}" font-size="${lf}" text-anchor="middle" dominant-baseline="central"${T ? ` transform="rotate(${-T} ${lx} ${ly})"` : ""}>${name}</text>`;
+    }
+  }
+  return `<g class="hb-b${stair ? " hb-xstair" : " fixed"} hb-x${sel ? " sel" : ""}"${stair ? ` data-id="${STAIR_ID}" tabindex="0" role="button" aria-pressed="${sel}"` : ""} aria-label="${h(what)}">
       <rect x="${r2(r.x)}" y="${y}" width="${r2(r.w)}" height="${r2(r.d)}" fill="${stair ? BLOCK_TONE.core : BLOCK_TONE.corridor}" vector-effect="non-scaling-stroke"/>
-      ${stair && r.w > 2 * land + 0.5 ? `<line class="hb-flight" x1="${r2(r.x + land)}" x2="${r2(r.x + r.w - land)}" y1="${r2(y + r.d / 2)}" y2="${r2(y + r.d / 2)}" vector-effect="non-scaling-stroke"/>` : ""}
-      ${f >= 0.3 ? `<text x="${r2(r.x + r.w / 2)}" y="${ty}" font-size="${r2(f)}" text-anchor="middle" dominant-baseline="central">${name}</text>` : ""}
+      ${flight}
+      ${word}
     </g>`;
 }
 
@@ -316,21 +386,35 @@ function canvasHtml(keys = null) {
   // look at the whole site. Also show some context with neighbours, street, property line"); else the plates alone
   const lot = B.site && B.site.lot, bb = lot ? (lot.bbox || [0, 0, Number(lot.frontage_m) || 0, Number(lot.depth_m) || 0]) : null;
   let x0, W, H, py, yb, fd = 0.6, frame = null;
+  // turned to project north, each string of dimensions goes on the side of the lot that ends up at the page's right or
+  // bottom (Kai's conventions): a half turn puts the depths on the lot's left and the widths along its rear, a quarter
+  // turn swaps them
+  const T = B.turn || 0, vRight = T === 0 || T === 90, hBottom = T === 0 || T === -90;
+  // two strings, as a drawing has them (9 Dec 2026, Kai: "afix spacing of dimension lines"): the parts (the yards, the
+  // buildings, the courtyard between them) nearest the lot, the whole further out, a set step apart; the margins hold
+  // both, and the street's, the lane's and the neighbours' names stand clear of them
+  const off = bb ? 1.2 : 1.0, band = f => off + f * 4.6;
   if (bb) {
     const lx0 = Math.min(bb[0], minX), lx1 = Math.max(bb[2], maxX), ly0 = Math.min(bb[1], minY), ly1 = Math.max(bb[3], maxY);
-    const rear = laneBehind(B.site.site) ? 7 : 4, front = 7.5;
+    let rear = laneBehind(B.site.site) ? 7 : 4, front = 7.5;
+    fd = r2(Math.max(0.6, Math.min(1.0, r2(ly1 + rear - (ly0 - front)) / 55)));
+    // the street's name past the strings where they run along the front; the strings in the lane where they run along
+    // the rear, the lane's name then beside them
+    if (hBottom) front = Math.max(front, r2(band(fd) + fd * 2.2));
+    else rear = Math.max(rear, r2(band(fd) + 0.8));
     H = r2(ly1 + rear - (ly0 - front));
     // a tall drawing is held by the screen's height, so the sides show the neighbours for nothing; a wide one keeps
-    // them narrow
-    const side = Math.max(4.5, Math.min(14, (H * 0.95 - (lx1 - lx0)) / 2));
+    // them narrow; never narrower than the strings
+    const side = Math.max(4.5, r2(band(fd) + 0.8), Math.min(14, (H * 0.95 - (lx1 - lx0)) / 2));
     x0 = r2(lx0 - side); W = r2(lx1 + side - x0);
     py = y => r2(ly1 + rear - y);
     yb = py(ly0);
-    fd = r2(Math.max(0.6, Math.min(1.0, H / 55)));
-    frame = { lx0, lx1, ly0, ly1, side, rear, front };
+    frame = { lx0, lx1, ly0, ly1, side, rear, front, dims: { front: hBottom, right: vRight, band: r2(band(fd)) } };
   } else {
     // turned, the dimensions may fall on any side of the plates: room for them all round
-    const ML = B.turn ? 3.6 : B.many ? 1.8 : 0.8, MT = B.turn ? 4.6 : 1.0, MR = 3.6, MB = 4.6;
+    const DB = r2(band(fd) + 0.6);
+    // the street's line and name past the strings (canvasHtml's foot)
+    const ML = B.turn ? DB : B.many ? 1.8 : 0.8, MT = B.turn ? DB + 1 : 1.0, MR = DB, MB = DB + 2.2;
     x0 = r2(minX - ML); W = r2(maxX - minX + ML + MR);
     py = y => r2(MT + maxY - y);            // the lot's y runs up the page, away from the street
     yb = py(minY); H = r2(yb + MB);
@@ -360,41 +444,65 @@ function canvasHtml(keys = null) {
     s += `<rect class="hb-plate" x="${r2(P.x)}" y="${py(P.y + P.d)}" width="${r2(P.w)}" height="${r2(P.d)}" vector-effect="non-scaling-stroke"/>`;
     s += p.fl.zones.slice().sort((a, b) => isFixed(b) - isFixed(a)).map(z => blockHtml(z, p.bad, py, p.s.floors)).join("");
   }
-  // the buildings' names, beside each, the one in hand in ink
+  // the buildings' names, beside each, the one in hand in ink, on the side away from the depths' strings
   // (with the lot drawn, outside its line, clear of the property line in a narrow side yard)
-  if (B.many) s += parts.map(p => { const P = p.s.plate, cx = r2((frame ? Math.min(frame.lx0, minX) : minX) - 0.8), cy = r2(py(P.y + P.d / 2)), t = p.s.name || `Building ${p.i + 1}`;
+  if (B.many) s += parts.map(p => { const P = p.s.plate, cx = vRight ? r2((frame ? Math.min(frame.lx0, minX) : minX) - 0.8) : r2((frame ? Math.max(frame.lx1, maxX) : maxX) + 0.8), cy = r2(py(P.y + P.d / 2)), t = p.s.name || `Building ${p.i + 1}`;
     return `<text class="hb-bname${p.i === B.bi ? " on" : ""}" x="${cx}" y="${cy}" font-size="${r2(fit(t, 0.72, P.d - 0.4))}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${cx} ${cy})">${h(t)}</text>`; }).join("");
-  // the dimensions, thin: the depths up the right, the widths along the bottom; with the lot drawn, each chain runs
-  // from lot line to lot line, so the yards are measured too. A span too short for its figure has it further out.
+  // the dimensions, thin: the depths up the right, the widths along the bottom; with the lot drawn, each string runs
+  // from lot line to lot line, so the yards are measured too. The parts' string `off` from the lot, the whole's a step
+  // further; each figure beside its own line, outward, the same distance off it on every string; a part too short for
+  // its figure has it stepped half-way to the next string, so two short parts side by side do not read as one
   const edges = vs => vs.sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 0.05);
-  // turned to project north, each chain goes on the side of the lot that ends up at the page's right or bottom (Kai's
-  // conventions): a half turn puts the depths on the lot's left and the widths along its rear, a quarter turn swaps them
-  const T = B.turn || 0, vRight = T === 0 || T === 90, hBottom = T === 0 || T === -90;
-  const off = frame ? 1.2 : 1.0, sv = vRight ? 1 : -1, sh = hBottom ? 1 : -1;
+  const sv = vRight ? 1 : -1, sh = hBottom ? 1 : -1, step = r2(fd * 3.2), gap = r2(fd * 0.9);
   const dx = r2(vRight ? (frame ? frame.lx1 : maxX) + off : (frame ? frame.lx0 : minX) - off);
   const dy = r2(hBottom ? yb + off : py(frame ? frame.ly1 : maxY) - off);
   const tick = (x, y) => `<line class="hb-dim" x1="${r2(x - 0.22)}" y1="${r2(y + 0.22)}" x2="${r2(x + 0.22)}" y2="${r2(y - 0.22)}" vector-effect="non-scaling-stroke"/>`;
+  const wordW = len => metres(len).length * 0.55 * fd;
   const ys = edges([...Ps.flatMap(p => [r2(p.y), r2(p.y + p.d)]), ...(bb ? [r2(bb[1]), r2(bb[3])] : [])]);
+  const vText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${fd}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${x} ${y})">${metres(len)}</text>`;
+  const hText = (x, y, len) => `<text class="hb-dim-t" x="${x}" y="${y}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
   let d = `<line class="hb-dim" x1="${dx}" x2="${dx}" y1="${py(ys[ys.length - 1])}" y2="${py(ys[0])}" vector-effect="non-scaling-stroke"/>`;
+  const vWhole = ys.length > 2, dx2 = r2(dx + sv * step);
   for (const y of ys) {
     const on = Ps.filter(p => Math.abs(p.y - y) < 0.06 || Math.abs(p.y + p.d - y) < 0.06);
     const from = vRight ? (on.length ? Math.max(...on.map(p => p.x + p.w)) : bb[2]) : (on.length ? Math.min(...on.map(p => p.x)) : bb[0]);
-    d += `<line class="hb-dim" x1="${r2(from + 0.25 * sv)}" x2="${r2(dx + 0.3 * sv)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
+    // the lot's own lines run on to the whole's string
+    const end = vWhole && (y === ys[0] || y === ys[ys.length - 1]) ? dx2 : dx;
+    d += `<line class="hb-dim" x1="${r2(from + 0.25 * sv)}" x2="${r2(end + 0.3 * sv)}" y1="${py(y)}" y2="${py(y)}" vector-effect="non-scaling-stroke"/>${tick(dx, py(y))}`;
   }
   for (let i = 1; i < ys.length; i++) {
-    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + sv * fd * (len >= 2.2 ? 0.85 : 2.1));
-    if (len >= 0.3) d += `<text class="hb-dim-t" x="${tx}" y="${cy}" font-size="${fd}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${metres(len)}</text>`;
+    const len = ys[i] - ys[i - 1], cy = r2(py((ys[i] + ys[i - 1]) / 2)), tx = r2(dx + sv * (len >= wordW(len) + 0.4 ? gap : gap + step / 2));
+    if (len >= 0.3) d += vText(tx, cy, len);
+  }
+  if (vWhole) {
+    const a = ys[0], b = ys[ys.length - 1], tx = r2(dx2 + sv * gap);
+    d += `<line class="hb-dim" x1="${dx2}" x2="${dx2}" y1="${py(b)}" y2="${py(a)}" vector-effect="non-scaling-stroke"/>${tick(dx2, py(a))}${tick(dx2, py(b))}${vText(tx, r2(py((a + b) / 2)), b - a)}`;
   }
   const xe = edges([...Ps.flatMap(p => [r2(p.x), r2(p.x + p.w)]), ...(bb ? [r2(bb[0]), r2(bb[2])] : [])]);
+  const hWhole = xe.length > 2, dy2 = r2(dy + sh * step);
   d += `<line class="hb-dim" x1="${xe[0]}" x2="${xe[xe.length - 1]}" y1="${dy}" y2="${dy}" vector-effect="non-scaling-stroke"/>`;
   for (const x of xe) {
     const on = Ps.filter(p => Math.abs(p.x - x) < 0.06 || Math.abs(p.x + p.w - x) < 0.06);
     const from = hBottom ? (on.length ? py(Math.min(...on.map(p => p.y))) : py(bb[1])) : (on.length ? py(Math.max(...on.map(p => p.y + p.d))) : py(bb[3]));
-    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(from + 0.25 * sh)}" y2="${r2(dy + 0.3 * sh)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
+    const end = hWhole && (x === xe[0] || x === xe[xe.length - 1]) ? dy2 : dy;
+    d += `<line class="hb-dim" x1="${x}" x2="${x}" y1="${r2(from + 0.25 * sh)}" y2="${r2(end + 0.3 * sh)}" vector-effect="non-scaling-stroke"/>${tick(x, dy)}`;
   }
+  // a part too short for its figure at an end of the string (a side yard, as a rule) has it past that end, beside the
+  // string, clear of the lot's lines (9 Dec 2026: "1.22 m" stood across the lot line and the whole's string)
+  // (a board turned so its words are turned back, figures/common.js upright, runs a word the other way from its anchor)
+  const tt = (((T % 360) + 540) % 360) - 180, flipped = !(tt <= 90 && tt > -90);
   for (let i = 1; i < xe.length; i++) {
     const len = xe[i] - xe[i - 1];
-    if (len >= 0.3) d += `<text class="hb-dim-t" x="${r2((xe[i] + xe[i - 1]) / 2)}" y="${r2(dy + sh * fd * (len >= 2.2 ? 1 : 2.2))}" font-size="${fd}" text-anchor="middle" dominant-baseline="central">${metres(len)}</text>`;
+    if (len < 0.3) continue;
+    if (len >= wordW(len) + 0.4) { d += hText(r2((xe[i] + xe[i - 1]) / 2), r2(dy + sh * gap), len); continue; }
+    const first = i === 1, last = i === xe.length - 1, ty = r2(dy + sh * gap);
+    const anchor = first !== flipped ? "end" : "start";
+    if (first || last) d += `<text class="hb-dim-t" x="${r2(first ? xe[0] - 0.3 : xe[xe.length - 1] + 0.3)}" y="${ty}" font-size="${fd}" text-anchor="${anchor}" dominant-baseline="central">${metres(len)}</text>`;
+    else d += hText(r2((xe[i] + xe[i - 1]) / 2), r2(dy + sh * (gap + step / 2)), len);
+  }
+  if (hWhole) {
+    const a = xe[0], b = xe[xe.length - 1];
+    d += `<line class="hb-dim" x1="${a}" x2="${b}" y1="${dy2}" y2="${dy2}" vector-effect="non-scaling-stroke"/>${tick(a, dy2)}${tick(b, dy2)}${hText(r2((a + b) / 2), r2(dy2 + sh * gap), b - a)}`;
   }
   s += `<g class="hb-dims" aria-hidden="true">${d}</g>`;
   // the north arrow at the bottom right (Kai's conventions): in the lot's frame unturned; turned, at the page's own
@@ -403,13 +511,15 @@ function canvasHtml(keys = null) {
   if (frame) {
     // the street named in it
     const st = B.site.ctx, name = (st.osm && st.osm.frontStreet) || (st.street && st.street.name !== "street" ? st.street.name : "") || "The street";
-    s += `<text class="hb-street-t" x="${r2((frame.lx0 + frame.lx1) / 2)}" y="${r2(yb + frame.front * 0.66)}" font-size="${r2(fd * 1.35)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>`;
+    // past the strings where they run along the front
+    s += `<text class="hb-street-t" x="${r2((frame.lx0 + frame.lx1) / 2)}" y="${r2(yb + (frame.dims.front ? frame.dims.band + fd * 1.2 : frame.front * 0.66))}" font-size="${r2(fd * 1.35)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>`;
     if (B.bearing != null && !T) arrow = northArrow(frame.lx1 + Math.min(frame.side, 6) * 0.55, yb + frame.front * 0.62, B.bearing, fd * 0.95);
   } else {
-    const MR = 3.6;
-    s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${r2(yb + 2.7)}" y2="${r2(yb + 2.7)}" vector-effect="non-scaling-stroke"/>
-      <text class="hb-street-t" x="${r2((minX + maxX) / 2)}" y="${r2(yb + 3.6)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>`;
-    if (B.bearing != null && !T) arrow = northArrow(maxX + MR - 1.55, yb + 2.6, B.bearing, 0.8);
+    // the street past the strings of dimensions along the front
+    const MR = r2(band(fd) + 0.6), sy = r2(yb + band(fd) + 0.5);
+    s += `<line class="hb-street" x1="${x0}" x2="${r2(maxX + 0.6)}" y1="${sy}" y2="${sy}" vector-effect="non-scaling-stroke"/>
+      <text class="hb-street-t" x="${r2((minX + maxX) / 2)}" y="${r2(sy + 0.9)}" font-size="0.9" text-anchor="middle" dominant-baseline="central">The street</text>`;
+    if (B.bearing != null && !T) arrow = northArrow(maxX + MR - 1.55, r2(sy + 0.4), B.bearing, 0.8);
   }
   if (keys) {
     if (court) keys.set("Courtyard", COURT_TONE);
@@ -466,11 +576,17 @@ function siteHtml(fr, x0, W, H, py, fd) {
   // the names: the lane behind, the neighbours either side where there is room, other streets the context names
   const front = (ctx.osm && ctx.osm.frontStreet) || (ctx.street && ctx.street.name);
   const label = (t, x, y, a = 0, cls = "hb-ctx-t") => `<text class="${cls}" x="${r2(x)}" y="${r2(y)}" font-size="${fd}" text-anchor="middle" dominant-baseline="central"${a ? ` transform="rotate(${a} ${r2(x)} ${r2(y)})"` : ""}>${h(t)}</text>`;
-  if (laneBehind(site)) g += label("Lane", (fr.lx0 + fr.lx1) / 2, py(fr.ly1 + fr.rear * 0.5));
+  // the lane's name in the lane; where the strings of dimensions run along it, beside the lot, away from the depths'
+  // string (9 Dec 2026: "14.7 m" sat on "Lane")
+  const dm = fr.dims || { front: true, right: true, band: 0 };
+  if (laneBehind(site)) g += dm.front ? label("Lane", (fr.lx0 + fr.lx1) / 2, py(fr.ly1 + fr.rear * 0.5))
+    : label("Lane", dm.right ? fr.lx0 - fr.side * 0.62 : fr.lx1 + fr.side * 0.62, py(fr.ly1 + Math.min(fr.rear * 0.5, 3.6)));
   const streetOn = k => (site && site.lot_edges && site.lot_edges[k] === "street") || ctx.cross.some(c => c.side === k);
+  // a neighbour's name past the depths' strings on their side
+  const out = k => (dm.right === (k === "right") ? Math.max(fr.side * 0.6, dm.band + fd * 1.1) : fr.side * 0.55);
   if (fr.side >= 7) {
-    if (!streetOn("left")) g += label("Neighbour", fr.lx0 - fr.side * 0.55, py((fr.ly0 + fr.ly1) / 2), -90);
-    if (!streetOn("right")) g += label("Neighbour", fr.lx1 + fr.side * 0.62, py((fr.ly0 + fr.ly1) / 2), 90);
+    if (!streetOn("left") && out("left") + fd * 0.6 < fr.side) g += label("Neighbour", fr.lx0 - out("left"), py((fr.ly0 + fr.ly1) / 2), -90);
+    if (!streetOn("right") && out("right") + fd * 0.6 < fr.side) g += label("Neighbour", fr.lx1 + out("right"), py((fr.ly0 + fr.ly1) / 2), 90);
   }
   for (const l of ctx.labels || []) {
     if (!l.text || l.text === front || ["lane", "neighbour", "street"].includes(l.text)) continue;
@@ -485,26 +601,33 @@ function siteHtml(fr, x0, W, H, py, fd) {
 /* One block at its place; `floors` are its building's (a home over several floors reads its whole area). */
 function blockHtml(z, bad, py, floors) {
     const fixed = isFixed(z), on = B.sel === z._id, prob = bad.get(z._id);
-    const fs = Math.max(0.42, Math.min(1.05, z.w / 3.4, z.d / 2.6));
+    // the block as the page shows it, its words turned back to read level (9 Dec 2026, Kai: "the fonts and text is quite
+    // squished in some of the drawings": on a board turned to north the area read above the name, and on a quarter turn
+    // the words ran up the block, sized to its other side); `T` the board's turn, `pw` × `ph` the block on the page
+    const T = B.turn || 0, q = Math.abs(T) === 90, pw = q ? z.d : z.w, ph = q ? z.w : z.d;
+    const fs = Math.max(0.42, Math.min(1.05, pw / 3.4, ph / 2.6));
     const cx = r2(z.x + z.w / 2), cy = r2(py(z.y + z.d) + z.d / 2);
+    const level = T ? ` transform="rotate(${-T} ${cx} ${cy})"` : "";
     const span = spanOf(z), many = span > 1;
     // a home over several floors: its whole area, which is what the memo and the households read
     const area = isUnit(z) && many ? homeM2(z, floors) : Math.round(z.w * z.d);
     const words = `${nameOf(z)}${z.accessible ? ", accessible" : ""}`;
-    const room = z.w - 0.3;
+    const room = pw - 0.4;
     const name = fit(words, fs, room) >= 0.5 ? words : nameOf(z).split(/[ ,]/)[0];
     const nfs = fit(name, fs, room);
     const m2w = `${area} m²${many ? ` · ${span} floors` : ""}`;
     const m2t = fit(m2w, fs * 0.8, room) >= 0.42 ? m2w : `${area} m²`;
     const mfs = fit(m2t, fs * 0.8, room);
+    // a word smaller than this is not read but guessed at: left off, the block's name and area are in its label
+    const MIN_FS = 0.4;
     const label = fixed ? `${longOf(z)}, fixed`
       : isOut(z) ? `${longOf(z)}; it moves along the courtyard with the up and down arrows`
       : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
     return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
         <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
-        ${nfs >= 0.3 && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central">${h(name)}</text>` : ""}
-        ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= 0.3 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central">${m2t}</text>` : ""}
-        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central">${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}
+        ${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
+        ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= MIN_FS ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central"${level}>${m2t}</text>` : ""}
+        ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}
       </g>`;
 }
 
@@ -537,7 +660,10 @@ function render(focusId = null) {
     return `<button type="button" class="segbtn" data-hb-floor="${lv}" aria-pressed="${lv === B.level}">${floorWord({ level: lv })} <span class="cont">· ${n}</span>${p ? `<span class="hb-dot" aria-label="something to fix"></span>` : ""}</button>`;
   }).join("")}</div>`;
   const inB = B.many && B.name ? ` in the ${h(B.name.toLowerCase())},` : "";
-  const tools = sel && sel.fl === fl && isOut(sel.z)
+  const tools = B.sel === STAIR_ID && B.between
+    ? `<p class="hb-sel"><b>Exit stair</b> <span class="cont">· outside, ${stairWords()}. Drag it along the courtyard or across it to the other building's walkway, or use the arrow keys; it stands on every floor.</span></p>
+       <button type="button" class="btn btn-small" id="hb-turn">Turn it</button>`
+    : sel && sel.fl === fl && isOut(sel.z)
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· outside, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m. Drag it along the courtyard, or use the up and down arrows: it moves on every floor.</span></p>`
     : sel && sel.fl === fl
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">·${inB} ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
@@ -560,14 +686,13 @@ function render(focusId = null) {
         <ul>${trays.map(({ t, s }) => { const where = B.many && s.name ? ` of the ${s.name.toLowerCase()}` : "";
           return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord({ level: B.level }).toLowerCase())} floor${h(where)}, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
     : "";
-  const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
   const kinds = new Map();
   const canvas = canvasHtml(kinds);
   for (const [, f] of at(B.level)) for (const z of f.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
   const anyBad = B.list.some(s => s.floors.some(f => problems(f, s.plate).size));
-  const dirty = B.list.some(s => s.dirty);
+  const dirty = B.list.some(s => s.dirty) || !!B.stairDirty;
   const off = B.out ? offRoute(fl) : 0;
   // several buildings: each one's homes on its floors, after the whole count
   const each = B.many ? ` (${B.list.map(s => `${String(s.name || "a building").toLowerCase()} ${homesIn(s.floors)} of ${s.own}`).join(", ")})` : "";
@@ -583,7 +708,7 @@ function render(focusId = null) {
     ? " The stair stands outside, between the two buildings: drag it along the courtyard."
     : fixedWords()) + (!B.many ? ""
     : ` The ${B.list.length === 2 ? "two" : B.list.length} buildings are drawn where they stand on the lot${B.list.length === 2 ? ", the courtyard between them" : ""}; a block in either moves.`
-      + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: it is the form's, chosen at 03 (\"Upper homes reached by\")." : ""));
+      + (B.between ? " The one exit stair stands outside in the courtyard and the upper homes reach it along the open walkways: drag it along the courtyard or across it, or pick it and turn it." : ""));
   body.innerHTML = `${stair}${floors}
     <div class="hb-tools">${tools}</div>
     <div class="hb-canvas">${canvas}</div>
@@ -788,6 +913,56 @@ function moveStair(y) {
   return true;
 }
 
+/* The one exit stair between a courtyard form's two buildings (B.between; 9 Dec 2026, Kai: "allow users to change and
+   rotate location of exit stair"): it moves along the courtyard, goes across it to the other building's walkway, and
+   turns, its two flights running along the buildings or across the courtyard; a bridge to the far walkway follows it.
+   ffm/stair_between.py courtyard_plan places it from option.massing.between's `x_m`, `against` and `turned` once the plans
+   are used; this is its twin, so the board shows it at once. `want` {x, against, turned}: {against, stair, bridges}, or
+   {why} where it does not fit. */
+function placeStair(bw, want) {
+  const plates = B.list.map(s => s.plate).slice().sort((a, b) => a.y - b.y), F = plates[0], R = plates[plates.length - 1];
+  const sp = bw.spec || {}, walk = Number(sp.walk_m) || 1.2, land = Number(sp.landing_m) || 1.2;
+  const sl = Number(sp.stair_l_m) || STAIR_D_M, sd = Number(sp.stair_d_m) || 2.4;
+  const lvOf = k => ((bw.walks || []).find(w => w.building === k) || {}).levels || [];
+  const atF = lvOf("front"), atR = lvOf("rear");
+  const turned = !!want.turned, w = turned ? sd : sl, d = turned ? sl : sd;
+  const faceF = F.y + F.d, faceR = R.y, gap = faceR - faceF;
+  const x0 = Math.max(F.x, R.x), x1 = Math.min(F.x + F.w, R.x + R.w);
+  if (x1 - x0 < w - EPS) return { why: `The two buildings face each other across ${fmtNum(r2(x1 - x0))} m, under the ${fmtNum(w)} m the stair runs along them.` };
+  const need = d + (atF.length ? walk : 0) + (atR.length ? walk : 0);
+  if (gap < need - EPS) return { why: turned
+    ? `Turned, the stair runs ${fmtNum(sl)} m across the courtyard, which is ${fmtNum(r2(gap))} m deep with ${fmtNum(r2(need - d))} m of walkways: a deeper courtyard, chosen with the form at 03, makes room.`
+    : `The courtyard is ${fmtNum(r2(gap))} m deep, under the ${fmtNum(r2(need))} m the walkways and the stair take.` };
+  const against = want.against === "rear" || want.against === "front" ? want.against : bw.against || "front";
+  const x = r2(Math.min(Math.max(snap(want.x != null ? want.x : x0 + (x1 - x0 - w) / 2), x0), x1 - w));
+  const y = against === "front" ? r2(faceF + (atF.length ? walk : 0)) : r2(faceR - (atR.length ? walk : 0) - d);
+  const far = against === "front" ? atR : atF;
+  const [a, b] = against === "front" ? [y + d, faceR - walk] : [faceF + walk, y];
+  const bridges = far.length && b - a > 0.05 ? [{ x, y: r2(a), w: r2(land), d: r2(b - a), levels: far.slice() }] : [];
+  return { against, stair: { x, y, w: r2(w), d: r2(d), turned }, bridges };
+}
+
+/* The stair moved, sent across or turned: `change` over where it stands now. False, with the reason said, where it does
+   not fit, or where nothing moved. */
+function setStair(change) {
+  const bw = B.between, st = bw && bw.stair;
+  if (!st) return false;
+  const now = { x: st.x, against: bw.against, turned: !!st.turned };
+  const r = placeStair(bw, { ...now, ...change });
+  if (r.why) { setStatus(r.why, "info"); return false; }
+  if (Math.abs(r.stair.x - st.x) < EPS && r.against === now.against && r.stair.turned === now.turned) return false;
+  Object.assign(st, r.stair);
+  bw.bridges = r.bridges;
+  bw.against = r.against;
+  B.stairDirty = true;
+  return true;
+}
+const stairWords = () => {
+  const bw = B.between, st = bw.stair, near = bw.against === "rear" ? "rear" : "front";
+  const name = k => { const s = B.list.slice().sort((a, b) => a.plate.y - b.plate.y)[k === "front" ? 0 : B.list.length - 1]; return String((s && s.name) || `${k} building`).toLowerCase(); };
+  return `${fmtNum(r2(st.w))} × ${fmtNum(r2(st.d))} m, against the ${h(name(near))}'s walkway, its flights ${st.turned ? "across the courtyard" : "along the buildings"}`;
+};
+
 /* What leads to the stair outside on a floor: the stair, the walkways, and the halls that meet them. */
 function route(fl) {
   const r = fl.zones.filter(z => isOut(z) || isWalk(z));
@@ -812,6 +987,12 @@ function useThem() {
     return zones;
   };
   const lay = Object.assign({}, state.option.layout || {});
+  // the stair between the buildings where it was moved or turned (`placeStair`; stair_between.courtyard_plan reads it)
+  if (B.stairDirty && B.between && B.between.stair) {
+    const ms = Object.assign({}, state.option.massing || {}), st = B.between.stair;
+    ms.between = Object.assign({}, ms.between || {}, { x_m: st.x, against: B.between.against, turned: !!st.turned });
+    state.option.massing = ms;
+  }
   if (B.many) {
     // a form of several buildings, as the block editor writes it: the first building's plans as `layout.zones`, another's
     // under `layout.by_building[<key>]`; only the buildings changed here, so the others keep the form's own plans
@@ -837,7 +1018,10 @@ function useThem() {
 function wire(body) {
   $$("[data-hb-floor]", body).forEach(b => b.addEventListener("click", () => { setLevel(Number(b.dataset.hbFloor)); render(); const again = $(`[data-hb-floor="${B.level}"]`); if (again) again.focus(); }));
   const on = (sel, fn) => { const b = $(sel, body); if (b) b.addEventListener("click", fn); };
-  on("#hb-turn", () => { const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id); });
+  on("#hb-turn", () => {
+    if (B.sel === STAIR_ID) { if (setStair({ turned: !B.between.stair.turned })) { render(STAIR_ID); setStatus(`The exit stair turned: its flights run ${B.between.stair.turned ? "across the courtyard" : "along the buildings"}.`, "ok"); } return; }
+    const s = zoneById(B.sel); if (s && turn(s.z)) render(s.z._id);
+  });
   on("#hb-aside", () => { const s = zoneById(B.sel); if (s) { putAside(s.z); render(); const t = $$(".hb-place").pop(); if (t) t.focus(); } });
   $$("[data-hb-place]", body).forEach(b => b.addEventListener("click", () => {
     const id = Number(b.dataset.hbPlace);
@@ -884,6 +1068,16 @@ function wire(body) {
   };
   svg.addEventListener("pointerdown", e => {
     const g = e.target.closest(".hb-b");
+    // the exit stair between the buildings: along the courtyard and across it (`placeStair`)
+    if (g && Number(g.dataset.id) === STAIR_ID && B.between) {
+      e.preventDefault();
+      const pt = toSvg(e), st = B.between.stair;
+      B.sel = STAIR_ID;
+      B.drag = { between: true, sx: pt.x, sy: pt.y, x0: st.x, cy0: st.y + st.d / 2, moved: false };
+      svg.setPointerCapture(e.pointerId);
+      redrawCanvas();
+      return;
+    }
     const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
     if (!s || isFixed(s.z)) { if (B.sel != null) { B.sel = null; render(); } return; }
     e.preventDefault();
@@ -897,6 +1091,13 @@ function wire(body) {
     const D = B.drag;
     if (!D) return;
     const pt = toSvg(e);
+    if (D.between) {
+      // along: the pointer's run along the faces; across: to the walkway of the building the stair's middle is nearer
+      const plates = B.list.map(s => s.plate).slice().sort((a, b) => a.y - b.y);
+      const mid = (plates[0].y + plates[0].d + plates[plates.length - 1].y) / 2, cy = D.cy0 - (pt.y - D.sy);
+      if (setStair({ x: D.x0 + (pt.x - D.sx), against: cy > mid ? "rear" : "front" })) { D.moved = true; redrawCanvas(); }
+      return;
+    }
     if (D.stair) {
       // the stair outside moves along the courtyard only, on every floor
       if (moveStair(D.y0 - (pt.y - D.sy))) { D.moved = true; redrawCanvas(); }
@@ -908,11 +1109,24 @@ function wire(body) {
     D.moved = true;
     redrawCanvas();
   });
-  const end = () => { const D = B.drag; if (!D) return; B.drag = null; render(D.z._id); };
+  const end = () => { const D = B.drag; if (!D) return; B.drag = null; render(D.between ? STAIR_ID : D.z._id); };
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
   svg.addEventListener("keydown", e => {
     const g = e.target.closest && e.target.closest(".hb-b");
+    if (g && Number(g.dataset.id) === STAIR_ID && B.between) {
+      // the exit stair between the buildings: along the courtyard by the arrows, across it to the other walkway, R turns it
+      const kv = keyVec(e.key, e.shiftKey ? 2 : SNAP);
+      let moved = null;
+      if (kv && kv[0]) moved = setStair({ x: B.between.stair.x + kv[0] });
+      else if (kv && kv[1]) moved = setStair({ against: kv[1] > 0 ? "rear" : "front" });
+      else if (e.key === "r" || e.key === "R") moved = setStair({ turned: !B.between.stair.turned });
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); B.sel = B.sel === STAIR_ID ? null : STAIR_ID; render(STAIR_ID); return; }
+      else if (e.key === "Escape") { B.sel = null; render(); return; }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); setStatus("The exit stair stays: the upper homes reach it. Move it or turn it.", "info"); return; }
+      if (moved !== null) { e.preventDefault(); B.sel = STAIR_ID; if (moved) render(STAIR_ID); }
+      return;
+    }
     const s = g && g.dataset.id ? pick(Number(g.dataset.id)) : null;
     if (!s || isFixed(s.z)) return;
     const step = e.shiftKey ? 2 : SNAP;

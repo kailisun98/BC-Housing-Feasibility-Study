@@ -3961,6 +3961,18 @@ from the existing options". Kai saved Section 11 (`02 A2\00 Research\zoning-by-l
   the verdict, and how many things are open, pointing at `where` (on screen section 3 "What should be resolved?", in
   the summary the checklist on the last page). Gone: what was tested, the rooms, the footprint, the building area, the
   cost (the title block, the build table, the Cost tab, the drawings) and the screen's own open-items list (`.plain-open`).
+- **A laneway house's area schedule is its rooms** (Kai: "change the area schedule in this case by listing rooms and
+  breakdowns. add an area schedule to the summary sheet as well"). `lane-plans.js` `laneSchedule(run)` reads the room
+  sketch (`laneLayout`): the rooms floor by floor (the entry's two pieces one row, repeated names numbered, the stair on
+  each floor, sorted by use then size), each floor's sum, and the areas by use (`USES`: living, bedrooms, bathrooms and
+  laundry, storage, den and flex, entry/hall/stair, garage) a column a floor; areas to the plate's outline, no walls off
+  (`laneScheduleNote` says so and compares the rooms' sum with the mass's `gfa_m2`). `laneScheduleHtml` replaces
+  `areaScheduleHtml` and `archUnitsHtml` in memo.js for a laneway run; `wireAreaSchedule` (operator.js) downloads
+  `laneScheduleCsv`. The summary (`plain.js` `areasSection`) carries the same two tables after the room plans, or for
+  any other build the first plans' schedule a row a floor (homes, by type, gross); 4 pages on 2565 Dundas St through
+  `/api/pdf`. `tests/test_lane_schedule.py`. Port 8840 was another chat's static build that evening: print from a free
+  port. Kai's 2565 Dundas St screenshot without the house in the section was older code (the local run draws "kept,
+  6.3 m").
 
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 

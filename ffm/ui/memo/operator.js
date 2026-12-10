@@ -16,6 +16,7 @@ import { markStale, saveDraft } from "../files.js";
 import { briefEditor, wireBriefEditor } from "../brief.js";
 import { myName, setIssueName } from "../issue.js";
 import { renderMemo } from "./memo.js";
+import { isLaneway, laneSchedule, laneScheduleCsv } from "../figures/lane-plans.js";
 
 // the operator's name is the browser's one name (issue.js, 26 Nov 2026: it was kept here apart, typed a third time);
 // a name kept here before is still read once
@@ -230,10 +231,12 @@ export function areaScheduleCsv(s) {
 
 export function wireAreaSchedule(run) {
   const b = $("#area-csv");
+  // a laneway house's schedule is its rooms (figures/lane-plans.js laneSchedule), the CSV too
+  const lane = isLaneway(run) ? laneSchedule(run) : null;
   const s = (run.layout || {}).area_schedule;
-  if (!b || !s) return;
+  if (!b || !(lane || s)) return;
   b.addEventListener("click", () => {
-    const blob = new Blob([areaScheduleCsv(s)], { type: "text/csv" });
+    const blob = new Blob([lane ? laneScheduleCsv(lane) : areaScheduleCsv(s)], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${String(run.run_id || "run").replace(/\//g, "-")}-area-schedule.csv`;

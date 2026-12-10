@@ -13,7 +13,7 @@ import { dateWords } from "./memo.js";
 import { downloadPackage } from "../handoff.js";
 import { loadPaper } from "../core/lazy.js";
 import { todoOf, whoOf } from "./lanes.js";
-import { axonOf, isLaneway, lanePlans } from "../figures/lane-plans.js";
+import { axonOf, isLaneway, lanePlans, laneSchedule, laneScheduleNote, laneScheduleTables } from "../figures/lane-plans.js";
 
 const INTENT_WORDS = { convert: "keep the house and divide it into homes", laneway: "keep the house and add a laneway house",
   both: "divide the house and add a laneway house", rebuild: "take the house down and build new" };
@@ -159,6 +159,29 @@ function limitRows(run) {
     .map(r => ({ figure: lane && /yard/i.test(r.figure) && !/laneway_house/.test(r.rule_id || "") ? `${r.figure}, the house kept` : r.figure, yours:`${fmtNum(Math.round(r.proposed * 100) / 100)}${r.unit ? ` ${r.unit}` : ""}`, limit: `${fmtNum(r.limit)}${r.unit ? ` ${r.unit}` : ""}`, word: PLAIN_STATUS_WORD[r.status] || r.status }));
 }
 
+/* The area schedule for the summary (9 Dec 2026, Kai: "add an area schedule to the summary sheet as well"): a laneway
+   house's rooms and their areas by use (lane-plans.js); any other building the first plans' schedule, a row a floor with
+   its homes and gross area (layout.area_schedule). Empty where the run has neither. */
+const TYPE_WORD = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+", four_bed: "4-bed" };
+function areasSection(run, esc) {
+  const S = laneSchedule(run);
+  if (S) {
+    const T = laneScheduleTables(S);
+    return `<section class="areas"><h2>Area schedule</h2>
+<p class="meta">The laneway house room by room, about ${fmtNum(Math.round(S.total * 10) / 10)} m² on ${S.floors.length === 1 ? "one floor" : `${S.floors.length} floors`}, as the sketch shares out its floors.</p>
+${T.rooms}<h3>By use</h3>${T.uses}<p class="note">${esc(laneScheduleNote(S))}</p></section>`;
+  }
+  const s = (run.layout || {}).area_schedule;
+  if (!s || !(s.floors || []).length) return "";
+  const m2 = v => Math.round(Number(v) || 0).toLocaleString("en-CA");
+  const types = r => Object.entries(r.homes || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${TYPE_WORD[k] || k}`).join(", ");
+  const row = (r, cls = "") => `<tr${cls ? ` class="${cls}"` : ""}><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.homes_total)}</td><td>${esc(types(r))}</td><td class="num">${m2(r.gross_m2)}</td></tr>`;
+  return `<section class="areas"><h2>Area schedule</h2>
+<table class="area-table"><thead><tr><th scope="col">Floor</th><th scope="col" class="num">Homes</th><th scope="col">By type</th><th scope="col" class="num">Gross m²</th></tr></thead>
+<tbody>${s.floors.map(r => row(r)).join("")}${row({ name: "In all", homes_total: s.totals.homes_total, homes: s.totals.homes, gross_m2: s.totals.gross_m2 }, "total")}</tbody></table>
+<p class="note">From the first rough floor plans, each floor's area with its walls. A home on more than one floor is counted on the floor you enter it.</p></section>`;
+}
+
 /* The summary an owner keeps (9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a checklist of open
    items and who to consult"; then, the same day, "it should be a summary of the build with a screen cap of the axon. and
    checklist of things to verify and do with whom can solve it"): the build in figures beside its axonometric (FIG 01's
@@ -198,6 +221,12 @@ export function plainDocument(run) {
   .plans { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; } .plans figure { margin: 0; } .plans svg { display: block; max-width: 100%; height: auto; }
   ul.notes { font: 12.5px/1.5 system-ui, sans-serif; color: #5b6470; padding-left: 18px; margin: 8px 0 0; }
   .limits th, .limits td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid #eceef1; } .limits thead th { color: #5b6470; font-weight: 600; }
+  /* the area schedule: a laneway house's rooms by floor, each floor's sum, then by use; else a row a floor */
+  .area-table { margin-bottom: 8px; } .area-table th, .area-table td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #eceef1; }
+  .area-table thead th { color: #5b6470; font-weight: 600; } .area-table tbody th { font-weight: 400; } .area-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .area-table tr.floor-head th { padding-top: 10px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #5b6470; border-bottom: 1px solid #c9ced5; }
+  .area-table tr.sub th, .area-table tr.sub td { font-weight: 600; } .area-table tr.total th, .area-table tr.total td { font-weight: 700; border-top: 1.5px solid #1c2430; }
+  .area-table tr { break-inside: avoid; } .areas .note { margin-top: 6px; }
   table.check { margin-bottom: 6px; } table.check thead th { text-align: left; font-weight: 600; color: #5b6470; padding: 4px 8px 4px 0; border-bottom: 1.5px solid #1c2430; }
   table.check td { vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid #e3e6ea; } table.check tr { break-inside: avoid; }
   table.check .cb { width: 22px; } table.check td.who { width: 30%; } .contact { display: block; color: #5b6470; margin-top: 2px; }
@@ -226,6 +255,7 @@ ${plainSentences(run, "the checklist on the last page").map(s => `<p>${esc(s)}</
 ${plans ? `<h2>The rooms, roughly</h2>
 <div class="plans">${plans.plans.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b> · about ${fmtNum(p.area)} m²</figcaption></figure>`).join("")}</div>
 <ul class="notes"><li>Each room is drawn at about the size it could be, to show how the floors could be shared out. It is not a design: an architect draws the real plans.</li>${plans.L.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+${areasSection(run, esc)}
 ${limits.length ? `<h2>The zoning's figures</h2>
 <table class="limits"><thead><tr><th scope="col">Figure</th><th scope="col">This build</th><th scope="col">The limit</th><th scope="col">Reads</th></tr></thead><tbody>${limits.map(r => `<tr><td>${esc(r.figure)}</td><td>${esc(r.yours)}</td><td>${esc(r.limit)}</td><td>${esc(r.word)}</td></tr>`).join("")}</tbody></table>` : ""}
 <section class="checklist">

@@ -370,6 +370,98 @@ export function lanePlansHtml(run) {
     </section>`;
 }
 
+/* The laneway house's area schedule, room by room (9 Dec 2026, Kai: "change the area schedule in this case by listing
+   rooms and breakdowns. add an area schedule to the summary sheet as well"): the engine's schedule counts homes, cores
+   and circulation floor by floor, which says nothing of one house. This one lists the rooms the sketch draws (laneLayout),
+   floor by floor, with their sizes and areas and each floor's sum, then the same areas by use on each floor. The entry's
+   two pieces either side of the stair are one entry; a name that repeats in the house is numbered (Bedroom 1, 2); the
+   stair is listed on each floor it stands on. Areas are the plate cut into rooms, to its outline, with no walls taken
+   off. Pure. */
+const USE = { living: "live", dining: "live", kitchen: "live", primary: "sleep", bedroom: "sleep", loft: "sleep", bath: "wet", laundry: "wet",
+  storage: "store", den: "flex", flex: "flex", entry: "move", hall: "move", stair: "move", garage: "car" };
+const USES = [["live", "Living, dining and kitchen"], ["sleep", "Bedrooms"], ["wet", "Bathrooms and laundry"], ["store", "Storage"],
+  ["flex", "Den and flex rooms"], ["move", "Entry, hall and stair"], ["car", "Garage"]];
+const ORDER = Object.fromEntries(USES.map(([k], i) => [k, i]));
+const r1 = v => Math.round(v * 10) / 10;
+
+export function laneSchedule(run) {
+  const G = laneGeometry(run);
+  if (!G) return null;
+  const L = laneLayout(G.g);
+  const floors = L.floors.map(fl => {
+    const rows = [];
+    for (const r of fl.rooms) {
+      const one = r.key === "entry" && rows.find(x => x.key === "entry");
+      if (one) { one.area += r.area; one.size = ""; continue; }
+      rows.push({ key: r.key, use: USE[r.key] || "flex", name: r.name, size: `${r1(r.w).toFixed(1)} × ${r1(r.d).toFixed(1)}`, area: r.area });
+    }
+    rows.sort((a, b) => ORDER[a.use] - ORDER[b.use] || b.area - a.area);
+    return { name: fl.name, short: fl.level ? "Upper" : "Ground", rows, area: sum(rows, x => x.area) };
+  });
+  const all = floors.flatMap(f => f.rows), count = {}, seen = {};
+  all.forEach(r => { count[r.name] = (count[r.name] || 0) + 1; });
+  all.forEach(r => { if (r.key !== "stair" && count[r.name] > 1) r.name = `${r.name} ${(seen[r.name] = (seen[r.name] || 0) + 1)}`; });
+  const total = sum(floors, f => f.area);
+  const uses = USES.map(([key, label]) => ({ key, label, by: floors.map(f => sum(f.rows.filter(r => r.use === key), r => r.area)) }))
+    .map(u => ({ ...u, total: sum(u.by, x => x) })).filter(u => u.total > 0.05);
+  // the floor area the run tested (massing, as the title block and the summary say it)
+  const p = G.mass, tested = Number(p.gfa_m2) || null;
+  return { floors, uses, total, tested, notes: L.notes };
+}
+
+const m2 = v => r1(v).toFixed(1);
+const share = (v, t) => (t > 0 ? `${Math.round(v / t * 100)}%` : "");
+
+/* The schedule's two tables as HTML, for the page's card and the summary (each styles them its own way): the rooms by
+   floor, each floor's sum under its rooms; then the areas by use, a column a floor. */
+export function laneScheduleTables(S) {
+  const two = S.floors.length > 1;
+  const rooms = `<table class="plain area-table lane-rooms"><thead><tr><th scope="col">Room</th><th scope="col" class="num">About, m</th><th scope="col" class="num">Area m²</th><th scope="col" class="num">Share</th></tr></thead>
+    <tbody>${S.floors.map(f => `<tr class="floor-head"><th scope="colgroup" colspan="4">${h(f.name)}</th></tr>`
+      + f.rows.map(r => `<tr><th scope="row">${h(r.name)}</th><td class="num">${h(r.size)}</td><td class="num">${m2(r.area)}</td><td class="num">${share(r.area, S.total)}</td></tr>`).join("")
+      + `<tr class="sub"><th scope="row">${h(f.name)}, in all</th><td></td><td class="num">${m2(f.area)}</td><td class="num">${share(f.area, S.total)}</td></tr>`).join("")}
+      <tr class="total"><th scope="row">The house</th><td></td><td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
+  const head = `<th scope="col">Use</th>${two ? S.floors.map(f => `<th scope="col" class="num">${h(f.short)} m²</th>`).join("") : ""}<th scope="col" class="num">${two ? "Both floors" : "Area"} m²</th><th scope="col" class="num">Share</th>`;
+  const uses = `<table class="plain area-table lane-uses"><thead><tr>${head}</tr></thead>
+    <tbody>${S.uses.map(u => `<tr><th scope="row">${h(u.label)}</th>${two ? u.by.map(v => `<td class="num">${v > 0.05 ? m2(v) : "–"}</td>`).join("") : ""}<td class="num">${m2(u.total)}</td><td class="num">${share(u.total, S.total)}</td></tr>`).join("")}
+      <tr class="total"><th scope="row">The house</th>${two ? S.floors.map(f => `<td class="num">${m2(f.area)}</td>`).join("") : ""}<td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
+  return { rooms, uses };
+}
+
+/* What the schedule's areas are, in a sentence. */
+export function laneScheduleNote(S) {
+  const off = S.tested && Math.abs(S.tested - S.total) > 1;
+  return `Each room's area is the sketch's: the floor plate shared out to its outline, with no walls taken off, so on an architect's plans each room is a little smaller. ${off ? `The rooms add up to ${m2(S.total)} m²; the floor area tested is ${m2(S.tested)} m².` : `The rooms add up to the floor area tested, about ${m2(S.total)} m².`} The stair is counted on each floor it stands on.`;
+}
+
+/* The card in the Area schedule part, in place of the engine's (memo.js). */
+export function laneScheduleHtml(run) {
+  const S = laneSchedule(run);
+  if (!S) return "";
+  const T = laneScheduleTables(S);
+  return `<section class="card area-schedule lane-schedule" id="area-schedule" aria-labelledby="area-h">
+    <h2 id="area-h">Area schedule <span class="cont">· the laneway house room by room, about ${m2(S.total)} m² on ${S.floors.length === 1 ? "one floor" : `${S.floors.length} floors`}</span></h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="The rooms, floor by floor">${T.rooms}</div>
+    <h3 class="ls-h">By use</h3>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="The areas by use">${T.uses}</div>
+    <p class="cont">${h(laneScheduleNote(S))}</p>
+    <div class="form-actions"><button type="button" class="btn btn-small" id="area-csv">Download the area schedule (CSV)</button></div>
+  </section>`;
+}
+
+/* The same schedule as CSV: a row a room with its floor and use, each floor's sum, the house's. */
+export function laneScheduleCsv(S) {
+  const label = Object.fromEntries(USES);
+  const q = s => `"${String(s).replace(/"/g, '""')}"`;
+  const lines = [["Floor", "Room", "Use", "Width x depth (m)", "Area (m2)"].map(q).join(",")];
+  for (const f of S.floors) {
+    for (const r of f.rows) lines.push([q(f.name), q(r.name), q(label[r.use]), q(r.size.replace("×", "x")), r1(r.area).toFixed(1)].join(","));
+    lines.push([q(f.name), q("In all"), q(""), q(""), r1(f.area).toFixed(1)].join(","));
+  }
+  lines.push([q("The house"), q("In all"), q(""), q(""), r1(S.total).toFixed(1)].join(","));
+  return lines.join("\n") + "\n";
+}
+
 /* The laneway house in 3D, with the lot, the house kept and what is round it: FIG 01's axonometric at the angle last
    turned to (fig3d, VIEW3D). The engine's own axon sheet stacks the first plans' floors, which fill the plate on both
    floors; this one draws the mass as the run tested it, the upper floor stepped back. Null for any other run. */

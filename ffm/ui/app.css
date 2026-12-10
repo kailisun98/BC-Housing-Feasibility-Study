@@ -2070,6 +2070,16 @@ html:not(.settled) .panes { transition: none; }
 .operator-desk h2 .cont, .area-schedule h2 .cont { flex-basis: 100%; }
 .area-table td.num, .area-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .area-table tr.total th, .area-table tr.total td { font-weight: 600; border-top: 1px solid var(--ink); }
+/* a laneway house's schedule, room by room (figures/lane-plans.js laneScheduleHtml, 9 Dec 2026): a row naming each floor,
+   its rooms, the floor's sum; then the areas by use */
+.lane-schedule table { width: 100%; max-width: 720px; }
+.lane-schedule th { text-align: left; } .lane-schedule th.num { text-align: right; }
+/* a room's name reads as a name, not as table.plain's capitals (the column heads and the floor rows keep them) */
+.lane-schedule tbody th[scope="row"] { font-size: 13.5px; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 400; padding: 6px 8px 6px 0; }
+.lane-schedule tr.sub th[scope="row"], .lane-schedule tr.total th[scope="row"] { font-weight: 600; }
+.lane-rooms tr.floor-head th { padding-top: 14px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.lane-rooms tr.sub th, .lane-rooms tr.sub td { font-weight: 600; border-top: 1px solid var(--line); }
+.lane-schedule .ls-h { margin: 18px 0 6px; font-size: 14px; font-weight: 600; }
 .table-scroll { overflow-x: auto; }
 .table-scroll:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (pointer: coarse) { .op-fields input, .op-sign input { min-height: 44px; } }

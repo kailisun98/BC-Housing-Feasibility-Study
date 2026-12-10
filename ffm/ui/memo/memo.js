@@ -55,7 +55,7 @@ import { coopFrontHtml, wireCoopFront } from "./coop-front.js";
 import { cohousingCardHtml } from "../cohousing.js";
 import { coopFundingHtml } from "../coop-sheet.js";
 import { homesBoardHtml, wireHomesBoard } from "../homes-board.js";
-import { isLaneway, lanePlansHtml } from "../figures/lane-plans.js";
+import { isLaneway, lanePlansHtml, laneScheduleHtml } from "../figures/lane-plans.js";
 import { printEnquiry } from "./enquiry.js";
 
 // the drawings measure their labels against their card's width, which is 0 in a hidden tab: refit when shown
@@ -224,7 +224,9 @@ export function renderMemo(run) {
   // table the role promises sat on the third tab, behind the funders); the other layouts keep it at the head of Clauses
   const archFirst = state.mode === "architect";
   const desk = operatorDesk(run);
-  const areas = areaScheduleHtml(run);
+  // a laneway house's area schedule lists its rooms (figures/lane-plans.js, 9 Dec 2026): the engine's counts homes and cores
+  const lane = isLaneway(run);
+  const areas = lane ? laneScheduleHtml(run) : areaScheduleHtml(run);
   parts.push(`<div class="memo-tabs" id="memo-tabs" role="tablist" aria-label="The memo's parts" hidden></div>`);
   // the architect reads five parts (8 Dec 2026, Kai; memo/architect-read.js): Summary, Site plan, Drawings, Area schedule,
   // Ledger. The comparison keeps its own part while two runs are compared; the limits clause by clause, the clauses
@@ -261,7 +263,7 @@ export function renderMemo(run) {
     ${compare ? `<section class="memo-panel" id="panel-comparison" data-tab="comparison"><div class="memo-compare">${compare}</div></section>` : ""}
     <section class="memo-panel" id="panel-siteplan" data-tab="siteplan"><aside class="figures ar-siteplan"></aside></section>
     <section class="memo-panel${board ? " coop-draw" : ""}" id="panel-drawings" data-tab="drawings" data-label="${board ? "Homes and drawings" : "Drawings"}">${drawViewHtml(run, { homes: board })}${boardHtml}${figures}</section>
-    <section class="memo-panel" id="panel-areas" data-tab="areas">${archUnitsHtml(run)}${areas ? `<div class="memo-areas">${areas}</div>` : archUnitsHtml(run) ? "" : `<div class="card"><p class="quiet">No area schedule in this run: the plans could not be laid out.</p></div>`}</section>
+    <section class="memo-panel" id="panel-areas" data-tab="areas">${lane ? "" : archUnitsHtml(run)}${areas ? `<div class="memo-areas">${areas}</div>` : !lane && archUnitsHtml(run) ? "" : `<div class="card"><p class="quiet">No area schedule in this run: the plans could not be laid out.</p></div>`}</section>
     <section class="memo-panel" id="panel-ledger" data-tab="ledger">
       ${rest[0]}
       <details class="fold ar-fold"><summary>The zoning's limits, clause by clause, and the fire distances</summary>${guidelinesHtml(run)}</details>

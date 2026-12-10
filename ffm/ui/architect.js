@@ -815,6 +815,11 @@ function keyOf(el, root) {
   const d = el.dataset || {};
   if (d.answer) return d.value !== undefined ? `[data-answer="${d.answer}"][data-value="${d.value}"]` : `[data-answer="${d.answer}"]`;
   if (d.go) return `[data-go="${d.go}"]`;
+  // any other control by its tag and every data attribute it carries: Homes only / Mixed use, the tenure, a yard
+  // (9 Dec 2026, Kai: "fix the focus dropping after pressing Mixed use"; the sheet is drawn again, and again once the
+  // building is read, and the button pressed had no key to be found by)
+  const keys = Object.keys(d);
+  if (keys.length) return el.tagName.toLowerCase() + keys.map(k => `[data-${k.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(d[k])}"]`).join("");
   return null;
 }
 
@@ -903,10 +908,8 @@ function wireGroups(el) {
     if (state.site) { state.site.reading_as = ras; state.siteDirty = true; guide.readStale = true; }
   })));
   // homes only, or mixed use: the building is read again with shops at grade, and the homes on what is left
-  $$("[data-mixed]", el).forEach(b => b.addEventListener("click", () => {
-    setAsked(() => { A.d.mixed = b.dataset.mixed === "1"; });
-    setTimeout(() => { const again = $(`[data-mixed="${b.dataset.mixed}"]`); if (again) again.focus(); }, 0);
-  }));
+  // (the button keeps focus through each redraw by its data attribute: `keyOf`)
+  $$("[data-mixed]", el).forEach(b => b.addEventListener("click", () => setAsked(() => { A.d.mixed = b.dataset.mixed === "1"; })));
   $$("[data-yard]", el).forEach(i => i.addEventListener("change", () => setAsked(() => {
     const v = num(i.value);
     if (v == null || v < 0) delete A.d.sb[i.dataset.yard]; else A.d.sb[i.dataset.yard] = v;

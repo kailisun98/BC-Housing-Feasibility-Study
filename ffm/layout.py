@@ -1256,9 +1256,17 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     pod = {"x": float(pm["footprint"][0][0]), "y": float(pm["footprint"][0][1]), "w": float(pm["plate_width_m"]), "d": float(pm["plate_depth_m"])}
     A = _solve_plate(site, option, ledger, sub(pod, P), copy.deepcopy(prog))
     owed = {s["block"]: int(s["units"]) for s in A["shortfall"] if s.get("units")}
-    prog_b = {**prog, "units_total": sum(owed.values()), "no_lobby": True, "accessible_units": 0,
-              "blocks": [{**b, "count": owed[b["key"]], "area_m2": round(owed[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed.get(b["key"])]}
-    B = _solve_plate(site, option, ledger, sub(tw, S - P), prog_b) if prog_b["units_total"] else None
+
+    def upper_prog(owed_now: dict[str, int]) -> dict:
+        """The upper floors' program: the option's homes the lower floors could not hold. A stepped top whose lower floors
+        hold them all keeps every home type at none, so its floor is homes drawn in spare floor (`_fill_spare`), never a
+        floor left spare (9 Dec 2026, Kai: "there should be no spare space")."""
+        keys = [b for b in prog["blocks"] if b["key"] in UNIT_KEYS and (owed_now.get(b["key"]) or (upper and not any(owed_now.values())))]
+        return {**prog, "units_total": sum(owed_now.values()), "no_lobby": True, "accessible_units": 0,
+                "blocks": [{**b, "count": owed_now.get(b["key"], 0), "area_m2": round(owed_now.get(b["key"], 0) * b["gross_m2_each"], 1)} for b in keys]}
+
+    prog_b = upper_prog(owed)
+    B = _solve_plate(site, option, ledger, sub(tw, S - P), prog_b) if prog_b["blocks"] else None
     aligned = landed = False
     if upper and B:
         # the stairs run through: the top floors take the lower floors' cores that reach into the top's plate, where every
@@ -1266,50 +1274,73 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
         # homes with exits no worse; a core wholly on the roof stops under it
         def meets(c: dict) -> bool:
             return c["x"] < tw["x"] + tw["w"] - 0.05 and tw["x"] < c["x"] + c["w"] - 0.05 and c["y"] < tw["y"] + tw["d"] - 0.05 and tw["y"] < c["y"] + c["d"] - 0.05
-        cores = [{k: z[k] for k in ("x", "y", "w", "d")} for z in A["floors"][-1]["zones"] if z["block"] == "core"]
-        cores = [c for c in cores if meets(c)]
+        # each core as the floors below have it: an elevators' core (`stairs: "none"`) is no exit, a scissor stair two
+        keep = ("x", "y", "w", "d", "stairs", "lift")
+        lower_all = [{k: z[k] for k in keep if k in z} for z in A["floors"][-1]["zones"] if z["block"] == "core"]
+        cores = [c for c in lower_all if meets(c)]
         inside = cores and all(c["x"] >= tw["x"] - 0.05 and c["y"] >= tw["y"] - 0.05 and c["x"] + c["w"] <= tw["x"] + tw["w"] + 0.05
                                and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05 for c in cores)
         rank = lambda x: _STATUS_RANK.get((x.get("egress") or {}).get("status"), 0)
-        if inside:
-            opt_b = {**option, "layout": {**(option.get("layout") if isinstance(option.get("layout"), dict) else {}), "cores": cores}}
-            B2 = _solve_plate(site, opt_b, ledger, sub(tw, S - P), copy.deepcopy(prog_b))
-            if B2["units_placed"] >= B["units_placed"] and rank(B2) <= rank(B):
-                B, aligned = B2, True
-        # one stair coming up into a top that one exit may serve (bcbc.exits: at most 150 m²): its homes open onto that
-        # stair's landing, with no corridor of their own to run past it (`_landing_geometries`), kept where that places as many
-        # homes with exits no worse than a core of the top's own, which would stand on no stair below
         one_exit = float(((_find(ledger["results"], rule_id=EGRESS_RULE) or {}).get("values") or {}).get("two_exits_over_floor_area_m2") or 150.0)
-        if not aligned and inside and len(cores) == 1 and tw["w"] * tw["d"] <= one_exit + 1e-6:
-            for geo in _landing_geometries(tw, cores[0]):
-                B3 = _solve(site, option, ledger, sub(tw, S - P), copy.deepcopy(prog_b), geo)
-                if B3["units_placed"] >= B["units_placed"] and rank(B3) <= rank(B) and not (landed and B3["units_placed"] == B["units_placed"]):
-                    B, aligned, landed = B3, True, True
-        # a top that needs two exits and takes no core from below: the lower floors laid out again with their largest
-        # core (its stairs and the elevator) moved inside the top, so the stairs and the elevator run through, kept where
-        # the building's exits are better, or no worse with as many homes (9 Dec 2026, Kai, 906 m² over four storeys of a
-        # 381 m² plate: the top's own core stood over no stair below, its two stairs 5.2 m apart against the 9 m asked)
+        bay = LAYOUT_ASSUMPTIONS["core_bay_m"][0]
+        exits_in = lambda cs: sum(0 if c.get("stairs") == "none" else 2 if (c.get("stairs") == "scissor" or c["w"] + 1e-6 >= bay) else 1 for c in cs)
+        needs = 2 if tw["w"] * tw["d"] > one_exit + 1e-6 else 1
         lay = option.get("layout") if isinstance(option.get("layout"), dict) else {}
-        if not aligned and not lay.get("cores") and tw["w"] * tw["d"] > one_exit + 1e-6:
-            lower = [{k: z[k] for k in ("x", "y", "w", "d")} for z in A["floors"][-1]["zones"] if z["block"] == "core"]
-            big = max(range(len(lower)), key=lambda i: lower[i]["w"] * lower[i]["d"]) if lower else None
-            c = lower[big] if big is not None else None
-            if c and c["w"] <= tw["w"] + 1e-6 and c["y"] >= tw["y"] - 0.05 and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05:
+        # The stairs and the elevator run through. Every plan whose top stands on the cores below is a candidate, and the
+        # one with the best exits, then the most homes, is kept wherever its exits are no worse than the top's with a
+        # core of its own, even where that one would place more homes (9 Dec 2026, Kai, of a top whose three cores stood
+        # on no stair below: "there is still something weird happening with the plans"): a stair that starts on the top
+        # floor reaches no street, and a core of its own stands on the homes below.
+        def relaid(lower_cores: list[dict], top_cores: list[dict]):
+            """The lower floors laid out again round `lower_cores` and the top round `top_cores`; None where the top would
+            hold no home of the option's."""
+            a = _solve_plate(site, {**option, "layout": {**lay, "cores": lower_cores}}, ledger, sub(pod, P), copy.deepcopy(prog))
+            prog_a = upper_prog({s["block"]: int(s["units"]) for s in a["shortfall"] if s.get("units")})
+            if not prog_a["blocks"]:
+                return None
+            return a, _solve_plate(site, {**option, "layout": {**lay, "cores": top_cores}}, ledger, sub(tw, S - P), prog_a), False
+
+        cands: list[tuple] = []          # (lower floors, top, homes round a landing)
+        if inside and exits_in(cores) >= needs:
+            cands.append((A, _solve_plate(site, {**option, "layout": {**lay, "cores": cores}}, ledger, sub(tw, S - P), copy.deepcopy(prog_b)), False))
+        # one stair coming up into a top that one exit may serve (bcbc.exits: at most 150 m²): its homes open onto that
+        # stair's landing, with no corridor of their own to run past it (`_landing_geometries`)
+        if inside and len(cores) == 1 and needs == 1:
+            for geo in _landing_geometries(tw, cores[0]):
+                cands.append((A, _solve(site, option, ledger, sub(tw, S - P), copy.deepcopy(prog_b), geo), True))
+        # one stair runs up into a top that wants two: the elevators' core that reaches it takes a stair beside the
+        # elevators on every floor (the end stairs and one between them, three a floor below the top, as Kai allowed on
+        # 9 Dec 2026), so the top has two exits on stairs that run to the ground
+        stair_too = lambda c: {k: v for k, v in c.items() if k != "stairs"} | {"lift": max(1, lift_room(c))}
+        if not cands and inside and needs == 2 and not lay.get("cores") and any(c.get("stairs") == "none" for c in cores):
+            lower5 = [stair_too(c) if c.get("stairs") == "none" and meets(c) else c for c in lower_all]
+            got5 = relaid(lower5, [c for c in lower5 if meets(c)])
+            if got5:
+                cands.append(got5)
+        # a top that takes no core from below whole: the lower floors laid out again with their largest core (its stairs
+        # and the elevator) moved inside the top (9 Dec 2026, Kai, 906 m² over four storeys of a 381 m² plate: the top's
+        # own core stood over no stair below, its two stairs 5.2 m apart against the 9 m asked; and a point tower's core
+        # 0.11 m past the step line)
+        if not cands and not lay.get("cores") and lower_all:
+            big = max(range(len(lower_all)), key=lambda i: lower_all[i]["w"] * lower_all[i]["d"])
+            c = lower_all[big]
+            if c["w"] <= tw["w"] + 1e-6 and c["y"] >= tw["y"] - 0.05 and c["y"] + c["d"] <= tw["y"] + tw["d"] + 0.05:
                 nx = round(min(max(c["x"], tw["x"]), tw["x"] + tw["w"] - c["w"]), 2)
-                moved = [dict(k, x=nx) if i == big else k for i, k in enumerate(lower)]
+                # (the elevators' core moved up into the top takes a stair beside the elevators, as above)
+                moved = [dict(stair_too(k) if k.get("stairs") == "none" else k, x=nx) if i == big else dict(k) for i, k in enumerate(lower_all)]
                 clash = any(i != big and k["x"] < nx + c["w"] - 0.05 and nx < k["x"] + k["w"] - 0.05
                             and k["y"] < c["y"] + c["d"] - 0.05 and c["y"] < k["y"] + k["d"] - 0.05 for i, k in enumerate(moved))
                 through = [k for k in moved if meets(k)]
                 whole = all(k["x"] >= tw["x"] - 0.05 and k["x"] + k["w"] <= tw["x"] + tw["w"] + 0.05 for k in through)
-                if abs(nx - c["x"]) > 0.05 and not clash and whole:
-                    A4 = _solve_plate(site, {**option, "layout": {**lay, "cores": moved}}, ledger, sub(pod, P), copy.deepcopy(prog))
-                    owed4 = {s["block"]: int(s["units"]) for s in A4["shortfall"] if s.get("units")}
-                    prog_b4 = {**prog_b, "units_total": sum(owed4.values()),
-                               "blocks": [{**b, "count": owed4[b["key"]], "area_m2": round(owed4[b["key"]] * b["gross_m2_each"], 1)} for b in prog["blocks"] if b["key"] in UNIT_KEYS and owed4.get(b["key"])]}
-                    B4 = _solve_plate(site, {**option, "layout": {**lay, "cores": through}}, ledger, sub(tw, S - P), prog_b4) if prog_b4["units_total"] else None
-                    both = lambda a, b: (max(rank(a), rank(b) if b else 0), -(a["units_placed"] + (b["units_placed"] if b else 0)))
-                    if both(A4, B4) <= both(A, B):
-                        A, B, aligned = A4, B4, True
+                if abs(nx - c["x"]) > 0.05 and not clash and whole and exits_in(through) >= needs:
+                    got4 = relaid(moved, through)
+                    if got4:
+                        cands.append(got4)
+        if cands:
+            worst = lambda t: max(rank(t[0]), rank(t[1]))
+            best = min(cands, key=lambda t: (worst(t), -(t[0]["units_placed"] + t[1]["units_placed"])))      # the first among equals
+            if worst(best) <= max(rank(A), rank(B)):
+                A, B, aligned, landed = best[0], best[1], True, best[2]
     f2f = float(pm["floor_to_floor_m"])
     top = A["floors"][-1]["z"] + f2f
     floors = [dict(fl) for fl in A["floors"]]
@@ -1339,6 +1370,16 @@ def _solve_tower(site: dict, option: dict, ledger: dict, massing: dict, prog: di
     warnings = [w for w in A["warnings"] + ([w for w in B["warnings"] if not (landed and w.startswith("A walk-up:"))] if B else [])
                 if w not in (massing.get("warnings") or [])]
     warnings = list(dict.fromkeys(warnings))
+    # the extra homes said once for the whole building (each part's own note counts only its floors)
+    if sum(1 for w in warnings if w.startswith(EXTRA_SAID)) > 1:
+        ext: dict[str, int] = {}
+        for fl in A["floors"] + ((B or {}).get("floors") or []):
+            for z in fl["zones"]:
+                if z.get("unit") and z.get("extra"):
+                    ext[z["unit"]] = ext.get(z["unit"], 0) + 1
+        at = next(i for i, w in enumerate(warnings) if w.startswith(EXTRA_SAID))
+        warnings = [w for w in warnings if not w.startswith(EXTRA_SAID)]
+        warnings.insert(at, _extra_words(ext))
     k = S - P
     if upper:
         warnings.insert(0, f"The top {'storey' if k == 1 else f'{k} storeys'} step{'s' if k == 1 else ''} back: {P} floor{'s' if P != 1 else ''} of {pod['w']:g} × {pod['d']:g} m, "
@@ -1771,6 +1812,18 @@ def _solve_buildings(site: dict, option: dict, ledger: dict, massing: dict, blds
 
 def _solve_one(site: dict, option: dict, ledger: dict, massing: dict) -> dict[str, Any]:
     L = _solve_any(site, option, ledger, massing)
+    # once the plans are chosen (never while arrangements are weighed, whose counts stay the option's own homes): an
+    # extra home where the option's homes of its type fell short is one of them (`_extra_to_owed`)
+    if not L.get("edited") and isinstance(L.get("floors"), list) and isinstance(L.get("shortfall"), list) \
+            and _extra_to_owed(L["floors"], L["shortfall"], L.setdefault("warnings", [])):
+        L["units_placed"] = sum(1 for fl in L["floors"] for z in fl["zones"] if z.get("unit") and not z.get("extra"))
+        n_extra = sum(1 for fl in L["floors"] for z in fl["zones"] if z.get("unit") and z.get("extra"))
+        if n_extra:
+            L["units_extra"] = n_extra
+        else:
+            L.pop("units_extra", None)
+        prog_l = {"blocks": L.get("program") or [], "parking": L.get("parking"), "units_total": L.get("units_total"), "assumptions": L.get("assumptions")}
+        L["adjacencies"] = [_check(rule, L["floors"], prog_l, L["shortfall"]) for rule in adjacencies_for(option)]
     pm = next((x for x in massing["masses"] if x["name"] == "proposed"), None) or {}
     plate = L.get("plate")
     if isinstance(plate, dict):
@@ -1998,17 +2051,25 @@ def _solve_plate(site: dict, option: dict, ledger: dict, massing: dict, prog: di
 
 
 def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, keys: list[str], width_of, narrowest,
-                owed: dict[str, int], cap: int | None = None) -> dict[str, int]:
+                owed: dict[str, int], cap: int | None = None, least_of=None) -> dict[str, int]:
     """One floor's spare filled with homes where homes fit (`_solve`, 9 Dec 2026): spare zones side by side on one strip
     are read as one stretch; a stretch with a window wall on the plate's edge (a side the plate keeps open, not `shut`),
     between `min_home_depth_m` and `max_home_depth_m` deep, takes from its start a home that fits and has a door on a
     corridor, again until none fits: first the largest of the option's homes the plans could not place (`owed`, counted
     down in place), then the largest of the program's (`keys`, sized by `width_of(key, depth)`), marked `extra`. What is
     left, too short for a home and no more than SLACK_SHARE_MAX of theirs (`narrowest`, the solver's), those homes share,
-    or they and the homes beside the stretch; otherwise it stays spare. `cap`: the most homes the floor may hold (one
-    exit stair's, STAIR_ASSUMPTIONS). Returns the extra homes, by type. In place."""
+    or they and the homes beside the stretch; else one home as long as the stretch where that is at least its own
+    minimum width (`least_of(key)`, past the depth ratio; off a grid); else, too short for any home, storage lockers on
+    the corridor; otherwise it stays spare. `cap`: the most homes the floor may hold (one exit stair's,
+    STAIR_ASSUMPTIONS). Returns the extra homes, by type. In place."""
     lo, hi = LAYOUT_ASSUMPTIONS["min_home_depth_m"][0], LAYOUT_ASSUMPTIONS["max_home_depth_m"][0]
     corrs = [z for z in fl["zones"] if z["block"] == "corridor" and not z.get("open")]
+
+    def deep_ok(along_x: bool, n: float) -> bool:
+        """A stretch deeper than daylight reaches, on a floor whose homes the solver already drew that deep (9 Dec 2026,
+        Kai, of a 30 m deep plate's 14.3 m strips: "fill in the empty spaces"; the notes say the depth for every home on
+        it): the spare is filled as they are. `n`: the stretch's depth across its strip."""
+        return any(z.get("unit") and abs((z["d"] if along_x else z["w"]) - n) < 0.05 for z in fl["zones"])
 
     def door(x: float, y: float, w: float, d: float) -> bool:
         """Whether a home here shares a door's width of wall with a corridor."""
@@ -2041,7 +2102,7 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
         for run in runs:
             pieces = [z for z in run if z["block"] == "spare"]
             depth = run[0]["d"]
-            if len(pieces) < 2 or depth < lo - 1e-9 or depth > hi + 1e-9:
+            if len(pieces) < 2 or depth < lo - 1e-9 or (depth > hi + 1e-9 and not deep_ok(True, depth)):
                 continue
             need = narrowest(depth)
             if len(pieces) < 2 or max(z["w"] for z in pieces) >= need or sum(z["w"] for z in pieces) < need:
@@ -2078,7 +2139,7 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
             along_x, depth, length = False, sw, sd
         else:
             continue                                  # no window wall
-        if depth < lo - 1e-9 or depth > hi + 1e-9:
+        if depth < lo - 1e-9 or (depth > hi + 1e-9 and not deep_ok(along_x, depth)):
             continue
         rect = (lambda a, n: (sx + a, sy, n, sd)) if along_x else (lambda a, n: (sx, sy + a, sw, n))
         homes: list[list] = []                        # [key, offset along the stretch, length, extra]
@@ -2094,6 +2155,17 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
                 owed[pick[1]] -= 1
             at += pick[0]
         rest = length - at
+        # what is left too short for any home at its depth's proportions (UNIT_DEPTH_RATIO_MAX) takes one home as long as
+        # it is, where that is at least the home's own minimum width and window wall; the proportions note says it is
+        # slender (9 Dec 2026, Kai: "fill in the empty spaces": a 5.4 m gap on a 14.3 m strip, 0.3 m short of a studio at
+        # 2.5 to 1, stayed spare). Always an extra home, never one of the option's: the plans' count of the option's homes
+        # (which chooses between arrangements, `_solve_plate`) stays the one their proportions allow.
+        n_now = sum(1 for z in fl["zones"] if z.get("unit")) + len(homes)
+        if least_of is not None and 0.05 < rest < narrowest(depth) - 1e-9 and (cap is None or n_now < cap) and door(*rect(at, rest)):
+            k = next((k for w, k in sorted(((least_of(k), k) for k in keys), reverse=True) if w <= rest + 1e-9), None)
+            if k is not None:
+                homes.append([k, at, rest, True])
+                at, rest = length, 0.0
         # the homes beside the stretch on its strip (one floor's homes, not a home over several), which may share a
         # leftover too short to be a home with the homes put in it
         a0, a1 = (sx, sx + sw) if along_x else (sy, sy + sd)
@@ -2116,6 +2188,14 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
             elif nb and rest <= SLACK_SHARE_MAX * (at + sum(len_of(z) for z in nb)):
                 share_nb = True                       # and with the homes beside it, where those alone cannot
         if not homes and not share_nb:
+            # too short for any home, and no home beside it to take it: storage lockers where a door on a corridor
+            # reaches it (as `_ends_geometry`'s room with no window wall), never spare
+            if 0.3 < rest < narrowest(depth) - 1e-9 and door(*rect(0.0, length)):
+                for z in st:
+                    fl["zones"].remove(z)
+                x, y, w, d = rect(0.0, length)
+                fl["zones"].append({"block": "services", "label": "Storage lockers", "x": round(x, 2), "y": round(y, 2), "w": round(w, 2), "d": round(d, 2),
+                                    "area_m2": round(length * depth, 1), "side": st[0].get("side", "front"), "storage": True})
             continue
         for z in st:
             fl["zones"].remove(z)
@@ -2141,6 +2221,46 @@ def _fill_spare(fl: dict, x0: float, y0: float, W: float, D: float, shut: set, k
             fl["zones"].append({"block": "spare", "label": st[-1].get("label", "Spare"), "x": round(x, 2), "y": round(y, 2), "w": round(w, 2), "d": round(d, 2),
                                 "area_m2": round(rest * depth, 1), "side": st[-1].get("side", "front")})
     return got
+
+
+EXTRA_SAID = "The plates hold "
+
+
+def _extra_words(extra: dict[str, int]) -> str:
+    """The note for the homes `_fill_spare` drew past the option's count, by type. Pure."""
+    n_extra = sum(extra.values())
+    kinds = ", ".join(f"{n} {UNIT_LABEL[k].lower()}{'s' if n != 1 else ''}" for k, n in sorted(extra.items(), key=lambda t: UNIT_KEYS.index(t[0])))
+    return (f"{EXTRA_SAID}{n_extra} more home{'s' if n_extra != 1 else ''} than the option enters ({kinds}), drawn where the floor was spare and marked extra. "
+            "They are not in the homes placed or the money: enter them in the option's homes to count them.")
+
+
+def _extra_to_owed(floors: list[dict], shortfall: list[dict], warnings: list[str]) -> int:
+    """A home drawn in spare floor past the option's count (`extra`, `_fill_spare`) where the option's homes of its
+    type did not all fit is one of them: the plans would otherwise say "3 studios to place" beside 5 extra studios
+    (9 Dec 2026). The shortfall, and the extra homes' note, are brought down with it, in place. Returns how many."""
+    short = {s["block"]: s for s in shortfall if s.get("units") and s["block"] in UNIT_KEYS}
+    moved = 0
+    for fl in floors:
+        for z in fl["zones"]:
+            s = short.get(z.get("unit"))
+            if z.get("extra") and s is not None and s["units"] > 0:
+                each = float(s["area_m2"]) / s["units"]
+                del z["extra"]
+                s["units"] -= 1
+                s["area_m2"] = round(float(s["area_m2"]) - each, 1)
+                moved += 1
+    if moved:
+        shortfall[:] = [s for s in shortfall if not (s["block"] in short and s.get("units") == 0)]
+        left: dict[str, int] = {}
+        for fl in floors:
+            for z in fl["zones"]:
+                if z.get("unit") and z.get("extra"):
+                    left[z["unit"]] = left.get(z["unit"], 0) + 1
+        at = next((i for i, w in enumerate(warnings) if w.startswith(EXTRA_SAID)), None)
+        warnings[:] = [w for w in warnings if not w.startswith(EXTRA_SAID)]
+        if left:
+            warnings.insert(len(warnings) if at is None else at, _extra_words(left))
+    return moved
 
 
 def _has_door(z: dict, corrs: list[dict], need: float = 1.2) -> bool:
@@ -3006,13 +3126,18 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
         # the option's own homes the plans could not place come first (a bay's gap is spare no run could offer them)
         owed = {s["block"]: int(s.get("units") or 0) for s in shortfall if s["block"] in UNIT_KEYS}
         owed_was = dict(owed)
+        # a home's least length along its window wall, its depth ratio aside: its minimum width and its window wall
+        least_of = lambda k: max(float(by_key[k].get("window_m") or 0),
+                                 float(by_key[k]["base_width_m"] if by_key[k].get("base_width_m") is not None else (by_key[k].get("min_width_m") or 0)))
         for fl in floors:
             before = len(fl["zones"])
             got = _fill_spare(fl, x0, y0, W, D, shut, [k for k in UNIT_KEYS if k in by_key], lambda k, depth: unit_width(by_key[k], depth), narrowest, owed,
-                              cap=STAIR_ASSUMPTIONS["single_exit_max_homes_per_floor"][0] if ends and point.get("stairs") == "single" else None)
+                              cap=STAIR_ASSUMPTIONS["single_exit_max_homes_per_floor"][0] if ends and point.get("stairs") == "single" else None,
+                              least_of=None if mod else least_of)
             for k, n in got.items():
                 extra[k] = extra.get(k, 0) + n
-            if got or len(fl["zones"]) != before or any(owed[k] != owed_was[k] for k in owed):
+            # (a spare piece made storage lockers leaves as many zones as before: the spare is counted again whatever)
+            if got or len(fl["zones"]) != before or any(owed[k] != owed_was[k] for k in owed) or any(z.get("storage") for z in fl["zones"]):
                 fl["spare_m2"] = round(sum(float(z["area_m2"]) for z in fl["zones"] if z["block"] == "spare"), 1)
         for s in [s for s in shortfall if s["block"] in owed]:
             left_n = owed[s["block"]]
@@ -3022,10 +3147,7 @@ def _solve(site: dict, option: dict, ledger: dict, massing: dict, prog: dict, po
                 s["area_m2"] = round(float(s["area_m2"]) * left_n / owed_was[s["block"]], 1)
                 s["units"] = left_n
     if extra:
-        n_extra = sum(extra.values())
-        kinds = ", ".join(f"{n} {UNIT_LABEL[k].lower()}{'s' if n != 1 else ''}" for k, n in sorted(extra.items(), key=lambda t: UNIT_KEYS.index(t[0])))
-        warnings.append(f"The plates hold {n_extra} more home{'s' if n_extra != 1 else ''} than the option enters ({kinds}), drawn where the floor was spare and marked extra. "
-                        "They are not in the homes placed or the money: enter them in the option's homes to count them.")
+        warnings.append(_extra_words(extra))
     # one exit stair holds a floor to its few homes: spare left on a full floor is the allowance's, not the plan's
     if ends and point.get("stairs") == "single":
         cap_n = STAIR_ASSUMPTIONS["single_exit_max_homes_per_floor"][0]

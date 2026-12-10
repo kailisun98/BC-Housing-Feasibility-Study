@@ -33,8 +33,9 @@ const isUnit = k => UNIT_KEYS.includes(k);
 // a stair outside and the open walkway to it (the engine's `stairs: "exterior"` core and `open` corridor) are named as
 // what they are, not "core" and "corridor" (8 Dec 2026, Kai: "show proposed stair access where applies")
 const outsideWord = z => z.block === "core" && z.stairs === "exterior" ? ["ext. stair", "Exterior stair"] : z.block === "corridor" && z.open ? ["walkway", "Open walkway"] : null;
-const zoneShort = z => z.name ? String(z.name).slice(0, 16) : z.block === "other" ? String(z.label || "other").slice(0, 12).toLowerCase() : outsideWord(z) ? outsideWord(z)[0] : (ZONE_SHORT[z.block] || z.block);
-const blockName = z => z.name ? String(z.name) : z.block === "other" ? (z.label || "Other") : outsideWord(z) ? outsideWord(z)[1] : (EDIT_BLOCKS.find(([k]) => k === z.block)?.[1] || z.block);
+// (storage lockers on a floor of homes are a services block, not the building's services: layout.py `_fill_spare`)
+const zoneShort = z => z.name ? String(z.name).slice(0, 16) : z.block === "other" ? String(z.label || "other").slice(0, 12).toLowerCase() : outsideWord(z) ? outsideWord(z)[0] : z.storage ? "lockers" : (ZONE_SHORT[z.block] || z.block);
+const blockName = z => z.name ? String(z.name) : z.block === "other" ? (z.label || "Other") : outsideWord(z) ? outsideWord(z)[1] : z.storage ? "Storage lockers" : (EDIT_BLOCKS.find(([k]) => k === z.block)?.[1] || z.block);
 const floorName = lv => lv === 0 ? "Ground" : `L${lv + 1}`;
 const floorWords = lv => lv === 0 ? "the ground floor" : `L${lv + 1}`;
 
@@ -107,13 +108,17 @@ function programTracker(L, zones) {
   const rows = (L.program || []).map(b => {
     const unit = isUnit(b.key);
     // commercial space the architect drew is non-residential floor area: it counts toward that program, as the engine's
-    const mine = all.filter(z => b.key === "other" ? (z.block === "other" && String(z.label || "").trim().toLowerCase() === String(b.label).trim().toLowerCase())
-      : b.key === "non_residential" ? (z.block === "non_residential" || z.block === "commercial") : z.block === b.key);
+    // storage lockers on a floor of homes are not the building's services, and a home the engine drew in spare floor
+    // past the option's count (`extra`) is not one of the program's: they are said apart (9 Dec 2026, as layout.py counts)
+    const ours = all.filter(z => b.key === "other" ? (z.block === "other" && String(z.label || "").trim().toLowerCase() === String(b.label).trim().toLowerCase())
+      : b.key === "non_residential" ? (z.block === "non_residential" || z.block === "commercial") : z.block === b.key && !(b.key === "services" && z.storage));
+    const mine = ours.filter(z => !(unit && z.extra));
     const placedArea = mine.reduce((t, z) => t + z.w * z.d, 0);
     // a home that runs through its floors is one home, however many floors it stands on (25 Nov 2026: three-storey
     // townhouses read three times each, "4 over" on a program of four)
     const homes = new Set(mine.map((z, i) => (z.home != null && z.levels ? `h${z.home}` : `z${i}`))).size;
-    return unit ? { key: b.key, label: b.label, unit: true, need: b.count, placed: homes, left: b.count - homes, each: b.gross_m2_each, min: b.min_gross_m2_each, minW: b.min_width_m }
+    return unit ? { key: b.key, label: b.label, unit: true, need: b.count, placed: homes, left: b.count - homes, each: b.gross_m2_each, min: b.min_gross_m2_each, minW: b.min_width_m,
+                    extra: ours.length - mine.length }
       : { key: b.key, label: b.label, unit: false, need: b.area_m2, placed: Math.round(placedArea), left: Math.round(b.area_m2 - placedArea) };
   });
   // a use placed in whole modules runs a little over its area: over is said past 15%
@@ -424,14 +429,20 @@ function contextSvg(m, v, sun) {
   return `<g class="ed-context" pointer-events="none">${s}</g>`;
 }
 
-/* one block: its rectangle, the accessible mark, its name and width (at the 11 px floor, where they fit) */
+/* one block: its rectangle, the accessible mark, its name and, under it, its area (at the 11 px floor, where they fit).
+   The width and depth are the selection line's, where they can be typed (9 Dec 2026, Kai: "remove the dimensions and
+   show the areas below the tag for 3 bedroom etc"). The two lines are one text, so a plan turned upright (`upright`
+   flips each text about its own middle) keeps the area under the name. */
 function zoneInner(z, r) {
   const f = v => v.toFixed(1);
   const two = r.w > 40 && r.d > 36 && z.block !== "corridor";
+  const cx = f(r.x + r.w / 2), cy = r.y + r.d / 2;
+  const label = two
+    ? `<text x="${cx}" y="${f(cy + 3.85)}" font-size="11" text-anchor="middle" fill="#1f2933"><tspan dy="-6.5" font-weight="500">${h(zoneShort(z))}</tspan><tspan x="${cx}" dy="13" fill="#5f6672">${h(fmtNum(Math.round(z.w * z.d)))} m²${z.extra ? " · extra" : ""}</tspan></text>`
+    : r.w > 26 && r.d > 14 ? `<text x="${cx}" y="${f(cy + 4)}" font-size="11" font-weight="500" text-anchor="middle" fill="#1f2933">${h(zoneShort(z))}</text>` : "";
   return `<rect x="${f(r.x)}" y="${f(r.y)}" width="${f(r.w)}" height="${f(r.d)}" fill="${ZONE_TONE[z.block] || "#eee"}" stroke="#5f6672" stroke-width="0.8"${z.block === "void" ? ` stroke-dasharray="5 3"` : ""}/>
     ${z.accessible ? `<circle cx="${f(r.x + 7)}" cy="${f(r.y + 7)}" r="3.2" fill="#245f9c"/>` : ""}
-    ${r.w > 26 && r.d > 14 ? `<text x="${f(r.x + r.w / 2)}" y="${f(r.y + r.d / 2 + (two ? -1.5 : 4))}" font-size="11" font-weight="500" text-anchor="middle" fill="#1f2933">${h(zoneShort(z))}</text>` : ""}
-    ${two ? `<text x="${f(r.x + r.w / 2)}" y="${f(r.y + r.d / 2 + 12)}" font-size="11" text-anchor="middle" fill="#5f6672">${h(z.w)} × ${h(z.d)}</text>` : ""}`;
+    ${label}`;
 }
 
 /* A form of several buildings: the ones not in hand, each with its plate (from the layout the engine returned beside
@@ -556,7 +567,7 @@ function programHtml(L, tr, zs, B) {
     const cls = r.short ? "short" : (r.over ? "over" : "done");
     const pct = r.need > 0 ? Math.min(100, r.placed / r.need * 100) : 100;
     if (r.unit) {
-      const count = r.short ? `<b>${r.left}</b> to place` : (r.over ? `<b>${-r.left}</b> over` : "placed");
+      const count = (r.short ? `<b>${r.left}</b> to place` : (r.over ? `<b>${-r.left}</b> over` : "placed")) + (r.extra ? ` <small>+${r.extra} extra</small>` : "");
       return row(r.key, r.label, ZONE_TONE[r.key], `${fmtNum(Math.round(r.each))} m² · ${L.plate.arrangement === "point" ? "sized to its bay" : B.loose ? "sized to its place" : B.strip ? `${unitW(r.each, r.min, B.strip, r.minW)} m wide = ${fmtNum(Math.round(unitW(r.each, r.min, B.strip, r.minW) * B.strip))} m²` : "?"} · ${r.placed} of ${r.need}`, count, cls, pct,
         `${r.label}: ${r.placed} of ${r.need} placed${r.short ? `, ${r.left} to place` : ""}. Enter adds one to this floor.`);
     }
@@ -1302,7 +1313,7 @@ function wireEditor(box, ctx) {
       placeAt(pal.z, pt, zs, p, B);
       const r = rectOf(pal.z, V), hit = !clearOf(pal.z, zs.filter(o => o.block !== "corridor" && pal.z.block !== "corridor"))(pal.z.x, pal.z.y);
       ghost.innerHTML = U(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.d.toFixed(1)}" fill="${ZONE_TONE[kind] || "#eee"}" fill-opacity="0.75" stroke="${hit ? "#c81e1e" : "#245f9c"}" stroke-width="1.6" stroke-dasharray="5 3"/>
-        <text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.d / 2 + 3.5).toFixed(1)}" font-size="9.5" text-anchor="middle" fill="#1f2933">${h(zoneShort(pal.z))} · ${pal.z.w} × ${pal.z.d}</text>`);
+        <text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.d / 2 + 3.5).toFixed(1)}" font-size="9.5" text-anchor="middle" fill="#1f2933">${h(zoneShort(pal.z))} · ${h(fmtNum(Math.round(pal.z.w * pal.z.d)))} m²</text>`);
       pal.hit = hit;
     });
     const done = e => {

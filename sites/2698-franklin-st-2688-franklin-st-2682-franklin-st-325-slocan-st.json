@@ -1,0 +1,3214 @@
+{
+  "id": "2698-franklin-st-2688-franklin-st-2682-franklin-st-325-slocan-st",
+  "address": "2698 Franklin St and 2688 Franklin St and 2682 Franklin St and 325 Slocan St, Vancouver, BC",
+  "municipality": "City of Vancouver",
+  "zoning_district": "R1-1",
+  "site_area_m2": 1496.6,
+  "frontage_m": 40.2,
+  "depth_m": 37.2,
+  "in_former_community_vision_area": null,
+  "in_transit_oriented_area": null,
+  "toa_tier": null,
+  "frequent_bus_stop_within_400m": null,
+  "has_water_and_sewer": true,
+  "owner_type": null,
+  "owner": null,
+  "land_tenure_plan": null,
+  "keep_existing_buildings": null,
+  "existing_trees_on_site": [],
+  "street_trees": {
+    "count": null,
+    "street": "Franklin St"
+  },
+  "notes": "An assembly of 4 lots (2698 Franklin St; 2688 Franklin St; 2682 Franklin St; 325 Slocan St), merged by First Read along 111.6 m of shared lot line: 1,496.6 m² in all. The lots are separate parcels until they are consolidated. A corner lot: the lots are addressed on Franklin St, along the assembly's 40.2 m side, and Slocan St runs along its 37.2 m end. The front is taken on Franklin St, the long side the address is on: the back, by the neighbours, is read as a side yard where the zoning reads it so (R1-1's multiplex), else as a rear yard. Slocan St, the shorter street side, can be chosen as the front instead; from it the side by the neighbour is a side yard in any zoning. Confirm with the City which street is the front: it sets the yards, the envelope and the massing.",
+  "sources": [
+    {
+      "title": "City of Vancouver Open Data: zoning districts and labels",
+      "url": "https://opendata.vancouver.ca/explore/dataset/zoning-districts-and-labels/"
+    },
+    {
+      "title": "City of Vancouver Open Data: property parcel polygons",
+      "url": "https://opendata.vancouver.ca/explore/dataset/property-parcel-polygons/"
+    },
+    {
+      "title": "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees, sidewalk condition rating 2021 (Open Government Licence – Vancouver)",
+      "url": "https://opendata.vancouver.ca/explore/"
+    }
+  ],
+  "parcel": {
+    "polygon_lonlat": [
+      [
+        -123.05008987,
+        49.28198102
+      ],
+      [
+        -123.05009021,
+        49.2816464
+      ],
+      [
+        -123.04953749,
+        49.28164576
+      ],
+      [
+        -123.04953713,
+        49.28198038
+      ],
+      [
+        -123.05008987,
+        49.28198102
+      ]
+    ],
+    "metrics": {
+      "area_m2": 1496.6,
+      "frontage_m": 40.2,
+      "depth_m": 37.2,
+      "frontage_from": "the side parallel to the street",
+      "frontage_bearing_deg": 179.9,
+      "vertices": 4,
+      "rectangular": true,
+      "bounding_rectangle_area_m2": 1498.1,
+      "center": {
+        "lat": 49.281813,
+        "lon": -123.049814
+      },
+      "local_m": [
+        [
+          -20.1,
+          18.64
+        ],
+        [
+          -20.12,
+          -18.57
+        ],
+        [
+          20.09,
+          -18.64
+        ],
+        [
+          20.12,
+          18.57
+        ]
+      ]
+    },
+    "shape": {
+      "class": "rectangle",
+      "note": "A rectangle, 1,497 m2, 40.3 x 37.2 m bounding rectangle.",
+      "rectangularity": 0.999,
+      "vertices": 4,
+      "confidence": 1,
+      "alternative": null
+    },
+    "street": {
+      "bearing_deg": 179.9,
+      "name": "Franklin St",
+      "matched_by_name": true,
+      "distance_m": 28.6,
+      "cross_street": {
+        "name": "Slocan St",
+        "bearing_deg": 90
+      }
+    },
+    "source": {
+      "title": "City of Vancouver Open Data: property parcel polygons",
+      "url": "https://opendata.vancouver.ca/explore/dataset/property-parcel-polygons/"
+    }
+  },
+  "assembly": {
+    "lots": [
+      {
+        "address": "2698 Franklin St, Vancouver, BC",
+        "id": "2698-franklin-st",
+        "site_id": "015296024",
+        "zoning_district": "R1-1",
+        "cd1_bylaw_number": null,
+        "street": "Franklin St",
+        "site_area_m2": 374,
+        "polygon_lonlat": [
+          [
+            -123.04967567159918,
+            49.28164597226446
+          ],
+          [
+            -123.04967567177988,
+            49.28164615216791
+          ],
+          [
+            -123.04967531994633,
+            49.28198031410175
+          ],
+          [
+            -123.04967532012702,
+            49.281980494005175
+          ],
+          [
+            -123.04981350506402,
+            49.28198069537763
+          ],
+          [
+            -123.04981385551993,
+            49.281646092680255
+          ],
+          [
+            -123.04967567159918,
+            49.28164597226446
+          ]
+        ]
+      },
+      {
+        "address": "2688 Franklin St, Vancouver, BC",
+        "id": "2688-franklin-st",
+        "site_id": "015296016",
+        "zoning_district": "R1-1",
+        "cd1_bylaw_number": null,
+        "street": "Franklin St",
+        "site_area_m2": 374,
+        "polygon_lonlat": [
+          [
+            -123.04981385551993,
+            49.281646092680255
+          ],
+          [
+            -123.04981350506402,
+            49.28198069537763
+          ],
+          [
+            -123.04995167617055,
+            49.28198081563422
+          ],
+          [
+            -123.04995167598882,
+            49.28198063573079
+          ],
+          [
+            -123.04995203970472,
+            49.28164647379078
+          ],
+          [
+            -123.04995203952302,
+            49.28164629388734
+          ],
+          [
+            -123.04981385551993,
+            49.281646092680255
+          ]
+        ]
+      },
+      {
+        "address": "2682 Franklin St, Vancouver, BC",
+        "id": "2682-franklin-st",
+        "site_id": "015295991",
+        "zoning_district": "R1-1",
+        "cd1_bylaw_number": null,
+        "street": "Franklin St",
+        "site_area_m2": 374,
+        "polygon_lonlat": [
+          [
+            -123.04995203952302,
+            49.28164629388734
+          ],
+          [
+            -123.04995203970472,
+            49.28164647379078
+          ],
+          [
+            -123.04995167598882,
+            49.28198063573079
+          ],
+          [
+            -123.04995167617055,
+            49.28198081563422
+          ],
+          [
+            -123.05008986111841,
+            49.28198102567136
+          ],
+          [
+            -123.05009020968635,
+            49.28164640498341
+          ],
+          [
+            -123.04995203952302,
+            49.28164629388734
+          ]
+        ]
+      },
+      {
+        "address": "325 Slocan St, Vancouver, BC",
+        "id": "325-slocan-st",
+        "site_id": "015296032",
+        "zoning_district": "R1-1",
+        "cd1_bylaw_number": null,
+        "street": "Slocan St",
+        "site_area_m2": 374,
+        "polygon_lonlat": [
+          [
+            -123.04967567159918,
+            49.28164597226446
+          ],
+          [
+            -123.04953748758889,
+            49.2816457617317
+          ],
+          [
+            -123.04953713527213,
+            49.281980373424034
+          ],
+          [
+            -123.04967532012702,
+            49.281980494005175
+          ],
+          [
+            -123.04967531994633,
+            49.28198031410175
+          ],
+          [
+            -123.04967567177988,
+            49.28164615216791
+          ],
+          [
+            -123.04967567159918,
+            49.28164597226446
+          ]
+        ]
+      }
+    ],
+    "shared": [
+      {
+        "a": 0,
+        "b": 1,
+        "length_m": 37.2
+      },
+      {
+        "a": 0,
+        "b": 3,
+        "length_m": 37.2
+      },
+      {
+        "a": 1,
+        "b": 2,
+        "length_m": 37.2
+      }
+    ],
+    "districts": [
+      "R1-1",
+      "R1-1",
+      "R1-1",
+      "R1-1"
+    ],
+    "one_district": true,
+    "holes_m2": [],
+    "overlap_m2": 0,
+    "tolerance_m": 0.3
+  },
+  "context": {
+    "street": {
+      "name": "Franklin St"
+    },
+    "lane_behind": true,
+    "lane_to_centre_line_m": 3
+  },
+  "osm": {
+    "source": "City of Vancouver Open Data: public streets, lanes, building footprints 2009, public trees, sidewalk condition rating 2021",
+    "attribution": "Contains information licensed under the Open Government Licence – Vancouver (streets, lanes, building footprints 2009, public trees, sidewalks 2021)",
+    "licence_url": "https://opendata.vancouver.ca/pages/licence/",
+    "fetched_at": "2026-12-10T08:06:53Z",
+    "radius_m": 120,
+    "query": "City of Vancouver Open Data within 120 m: 9 streets, 62 buildings, 82 trees, 13 sidewalks",
+    "center": {
+      "lat": 49.281813,
+      "lon": -123.049814,
+      "geocoded_as": "2698 Franklin St, Vancouver, BC (City of Vancouver property parcel 015296024, chosen on the map)"
+    },
+    "frame": {
+      "origin": "front-left of the assembled lots' outline, in the first lot's street frame",
+      "x_axis_bearing_deg": 270.1,
+      "front_street": "Franklin St",
+      "front_street_way": 1000004,
+      "front_street_matched_by_name": true,
+      "snapped_m": {
+        "x": -0.01,
+        "y": 0.06,
+        "cross_street": {
+          "name": "Slocan St",
+          "side": "left"
+        }
+      }
+    },
+    "roads": [
+      {
+        "id": 4000000,
+        "name": null,
+        "highway": "service",
+        "width_m": 5,
+        "points": [
+          [
+            175.6,
+            40
+          ],
+          [
+            -15,
+            40
+          ]
+        ]
+      },
+      {
+        "id": 4000001,
+        "name": null,
+        "highway": "service",
+        "width_m": 5,
+        "points": [
+          [
+            -14.9,
+            -59.9
+          ],
+          [
+            -205.7,
+            -59.9
+          ]
+        ]
+      },
+      {
+        "id": 4000002,
+        "name": null,
+        "highway": "service",
+        "width_m": 5,
+        "points": [
+          [
+            -15,
+            40
+          ],
+          [
+            -205.8,
+            40
+          ]
+        ]
+      },
+      {
+        "id": 1000000,
+        "name": "E Hastings St",
+        "highway": "primary",
+        "width_m": 18,
+        "points": [
+          [
+            175.5,
+            93.1
+          ],
+          [
+            -15.1,
+            93
+          ]
+        ]
+      },
+      {
+        "id": 1000001,
+        "name": "Slocan St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -15,
+            -10
+          ],
+          [
+            -15,
+            40
+          ]
+        ]
+      },
+      {
+        "id": 1000002,
+        "name": "Slocan St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -15,
+            40
+          ],
+          [
+            -15.1,
+            93
+          ]
+        ]
+      },
+      {
+        "id": 1000003,
+        "name": "Slocan St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -14.9,
+            -110
+          ],
+          [
+            -14.9,
+            -59.9
+          ]
+        ]
+      },
+      {
+        "id": 1000004,
+        "name": "Franklin St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            175.7,
+            -10
+          ],
+          [
+            -15,
+            -10
+          ]
+        ]
+      },
+      {
+        "id": 1000005,
+        "name": "Slocan St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -14.9,
+            -59.9
+          ],
+          [
+            -15,
+            -10
+          ]
+        ]
+      },
+      {
+        "id": 1000006,
+        "name": "Franklin St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -15,
+            -10
+          ],
+          [
+            -205.8,
+            -10
+          ]
+        ]
+      },
+      {
+        "id": 1000007,
+        "name": "E Hastings St",
+        "highway": "primary",
+        "width_m": 18,
+        "points": [
+          [
+            -15.1,
+            93
+          ],
+          [
+            -205.8,
+            92.9
+          ]
+        ]
+      },
+      {
+        "id": 1000008,
+        "name": "Slocan St",
+        "highway": "residential",
+        "width_m": 11,
+        "points": [
+          [
+            -15.1,
+            93
+          ],
+          [
+            -15.2,
+            140
+          ]
+        ]
+      }
+    ],
+    "buildings": [
+      {
+        "id": 2000000,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.8,
+        "levels": null,
+        "polygon": [
+          [
+            120,
+            6.7
+          ],
+          [
+            111,
+            6.6
+          ],
+          [
+            110.9,
+            21.8
+          ],
+          [
+            119.9,
+            21.9
+          ]
+        ]
+      },
+      {
+        "id": 2000001,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.2,
+        "levels": null,
+        "polygon": [
+          [
+            101,
+            51.5
+          ],
+          [
+            101,
+            61.2
+          ],
+          [
+            90.8,
+            61.1
+          ],
+          [
+            90.8,
+            78.9
+          ],
+          [
+            110.6,
+            78.9
+          ],
+          [
+            110.6,
+            54.4
+          ],
+          [
+            110.7,
+            51.6
+          ]
+        ]
+      },
+      {
+        "id": 2000002,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.2,
+        "levels": null,
+        "polygon": [
+          [
+            50.2,
+            78.8
+          ],
+          [
+            71,
+            78.8
+          ],
+          [
+            71,
+            60.5
+          ],
+          [
+            50.3,
+            60.4
+          ]
+        ]
+      },
+      {
+        "id": 2000003,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.7,
+        "levels": null,
+        "polygon": [
+          [
+            109.3,
+            6.9
+          ],
+          [
+            102.5,
+            6.8
+          ],
+          [
+            102.4,
+            18.5
+          ],
+          [
+            109.2,
+            18.6
+          ]
+        ]
+      },
+      {
+        "id": 2000004,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.3,
+        "levels": null,
+        "polygon": [
+          [
+            -68.3,
+            37.2
+          ],
+          [
+            -63.1,
+            37.3
+          ],
+          [
+            -63,
+            29.8
+          ],
+          [
+            -68.2,
+            29.7
+          ]
+        ]
+      },
+      {
+        "id": 2000005,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.5,
+        "levels": null,
+        "polygon": [
+          [
+            -63.2,
+            129.7
+          ],
+          [
+            -63.1,
+            136.7
+          ],
+          [
+            -30,
+            136.6
+          ],
+          [
+            -30,
+            123.8
+          ],
+          [
+            -50.6,
+            123.8
+          ],
+          [
+            -57.5,
+            123.8
+          ]
+        ]
+      },
+      {
+        "id": 2000006,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.7,
+        "levels": null,
+        "polygon": [
+          [
+            -41.6,
+            17.2
+          ],
+          [
+            -41.6,
+            6.4
+          ],
+          [
+            -47.7,
+            6.4
+          ],
+          [
+            -47.8,
+            17.2
+          ]
+        ]
+      },
+      {
+        "id": 2000007,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.5,
+        "levels": null,
+        "polygon": [
+          [
+            -92.7,
+            17.7
+          ],
+          [
+            -92.6,
+            5.3
+          ],
+          [
+            -98.5,
+            5.3
+          ],
+          [
+            -98.5,
+            17.6
+          ]
+        ]
+      },
+      {
+        "id": 2000008,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.5,
+        "levels": null,
+        "polygon": [
+          [
+            89.9,
+            6.8
+          ],
+          [
+            81.6,
+            6.7
+          ],
+          [
+            81.4,
+            20.9
+          ],
+          [
+            89.7,
+            21
+          ]
+        ]
+      },
+      {
+        "id": 2000009,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.1,
+        "levels": null,
+        "polygon": [
+          [
+            -72.5,
+            27.5
+          ],
+          [
+            -81.8,
+            27.4
+          ],
+          [
+            -82,
+            36.4
+          ],
+          [
+            -72.6,
+            36.5
+          ]
+        ]
+      },
+      {
+        "id": 2000010,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.9,
+        "levels": null,
+        "polygon": [
+          [
+            -91.9,
+            -28.6
+          ],
+          [
+            -91.9,
+            -46.1
+          ],
+          [
+            -98.4,
+            -46.1
+          ],
+          [
+            -98.4,
+            -28.6
+          ]
+        ]
+      },
+      {
+        "id": 2000011,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.9,
+        "levels": null,
+        "polygon": [
+          [
+            71,
+            78.8
+          ],
+          [
+            80.9,
+            78.8
+          ],
+          [
+            80.9,
+            58
+          ],
+          [
+            80.9,
+            51.2
+          ],
+          [
+            71,
+            51.2
+          ],
+          [
+            71,
+            60.5
+          ]
+        ]
+      },
+      {
+        "id": 2000012,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.8,
+        "levels": null,
+        "polygon": [
+          [
+            75,
+            -53.1
+          ],
+          [
+            98.5,
+            -53.1
+          ],
+          [
+            98.5,
+            -56.5
+          ],
+          [
+            98.5,
+            -68.3
+          ],
+          [
+            92,
+            -68.3
+          ],
+          [
+            75,
+            -68.3
+          ]
+        ]
+      },
+      {
+        "id": 2000013,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.4,
+        "levels": null,
+        "polygon": [
+          [
+            -60.4,
+            -68.7
+          ],
+          [
+            -69.9,
+            -69
+          ],
+          [
+            -70,
+            -64.4
+          ],
+          [
+            -60.6,
+            -64
+          ]
+        ]
+      },
+      {
+        "id": 2000014,
+        "name": null,
+        "building": "yes",
+        "height_m": 7,
+        "levels": null,
+        "polygon": [
+          [
+            42,
+            4.5
+          ],
+          [
+            41.8,
+            16.6
+          ],
+          [
+            48.4,
+            16.7
+          ],
+          [
+            48.6,
+            4.6
+          ]
+        ]
+      },
+      {
+        "id": 2000015,
+        "name": null,
+        "building": "yes",
+        "height_m": 6,
+        "levels": null,
+        "polygon": [
+          [
+            -31.8,
+            6.3
+          ],
+          [
+            -39,
+            6.2
+          ],
+          [
+            -39.2,
+            16.6
+          ],
+          [
+            -32,
+            16.8
+          ]
+        ]
+      },
+      {
+        "id": 2000016,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.4,
+        "levels": null,
+        "polygon": [
+          [
+            69.3,
+            8.9
+          ],
+          [
+            61,
+            8.8
+          ],
+          [
+            60.8,
+            25.8
+          ],
+          [
+            69,
+            25.9
+          ]
+        ]
+      },
+      {
+        "id": 2000017,
+        "name": null,
+        "building": "yes",
+        "height_m": 11.6,
+        "levels": null,
+        "polygon": [
+          [
+            80.9,
+            78.8
+          ],
+          [
+            90.8,
+            78.9
+          ],
+          [
+            90.8,
+            61.1
+          ],
+          [
+            90.8,
+            58
+          ],
+          [
+            80.9,
+            58
+          ]
+        ]
+      },
+      {
+        "id": 2000018,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.9,
+        "levels": null,
+        "polygon": [
+          [
+            -53.1,
+            27.5
+          ],
+          [
+            -60.3,
+            27.4
+          ],
+          [
+            -60.5,
+            37.4
+          ],
+          [
+            -53.3,
+            37.5
+          ]
+        ]
+      },
+      {
+        "id": 2000019,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.8,
+        "levels": null,
+        "polygon": [
+          [
+            130.4,
+            -0.2
+          ],
+          [
+            122.1,
+            -0.3
+          ],
+          [
+            122,
+            21
+          ],
+          [
+            130.2,
+            21.1
+          ]
+        ]
+      },
+      {
+        "id": 2000020,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.4,
+        "levels": null,
+        "polygon": [
+          [
+            -102.3,
+            19.2
+          ],
+          [
+            -102.2,
+            6.8
+          ],
+          [
+            -110.6,
+            6.8
+          ],
+          [
+            -110.6,
+            19.2
+          ]
+        ]
+      },
+      {
+        "id": 2000021,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.4,
+        "levels": null,
+        "polygon": [
+          [
+            84.7,
+            29.1
+          ],
+          [
+            84.6,
+            35.4
+          ],
+          [
+            97.4,
+            35.6
+          ],
+          [
+            97.4,
+            29.2
+          ]
+        ]
+      },
+      {
+        "id": 2000023,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.2,
+        "levels": null,
+        "polygon": [
+          [
+            40.1,
+            78.7
+          ],
+          [
+            50.2,
+            78.8
+          ],
+          [
+            50.3,
+            60.4
+          ],
+          [
+            40.1,
+            60.4
+          ]
+        ]
+      },
+      {
+        "id": 2000024,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.3,
+        "levels": null,
+        "polygon": [
+          [
+            -40.4,
+            -90.7
+          ],
+          [
+            -49.2,
+            -91.1
+          ],
+          [
+            -49.9,
+            -72.7
+          ],
+          [
+            -41.1,
+            -72.3
+          ]
+        ]
+      },
+      {
+        "id": 2000025,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.4,
+        "levels": null,
+        "polygon": [
+          [
+            132.5,
+            6.7
+          ],
+          [
+            132.4,
+            19
+          ],
+          [
+            140,
+            19.1
+          ],
+          [
+            140,
+            6.7
+          ]
+        ]
+      },
+      {
+        "id": 2000026,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.9,
+        "levels": null,
+        "polygon": [
+          [
+            79,
+            19.1
+          ],
+          [
+            79.1,
+            6.4
+          ],
+          [
+            72.3,
+            6.3
+          ],
+          [
+            72.2,
+            19
+          ]
+        ]
+      },
+      {
+        "id": 2000027,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.7,
+        "levels": null,
+        "polygon": [
+          [
+            29.7,
+            43.2
+          ],
+          [
+            21.8,
+            43.2
+          ],
+          [
+            21.8,
+            45.6
+          ],
+          [
+            1.1,
+            45.5
+          ],
+          [
+            1,
+            65.4
+          ],
+          [
+            29.6,
+            65.5
+          ]
+        ]
+      },
+      {
+        "id": 2000028,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.2,
+        "levels": null,
+        "polygon": [
+          [
+            -70.8,
+            79.9
+          ],
+          [
+            -30.3,
+            80
+          ],
+          [
+            -30.2,
+            60.8
+          ],
+          [
+            -70.3,
+            60.7
+          ],
+          [
+            -70.8,
+            77.2
+          ]
+        ]
+      },
+      {
+        "id": 2000030,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.4,
+        "levels": null,
+        "polygon": [
+          [
+            75,
+            -68.3
+          ],
+          [
+            92,
+            -68.3
+          ],
+          [
+            92,
+            -80.7
+          ],
+          [
+            75.1,
+            -80.8
+          ]
+        ]
+      },
+      {
+        "id": 2000031,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.1,
+        "levels": null,
+        "polygon": [
+          [
+            -30.5,
+            -91.8
+          ],
+          [
+            -39,
+            -92.1
+          ],
+          [
+            -39.8,
+            -70.3
+          ],
+          [
+            -31.3,
+            -69.9
+          ]
+        ]
+      },
+      {
+        "id": 2000032,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.7,
+        "levels": null,
+        "polygon": [
+          [
+            111.2,
+            -46.6
+          ],
+          [
+            120.9,
+            -46.5
+          ],
+          [
+            120.9,
+            -55
+          ],
+          [
+            111.2,
+            -55.1
+          ]
+        ]
+      },
+      {
+        "id": 2000033,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.1,
+        "levels": null,
+        "polygon": [
+          [
+            110.6,
+            78.9
+          ],
+          [
+            140,
+            79
+          ],
+          [
+            140.1,
+            67.4
+          ],
+          [
+            140.1,
+            64.6
+          ],
+          [
+            130.2,
+            64.6
+          ],
+          [
+            120.3,
+            64.6
+          ],
+          [
+            120.3,
+            54.4
+          ],
+          [
+            110.6,
+            54.4
+          ]
+        ]
+      },
+      {
+        "id": 2000035,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.8,
+        "levels": null,
+        "polygon": [
+          [
+            100.1,
+            6.9
+          ],
+          [
+            92,
+            6.8
+          ],
+          [
+            91.8,
+            20.8
+          ],
+          [
+            100,
+            20.9
+          ]
+        ]
+      },
+      {
+        "id": 2000036,
+        "name": null,
+        "building": "yes",
+        "height_m": 2.9,
+        "levels": null,
+        "polygon": [
+          [
+            130.9,
+            29.4
+          ],
+          [
+            130.9,
+            36
+          ],
+          [
+            137.9,
+            36
+          ],
+          [
+            138,
+            29.4
+          ]
+        ]
+      },
+      {
+        "id": 2000037,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.3,
+        "levels": null,
+        "polygon": [
+          [
+            -105.4,
+            28.8
+          ],
+          [
+            -115.2,
+            28.8
+          ],
+          [
+            -115.3,
+            36.4
+          ],
+          [
+            -105.5,
+            36.4
+          ]
+        ]
+      },
+      {
+        "id": 2000038,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.6,
+        "levels": null,
+        "polygon": [
+          [
+            14.9,
+            104.9
+          ],
+          [
+            -0.3,
+            105
+          ],
+          [
+            -0.2,
+            128.2
+          ],
+          [
+            14.9,
+            128.1
+          ]
+        ]
+      },
+      {
+        "id": 2000039,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.1,
+        "levels": null,
+        "polygon": [
+          [
+            -41.9,
+            -48.6
+          ],
+          [
+            -41.7,
+            -53.1
+          ],
+          [
+            -37.7,
+            -53
+          ],
+          [
+            -37.7,
+            -55.1
+          ],
+          [
+            -45.6,
+            -55.4
+          ],
+          [
+            -45.8,
+            -48.8
+          ]
+        ]
+      },
+      {
+        "id": 2000040,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.9,
+        "levels": null,
+        "polygon": [
+          [
+            -70.9,
+            106.1
+          ],
+          [
+            -70.9,
+            129.7
+          ],
+          [
+            -63.2,
+            129.7
+          ],
+          [
+            -57.5,
+            123.8
+          ],
+          [
+            -50.6,
+            123.8
+          ],
+          [
+            -50.6,
+            106
+          ]
+        ]
+      },
+      {
+        "id": 2000042,
+        "name": null,
+        "building": "yes",
+        "height_m": 9.3,
+        "levels": null,
+        "polygon": [
+          [
+            -53.2,
+            -27.8
+          ],
+          [
+            -53.2,
+            -41.7
+          ],
+          [
+            -59.4,
+            -41.7
+          ],
+          [
+            -59.4,
+            -27.9
+          ]
+        ]
+      },
+      {
+        "id": 2000043,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.4,
+        "levels": null,
+        "polygon": [
+          [
+            -51.1,
+            7.3
+          ],
+          [
+            -59.1,
+            7.1
+          ],
+          [
+            -59.4,
+            19.2
+          ],
+          [
+            -51.3,
+            19.4
+          ]
+        ]
+      },
+      {
+        "id": 2000044,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.1,
+        "levels": null,
+        "polygon": [
+          [
+            102.5,
+            -73.4
+          ],
+          [
+            102.5,
+            -68.2
+          ],
+          [
+            98.5,
+            -68.3
+          ],
+          [
+            98.5,
+            -56.5
+          ],
+          [
+            103.3,
+            -56.5
+          ],
+          [
+            103.3,
+            -46.6
+          ],
+          [
+            111.2,
+            -46.6
+          ],
+          [
+            111.2,
+            -55.1
+          ],
+          [
+            120.9,
+            -55
+          ],
+          [
+            125.1,
+            -55
+          ],
+          [
+            125.1,
+            -66.8
+          ],
+          [
+            108.7,
+            -66.9
+          ],
+          [
+            108.7,
+            -73.1
+          ]
+        ]
+      },
+      {
+        "id": 2000045,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.4,
+        "levels": null,
+        "polygon": [
+          [
+            32.5,
+            53.1
+          ],
+          [
+            32.5,
+            66.6
+          ],
+          [
+            30.2,
+            66.6
+          ],
+          [
+            30.2,
+            78.7
+          ],
+          [
+            40.1,
+            78.7
+          ],
+          [
+            40.1,
+            60.4
+          ],
+          [
+            40.1,
+            53.2
+          ]
+        ]
+      },
+      {
+        "id": 2000046,
+        "name": null,
+        "building": "yes",
+        "height_m": 12.2,
+        "levels": null,
+        "polygon": [
+          [
+            -100.6,
+            51.7
+          ],
+          [
+            -100.7,
+            79.8
+          ],
+          [
+            -89.7,
+            79.8
+          ],
+          [
+            -89.7,
+            77.2
+          ],
+          [
+            -84.8,
+            77.2
+          ],
+          [
+            -84.8,
+            79.9
+          ],
+          [
+            -77.3,
+            79.9
+          ],
+          [
+            -77.3,
+            77.2
+          ],
+          [
+            -70.8,
+            77.2
+          ],
+          [
+            -70.3,
+            60.7
+          ],
+          [
+            -70.3,
+            51.8
+          ],
+          [
+            -84.1,
+            51.7
+          ],
+          [
+            -84.1,
+            53.4
+          ],
+          [
+            -90.9,
+            53.4
+          ],
+          [
+            -90.9,
+            51.7
+          ]
+        ]
+      },
+      {
+        "id": 2000048,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.6,
+        "levels": null,
+        "polygon": [
+          [
+            -50.6,
+            -27.4
+          ],
+          [
+            -41.7,
+            -27.1
+          ],
+          [
+            -41.2,
+            -41.3
+          ],
+          [
+            -50.2,
+            -41.6
+          ]
+        ]
+      },
+      {
+        "id": 2000049,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.6,
+        "levels": null,
+        "polygon": [
+          [
+            -62.5,
+            -27.9
+          ],
+          [
+            -62.5,
+            -39.3
+          ],
+          [
+            -68.1,
+            -39.3
+          ],
+          [
+            -68.1,
+            -27.9
+          ]
+        ]
+      },
+      {
+        "id": 2000050,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.1,
+        "levels": null,
+        "polygon": [
+          [
+            29.5,
+            106
+          ],
+          [
+            29.6,
+            136
+          ],
+          [
+            58.5,
+            136
+          ],
+          [
+            58.5,
+            129.6
+          ],
+          [
+            75.6,
+            129.5
+          ],
+          [
+            75.6,
+            127.3
+          ],
+          [
+            86.6,
+            127.3
+          ],
+          [
+            86.6,
+            105.9
+          ]
+        ]
+      },
+      {
+        "id": 2000051,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.4,
+        "levels": null,
+        "polygon": [
+          [
+            -71.6,
+            -56.3
+          ],
+          [
+            -79.2,
+            -56.6
+          ],
+          [
+            -79.5,
+            -49.4
+          ],
+          [
+            -71.8,
+            -49.1
+          ]
+        ]
+      },
+      {
+        "id": 2000052,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.8,
+        "levels": null,
+        "polygon": [
+          [
+            -39.7,
+            -27.2
+          ],
+          [
+            -31.9,
+            -26.9
+          ],
+          [
+            -31.5,
+            -42.4
+          ],
+          [
+            -39.3,
+            -42.6
+          ]
+        ]
+      },
+      {
+        "id": 2000053,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.9,
+        "levels": null,
+        "polygon": [
+          [
+            -82.3,
+            -28.5
+          ],
+          [
+            -82.3,
+            -44.9
+          ],
+          [
+            -87.9,
+            -44.9
+          ],
+          [
+            -87.9,
+            -28.6
+          ]
+        ]
+      },
+      {
+        "id": 2000055,
+        "name": null,
+        "building": "yes",
+        "height_m": 9.3,
+        "levels": null,
+        "polygon": [
+          [
+            -74.1,
+            18
+          ],
+          [
+            -74,
+            4.5
+          ],
+          [
+            -79.3,
+            4.4
+          ],
+          [
+            -79.3,
+            18
+          ]
+        ]
+      },
+      {
+        "id": 2000056,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.6,
+        "levels": null,
+        "polygon": [
+          [
+            -83.1,
+            17.1
+          ],
+          [
+            -83,
+            6
+          ],
+          [
+            -89.2,
+            6
+          ],
+          [
+            -89.2,
+            17.1
+          ]
+        ]
+      },
+      {
+        "id": 2000057,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.7,
+        "levels": null,
+        "polygon": [
+          [
+            50.8,
+            8.2
+          ],
+          [
+            50.7,
+            20.8
+          ],
+          [
+            58.9,
+            20.9
+          ],
+          [
+            59.1,
+            8.3
+          ]
+        ]
+      },
+      {
+        "id": 2000058,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.4,
+        "levels": null,
+        "polygon": [
+          [
+            57,
+            28.7
+          ],
+          [
+            51.1,
+            28.7
+          ],
+          [
+            51,
+            36.7
+          ],
+          [
+            56.9,
+            36.8
+          ]
+        ]
+      },
+      {
+        "id": 2000059,
+        "name": null,
+        "building": "yes",
+        "height_m": 8.8,
+        "levels": null,
+        "polygon": [
+          [
+            -62.2,
+            6.7
+          ],
+          [
+            -69.2,
+            6.6
+          ],
+          [
+            -69.4,
+            16.5
+          ],
+          [
+            -62.4,
+            16.7
+          ]
+        ]
+      },
+      {
+        "id": 2000061,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.3,
+        "levels": null,
+        "polygon": [
+          [
+            -78.9,
+            -27.6
+          ],
+          [
+            -73.4,
+            -27.4
+          ],
+          [
+            -72.9,
+            -40.6
+          ],
+          [
+            -78.5,
+            -40.8
+          ]
+        ]
+      },
+      {
+        "id": 2000022,
+        "name": null,
+        "building": "yes",
+        "height_m": 5.4,
+        "levels": null,
+        "polygon": [
+          [
+            132.4,
+            6.7
+          ],
+          [
+            132.3,
+            19
+          ],
+          [
+            139.9,
+            19
+          ],
+          [
+            140,
+            6.7
+          ]
+        ]
+      },
+      {
+        "id": 2000029,
+        "name": null,
+        "building": "yes",
+        "height_m": 4.7,
+        "levels": null,
+        "polygon": [
+          [
+            111.1,
+            -46.6
+          ],
+          [
+            120.8,
+            -46.6
+          ],
+          [
+            120.8,
+            -55.1
+          ],
+          [
+            111.2,
+            -55.1
+          ]
+        ]
+      }
+    ],
+    "trees": [
+      {
+        "id": 3000000,
+        "x": -8.7,
+        "y": 111.4,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000001,
+        "x": -9,
+        "y": -61.2,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000002,
+        "x": 114.4,
+        "y": -4.1,
+        "species": "Pissard Plum",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000003,
+        "x": 71.9,
+        "y": -4.2,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000004,
+        "x": 50.8,
+        "y": -4.2,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000005,
+        "x": 91.2,
+        "y": 102.4,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000006,
+        "x": 83.1,
+        "y": 103.5,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000007,
+        "x": 38.8,
+        "y": 103.6,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000008,
+        "x": 49.7,
+        "y": 103.6,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000009,
+        "x": 104.8,
+        "y": -4.1,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000010,
+        "x": 29.9,
+        "y": -4.2,
+        "species": "Pissard Plum",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000011,
+        "x": 19.9,
+        "y": -4,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000012,
+        "x": -37.5,
+        "y": -16.1,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000013,
+        "x": -61.8,
+        "y": -16.2,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000014,
+        "x": 72.7,
+        "y": 82.4,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000015,
+        "x": 59.4,
+        "y": 103.4,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000016,
+        "x": -21.4,
+        "y": 16.2,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000017,
+        "x": -8.1,
+        "y": 16.5,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000018,
+        "x": -8.6,
+        "y": 6.1,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000019,
+        "x": -3.4,
+        "y": -49.5,
+        "species": "Oak Species",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000020,
+        "x": -2.6,
+        "y": -30.7,
+        "species": "Lawson Cypress/port Orford Ced",
+        "crown_m": 5.05
+      },
+      {
+        "id": 3000021,
+        "x": 100.7,
+        "y": -18.9,
+        "species": "Lavallei Hybrid Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000022,
+        "x": 86.3,
+        "y": -15.2,
+        "species": "Pissard Plum",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000023,
+        "x": 6.3,
+        "y": -16,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000024,
+        "x": 4.2,
+        "y": -19,
+        "species": "Lawson Cypress/port Orford Ced",
+        "crown_m": 5.05
+      },
+      {
+        "id": 3000025,
+        "x": -40.2,
+        "y": -5.6,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000026,
+        "x": -61.6,
+        "y": -5.7,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000027,
+        "x": -21.7,
+        "y": 49.4,
+        "species": "Metro Gold Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000028,
+        "x": -8.7,
+        "y": 130.4,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000029,
+        "x": 98.5,
+        "y": -15.5,
+        "species": "Faassen's Black Norway Maple",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000030,
+        "x": 117.1,
+        "y": -15.8,
+        "species": "Lavallei Hybrid Hawthorn",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000031,
+        "x": 66.5,
+        "y": -15.6,
+        "species": "Norway Maple",
+        "crown_m": 5.05
+      },
+      {
+        "id": 3000032,
+        "x": 24.3,
+        "y": -15.6,
+        "species": "Pissard Plum",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000033,
+        "x": 127.5,
+        "y": -15.8,
+        "species": "Pissard Plum",
+        "crown_m": 1.2
+      },
+      {
+        "id": 3000034,
+        "x": -2.8,
+        "y": -59.6,
+        "species": "Oak Species",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000035,
+        "x": 45.3,
+        "y": -15.6,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000036,
+        "x": 55,
+        "y": -15.9,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000037,
+        "x": -30.4,
+        "y": -4.7,
+        "species": "Armstrong Red Maple",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000038,
+        "x": -51.1,
+        "y": -5.6,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000039,
+        "x": -72.7,
+        "y": -5.5,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000040,
+        "x": -89,
+        "y": -5.5,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000041,
+        "x": -71.5,
+        "y": -16.2,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000042,
+        "x": -8.9,
+        "y": -95.5,
+        "species": "Autumn Gold Ash",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000043,
+        "x": -9,
+        "y": -40.5,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000044,
+        "x": -35.6,
+        "y": 82.7,
+        "species": "Japanese Zelkova",
+        "crown_m": 0.9
+      },
+      {
+        "id": 3000045,
+        "x": -8.5,
+        "y": 32.2,
+        "species": "Deborah Norway Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000046,
+        "x": -8.7,
+        "y": -71,
+        "species": "Fall Gold Black Ash",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000047,
+        "x": -8.4,
+        "y": 51.7,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000048,
+        "x": -21.4,
+        "y": 72.6,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000049,
+        "x": -21.4,
+        "y": 61.5,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000050,
+        "x": -21.4,
+        "y": 4.5,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000051,
+        "x": 112.7,
+        "y": 82.5,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000052,
+        "x": -8.6,
+        "y": 120.7,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000053,
+        "x": 85.8,
+        "y": -4.1,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000054,
+        "x": 60.2,
+        "y": -4.2,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000055,
+        "x": 73.2,
+        "y": 103.3,
+        "species": "Red Sunset Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000056,
+        "x": 41.4,
+        "y": 82.7,
+        "species": "Bowhall Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000057,
+        "x": 93,
+        "y": 82.8,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000058,
+        "x": -79.7,
+        "y": 82.7,
+        "species": "Japanese Zelkova",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000059,
+        "x": -21.5,
+        "y": 123.7,
+        "species": "Bowhall Red Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000060,
+        "x": 102.9,
+        "y": 82.5,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000061,
+        "x": 40.1,
+        "y": -4,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000062,
+        "x": -3,
+        "y": -88.3,
+        "species": "Lawson Cypress/port Orford Ced",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000063,
+        "x": 76.8,
+        "y": -15.5,
+        "species": "Norway Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000064,
+        "x": 37.6,
+        "y": -15.6,
+        "species": "Apple Species",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000065,
+        "x": -55.5,
+        "y": 82.7,
+        "species": "Japanese Zelkova",
+        "crown_m": 0.9
+      },
+      {
+        "id": 3000066,
+        "x": -44.6,
+        "y": 82.7,
+        "species": "Japanese Zelkova",
+        "crown_m": 0.9
+      },
+      {
+        "id": 3000067,
+        "x": -47.8,
+        "y": -16.1,
+        "species": "Armstrong Red Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000068,
+        "x": 108.8,
+        "y": -15.5,
+        "species": "Faassen's Black Norway Maple",
+        "crown_m": 4.1
+      },
+      {
+        "id": 3000069,
+        "x": -83.4,
+        "y": -16.3,
+        "species": "Kobus Magnolia",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000070,
+        "x": 83,
+        "y": 82.7,
+        "species": "Bowhall Red Maple",
+        "crown_m": 2.25
+      },
+      {
+        "id": 3000071,
+        "x": 62.1,
+        "y": 82.7,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000072,
+        "x": 16.3,
+        "y": 82.3,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000073,
+        "x": 5.5,
+        "y": 82.6,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000074,
+        "x": 125.4,
+        "y": -3.8,
+        "species": "Thornless Cockspur Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000075,
+        "x": 94.6,
+        "y": -4.1,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000076,
+        "x": 9.3,
+        "y": -4.1,
+        "species": "Pissard Plum",
+        "crown_m": 3.2
+      },
+      {
+        "id": 3000077,
+        "x": -8,
+        "y": -24.9,
+        "species": "Autumn Gold Ash",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000078,
+        "x": 16.7,
+        "y": -15.7,
+        "species": "Lavallei Hybrid Hawthorn",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000079,
+        "x": -9,
+        "y": -52.4,
+        "species": "Bowhall Red Maple",
+        "crown_m": 1.4
+      },
+      {
+        "id": 3000080,
+        "x": -8.4,
+        "y": 63.2,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000081,
+        "x": -21.5,
+        "y": 29.7,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000082,
+        "x": -8.5,
+        "y": 63.2,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      },
+      {
+        "id": 3000083,
+        "x": -21.6,
+        "y": 29.7,
+        "species": "Hedge Maple",
+        "crown_m": 2.3
+      }
+    ],
+    "buildings_on_site_omitted": [
+      {
+        "id": 2000041,
+        "name": null,
+        "building": "yes",
+        "height_m": 7.3,
+        "levels": null,
+        "polygon": [
+          [
+            38.3,
+            19.2
+          ],
+          [
+            38.3,
+            7.4
+          ],
+          [
+            31.5,
+            7.4
+          ],
+          [
+            31.5,
+            19.2
+          ]
+        ],
+        "footprint_m2": 80.2
+      },
+      {
+        "id": 2000047,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.6,
+        "levels": null,
+        "polygon": [
+          [
+            29.4,
+            7
+          ],
+          [
+            21.5,
+            6.9
+          ],
+          [
+            21.2,
+            24.6
+          ],
+          [
+            29.1,
+            24.7
+          ]
+        ],
+        "footprint_m2": 139.9
+      },
+      {
+        "id": 2000054,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.3,
+        "levels": null,
+        "polygon": [
+          [
+            0.3,
+            8.1
+          ],
+          [
+            0,
+            27.6
+          ],
+          [
+            8.8,
+            27.8
+          ],
+          [
+            9.1,
+            8.2
+          ]
+        ],
+        "footprint_m2": 172.1
+      },
+      {
+        "id": 2000060,
+        "name": null,
+        "building": "yes",
+        "height_m": 3.6,
+        "levels": null,
+        "polygon": [
+          [
+            30.5,
+            29.7
+          ],
+          [
+            30.4,
+            36.6
+          ],
+          [
+            37.4,
+            36.7
+          ],
+          [
+            37.6,
+            29.5
+          ],
+          [
+            30.5,
+            29.4
+          ]
+        ],
+        "footprint_m2": 50.8
+      },
+      {
+        "id": 2000034,
+        "name": null,
+        "building": "yes",
+        "height_m": 6.3,
+        "levels": null,
+        "polygon": [
+          [
+            18.7,
+            7.5
+          ],
+          [
+            10.8,
+            7.4
+          ],
+          [
+            10.5,
+            25.7
+          ],
+          [
+            18.8,
+            25.8
+          ],
+          [
+            19.1,
+            7.5
+          ]
+        ],
+        "footprint_m2": 151.9
+      }
+    ],
+    "counts": {
+      "roads": 12,
+      "buildings": 57,
+      "trees": 84,
+      "buildings_on_site_omitted": 5,
+      "sidewalks": 16
+    },
+    "sidewalks": [
+      {
+        "id": 5000000,
+        "source": "city",
+        "street": "E Hastings St",
+        "side": "N",
+        "width_m": null,
+        "points": [
+          [
+            -200.8,
+            88
+          ],
+          [
+            -20.1,
+            88
+          ]
+        ]
+      },
+      {
+        "id": 5000010,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "E",
+        "width_m": null,
+        "points": [
+          [
+            -19.9,
+            -5
+          ],
+          [
+            -20,
+            40
+          ]
+        ]
+      },
+      {
+        "id": 5000011,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "E",
+        "width_m": null,
+        "points": [
+          [
+            -20,
+            40
+          ],
+          [
+            -20.1,
+            88
+          ]
+        ]
+      },
+      {
+        "id": 5000020,
+        "source": "city",
+        "street": "E Hastings St",
+        "side": "S",
+        "width_m": null,
+        "points": [
+          [
+            -10.1,
+            98
+          ],
+          [
+            170.6,
+            98
+          ]
+        ]
+      },
+      {
+        "id": 5000030,
+        "source": "city",
+        "street": "Franklin St",
+        "side": "N",
+        "width_m": null,
+        "points": [
+          [
+            170.7,
+            -14.9
+          ],
+          [
+            -9.9,
+            -14.9
+          ]
+        ]
+      },
+      {
+        "id": 5000040,
+        "source": "city",
+        "street": "Franklin St",
+        "side": "S",
+        "width_m": null,
+        "points": [
+          [
+            -19.9,
+            -5
+          ],
+          [
+            -200.8,
+            -5
+          ]
+        ]
+      },
+      {
+        "id": 5000050,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "W",
+        "width_m": null,
+        "points": [
+          [
+            -10.1,
+            98
+          ],
+          [
+            -10.2,
+            140
+          ],
+          [
+            -10.3,
+            190
+          ]
+        ]
+      },
+      {
+        "id": 5000060,
+        "source": "city",
+        "street": "Franklin St",
+        "side": "N",
+        "width_m": null,
+        "points": [
+          [
+            -19.9,
+            -14.9
+          ],
+          [
+            -200.7,
+            -14.9
+          ]
+        ]
+      },
+      {
+        "id": 5000070,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "W",
+        "width_m": null,
+        "points": [
+          [
+            -9.9,
+            -59.9
+          ],
+          [
+            -9.9,
+            -14.9
+          ]
+        ]
+      },
+      {
+        "id": 5000071,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "W",
+        "width_m": null,
+        "points": [
+          [
+            -9.9,
+            -105
+          ],
+          [
+            -9.9,
+            -59.9
+          ]
+        ]
+      },
+      {
+        "id": 5000080,
+        "source": "city",
+        "street": "E Hastings St",
+        "side": "S",
+        "width_m": null,
+        "points": [
+          [
+            -200.8,
+            97.9
+          ],
+          [
+            -20.1,
+            98
+          ]
+        ]
+      },
+      {
+        "id": 5000090,
+        "source": "city",
+        "street": "E Hastings St",
+        "side": "N",
+        "width_m": null,
+        "points": [
+          [
+            -10.1,
+            88
+          ],
+          [
+            170.6,
+            88.1
+          ]
+        ]
+      },
+      {
+        "id": 5000100,
+        "source": "city",
+        "street": "Franklin St",
+        "side": "S",
+        "width_m": null,
+        "points": [
+          [
+            170.7,
+            -5
+          ],
+          [
+            -9.9,
+            -5
+          ]
+        ]
+      },
+      {
+        "id": 5000110,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "E",
+        "width_m": null,
+        "points": [
+          [
+            -19.9,
+            -59.9
+          ],
+          [
+            -19.9,
+            -14.9
+          ]
+        ]
+      },
+      {
+        "id": 5000111,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "E",
+        "width_m": null,
+        "points": [
+          [
+            -19.9,
+            -105
+          ],
+          [
+            -19.9,
+            -59.9
+          ]
+        ]
+      },
+      {
+        "id": 5000120,
+        "source": "city",
+        "street": "Slocan St",
+        "side": "W",
+        "width_m": null,
+        "points": [
+          [
+            -9.9,
+            -5
+          ],
+          [
+            -10,
+            40
+          ],
+          [
+            -10.1,
+            88
+          ]
+        ]
+      }
+    ]
+  },
+  "front_street": "Franklin St",
+  "suggested": {
+    "context.lane_behind": {
+      "value": true,
+      "source": "the streets around the lots (City of Vancouver Open Data: lanes)",
+      "why": "a lane runs behind the lots as they are fronted, its centre line about 3.0 m past the rear lot line",
+      "also": {
+        "context.lane_to_centre_line_m": 3
+      }
+    }
+  },
+  "lookup": {
+    "center": {
+      "lat": 49.281813,
+      "lon": -123.049814,
+      "geocoded_as": "2698 Franklin St, Vancouver, BC (City of Vancouver property parcel 015296024, chosen on the map)"
+    },
+    "geocoded_as": "325 Slocan St, Vancouver, BC (City of Vancouver property parcel 015296032, chosen on the map)",
+    "typed": "325 Slocan St",
+    "civic_typed": 325,
+    "civic_found": 325,
+    "civic_mismatch": false,
+    "outside_vancouver": false,
+    "zoning_at": "the parcel's centre",
+    "zoning_record": {
+      "object_id": "534002",
+      "zoning_classification": "Residential Inclusive",
+      "zoning_category": "R1",
+      "zoning_district": "R1-1",
+      "cd_1_number": null
+    },
+    "nearest_station": {
+      "station": "Commercial - Broadway",
+      "distance_m": 2490,
+      "source": "City of Vancouver Open Data: rapid transit stations"
+    },
+    "local_area": "Hastings-Sunrise"
+  },
+  "tested_district": "R3-1",
+  "reading_as": {
+    "tenure": "secured_market_rental",
+    "proponent_type": "private",
+    "public_funding": false
+  }
+}

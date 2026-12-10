@@ -89,6 +89,7 @@ function resetDesign() {
   A.letter = 0; A.ran = null; A.touched = false;
   A.money = {};       // a land price is the site's: another site starts blank
   A.lane = null;      // as are a laneway house's rooms
+  A.lanePrev = null;  // and what "Laneway house" among the R1-1 forms put aside
   coopReset();        // and the co-op's answers are the site's too
 }
 
@@ -103,7 +104,34 @@ function asked() {
   if (A.d.mixed) d.mixed_use = true;      // shops or offices on the ground floor (limits.design, 9 Dec 2026)
   // an R1-1 lot's form and homes (r11.js); the engine reads them only where the zoning read is R1-1
   if (A.d.r11 && Object.keys(A.d.r11).length) d.r11 = A.d.r11;
+  // the house kept and a laneway house behind it: the laneway house is read first, before any R1-1 form (9 Dec 2026, Kai:
+  // on R1-1 the homeowner who chose it was shown the multiplex forms drawn over the house; suggest.read_design)
+  if (laneIntent()) d.laneway = true;
   return d;
+}
+
+/* The owner means to keep the house and add a laneway house: the homeowner's answer at step 1, or "Laneway house" picked
+   among the R1-1 forms by anyone else (`pickLane`). */
+const LANE_INTENTS = ["laneway", "both"];
+const laneIntent = () => { const s = state.site || {}; return LANE_INTENTS.includes(s.intent) && s.keep_existing_buildings === true; };
+
+/* "Laneway house" among the R1-1 forms, for a person who is not the homeowner (9 Dec 2026, Kai: "in other flows, users
+   can select laneway home or from the existing options"): the house on the lot is kept and the laneway house is read
+   behind it; "Back to the other forms" puts the site's answers back as they were. */
+function pickLane(on) {
+  const s = state.site;
+  if (!s) return;
+  if (on && !A.lanePrev) {
+    A.lanePrev = { intent: s.intent ?? null, keep: s.keep_existing_buildings ?? null };
+    s.intent = "laneway"; s.keep_existing_buildings = true;
+  } else if (!on) {
+    const was = A.lanePrev || {};
+    if (was.intent == null) delete s.intent; else s.intent = was.intent;
+    if (was.keep == null) delete s.keep_existing_buildings; else s.keep_existing_buildings = was.keep;
+    if (LANE_INTENTS.includes(s.intent)) delete s.intent;     // a laneway intent the pick found is not put back
+    A.lanePrev = null;
+  } else return;
+  state.siteDirty = true; guide.readStale = true;
 }
 
 const needDesign = () => !!guide.reading && (A.dFor !== guide.reading || A.dKey !== JSON.stringify(asked()));
@@ -440,16 +468,29 @@ const cap1 = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 function laneLead(D) {
   const L = D.laneway || {}, P = L.place || {};
   const district = (limitsNow() || {}).district || (state.site || {}).zoning_district || "The district";
+  // a laneway house under the by-law's own regulations for one (R1-1 s.2.2.4: Section 11, s.11.3.8)
+  const back = !archHome() && sec11(D) ? ` <button type="button" class="linkish" data-lane-pick="0">Back to the other forms</button>` : "";
+  if (sec11(D)) {
+    const ds = L.distances || {}, cl = L.clause ? String(L.clause).replace(/\.\d+$/, "") : "s.11.3.8";
+    const limits = [L.height_m != null ? `at most ${fmtNum(L.height_m)} m and ${L.storeys || 2} storeys (${L.clause || cl})` : "",
+      L.floor_area_words ? `a floor area of at most ${L.floor_area_words}` : "",
+      ds.house_m != null ? `at least ${fmtNum(ds.house_m)} m from the house, ${fmtNum(ds.rear_m)} m from the rear lot line and ${fmtNum(ds.side_m)} m from each side lot line (${ds.clause || cl})` : ""].filter(Boolean);
+    return `<p class="help arch-lane">A laneway house ${h(P.words || "behind the house")}. ${h(district)} hands a laneway house to Section 11 of the Zoning By-law: ${h(limits.join("; "))}. It is a conditional use, approved by the Director of Planning${L.fsr_excluded ? `, and its floor area is not counted in the lot's floor space ratio (${h(L.fsr_excluded)})` : ""}.${back}</p>`;
+  }
   const limit = L.height_m != null ? `${fmtNum(L.height_m)} m${L.storeys ? ` and ${L.storeys} storeys` : ""}` : "its own limits";
   const upper = L.upper_partial_share ? `, the upper a partial storey of at most ${Math.round(L.upper_partial_share * 100)}% of the one below` : "";
   return `<p class="help arch-lane">A laneway house ${h(P.words || "behind the house")}. ${h(district)} holds a building behind the house to ${h(limit)}${h(upper)} (${h(L.clause || "the schedule")})${L.permitted_by ? `, and a second building on the lot is the Director of Planning's to permit (${h(L.permitted_by)})` : ""}. The house's floor counts toward the floor space ratio with it.</p>`;
 }
 
+const sec11 = D => ((D || {}).laneway || {}).regulated === "section_11";
+
 /* 03, the building: two figures asked, the rest derived and said with what governs. */
 function buildingBody() {
   const D = A.D;
   if (!D) return `<p class="help" role="status">${A.dErr ? h(A.dErr) : "Reading what the limits allow on this lot…"}</p>`;
-  if (isR11(D)) return r11Body(D, A.d.r11 || {}, A.dBusy, A.dErr);
+  // on an R1-1 lot anyone but the homeowner (whose answer at step 1 says it) may pick a laneway house among the forms
+  if (isR11(D)) return r11Body(D, A.d.r11 || {}, A.dBusy, A.dErr, archHome() ? ""
+    : `<button type="button" class="arch-chip" id="r11-scheme-laneway" data-lane-pick="1" aria-pressed="false" title="The house on the lot kept, and a laneway house behind it by the lane, under Section 11 of the Zoning By-law">Laneway house</button>`);
   const chips = CONSTRUCTION_TYPES.map(([k, word, most, f2f]) => `<button type="button" class="arch-chip" id="arch-ctype-${h(k)}" data-ctype="${h(k)}" aria-pressed="${A.d.ctype === k}" title="${h(word)}: ${f2f.toFixed(1)} m floor to floor, a placeholder${most ? `; read to ${most} storeys` : ""}">${h(word)} <span>${f2f.toFixed(1)}</span></button>`).join("");
   const asks = `<div class="arch-pair">
       <label class="arch-field" for="arch-storeys"><span class="arch-label">Storeys</span>
@@ -478,8 +519,8 @@ function buildingBody() {
   const LW = D.laneway;
   return `${LW ? laneLead(D) : ""}${asks}
     <dl class="arch-derived${A.dBusy ? " busy" : ""}" aria-live="polite">
-      <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · ${LW ? "limit behind the house" : "outright limit"} ${h(m(lim.height_m))}` : ""}</span></dd></div>
-      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : ""}
+      <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · ${LW ? (sec11(D) ? "Section 11's limit" : "limit behind the house") : "outright limit"} ${h(m(lim.height_m))}` : ""}</span></dd></div>
+      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : sec11(D) ? ` <span class="cont">not counted in the lot's FSR</span>` : ""}
         <span class="arch-why">${h(D.words || "")}</span>
         ${less ? `<label class="arch-less" for="arch-gfa"><span>Your floor area (m²)</span><input type="number" id="arch-gfa" min="1" max="${h(D.gfa_most_m2)}" step="1" inputmode="numeric" value="${h(D.gfa_yours ? D.gfa_m2 : "")}" placeholder="${h(D.gfa_most_m2)}"> <button type="button" class="linkish" id="arch-most">Use the most allowed</button></label>`
           : `<button type="button" class="linkish" id="arch-less">Use less</button>`}</dd></div>
@@ -495,6 +536,7 @@ function buildingBody() {
    engine lays them out at the run; nothing here is a rule. */
 function belowBody() {
   // a laneway house: a basement is a storey for a building behind the house (RT-3 s.3.1.2.13(b)), so none is offered
+  if (laneway() && sec11(A.D)) return `<p class="help">No basement: ${h((A.D.laneway || {}).basement_words || "Section 11 counts a laneway house's floors below grade in its floor area")}.</p>`;
   if (laneway()) return `<p class="help">No basement: for a building behind the house a basement counts as one of its ${h((A.D.laneway || {}).storeys || 2)} storeys (${h((A.D.laneway || {}).clause || "the schedule")}(b)).</p>`;
   const b = A.d.below || {};
   const n = Number(b.levels) || 0;
@@ -530,6 +572,13 @@ function laneWords(L = laneSpaces()) {
   const park = (LANE_PARK.find(([k]) => k === L.parking) || [, ""])[1].toLowerCase();
   return `${rooms.join(", ")}; ${park}`;
 }
+/* The rooms Section 11 asks of a laneway house (s.11.3.8.7), said beside the choice; nothing here tests them. */
+function roomsRule(D) {
+  const R = ((D || {}).laneway || {}).rooms || {};
+  if (!R.main_m2 || !R.bedroom_m2) return "";
+  return `<p class="help">Section 11 asks for a main room of at least ${h(fmtNum(R.main_m2))} m² that is not a bedroom (an open living, dining and kitchen counts) and a bedroom of at least ${h(fmtNum(R.bedroom_m2))} m², each at least ${h(fmtNum(R.min_dimension_m || 2.1))} m across, unless it has no separate bedroom (${h(R.clause || "s.11.3.8.7")}). The sketch's rooms are rough; the plans must hold them.</p>`;
+}
+
 function laneBody() {
   const D = A.D, L = laneSpaces();
   const seg = (key, list, now, label) => `<div class="arch-chips" role="group" aria-label="${h(label)}">${list.map(([k, w]) => `<button type="button" class="arch-chip" data-lane="${key}" data-v="${h(k)}" aria-pressed="${String(now) === String(k)}">${h(w)}</button>`).join("")}</div>`;
@@ -543,7 +592,8 @@ function laneBody() {
     <p class="arch-label">Also in it</p>${extras}
     <p class="arch-label">Parking</p>${seg("parking", LANE_PARK, L.parking, "Parking")}
     <div class="arch-live" aria-live="polite"><p class="arch-homes"><b>1 home</b>: ${h(laneWords(L))}.${garage ? ` About ${h(fmtNum(left))} m² is left for the rooms.` : ""}</p></div>
-    ${garage ? `<p class="help">A garage inside the laneway house is counted in its floor area here, and takes about ${GARAGE_M2} m² of the ground floor (a placeholder). RT-3 leaves parking out of the floor area only at or below the base surface, or in an accessory building in the rear yard (s.4.1.2(c)): whether a garage in the laneway house counts is the City's to say.</p>` : ""}
+    ${roomsRule(D)}
+    ${garage ? `<p class="help">A garage inside the laneway house is counted in its floor area here, and takes about ${GARAGE_M2} m² of the ground floor (a placeholder). ${sec11(D) && D.laneway.parking_words ? `${h(D.laneway.parking_words)}.` : "RT-3 leaves parking out of the floor area only at or below the base surface, or in an accessory building in the rear yard (s.4.1.2(c)): whether a garage in the laneway house counts is the City's to say."}</p>` : ""}
     ${L.parking !== "none" ? `<p class="help">How many spaces the City asks for, if any, is the Parking By-law's, which is not read here.</p>` : `<p class="help">Whether the City asks for a space is the Parking By-law's, which is not read here.</p>`}`;
 }
 
@@ -947,6 +997,8 @@ function wireGroups(el) {
   }
   // 03
   wireR11(el, A.d.r11 || {}, fn => setAsked(() => { A.d.r11 = A.d.r11 || {}; fn(A.d.r11); }));
+  // a laneway house among the R1-1 forms, and back (not the homeowner's: their step 1 answer says it)
+  $$("[data-lane-pick]", el).forEach(b => b.addEventListener("click", () => setAsked(() => pickLane(b.dataset.lanePick === "1"))));
   const st = $("#arch-storeys", el);
   if (st) st.addEventListener("change", () => setAsked(() => { const v = num(st.value); A.d.storeys = v != null && v >= 1 ? Math.round(v) : null; }));
   const ff = $("#arch-f2f", el);

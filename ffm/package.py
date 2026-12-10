@@ -33,6 +33,13 @@ _FIGURES = {
                           ("Exterior side yard (corner)", "setback_exterior_side_m", ("min_exterior_side_yard_m",), "m"),
                           ("Rear yard", "setback_rear_m", ("min_rear_yard_m",), "m"),
                           ("Lane yard", "setback_lane_m", ("min_lane_yard_m",), "m")],
+    # a laneway house under the by-law's own regulations for one (R1-1: Section 11, s.11.3.8; 9 Dec 2026)
+    "district_outright_laneway_house": [("Building height", "height_m", ("max_height_m_outright",), "m", "maximum"),
+                                        ("Floor area", "floor_area_m2", ("max_floor_area_m2",), "m²", "maximum"),
+                                        ("Site coverage", "site_coverage_pct", ("max_site_coverage_pct",), "%", "maximum"),
+                                        ("Distance from the house", "house_gap_m", ("min_house_gap_m",), "m", "minimum"),
+                                        ("Rear yard", "setback_rear_m", ("min_rear_m",), "m", "minimum"),
+                                        ("Side yard", "setback_side_m", ("min_side_m",), "m", "minimum")],
 }
 _LIMIT_KIND = {"district_outright_fsr": "maximum", "district_outright_height": "maximum", "district_setbacks": "minimum"}
 
@@ -92,7 +99,8 @@ def guidelines(ledger: dict, massing: dict | None = None) -> dict[str, Any]:
         rows.append({"ref": None, "rule_id": "coverage.yards", "status": "uncertain", "figure": "Yards", "limit": None, "limit_kind": None,
                      "proposed": drawn or None, "unit": "", "clause": None, "document": None, "url": None, "verified": None, "to_confirm": False, "read_from": None, "verify": None,
                      "finding": "The rules hold no yard clause for this district, so the setbacks drawn are the option's own figures and nothing tested them."})
-    order = ["Use", "Site frontage", "Floor space ratio", "Building height", "Front yard", "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard", "Yards"]
+    order = ["Use", "Site frontage", "Floor space ratio", "Building height", "Floor area", "Site coverage", "Front yard", "Distance from the house",
+             "Side yard", "Exterior side yard (corner)", "Rear yard", "Lane yard", "Yards"]
     rows.sort(key=lambda x: order.index(x["figure"]) if x["figure"] in order else len(order))
     tested = zoning.get("basis") == "tested"
     _drawn(rows, massing, tested, site, option, results)

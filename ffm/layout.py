@@ -5770,7 +5770,11 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
         foot = float(pm["plate_area_m2"]) if pm.get("parts") else pm["plate_width_m"] * pm["plate_depth_m"]      # a plate in two parts: its own area, not the rectangle round it
     rows = [("Site area", f'{lot["area_m2"]:,.1f} m²', "", "")]
     fsr = _find(results, check="district_outright_fsr")
-    rows.append(("Floor space ratio", f'{pm["fsr"]:.2f} ({pm["gfa_m2"]:,.0f} m²)', f'{fsr["values"].get("max_fsr_outright")} outright' if fsr else "no schedule in the stack", fsr["status"] if fsr else "info"))
+    if pm.get("fsr") is None:
+        # a laneway house under Section 11 (massing fsr_excluded): its floor area is its own, not in the lot's FSR
+        rows.append(("Floor space ratio", f'not counted ({pm["gfa_m2"]:,.0f} m², {pm.get("fsr_excluded") or "by the by-law"})', "", "info"))
+    else:
+        rows.append(("Floor space ratio", f'{pm["fsr"]:.2f} ({pm["gfa_m2"]:,.0f} m²)', f'{fsr["values"].get("max_fsr_outright")} outright' if fsr else "no schedule in the stack", fsr["status"] if fsr else "info"))
     hgt = _find(results, check="district_outright_height")
     if many:
         # a row a building, each against the schedule's figure: within it is a pass, over it keeps the ledger's word

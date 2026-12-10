@@ -1860,7 +1860,9 @@ APPROVAL_WORDS = {"outright": "an outright approval use", "conditional": "a cond
 # building" (s.2.2.2), the house's own use first. A 283 m² lot is under multiple dwelling's 510 m² (s.3.1.2.1(a)).
 LANEWAY_USES = ("Single Detached House, in combination with another principal building",
                 "Duplex, in combination with another principal building",
-                "Multiple Dwelling, in combination with another principal building")
+                "Multiple Dwelling, in combination with another principal building",
+                # R1-1's own row (s.2.1): a use of its own, regulated by Section 11 (s.2.2.4, s.11.3.8)
+                "Laneway House")
 
 
 def uses_for(option: Option, site: dict | None = None) -> tuple[str, tuple[str, ...]]:
@@ -1869,7 +1871,7 @@ def uses_for(option: Option, site: dict | None = None) -> tuple[str, tuple[str, 
     rb = o.get("rear_building")
     if isinstance(rb, dict) and rb.get("kind") == "laneway_house":
         if str((site or {}).get("intent") or "") == "both":
-            return "a house divided into homes with a laneway house behind it", LANEWAY_USES[1:] + LANEWAY_USES[:1]
+            return "a house divided into homes with a laneway house behind it", LANEWAY_USES[1:3] + LANEWAY_USES[:1] + LANEWAY_USES[3:]
         return "a house kept with a laneway house behind it", LANEWAY_USES
     kind = housing_kind(o)
     if kind == "shelter":
@@ -1947,6 +1949,12 @@ def district_outright_use(site, option, p) -> Result:
     if v["approval"] == "outright":
         return _r(PASS, f"{v['as']} is {APPROVAL_WORDS['outright']} here (p. {v['page']}).{varied}{other}", vals)
     vals["conditional_use"] = True
+    if v.get("regulated_in"):
+        # a use the schedule hands to another part of the by-law (R1-1's Laneway House: s.2.2.4, Section 11)
+        vals["regulated_in"] = v["regulated_in"]
+        return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}), regulated by {v['regulated_in']}; it is not allowed "
+                        f"outright.{varied}{other}",
+                  vals, action="Owner: ask the City for an enquiry on the laneway house before any drawing is paid for.")
     if v.get("regulated_by"):
         vals["regulated_by"] = v["regulated_by"]
         return _r(COND, f"{what[0].upper()}{what[1:]} is two principal buildings on one site, which the schedule lists as \"{v['as']}\": "
@@ -1956,6 +1964,117 @@ def district_outright_use(site, option, p) -> Result:
     are = "are" if what.endswith("homes") and not what.startswith(("a ", "an ")) else "is"   # "a multiplex of 6 homes" is one building
     return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}): {what} here {are} not allowed outright; {'they are' if are == 'are' else 'it is'} approved at the Director's discretion.{varied}{other}",
               vals, action="Architect: make the case for the conditional use with the development permit application.")
+
+
+def district_outright_laneway_house(site, option, p) -> Result:
+    """A laneway house under the by-law's own regulations for one, where the district schedule hands it there (R1-1
+    s.2.2.4: Section 11, s.11.3.8; 9 Dec 2026, Kai on an R1-1 lot): its floor area (the lesser of a share of the site area
+    and a cap), height and storeys, the site's width, the lane it needs, its distances from the house, the rear lot line
+    and the side lot lines, and the site coverage with the house kept. Fail where a limit is broken, conditional where the
+    Director of Planning may reduce one the lot is under, uncertain where the lane is not known; the rooms it must hold
+    are said. Not applicable where the option is no laneway house (`option.rear_building`, ffm/laneway.py).
+    values.rear_building is what laneway.open_items looks for."""
+    rb = (option or {}).get("rear_building")
+    if not (isinstance(rb, dict) and rb.get("kind") == "laneway_house"):
+        return _r(NA, "The option holds no laneway house.", {})
+    num = lambda x: float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None   # noqa: E731
+    area = num(site.get("site_area_m2")) or 0.0
+    W, _D = lot_as_fronted(site)
+    h, st, g = num(option.get("height_m")), num(option.get("storeys")), num(option.get("gfa_m2"))
+    hm, sm = num(p.get("max_height_m")), num(p.get("max_storeys"))
+    share, cap_m2 = num(p.get("floor_area_share")), num(p.get("floor_area_max_m2"))
+    caps = [x for x in (share * area if share and area else None, cap_m2) if x is not None]
+    cap = min(caps) if caps else None
+    sb = rb.get("setbacks_m") or {}
+    rear = num(sb.get("lane")) if sb.get("lane") is not None else num(sb.get("rear"))
+    side = num(sb.get("side"))
+    gap = num(rb.get("gap_m"))
+    k = kept_floor(site) or {}
+    kept_fp = num(k.get("footprint_m2")) or 0.0
+    fp = (num(rb.get("width_m")) or 0.0) * (num(rb.get("depth_m")) or 0.0)
+    fails, conds, said = [], [], []
+    clause = p.get("clause") or "the by-law"
+    if h is not None and hm is not None and h > hm + 1e-9:
+        fails.append(f"{h:g} m is over the {hm:g} m ({clause})")
+    if st is not None and sm is not None and st > sm:
+        fails.append(f"{int(st)} storeys is over the {int(sm)} ({clause})")
+    if h is not None and hm is not None and not (st is not None and sm is not None and st > sm) and h <= hm + 1e-9:
+        said.append(f"{h:g} m" + (f" and {int(st)} storey{'s' if int(st) != 1 else ''}" if st else "") + f", within {hm:g} m"
+                    + (f" and {int(sm)} storeys" if sm else "") + f" ({clause})")
+    fa_clause = p.get("floor_area_clause") or "the by-law"
+    cap_words = (f"the lesser of {share:g} × the {area:,.0f} m² site and {cap_m2:g} m²" if share and cap_m2 else f"{cap:,.0f} m²") if cap is not None else ""
+    if g is not None and cap is not None:
+        (fails if g > cap + 0.5 else said).append(f"{g:,.0f} m² of floor against {cap:,.0f} m², {cap_words} ({fa_clause})")
+    wmin, wvar, wcl = num(p.get("min_site_width_m")), num(p.get("min_site_width_varied_m")), p.get("site_width_clause") or "the by-law"
+    if W and wmin:
+        if W + 1e-9 < (wvar or wmin):
+            fails.append(f"the site is {W:.1f} m wide, under the {(wvar or wmin):g} m the Director of Planning may reduce the minimum to ({wcl})")
+        elif W + 1e-9 < wmin:
+            conds.append(f"the site is {W:.1f} m wide, under the {wmin:g} m minimum, which the Director of Planning may reduce for a site at least {wvar:g} m wide ({wcl})")
+        else:
+            said.append(f"a site {W:.1f} m wide, at least {wmin:g} m ({wcl})")
+    lane = lane_behind_of(site) if p.get("needs_lane") else True
+    dcl = p.get("distances_clause") or "the by-law"
+    gap_min, rear_min, side_min = num(p.get("house_gap_m")), num(p.get("rear_m")), num(p.get("side_m"))
+    if gap_min is not None:
+        if gap is None:
+            said.append(f"{gap_min:g} m from the house asked, its distance not measured: no outline of the house is on file ({dcl}(a))")
+        elif gap + 0.05 < gap_min:
+            fails.append(f"{gap:.1f} m from the house, under {gap_min:g} m ({dcl}(a))")
+        else:
+            said.append(f"{gap:.1f} m from the house ({dcl}(a))")
+    if rear_min is not None and rear is not None:
+        (fails if rear + 0.05 < rear_min else said).append(f"{rear:g} m from the rear lot line, at least {rear_min:g} m ({dcl}(b))")
+    under = num(p.get("side_varied_under_width_m"))
+    if side_min is not None and side is not None:
+        if side + 0.05 < side_min:
+            (conds if (under and W and W < under) else fails).append(
+                f"{side:g} m from a side lot line, under {side_min:g} m ({dcl}(c)"
+                + (f"; the Director of Planning may reduce it on a site under {under:g} m wide)" if under and W and W < under else ")"))
+        else:
+            said.append(f"{side:g} m from each side lot line ({dcl}(c))")
+    cov = num(p.get("max_site_coverage"))
+    if cov and area and fp:
+        used = (kept_fp + fp) / area
+        (fails if used > cov + 1e-9 else said).append(
+            f"site coverage {used:.0%} with the house kept ({kept_fp:,.0f} + {fp:,.0f} m²), at most {cov:.0%} ({p.get('coverage_clause') or 'the by-law'})")
+    rooms = p.get("rooms") or {}
+    rooms_words = (f" Its plans must hold a main room of at least {rooms['main_m2']:g} m² that is not a bedroom and a bedroom of at least "
+                   f"{rooms['bedroom_m2']:g} m², each at least {rooms.get('min_dimension_m', 2.1):g} m across, unless it has no separate bedroom "
+                   f"({rooms.get('clause') or 'the by-law'}).") if rooms.get("main_m2") and rooms.get("bedroom_m2") else ""
+    vals = {"rear_building": {"height_m": h, "storeys": int(st) if st else None, "max_height_m": hm, "max_storeys": int(sm) if sm else None,
+                              "clause": clause, "over": list(fails), "rules": "section_11"},
+            "height_m": h, "max_height_m_outright": hm, "max_storeys_outright": int(sm) if sm else None,
+            "floor_area_m2": g, "max_floor_area_m2": round(cap, 1) if cap is not None else None,
+            "setback_rear_m": rear, "min_rear_m": rear_min, "setback_side_m": side, "min_side_m": side_min,
+            "house_gap_m": gap, "min_house_gap_m": gap_min, "site_width_m": W, "lane_behind": lane,
+            "site_coverage": round((kept_fp + fp) / area, 3) if (area and fp) else None, "max_site_coverage": cov,
+            "fsr_excluded": p.get("fsr_excluded")}
+    # the district's limits table (package.guidelines) shows each figure with its own standing
+    pct = lambda x: round(x * 100, 1) if x is not None else None   # noqa: E731
+    vals.update(site_coverage_pct=pct(vals["site_coverage"]), max_site_coverage_pct=pct(cov))
+    over = lambda a, b: None if (a is None or b is None) else (FAIL if a > b + 0.05 else PASS)     # noqa: E731
+    under_ = lambda a, b: None if (a is None or b is None) else (FAIL if a + 0.05 < b else PASS)          # noqa: E731
+    rs = {"height_m": over(h, hm), "floor_area_m2": over(g, cap), "site_coverage_pct": over(vals["site_coverage_pct"], vals["max_site_coverage_pct"]),
+          "house_gap_m": under_(gap, gap_min), "setback_rear_m": under_(rear, rear_min),
+          "setback_side_m": (COND if (under and W and W < under) else FAIL) if (side is not None and side_min is not None and side + 0.05 < side_min) else (PASS if side is not None else None)}
+    vals["row_status"] = {k: s for k, s in rs.items() if s}
+    excl = f" Its floor area is not counted in the site's floor space ratio ({p['fsr_excluded']})." if p.get("fsr_excluded") else ""
+    head = "The laneway house, under Section 11's regulations for one" + (f" ({p['schedule_not_applied']})" if p.get("schedule_not_applied") else "")
+    if fails:
+        return _r(FAIL, f"{head}: " + "; ".join(fails) + "." + (" Within them: " + "; ".join(said) + "." if said else "") + rooms_words + excl, vals,
+                  action="Owner: make the laneway house smaller or lower to Section 11's limits, or ask the City whether they can be varied.")
+    if lane is not True:
+        vals["lane_behind"] = lane
+        return _r(FAIL if lane is False else UNSURE,
+                  f"{head}: a laneway house is allowed only on a site with vehicular access from the rear ({p.get('with_clause') or 'the by-law'}), "
+                  + ("and the lot as fronted has no lane behind it." if lane is False else "and whether a lane runs behind this lot is not known.")
+                  + (" Within the rest: " + "; ".join(said) + "." if said else "") + rooms_words + excl, vals,
+                  action="Owner: confirm the lot has access from a lane behind it" + (" before any drawing is paid for." if lane is None else "; without one no laneway house is allowed."))
+    if conds:
+        return _r(COND, f"{head}: " + "; ".join(conds) + "." + (" Within the rest: " + "; ".join(said) + "." if said else "") + rooms_words + excl, vals,
+                  action="Owner: ask the Director of Planning for the reduction with the development permit application.")
+    return _r(PASS, f"{head}: " + "; ".join(said) + "." + rooms_words + excl, vals)
 
 
 def district_setbacks(site, option, p) -> Result:
@@ -2161,6 +2280,7 @@ CHECKS: dict[str, Callable[[Site, Option, Params], Result]] = {
     "tower_guidelines": tower_guidelines,
     "district_setbacks": district_setbacks,
     "district_outright_use": district_outright_use,
+    "district_outright_laneway_house": district_outright_laneway_house,
     "assumption": assumption,
     "district_outright_fsr": district_outright_fsr,
     "district_outright_height": district_outright_height,

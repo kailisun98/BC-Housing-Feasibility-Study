@@ -282,6 +282,34 @@ def _on_this_lot(site: dict, found: list[dict]) -> list[dict]:
     return out
 
 
+# an outbuilding a laneway house takes the place of (a garage or a shed by the lane): at most this footprint, the most
+# R1-1 allows its accessory buildings in all (s.2.2.13(c)), taken here as the size of one; a reading, not a rule
+ACCESSORY_MAX_M2 = 48.0
+
+
+def _laneway_split(site: dict, found: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The buildings that stay and those a laneway house replaces (9 Dec 2026, Kai on an R1-1 lot with a garage by the
+    lane: the laneway house was looked for behind the garage, and nothing was left). Where the owner means to add a
+    laneway house (`site.intent` laneway or both) and more than one building stands on the lot, the largest is the house
+    and stays; another no larger than ACCESSORY_MAX_M2 is an outbuilding the laneway house replaces. Otherwise every one
+    stays. Pure."""
+    if str(site.get("intent") or "") not in ("laneway", "both") or len(found) < 2:
+        return found, []
+    size = lambda b: float(b.get("footprint_m2") or 0) if isinstance(b.get("footprint_m2"), (int, float)) else 0.0   # noqa: E731
+    house = max(found, key=size)
+    keep = [b for b in found if b is house or size(b) > ACCESSORY_MAX_M2]
+    return keep, [b for b in found if b not in keep]
+
+
+def laneway_replaces(site: dict) -> list[dict]:
+    """The outbuildings on the lot a laneway house takes the place of (`_laneway_split`), each as the lookup found it;
+    [] where nothing is kept, no laneway house is wanted, or none is small enough. Pure."""
+    if site.get("keep_existing_buildings") is not True or lot_plans(site):
+        return []
+    found = [b for b in ((site.get("osm") or {}).get("buildings_on_site_omitted") or []) if isinstance(b, dict)]
+    return _laneway_split(site, _on_this_lot(site, found))[1]
+
+
 def buildings_staying(site: dict) -> list[dict]:
     """The buildings the lookup found standing on the lot (`osm.buildings_on_site_omitted`) that stay, in the frame they
     were found in: none unless `site.keep_existing_buildings` is true; then every one, or, on an assembly whose lots have
@@ -294,6 +322,7 @@ def buildings_staying(site: dict) -> list[dict]:
     found = _on_this_lot(site, found)
     plans = lot_plans(site)
     if not plans:
+        found = _laneway_split(site, found)[0]
         whole = "common_house" if site.get("kept_as") == "common_house" else None
         return [{**b, "lot": None, "as": whole} for b in found]
     rings = assembly_lots(site, None)

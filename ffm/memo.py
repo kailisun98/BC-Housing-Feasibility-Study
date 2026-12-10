@@ -503,7 +503,8 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
                     " + ".join(f"{t['width_m'] * t['depth_m']:,.0f} m² × {t['storeys']}" for t in tiers) + " storeys" if tiers else
                     f"plate {mm['plate_area_m2']:,.0f} m² × {mm['storeys']} storeys")
             L.append(f"- **{mm['label']}** — {made} = {mm['gfa_m2']:,.0f} m² "
-                     f"(FSR {mm['fsr']:.2f}), {mm['height_m']} m high, inside a {massing['envelope']['width_m']} × {massing['envelope']['depth_m']} m setback envelope. "
+                     + (f"(FSR {mm['fsr']:.2f})" if mm.get("fsr") is not None else f"(not counted in the lot's FSR, {mm.get('fsr_excluded') or 'by the by-law'})")
+                     + f", {mm['height_m']} m high, inside a {massing['envelope']['width_m']} × {massing['envelope']['depth_m']} m setback envelope. "
                      f"Derived from: {', '.join(mm['derived_from'])}.")
         if massing.get("policy_benchmark"):
             b = massing["policy_benchmark"]

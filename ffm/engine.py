@@ -294,7 +294,8 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
     # the yards: where no district yard rule tested them, the option's setbacks are its own figures, and a reader of the
     # site plan should know that nothing checked them (15 Nov 2026, from an architect's test)
     sb = option.get("setbacks_m") or {}
-    yards_tested = [r for r in results if r.get("check") == "district_setbacks" and r["status"] != "not_applicable"]
+    # a laneway house read under Section 11 has its own distances tested by its rule (9 Dec 2026)
+    yards_tested = [r for r in results if r.get("check") in ("district_setbacks", "district_outright_laneway_house") and r["status"] != "not_applicable"]
     if not outside and not yards_tested and any(v is not None for v in sb.values()):
         extra_open.append({"rule_id": "coverage.yards", "title": f"Yards not checked: no {district} yard rule in the rules", "status": "uncertain",
                            "finding": f"The setbacks on the site plan (front {sb.get('front')}, rear {sb.get('rear')}, side {sb.get('side')}"

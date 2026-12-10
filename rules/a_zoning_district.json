@@ -866,6 +866,59 @@
       ]
     },
     {
+      "id": "cov.r1_1.laneway_house",
+      "title": "R1-1 laneway house (Section 11)",
+      "jurisdiction": "City of Vancouver",
+      "applies_to_districts": [
+        "R1-1"
+      ],
+      "check": "district_outright_laneway_house",
+      "versions": [
+        {
+          "effective_from": "2026-10-01",
+          "params": {
+            "max_height_m": 8.5,
+            "max_storeys": 2,
+            "clause": "s.11.3.8.4",
+            "floor_area_share": 0.25,
+            "floor_area_max_m2": 186,
+            "floor_area_clause": "s.11.3.8.2",
+            "fsr_excluded": "R1-1 s.4.1.2(a)",
+            "min_site_width_m": 9.8,
+            "min_site_width_varied_m": 7.3,
+            "site_width_clause": "s.11.3.8.3",
+            "max_site_coverage": 0.5,
+            "coverage_clause": "s.11.3.8.5",
+            "house_gap_m": 4.9,
+            "rear_m": 0.9,
+            "side_m": 1.2,
+            "side_varied_under_width_m": 10.1,
+            "distances_clause": "s.11.3.8.6",
+            "needs_lane": true,
+            "with_clause": "s.11.3.8.1",
+            "rooms": {
+              "main_m2": 16.7,
+              "bedroom_m2": 8.4,
+              "min_dimension_m": 2.1,
+              "clause": "s.11.3.8.7"
+            },
+            "parking_words": "Section 11 leaves a parking space out of a laneway house's floor area only where it is open on at least 2 sides and at most 7.3 m long (s.11.3.8.9(a)), so a closed garage counts",
+            "basement_words": "a laneway house's floors at or below grade count in its floor area unless their ceiling is under 1.2 m (s.11.3.8.9(f))",
+            "permitted_by": "R1-1 s.2.1, a conditional approval use regulated by Section 11 (s.2.2.4)",
+            "schedule_not_applied": "R1-1 s.2.2.4: a laneway house is regulated by Section 11, and sections 3 and 4 of the schedule do not apply to it"
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, Section 11 Use-Specific Regulations (consolidation dated October 2026), s.11.3.8 Laneway House; with the R1-1 District Schedule (June 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-section-11.pdf",
+            "section": "s.11.3.8.1: only with a single detached house (with or without a secondary suite) or a child day care facility, and only on a site with vehicular access from the rear; s.11.3.8.2: floor area at most the lesser of 0.25 × the site area and 186 m²; s.11.3.8.3: a site at least 9.8 m wide, which the Director of Planning may reduce to a site at least 7.3 m wide; s.11.3.8.4: at most 8.5 m and 2 storeys; s.11.3.8.5: site coverage at most 50% with a laneway house; s.11.3.8.6: at least 4.9 m from the house measured across the site's width, 0.9 m from the ultimate rear property line and 1.2 m from each side property line (the Director of Planning may reduce the last on a site under 10.1 m wide); s.11.3.8.7: unless it has no separate bedroom, a main room of at least 16.7 m² and a bedroom of at least 8.4 m², each at least 2.1 m across; s.11.3.8.9(a): parking open on 2 sides and at most 7.3 m long is not floor area; s.11.3.8.10: no deck above the top level. R1-1 s.2.1 lists Laneway House as a conditional approval use, s.2.2.4 hands it to Section 11 (sections 3 and 4 of the schedule do not apply to it), and s.4.1.2(a) leaves its floor area out of the site's. The effective date is Section 11's consolidation's; the clauses may be older.",
+            "verified": true,
+            "read_on": "2026-12-09",
+            "read_from": "02 A2/00 Research/zoning-by-law-section-11.pdf (saved by hand from the by-law site), pages 8 to 10; 02 A2/00 Research/zoning-by-law-district-schedule-r1-1.pdf, pages 2, 5 and 14"
+          }
+        }
+      ]
+    },
+    {
       "id": "cov.c2.outright_fsr",
       "title": "C-2 outright floor space ratio",
       "jurisdiction": "City of Vancouver",
@@ -4138,6 +4191,94 @@
             "verified": true,
             "read_on": "2026-11-25",
             "read_from": "inbox/zoning-by-law-district-schedule-r1-1.pdf (saved by hand from the by-law site), pages 2, 3 (the use table, read by a script that quotes each row in params.rows)"
+          }
+        },
+        {
+          "effective_from": "2026-12-09",
+          "params": {
+            "uses": {
+              "Multiple Dwelling": {
+                "approval": "conditional",
+                "as": "Multiple Dwelling, containing no more than 8 dwelling units",
+                "page": 3
+              },
+              "Mixed-Use Residential Building": {
+                "approval": "conditional",
+                "as": "Mixed-Use Residential Building",
+                "page": 2
+              },
+              "Duplex": {
+                "approval": "outright",
+                "as": "Duplex",
+                "page": 2
+              },
+              "Single Detached House": {
+                "approval": "outright",
+                "as": "Single Detached House",
+                "page": 3
+              },
+              "Laneway House": {
+                "approval": "conditional",
+                "as": "Laneway House",
+                "page": 2,
+                "regulated_in": "s.2.2.4 and Section 11, s.11.3.8"
+              },
+              "Seniors Supportive or Independent Living Housing": {
+                "approval": "conditional",
+                "as": "Seniors Supportive or Independent Living Housing",
+                "page": 3
+              },
+              "Group Residence": {
+                "approval": "conditional",
+                "as": "Group Residence",
+                "page": 3
+              },
+              "Social Service Centre": {
+                "approval": "conditional",
+                "as": "Social Service Centre",
+                "page": 3
+              },
+              "Community Care or Assisted Living Facility - Class B": {
+                "approval": "conditional",
+                "as": "Community Care or Assisted Living Facility - Class B",
+                "page": 3
+              },
+              "Hospital": {
+                "approval": "conditional",
+                "as": "Hospital",
+                "page": 3
+              }
+            },
+            "uses_read": [
+              "Multiple Dwelling",
+              "Apartment",
+              "Mixed-Use Residential Building",
+              "Multiplex",
+              "Townhouse",
+              "Freehold Rowhouse",
+              "Rowhouse",
+              "Triplex",
+              "Duplex",
+              "Infill",
+              "Single Detached House",
+              "Laneway House",
+              "Seniors Supportive or Independent Living Housing",
+              "Group Residence",
+              "Social Service Centre",
+              "Community Care or Assisted Living Facility - Class B",
+              "Health Care Office",
+              "Health Enhancement Centre",
+              "Hospital"
+            ],
+            "note": "A row written for a building already on the site (existing, retained, converted) is left out: it is not a use a new building can take. Laneway House is read for a laneway house behind a house kept (ffm/laneway.py); its own regulations are Section 11's (cov.r1_1.laneway_house)."
+          },
+          "source": {
+            "title": "City of Vancouver Zoning and Development By-law, R1-1 District Schedule (consolidation dated June 2026)",
+            "url": "https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-r1-1.pdf",
+            "section": "s.2.1, Outright and Conditional Approval Uses: the table's rows for the uses a housing option, a shelter or a clinic is read under. A use not in the table is not a use the district allows. Which use a building is (a shelter as a group residence or a social service centre) is the City's to say from Section 2's definitions. Single Detached House is outright; Laneway House is conditional and regulated by Section 11 (s.2.2.4).",
+            "verified": true,
+            "read_on": "2026-12-09",
+            "read_from": "02 A2/00 Research/zoning-by-law-district-schedule-r1-1.pdf (saved by hand from the by-law site), pages 2 to 5 (the use table and s.2.2.4); first read 25 Nov 2026 from inbox/"
           }
         }
       ]

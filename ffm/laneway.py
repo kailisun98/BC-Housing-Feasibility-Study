@@ -52,9 +52,14 @@ def rear_setbacks(site: dict | None, option: dict | None) -> dict | None:
 
 
 def rear_params(rules: list, on: date, district: str | None) -> tuple[str, dict] | None:
-    """The district height rule's rear building figures (`rear_building`), with the rule's id; None where the rules hold
-    none for the district."""
+    """The laneway house's figures for the district, with the rule's id: the by-law's own regulations for one where the
+    district schedule hands it there (R1-1 s.2.2.4: Section 11, s.11.3.8, check `district_outright_laneway_house`;
+    marked `regulated: "section_11"`), else the district height rule's rear building figures (`rear_building`, RT-3);
+    None where the rules hold neither for the district."""
     from .suggest import _district_rule
+    s11 = _district_rule(rules, on, "district_outright_laneway_house", district or "")
+    if s11 and isinstance(s11[1], dict):
+        return s11[0], {**s11[1], "regulated": "section_11"}
     r = _district_rule(rules, on, "district_outright_height", district or "")
     if not r:
         return None
@@ -66,30 +71,40 @@ def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
 
 
-def place(site: dict, sb: dict, coverage: float | None = None) -> dict[str, Any] | None:
+def place(site: dict, sb: dict, coverage: float | None = None, gap_m: float | None = None, rear_m: float | None = None,
+          side_m: float | None = None) -> dict[str, Any] | None:
     """Where the laneway house stands, in the lot's frame as massing.build draws it (x across the frontage from the left,
-    y back from the front lot line): between the side yards; from the back of the house kept plus KEPT_GAP_M (no outline
-    of it on file: from the house's rear yard line); to REAR_LANE_M off the rear lot line (setbacks_m.lane where one is
-    set). Where the schedule caps the site coverage with two buildings (`coverage`, a share of the site area) and the
-    house's footprint is known, the place is shortened from the house's side to the coverage left, so the laneway house
-    stays by the lane. None where the lot has no frontage and depth.
+    y back from the front lot line): between the side yards (`side_m` where the by-law sets the laneway house's own,
+    Section 11's 1.2 m); from the back of the house kept plus `gap_m` (the by-law's, Section 11's 4.9 m; else KEPT_GAP_M,
+    a placeholder; no outline of it on file: from the house's rear yard line); to `rear_m` off the rear lot line
+    (setbacks_m.lane where one is set, else the by-law's, else REAR_LANE_M, a placeholder). Where the schedule caps the
+    site coverage with two buildings (`coverage`, a share of the site area) and the house's footprint is known, the place
+    is shortened from the house's side to the coverage left, so the laneway house stays by the lane. An outbuilding the
+    laneway house replaces (boundary.laneway_replaces: a garage by the lane) is not in its way. None where the lot has no
+    frontage and depth.
 
     {"w", "d", "area", "x", "y", "setbacks_m" (the yards that leave this place: massing.build lays the plate box from
-    them), "fits", "behind" ("house" | "rear_yard"), "gap_m", "lane_m", "lane_given", "coverage": {...} | None, "words"}"""
+    them), "fits", "behind" ("house" | "rear_yard"), "gap_m", "gap_given", "house_back_m", "lane_m", "lane_given",
+    "replaces", "coverage": {...} | None, "words"}"""
     from .checks import kept_floor, lot_as_fronted, lot_edge_roles
     from .massing import KEPT_GAP_M, kept_on_lot
     W, D = lot_as_fronted(site)
     if not W or not D:
         return None
     sb = {k: float(v) for k, v in (sb or {}).items() if _num(v) is not None}
+    if side_m is not None:
+        sb["side"] = float(side_m)
     y = boundary.side_yards({"front": 0.0, "rear": 0.0, "side": 0.0, **sb}, lot_edge_roles(site))
     left, right = float(y["left"]), float(y["right"])
-    lane_given = sb.get("lane") is not None
-    lane_m = float(sb["lane"]) if lane_given else REAR_LANE_M
+    lane_given = sb.get("lane") is not None or rear_m is not None
+    lane_m = float(sb["lane"]) if sb.get("lane") is not None else (float(rear_m) if rear_m is not None else REAR_LANE_M)
+    gap_given = gap_m is not None
+    gap = float(gap_m) if gap_given else KEPT_GAP_M
     kept = kept_on_lot(site)
+    back = None
     if kept:
         back = max(boundary.bbox(b["ring"])[3] for b in kept)
-        front, behind = back + KEPT_GAP_M, "house"
+        front, behind = back + gap, "house"
     else:
         front, behind = D - float(y["rear"]), "rear_yard"
     w = max(0.0, W - left - right)
@@ -121,14 +136,18 @@ def place(site: dict, sb: dict, coverage: float | None = None) -> dict[str, Any]
         elif w > 0 and w * d > room + 0.5:
             cov["over"] = True
     fits = w >= LANE_MIN_M and d >= LANE_MIN_M
-    gap = KEPT_GAP_M if behind == "house" else None
-    words = (f"behind the house kept, {KEPT_GAP_M:g} m clear of it," if behind == "house" else "in the rear yard (no outline of the house is on file),")
+    words = (f"behind the house kept, {gap:g} m clear of it," if behind == "house" else "in the rear yard (no outline of the house is on file),")
     words += f" {lane_m:g} m off the rear lot line" + ("" if lane_given else " (a placeholder)") + f", between the side yards: {w:.1f} × {d:.1f} m"
     if cov and cov.get("cut"):
         words += f", shortened to the {cov['room_m2']:,.0f} m² of site coverage the house leaves"
+    gone = boundary.laneway_replaces(site)
+    replaces = [round(float(b.get("footprint_m2") or 0), 1) for b in gone]
+    if replaces:
+        words += "; " + " and ".join(f"the {m2:,.0f} m² outbuilding" for m2 in replaces) + " on the lot taken down for it"
     return {"w": round(w, 2), "d": round(d, 2), "area": math.floor(w * d * 10) / 10, "x": round(x0, 2), "y": round(front, 2), "front_offset": round(off, 2),
-            "setbacks_m": setbacks, "fits": fits, "behind": behind, "gap_m": gap, "lane_m": lane_m, "lane_given": lane_given,
-            "coverage": cov, "words": words}
+            "setbacks_m": setbacks, "fits": fits, "behind": behind, "gap_m": round(front - back, 2) if back is not None else None, "gap_given": gap_given,
+            "house_back_m": round(back, 2) if back is not None else None, "lane_m": lane_m, "lane_given": lane_given,
+            "replaces": replaces, "coverage": cov, "words": words}
 
 
 def _ring_box(site: dict, setbacks: dict) -> dict | None:
@@ -168,22 +187,34 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
     from .suggest import _district_rule
     d = dict(d) if isinstance(d, dict) else {}
     base = limits.design(site, lot, sheet_, run, d)       # the house's yards and limits, as 02 shows them
-    rows0 = {r["figure"]: r for r in (sheet_ or {}).get("rows") or []}
-    if limits.cell(rows0.get("Floor space ratio"), base.get("tenure") or "social_housing").get("status") == "fail":
-        return None         # the tenure is not permitted in the district: limits.design says so
     district = district_of(site) or ""
     rp = rear_params(rules, on, district)
     if not rp:
         return None         # the rules hold no rear building's clauses here: the open item says nothing of it is tested
     rid, rb = rp
+    # Section 11's own laneway house (R1-1 s.2.2.4): its floor area is its own (a share of the site, capped), not the
+    # site's FSR less the house, and the schedule's tenures, yards and FSR do not apply to it (9 Dec 2026)
+    s11 = rb.get("regulated") == "section_11"
+    rows0 = {r["figure"]: r for r in (sheet_ or {}).get("rows") or []}
+    if not s11 and limits.cell(rows0.get("Floor space ratio"), base.get("tenure") or "social_housing").get("status") == "fail":
+        return None         # the tenure is not permitted in the district: limits.design says so
     fsr_p = (_district_rule(rules, on, "district_outright_fsr", district) or (None, {}))[1] or {}
     sb = dict(base.get("setbacks_m") or {})
-    pl = place(site, sb, _num(rb.get("max_site_coverage")))
+    if s11:
+        pl = place(site, sb, _num(rb.get("max_site_coverage")), gap_m=_num(rb.get("house_gap_m")),
+                   rear_m=_num(rb.get("rear_m")), side_m=_num(rb.get("side_m")))
+    else:
+        pl = place(site, sb, _num(rb.get("max_site_coverage")))
     area = _num(site.get("site_area_m2")) or 0.0
     k = kept_floor(site) or {}
     kept_m2 = _num(k.get("floor_m2")) or 0.0
-    fsr_all = _num(fsr_p.get("max_fsr_conditional")) or _num(fsr_p.get("max_fsr"))
-    room = (fsr_all * area - kept_m2) if (fsr_all and area) else None
+    if s11:
+        fsr_all = None
+        caps = [x for x in ((_num(rb.get("floor_area_share")) or 0) * area or None, _num(rb.get("floor_area_max_m2"))) if x]
+        room = min(caps) if caps else None
+    else:
+        fsr_all = _num(fsr_p.get("max_fsr_conditional")) or _num(fsr_p.get("max_fsr"))
+        room = (fsr_all * area - kept_m2) if (fsr_all and area) else None
     lim = base.get("limit") or {}
     h_max = _num(rb.get("max_height_m")) or _num(lim.get("height_m"))
     st_max = int(rb["max_storeys"]) if _num(rb.get("max_storeys")) else (int(lim["storeys"]) if _num(lim.get("storeys")) else None)
@@ -193,7 +224,20 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
             "fsr": fsr_all, "fsr_clause": rb.get("fsr_clause"), "room_m2": round(room, 1) if room is not None else None,
             "kept_m2": round(kept_m2, 1) if kept_m2 else None, "kept_words": k.get("words"), "kept_basis": k.get("basis"),
             "relaxation": rb.get("retained_house_relaxation"), "yards_varied_by": rb.get("yards_varied_by"),
-            "in_rules": bool(rp), "place": pl}
+            "in_rules": bool(rp), "place": pl, "regulated": rb.get("regulated") or "schedule"}
+    if s11:
+        rooms = rb.get("rooms") or {}
+        info.update({"floor_area_m2": info["room_m2"], "floor_area_clause": rb.get("floor_area_clause"),
+                     "floor_area_words": (f"the lesser of {_num(rb.get('floor_area_share')):g} × the {area:,.0f} m² site and "
+                                          f"{_num(rb.get('floor_area_max_m2')):g} m² ({rb.get('floor_area_clause') or 'Section 11'})")
+                                         if _num(rb.get("floor_area_share")) and _num(rb.get("floor_area_max_m2")) else None,
+                     "fsr_excluded": rb.get("fsr_excluded"), "parking_words": rb.get("parking_words"),
+                     "basement_words": rb.get("basement_words"), "schedule_not_applied": rb.get("schedule_not_applied"),
+                     "rooms": {"main_m2": _num(rooms.get("main_m2")), "bedroom_m2": _num(rooms.get("bedroom_m2")),
+                               "min_dimension_m": _num(rooms.get("min_dimension_m")), "clause": rooms.get("clause")},
+                     "distances": {"house_m": _num(rb.get("house_gap_m")), "rear_m": _num(rb.get("rear_m")),
+                                   "side_m": _num(rb.get("side_m")), "clause": rb.get("distances_clause")},
+                     "coverage_clause": rb.get("coverage_clause")})
     if not pl or not pl["fits"]:
         why = (f"the place behind the house is {pl['w']:.1f} × {pl['d']:.1f} m, under the {LANE_MIN_M:g} m a laneway house is drawn at" if pl
                else "the lot has no frontage and depth to place it on")
@@ -203,7 +247,7 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
     room_cap = None
     if room is not None and room > 0:
         room_cap = room
-    elif room is not None:
+    elif room is not None and not s11:
         guess = k.get("basis") == "footprint"
         over.append(f"the house kept counts {'about ' if guess else ''}{kept_m2:,.0f} m² of floor"
                     + (" (the City's footprint on file × its storeys, a rough figure)" if guess else "")
@@ -227,10 +271,23 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
                   "setbacks_m": {**pl["setbacks_m"], "front": round(y_new + pl.get("front_offset", 0.0), 2)},
                   "words": pl["words"] + f"; its ground floor {pl['w']:.1f} × {d_new:.1f} m, the floor area the FSR leaves"}
             info["place"] = pl
+    # Section 11 sets no partial storey: where its floor area is less than the place holds over the storeys, the ground
+    # floor is made smaller from the house's side, so the floors share the floor area evenly and the laneway house stays
+    # by the lane (a ground floor of the whole place and a sliver over it is no house)
+    if s11 and room_cap is not None:
+        n = int(asked) if asked is not None and asked >= 1 and int(asked) == asked and (not st_max or asked <= st_max) else (st_max or 1)
+        d_new = max(LANE_MIN_M, room_cap / n / pl["w"]) if pl["w"] else pl["d"]
+        if d_new < pl["d"] - 0.05:
+            y_new = round(pl["y"] + pl["d"] - d_new, 2)
+            pl = {**pl, "d": round(d_new, 2), "area": math.floor(pl["w"] * d_new * 10) / 10, "y": y_new, "fsr_cut": True,
+                  "gap_m": round(pl["gap_m"] + pl["d"] - d_new, 2) if pl.get("gap_m") is not None else None,
+                  "setbacks_m": {**pl["setbacks_m"], "front": round(y_new + pl.get("front_offset", 0.0), 2)},
+                  "words": pl["words"] + f"; its ground floor {pl['w']:.1f} × {d_new:.1f} m, the floor area Section 11 allows over {n} storey{'s' if n != 1 else ''}"}
+            info["place"] = pl
     plate_m2 = pl["area"]
     fsr_text = f"{fsr_all:g}" if fsr_all else None
     rows = [_cell_row("Building height", {"text": f"{h_max:g} m" + (f" and {st_max} storeys" if st_max else ""), "value": h_max, "storeys": st_max}),
-            _cell_row("Floor space ratio", {"text": fsr_text or "none in the rules", "value": fsr_all, "status": "pass"}),
+            _cell_row("Floor space ratio", {"text": fsr_text or ("not counted" if s11 else "none in the rules"), "value": fsr_all, "status": "pass"}),
             _cell_row("Floor area", {"text": f"{math.floor(cap):,} m²" if cap is not None else "none", "value": cap})]
     sheet2 = {**(sheet_ or {}), "rows": rows}
     lot2 = {**(lot or {}), "plate": {"width_m": pl["w"], "depth_m": pl["d"], "area_m2": plate_m2, "setbacks_m": pl["setbacks_m"]}}
@@ -247,17 +304,29 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
                f"FSR {fsr_text} for the site with the house kept ({rb.get('fsr_clause') or 'the schedule'}) leaves {_m2w(room_cap)}, "
                f"the upper storey kept a partial one ({rb.get('clause') or 'the schedule'})")
         words = f"{why}: a ground floor of {_m2w(plate_m2)} and {_m2w(top)} over it, {_m2w(g)} in all"
+    elif s11:
+        s_ = f"{n} storey{'s' if n != 1 else ''}"
+        fa = info.get("floor_area_words") or f"{_m2w(room_cap)}"
+        words = (f"Section 11's floor area governs, {fa}: {_m2w(g)} over {s_}"
+                 + (f" of {_m2w(g / n)}" if n > 1 else "") if r.get("governs") == "fsr" or pl.get("fsr_cut")
+                 else f"{s_} of the {_m2w(plate_m2)} place, {_m2w(g)}; Section 11 allows {_m2w(room_cap)}" if room_cap is not None
+                 else words)
     elif r.get("governs") == "fsr" and kept_m2:
         words = words.replace(f"FSR {fsr_text} governs", f"FSR {fsr_text} for the site with the house kept governs", 1)
     out = {**r, "yards": base.get("yards"), "setbacks_m": sb, "over": list(r.get("over") or []) + over, "words": words, "laneway": info}
-    # the run's FSR is the site's with both buildings (checks.fsr adds the kept floor); the figure here is the laneway house's
-    out["fsr"] = round((g + kept_m2) / area, 2) if area else None
+    # the run's FSR is the site's with both buildings (checks.fsr adds the kept floor); the figure here is the laneway house's.
+    # Under Section 11 the laneway house's floor is left out of the site's (R1-1 s.4.1.2(a)), so there is none to give
+    out["fsr"] = None if s11 else (round((g + kept_m2) / area, 2) if area else None)
+    if s11 and g > (room_cap or 0) + 0.5 and room_cap is not None:
+        out["over"].append(f"{_m2w(g)} is over the {_m2w(room_cap)} Section 11 allows ({rb.get('floor_area_clause') or 'Section 11'})")
     if r.get("option"):
         opt = dict(r["option"])
         opt["name"] = "A laneway house"
         if sb:
             opt["setbacks_m"] = dict(sb)
         opt["rear_building"] = {"kind": "laneway_house", "setbacks_m": dict(pl["setbacks_m"]), "width_m": pl["w"], "depth_m": pl["d"]}
+        if s11:
+            opt["rear_building"].update({"regulated": "section_11", "gap_m": pl.get("gap_m"), "replaces_m2": pl.get("replaces") or []})
         out["option"] = opt
         # drawn as the run will draw it: the house's yards on the option, the laneway house in its own place
         out["massing"] = limits.massing_for(site, opt, run, h_max) or r.get("massing")
@@ -283,6 +352,18 @@ def read_into(results: list[dict], rules: list, on: date, site: dict, option: di
     if not rp:
         return
     rid, rb = rp
+    if rb.get("regulated") == "section_11":
+        # the laneway house is read by its own rule (checks.district_outright_laneway_house); the schedule's FSR, height
+        # and yards are for the buildings the schedule regulates, and s.2.2.4 says they do not apply to a laneway house
+        why = rb.get("schedule_not_applied") or "the schedule hands the laneway house to Section 11"
+        for x in results:
+            if (x.get("layer") == "A" and x.get("check") in ("district_outright_fsr", "district_outright_height", "district_setbacks")
+                    and x.get("status") != "not_applicable" and not x.get("elsewhere")):
+                x["status"] = "not_applicable"
+                x["finding"] = (f"Not read for the laneway house ({why}); the laneway house is read against Section 11 instead. "
+                                "The house kept is not read again.")
+                x.pop("action", None)
+        return
     r = next((x for x in results if x.get("rule_id") == rid and x.get("status") != "not_applicable"), None)
     if r is None:
         return
@@ -335,6 +416,15 @@ def open_items(results: list[dict], site: dict, option: dict) -> list[dict]:
                  "action": "Owner: ask whether a laneway house is allowed on this lot with what is proposed, and its size limits, before any drawing is paid for."}]
     from .massing import KEPT_GAP_M
     rb = (option or {}).get("rear_building") or {}
+    if (read.get("values") or {}).get("rear_building", {}).get("rules") == "section_11":
+        gone = rb.get("replaces_m2") or []
+        return [{"rule_id": "coverage.laneway", "title": "A laneway house behind the house", "status": "conditional",
+                 "finding": "The laneway house is read here under Section 11's regulations for one (s.11.3.8): its floor area, height and storeys, the "
+                            "site coverage with the house kept, and its distances from the house, the rear lot line and the side lot lines. The house kept "
+                            "is not read again, and its floor area is an estimate unless one was entered. Its rooms are drawn as rough bubbles; the plans "
+                            "must hold the main room and bedroom s.11.3.8.7 asks."
+                            + (" " + " and ".join(f"The {m2:,.0f} m² outbuilding" for m2 in gone) + " on the lot is taken down for it." if gone else ""),
+                 "action": "Owner: ask the City for an enquiry on the laneway house with a sketch of it on the lot, before any drawing is paid for."}]
     sbr = rb.get("setbacks_m") or {}
     lane = _num(sbr.get("lane")) if sbr.get("lane") is not None else _num(sbr.get("rear"))
     placeholders = [f"{KEPT_GAP_M:g} m between the house and the laneway house"]

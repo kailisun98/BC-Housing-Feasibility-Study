@@ -28,6 +28,8 @@ function laneRooms(sp) {
   return `${rooms.join(", ")}; ${PARK[sp.parking] || "parking not said"}`;
 }
 
+const sec11Of = opt => ((opt || {}).rear_building || {}).regulated === "section_11";
+
 /* What the rules read here say of the building, in one sentence, from answer 1's outright verdict. */
 function verdictSentence(L) {
   const a = L.summary.answers.allowed, o = a.outright || {};
@@ -56,10 +58,16 @@ export function plainSentences(run) {
   // a laneway house behind the house kept (ffm/laneway.py): the building tested is it, and its rooms are the owner's
   const lane = !!(opt.rear_building && opt.rear_building.kind === "laneway_house");
   const what = lane ? "a laneway house behind the house you keep" : homes ? `${homes} home${homes === 1 ? "" : "s"}` : "a building";
-  out.push(`What was tested: ${what} on ${opt.storeys || "an unstated number of"} storey${opt.storeys === 1 ? "" : "s"}${opt.height_m ? `, ${fmtNum(opt.height_m)} m tall` : ""}${F.gfa ? `, with ${fmtNum(F.gfa)} m² of floor${fsr != null ? ` (${fsr.toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the building you keep` : ""})` : ""}` : ""}.`);
+  // under Section 11 (R1-1) a laneway house has a floor area of its own, not counted in the lot's floor space ratio
+  const own = lane && sec11Of(opt);
+  out.push(`What was tested: ${what} on ${opt.storeys || "an unstated number of"} storey${opt.storeys === 1 ? "" : "s"}${opt.height_m ? `, ${fmtNum(opt.height_m)} m tall` : ""}${F.gfa ? `, with ${fmtNum(F.gfa)} m² of floor${own ? ", its own floor area under Section 11 of the Zoning By-law, not counted in the lot's floor space ratio" : fsr != null ? ` (${fsr.toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the building you keep` : ""})` : ""}` : ""}.`);
+  const gone = own ? (opt.rear_building.replaces_m2 || []) : [];
+  if (gone.length) out.push(`The smaller building on the lot (about ${gone.map(x => `${fmtNum(Math.round(x))} m²`).join(" and ")}, a garage or shed by the lane) is taken down for it.`);
   const sp = opt.laneway_spaces;
   if (lane && sp && typeof sp === "object") out.push(`In it: ${laneRooms(sp)}.`);
-  if (env.width_m && env.depth_m) out.push(`The yards the zoning asks for leave a building area of about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m${lot.area_m2 && env.area_m2 ? `, ${Math.round(env.area_m2 / lot.area_m2 * 100)}% of the lot` : ""}.`);
+  if (env.width_m && env.depth_m) out.push(lane
+    ? `Behind the house, by the lane, the laneway house stands on about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m.`
+    : `The yards the zoning asks for leave a building area of about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m${lot.area_m2 && env.area_m2 ? `, ${Math.round(env.area_m2 / lot.area_m2 * 100)}% of the lot` : ""}.`);
   // the first plans place fewer homes than were asked for: said here, because the count above is the one tested
   const lay = run.layout;
   if (lay && lay.units_total && lay.units_placed < lay.units_total) out.push(`The first rough floor plans fit ${lay.units_placed} of the ${lay.units_total} homes in that building area. The count is what the zoning was tested on; fitting them is an architect's work.`);
@@ -140,7 +148,7 @@ function buildFacts(run) {
     rows.push(["Floors", t ? `${st}: ${t.map((x, k) => `${k ? "an upper floor" : "a ground floor"} of about ${fmtNum(Math.round(x.width_m * x.depth_m))} m²`).join(" and ")}, the upper one stepped back` : `${st} storey${st === 1 ? "" : "s"}`]);
   }
   if (opt.height_m) rows.push(["Height tested", `${fmtNum(opt.height_m)} m`]);
-  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
+  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${lane && sec11Of(opt) ? ", not counted in the lot's floor space ratio (Section 11)" : F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
   if (p.plate_width_m && p.plate_depth_m) rows.push(["Footprint", `about ${fmtNum(p.plate_width_m)} by ${fmtNum(p.plate_depth_m)} m`]);
   if (lane && sp && typeof sp === "object") rows.push(["Rooms", laneRooms(sp)]);
   const o = (L.summary.answers.allowed || {}).outright || {};
@@ -156,7 +164,8 @@ function buildFacts(run) {
 function limitRows(run) {
   const o = run.ledger.inputs.option || {}, lane = !!(o.rear_building && o.rear_building.kind === "laneway_house");
   return (((run.guidelines || {}).rows) || []).filter(r => typeof r.limit === "number" && typeof r.proposed === "number")
-    .map(r => ({ figure: lane && /yard/i.test(r.figure) ? `${r.figure}, the house kept` : r.figure, yours:`${fmtNum(Math.round(r.proposed * 100) / 100)}${r.unit ? ` ${r.unit}` : ""}`, limit: `${fmtNum(r.limit)}${r.unit ? ` ${r.unit}` : ""}`, word: PLAIN_STATUS_WORD[r.status] || r.status }));
+    // the yards of a laneway house read under Section 11 are its own (cov.r1_1.laneway_house), not the house's
+    .map(r => ({ figure: lane && /yard/i.test(r.figure) && !/laneway_house/.test(r.rule_id || "") ? `${r.figure}, the house kept` : r.figure, yours:`${fmtNum(Math.round(r.proposed * 100) / 100)}${r.unit ? ` ${r.unit}` : ""}`, limit: `${fmtNum(r.limit)}${r.unit ? ` ${r.unit}` : ""}`, word: PLAIN_STATUS_WORD[r.status] || r.status }));
 }
 
 /* The summary an owner keeps (9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a checklist of open

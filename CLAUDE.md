@@ -3913,6 +3913,37 @@ checklist of things to verify and do with whom can solve it". What a later sessi
 - Checked in the browser on 856 Keefer St (garage and den chosen) and on 998 as approved (no rooms, the homes board,
   the summary with its axon and five checklist rows). No console errors. The test run's folder was deleted.
 
+### A laneway house on an R1-1 lot, under Section 11 (9 Dec 2026, fourth pass)
+
+Kai, on a private R1-1 lot as a homeowner: keeping the house and adding a laneway house drew R1-1's "Single building ·
+4 homes" over the kept buildings, and step 3 showed the multiplex form picker. Kai: a homeowner who chose a laneway house
+goes straight to its rooms; "this should only apply for homeowner"; "in other flows, users can select laneway home or
+from the existing options". Kai saved Section 11 (`02 A2\00 Research\zoning-by-law-section-11.pdf`, Oct 2026).
+- **The rule.** `cov.r1_1.laneway_house` (check `district_outright_laneway_house`, from 2026-10-01, verified, s.11.3.8 with
+  the R1-1 schedule): 8.5 m and 2 storeys; floor area the lesser of 0.25 × the site and 186 m²; coverage 50% with the
+  house; 4.9 m from the house, 0.9 m rear, 1.2 m sides; site width 9.8 m (7.3 m by the Director); a lane required; rooms
+  (main 16.7 m², bedroom 8.4 m², 2.1 m across); parking open on 2 sides and at most 7.3 m long is not floor area; below
+  grade counts unless the ceiling is under 1.2 m. R1-1 s.2.2.4 hands a laneway house to Section 11 (sections 3 and 4 of
+  the schedule do not apply to it) and s.4.1.2(a) leaves its floor area out of the site's. `cov.r1_1.uses` has a
+  2026-12-09 version adding Laneway House (conditional, p.2, `regulated_in`) and Single Detached House (outright, p.3).
+- **The engine.** `laneway.rear_params` returns the Section 11 rule's params with `regulated: "section_11"` before the
+  RT-3 route; `design` sizes the floor area by the cap (no FSR share, `out["fsr"]` None) and cuts the place from the
+  house's side; `read_into` marks R1-1's FSR, height and yards not applicable for it; `open_items` names no placeholder.
+  `boundary.ACCESSORY_MAX_M2` (48 m², R1-1 s.2.2.13(c)'s total, used as a reading) and `_laneway_split`: with intent
+  laneway or both, the largest building stays and smaller ones are taken down. `suggest.read_design` takes the laneway
+  first when the page asks `laneway: true`. `massing.build` gives the proposed mass `fsr` None and `fsr_excluded`
+  "Section 11" (and adds no kept floor); `massing.svg`, memo.md, the code site plan's table and the page's title block
+  and FIG 02 caption say "not counted in the lot's FSR". `engine.summarise`'s "Yards not checked" counts the laneway
+  rule as the yards tested. `package._FIGURES` has its rows.
+- **The page.** `architect.js`: a homeowner whose intent is laneway or both with the house kept (`laneIntent`) asks
+  `laneway: true`, so step 3 is "Your laneway house" with its rooms and the Section 11 rooms rule (`roomsRule`). Other
+  roles see a "Laneway house" chip after R1-1's forms (`r11Body(..., extraChip)`); `pickLane` sets intent laneway and the
+  house kept, keeping what was there in `A.lanePrev`, and "Back to the other forms" puts it back. `plain.js` says the
+  floor area is its own under Section 11 and that the outbuilding is taken down.
+- `tests/test_laneway.py` `SectionElevenOnR11` (synthetic lot). Checked in the browser as a homeowner and as an
+  architect (chip, pick, back, run): 92 m² on 2 storeys, 10.4 m from the house, the 38 m² garage taken down. The test
+  runs were deleted. Still rough: the massing's plate is 6.04 m deep where the design says 6.14 (92 against 93 m²).
+
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 
 Kai, on 532 Main St's plans: "every unit must be accesible with a corridor. if using scissors stairs, why are they

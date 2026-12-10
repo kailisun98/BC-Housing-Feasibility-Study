@@ -262,7 +262,7 @@ export function plateWords(x) {
 /* One mass in words. Where no plate fits it says so instead of "plate 0 m² × 3 = 0 m² (FSR 0.00)" (20 Nov 2026). */
 export function massLine(x) {
   if (!(x.plate_area_m2 > 0)) return `<b>${h(x.label)}</b>: no plate fits on the lot as fronted.`;
-  return `<b>${h(x.label)}</b>: ${plateWords(x)} = ${fmtNum(x.gfa_m2)} m² (FSR ${Number(x.fsr).toFixed(2)}), ${h(x.height_m)} m high.`;
+  return `<b>${h(x.label)}</b>: ${plateWords(x)} = ${fmtNum(x.gfa_m2)} m² (${x.fsr == null && x.fsr_excluded ? `not counted in the lot's FSR, ${h(x.fsr_excluded)}` : `FSR ${Number(x.fsr).toFixed(2)}`}), ${h(x.height_m)} m high.`;
 }
 
 /* FIG 01's caption and FIG 02's, two or three short lines each with the figures that matter in ink (20 Nov 2026: four
@@ -338,7 +338,7 @@ function sectionCaption(m) {
     ? `${blds.length} buildings, ${h([...new Set(blds.map(b => b.storeys))].join(" and "))} storeys, up to ${hm(Math.max(...blds.map(b => Number(b.height_m) || 0)))} m`
     : `${h(pm.storeys)} storeys, ${hm(pm.height_m)} m`;
   if (pm) parts.push(pm.plate_area_m2 > 0
-    ? `<b>Proposed: ${head}</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², FSR ${Number(pm.fsr).toFixed(2)}${kept}.`
+    ? `<b>Proposed: ${head}</b>, ${plateWords(pm)} = ${fmtNum(pm.gfa_m2)} m², ${pm.fsr == null && pm.fsr_excluded ? `not counted in the lot's FSR (${h(pm.fsr_excluded)})` : `FSR ${Number(pm.fsr).toFixed(2)}${kept}`}.`
     : `<b>Proposed: ${h(pm.storeys)} storeys, ${hm(pm.height_m)} m</b>; ${m.envelope && m.envelope.clear_of_kept_m ? "no plate fits clear of the building kept" : "no plate fits on the lot as fronted"}.`);
   // levels below grade (9 Dec 2026, ffm/basement.py): said here, as the section's text is too large to name a 3 m level
   const bs = pm && pm.basement && pm.basement.levels > 0 ? pm.basement : null;

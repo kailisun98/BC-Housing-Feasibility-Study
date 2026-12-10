@@ -121,21 +121,24 @@ function catalogueList(R) {
     ${why ? `<details class="r11-notes r11-cat-not"${fit.length ? "" : " open"}><summary>${not.length} that do not fit, and why</summary><ul>${why}</ul></details>` : ""}`;
 }
 
-/* The third step's body on an R1-1 lot. `ask` is what the architect has chosen so far ({} = the tool's own start). */
-export function r11Body(D, ask, busy, err) {
+/* The third step's body on an R1-1 lot. `ask` is what the architect has chosen so far ({} = the tool's own start).
+   `extraChip` is one more Form chip the caller wires itself (architect.js: "Laneway house", 9 Dec 2026). */
+export function r11Body(D, ask, busy, err, extraChip = "") {
   const R = D.r11 || {}, C = R.choices || {}, O = R.option || {}, F = R.form || {}, ev = R.ev || {};
   const lane = (D.r11_notes || []).map(n => `<p class="pl-warn">${h(n)}</p>`).join("");
   if (!(C.schemes || []).length) {
     // the lot is below what the schedule asks for a multiplex: said, with the way on
     return `<p class="pl-warn">No multiplex here under R1-1: ${h(String(D.words || "the lot is below the schedule's smallest site").replace(/m2/g, "m²"))}</p>
-      <p class="help">A duplex or a single detached house falls under section 3.2 of the schedule, which this step does not lay out. <button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button></p>`;
+      <p class="help">A duplex or a single detached house falls under section 3.2 of the schedule, which this step does not lay out. <button type="button" class="btn btn-small" data-go="2">Back to zoning and setbacks</button></p>
+      ${extraChip ? `<div class="arch-chips" role="group" aria-label="Or">${extraChip}</div>` : ""}`;
   }
   const scheme = F.scheme || ask.scheme || "single";
   // the by-law forms, then CMHC's catalogue designs tested on the lot (Lotwise's "CMHC catalogue" source)
   const cat = R.catalogue ? { key: CAT, name: "CMHC catalogue", n: R.catalogue.fit,
     desc: "CMHC's British Columbia designs as drawn, tested on this lot: alone, the rowhouse in a longer row, the catalogue's courtyard pair, a design with an accessory unit behind it, and two side by side." } : null;
   const chips = C.schemes.map(s => `<button type="button" class="arch-chip" id="r11-scheme-${h(s.key)}" data-r11-scheme="${h(s.key)}" aria-pressed="${scheme === s.key}" title="${h(s.desc || "")}">${h(one(s.name))}</button>`).join("")
-    + (cat ? `<button type="button" class="arch-chip" id="r11-scheme-${CAT}" data-r11-scheme="${CAT}" aria-pressed="${scheme === CAT}" title="${h(cat.desc)}">${h(cat.name)} <span>${h(cat.n)} fit</span></button>` : "");
+    + (cat ? `<button type="button" class="arch-chip" id="r11-scheme-${CAT}" data-r11-scheme="${CAT}" aria-pressed="${scheme === CAT}" title="${h(cat.desc)}">${h(cat.name)} <span>${h(cat.n)} fit</span></button>` : "")
+    + extraChip;
   const now = scheme === CAT && cat ? cat : C.schemes.find(s => s.key === scheme) || {};
   const form = `<div class="arch-field"><span class="arch-label" id="r11-form-l">Form</span>
       <div class="arch-chips" role="group" aria-labelledby="r11-form-l">${chips}</div>

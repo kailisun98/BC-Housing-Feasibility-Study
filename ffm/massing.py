@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -325,6 +326,11 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
     clear = [] if rear_bldg else kept_clear(kept)
     from .checks import kept_floor_m2
     kept_m2 = kept_floor_m2(site)       # counted in each mass's FSR, as the FSR check counts it
+    # a laneway house under Section 11 (R1-1 s.2.2.4, s.4.1.2(a); 9 Dec 2026) has a floor area of its own, not counted in
+    # the lot's FSR: the mass carries no FSR and the house's floor is not added to one
+    own_floor = bool(rear_bldg) and ((option.get("rear_building") or {}).get("regulated") == "section_11")
+    if own_floor:
+        kept_m2 = 0.0
     if kept:
         lot["existing"] = kept
         if any(b.get("as") == "common_house" for b in kept):
@@ -783,6 +789,10 @@ def build(site: dict, option: dict, ledger: dict) -> dict[str, Any]:
         # least): the screens print the drawn figure and this beside it
         if gfa and isinstance(pmx.get("gfa_m2"), (int, float)) and not pmx.get("gfa_from") and abs(pmx["gfa_m2"] - gfa) > max(1.0, 0.005 * gfa):
             pmx["gfa_asked_m2"] = round(gfa, 1)
+        if own_floor:
+            pmx["fsr"] = None
+            pmx["fsr_excluded"] = "Section 11"
+            pmx["label"] = re.sub(r",? ?FSR [\d.]+", "", str(pmx.get("label") or ""))
 
     # Outright mass: what the schedule allows with no rezoning.
     max_fsr, max_h, used = _outright_params(results)
@@ -879,7 +889,8 @@ def svg(m: dict[str, Any]) -> str:
     width = pad + plan_w + gap + sec_w + pad
     lines = []
     for x in m["masses"]:
-        lines.append(f'{x["label"]}: plate {x["plate_area_m2"]:,.0f} m² × {x["storeys"]} = {x["gfa_m2"]:,.0f} m² (FSR {x["fsr"]:.2f}), {x["height_m"]} m high')
+        fsr_w = f'FSR {x["fsr"]:.2f}' if x.get("fsr") is not None else f"not counted in the lot's FSR, {x.get('fsr_excluded') or 'by the by-law'}"
+        lines.append(f'{x["label"]}: plate {x["plate_area_m2"]:,.0f} m² × {x["storeys"]} = {x["gfa_m2"]:,.0f} m² ({fsr_w}), {x["height_m"]} m high')
     if m.get("trees"):
         t = m["trees"]
         lines.append(f'Trees: Schedule C requires {t["required"]}, plan leaves {t["after"]} (shortfall {t["shortfall"]}); keep 1.0 m from side lines, 1.5 m from the building, 2.5 m apart')

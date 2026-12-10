@@ -194,5 +194,86 @@ class TheOutlineOnThisLot(unittest.TestCase):
         self.assertIn("runs past the lot line", checks.kept_floor(site)["words"])
 
 
+# An R1-1 lot with a house and a garage by the lane (9 Dec 2026, Kai: on R1-1, "Keep the house and add a laneway house"
+# drew the multiplex forms over the house). A laneway house there is Section 11's (R1-1 s.2.2.4, s.11.3.8).
+R11_HOUSE = {"id": 11, "building": "house", "height_m": 6.0, "levels": None, "footprint_m2": 99.3,
+             "polygon": [[3.4, 5.9], [10.7, 5.9], [10.7, 19.5], [3.4, 19.5]]}
+R11_GARAGE = {"id": 12, "building": "garage", "height_m": 4.0, "levels": None, "footprint_m2": 39.3,
+              "polygon": [[4.2, 29.8], [9.9, 29.8], [9.9, 36.7], [4.2, 36.7]]}
+R11_SITE = {"id": "r11-test", "address": "A test lot, Vancouver, BC", "zoning_district": "R1-1", "municipality": "Vancouver",
+            "site_area_m2": 373.6, "frontage_m": 10.1, "depth_m": 37.0, "context": {"lane_behind": True},
+            "osm": {"buildings_on_site_omitted": [R11_HOUSE, R11_GARAGE]}, "intent": "laneway", "keep_existing_buildings": True,
+            "reading_as": {"tenure": "other"}}
+
+
+class SectionElevenOnR11(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.D = design(R11_SITE, {"tenure": "other", "laneway": True})
+        cls.L = run(R11_SITE, cls.D["option"])
+        cls.by = {r["rule_id"]: r for r in cls.L["results"]}
+
+    def test_the_rule_is_section_11s(self):
+        rid, rb = laneway.rear_params(RULES, ON, "R1-1")
+        self.assertEqual(rid, "cov.r1_1.laneway_house")
+        self.assertEqual((rb["regulated"], rb["max_height_m"], rb["max_storeys"], rb["floor_area_share"], rb["floor_area_max_m2"]),
+                         ("section_11", 8.5, 2, 0.25, 186))
+
+    def test_the_garage_gives_way_and_the_house_stays(self):
+        self.assertEqual([b["id"] for b in boundary.buildings_staying(R11_SITE)], [11])
+        self.assertEqual([b["id"] for b in boundary.laneway_replaces(R11_SITE)], [12])
+        # without the laneway intent both stay
+        self.assertEqual(len(boundary.buildings_staying(dict(R11_SITE, intent="divide"))), 2)
+
+    def test_a_laneway_house_not_the_r11_forms(self):
+        D = self.D
+        self.assertIn("laneway", D)
+        self.assertNotIn("r11", D)
+        self.assertEqual(D["laneway"]["regulated"], "section_11")
+        self.assertEqual(D["storeys"], 2)
+        self.assertLessEqual(D["height_m"], 8.5)
+        # the floor area is the lesser of 0.25 x 373.6 and 186 m², shared evenly by its two floors
+        self.assertLessEqual(D["gfa_m2"], 0.25 * 373.6 + 0.5)
+        self.assertGreater(D["gfa_m2"], 0.25 * 373.6 - 3)
+        self.assertIsNone(D["fsr"])
+        P = D["laneway"]["place"]
+        self.assertGreaterEqual(P["gap_m"], 4.9 - 1e-6)
+        self.assertAlmostEqual(P["y"] + P["d"], 37.0 - 0.9, places=1)
+        self.assertEqual(P["replaces"], [39.3])
+
+    def test_without_the_ask_the_forms_are_read_as_before(self):
+        D = design(R11_SITE, {"tenure": "other"})
+        self.assertIn("r11", D)
+        self.assertNotIn("laneway", D)
+
+    def test_the_run_reads_it_under_section_11(self):
+        r = self.by["cov.r1_1.laneway_house"]
+        self.assertEqual(r["status"], "pass", r["finding"])
+        self.assertIn("s.11.3.8.4", r["finding"])
+        self.assertEqual(r["values"]["rear_building"]["rules"], "section_11")
+        # s.2.2.4: the schedule's FSR, height and yards are not the laneway house's
+        for rid in ("cov.r1_1.outright_fsr", "cov.r1_1.outright_height", "cov.r1_1.setbacks"):
+            self.assertEqual(self.by[rid]["status"], "not_applicable", rid)
+        u = self.by["cov.r1_1.uses"]
+        self.assertEqual((u["status"], u["values"]["use"]), ("conditional", "Laneway House"))
+
+    def test_its_open_item_names_no_placeholder(self):
+        item = next(x for x in self.L["summary"]["answers"]["unsure"] if x["rule_id"] == "coverage.laneway")
+        self.assertIn("Section 11", item["finding"])
+        self.assertNotIn("placeholder", item["finding"])
+
+    def test_a_lot_with_no_lane_is_not_given_one(self):
+        site = dict(R11_SITE, context={"lane_behind": False})
+        r = next(x for x in run(site, self.D["option"])["results"] if x["rule_id"] == "cov.r1_1.laneway_house")
+        self.assertEqual(r["status"], "fail")
+        self.assertIn("s.11.3.8.1", r["finding"])
+
+    def test_too_high_fails(self):
+        opt = dict(self.D["option"], height_m=9.0)
+        r = next(x for x in run(R11_SITE, opt)["results"] if x["rule_id"] == "cov.r1_1.laneway_house")
+        self.assertEqual(r["status"], "fail")
+        self.assertIn("over the 8.5 m", r["finding"])
+
+
 if __name__ == "__main__":
     unittest.main()

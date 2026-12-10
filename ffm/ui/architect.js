@@ -44,7 +44,7 @@ import { limitsRowsHtml, limitsTenure } from "./limits.js";
 import { pickClear, placePick, pickRefresh } from "./site-map.js";
 import { fitLabels, outrightLimit, siteContext, wireZoom, zoomApply, zoomBy, ZOOM_MAX, ZOOM_MIN } from "./figures/common.js";
 import { figPlan } from "./figures/plan.js";
-import { figSection } from "./figures/section.js";
+import { figSection, lotBuildings } from "./figures/section.js";
 import { showInputs } from "./modes.js";
 import { isR11, r11Body, r11Sum, wireR11 } from "./r11.js";
 import { moneyViewFor, roleProfile } from "./roles.js";
@@ -475,7 +475,7 @@ function laneLead(D) {
     const limits = [L.height_m != null ? `at most ${fmtNum(L.height_m)} m and ${L.storeys || 2} storeys (${L.clause || cl})` : "",
       L.floor_area_words ? `a floor area of at most ${L.floor_area_words}` : "",
       ds.house_m != null ? `at least ${fmtNum(ds.house_m)} m from the house, ${fmtNum(ds.rear_m)} m from the rear lot line and ${fmtNum(ds.side_m)} m from each side lot line (${ds.clause || cl})` : ""].filter(Boolean);
-    return `<p class="help arch-lane">A laneway house ${h(P.words || "behind the house")}. ${h(district)} hands a laneway house to Section 11 of the Zoning By-law: ${h(limits.join("; "))}. It is a conditional use, approved by the Director of Planning${L.fsr_excluded ? `, and its floor area is not counted in the lot's floor space ratio (${h(L.fsr_excluded)})` : ""}.${back}</p>`;
+    return `<p class="help arch-lane">A laneway house ${h(P.words || "behind the house")}. ${h(district)} hands a laneway house to Section 11 of the Zoning By-law: ${h(limits.join("; "))}. It is a conditional use, approved by the Director of Planning${L.fsr_excluded ? `, and its floor area is allowable in zoned FSR (${h(L.fsr_excluded)})` : ""}.${back}</p>`;
   }
   const limit = L.height_m != null ? `${fmtNum(L.height_m)} m${L.storeys ? ` and ${L.storeys} storeys` : ""}` : "its own limits";
   const upper = L.upper_partial_share ? `, the upper a partial storey of at most ${Math.round(L.upper_partial_share * 100)}% of the one below` : "";
@@ -520,7 +520,7 @@ function buildingBody() {
   return `${LW ? laneLead(D) : ""}${asks}
     <dl class="arch-derived${A.dBusy ? " busy" : ""}" aria-live="polite">
       <div><dt>Height</dt><dd><b>${h(m(D.height_m))}</b> <span class="cont">${h(String(D.height_words || "").replace(/^[\d.]+ m /, ""))}${lim.height_m != null ? ` · ${LW ? (sec11(D) ? "Section 11's limit" : "limit behind the house") : "outright limit"} ${h(m(lim.height_m))}` : ""}</span></dd></div>
-      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : sec11(D) ? ` <span class="cont">not counted in the lot's FSR</span>` : ""}
+      <div><dt>Floor area</dt><dd><b>${h(fmtNum(D.gfa_m2))} m²</b>${D.fsr != null ? ` <span class="cont">FSR ${h(fmtNum(D.fsr))}</span>` : sec11(D) ? ` <span class="cont">allowable in zoned FSR</span>` : ""}
         <span class="arch-why">${h(D.words || "")}</span>
         ${less ? `<label class="arch-less" for="arch-gfa"><span>Your floor area (m²)</span><input type="number" id="arch-gfa" min="1" max="${h(D.gfa_most_m2)}" step="1" inputmode="numeric" value="${h(D.gfa_yours ? D.gfa_m2 : "")}" placeholder="${h(D.gfa_most_m2)}"> <button type="button" class="linkish" id="arch-most">Use the most allowed</button></label>`
           : `<button type="button" class="linkish" id="arch-less">Use less</button>`}</dd></div>
@@ -781,9 +781,13 @@ function chromeHtml() {
   const has = !!(A.D && A.D.massing);
   const views = [["map", "Map"], ["plan", "Plan"], ["section", "Section"]];
   const busy = guide.busy.lookup ? "Reading the parcel…" : guide.busy.read ? "Reading the limits…" : A.dBusy ? "Reading the building…" : A.sBusy ? "Deriving the homes…" : "";
+  // the buildings on the lot now, which the section draws (9 Dec 2026): kept, or there now and taken down
+  const now = A.view === "section" && has ? lotBuildings(A.D.massing, siteContext(state.site, A.D.massing)) : [];
   const keys = A.view === "map"
     ? `<span class="pl-key"><i class="k-chosen"></i>the site</span><span class="pl-key"><i></i>the City's lots</span>`
-    : `<span class="pl-key"><i class="k-chosen"></i>the building asked</span><span class="pl-key"><i class="k-env"></i>setback envelope</span>${A.view === "section" && has && outrightLimit(A.D.massing) ? `<span class="pl-key"><i class="k-limit"></i>outright height limit</span>` : ""}`;
+    : `<span class="pl-key"><i class="k-chosen"></i>the building asked</span><span class="pl-key"><i class="k-env"></i>setback envelope</span>${A.view === "section" && has && outrightLimit(A.D.massing) ? `<span class="pl-key"><i class="k-limit"></i>outright height limit</span>` : ""}`
+      + (now.some(x => x.kept) ? `<span class="pl-key"><i class="k-kept"></i>kept</span>` : "")
+      + (now.some(x => !x.kept) ? `<span class="pl-key"><i class="k-now"></i>there now</span>` : "");
   return `<div class="pl-bar arch-bar">
       ${A.hidden ? `<button type="button" class="btn btn-small" id="arch-show">Show the steps</button>` : ""}
       <div class="seg pl-mode" role="group" aria-label="The drawing">${views.map(([k, w]) => `<button type="button" class="segbtn" id="arch-view-${k}" data-view="${k}" aria-pressed="${A.view === k}"${k !== "map" && !has ? ' disabled title="Once the site is read"' : ""}>${w}</button>`).join("")}</div>

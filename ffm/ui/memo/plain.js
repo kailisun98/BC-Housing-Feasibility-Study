@@ -1,11 +1,12 @@
 /* The memo's front for a reader in plain words (30 Nov 2026, the homeowner's flow): where the manager's memo opens on
-   "the ask" and a board's decision, this one opens on a few sentences an owner can read to a neighbour: the lot, what
-   was tested, what the rules read here say of it, what nobody has checked, and who to ask. Every figure is the
-   ledger's or the massing's; the sentences only choose the words. It never says "approved": nothing here is one.
+   "the ask" and a board's decision, this one opens on a few sentences an owner can read to a neighbour: what they asked
+   for on which lot, what the rules read here say of it, and how many things are open (since 9 Dec 2026 a short lead:
+   the figures and the open items are in the views under it). Every figure is the ledger's or the massing's; the
+   sentences only choose the words. It never says "approved": nothing here is one.
    The same sentences make the summary an owner downloads, one page that prints, with the plan and the list of who to
    ask. */
 
-import { floorOf, fmtNum, h, PLAIN_STATUS_WORD, pill, setStatus, toast } from "../core/util.js";
+import { floorOf, fmtNum, h, PLAIN_STATUS_WORD, setStatus, toast } from "../core/util.js";
 import { state } from "../core/state.js";
 import { rev } from "../runs.js";
 import { dateWords } from "./memo.js";
@@ -44,43 +45,34 @@ function verdictSentence(L) {
   }
 }
 
-/* The sentences, as plain strings (the page and the downloaded summary both print them). */
-export function plainSentences(run) {
+/* The sentences, as plain strings (the page and the downloaded summary both print them): a short lead (9 Dec 2026, Kai,
+   of "In plain words": "is it necessary? it feels redundant with the views below", then "trim it"). Only what nothing
+   else on the page says: what the owner asked for on which lot, a garage taken down for a laneway house, homes the
+   first plans could not fit, and the verdict, then how many things are open. The figures (floors, height, floor area,
+   the footprint, the rooms, the cost) are the title block's, the build table's, the Cost tab's and the drawings', and
+   the open items are the checklist's, so they are not repeated here. `where` names the list the open count points to. */
+export function plainSentences(run, where = "the list below") {
   const L = run.ledger, site = L.inputs.site, opt = L.inputs.option;
-  const m = run.massing || {}, env = m.envelope || {}, lot = m.lot || {};
   const homes = homesOf(opt);
-  // the floor area as drawn and its FSR as the engine counts it, a building kept included (core/util.js floorOf)
-  const F = floorOf(L, run.massing);
-  const fsr = F.fsr != null ? Math.round(F.fsr * 100) / 100 : null;
   const out = [];
-  out.push(`${String(site.address || site.id).split(",")[0]} is a lot of ${site.site_area_m2 ? `${fmtNum(site.site_area_m2)} m²` : "a size not recorded"}${site.frontage_m ? `, about ${fmtNum(site.frontage_m)} m wide and ${fmtNum(site.depth_m)} m deep` : ""}, zoned ${site.zoning_district || "a district not found"}.`);
-  if (site.intent && INTENT_WORDS[site.intent]) out.push(`You said you want to ${INTENT_WORDS[site.intent]}.`);
-  // a laneway house behind the house kept (ffm/laneway.py): the building tested is it, and its rooms are the owner's
+  const place = String(site.address || site.id).split(",")[0];
+  const lotWords = `${site.site_area_m2 ? `${fmtNum(Math.round(site.site_area_m2))} m² ` : ""}${site.zoning_district ? `${site.zoning_district} ` : ""}lot`;
+  // a laneway house behind the house kept (ffm/laneway.py): the building tested is it
   const lane = !!(opt.rear_building && opt.rear_building.kind === "laneway_house");
   const what = lane ? "a laneway house behind the house you keep" : homes ? `${homes} home${homes === 1 ? "" : "s"}` : "a building";
-  // under Section 11 (R1-1) a laneway house has a floor area of its own, not counted in the lot's floor space ratio
-  const own = lane && sec11Of(opt);
-  out.push(`What was tested: ${what} on ${opt.storeys || "an unstated number of"} storey${opt.storeys === 1 ? "" : "s"}${opt.height_m ? `, ${fmtNum(opt.height_m)} m tall` : ""}${F.gfa ? `, with ${fmtNum(F.gfa)} m² of floor${own ? ", its own floor area under Section 11 of the Zoning By-law, not counted in the lot's floor space ratio" : fsr != null ? ` (${fsr.toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the building you keep` : ""})` : ""}` : ""}.`);
-  const gone = own ? (opt.rear_building.replaces_m2 || []) : [];
-  if (gone.length) out.push(`The smaller building on the lot (about ${gone.map(x => `${fmtNum(Math.round(x))} m²`).join(" and ")}, a garage or shed by the lane) is taken down for it.`);
-  const sp = opt.laneway_spaces;
-  if (lane && sp && typeof sp === "object") out.push(`In it: ${laneRooms(sp)}.`);
-  if (env.width_m && env.depth_m) out.push(lane
-    ? `Behind the house, by the lane, the laneway house stands on about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m.`
-    : `The yards the zoning asks for leave a building area of about ${fmtNum(env.width_m)} by ${fmtNum(env.depth_m)} m${lot.area_m2 && env.area_m2 ? `, ${Math.round(env.area_m2 / lot.area_m2 * 100)}% of the lot` : ""}.`);
+  // the intent already says what a laneway house is; for the others the count tested follows it
+  out.push(site.intent && INTENT_WORDS[site.intent]
+    ? `You want to ${INTENT_WORDS[site.intent]} on ${place}, a ${lotWords}${lane ? "" : `; this tested ${what}`}.`
+    : `This tested ${what} on ${place}, a ${lotWords}.`);
+  // under Section 11 (R1-1) a garage or shed by the lane makes way for the laneway house (boundary._laneway_split)
+  const gone = lane && sec11Of(opt) ? (opt.rear_building.replaces_m2 || []) : [];
+  if (gone.length) out.push(`The ${gone.map(x => `${fmtNum(Math.round(x))} m²`).join(" and ")} garage or shed by the lane comes down for it.`);
   // the first plans place fewer homes than were asked for: said here, because the count above is the one tested
   const lay = run.layout;
-  if (lay && lay.units_total && lay.units_placed < lay.units_total) out.push(`The first rough floor plans fit ${lay.units_placed} of the ${lay.units_total} homes in that building area. The count is what the zoning was tested on; fitting them is an architect's work.`);
+  if (!lane && lay && lay.units_total && lay.units_placed < lay.units_total) out.push(`The first rough floor plans fit ${lay.units_placed} of the ${lay.units_total} homes. The count is what the zoning was tested on; fitting them is an architect's work.`);
   out.push(verdictSentence(L));
-  // the building's cost, roughly (5 Dec 2026, Kai: "building cost only"): the pro-forma's cost view, said as a
-  // placeholder, with nothing on rents or loans
-  const pf = run.proforma;
-  if (pf && pf.available && pf.view === "cost" && (pf.capital || {}).total != null) {
-    const c = pf.capital, rate = ((pf.lines || []).find(l => l.key === "hard_rate") || {});
-    out.push(`A rough building cost: about $${Math.round(c.total / 1000).toLocaleString("en-CA")},000 for ${fmtNum(pf.inputs.gfa_m2)} m² of floor, at ${rate.placeholder ? "a catalogue rate for small wood-frame buildings" : "the rate you entered"} with fees, permits and a contingency${c.land ? ", and the land" : ", not counting the land"}. It is a placeholder, not a quote: a builder or a quantity surveyor prices the real thing.`);
-  }
   const open = L.summary.answers.unsure || [];
-  out.push(open.length ? `${open.length} thing${open.length === 1 ? " is" : "s are"} still open. Each is listed below with who can settle it.` : "Nothing was left open by the rules read here.");
+  out.push(open.length ? `${open.length} thing${open.length === 1 ? " is" : "s are"} still open: ${where} says what each is and who can settle it.` : "Nothing was left open by the rules read here.");
   return out;
 }
 
@@ -115,15 +107,14 @@ function consultList(items) {
 
 export const NOT_AN_APPROVAL = "A first read by an independent student tool, not the City's and not advice. It reads the written rules as of the date shown; only the City approves a building.";
 
+/* The lead on screen, the open items left to "What should be resolved?" under it (architect-read.js, section 3), which
+   lists each with who resolves it (the list that was here repeated it, 9 Dec 2026). */
 export function plainFrontHtml(run) {
   const L = run.ledger;
-  const items = openItems(run);
-  const list = items.length ? `<ol class="plain-open">${items.map(i => `<li>${pill(i.status)} <b>${h(i.title)}.</b> <span class="plain-who">Ask: ${h(i.who || "an architect")}.</span></li>`).join("")}</ol>` : "";
   return `<section class="card plain-front" id="plain-front" aria-labelledby="plain-front-h">
       <p class="eyebrow">In plain words</p>
       <h2 id="plain-front-h">What the rules read here say about your lot</h2>
-      ${plainSentences(run).map(s => `<p class="plain-line">${h(s)}</p>`).join("")}
-      ${list}
+      ${plainSentences(run, "section 3 below, “What should be resolved?”,").map(s => `<p class="plain-line">${h(s)}</p>`).join("")}
       <div class="form-actions plain-actions">
         <button type="button" class="btn btn-primary" id="plain-download">Download the summary</button>
         <button type="button" class="btn" id="plain-package">Get the file for an architect</button>
@@ -148,7 +139,7 @@ function buildFacts(run) {
     rows.push(["Floors", t ? `${st}: ${t.map((x, k) => `${k ? "an upper floor" : "a ground floor"} of about ${fmtNum(Math.round(x.width_m * x.depth_m))} m²`).join(" and ")}, the upper one stepped back` : `${st} storey${st === 1 ? "" : "s"}`]);
   }
   if (opt.height_m) rows.push(["Height tested", `${fmtNum(opt.height_m)} m`]);
-  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${lane && sec11Of(opt) ? ", not counted in the lot's floor space ratio (Section 11)" : F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
+  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${lane && sec11Of(opt) ? ", allowable in zoned FSR (Section 11)" : F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
   if (p.plate_width_m && p.plate_depth_m) rows.push(["Footprint", `about ${fmtNum(p.plate_width_m)} by ${fmtNum(p.plate_depth_m)} m`]);
   if (lane && sp && typeof sp === "object") rows.push(["Rooms", laneRooms(sp)]);
   const o = (L.summary.answers.allowed || {}).outright || {};
@@ -217,7 +208,10 @@ export function plainDocument(run) {
   ul.consult { padding-left: 18px; font: 13px/1.5 system-ui, sans-serif; } ul.consult li { margin-bottom: 5px; }
   figure, .build, .plans { break-inside: avoid; }
   @media (max-width: 640px) { .build { grid-template-columns: 1fr; } }
-  @media print { body { margin: 0 auto; } a { color: inherit; } h2 { break-after: avoid; } }
+  /* the checklist on a page of its own, with who to consult (9 Dec 2026, Kai: "split the checklist to a separate page") */
+  .checklist { break-before: page; }
+  @media screen { .checklist { margin-top: 44px; padding-top: 14px; border-top: 3px double #c9ced5; } .checklist > h2:first-child { border-top: 0; padding-top: 0; } }
+  @media print { body { margin: 0 auto; } a { color: inherit; } h2 { break-after: avoid; } .checklist > h2:first-child { margin-top: 0; } }
 </style></head><body>
 <p class="meta">First Read · the first read on what can be designed here</p>
 <h1>${esc(String(site.address || site.id))}</h1>
@@ -228,16 +222,19 @@ export function plainDocument(run) {
   <table class="facts"><tbody>${facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
 </div>
 <h3>In plain words</h3>
-${plainSentences(run).filter(s => !/^(What was tested|In it):/.test(s)).map(s => `<p>${esc(s)}</p>`).join("\n")}
+${plainSentences(run, "the checklist on the last page").map(s => `<p>${esc(s)}</p>`).join("\n")}
 ${plans ? `<h2>The rooms, roughly</h2>
 <div class="plans">${plans.plans.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b> · about ${fmtNum(p.area)} m²</figcaption></figure>`).join("")}</div>
 <ul class="notes"><li>Each room is drawn at about the size it could be, to show how the floors could be shared out. It is not a design: an architect draws the real plans.</li>${plans.L.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
 ${limits.length ? `<h2>The zoning's figures</h2>
 <table class="limits"><thead><tr><th scope="col">Figure</th><th scope="col">This build</th><th scope="col">The limit</th><th scope="col">Reads</th></tr></thead><tbody>${limits.map(r => `<tr><td>${esc(r.figure)}</td><td>${esc(r.yours)}</td><td>${esc(r.limit)}</td><td>${esc(r.word)}</td></tr>`).join("")}</tbody></table>` : ""}
+<section class="checklist">
 <h2>Checklist</h2>
+<p class="meta">${esc(String(site.address || site.id).split(",")[0])} · rules as of ${esc(dateWords(L.run.as_of))}</p>
 ${items.length ? `${verify.length ? `<h3>To verify <span>· what nobody has checked yet</span></h3>${table(verify, "What to verify")}` : ""}
 ${todo.length ? `<h3>To do <span>· a condition to meet or a limit to fix</span></h3>${table(todo, "What to do")}` : ""}` : "<p>Nothing was left open by the rules read here.</p>"}
 ${consult.length ? `<h2>Who to consult</h2><ul class="consult">${consult.map(c => `<li><b>${esc(cap(c.who))}</b>: ${c.ns.length === 1 ? "item" : "items"} ${c.ns.join(", ")}.</li>`).join("\n")}</ul>` : ""}
+</section>
 <h2>What this is</h2>
 <p class="note">${esc(NOT_AN_APPROVAL)} The full memo, the drawings and the file for an architect hold every rule and number behind this page.</p>
 </body></html>`;

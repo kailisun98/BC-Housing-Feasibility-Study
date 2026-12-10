@@ -77,7 +77,12 @@ export function figPlan(m, ctx, fsIn = null, opts = {}) {
   const walkWords = { mapped: ", sidewalks as mapped", recorded: ", sidewalks where the City records one, placed at the property line", "mapped or recorded": ", sidewalks as mapped or as the City records them", assumed: ", sidewalks assumed at the property line" }[walks.kind] || "";
   const head = `<svg ${SVG_OPEN} viewBox="0 0 ${f2(FW)} ${f2(FH)}" data-x0="${x0.toFixed(3)}" data-y1="${y1.toFixed(3)}" aria-label="Plan${turn ? ", north up" : ", the street at the bottom"}: the lot and about ${MARGIN} m round it, its streets${walkWords}, buildings and trees in half tone, the yards and the setback envelope, the massing footprint${(m.masses || []).length > 1 ? "s" : ""} and the section line A–A">`
     + (clipId ? `<defs><clipPath id="${clipId}"><rect x="0" y="0" width="${f2(FW)}" height="${f2(FH)}"/></clipPath></defs>` : "")
-    + `<rect x="0" y="0" width="${f2(FW)}" height="${f2(FH)}" fill="${ctx.osm && !opts.paper ? HALF.parcel : FIG.paper}"/>`;
+    // the ground's grey runs past the frame as far as the context does (9 Dec 2026, Kai: "the two shades here in the
+    // background look bad"): a box wider than the frame shows the streets and buildings beyond the viewBox, and the grey
+    // stopped at its edge, leaving white beside it; the svg's own box clips the rest
+    + (ctx.osm && !opts.paper
+      ? (() => { const pad = 3 * Math.max(FW, FH); return `<rect x="${f2(-pad)}" y="${f2(-pad)}" width="${f2(FW + 2 * pad)}" height="${f2(FH + 2 * pad)}" fill="${HALF.parcel}"/>`; })()
+      : `<rect x="0" y="0" width="${f2(FW)}" height="${f2(FH)}" fill="${FIG.paper}"/>`);
   const open = `${clipId ? `<g clip-path="url(#${clipId})">` : ""}<g class="plan-turn" transform="translate(${f2(-fx0)} ${f2(-fy0)}) rotate(${turn.toFixed(2)} ${f2(cx)} ${f2(cy)})">`;
 
   // the context a step quieter than the lot: the roads at their tone, the buildings and trees faded behind them

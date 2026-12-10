@@ -5772,7 +5772,7 @@ def svg_site_plan(L: dict, site: dict, massing: dict, ledger: dict, bearing: flo
     fsr = _find(results, check="district_outright_fsr")
     if pm.get("fsr") is None:
         # a laneway house under Section 11 (massing fsr_excluded): its floor area is its own, not in the lot's FSR
-        rows.append(("Floor space ratio", f'not counted ({pm["gfa_m2"]:,.0f} m², {pm.get("fsr_excluded") or "by the by-law"})', "", "info"))
+        rows.append(("Floor space ratio", f'allowable in zoned FSR ({pm["gfa_m2"]:,.0f} m², {pm.get("fsr_excluded") or "by the by-law"})', "", "info"))
     else:
         rows.append(("Floor space ratio", f'{pm["fsr"]:.2f} ({pm["gfa_m2"]:,.0f} m²)', f'{fsr["values"].get("max_fsr_outright")} outright' if fsr else "no schedule in the stack", fsr["status"] if fsr else "info"))
     hgt = _find(results, check="district_outright_height")

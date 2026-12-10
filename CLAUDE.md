@@ -3943,6 +3943,23 @@ from the existing options". Kai saved Section 11 (`02 A2\00 Research\zoning-by-l
 - `tests/test_laneway.py` `SectionElevenOnR11` (synthetic lot). Checked in the browser as a homeowner and as an
   architect (chip, pick, back, run): 92 m² on 2 storeys, 10.4 m from the house, the 38 m² garage taken down. The test
   runs were deleted. Still rough: the massing's plate is 6.04 m deep where the design says 6.14 (92 against 93 m²).
+- **Fifth pass, the same evening** (Kai, on the screens): the section draws the buildings on the lot now
+  (`section.js` `lotBuildings`: kept ones from `lot.existing` in the plan's kept tone, the others from
+  `osm.buildings_on_site_omitted`, which `common.js` `orientedOsm` now turns with the lot, as a dashed outline "there
+  now"; at the City's height, else storeys × 3 m, else 7 m unlabelled; one under the building asked is named in the
+  right column, else over its roof; the step view's key adds "kept" / "there now"). FIG 01's grey ground runs past
+  the frame (`plan.js`: a wide box's context showed past the viewBox on white, "the two shades … look bad"), and its
+  caption says the garage is taken down. Kai's wording for the laneway house's floor area is **"allowable in zoned
+  FSR"** everywhere it was "not counted in the lot's FSR" (step 3, the title block, FIG 02, plain.js, massing.svg,
+  memo.md, the code site plan, laneway.py's cell). The summary's checklist and Who to consult are a
+  `section.checklist` with `break-before: page` (checked through `/api/pdf` from a shell server: 3 pages, the checklist
+  on its own). Kai on the room bubbles: "look amazinggg".
+- **In plain words, trimmed** (Kai: "is it necessary? it feels redundant with the views below", then "trim it"):
+  `plainSentences(run, where)` is a short lead, only what no other view says: the intent on which lot (a 374 m² R1-1
+  lot; "this tested N homes" for all but a laneway house), the garage taken down, homes the first plans could not fit,
+  the verdict, and how many things are open, pointing at `where` (on screen section 3 "What should be resolved?", in
+  the summary the checklist on the last page). Gone: what was tested, the rooms, the footprint, the building area, the
+  cost (the title block, the build table, the Cost tab, the drawings) and the screen's own open-items list (`.plain-open`).
 
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 

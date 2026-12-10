@@ -432,6 +432,8 @@ function orientedOsm(o, or) {
     roads: (o.roads || []).map(rd => Object.assign({}, rd, { points: (rd.points || []).map(T) })),
     buildings: (o.buildings || []).map(b => Object.assign({}, b, { polygon: (b.polygon || []).map(T) })),
     trees: (o.trees || []).map(t => { const [x, y] = T([t.x, t.y]); return Object.assign({}, t, { x, y }); }),
+    // the buildings on the lot itself, which the section draws (9 Dec 2026)
+    buildings_on_site_omitted: (o.buildings_on_site_omitted || []).map(b => (Array.isArray(b.polygon) ? Object.assign({}, b, { polygon: b.polygon.map(T) }) : b)),
   }, o.sidewalks ? { sidewalks: o.sidewalks.map(w => Object.assign({}, w, { points: (w.points || []).map(T) })) } : {});
 }
 

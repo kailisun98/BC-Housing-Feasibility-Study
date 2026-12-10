@@ -175,8 +175,11 @@ class TheSpreads(unittest.TestCase):
         # the sidewalks moved to figures/common.js with the City's and OpenStreetMap's records (tests/test_sidewalks.py)
         self.assertIn("drawnSidewalks(ctx, m, !!opts.sidewalks)", plan)
         self.assertIn('clip-path="url(#${clipId})"', plan)
-        # FIG 01 in the tool passes no options and keeps its own ground
-        self.assertIn("fill=\"${ctx.osm && !opts.paper ? HALF.parcel : FIG.paper}\"", plan)
+        # FIG 01 in the tool passes no options and keeps its own ground, the grey run past the frame as far as the
+        # context does (9 Dec 2026, Kai: "the two shades here in the background look bad")
+        self.assertIn("(ctx.osm && !opts.paper", plan)
+        self.assertIn("const pad = 3 * Math.max(FW, FH);", plan)
+        self.assertIn('fill="${HALF.parcel}"/>`; })()', plan)
 
     def test_the_planners_words_not_the_tools(self):
         js = code("preapp.js")

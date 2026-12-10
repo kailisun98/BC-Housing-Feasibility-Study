@@ -287,7 +287,7 @@ def design(site: dict, lot: dict | None, sheet_: dict, run: dict, d: dict | None
     plate_m2 = pl["area"]
     fsr_text = f"{fsr_all:g}" if fsr_all else None
     rows = [_cell_row("Building height", {"text": f"{h_max:g} m" + (f" and {st_max} storeys" if st_max else ""), "value": h_max, "storeys": st_max}),
-            _cell_row("Floor space ratio", {"text": fsr_text or ("not counted" if s11 else "none in the rules"), "value": fsr_all, "status": "pass"}),
+            _cell_row("Floor space ratio", {"text": fsr_text or ("allowable in zoned FSR" if s11 else "none in the rules"), "value": fsr_all, "status": "pass"}),
             _cell_row("Floor area", {"text": f"{math.floor(cap):,} m²" if cap is not None else "none", "value": cap})]
     sheet2 = {**(sheet_ or {}), "rows": rows}
     lot2 = {**(lot or {}), "plate": {"width_m": pl["w"], "depth_m": pl["d"], "area_m2": plate_m2, "setbacks_m": pl["setbacks_m"]}}

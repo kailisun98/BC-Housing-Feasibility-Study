@@ -889,7 +889,7 @@ def svg(m: dict[str, Any]) -> str:
     width = pad + plan_w + gap + sec_w + pad
     lines = []
     for x in m["masses"]:
-        fsr_w = f'FSR {x["fsr"]:.2f}' if x.get("fsr") is not None else f"not counted in the lot's FSR, {x.get('fsr_excluded') or 'by the by-law'}"
+        fsr_w = f'FSR {x["fsr"]:.2f}' if x.get("fsr") is not None else f"allowable in zoned FSR, {x.get('fsr_excluded') or 'by the by-law'}"
         lines.append(f'{x["label"]}: plate {x["plate_area_m2"]:,.0f} m² × {x["storeys"]} = {x["gfa_m2"]:,.0f} m² ({fsr_w}), {x["height_m"]} m high')
     if m.get("trees"):
         t = m["trees"]

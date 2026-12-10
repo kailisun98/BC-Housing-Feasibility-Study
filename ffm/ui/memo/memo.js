@@ -448,7 +448,7 @@ function optionFiguresHtml(site, opt, run) {
   // a laneway house under Section 11 (R1-1) has a floor area of its own, not counted in the lot's FSR (massing.fsr_excluded)
   const ownFloor = ((((run && run.massing) || {}).masses || []).find(x => x.name === "proposed") || {}).fsr_excluded;
   const fsrSub = F.fsr != null ? `· FSR&nbsp;${h(F.fsr.toFixed(2))}${F.kept ? ` with the ${h(fmtNum(Math.round(F.kept)))}&nbsp;m² kept` : ""}${F.asked ? ` · <span class="nw">${h(fmtNum(F.asked))}&nbsp;m² asked</span>` : ""}`
-    : ownFloor ? `· not counted in the lot's FSR (${h(ownFloor)})` : "";
+    : ownFloor ? `· allowable in zoned FSR (${h(ownFloor)})` : "";
   // the interpunct that opens a cell's second part is tied to what follows it, so it never hangs at a line's end
   const cell = (k, v, sub) => `<div><b>${h(k)}</b><span>${v}${sub ? ` <span class="cont">${String(sub).replace(/^· /, "·&nbsp;")}</span>` : ""}</span></div>`;
   // the homes the plans place, beside the count the money and the funders read (17 Nov 2026: the title block said 170

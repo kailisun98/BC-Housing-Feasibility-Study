@@ -41,6 +41,21 @@ export function storeyZs(p) {
   return Array.from({ length: n + 1 }, (_, k) => k * f);
 }
 
+/* The buildings on the lot now (9 Dec 2026, Kai: "when shifting to section view … it should show the original building
+   as well"): those kept (massing's lot.existing) and the rest the lookup found standing on the lot (osm's
+   buildings_on_site_omitted, in the lot's frame: common.js orientedOsm), each {ring, h, known, kept}. A building is the
+   kept one where a kept outline's middle stands in its box (a kept outline may be cut to the lot, so it is smaller).
+   The height is the City's where mapped, else its storeys at 3 m, else 7 m, as the 3D view stands it. Pure. */
+export function lotBuildings(m, ctx) {
+  const cen = r => r.reduce((a, p) => [a[0] + p[0] / r.length, a[1] + p[1] / r.length], [0, 0]);
+  const inBox = (pt, r) => { const xs = r.map(p => p[0]), ys = r.map(p => p[1]); return pt[0] >= Math.min(...xs) && pt[0] <= Math.max(...xs) && pt[1] >= Math.min(...ys) && pt[1] <= Math.max(...ys); };
+  const tall = b => { const hm = Number(b.height_m), lv = Number(b.levels); return hm > 0 ? [hm, true] : lv > 0 ? [lv * 3, true] : [7, false]; };
+  const kept = ((m.lot && m.lot.existing) || []).filter(b => (b.ring || []).length >= 3).map(b => { const [hh, known] = tall(b); return { ring: b.ring, h: hh, known, kept: true }; });
+  const now = ((ctx && ctx.osm && ctx.osm.omitted) || []).filter(b => (b.polygon || []).length >= 3 && !kept.some(k => inBox(cen(k.ring), b.polygon)))
+    .map(b => { const [hh, known] = tall(b); return { ring: b.polygon, h: hh, known, kept: false }; });
+  return kept.concat(now);
+}
+
 export function figSection(m, fsIn = null, ctx = null) {
   const masses = Object.fromEntries(m.masses.map(x => [x.name, x]));
   const p = masses.proposed, o = masses.outright;
@@ -66,6 +81,12 @@ export function figSection(m, fsIn = null, ctx = null) {
     return c.length >= 2 ? { a: Math.max(L0, c[0]), z: Math.min(L1, c[c.length - 1]), name: String(bd.name || "building") } : null;
   }).filter(x => x && x.z - x.a > 0.3).sort((u, v) => u.a - v.a) : [];
   const byBld = cutBlds.length > 1;
+  // the buildings on the lot now, where the line cuts them, else seen beyond it (their extent across the lot)
+  const here = lotBuildings(m, ctx).map(b => {
+    const c = crossingsAtX(b.ring, xc), ys = b.ring.map(q => q[1]);
+    const [a, z] = c.length >= 2 ? [c[0], c[c.length - 1]] : [Math.min(...ys), Math.max(...ys)];
+    return Object.assign({}, b, { a: Math.max(a, L0), z: Math.min(z, L1), cut: c.length >= 2 });
+  }).filter(b => b.z - b.a > 0.3);
 
   // what the line crosses beyond the lot: streets and lanes, and the neighbours whose height is mapped
   const roads = [];
@@ -103,7 +124,7 @@ export function figSection(m, fsIn = null, ctx = null) {
 
   const lim = outrightLimit(m);
   const b = m.policy_benchmark && Array.isArray(m.policy_benchmark.height_m) && m.policy_benchmark.height_m.length === 2 ? m.policy_benchmark.height_m : null;
-  const zTop = Math.max(3, p ? p.height_m : 0, o ? o.height_m : 0, lim || 0, b ? b[1] : 0, ...nbs.map(n => n.h));
+  const zTop = Math.max(3, p ? p.height_m : 0, o ? o.height_m : 0, lim || 0, b ? b[1] : 0, ...nbs.map(n => n.h), ...here.map(x => x.h));
   const fs = fsIn || Math.max(1.6, (s1 - s0) * 1.5 / 42);
 
   // the labels at the right, each at its height, pushed apart where two would overprint
@@ -116,6 +137,11 @@ export function figSection(m, fsIn = null, ctx = null) {
   if (lim) tags.push({ z: lim, ax: s1, fill: FIG.lot, text: atLimit ? `limit ${m1(lim)} m, the outright mass at it (${o.storeys} storeys)` : `limit ${m1(lim)} m`,
     ...(atLimit ? { lines: [`limit ${m1(lim)} m`, `the outright mass at it, ${o.storeys} storeys`] } : {}) });
   if (o && oS && !atLimit) tags.push({ z: o.height_m, ax: oS[1], fill: FIG.lot, text: `outright ${o.storeys} storeys, ${m1(o.height_m)} m` });
+  // a building now on the lot under the one asked is named in the column, its words clear of the mass's levels; one
+  // standing apart is named over its own roof
+  const hereWords = x => `${x.kept ? "kept" : "there now"}${x.known ? `, ${m1(x.h)} m` : ""}`;
+  for (const x of here) x.under = !!(pS && x.a < pS[1] && x.z > pS[0]);
+  for (const x of here) if (x.under) tags.push({ z: x.h, ax: x.z, fill: FIG.grey, text: hereWords(x) });
   for (const t of tags) t.lines = tagLines(t);
   const labelW = Math.max(8, ...tags.flatMap(t => t.lines.map(l => l.length))) * fs * 0.56;
 
@@ -147,7 +173,7 @@ export function figSection(m, fsIn = null, ctx = null) {
   const ROW2 = fs * 2.5;
   const vbW = colX + labelW + fs * 0.4, yMax = Yz(chainZ) + fs * 1.55 + (byBld ? ROW2 : 0);
 
-  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}">`;
+  let s = `<svg ${SVG_OPEN} viewBox="0 ${f2(yMin)} ${f2(vbW)} ${f2(yMax - yMin)}" aria-label="Section A–A through the lot, across its depth: the street at the front, ${back ? h(back.name || "the road") : "the rear"} behind, the yards, the proposed mass cut with its levels${bsm ? `, ${bsm.levels} ${bsm.levels === 1 ? "level" : "levels"} below grade` : ""}, the outright height limit and the outright mass${b ? ", the staff benchmark" : ""}${here.length ? `, the ${here.length === 1 ? "building" : "buildings"} on the lot now` : ""}">`;
   s += `<rect x="0" y="${f2(yMin)}" width="${f2(vbW)}" height="${f2(yMax - yMin)}" fill="${FIG.paper}"/>`;
   const line = (xa, ya, xb, yb, attrs) => `<line x1="${f2(xa)}" y1="${f2(ya)}" x2="${f2(xb)}" y2="${f2(yb)}" ${attrs} ${NS}/>`;
 
@@ -179,6 +205,12 @@ export function figSection(m, fsIn = null, ctx = null) {
     }
   }
   if (o && oS) s += `<rect x="${f2(X(oS[0]))}" y="${f2(Yz(o.height_m))}" width="${f2(oS[1] - oS[0])}" height="${f2(o.height_m)}" fill="${FIG.outrightFill}" fill-opacity="${pS ? 0.3 : 0.9}" stroke="${FIG.outrightStroke}" stroke-width="2" stroke-dasharray="6 3" ${NS}/>`;
+  // the buildings on the lot now: one kept in the plan's tone for it (a light fill, a short dash); one the proposal
+  // takes the place of as a dashed outline only, so the building asked reads through it; each named over its roof
+  for (const x of here) {
+    s += `<rect x="${f2(X(x.a))}" y="${f2(Yz(x.h))}" width="${f2(x.z - x.a)}" height="${f2(x.h)}" fill="${x.kept ? FIG.lot : "none"}" fill-opacity="0.12" stroke="${x.kept ? FIG.lot : FIG.grey}" stroke-width="${x.kept ? 0.9 : 1.1}" stroke-dasharray="${x.kept ? "2 2" : "5 3"}"${x.cut ? "" : ` stroke-opacity="0.7"`} ${NS}/>`;
+    if (!x.under) s += `<text x="${f2(X((x.a + x.z) / 2))}" y="${f2(Yz(x.h) - fs * 0.3)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${FIG.grey}" ${halo(fs)}>${h(hereWords(x))}</text>`;
+  }
   // the setback lines at the cut, red dashed from the ground to the top of the drawing, drawn over the masses and named
   // at their tops (9 Dec 2026, Kai: "Setback lines are also barely visible": they were 1 px, 4-3 dashed, under the mass's
   // fill); each name over its line's top, running away from the other, so the two never meet on a shallow envelope

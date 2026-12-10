@@ -346,7 +346,9 @@ export function figSection(m, fsIn = null, ctx = null) {
       const tx = hx + fs * 0.95, tyy = Yz(body / 2);
       s += `<text x="${f2(tx)}" y="${f2(tyy)}" font-size="${f2(fs * 0.85)}" text-anchor="middle" fill="${FIG.lot}" ${halo(fs)} transform="rotate(-90 ${f2(tx)} ${f2(tyy)})">${h(words)}</text>`;
     }
-    if (extra > 0.05) s += `<text x="${f2(hx + fs * 0.4)}" y="${f2(Yz(body + extra / 2) + fs * 0.3 - (extra < fs ? fs * 0.6 : 0))}" font-size="${f2(fs * 0.85)}" fill="${FIG.lot}" ${halo(fs)}>+${lvl(extra)}</text>`;
+    // the height over the storeys, named as the roof's: a bare "+2.5" beside a benchmark band read as 2.5 m over the
+    // benchmark (9 Dec 2026, a designer's pass on the pre-application package; the proposal was 1.0 m over it)
+    if (extra > 0.05) s += `<text x="${f2(hx + fs * 0.4)}" y="${f2(Yz(body + extra / 2) + fs * 0.3 - (extra < fs ? fs * 0.6 : 0))}" font-size="${f2(fs * 0.85)}" fill="${FIG.lot}" ${halo(fs)}>roof ${lvl(extra)}</text>`;
   }
 
   // the labels, a thin leader joining any that moved to what it names

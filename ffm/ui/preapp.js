@@ -205,19 +205,28 @@ function sheetAt(svg, boxW, boxH, per = 0.75) {
 /* An engine sheet without the notes under its drawing (8 Dec 2026, both reviews: the code site plan's own table said
    "fail" against the zoning before the CD-1, the stacking sheet "did not fit: studio × 29", every sheet "not a design"):
    the package says those things in its own words on its own pages, so the sheet's view box stops above its first note. */
-const NOTES_FROM = /^(What the plan checker reads|\d+ of \d+ (units|homes) placed|[\d.]+ m high, as the section|Allowed outright|Rules as of)/;
+/* The sheet's own title line goes too (9 Dec 2026, a designer's pass: "Code site plan · metres, project north up" in
+   16 pt bold under the page's own title and over its caption), and the code site plan's caption inside the drawing
+   ("Lot 75.6 × 37.2 m; inside the setback line …"), which the page's caption says in the package's words. */
+const NOTES_FROM = /^(What the plan checker reads|\d+ of \d+ (units|homes) placed|[\d.]+ m high, as the section|Allowed outright|Rules as of|Lot [\d.]+ × [\d.]+ m; inside the setback line|The plate box inside the setback line)/i;
 function drawingOnly(svg) {
   const s = String(svg || ""), re = /<text\b([^>]*)>([^<]*)/g;
-  let m, cut = null;
+  let m, cut = null, top = null, first = true;
   while ((m = re.exec(s))) {
-    if (!NOTES_FROM.test(m[2].trim())) continue;
     const y = /\sy="([\d.]+)"/.exec(m[1]), fs = /\sfont-size="([\d.]+)"/.exec(m[1]);
+    // the title: the sheet's first text, at its head, naming the sheet (a sheet of several buildings opens on the first
+    // building's name instead, which stays)
+    if (first && y && Number(y[1]) < 60 && /^(Code site plan|Elevations|Stacking|Plans by program|Axonometric)\b/.test(m[2].trim())) top = Number(y[1]) + 8;
+    first = false;
+    if (!NOTES_FROM.test(m[2].trim())) continue;
     if (y) { cut = Number(y[1]) - (fs ? Number(fs[1]) : 12) - 6; break; }
   }
-  if (cut == null) return s;
+  if (cut == null && top == null) return s;
   return s.replace(/viewBox="([^"]+)"/, (all, vb) => {
     const [x, y0, w, hh] = vb.trim().split(/[\s,]+/).map(Number);
-    return cut > y0 + 40 && cut < y0 + hh ? `viewBox="${x} ${y0} ${w} ${(cut - y0).toFixed(1)}"` : all;
+    const bottom = cut != null && cut > y0 + 40 && cut < y0 + hh ? cut : y0 + hh;
+    const from = top != null && top > y0 && top < bottom - 40 ? top : y0;
+    return from === y0 && bottom === y0 + hh ? all : `viewBox="${x} ${from.toFixed(1)} ${w} ${(bottom - from).toFixed(1)}"`;
   });
 }
 
@@ -756,9 +765,13 @@ export function preappDocument(run, info = {}) {
   // neither the precedent's nor a cover's) and no drawing (9 Dec 2026, Kai's markup: "first spread should be single
   // page, just this page"). On the screen it stands on the right of the first spread with the left page white, as a
   // book opens on its first page; printed, it is the first 17 x 11 sheet, alone (the CSS below)
+  // the address under the name only where the project has a name of its own; else the name is the address, and the line
+  // under it carries the city alone (9 Dec 2026, a designer's pass: the address printed twice on the cover)
+  const named = !!String(P.name || "").trim();
+  const coverAddr = named ? `${lotsWords}${F.address.rest ? `, ${F.address.rest}` : ""}` : F.address.rest || "";
   pages.push({ kind: "cover", body: `
     <div class="cv-field full">
-      <div class="cv-top"><h1 class="cv-name">${h(project)}</h1><p class="cv-addr">${h(lotsWords)}${F.address.rest ? `, ${h(F.address.rest)}` : ""}</p>
+      <div class="cv-top"><h1 class="cv-name">${h(project)}</h1>${coverAddr ? `<p class="cv-addr">${h(coverAddr)}</p>` : ""}
         ${P.legal ? `<p class="cv-legal">${h(P.legal)}</p>` : ""}</div>
       <div class="cv-mid"><span class="cv-rule"></span><p class="cv-kind">${PREAPP_TITLE}</p>
         <p class="cv-sub">${h(F.kindWords)}</p>
@@ -854,6 +867,17 @@ export function preappDocument(run, info = {}) {
   const noDeparture = route === "outright" ? "None: the proposal meets the zoning's figures as read here."
     : route === "cd1" ? `None: the proposal meets ${inForce}'s figures as read here.` : "None of the zoning's figures is exceeded as read here.";
   const policyWords = F.policy ? (route === "approved" ? `Council approved the rezoning${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""} under ${F.policy}.` : route === "rezoning" ? `We seek the rezoning under ${F.policy}.` : F.policy) : "";
+  // the signature, as the letter closes and as the questions page gives the contact: the registration once, where the
+  // signer's own line does not already carry it (a designer's pass: "Architect AIBC" over "AIBC")
+  const reg = String(O.registration || "").trim();
+  const regShown = reg && !String(signer || "").toLowerCase().includes(reg.toLowerCase()) ? reg : "";
+  const contactLines = [P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean);
+  const sigBlock = `<div class="sig">${signer ? `<p class="sig-name">${h(signer)}</p>` : ""}${regShown ? `<p class="tm-s">${h(regShown)}</p>` : ""}${office ? `<p class="tm-s">${h(office)}</p>` : ""}
+          ${contactLines.map(x => `<p class="tm-s">${h(x)}</p>`).join("")}<p class="tm-s">${h(issued)}</p></div>`;
+  // the letter's head, as a letter opens: the date, to whom, and what it is about (a designer's pass: the 20 pt
+  // "Project Summary" was a third title level that said nothing the page title did not)
+  const letterHead = `<div class="lt-head"><p class="lt-re">Re: ${h(fullAddress)} · ${PREAPP_TITLE}</p>
+      <p class="lt-date">${h(dateWords(P.date || todayISO()))}</p><p class="lt-to">To planning staff, ${h(city)}</p></div>`;
   const B = {
     summary: `<h4>${F.kind === "rezoning" ? "Rezoning Enquiry Summary" : "Development Permit Enquiry Summary"}</h4>
         <p>${h(intro)}</p><p>${h(what)}</p>${changesHtml}${why ? why.split(/\n{2,}/).map(p => `<p>${h(p.trim())}</p>`).join("") : ""}`,
@@ -861,11 +885,10 @@ export function preappDocument(run, info = {}) {
     route: `<div class="route-box"><h4>Approval Route</h4>${routeLines(F, opt)}</div>`,
     rationale: `<h4>Design Rationale</h4><ul class="dots">${rat.map(a => `<li>${h(a)}</li>`).join("") || "<li>No massing in this run.</li>"}</ul>${policyWords ? `<h4>Policy</h4><p>${h(policyWords)}</p>` : ""}`,
     // a reason not yet written prints once under the list, never "to follow" against each (the finish review)
-    departures: `<h4>Departures, and Why</h4>${variances.length ? `<dl class="why">${variances.map(v => `<div><dt>${h(v.figure)}: ${h(valueWords(v))}</dt>${anyReason ? `<dd>${rationale[v.key] ? h(rationale[v.key]) : unk("To be presented at the meeting")}</dd>` : ""}</div>`).join("")}</dl>
+    departures: `<h4>Departures, and Why</h4>${variances.length ? `<dl class="why">${variances.map(v => `<div><dt><b>${h(v.figure)}</b>: ${h(valueWords(v))}</dt>${anyReason ? `<dd>${rationale[v.key] ? h(rationale[v.key]) : unk("To be presented at the meeting")}</dd>` : ""}</div>`).join("")}</dl>
         ${anyReason ? "" : `<p class="note">Our reasons for each will be presented at the meeting we request below.</p>`}` : `<p>${h(noDeparture)}</p>`}`,
     next: `<h4>Next Step</h4><p>We would welcome staff's advice on the questions in this letter, and a meeting to discuss the proposal before a formal application.</p>
-        <div class="sig">${signer ? `<p class="sig-name">${h(signer)}</p>` : ""}${O.registration ? `<p class="tm-s">${h(O.registration)}</p>` : ""}${office ? `<p class="tm-s">${h(office)}</p>` : ""}
-          ${[P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}<p class="tm-s">${h(issued)}</p></div>`,
+        ${sigBlock}`,
   };
   // the columns' length in lines of a 4.9 in column at 9.6 pt (about 71 characters), headings two lines each; a
   // column holds about 35 such lines
@@ -875,15 +898,13 @@ export function preappDocument(run, info = {}) {
   const colB = 2 + (chosen.length ? chosen.reduce((t, q) => t + L74(q) + 0.55, 0) : 2) + 2 + (variances.length ? variances.reduce((t, v) => t + L74(`${v.figure}: ${valueWords(v)}`) + (anyReason ? L74(rationale[v.key] || "To be presented") : 0) + 0.7, 0) + (anyReason ? 0 : 2) : 1);
   const colC = 22 + (tested ? 2 : 0) + 9;
   if (Math.max(colA, colB, colC) <= 35) {
-    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">
-      <h3 class="sub-title">Project Summary</h3>
-      <div class="cols3"><div>${B.summary}${B.rationale}</div><div>${B.asks}${B.departures}</div><div>${B.route}${B.next}</div></div></div>`);
+    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">${letterHead}
+      <div class="cols3 letter"><div>${B.summary}${B.rationale}</div><div>${B.asks}${B.departures}</div><div>${B.route}${B.next}</div></div></div>`);
   } else {
-    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">
-      <h3 class="sub-title">Project Summary</h3>
-      <div class="cols3"><div>${B.summary}</div><div>${B.asks}</div><div>${B.route}</div></div></div>`);
+    add(0, "Letter of Intent", `<h2 class="pt">Letter of Intent</h2><div class="body">${letterHead}
+      <div class="cols3 letter"><div>${B.summary}</div><div>${B.asks}</div><div>${B.route}</div></div></div>`);
     add(0, "Letter of Intent, continued", `<h2 class="pt">Letter of Intent, continued</h2><div class="body">
-      <div class="cols3"><div>${B.rationale}</div><div>${B.departures}</div><div>${B.next}</div></div></div>`, { toc: false });
+      <div class="cols3 letter"><div>${B.rationale}</div><div>${B.departures}</div><div>${B.next}</div></div></div>`, { toc: false });
   }
 
   // the contents on a right page, the left page before it white, as the precedent sets it (9 Dec 2026, Kai's markup on
@@ -925,19 +946,35 @@ export function preappDocument(run, info = {}) {
     ["Trees on the lot", E.trees != null ? String(E.trees) : ""],
     ["Kept", E.keep === true ? "The existing buildings are kept" : E.keep === false ? "The existing buildings are removed" : ""],
   ];
-  const build = [
-    ["Proposed use", cap(`${buildW}${tenure ? `, ${tenure.toLowerCase()}` : ""}`)],
-    ["Floor area", gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""],
-    ["Floor space ratio", fsr != null ? num(fsr, 2) : ""],
-    ["Storeys and height", [storeys ? plural(Number(storeys), "storey") : "", height ? `${num(height, 1)} m` : ""].filter(Boolean).join(", ")],
-    ["Homes", homesTotal ? String(homesTotal) : ""],
-    ...homes.map(([, w, n]) => [w, `${n}${homesTotal ? ` (${pct(n / homesTotal)})` : ""}`]),
+  // facts: a ruled table, each label beside its value; where three or more have none, they are gathered on one line under
+  // the reason they are empty, so the gaps read quieter than what is known (a designer's pass: sixteen italic cells)
+  const facts = (rows, miss = "Not provided", missOf = {}) => {
+    const gaps = rows.filter(([, v]) => !v), gather = gaps.length >= 3;
+    const why = {};
+    if (gather) for (const [k] of gaps) (why[missOf[k] || miss] = why[missOf[k] || miss] || []).push(k);
+    return `<dl class="facts">${(gather ? rows.filter(([, v]) => v) : rows).map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v ? h(v) : unk(missOf[k] || miss)}</dd></div>`).join("")}${Object.entries(why).map(([w, ks]) => `<div class="gaps"><dt>${h(ks.join(", "))}</dt><dd>${unk(w)}</dd></div>`).join("")}</dl>`;
+  };
+  // the key figures, first on the page and largest after its title (a designer's pass: the overview had no figure that
+  // read before the others, and its build summary said again what the Project Overview says): the site, the zoning and
+  // its route, the density and height against the limit read, the homes, and what goes past a limit with its question
+  const ZK = Z || zoningSides(F, { opt, info });
+  const routeWord = { approved: "Rezoning approved", rezoning: tested ? `Rezoning to ${district} sought` : "Rezoning sought", cd1: "Development permit under the CD-1",
+    outright: "Development permit, outright", relax: variances.length ? "Development permit, with relaxations" : "Development permit" }[route] || "";
+  const fsrLim = (ZK.sought && ZK.sought.fsr) || ZK.permitted.fsr || "";
+  const famShare = homesTotal ? homes.filter(([k]) => ["two_bed", "three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0) / homesTotal : null;
+  const qNos = [...new Set(variances.map(v => qOf(v.key)).filter(Boolean))].map(n => `Q${n}`);
+  const kf = [
+    ["Site area", area ? m2(area) : "", area ? ft2(area) : ""],
+    ["Zoning", tested ? `${inForce || "As found"} → ${district}` : approved ? (F.enacted ? F.cd1Name : `${inForce || "As found"} → CD-1`) : inForce || "", routeWord],
+    ["Floor space ratio", fsr != null ? num(fsr, 2) : "", fsrLim ? `${fsrLim} ${tested ? `in ${district}` : approved ? "in the CD-1" : `in ${district || "the zoning"}`}` : gfa ? m2(gfa) : ""],
+    ["Height", height ? `${num(height, 1)} m` : "", storeys ? plural(Number(storeys), "storey") : ""],
+    ["Homes", homesTotal ? String(homesTotal) : "", famShare != null ? `${pct(famShare)} with two bedrooms or more` : ""],
+    ["Over a limit", variances.length ? String(variances.length) : "None", variances.length ? (qNos.length ? `asked as ${and(qNos)}` : "for staff to advise") : ""],
   ];
-  const facts = (rows, miss = "Not provided", missOf = {}) => `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${h(k)}</dt><dd>${v ? h(v) : unk(missOf[k] || miss)}</dd></div>`).join("")}</dl>`;
-  add(1, "Site Overview", `<h2 class="pt">Site Overview</h2><div class="body"><div class="cols3">
+  const kfHtml = `<div class="kf">${kf.map(([k, v, s]) => `<div><p class="kf-k">${h(k)}</p><p class="kf-v">${v ? h(v) : unk("Not set")}</p>${s ? `<p class="kf-s">${h(s)}</p>` : ""}</div>`).join("")}</div>`;
+  add(1, "Site Overview", `<h2 class="pt">Site Overview</h2><div class="body">${kfHtml}<div class="cols2">
       <div><h3>Site Data</h3>${facts(siteData, "Not recorded", { "PID and legal description": "To be given", Heritage: "Not checked" })}</div>
-      <div><h3>The Lot Today</h3>${facts(lotToday)}${E.footprint ? `<p class="note">${h(creditOf(E.attribution || "the City's building footprints", "Footprints and heights"))}. The floor area today ${E.floor ? `is about ${m2(E.floor)}, ${h(E.floorBasis)}` : "is not known"}.</p>` : ""}</div>
-      <div><h3>Build Summary</h3>${facts(build, "Not set")}</div></div></div>`);
+      <div><h3>The Lot Today</h3>${facts(lotToday)}${E.footprint ? `<p class="note">${h(creditOf(E.attribution || "the City's building footprints", "Footprints and heights"))}. The floor area today ${E.floor ? `is about ${m2(E.floor)}, ${h(E.floorBasis)}` : "is not known"}.</p>` : ""}</div></div></div>`);
   add(1, "Project Overview", `<h2 class="pt">Project Overview</h2><div class="body">${overviewTable(F, { site, opt, run, lay, pm, info, qOf })}</div>`);
 
   // ---- 2 Site context and analysis
@@ -955,7 +992,7 @@ export function preappDocument(run, info = {}) {
     + (tenants ? `<tr><td><b>Tenant Relocation and Protection Policy</b><span class="cl">City of Vancouver; not read by this package</span></td><td>${h(`${cap(countWord(F.existing.rental))} ${F.existing.rental === 1 ? "home" : "homes"} on the lot ${F.existing.rental === 1 ? "is" : "are"} rented today${F.existing.keep === false ? " and the buildings are to be removed" : ""}; how the policy applies is a question for staff.`)}</td><td>${said(["uncertain", "Staff to advise"])}</td><td class="ref">${qOf("tenants") ? `Q${qOf("tenants")}` : ""}</td></tr>` : "");
   add(2, "Policy Context", `<h2 class="pt">Policy Context</h2><div class="body split">
       <div><p class="lead">${h(enabling)}</p><p>${h(`The policies below apply to ${fullAddress} as the rules stood on ${asOf}. Each is read against the proposal as drawn; the clauses, with their sources, are in the appendices.`)}</p>${withoutWords ? `<p>${h(withoutWords)}</p>` : ""}</div>
-      <div>${policies.length || tenants ? `<table class="list"><colgroup><col style="width:30%"><col><col style="width:17%"><col style="width:6%"></colgroup><thead><tr><th>Policy</th><th>What it asks of this proposal</th><th>As read</th><th>Ref</th></tr></thead><tbody>${polRows}</tbody></table>` : `<p>No City policy beyond the zoning applies as read here.</p>`}</div></div>`);
+      <div>${policies.length || tenants ? `<table class="list pol"><colgroup><col style="width:30%"><col><col style="width:17%"><col style="width:6%"></colgroup><thead><tr><th>Policy</th><th>What it asks of this proposal</th><th>As read</th><th>Ref</th></tr></thead><tbody>${polRows}</tbody></table>` : `<p>No City policy beyond the zoning applies.</p>`}</div></div>`);
   // the site plan in context: the proposed mass alone (9 Dec 2026, Kai's markup on the grey mass over the footprint:
   // "existing footprint can be removed"), on one white ground with the sidewalks, filling its box (PLAN_BOX)
   let planFig = "";
@@ -978,7 +1015,7 @@ export function preappDocument(run, info = {}) {
     ...(walkKey ? [["sidewalk", walkKey]] : []), ["building", "Neighbouring buildings"], ["tree", "Trees"], ["cut", "Section A–A"]];
   const ctxFacts = [["Street", streetName], ["Cross street", cross || (corner ? "A corner lot; the cross street is not named in the site record" : laneB === undefined ? "" : "None: an interior lot")], ["Lane behind", laneB === true ? "Yes" : laneB === false ? "No" : ""], ["Transit", transit]];
   add(2, "Site and Context", `<h2 class="pt">Site and Context</h2><div class="body split">
-      <div><p class="lead">${h(intro)}</p>${facts(ctxFacts.filter(([, v]) => v))}
+      <div><p class="lead">${h(cap(`a ${area ? `${m2(area)} ` : ""}lot ${lotZoned}${corner ? ", on a corner" : ""}${laneB === true ? ", with a lane behind" : ""}, drawn in its block.`))}</p>${facts(ctxFacts.filter(([, v]) => v))}
         ${m ? `<p class="note">Drawn to project north. The setback envelope ${h(num(env.width_m, 1))} × ${h(num(env.depth_m, 1))} m (${h(yardWords(env))}). ${ctx && ctx.osm ? `${h(creditOf(ctx.osm.attribution || "OpenStreetMap", "Context"))}.` : "Context schematic."}</p>` : ""}</div>
       ${planFig ? `<figure class="dwg"><div class="sv">${planFig}</div><figcaption>${keyOf(planKey)}<b>Site plan in context.</b> Drawn to project north${walkNote}.</figcaption></figure>` : `<p class="note">No massing in this run, so no site plan is drawn.</p>`}</div>`);
 
@@ -986,14 +1023,31 @@ export function preappDocument(run, info = {}) {
   const tbc = trees.some(t => !t.species || /unknown/i.test(t.species) || t.dbh_cm == null);
   const treeRes = res.find(r => r.check === "tree_replacement" && r.status !== "not_applicable");
   const tv = treeRes ? treeRes.values || {} : {};
-  const treeTable = trees.length ? `<table class="list"><colgroup><col style="width:12%"><col><col style="width:26%"><col style="width:18%"></colgroup><thead><tr><th>Tree</th><th>Species</th><th>DBH</th><th>Proposed</th></tr></thead><tbody>${trees.slice(0, 18).map(t => `<tr><td>${h(t.id || "")}</td><td>${t.species && !/unknown/i.test(t.species) ? h(cap(t.species)) : unk("To be confirmed")}</td><td>${t.dbh_cm != null ? `${h(t.dbh_cm)} cm` : unk("To be confirmed")}</td><td>${h(cap(String(t.status || "").replace(/_/g, " ")))}</td></tr>`).join("")}</tbody></table>${trees.length > 18 ? `<p class="note">And ${trees.length - 18} more in the site record.</p>` : ""}`
+  // trees with neither species nor DBH, in a row with one fate, as one line ("T2–T9 (8)"), not a line each of the
+  // same two gaps (a designer's pass: sixteen italic cells on this page)
+  const unknownTree = t => (!t.species || /unknown/i.test(t.species)) && t.dbh_cm == null;
+  const treeRows = [];
+  for (const t of trees) {
+    const last = treeRows[treeRows.length - 1], fate = String(t.status || "");
+    if (last && last.ids && unknownTree(t) && last.fate === fate) { last.ids.push(t.id || ""); continue; }
+    treeRows.push(unknownTree(t) ? { ids: [t.id || ""], fate } : { t });
+  }
+  const fateWords = s => h(cap(String(s || "").replace(/_/g, " ")));
+  const treeRow = r => (r.t ? `<tr><td>${h(r.t.id || "")}</td><td>${r.t.species && !/unknown/i.test(r.t.species) ? h(cap(r.t.species)) : unk("To be confirmed")}</td><td>${r.t.dbh_cm != null ? `${h(r.t.dbh_cm)} cm` : unk("To be confirmed")}</td><td>${fateWords(r.t.status)}</td></tr>`
+    : `<tr><td>${h(r.ids.length > 1 ? `${r.ids[0]}–${r.ids[r.ids.length - 1]} (${r.ids.length})` : r.ids[0])}</td><td colspan="2">${unk("Species and DBH by the arborist")}</td><td>${fateWords(r.fate)}</td></tr>`);
+  const treeTable = trees.length ? `<table class="list"><colgroup><col style="width:16%"><col><col style="width:22%"><col style="width:18%"></colgroup><thead><tr><th>Tree</th><th>Species</th><th>DBH</th><th>Proposed</th></tr></thead><tbody>${treeRows.slice(0, 18).map(treeRow).join("")}</tbody></table>${treeRows.length > 18 ? `<p class="note">And ${treeRows.length - 18} more rows in the site record.</p>` : ""}`
     : `<p>No tree on the lot is in the site record.</p>`;
-  add(2, "Existing Site and Trees", `<h2 class="pt">Existing Site and Trees</h2><div class="body cols2">
-      <div><h3>The Lot Today</h3>${facts(lotToday)}</div>
-      <div><h3>Trees</h3>${treeTable}
+  // what stands on the lot is the Site Overview's table; here it is one sentence over the trees (a designer's pass: the
+  // same seven rows were on both pages)
+  const lotNow = [E.count ? `${plural(E.count, "building")}${E.use ? ` (${lc(E.use)})` : ""}` : "", trees.length ? `${plural(trees.length, "tree")}` : ""].filter(Boolean);
+  const fateNow = !E.count || E.keep == null ? "" : ` ${E.count === 1 ? "The building is" : "The buildings are"} ${E.keep ? "kept" : "to be removed"}.`;
+  const treeSay = treeRes && tv.schedule_c_required != null ? `${plural(Number(tv.existing || trees.length), "tree")} on the lot today${tv.retained != null ? `: ${tv.retained} retained, ${tv.removed} removed` : ""}; ${tv.replacements_proposed != null ? `${tv.replacements_proposed} replacement trees proposed` : "replacement trees to be set"} against ${tv.schedule_c_required} required${tv.shortfall ? `, ${tv.shortfall} short, for staff to advise` : ""}.` : "";
+  add(2, "Existing Site and Trees", `<h2 class="pt">Existing Site and Trees</h2><div class="body split">
+      <div>${lotNow.length ? `<p class="lead">${h(`On the lot today: ${and(lotNow)}.${fateNow}`)}</p>` : ""}${treeSay ? `<p>${h(treeSay)}</p>` : ""}
         ${tbc ? `<p class="note">Species and DBH to be confirmed by an arborist's survey.</p>` : ""}
-        ${treeRes && tv.schedule_c_required != null ? `<p>${h(`${plural(Number(tv.existing || trees.length), "tree")} on the lot today${tv.retained != null ? `: ${tv.retained} retained, ${tv.removed} removed` : ""}; ${tv.replacements_proposed != null ? `${tv.replacements_proposed} replacement trees proposed` : "replacement trees to be set"} against ${tv.schedule_c_required} required${tv.shortfall ? `, ${tv.shortfall} short, for staff to advise` : ""}.`)}</p>` : ""}</div></div>`);
-  add(2, "Code Site Plan", `<h2 class="pt">Code Site Plan</h2><div class="body">${S["site-plan"] ? `<figure class="dwg"><div class="sv at">${sheetAt(drawingOnly(S["site-plan"]), 15.6 * IN, 7.7 * IN, 1.15)}</div><figcaption><b>Code site plan.</b> The yards dimensioned, the setback envelope, the footprint, and the tree barriers where surveyed; the figures against the zoning are in the Project Overview.</figcaption></figure>` : `<p class="note">No code site plan in this run.</p>`}</div>`);
+        <p class="note">The buildings on the lot today, with their footprint and height, are on the Site Overview.</p></div>
+      <div><h3>Trees</h3>${treeTable}</div></div>`);
+  add(2, "Code Site Plan", `<h2 class="pt">Code Site Plan</h2><div class="body">${S["site-plan"] ? `<figure class="dwg"><div class="sv at">${sheetAt(drawingOnly(S["site-plan"]), 15.6 * IN, 7.7 * IN, 1)}</div><figcaption><b>Code site plan.</b> The yards dimensioned, the setback envelope, the footprint, and the tree barriers where surveyed; the figures against the zoning are in the Project Overview.</figcaption></figure>` : `<p class="note">No code site plan in this run.</p>`}</div>`);
 
   // ---- 3 Preliminary proposal
   divider(3, SECTIONS[3]);
@@ -1017,7 +1071,7 @@ export function preappDocument(run, info = {}) {
   // the form against what the route allows, figure by figure (9 Dec 2026, Kai's markup on The Form: "show vs the
   // rezoning path allowances"): the district sought and the zoning in force under a rezoning, the CD-1 under an
   // approved one, else the zoning read; a figure past the first column's allowance is marked as the overview marks it
-  const ZF = Z || zoningSides(F, { opt, info });
+  const ZF = ZK;
   const allow = approved ? [["CD-1", ZF.permitted]] : tested && ZF.sought ? [[`${district}, sought`, ZF.sought], [`${inForce || "In force"}, today`, ZF.permitted]] : [[`${district || "The zoning"}, permitted`, ZF.permitted]];
   const yardP = k => { const r = ZF.G(k === "ext" ? "Exterior side yard (corner)" : `${cap(k)} yard`); return r && r.proposed != null ? `${num(r.proposed)} m` : (opt.setbacks_m || {})[k === "ext" ? "exterior_side" : k] != null ? `${num(opt.setbacks_m[k === "ext" ? "exterior_side" : k])} m` : ""; };
   const floorAllow = s => [s.floor, s.fsr ? `FSR ${String(s.fsr).replace(/^at most /, "")}` : ""].filter(Boolean).join(", ");
@@ -1031,7 +1085,11 @@ export function preappDocument(run, info = {}) {
     ["Exterior side yard", yardP("ext"), s => s.ext, ["Exterior side yard (corner)"]],
     ["Rear yard", yardP("rear"), s => s.rear, ["Rear yard"]],
   ].filter(([, p, of]) => p || allow.some(([, s]) => of(s)));
-  const formTable = `<table class="list form-cmp"><colgroup><col style="width:${allow.length > 1 ? 22 : 30}%"><col style="width:${allow.length > 1 ? 26 : 35}%">${allow.map(() => "<col>").join("")}</colgroup>
+  // with no allowance read for any row, one line points to where the figures are read instead of a table of "Not
+  // checked" (a designer's pass, on an approved CD-1 whose limits the package was not given)
+  const anyAllow = formCmp.some(([, , of]) => allow.some(([, s]) => of(s)));
+  const formTable = !anyAllow ? `<p class="note">${h(`${approved ? "The CD-1's own limits are not given in this package" : "The zoning's limits for these figures are not read here"}; each figure against the rules read is in the Project Overview.`)}</p>`
+    : `<table class="list form-cmp"><colgroup><col style="width:${allow.length > 1 ? 22 : 30}%"><col style="width:${allow.length > 1 ? 26 : 35}%">${allow.map(() => "<col>").join("")}</colgroup>
       <thead><tr><th></th><th>Proposed</th>${allow.map(([k]) => `<th>${h(k)}</th>`).join("")}</tr></thead>
       <tbody>${formCmp.map(([k, p, of, keys]) => `<tr${overKey(keys) ? ' class="past"' : ""}><td><b>${h(k)}</b></td><td>${p ? h(p) : unk("Not set")}</td>${allow.map(([, s]) => `<td>${of(s) ? h(of(s)) : unk("Not checked")}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <p class="note">${h([
@@ -1060,21 +1118,22 @@ export function preappDocument(run, info = {}) {
     const fv = fam ? fam.values || {} : {};
     const two = homes.filter(([k]) => ["two_bed", "three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
     const three = homes.filter(([k]) => ["three_bed_plus", "four_bed"].includes(k)).reduce((t, r) => t + r[2], 0);
-    const netOf = Object.fromEntries((lay.program || []).map(b => [b.key, b.net_m2_each]));
-    const mixTable = `<table class="list num-r"><thead><tr><th>Type</th><th>Homes</th><th>Share</th><th>Net m² each</th></tr></thead><tbody>
-        ${homes.map(([k, w, n]) => `<tr><td>${h(w)}</td><td>${n}</td><td>${pct(homesTotal ? n / homesTotal : null)}</td><td>${netOf[k] != null ? num(netOf[k], 1) : ""}</td></tr>`).join("")}
-        <tr class="total"><td>Homes</td><td>${homesTotal}</td><td>100%</td><td></td></tr></tbody></table>
-      <p>${h(`Family homes: ${pct(homesTotal ? two / homesTotal : null)} with two bedrooms or more, ${pct(homesTotal ? three / homesTotal : null)} with three or more${fv.min_two_plus_bed_share != null ? `, against the City's ${pct(fv.min_two_plus_bed_share)} minimum of two bedrooms or more` : ""}${fv.min_three_plus_bed_share != null ? ` and ${pct(fv.min_three_plus_bed_share)} of three` : ""}.`)}</p>`;
+    // the mix as one bar of shares, the family homes' sentence over it; the table of the types is the next page's, once
+    // (a designer's pass: two tables of the same homes on facing pages)
+    const famLead = !homesTotal ? "No homes are entered in this option yet, so there is no mix to read; the plans show the floors the homes would take." : `${homesTotal} homes: ${pct(homesTotal ? two / homesTotal : null)} with two bedrooms or more, ${pct(homesTotal ? three / homesTotal : null)} with three or more${fv.min_two_plus_bed_share != null ? `, against the City's ${pct(fv.min_two_plus_bed_share)} minimum of two bedrooms or more` : ""}${fv.min_three_plus_bed_share != null ? ` and ${pct(fv.min_three_plus_bed_share)} of three` : ""}.`;
+    const mixBar = homesTotal ? `<div class="mixbar" role="img" aria-label="${h(homes.map(([, w, n]) => `${w} ${n}`).join(", "))}">${homes.map(([k, , n]) => `<i style="flex:${n} 1 0;background:${BLOCK_TONE[k] || "#e3e6ea"}"></i>`).join("")}</div>
+        <dl class="mixkey">${homes.map(([k, w, n]) => `<div><dt><i style="background:${BLOCK_TONE[k] || "#e3e6ea"}"></i>${h(w)}</dt><dd><b>${n}</b> ${pct(n / homesTotal)}</dd></div>`).join("")}</dl>` : "";
     const keyBlocks = [...new Set((lay.floors || []).flatMap(fl => (fl.zones || []).map(z => z.block)))].filter(k => BLOCK_TONE[k]);
     add(3, "Unit Composition", `<h2 class="pt">Unit Composition</h2><div class="body split">
-        <div><h3>Unit Mix</h3>${mixTable}</div>
+        <div><p class="lead">${h(famLead)}</p>${mixBar}${homesTotal ? `<p class="note">Each type's areas, net and gross, are on Homes, Program and Stacking.</p>` : ""}</div>
         ${progAxon ? `<figure class="dwg"><div class="sv">${progAxon}</div><figcaption><b>The program by floor.</b> ${keyBlocks.map(k => `<span class="kk"><i style="background:${BLOCK_TONE[k]}"></i>${h(BLOCK_WORD[k] || k)}</span>`).join("")}</figcaption></figure>` : `<div></div>`}</div>`);
     // the home types the plans place, each with its count (not every type the option asked for)
     const units = placedProgram(lay), rest = lay.program.filter(b => b.net_m2_each == null);
     const n1 = v => (v == null ? "" : fmtNum(Math.round(v * 10) / 10));
-    const progTable = `<table class="list num-r"><thead><tr><th>Type</th><th>Homes</th><th>Net m² each</th><th>Gross m² each</th><th>Area m²</th></tr></thead><tbody>
-      ${units.map(b => `<tr><td>${h(UNIT_WORD[b.key] || b.label)}</td><td>${h(b.placed)}</td><td>${n1(b.net_m2_each)}</td><td>${n1(b.gross_m2_each)}</td><td>${n1(b.gross_m2_each != null ? b.gross_m2_each * b.placed : b.area_m2)}</td></tr>`).join("")}
-      ${rest.map(b => `<tr><td>${h(b.label)}</td><td></td><td></td><td></td><td>${n1(b.area_m2)}</td></tr>`).join("")}</tbody></table>`;
+    const placedAll = units.reduce((t, b) => t + (Number(b.placed) || 0), 0);
+    const progTable = `<table class="list num-r"><colgroup><col style="width:27%"><col><col><col><col><col></colgroup><thead><tr><th>Type</th><th>Homes</th><th>Share</th><th>Net m² each</th><th>Gross m² each</th><th>Area m²</th></tr></thead><tbody>
+      ${units.map(b => `<tr><td>${h(UNIT_WORD[b.key] || b.label)}</td><td>${h(b.placed)}</td><td>${placedAll ? pct(b.placed / placedAll) : ""}</td><td>${n1(b.net_m2_each)}</td><td>${n1(b.gross_m2_each)}</td><td>${n1(b.gross_m2_each != null ? b.gross_m2_each * b.placed : b.area_m2)}</td></tr>`).join("")}
+      ${rest.map(b => `<tr><td>${h(b.label)}</td><td></td><td></td><td></td><td></td><td>${n1(b.area_m2)}</td></tr>`).join("")}</tbody></table>`;
     // the stacking in words beside the drawing, top floor first as it is drawn, identical floors once (9 Dec 2026, Kai's
     // markup on this page: "align and allow space for text"); the drawing stands at the top of its column, level with
     // the table, not centred in the page
@@ -1088,7 +1147,7 @@ export function preappDocument(run, info = {}) {
       return [hs.length ? and(hs) : "", rooms.length ? and(rooms) : ""].filter(Boolean).join("; ");
     };
     const groups = floorGroups(lay).filter(g => floorWords(g.first)).reverse();
-    const stackList = groups.length ? `<h3 class="gap">Floor by Floor</h3><dl class="facts">${groups.slice(0, 14).map(g => `<div><dt>${h(`${g.building ? `${g.building}, ` : ""}${g.name}`)}</dt><dd>${h(cap(floorWords(g.first)))}${g.n > 1 ? h(", on each") : ""}</dd></div>`).join("")}</dl>${groups.length > 14 ? `<p class="note">And ${groups.length - 14} more groups of floors, in the floor plans.</p>` : ""}` : "";
+    const stackList = groups.length ? `<h3 class="gap">Floor by Floor</h3><dl class="facts compact">${groups.slice(0, 14).map(g => `<div><dt>${h(`${g.building ? `${g.building}, ` : ""}${g.name}`)}</dt><dd>${h(cap(floorWords(g.first)))}${g.n > 1 ? h(", on each") : ""}</dd></div>`).join("")}</dl>${groups.length > 14 ? `<p class="note">And ${groups.length - 14} more groups of floors, in the floor plans.</p>` : ""}` : "";
     add(3, "Homes, Program and Stacking", `<h2 class="pt">Homes, Program and Stacking</h2><div class="body split wide">
         <div><h3>Program</h3>${progTable}<p class="note">Each home at BC Housing's design guidelines' minimum net area with the design allowance, gross with its partitions; the zoning sets no home size read here.</p>${stackList}</div>
         ${S.stacking ? `<figure class="dwg"><div class="sv at top">${sheetAt(drawingOnly(S.stacking), 9.6 * IN, 7.6 * IN, 1)}</div><figcaption><b>Stacking.</b> One bar per floor, top first; each segment the share of the plate a block takes.</figcaption></figure>` : `<div></div>`}</div>`);
@@ -1115,22 +1174,32 @@ export function preappDocument(run, info = {}) {
   // a district sought is a standard schedule: a figure past its limits is not the rezoning's to set, but a relaxation
   // under it or a CD-1 in its place (the planner's reading, 8 Dec 2026, on Keefer RT-3 to RM-8)
   const vHead = route === "rezoning" ? (tested ? `Beyond ${district}, the District Sought` : "Beyond the Zoning in Force") : ["approved", "cd1"].includes(route) ? "Departures from the CD-1" : "Variances Sought";
-  // with nothing past a limit there is no departures page: the questions page says so (the finish review: a spread of
-  // one sentence a page)
-  if (vTable) add(3, vHead, `<h2 class="pt">${h(vHead)}</h2><div class="body">
-      ${route === "rezoning" ? `<p class="lead">${h(tested ? `Read against ${district}, the district sought. A figure past ${district}'s limits would need the Director of Planning's relaxation under ${district}, or a CD-1 in its place; each is a question for staff.` : `Each figure past ${district}'s limits is for the rezoning to set.`)}</p>` : ""}
-      ${route === "cd1" ? `<p class="lead">${h(`Read against ${inForce}'s by-law. A figure past its limits is a question for staff: a departure the by-law allows, or an amendment to the CD-1.`)}</p>` : ""}
-      ${route === "approved" && !Number((P.cd1 || {}).fsr) && !Number((P.cd1 || {}).height_m) ? `<p class="lead">The CD-1's own limits are not given in this package, so the figures are not read against it; the policy's benchmark is.</p>` : ""}
+  const vLead = [
+    route === "rezoning" ? (tested ? `Read against ${district}, the district sought. A figure past ${district}'s limits would need the Director of Planning's relaxation under ${district}, or a CD-1 in its place; each is a question for staff.` : `Each figure past ${district}'s limits is for the rezoning to set.`) : "",
+    route === "cd1" ? `Read against ${inForce}'s by-law. A figure past its limits is a question for staff: a departure the by-law allows, or an amendment to the CD-1.` : "",
+    route === "approved" && !Number((P.cd1 || {}).fsr) && !Number((P.cd1 || {}).height_m) ? "The CD-1's own limits are not given in this package, so the figures are not read against it; the policy's benchmark is." : "",
+  ].filter(Boolean);
+  // three departures or fewer stand on the questions page, beside the questions they are asked in; more keep a page of
+  // their own (a designer's pass: a whole sheet held one row that said again what Q1 asks). With none, the questions
+  // page says so (the finish review: a spread of one sentence a page)
+  const vFold = !!vTable && variances.length + discretion.length <= 3;
+  if (vTable && !vFold) add(3, vHead, `<h2 class="pt">${h(vHead)}</h2><div class="body">
+      ${vLead.map(x => `<p class="lead">${h(x)}</p>`).join("")}
       ${vTable}</div>`);
   // what is open with staff besides the questions: the rows the overview and the policy table mark "Staff to advise"
   const openRows = policies.filter(r => ["uncertain", "conditional"].includes(polState(r)[0])).map(r => [r.title, askOf(r)]);
   const openList = openRows.length ? `<h3 class="gap">${chosen.length ? "Also for Staff's Advice" : "For Staff's Advice"}</h3><ul class="dots">${openRows.map(([t, a]) => `<li><b>${h(t)}.</b> ${h(a)}</li>`).join("")}</ul>` : "";
-  add(3, "Questions for City Staff", `<h2 class="pt">Questions for City Staff</h2><div class="body cols2">
-      <div>${vTable ? "" : `<p class="lead">${h(`Departures: none as read here. ${route === "cd1" ? `The proposal meets ${inForce}'s figures` : "The proposal meets the zoning's figures"}${chosen.length ? "; what we ask staff follows" : ""}.`)}</p>`}
-        ${chosen.length ? `<ol class="qs">${chosen.map(q => `<li>${h(q)}</li>`).join("")}</ol>` : openList ? "" : `<p>${h(noneOpen)}</p>`}${openList}</div>
-      <div>${Q.said.length ? `<h3>Already Said by City Staff</h3><ul class="dots">${Q.said.map(s => `<li>${h(String(s.line || ""))}</li>`).join("")}</ul>` : ""}
-        <h3${Q.said.length ? ' class="gap"' : ""}>Contact for This Inquiry</h3><p>${h([signer, office].filter(Boolean).join(", ") || "The applicant")}</p>
-        ${[P.contact_email || O.email, P.contact_phone || O.phone].filter(Boolean).map(x => `<p class="tm-s">${h(x)}</p>`).join("")}</div></div>`);
+  // each question numbered as the overview keys it, the figures it rests on under it in a line of their own: what we
+  // propose, the limit, where the limit is set
+  const factOf = q => (q.key === "trees" && tv.schedule_c_required != null ? `${tv.replacements_proposed ?? 0} replacement trees proposed · ${tv.schedule_c_required} required · the Protection of Trees By-law`
+    : variances.filter(v => (v.ask || v.key) === q.key).map(v => [`${propWords(v)} proposed`, v.kind === "listed" ? "" : limitWords(v), [v.against, v.clause].filter(Boolean).join(", ")].filter(Boolean).join(" · ")).join("; "));
+  const qRows = qList.map((q, i) => { const f = factOf(q); return `<li class="q"><span class="q-n">Q${i + 1}</span><div><p class="q-t">${h(String(q.text).trim())}</p>${f ? `<p class="q-f">${h(f)}</p>` : ""}</div></li>`; }).join("");
+  const departuresHere = vFold ? `<h3>${h(vHead)}</h3>${vLead.map(x => `<p class="note">${h(x)}</p>`).join("")}${vTable}`
+    : vTable ? "" : `<h3>Departures</h3><p>${h(`None: ${route === "cd1" ? `the proposal meets ${inForce}'s figures` : "the proposal meets the zoning's figures"}.`)}</p>`;
+  add(3, "Questions for City Staff", `<h2 class="pt">Questions for City Staff</h2><div class="body cols2 qpage">
+      <div class="q-col">${chosen.length ? `<ol class="qs">${qRows}</ol>` : openList ? "" : `<p class="lead">${h(noneOpen)}</p>`}${openList}
+        <div class="q-contact"><p class="tm-k">Contact for This Inquiry</p>${signer || office ? sigBlock : `<p>The applicant</p>`}</div></div>
+      <div>${departuresHere}${Q.said.length ? `<h3${departuresHere ? ' class="gap"' : ""}>Already Said by City Staff</h3><ul class="dots">${Q.said.map(s => `<li>${h(String(s.line || ""))}</li>`).join("")}</ul>` : ""}</div></div>`);
 
   // ---- 4 Appendices
   divider(4, SECTIONS[4]);
@@ -1158,14 +1227,19 @@ export function preappDocument(run, info = {}) {
     const used = (sch.groups || []).map(x => x.key).filter(k => (sch.totals.m2 || {})[k]);
     const AREA_SHORT = { homes: "Homes", circulation: "Circulation", core: "Cores", program: "Program", amenity: "Amenity", services: "Services", non_residential: "Non-res.", spare: "Spare" };
     const n0 = x => fmtNum(Math.round(Number(x) || 0));
+    // a zero is set back in grey, so the areas a floor does hold read first (a designer's pass)
+    const z0 = x => (Math.round(Number(x) || 0) ? n0(x) : `<span class="zero">0</span>`);
     const abbr = { four_bed: "4 bed", three_bed_plus: "3 bed", two_bed: "2 bed", one_bed: "1 bed", studio: "studio" };
     const byType = r => Object.entries(r.homes || {}).filter(([, c]) => c).map(([k, c]) => `${c} × ${abbr[k] || k}`).join(", ");
-    const row = (r, tot) => `<tr${tot ? ' class="total"' : ""}><td>${h(r.name)}</td><td>${h(r.homes_total)}</td><td class="l">${h(byType(r))}</td>${used.map(k => `<td>${n0((r.m2 || {})[k])}</td>`).join("")}<td>${n0(r.gross_m2)}</td><td>${pct(r.efficiency)}</td></tr>`;
+    const row = (r, tot) => `<tr${tot ? ' class="total"' : ""}><td>${h(r.name)}</td><td>${h(r.homes_total)}</td><td class="l">${h(byType(r))}</td>${used.map((k, i) => `<td${i ? "" : ' class="m0"'}>${z0((r.m2 || {})[k])}</td>`).join("")}<td>${n0(r.gross_m2)}</td><td>${pct(r.efficiency)}</td></tr>`;
+    // the floor, its homes and their types given their own widths, the areas sharing the rest (a designer's pass: with
+    // a fixed layout "By type" had an eleventh of the width and every row wrapped to three lines)
+    const areaCols = `<colgroup><col style="width:1.2in"><col style="width:0.6in"><col style="width:3.4in">${used.map(() => "<col>").join("")}<col><col></colgroup>`;
     const floorsPer = chunk(sch.floors, () => 1, 21);
     floorsPer.forEach((fls, i) => {
       const last = i === floorsPer.length - 1;
       const gap = gfa && Math.abs(sch.totals.gross_m2 - gfa) > 1;
-      add(4, i === 0 ? "Area Schedule" : "Area Schedule, continued", `<h2 class="pt">Area Schedule</h2><div class="body"><table class="list num-r areas"><thead><tr><th>Floor</th><th>Homes</th><th class="l">By type</th>${used.map(k => `<th>${h(AREA_SHORT[k] || k)} m²</th>`).join("")}<th>Gross m²</th><th>Net to gross</th></tr></thead>
+      add(4, i === 0 ? "Area Schedule" : "Area Schedule, continued", `<h2 class="pt">Area Schedule</h2><div class="body"><table class="list num-r areas">${areaCols}<thead><tr><th>Floor</th><th>Homes</th><th class="l">By type</th>${used.map((k, i) => `<th${i ? "" : ' class="m0"'}>${h(AREA_SHORT[k] || k)} m²</th>`).join("")}<th>Gross m²</th><th>Net to gross</th></tr></thead>
           <tbody>${fls.map(r => row(r, false)).join("")}${last ? row({ name: "Total", homes_total: sch.totals.homes_total, homes: sch.totals.homes, m2: sch.totals.m2, gross_m2: sch.totals.gross_m2, efficiency: sch.totals.efficiency }, true) : ""}</tbody></table>
           ${last ? `<p class="note">${h(`${sch.totals.homes_total} homes in ${n0(sch.totals.gross_m2)} m² gross as drawn, ${pct(sch.totals.efficiency)} of it homes.${gap ? ` The floor area read against the zoning is ${n0(gfa)} m² (FSR ${num(fsr, 2)}); the plans as drawn come to ${n0(sch.totals.gross_m2)} m², ${sch.totals.gross_m2 > gfa ? "over" : "under"} it by ${n0(Math.abs(sch.totals.gross_m2 - gfa))} m².` : ""}`)}</p>` : ""}</div>`, { toc: i === 0 });
     });
@@ -1173,8 +1247,10 @@ export function preappDocument(run, info = {}) {
   // the zoning and code clauses that apply, in reference order (the funders' layer and the money's are the memo's)
   const applied = res.filter(r => takesRef(r) && r.status !== "not_applicable" && !["E", "F"].includes(r.layer));
   const clauseRows = applied.map(r => ({ r, s: splitValues(r, L) }));
-  const cw = ({ r, s }) => Math.max(lines(r.title, 37), s.info !== undefined ? lines(noMoney(s.info), 120) : Math.max(lines(s.proposed, 42), lines(s.permitted, 42))) + 0.7;
-  const clausePages = chunk(clauseRows, cw, 33);
+  // a clause's citation is one line under its title, cut with an ellipsis, and counted (a designer's pass: a nine-line
+  // citation pushed the next clause onto a sheet of its own; the Sources page gives each in full)
+  const cw = ({ r, s }) => Math.max(lines(r.title, 37) + (sectionOnly((r.source || {}).section, own) ? 0.9 : 0), s.info !== undefined ? lines(noMoney(s.info), 120) : Math.max(lines(s.proposed, 42), lines(s.permitted, 42))) + 0.7;
+  const clausePages = chunk(clauseRows, cw, 31);   // 31 lines at 8.6 pt (33 at the 8.2 pt before 9 Dec 2026)
   // another site's report is not this one's source (8 Dec 2026, both reviews: a referral report for 998 E 19th Ave was
   // cited on another lot): a source whose title starts with a civic number this address does not carry is left out
   const elsewhere = s => { const mm = /^(\d+[A-Za-z]?)\s+\S.*?\b(St|Ave|Blvd|Dr|Drive|Street|Avenue|Rd|Road|Way|Pl|Cres)\b/.exec(String(s.title || "")); return !!mm && !own.includes(` ${mm[1].toLowerCase()} `); };
@@ -1211,13 +1287,16 @@ export function preappDocument(run, info = {}) {
   /* ---------------------------------------------------------------- contents and the pages' frames */
   if ((pages.length - 1) % 2 === 1) pages.push({ sec: 4, kind: "blank", toc: false, title: "" });
   const no = i => i + 1;
-  const tocRows = [];
+  // the contents in two columns, the first two sections and the last two, each section's number large over its pages
+  // (a designer's pass: one 6.6 in column left three fifths of the page white)
+  const tocRows = [[], []];
   pages.forEach((p, i) => {
-    if (p.kind === "divider") tocRows.push(`<li class="toc-sec"><span>${p.sec}. ${h(p.title)}</span><b>${no(i)}</b></li>`);
-    else if (p.toc && p.kind === "page") tocRows.push(`<li class="${p.sec ? "toc-p" : "toc-top"}"><span>${h(p.title)}</span><b>${no(i)}</b></li>`);
+    const col = p.sec >= 3 ? 1 : 0;
+    if (p.kind === "divider") tocRows[col].push(`<li class="toc-sec"><span><i>${p.sec}</i>${h(p.title)}</span><b>${no(i)}</b></li>`);
+    else if (p.toc && p.kind === "page") tocRows[col].push(`<li class="${p.sec ? "toc-p" : "toc-top"}"><span>${h(p.title)}</span><b>${no(i)}</b></li>`);
   });
   pages[contentsAt].body = `<h2 class="pt">Table of Contents</h2><div class="body">
-      <ol class="toc">${tocRows.join("")}</ol>
+      <div class="toc2">${tocRows.map(rows => `<ol class="toc">${rows.join("")}</ol>`).join("")}</div>
       <p class="credit">Prepared with First Read, a feasibility screen; not legal or planning advice, and not affiliated with or reviewed by ${h(city)}.</p></div>`;
 
   const footL = n => `<p class="rf l"><span class="pn">${n}</span>${office ? `<b>${h(office)}</b>` : person ? h(person) : ""}</p>`;
@@ -1425,19 +1504,24 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
   const areaSt = siteMinM2 != null && area ? (area + 1e-9 >= siteMinM2 ? ["pass", "Meets"] : ["conditional", "Below the minimum: question for staff"]) : null;
   const parkWords = parking ? (parking.min === 0 ? `No minimum: ${parking.cite}` : `at least ${num(parking.min)} a home: ${parking.cite}`) : "";
   const bikeWords = "Set by the Parking By-law; not read here";
+  // the rows in five bands, as a planner reads a proposal: the site, its density and height, how it sits on the lot,
+  // the homes, then servicing and landscape (a designer's pass: twenty rows ran as one undifferentiated list)
   const R = [
     // [figure, the lot and the zoning in force, sought, proposed, standing, question key]
+    { band: "Site" },
     ["Zoning", permitted.zoning, sought && sought.zoning, h(tested ? `${district} (sought)` : route === "rezoning" ? "Rezoning sought" : approved && !F.enacted ? "CD-1, approved; enactment to be confirmed" : "No change"), null, ""],
     // null: no limit is set on this figure at all, so the cell stays empty; "": a limit we did not find
     ["Site area", area ? both(m2(area), permitted.siteMin) : "", sought ? sought.siteMin : null, h("No change"), areaSt, ""],
     ["Frontage × depth", site.frontage_m ? both(`${num(site.frontage_m, 1)} × ${num(site.depth_m, 1)} m`, permitted.frontage) : "", sought ? sought.frontage : null, h("No change"), G("Site frontage") ? standing(G("Site frontage"), route, tested) : null, "Site frontage"],
     ["Use", permitted.use, sought && sought.use, h(cap(((G("Use") || {}).proposed) || buildingWords(run, pm))), useSt, "use"],
+    { band: "Density and height" },
     ["Floor area", permitted.floor, sought && sought.floor, h(gfa ? `${m2(gfa)} (${ft2(gfa)})` : ""), null, ""],
     // the figure beside its standing is the row's, so the two are one reading (the row's site area can be a CD-1's own)
     ["Floor space ratio", permitted.fsr, sought && sought.fsr,
       h((G("Floor space ratio") || {}).proposed != null && !approved ? num(G("Floor space ratio").proposed, 2) : fsr != null ? num(fsr, 2) : ""), st("Floor space ratio", "fsr"), approved ? "fsr" : "Floor space ratio"],
     ["Height", permitted.height, sought && sought.height,
       h([height ? `${num(height, 1)} m` : "", storeys ? plural(Number(storeys), "storey") : ""].filter(Boolean).join(", ")), hSt, hKey],
+    { band: "Siting" },
     ["Site coverage", permitted.coverage, sought && sought.coverage, h(cov != null ? pct(cov) : ""), vOf("coverage") ? ["conditional", past] : null, "coverage"],
     ["Front yard", permitted.front, sought && sought.front, h(yard("front")), approved ? null : (G("Front yard") ? standing(G("Front yard"), route, tested) : null), "Front yard"],
     ["Side yards", permitted.side, sought && sought.side, h(yard("side")), approved ? null : (G("Side yard") ? standing(G("Side yard"), route, tested) : null), "Side yard"],
@@ -1445,6 +1529,7 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
     ...(G(EXT) || vOf(EXT) ? [["Exterior side yard", permitted.ext, sought && sought.ext,
       h((G(EXT) || {}).proposed != null ? `${num(G(EXT).proposed)} m` : sb.exterior_side != null ? `${num(sb.exterior_side)} m` : ""), approved ? null : (G(EXT) ? standing(G(EXT), route, tested) : ["conditional", past]), EXT]] : []),
     ["Rear yard", permitted.rear, sought && sought.rear, h(yard("rear")), approved ? null : (G("Rear yard") ? standing(G("Rear yard"), route, tested) : null), "Rear yard"],
+    { band: "Homes" },
     ["Homes", permitted.homes, sought && sought.homes, h(homesTotal ? String(homesTotal) : ""), null, ""],
     ["Homes by type", null, null, h(homes.map(([, w, n]) => `${n} ${w.toLowerCase()} (${pct(homesTotal ? n / homesTotal : null)})`).join(", ")), null, ""],
     ["Family homes", fv.min_two_plus_bed_share != null ? `at least ${pct(fv.min_two_plus_bed_share)} with two bedrooms or more${fv.min_three_plus_bed_share != null ? `, ${pct(fv.min_three_plus_bed_share)} three` : ""} (the City's policy)` : "", "",
@@ -1455,6 +1540,7 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
     ["Tenure", shd ? "The social housing definition" : "", "",
       h([opt.tenure ? optWord("option", "tenure", opt.tenure) : "", sh.share_below_hils != null ? `${pct(sh.share_below_hils)} below the Housing Income Limits` : "", sh.housing_agreement_years ? `a ${sh.housing_agreement_years}-year housing agreement` : ""].filter(Boolean).join("; ")), shd ? (RULE_WORDS[shd.status] || null) : null, ""],
     ["Amenity", "", "", h(amen ? m2(amen) : ""), null, ""],
+    { band: "Servicing and landscape" },
     // the by-law sets them, not the district schedule (9 Dec 2026, Kai's markup: "refer to district bylaws for parking
     // and bike parking", where the proposal said "Not set")
     ["Parking", parkWords, sought ? parkWords : null, h(opt.parking_spaces != null ? `${opt.parking_spaces} spaces${drawnParking ? "" : ", not yet drawn"}` : parking && parking.min === 0 ? "To the Parking By-law: none required" : "To the Parking By-law"), null, ""],
@@ -1465,9 +1551,10 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
   const cell = (v, miss) => (v === null ? "" : v && typeof v === "object" ? v.html : v ? h(v) : unk(miss));
   const pastRow = r => r[4] && r[4][0] === "conditional";
   const here = approved ? "Permitted, CD-1" : `Existing and permitted, ${h(tested ? `${inForce || "zoning"} (in force)` : district || "zoning")}`;
-  return `<table class="ovw${sought ? " five" : ""}"><colgroup><col style="width:${sought ? 12 : 14}%"><col style="width:${sought ? 23 : 30}%">${sought ? `<col style="width:20%">` : ""}<col><col style="width:${sought ? 15 : 18}%"></colgroup>
+  const band = r => `<tr class="band"><th colspan="${sought ? 5 : 4}" scope="colgroup">${h(r.band)}</th></tr>`;
+  return `<table class="ovw${sought ? " five" : ""}"><colgroup><col style="width:${sought ? 13 : 16}%"><col style="width:${sought ? 23 : 30}%">${sought ? `<col style="width:20%">` : ""}<col><col style="width:${sought ? 17 : 22}%"></colgroup>
     <thead><tr><th>Figure</th><th>${here}</th>${sought ? `<th>Sought, ${h(district)}</th>` : ""}<th>Proposed</th><th>As read</th></tr></thead>
-    <tbody>${R.map(r => `<tr${pastRow(r) ? ' class="past"' : ""}><th scope="row">${h(r[0])}</th><td>${cell(r[1], approved ? permittedMiss : nc)}</td>${sought ? `<td>${cell(r[2], nc)}</td>` : ""}<td>${r[3] ? r[3] : unk("Not set")}</td><td>${r[4] ? said(r[4]) : ""}${pastRow(r) && r[5] && qOf(r[5]) ? ` <span class="qt">Q${qOf(r[5])}</span>` : ""}</td></tr>`).join("")}</tbody></table>
+    <tbody>${R.map(r => r.band ? band(r) : `<tr${pastRow(r) ? ' class="past"' : ""}><th scope="row">${h(r[0])}</th><td>${cell(r[1], approved ? permittedMiss : nc)}</td>${sought ? `<td>${cell(r[2], nc)}</td>` : ""}<td>${r[3] ? r[3] : unk("Not set")}</td><td>${r[4] ? said(r[4]) : ""}${pastRow(r) && r[5] && qOf(r[5]) ? ` <span class="qt">Q${qOf(r[5])}</span>` : ""}</td></tr>`).join("")}</tbody></table>
     <p class="note">${h([
       approved ? "Permitted is the CD-1 as the applicant gives it, from its by-law." : `Existing and permitted is the lot as the City records it and ${tested ? `${inForce}, the zoning in force,` : district || "the zoning"} as the rule stack holds it.`,
       tested ? `Sought is ${district}, which applies only if Council rezones the lot.` : "",
@@ -1501,7 +1588,9 @@ function parkingRule() {
    sheet size throughout, the cover too: a browser's print dialog gives every sheet the first one's size. The cover's
    white left page is not printed, and a blank page that only filled the last spread is left off; the blank and the
    coloured pages before a divider stay, so the pages printed double-sided face each other as the spreads do. The type
-   is sized to read on the screen a PDF is mostly read on, a whole page in view: body 9.6 pt, facts 10.4 pt. */
+   is sized to read on the screen a PDF is mostly read on, a whole page in view, in seven sizes (9 Dec 2026, a designer's
+   pass: nineteen sizes, two heading levels a point apart): the title 34 pt light; a lead 13; h3 12; the key figures 14;
+   h4, body and tables 9.6; dense tables 8.6; captions, labels and notes 8; caps over tables and figures 7.2. */
 const CSS = `
   @page { size: 17in 11in; margin: 0; }
   * { box-sizing: border-box; }
@@ -1520,19 +1609,20 @@ const CSS = `
   }
   p { margin: 0 0 6pt; }
   .muted { color: #5f6672; }
-  .unk { color: #5f6672; font-style: italic; }
-  .note { font-size: 8.2pt; color: #3d4752; line-height: 1.45; max-width: 7.6in; }
+  /* a gap says why it is empty, quieter than what is known */
+  .unk { color: #5f6672; font-style: italic; font-size: 0.88em; }
+  .note { font-size: 8pt; color: #3d4752; line-height: 1.45; max-width: 7.6in; }
   .note.top { margin-bottom: 8pt; }
-  .lead { font-size: 11.5pt; line-height: 1.5; margin-bottom: 12pt; }
+  .lead { font-size: 13pt; line-height: 1.45; margin-bottom: 12pt; color: #14181d; }
   .disclaimer { font-weight: 500; color: #1f2933; }
-  .credit { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 7.8pt; color: #5f6672; max-width: 7.6in; }
+  .credit { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 8pt; color: #5f6672; max-width: 7.6in; }
 
   /* the running head (the section over a rule, on the outer edge) and the running foot (the number and the office on a
      left page, the project and the number on a right) */
   .rh { position: absolute; top: 0.42in; width: 7.6in; margin: 0; padding-bottom: 5pt; border-bottom: 0.6pt solid #1f2933;
         font: 500 7.2pt/1 "IBM Plex Sans", Arial, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
   .rh.l { left: 0.6in; } .rh.r { right: 0.6in; text-align: right; }
-  .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 7.6pt; color: #5f6672; }
+  .rf { position: absolute; bottom: 0.38in; margin: 0; font-size: 8pt; color: #5f6672; }
   .rf.l { left: 0.6in; } .rf.r { right: 0.6in; text-align: right; }
   .rf b { color: #1f2933; font-weight: 600; margin-right: 4pt; }
   .rf.l .pn { color: #1f2933; margin-right: 10pt; }
@@ -1540,15 +1630,28 @@ const CSS = `
 
   /* titles: light and large, as a presentation set's; the body below them on the page's margins */
   .pt { position: absolute; left: 0.6in; top: 0.86in; margin: 0; font: 300 34pt/1.1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.012em; color: #14181d; }
-  h3 { font-size: 11pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
-  h3.gap { margin-top: 18pt; }
-  h4 { font-size: 10pt; font-weight: 600; margin: 14pt 0 5pt; color: #14181d; }
+  h3 { font-size: 12pt; font-weight: 600; margin: 0 0 8pt; color: #14181d; }
+  h3.gap { margin-top: 20pt; }
+  h4 { font-size: 9.6pt; font-weight: 600; margin: 12pt 0 4pt; color: #14181d; }
   h4:first-child { margin-top: 0; }
-  .sub-title { font: 300 20pt/1.2 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; }
+  /* the letter's head: what it is about, then its date and to whom; its three columns each under the same rule */
+  .lt-head { margin: 0 0 14pt; }
+  .body .lt-re { margin: 0 0 2pt; font-size: 12pt; font-weight: 600; color: #14181d; max-width: none; }
+  .lt-date, .lt-to { display: inline; margin: 0; font-size: 9.6pt; color: #3d4752; }
+  .lt-date::after { content: " · "; }
+  .cols3.letter > div { border-top: 0.9pt solid #1f2933; padding-top: 8pt; }
+  /* the key figures: the strip a planner reads before anything else on the page */
+  .kf { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1.5pt solid #14181d; margin: 0 0 24pt; }
+  .kf > div { padding: 7pt 10pt 0 0; min-width: 0; }
+  .kf > div + div { border-left: 0.4pt solid #d5dae0; padding-left: 10pt; }
+  .kf p { margin: 0; }
+  .kf-k { font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; margin-bottom: 5pt !important; }
+  .kf-v { font-size: 14pt; line-height: 1.2; color: #14181d; }
+  .kf-s { font-size: 8pt; color: #5f6672; margin-top: 3pt !important; }
   .body { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.9in; }
   .body.split { display: grid; grid-template-columns: 4.3in minmax(0, 1fr); column-gap: 0.55in; }
   .body.split.wide { grid-template-columns: 5.6in minmax(0, 1fr); }
-  .body.cols2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.6in; align-content: start; }
+  .body.cols2, .cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.6in; align-content: start; }
   .body.cols3, .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.55in; align-content: start; }
   .body p, .body li { max-width: 5.2in; }
 
@@ -1571,80 +1674,110 @@ const CSS = `
   .fl-h .muted { font-weight: 400; }
   .plans { position: absolute; left: 0.6in; right: 0.6in; top: 1.85in; bottom: 0.95in; display: grid; column-gap: 25pt; row-gap: 14pt; align-content: start; }
   .pl svg { display: block; }
-  .scale-note { position: absolute; right: 0.6in; top: 1.3in; margin: 0; font-size: 8.2pt; color: #5f6672; }
-  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.66in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 7.6pt; color: #3d4752; }
+  .scale-note { position: absolute; right: 0.6in; top: 1.3in; margin: 0; font-size: 8pt; color: #5f6672; }
+  .key { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.66in; display: flex; flex-wrap: wrap; gap: 3pt 12pt; font-size: 8pt; color: #3d4752; }
   .key i { margin-right: 3pt; vertical-align: -0.5pt; }
   .key i.acc { width: 5pt; height: 5pt; border-radius: 50%; background: #245f9c; border: 0; }
 
-  /* facts: a label over its value, as a data sheet */
-  .facts { margin: 0; }
-  .facts > div { margin: 0 0 8pt; break-inside: avoid; }
-  .facts dt { font-size: 8pt; color: #5f6672; }
-  .facts dd { margin: 0; font-size: 10.4pt; }
+  /* facts: a ruled table, each label beside its value, as a data sheet */
+  .facts { margin: 0 0 8pt; border-top: 0.6pt solid #9aa3ad; }
+  .facts > div { display: grid; grid-template-columns: 1.6in minmax(0, 1fr); column-gap: 10pt; padding: 4pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; }
+  .facts dt { font-size: 8pt; color: #5f6672; padding-top: 1.4pt; }
+  .facts dd { margin: 0; font-size: 9.6pt; }
+  .facts.compact > div { padding: 2.6pt 0; }
+  .facts.compact dd { font-size: 8.6pt; }
+  /* the mix: one bar of shares, its key two to a row */
+  .mixbar { display: flex; gap: 1.5pt; height: 16pt; margin: 2pt 0 8pt; }
+  .mixbar i { display: block; min-width: 2pt; border: 0.4pt solid #5f6672; }
+  .mixkey { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18pt; margin: 0 0 12pt; }
+  .mixkey > div { display: flex; justify-content: space-between; gap: 8pt; padding: 4pt 0; border-bottom: 0.4pt solid #d5dae0; }
+  .mixkey dt i { display: inline-block; width: 9pt; height: 6pt; margin-right: 5pt; border: 0.4pt solid #5f6672; vertical-align: 0; }
+  .mixkey dd { margin: 0; color: #3d4752; }
+  .mixkey dd b { color: #14181d; margin-right: 6pt; }
 
   /* tables: ruled rows on white */
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.2pt; line-height: 1.4; margin: 0 0 8pt; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9.6pt; line-height: 1.4; margin: 0 0 8pt; }
   th, td { text-align: left; vertical-align: top; padding: 4pt 8pt 4pt 0; border-bottom: 0.4pt solid #d5dae0; overflow-wrap: anywhere; }
   thead th { font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.9pt solid #1f2933; padding-top: 0; }
   tbody th { font-weight: 600; }
-  .cl { display: block; font-size: 7.6pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
+  .cl { display: block; font-size: 8pt; font-weight: 400; color: #5f6672; margin-top: 1pt; }
+  /* a citation is a line under its clause, two under a policy; the Sources page gives each whole */
+  .clauses .cl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pol .cl { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .num-r td, .num-r th { text-align: right; }
   .num-r td:first-child, .num-r th:first-child, .num-r .l { text-align: left; }
   tr.total td { font-weight: 600; border-top: 0.9pt solid #1f2933; }
-  .areas td.l, .areas th.l { padding-left: 14pt; }
-  .clauses td, .clauses th { font-size: 8.2pt; }
-  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.6pt; color: #1f2933; }
-  /* the overview: one row a figure, a row past the zoning ruled at its two ends and keyed to its question */
-  .ovw td, .ovw tbody th { font-size: 9pt; padding-top: 3.4pt; padding-bottom: 3.4pt; }
+  .areas td.l, .areas th.l { padding-left: 14pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .areas td.m0, .areas th.m0 { border-left: 0.6pt solid #9aa3ad; }
+  .areas .zero { color: #9aa3ad; }
+  .clauses td, .clauses tbody th { font-size: 8.6pt; }
+  .ref { font-family: "IBM Plex Mono", Consolas, monospace; font-weight: 600; font-size: 7.2pt; color: #1f2933; }
+  /* the overview: one row a figure in five bands, a row past the zoning ruled at its two ends and keyed to its question */
+  .ovw td, .ovw tbody th { font-size: 9.6pt; padding-top: 3pt; padding-bottom: 3pt; }
+  .ovw tr.band th { padding: 10pt 0 2.5pt; font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; border-bottom: 0.6pt solid #9aa3ad; }
+  .ovw tbody tr.band:first-child th { padding-top: 5pt; }
   .ovw tr.past > :first-child, .form-cmp tr.past > :first-child { box-shadow: inset 1.6pt 0 0 #b8860b; }
   .ovw tr.past > :last-child, .form-cmp tr.past > :last-child { box-shadow: inset -1.6pt 0 0 #b8860b; }
   .ovw tbody th { padding-left: 4pt; }
   .form-cmp td:first-child { padding-left: 4pt; }
-  .chg td, .form-cmp td { font-size: 8.8pt; }
+  .chg td, .form-cmp td { font-size: 8.6pt; }
   .qt { display: inline-block; margin-left: 4pt; padding: 0 3pt; border: 0.6pt solid #7a5a00; border-radius: 2pt; font-size: 7.2pt; font-weight: 600; color: #7a5a00; }
 
   /* lists */
   ul.dots { margin: 0 0 6pt; padding-left: 11pt; }
   ul.dots li { margin: 0 0 4pt; }
-  ol.asks, ol.qs { margin: 0; padding-left: 16pt; }
+  ol.asks { margin: 0; padding-left: 16pt; }
   ol.asks li { margin: 0 0 7pt; padding-left: 2pt; }
-  ol.qs li { margin: 0 0 12pt; padding-left: 3pt; font-size: 11pt; line-height: 1.45; max-width: 7in; }
-  ol.asks li::marker, ol.qs li::marker { font-weight: 600; }
-  .sources { list-style: none; margin: 0; padding: 0; font-size: 8.4pt; columns: 2; column-gap: 0.6in; }
+  ol.asks li::marker { font-weight: 600; }
+  /* the questions, the destination of the package: each numbered large, the figures it rests on under it */
+  ol.qs { list-style: none; margin: 0; padding: 0; }
+  ol.qs li.q { display: grid; grid-template-columns: 36pt minmax(0, 1fr); column-gap: 6pt; margin: 0 0 12pt; padding: 0 0 12pt; border-bottom: 0.4pt solid #d5dae0; max-width: none; }
+  .q-n { font: 300 20pt/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; color: #14181d; }
+  .q-t { margin: 0 0 4pt; font-size: 12pt; line-height: 1.45; max-width: 6.4in; color: #14181d; }
+  .q-f { margin: 0; font-size: 8pt; color: #5f6672; max-width: 6.4in; }
+  .body.qpage { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+  .q-col { display: flex; flex-direction: column; min-height: 0; }
+  .q-contact { margin-top: auto; padding-top: 16pt; }
+  .q-contact .sig { margin-top: 4pt; }
+  .sources { list-style: none; margin: 0; padding: 0; font-size: 8.6pt; columns: 2; column-gap: 0.6in; }
   .sources li { display: grid; grid-template-columns: 26pt 1fr; padding: 3.5pt 0; border-bottom: 0.4pt solid #d5dae0; break-inside: avoid; max-width: none; }
   .url { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 7.2pt; color: #245f9c; overflow-wrap: anywhere; }
   dl.why { margin: 0; }
   dl.why > div { margin: 0 0 9pt; }
-  dl.why dt { font-weight: 600; }
+  dl.why dt { font-weight: 400; }
+  dl.why dt b { font-weight: 600; }
   dl.why dd { margin: 2pt 0 0; }
   dl.route { margin: 0 0 6pt; }
   dl.route > div { padding: 5pt 0; border-bottom: 0.4pt solid #d5dae0; }
   dl.route dt { font-size: 8pt; color: #5f6672; }
   dl.route dd { margin: 1pt 0 0; }
-  .route-box { border-top: 0.9pt solid #1f2933; padding-top: 8pt; }
+  .route-box { margin: 0; }
   .sig { margin-top: 18pt; padding-top: 8pt; border-top: 0.6pt solid #9aa3ad; }
   .sig-name { font-size: 12pt; font-weight: 500; margin: 0 0 3pt; }
 
   /* the project team */
   .team { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 16pt 0.5in; align-items: start; }
   .team.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6pt; }
-  .tm-k { margin: 0 0 6pt; font-size: 7.4pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
+  .tm-k { margin: 0 0 6pt; font-size: 7.2pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5f6672; }
   .tm-r { margin: 0 0 3pt; font-size: 8pt; color: #5f6672; }
-  .tm-v { font-size: 12.5pt; font-weight: 500; margin: 0 0 3pt; }
-  .tm-v.sm { font-size: 10.6pt; }
-  .tm-s { font-size: 9pt; color: #3d4752; margin: 0 0 2pt; }
-  .tm-about { font-size: 9pt; color: #3d4752; margin: 10pt 0 0; max-width: 4.6in; }
+  .tm-v { font-size: 12pt; font-weight: 500; margin: 0 0 3pt; }
+  .tm-v.sm { font-size: 9.6pt; font-weight: 600; }
+  .tm-s { font-size: 8.6pt; color: #3d4752; margin: 0 0 2pt; }
+  .tm-about { font-size: 8.6pt; color: #3d4752; margin: 10pt 0 0; max-width: 4.6in; }
   .tm-logo { margin: 14pt 0 0; }
   .tm-logo img { max-width: 2.2in; max-height: 0.8in; }
-  .tm-line { font-size: 9.8pt; }
+  .tm-line { font-size: 9.6pt; }
   .rule-block { margin-top: 24pt; padding-top: 12pt; border-top: 0.6pt solid #9aa3ad; }
 
   /* the contents */
-  ol.toc { list-style: none; margin: 0; padding: 0; width: 6.6in; }
-  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 9.4pt; padding: 1.6pt 0; max-width: none; }
+  .toc2 { display: grid; grid-template-columns: repeat(2, 6.6in); column-gap: 0.8in; align-items: start; }
+  ol.toc { list-style: none; margin: 0; padding: 0; }
+  ol.toc li { display: flex; justify-content: space-between; gap: 12pt; font-size: 9.6pt; padding: 2pt 0; max-width: none; }
   ol.toc li b { font-weight: 400; }
-  ol.toc .toc-sec { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: 10pt; padding-top: 4pt; }
-  ol.toc .toc-sec b { font-weight: 600; font-size: 10.2pt; }
+  ol.toc .toc-sec { align-items: baseline; font-size: 12pt; font-weight: 600; margin-top: 18pt; padding: 0 0 4pt; border-bottom: 0.6pt solid #9aa3ad; margin-bottom: 3pt; }
+  ol.toc .toc-sec:first-child { margin-top: 0; }
+  ol.toc .toc-sec i { font: 300 20pt/1 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; font-style: normal; margin-right: 10pt; }
+  ol.toc .toc-sec b { font-weight: 600; font-size: 12pt; }
   ol.toc .toc-p { padding-left: 12pt; color: #3d4752; }
   ol.toc .toc-top { color: #3d4752; }
 
@@ -1653,18 +1786,18 @@ const CSS = `
   .cv-field { position: absolute; top: 0; bottom: 0; right: 0; left: 0; background: var(--field); color: var(--field-ink); text-align: right; }
   .cv-top { position: absolute; top: 1.2in; right: 0.9in; left: 3.6in; }
   .cv-name { font: 300 58pt/1.05 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 12pt; letter-spacing: -0.015em; }
-  .cv-addr { font-size: 15pt; font-weight: 500; margin: 0; }
-  .cv-legal { font-size: 9.4pt; margin: 6pt 0 0; opacity: .9; }
+  .cv-addr { font-size: 14pt; font-weight: 500; margin: 0; }
+  .cv-legal { font-size: 9.6pt; margin: 6pt 0 0; opacity: .9; }
   .cv-mid { position: absolute; top: 5in; right: 0.9in; left: 3.6in; }
   .cv-rule { display: block; width: 4.6in; margin: 0 0 22pt auto; border-top: 0.9pt solid currentColor; opacity: .9; }
   .cv-kind { font-size: 26pt; font-weight: 400; margin: 0 0 5pt; }
-  .cv-sub { font-size: 10.4pt; margin: 0 0 3pt; }
+  .cv-sub { font-size: 12pt; margin: 0 0 3pt; }
   .cv-date { font-size: 12pt; margin: 12pt 0 8pt; }
   .cv-foot { position: absolute; bottom: 0.65in; right: 0.9in; left: 3.6in; }
   .cv-logo { display: inline-block; margin: 0 0 10pt; padding: 8pt 10pt; background: #ffffff; border-radius: 2pt; }
   .cv-logo img { display: block; max-width: 2.6in; max-height: 0.85in; }
   .cv-who { font-size: 18pt; font-weight: 600; margin: 0 0 4pt; }
-  .cv-credit { font-size: 7.6pt; margin: 14pt 0 0; opacity: .85; }
+  .cv-credit { font-size: 8pt; margin: 14pt 0 0; opacity: .85; }
   .field { background: var(--field); }
   .divider .dv-title { position: absolute; right: 0.6in; left: 3in; top: 4.6in; text-align: right; }
   .dv-name { font: 300 40pt/1.1 "IBM Plex Sans", Arial, sans-serif; margin: 0 0 16pt; color: #14181d; }
@@ -1672,7 +1805,7 @@ const CSS = `
   /* a standing: its mark and its words, readable in grey on paper */
   /* a figure's standing is words set in weight, never a glyph in a coloured disc: a City submission, not the screen's
      status board (the finish review). What meets reads plain; what goes past a limit, or waits on staff, is heavier */
-  .st { font-size: 8.6pt; font-weight: 500; color: #1f2933; }
+  .st { font-size: inherit; font-weight: 500; color: #1f2933; }
   .st-pass { font-weight: 400; }
   .st-conditional { font-weight: 600; color: #6b4a00; }
   .st-uncertain { font-weight: 600; }

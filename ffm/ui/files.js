@@ -107,6 +107,11 @@ export async function selectSite(id) {
     state.site = await api(`/api/sites/${encodeURIComponent(id)}`);
     state.siteDirty = false;
   }
+  // what the guide read belongs to the last site: cleared as soon as this one stands, not after the loads below. Loading
+  // the options draws the page, which reads the new site; clearing it after them threw that reading away and read the
+  // site a second time (9 Dec 2026, Kai: "selecting a site takes a hot second": two reads of about 0.9 s each on 375
+  // Glen Drive in the browser's engine, and the building read twice after them)
+  guide.reading = null; guide.suggestion = null; guide.mine = {}; guide.optionSeen = false;
   if (state.compareRun && !state.compareRun.startsWith((state.siteId || "") + "/")) { state.compareRun = null; setCompareNote(null); }   // a comparison never crosses sites
   renderForm($("#site-form"), SITE_FIELDS, state.site, onSiteChange);
   $("#site-dirty").hidden = !state.siteDirty;
@@ -116,7 +121,6 @@ export async function selectSite(id) {
   await loadRuns();
   fillRunSelects();
   setStep(state.step);
-  guide.reading = null; guide.suggestion = null; guide.mine = {}; guide.optionSeen = false;
   renderGuide();
   pollIssues();
 }

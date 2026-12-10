@@ -573,8 +573,20 @@ def fit_to_plans(net_area_m2: float, mins: dict[str, float], family: dict | None
     fell to zero), the floor area's count is kept and the placed number says how many of it the plans hold. Pure."""
     counts, avg = unit_mix(net_area_m2, mins, family, allowance, shares)
     alone = sum(counts.values())
-    plans = lambda c: plans_for(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits, more)
-    places = lambda c: homes_placed(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits, more)
+    # each count is laid out once (9 Dec 2026, Kai: choosing a site "takes a hot second"): the search below asks the same
+    # count again once its interval is narrower than a home, and each ask is a whole layout (375 Glen Drive: 15 layouts,
+    # 9 counts, 0.2 s of the 0.5 s on repeats). Keyed in the counts' own order, so the plans are the ones it gave before.
+    solved: dict = {}
+
+    def plans(c):
+        key = tuple(c.items())
+        if key not in solved:
+            solved[key] = plans_for(c, plate_w, plate_d, storeys, mins, building, step, core_bay_m, step_right, exits, more)
+        return solved[key]
+
+    def places(c):   # as homes_placed
+        L = plans(c)
+        return sum(int(v or 0) for v in c.values()) if L is None else int(L["units_placed"])
     placed = places(counts) if alone else 0
     if not alone or placed >= alone:
         return counts, avg, alone, alone

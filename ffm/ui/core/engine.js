@@ -181,18 +181,26 @@ export function loadEngine() {
   if (enginePromise) return enginePromise;
   enginePromise = (async () => {
     setEngineChip("Loading the rules engine, about 10 MB, once", "loading");
-    await loadScript(STATIC.pyodide_url);
-    const pyodide = await window.loadPyodide({ indexURL: STATIC.pyodide_url.replace(/pyodide\.js(\?.*)?$/, "") });
     // the engine's files are named with the build's time, so a browser never pairs this page with the last deploy's
     // engine out of its cache (Pages serves them with max-age=600)
     const v = encodeURIComponent((STATIC && STATIC.built_at) || "");
-    const files = await (await fetch(`data/engine-files.json?v=${v}`)).json();
-    for (const f of files) {
-      const r = await fetch(`engine/${f}?v=${v}`);
-      if (!r.ok) throw new Error(`engine file ${f}: ${r.status}`);
+    // the engine's own files are fetched while Pyodide starts, and all at once (9 Dec 2026: they waited for Pyodide,
+    // then came 34 requests in a row, a round trip each); they are written where the engine imports them from below
+    const filesP = (async () => {
+      const files = await (await fetch(`data/engine-files.json?v=${v}`)).json();
+      return Promise.all(files.map(async f => {
+        const r = await fetch(`engine/${f}?v=${v}`);
+        if (!r.ok) throw new Error(`engine file ${f}: ${r.status}`);
+        return [f, await r.text()];
+      }));
+    })();
+    filesP.catch(() => { /* thrown where it is awaited, below */ });
+    await loadScript(STATIC.pyodide_url);
+    const pyodide = await window.loadPyodide({ indexURL: STATIC.pyodide_url.replace(/pyodide\.js(\?.*)?$/, "") });
+    for (const [f, text] of await filesP) {
       const dir = f.split("/").slice(0, -1).join("/");
       if (dir) pyodide.FS.mkdirTree(dir);
-      pyodide.FS.writeFile(f, await r.text());
+      pyodide.FS.writeFile(f, text);
     }
     pyodide.runPython(ENGINE_SHIM);
     engine = { pyodide, run: pyodide.globals.get("ffm_run"), diff: pyodide.globals.get("ffm_diff"),

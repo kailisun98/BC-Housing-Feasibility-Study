@@ -4099,6 +4099,25 @@ the surfaces like the R1-1 tool", and "remove the board pdf button from all the 
   the walkways from floor 2, one dragged and turned, run again at x 7 m turned; on 648 Keefer St tested as R1-1, a
   changed home count kept the front stair at 1.5 m turned and the courtyard stair at 8 m.
 
+## Choosing a site, faster (9 Dec 2026)
+
+Kai: "selecting a site takes a hot second". Measured on a local copy of the web build, as an architect, on the three saved
+sites:
+- **One reading a site.** `selectSite` (files.js) clears `guide.reading` as soon as the new site stands, before the options
+  load. It used to clear it after them, which threw away the reading the option's drawing had started, so the site was
+  read twice (375 Glen Drive: two reads of about 0.9 s). The Option schedule's quiet read (`schedule.js` `fsrCap`) now
+  waits a tick and asks only if the guide's own reading has not started; `guideReadSite` redraws its floor-area line
+  (`[data-live="envelope"]`).
+- **One layout a count.** `suggest.fit_to_plans` keeps each count's layout (`solved`): its bisection asks the same counts
+  again (Glen: 15 layouts, 9 counts). Its output is unchanged on every saved site with the hash seed fixed. Found on the
+  way, not fixed: `read_site`'s `lot.yield.rule_ids` lists the FSR and height rules in either order from one process to
+  the next.
+- **The engine's files** (`core/engine.js` `loadEngine`) are fetched all at once while Pyodide starts, not one after
+  another once it has.
+- Before → after, local: engine ready 4.0–4.6 s → 2.9–3.3 s; choosing 375 Glen Drive 2.4 s → 0.9–1.0 s, 1010 Expo Blvd
+  1.3 s → 0.8–1.0 s, 998 E 19th Ave 0.4–0.6 s → 0.3 s. What is left is the reading itself in Pyodide (Glen 0.7–0.9 s,
+  mostly `lot_reading`'s layouts) and Pyodide's own start.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

@@ -5,7 +5,7 @@ import { $, cap, fmtNum, getPath, h, leadCont, pill, setPath, setStatus, toast, 
 import { guide, state } from "./core/state.js";
 import { api, postJSON } from "./core/api.js";
 import { ANSWERS, GUIDE_FIELDS, OPTION_FIELDS, shareFromScreen, SITE_FIELDS } from "./fields.js";
-import { refreshSummary, renderForm } from "./schedule.js";
+import { envelopeLive, refreshSummary, renderForm } from "./schedule.js";
 import { blankOption, blankSite, loadOptions, markStale, onOptionChange, onSiteChange } from "./files.js";
 import { fillRunSelects, loadRuns, rev } from "./runs.js";
 import { dateWords, placeRunTools, renderQuiet } from "./memo/memo.js";
@@ -284,6 +284,9 @@ export async function guideReadSite() {
     const R = await postJSON("/api/read-site", { site, as_of: $("#as-of").value || todayISO() });
     if (state.site !== site) return;      // another site was chosen meanwhile: its own read follows
     guide.reading = R; guide.readFailedFor = null;
+    // the Option schedule's floor-area line waits on this reading (schedule.js fsrCap no longer asks for its own)
+    const live = $('[data-live="envelope"]');
+    if (live && state.option) live.innerHTML = envelopeLive(state.option);
     renderSiteReading(guide.reading);
   } catch (e) {
     guide.readFailedFor = site;

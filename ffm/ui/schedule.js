@@ -371,12 +371,18 @@ function fsrCap(o) {
     const key = `${site.id || site.address || ""}|${site.site_area_m2 || ""}|${site.tested_district || ""}`;
     if (readingAsked !== key && !guide.busy.read) {
       readingAsked = key;
-      postJSON("/api/read-site", { site, as_of: ($("#as-of") || {}).value || todayISO() }).then(r => {
-        if (state.site !== site || guide.reading) return;
-        guide.reading = r;
-        const live = $('[data-live="envelope"]');
-        if (live) live.innerHTML = envelopeLive(state.option);
-      }).catch(() => { /* no cap is offered; the run still tests the FSR */ });
+      // asked after the drawing that called it, and only if the guide's own reading has not started by then (9 Dec
+      // 2026: choosing a site drew this schedule just before the guide read the site, so the site was read twice; the
+      // guide's reading redraws this line when it comes, guide.js guideReadSite)
+      setTimeout(() => {
+        if (state.site !== site || guide.reading || guide.busy.read) return;
+        postJSON("/api/read-site", { site, as_of: ($("#as-of") || {}).value || todayISO() }).then(r => {
+          if (state.site !== site || guide.reading) return;
+          guide.reading = r;
+          const live = $('[data-live="envelope"]');
+          if (live) live.innerHTML = envelopeLive(state.option);
+        }).catch(() => { /* no cap is offered; the run still tests the FSR */ });
+      }, 0);
     }
     return null;
   }

@@ -119,9 +119,12 @@ export async function policyRead({ c0, lots, masses, streets, stations }) {
 const m = x => `${fmtNum(Math.round(x))} m`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function policyHtml(P, busy, open, items) {
-  if (busy) return `<details class="pl-policy pl-fold"${open ? " open" : ""}><summary>Policies to weigh <span class="cont">· reading…</span></summary><p class="pl-fine">Reading the heritage register and the parks round the lots…</p></details>`;
-  if (!P) return "";
+/* The policies as one step of the scheme sheet (9 Dec 2026, the sheet's UX pass: the planner's sections are the
+   architect's numbered steps, each its title and a line until opened): {key, title, sum, body}, or null before a read. */
+export function policyParts(P, busy, items) {
+  const step = (sum, body) => ({ key: "policy", title: "Policies to weigh", sum, body });
+  if (busy) return step("reading…", `<p class="pl-fine">Reading the heritage register and the parks round the lots…</p>`);
+  if (!P) return null;
   const her = P.heritage;
   const herLine = !her ? "" : her.on.length
     ? `On the Vancouver Heritage Register: ${her.on.map(x => `${h(x.address)}${x.name ? ` (${h(x.name)})` : ""}, group ${h(x.group || "not given")}${x.designated ? ", designated" : ""}`).join("; ")}. A rezoning that removes it is the heritage group's to weigh.`
@@ -154,14 +157,12 @@ export function policyHtml(P, busy, open, items) {
   };
   const flag = { heritage: !!((her && her.on.length) || (ch && ch.length)), parks: shaded.length > 0, srp: false, tenants: false };
   const pol = (k, title, body) => `<li><details class="pl-pol${flag[k] ? " is-flag" : ""}" data-pol="${k}"${(items || {})[k] ? " open" : ""}><summary><b>${h(title)}</b> <span class="cont">· ${h(gists[k])}</span></summary><p>${body}</p></details></li>`;
-  return `<details class="pl-policy pl-fold"${open ? " open" : ""}><summary>Policies to weigh <span class="cont">· 4 policies${flags.length ? `; to look at: ${h(flags.join(", "))}` : ", nothing flagged"}</span></summary>
-      <ul class="pl-policy-l">
+  return step(`4 policies${flags.length ? `; to look at: ${h(flags.join(", "))}` : ", nothing flagged"}`, `<ul class="pl-policy-l">
         ${pol("heritage", "Heritage and character", `${herLine || "The heritage register was not read."} ${charLine}`)}
         ${pol("parks", "Shadows on parks", `${parkLine || "The parks were not read."} Drawn from the scheme's masses on flat ground; a first reading, not the City's shadow study.`)}
         ${pol("srp", "Secured Rental Policy, location", `${cap(srpFacts)}. The policy's own tests (which streets, how near shops, transit and parks) are not in the rules: read these facts against it.`)}
         ${pol("tenants", "Rental housing stock and tenant relocation", "The Rental Housing Stock ODP and the Tenant Relocation and Protection Policy: whether they apply turns on the rental homes standing today and who lives in them, which the City's open data does not say. Ask the applicant for the tenancies. Not read here.")}
       </ul>
       ${P.problems.length ? `<p class="pl-fine warn-text">${h(P.problems.join("; "))}.</p>` : ""}
-      <p class="pl-fine">From the City of Vancouver's open data (the heritage register, parks). None of these policies is in the rules: nothing here passes or fails.</p>
-    </details>`;
+      <p class="pl-fine">From the City of Vancouver's open data (the heritage register, parks). None of these policies is in the rules: nothing here passes or fails.</p>`);
 }

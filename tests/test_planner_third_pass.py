@@ -240,11 +240,8 @@ class TheSchemeSheetInKaisOrder(unittest.TestCase):
         cls.srv = (UI / "server.py").read_text(encoding="utf-8")
 
     def test_the_rezoning_then_the_policies_then_the_responses(self):
-        body = self.pl[self.pl.index("const rz = rezoningHtml(SR);"):]
-        body = body[:body.index("</details>`;")]
-        lead, pol, res = body.index("${rz || scheme}"), body.index("${policyHtml("), body.index("${resolveHtml(S, SR, rd)}")
-        self.assertLess(lead, pol)
-        self.assertLess(pol, res)
+        # the steps in Kai's order; the scheme's own figures lead only where no rezoning is asked
+        self.assertIn("const parts = (rz ? [rz, pol, res, own] : [own, pol, res]).filter(Boolean);", self.pl)
 
     def test_each_item_takes_a_comment_and_the_planner_adds_their_own(self):
         self.assertIn('placeholder="Add a comment…"', self.pl)
@@ -276,9 +273,15 @@ class TheSheetLighter(unittest.TestCase):
         for k in ("heritage", "parks", "srp", "tenants"):
             self.assertIn(f'pol("{k}", ', self.pol)
 
-    def test_the_rezoning_and_the_items_stay_open_by_default(self):
-        self.assertIn('id="pl-rz"${V.rzOpen ?? true ? " open" : ""}', self.pl)
-        self.assertIn('id="pl-resolve"${V.resolveOpen ?? true ? " open" : ""}', self.pl)
+    def test_the_scheme_reads_as_the_architects_steps(self):
+        """9 Dec 2026, Kai: "too much clutter in the planner left tab … best practices similar to the other role tools"."""
+        self.assertIn('<ol class="arch-steps pl-steps pl-scheme-steps">', self.pl)
+        self.assertIn("const open = V.schemeStep === undefined ? p.key === first : V.schemeStep === p.key;", self.pl)
+        self.assertIn('V.schemeStep = b.getAttribute("aria-expanded") === "true" ? "" : k;', self.pl)
+        self.assertIn("export function policyParts(P, busy, items)", self.pol)
+        self.assertIn(".pl-scheme.is-open { margin: 0; padding: 0; border: 0;", self.css)
+        self.assertNotIn("pl-res-tag", self.pl + self.css)
+        self.assertNotIn("inset 2px 0 0 var(--c-envelope-line)", self.css)     # no bar down one side of an item
 
     def test_the_panel_widens_by_its_grip_its_keys_or_wider(self):
         self.assertIn('id="pl-sheet-grip" role="separator"', self.pl)

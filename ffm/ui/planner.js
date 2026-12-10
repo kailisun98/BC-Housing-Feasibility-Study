@@ -16,7 +16,7 @@ import { api, postJSON } from "./core/api.js";
 import { loadLeaflet, testableDistricts } from "./route-stage.js";
 import { syncRunButton } from "./runs.js";
 import { sunShadows, tok } from "./figures/common.js";
-import { policyHtml, policyRead } from "./planner-policy.js";
+import { policyParts, policyRead } from "./planner-policy.js";
 import { homesHtml, homesOf, homesPrint } from "./planner-homes.js";
 import { NOTE_MAX, OWN, isOwn, ownComments, OUTCOMES, answered, takeServerResponses, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
 import { KEPT_MAX, defaultName, downloadComparison, downloadReport, downloadView, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, sameScenario, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
@@ -149,7 +149,7 @@ function restoreScheme() {
   return standScheme(k.scheme, "kept");
 }
 function standScheme(scheme, how) {
-  V.scheme = scheme; V.schemeWant = true; V.sheetOpen = true; V.openId = ""; V.stepsOpen = false; V.revPick = "";
+  V.scheme = scheme; V.schemeWant = true; V.sheetOpen = true; V.openId = ""; V.stepsOpen = false; V.revPick = ""; V.schemeStep = undefined;
   keepScheme(V.scheme, V.front);
   // the district the architect tested is read beside the zoning in force from the start (9 Dec 2026, Kai: the sheet read
   // a rezoning scheme against RT-3 only, until a district was chosen in step 2). The scheme is always read against its
@@ -1740,10 +1740,11 @@ function schemeHtml(R) {
   // district it asks for, what is left for the planner to resolve, then each figure schedule by schedule, folded
   const f = S.from, SR = R && R.scheme;
   const nLots = SR && SR.lots ? SR.lots.length : 0;
-  const head = `<p class="pl-scheme-who">From ${h(f.by ? `${f.by}, the ${f.role}` : `the ${f.role}`)}${f.on ? ` · ${h(dateWords(f.on))}` : ""}</p>
-      <p class="pl-scheme-name">${h(S.label)}</p>${f.note ? `<p class="pl-fine">"${h(f.note)}"</p>` : ""}`;
+  // the scheme's name and who sent it sit on the panel, unboxed, as the architect's site does (the sheet's UX pass)
+  const head = `<div class="pl-scheme-top"><p class="pl-scheme-name">${h(S.label)}</p>
+      <p class="pl-scheme-who">From ${h(f.by ? `${f.by}, the ${f.role}` : `the ${f.role}`)}${f.on ? ` · ${h(dateWords(f.on))}` : ""}</p>${f.note ? `<p class="pl-fine">"${h(f.note)}"</p>` : ""}</div>`;
   let body;
-  if (!SR) body = `<p class="pl-prompt">${V.busy || V.schemeWant ? "Reading it against the zoning…" : "It is read once the lots under it are chosen."}</p>`;
+  if (!SR) body = `<p class="pl-prompt pl-scheme-wait">${V.busy || V.schemeWant ? "Reading it against the zoning…" : "It is read once the lots under it are chosen."}</p>`;
   else {
     const g = SR.figures;
     // the reading the figures are set against: the district tested (the rezoning asked) where there is one
@@ -1774,36 +1775,50 @@ function schemeHtml(R) {
         <tbody>${r.rows.map(x => `<tr><th scope="row">${h(x.figure)}</th><td>${h(val(x.figure, x.scheme))}</td><td>${h(val(x.figure, x.limit))}</td><td>${x.status === "info" ? h(x.words) : marked(x.status, x.words)}</td></tr>`).join("")}</tbody></table>`).join("");
     recordReading(S, SR, rd);
     // the order the planner reads it in (9 Dec 2026, Kai: "first show what the rezoning changes, then the policies to
-    // consider, and then the responses below"); the scheme's own figures follow, and lead where no rezoning is asked
-    // each section folded to its one line by default (9 Dec 2026, Kai: "the text is a little overwhelming. collapse the
-    // text by default"); a fold opened stays open while the sheet is drawn again
-    const rz = rezoningHtml(SR);
+    // consider, and then the responses below"); the scheme's own figures follow, and lead where no rezoning is asked.
+    // Each is a numbered step as in the architect's panel, its title and one line until opened, one open at a time
+    // (9 Dec 2026, Kai: "too much clutter in the planner left tab … best practices similar to the other role tools")
+    const rz = rezoningParts(SR);
+    const pol = policyParts(V.policy && V.policy.key === schemeKeyOf(S) ? V.policy.data : null, V.policy && V.policy.busy, V.policyItems);
+    const res = resolveParts(S, SR, rd);
     const gist = [g.height_m != null ? `${fmtNum(g.height_m)} m` : "", g.fsr != null ? `FSR ${fmtNum(g.fsr)}` : "", g.homes ? `${fmtNum(g.homes)} homes` : ""].filter(Boolean).join(" · ");
-    const scheme = rz ? `<details class="pl-scheme-own pl-fold"${V.schemeOwnOpen ? " open" : ""}><summary><h3 class="pl-resolve-h">The scheme <span class="cont">· ${h(gist || `against ${rd.district || "the zoning"}`)}</span></h3></summary>${tiles}${facts}</details>` : `${tiles}${facts}`;
-    body = `${rz || scheme}
-      ${policyHtml(V.policy && V.policy.key === schemeKeyOf(S) ? V.policy.data : null, V.policy && V.policy.busy, V.policyOpen ?? true, V.policyItems)}
-      ${resolveHtml(S, SR, rd)}
-      ${rz ? scheme : ""}
+    const own = { key: "scheme", title: "The scheme's figures", sum: h(gist || `against ${rd.district || "the zoning"}`), body: `${tiles}${facts}
       ${revisionHtml(S, SR, rd, V.revPick, V.revOpen)}
       <details class="pl-scheme-more pl-fold"${V.schemeTablesOpen ? " open" : ""}><summary>Each figure, schedule by schedule</summary>
         <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h(tenure || "the tenure in the test")}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}. ${h(fmtNum(g.storeys || 0))} storeys, ${h(fmtNum(Math.round(g.footprint_m2)))} m² on the ground.</p>
         ${tables}
         <p class="pl-fine">The schedule's limits and the yards the tool reads, as for any lot here; the architect's own checks are in their memo. Rules as of ${h(R.as_of)}.</p>
-      </details>`;
+      </details>` };
+    const parts = (rz ? [rz, pol, res, own] : [own, pol, res]).filter(Boolean);
+    body = `<ol class="arch-steps pl-steps pl-scheme-steps">${parts.map((p, i) => schemeStepHtml(p, i + 1, parts[0].key)).join("")}</ol>`;
   }
-  return `<section class="pl-scheme pl-after is-open" id="pl-scheme" aria-labelledby="pl-sheet-h">
+  return `<section class="pl-scheme is-open" id="pl-scheme" aria-labelledby="pl-sheet-h">
       ${head}${body}
       <p class="pl-scheme-actions"><button type="button" class="btn btn-small btn-quiet" id="pl-scheme-drop">Take it off the map</button>${file}</p></section>`;
+}
+
+/* A step of the scheme sheet, drawn as the planner's own steps are (.arch-step): its number, title and one line, its
+   body only while open. One is open at a time; the first opens by itself on a scheme newly opened (V.schemeStep unset). */
+function schemeStepHtml(p, n, first) {
+  const open = V.schemeStep === undefined ? p.key === first : V.schemeStep === p.key;
+  return `<li class="arch-step${open ? " expanded" : ""}${p.done ? " done" : ""}" id="pl-ss-${p.key}">
+      <h3><button type="button" class="arch-step-h pl-sstep-h" data-sstep="${p.key}" aria-expanded="${open}"${open ? ` aria-controls="pl-ss-body-${p.key}"` : ""}>
+        <span class="arch-n">${p.done ? `${CHECK}<span class="sr-only">done:</span>` : n}</span>
+        <span class="arch-t">${h(p.title)}</span>
+        <span class="arch-s">${p.sum}</span>
+      </button></h3>
+      ${open ? `<div class="arch-step-body" id="pl-ss-body-${p.key}">${p.body}</div>` : ""}
+    </li>`;
 }
 
 /* What the rezoning the scheme asks for would change (9 Dec 2026, Kai: "a highlighted comparison of what has been
    proposed as changes with a rezoning"): each figure's limit under the zoning in force beside the district tested, the
    limits the rezoning moves marked, and the scheme's own figure read against the district asked. Only where the scheme
    is read against a tested district and the zoning in force both. */
-function rezoningHtml(SR) {
+function rezoningParts(SR) {
   const asked = (SR.readings || []).find(r => r.asked) || (SR.readings || []).find(r => r.basis === "tested" && !r.planner);
   const now = (SR.readings || []).find(r => r.basis !== "tested");
-  if (!asked || !now) return "";
+  if (!asked || !now) return null;
   const figs = [];
   for (const r of [asked, now]) for (const x of r.rows || []) if (!figs.includes(x.figure)) figs.push(x.figure);
   const of = (r, k) => (r.rows || []).find(x => x.figure === k) || {};
@@ -1829,14 +1844,13 @@ function rezoningHtml(SR) {
         <td class="pl-rz-asked">${h(val(k, b.limit))}${dir ? `<span class="pl-rz-dir" aria-label="${dir === "up" ? "raised" : "lowered"}">${dir === "up" ? "▲" : "▼"}</span>` : ""}</td>
         <td>${st ? marked(st, val(k, scheme)) : h(val(k, scheme))}</td></tr>`;
   }).join("");
-  const said = moved.length ? `Rezoning to ${asked.district} moves ${moved.join(", ")}.` : `Rezoning to ${asked.district} moves none of the limits read here.`;
-  return `<details class="pl-rezoning pl-fold" id="pl-rz"${V.rzOpen ?? true ? " open" : ""}>
-      <summary><h3 class="pl-resolve-h" id="pl-rz-h">What the rezoning changes <span class="cont">· ${h(now.district || "in force")} to ${h(asked.district)} · ${moved.length ? `${moved.length} limit${moved.length === 1 ? "" : "s"} moved` : "no limit moved"}</span></h3></summary>
-      <p class="pl-rz-said">${h(said)}</p>
-      <table class="pl-rz-t"><thead><tr><th scope="col">Limit</th><th scope="col">${h(now.district || "In force")} today</th><th scope="col">${h(asked.district)} asked</th><th scope="col">The scheme</th></tr></thead>
+  // the table says what moved, marked; the sentence that repeated it row by row is gone (the sheet's UX pass)
+  return { key: "rz", title: "What the rezoning changes",
+    sum: `${h(now.district || "in force")} to ${h(asked.district)} · ${moved.length ? `${moved.length} limit${moved.length === 1 ? "" : "s"} moved` : "no limit moved"}`,
+    body: `<table class="pl-rz-t"><caption class="sr-only">${h(moved.length ? `Rezoning to ${asked.district} moves ${moved.join(", ")}.` : `Rezoning to ${asked.district} moves none of the limits read here.`)}</caption>
+        <thead><tr><th scope="col">Limit</th><th scope="col">${h(now.district || "In force")} today</th><th scope="col">${h(asked.district)} asked</th><th scope="col">The scheme</th></tr></thead>
         <tbody>${rows}</tbody></table>
-      <p class="pl-fine">Marked rows are the limits the rezoning moves; the scheme's figure is read against ${h(asked.district)}. A height is the most a building of the scheme's type may stand; the test below draws the whole storeys that fit under it.</p>
-    </details>`;
+      <p class="pl-fine">Marked rows are the limits the rezoning moves; the scheme's figure is read against ${h(asked.district)}. A height is the most a building of the scheme's type may stand; Test it yourself draws the whole storeys that fit under it.</p>` };
 }
 
 /* A stepped scheme (a mass in tiers): the storeys of its lowest tier, and the ground the top tier covers against the
@@ -1878,7 +1892,7 @@ function planningOwns(it, S) {
   if (raw && /^cov\.[a-z0-9_]+\.(outright_|setbacks|uses|site_coverage)/.test(raw.rule_id)) return true;
   return PLANNING_WHO.test(it.who || "");
 }
-function resolveHtml(S, SR, rd) {
+function resolveParts(S, SR, rd) {
   const resp = responsesOf(S);
   const mine = [], others = [];
   // the scheme against the district it asks for (the zoning in force where it asks for none): what breaks it; on a
@@ -1924,7 +1938,7 @@ function resolveHtml(S, SR, rd) {
     const r = resp[it.id] || {}, done = answered(r), nid = `pl-res-n-${it.planning ? "p" : "o"}${i}`;
     return `<li class="pl-res${done ? " is-done" : ""}${it.planning ? " is-planning" : ""}" data-res-row="${h(it.id)}">
       <div class="pl-res-head"><span class="pl-res-dot is-${h(it.status)}" aria-hidden="true"></span>
-      <span class="pl-res-t">${it.planning ? `<span class="pl-res-tag">Planning</span>` : ""}<b>${h(it.title)}</b><span class="pl-res-w">${h(it.words.charAt(0).toUpperCase() + it.words.slice(1))}</span>
+      <span class="pl-res-t"><b>${h(it.title)}</b><span class="pl-res-w">${h(it.words.charAt(0).toUpperCase() + it.words.slice(1))}</span>
         ${it.who ? `<details class="pl-res-who"><summary>Who</summary>${h(it.who.charAt(0).toUpperCase() + it.who.slice(1))}</details>` : ""}</span></div>
       <div class="pl-res-answer">
         <select data-outcome="${h(it.id)}" aria-label="Your response to ${h(it.title)}">${OUTCOMES.map(([k, w]) => `<option value="${k}"${(r.outcome || "") === k ? " selected" : ""}>${h(w)}</option>`).join("")}</select>
@@ -1945,22 +1959,25 @@ function resolveHtml(S, SR, rd) {
       </div></li>`;
   };
   const open = mine.filter(it => !answered(resp[it.id])).length;
-  return `<details class="pl-resolve pl-fold" id="pl-resolve"${V.resolveOpen ?? true ? " open" : ""}>
-      <summary><h3 class="pl-resolve-h">For you to resolve <span class="cont">· ${resolveCount(open, mine.length, nPlan)}${own.length ? ` · ${own.length} comment${own.length === 1 ? "" : "s"} of yours` : ""}</span></h3></summary>
-      ${mine.length ? `<ul class="pl-res-list">${mine.map(li).join("")}</ul>` : ""}
+  // planning's own items under one label, the rest of the City's under another (the sheet's UX pass: a "Planning" tag
+  // and a tinted bar on each item had said the same thing three times over)
+  const plan = mine.filter(it => it.planning), city = mine.filter(it => !it.planning);
+  const group = (label, items, at) => (items.length ? `<p class="pl-sub">${label}</p><ul class="pl-res-list is-city">${items.map((it, i) => li(it, i + at)).join("")}</ul>` : "");
+  const body = `<div class="pl-resolve" id="pl-resolve">
+      ${mine.length ? `${group(`For planning · ${plan.length}`, plan, 0)}${group(`Elsewhere at the City · ${city.length}`, city, plan.length)}` : `<p class="pl-fine">Nothing in the scheme asks the City.</p>`}
       ${others.length ? `<details class="pl-res-others pl-fold"${V.othersOpen ? " open" : ""}><summary>${others.length} more for the architect or others</summary><ul class="pl-res-list">${others.map((it, i) => li(it, i + mine.length)).join("")}</ul></details>` : ""}
-      <div class="pl-res-mine">
-        <h4 class="pl-res-mine-h">Your comments${own.length ? ` <span class="cont">· ${own.length}</span>` : ""}</h4>
-        ${own.length ? `<ul class="pl-res-own">${own.map(ownLi).join("")}</ul>` : ""}
-        <div class="pl-res-add">
-          <label class="sr-only" for="pl-res-add-t">A comment of your own</label>
-          <textarea id="pl-res-add-t" rows="2" maxlength="${NOTE_MAX}" placeholder="A point the list does not raise: it goes into the letter">${h(V.ownDraft || "")}</textarea>
-          <button type="button" class="btn btn-small" id="pl-res-add">Add the comment</button>
-        </div>
+      <p class="pl-sub">Your comments${own.length ? ` · ${own.length}` : ""}</p>
+      ${own.length ? `<ul class="pl-res-own">${own.map(ownLi).join("")}</ul>` : ""}
+      <div class="pl-res-add">
+        <label class="sr-only" for="pl-res-add-t">A comment of your own</label>
+        <textarea id="pl-res-add-t" rows="2" maxlength="${NOTE_MAX}" placeholder="A point the list does not raise: it goes into the letter">${h(V.ownDraft || "")}</textarea>
+        <button type="button" class="btn btn-small" id="pl-res-add">Add the comment</button>
       </div>
       <p class="pl-res-letter"><button type="button" class="btn btn-small" id="pl-letter-open">Draft the pre-application letter</button>
-        <span class="pl-fine">Built from these items and your responses; kept in this browser with the scheme, and in its link and printed page.</span></p>
-    </details>`;
+        <span class="pl-fine">From these items and your responses.</span></p>
+    </div>`;
+  return { key: "resolve", title: "For you to resolve", done: mine.length > 0 && open === 0,
+    sum: `${resolveCount(open, mine.length, nPlan)}${own.length ? ` · ${own.length} comment${own.length === 1 ? "" : "s"} of yours` : ""}`, body };
 }
 const resolveCount = (open, all, nPlan) => (all ? `${open} of ${all} open${nPlan ? `, ${nPlan} for planning` : ""}` : "nothing asked of the City");
 
@@ -2528,6 +2545,14 @@ function wire(root) {
     chrome();
     const again = document.getElementById(`pl-step-${n}`); if (again) again.focus({ preventScroll: true });
   }));
+  // a scheme step's head opens it and folds the one that was open (the architect's panel opens one step at a time)
+  $$(".pl-sstep-h", root).forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.sstep;
+    V.schemeStep = b.getAttribute("aria-expanded") === "true" ? "" : k;
+    chrome();
+    const again = document.querySelector(`.pl-sstep-h[data-sstep="${k}"]`);
+    if (again) { again.focus({ preventScroll: true }); again.scrollIntoView({ block: "nearest" }); }
+  }));
   const tested = $("#pl-tested", root);
   const frontSel = $("#pl-front", root);
   if (frontSel) frontSel.addEventListener("change", () => { V.front = frontSel.value; if (V.scheme) keepScheme(V.scheme, V.front); retest(() => `The front is ${frontSel.value || "the shorter side on a street"} for every reading of these lots; the other street's side takes the exterior side yard.`); });
@@ -2637,7 +2662,7 @@ function wire(root) {
   const sBox = $("details#pl-scheme", root); if (sBox) sBox.addEventListener("toggle", () => { V.schemeBox = sBox.open; });
   // with a scheme open: the test folded under it, the tables, the others' items, and a tick for each item resolved
   const folds = [["details.pl-steps-fold", "stepsOpen"], ["details.pl-scheme-more", "schemeTablesOpen"], ["details.pl-homes", "homesOpen"], ["details.pl-res-others", "othersOpen"],
-    ["details#pl-rz", "rzOpen"], ["details.pl-policy", "policyOpen"], ["details#pl-resolve", "resolveOpen"], ["details.pl-scheme-own", "schemeOwnOpen"], ["details#pl-revisions", "revOpen"]];
+    ["details#pl-revisions", "revOpen"]];
   for (const [sel, key] of folds) { const d = $(sel, root); if (d) d.addEventListener("toggle", () => { V[key] = d.open; }); }
   $$("details.pl-pol", root).forEach(d => d.addEventListener("toggle", () => { V.policyItems = { ...(V.policyItems || {}), [d.dataset.pol]: d.open }; }));
   $$("[data-outcome]", root).forEach(c => c.addEventListener("change", () => {
@@ -2647,9 +2672,9 @@ function wire(root) {
     const row = c.closest(".pl-res"); if (row) row.classList.toggle("is-done", !!c.value);
     // the count in the heading follows without drawing the sheet again (focus stays on the select); the planning
     // count is kept (the planner's second walk: it dropped on the first tick)
-    const list = $("#pl-resolve", root), sels = list ? $$(":scope > .pl-res-list [data-outcome]", list) : [];
-    const cnt = list && $(".pl-resolve-h .cont", list);
-    if (cnt && sels.length) cnt.textContent = `· ${resolveCount(sels.filter(b => !b.value).length, sels.length, list.querySelectorAll(":scope > .pl-res-list .is-planning").length)}`;
+    const list = $("#pl-resolve", root), sels = list ? $$(".pl-res-list.is-city [data-outcome]", list) : [];
+    const cnt = $("#pl-ss-resolve .arch-s", root);
+    if (cnt && sels.length) cnt.textContent = cnt.textContent.replace(/^[^·]*open(, \d+ for planning)?/, resolveCount(sels.filter(b => !b.value).length, sels.length, list.querySelectorAll(".pl-res-list.is-city .is-planning").length));
     setStatus(`${outcomeWord(c.value)}: kept with the scheme in this browser.`, "ok");
   }));
   $$("[data-note]", root).forEach(c => c.addEventListener("change", () => {

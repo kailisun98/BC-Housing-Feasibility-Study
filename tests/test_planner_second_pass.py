@@ -157,9 +157,10 @@ class SchemeInOneColumn(unittest.TestCase):
         # existing column, show a highlighted comparison of what has been proposed as changes with a rezoning"
         self.assertIn("function planningOwns(it, S)", self.pl)
         self.assertIn("(b.planning - a.planning)", self.pl)
-        self.assertIn('<span class="pl-res-tag">Planning</span>', self.pl)
-        self.assertIn("function rezoningHtml(SR)", self.pl)
-        self.assertIn("const rz = rezoningHtml(SR);", self.pl)
+        # since the sheet's UX pass (9 Dec 2026) planning's items sit under their own label, not a tag on each
+        self.assertIn('group(`For planning · ${plan.length}`, plan, 0)', self.pl)
+        self.assertIn("function rezoningParts(SR)", self.pl)
+        self.assertIn("const rz = rezoningParts(SR);", self.pl)
         self.assertIn("What the rezoning changes", self.pl)
 
     def test_open_items_travel_with_the_scheme_but_not_to_the_engine(self):

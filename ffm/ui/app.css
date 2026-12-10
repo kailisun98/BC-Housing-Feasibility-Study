@@ -3275,7 +3275,11 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
 .ax-scheme.top { fill: color-mix(in srgb, var(--c-scheme) 45%, var(--c-paper)); }
 .pl-key i.k-scheme { background: color-mix(in srgb, var(--c-scheme) 70%, transparent); border-color: var(--c-scheme-deep); }
 .pl-scheme { margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.pl-scheme.is-open { border-color: color-mix(in srgb, var(--c-scheme) 55%, var(--line)); }
+/* a scheme open: on the panel itself, unboxed, as the architect's site is (9 Dec 2026, the sheet's UX pass) */
+.pl-scheme.is-open { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.pl-scheme-top { padding: 12px 14px 8px; }
+.pl-scheme.is-open > .pl-scheme-actions { margin: 0; padding: 4px 14px 12px; }
+.pl-scheme-wait { margin: 0; padding: 4px 14px 8px; }
 details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); color: var(--ink); min-height: 24px; }
 .pl-scheme-h { margin: 0 0 4px; font: 600 11px/1.3 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--c-scheme-deep); }
 .pl-scheme-from { margin: 0; font-size: 13px; line-height: 1.4; }
@@ -3301,9 +3305,6 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-tile.is-conditional .pl-tile-v { color: var(--st-conditional-text); }
 .pl-tile.is-pass .pl-tile-v { color: var(--st-pass-text); }
 .pl-scheme-facts { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
-.pl-resolve { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.pl-resolve-h { margin: 0 0 4px; font: 600 13px/1.3 var(--sans); color: var(--ink); }
-.pl-resolve-h .cont { font-weight: 400; color: var(--muted); }
 .pl-res-list { list-style: none; margin: 0; padding: 0; }
 .pl-res { border-bottom: 1px solid var(--line); }
 .pl-res label { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
@@ -3313,8 +3314,6 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-res-dot.is-conditional { background: var(--st-conditional); }
 .pl-res-dot.is-uncertain { background: var(--st-uncertain); }
 /* what the rezoning changes: in force beside asked, the moved limits washed (9 Dec 2026) */
-.pl-rezoning { margin-top: 12px; padding: 10px 10px 4px; border: 1px solid color-mix(in srgb, var(--c-envelope-line) 45%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--c-envelope) 6%, transparent); }
-.pl-rz-said { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
 .pl-rz-t { width: 100%; border-collapse: collapse; font-size: 12px; }
 .pl-rz-t th, .pl-rz-t td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 .pl-rz-t thead th { font-weight: 600; font-size: 11px; color: var(--muted); }
@@ -3323,10 +3322,6 @@ details.pl-scheme > summary { cursor: pointer; font: 600 13px/1.3 var(--sans); c
 .pl-rz-dir { margin-left: 4px; font-size: 9px; }
 .pl-rz-note { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); }
 .pl-rz-t tr.is-estimate td { color: var(--muted); }
-/* the planning department's own items: a tag, a wash and a rule on the left, first in the list (9 Dec 2026) */
-.pl-res.is-planning { background: color-mix(in srgb, var(--c-envelope) 9%, transparent); box-shadow: inset 2px 0 0 var(--c-envelope-line); padding-left: 6px; margin-left: -6px; }
-.pl-res-tag { display: inline-block; margin: 0 0 2px; padding: 1px 6px; border-radius: 999px; font: 600 10.5px/1.5 var(--sans); letter-spacing: .02em; color: var(--c-envelope-line); background: color-mix(in srgb, var(--c-envelope) 18%, transparent); }
-.pl-res.is-done .pl-res-tag { opacity: .5; }
 .pl-res-t b { display: block; font-weight: 600; }
 .pl-res-w { display: block; }
 .pl-res-who { display: block; font-size: 11.5px; color: var(--muted); }
@@ -3367,28 +3362,21 @@ details.pl-res-who > summary { cursor: pointer; width: max-content; min-height: 
 /* the planner's comments (9 Dec 2026, Kai): a comment box on each item that grows with its text, your own comments and
    a box to add one; the scheme's own figures under a head where the rezoning leads */
 .pl-res-answer textarea.pl-res-note { resize: vertical; field-sizing: content; min-height: 30px; max-height: 12em; line-height: 1.4; }
-.pl-res-mine { margin-top: 10px; }
-.pl-res-mine-h { margin: 0 0 4px; font: 600 12.5px/1.3 var(--sans); color: var(--ink); }
-.pl-res-mine-h .cont { font-weight: 400; color: var(--muted); }
 .pl-res-own { list-style: none; margin: 0; padding: 0; }
 /* your own comment: its text the full width, its outcome and Remove under it */
 .pl-res.is-own .pl-res-answer { grid-template-columns: minmax(0, 13em) auto; justify-content: space-between; padding: 6px 0; align-items: start; }
 .pl-res.is-own .pl-res-answer textarea.pl-res-note { grid-column: 1 / -1; order: -1; }
 .pl-res-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
 .pl-res-add textarea { min-height: 44px; font: 12px/1.4 var(--sans); color: var(--ink); background: var(--panel, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; resize: vertical; field-sizing: content; max-height: 12em; }
-.pl-scheme-own { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 @media (max-width: 520px) { .pl-res-add { grid-template-columns: minmax(0, 1fr); } }
-/* the scheme sheet's folds (9 Dec 2026): each section a line with a turning arrow, folded or open as the planner leaves it;
-   its count or gist after its name; the heading inside a summary keeps the sheet's outline */
+/* the folds inside a scheme step (9 Dec 2026): a line with a turning arrow, its count or gist after its name */
 .pl-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; min-height: 30px; padding: 4px 0; }
 .pl-fold > summary::-webkit-details-marker { display: none; }
 .pl-fold > summary::before { content: ""; flex: none; width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px; border-color: transparent transparent transparent var(--muted); transform: translateY(-1px); transition: transform .15s ease; }
 .pl-fold[open] > summary::before { transform: translateY(-1px) rotate(90deg); }
-.pl-fold > summary .pl-resolve-h { margin: 0; }
 .pl-fold > summary .cont { font-weight: 400; color: var(--muted); }
-.pl-fold > summary:hover .pl-resolve-h, .pl-fold > summary:hover { color: var(--ink); }
+.pl-fold > summary:hover { color: var(--ink); }
 .pl-fold > summary:focus-visible { outline: 2px solid var(--c-envelope-line); outline-offset: 2px; border-radius: 4px; }
-.pl-rezoning:not([open]) { padding-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .pl-fold > summary::before { transition: none; } }
 /* the policies, each a line (its name and a few words) that opens on its reading; a flagged one marked */
 ul.pl-policy-l { list-style: none; margin: 2px 0 0; padding: 0; }
@@ -3411,6 +3399,10 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .planner.has-sheet .pl-chrome { left: calc(var(--pl-sheet-w) + 24px); }
 .planner.has-sheet .leaflet-bottom.leaflet-left { left: calc(var(--pl-sheet-w) + 12px); }
 .planner.has-sheet .pl-caption { left: calc(var(--pl-sheet-w) + 24px); max-width: calc(100vw - var(--pl-sheet-w) - 88px); }
+/* beside a widened panel the key is narrow: its rows and a long key's words wrap inside it, never past the window */
+.planner.has-sheet .pl-caption .pl-keys { max-width: 100%; min-width: 0; }
+.planner.has-sheet .pl-caption .pl-key { white-space: normal; }
+.planner.has-sheet .pl-caption .pl-key > i { flex: none; }
 .pl-sheet-acts { display: inline-flex; gap: 4px; }
 .pl-sheet-grip { position: absolute; top: 0; bottom: 0; right: -7px; width: 14px; z-index: 4; cursor: ew-resize; touch-action: none; }
 .pl-sheet-grip::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--line); transition: background .15s ease, height .15s ease; }
@@ -3429,17 +3421,42 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .pl-homes > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }
 .pl-homes .pl-scheme-t { margin-top: 6px; }
 /* the policies beside the schedule (feature 4): what the open data shows, none of it a pass or a fail */
-.pl-policy { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.pl-policy > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }
-.pl-policy-l { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; }
-.pl-policy-l dt { margin-top: 8px; font-weight: 600; color: var(--ink); }
-.pl-policy-l dd { margin: 2px 0 0; color: var(--ink); }
+.pl-policy-l { font-size: 12.5px; line-height: 1.45; }
 .pl-res-others, .pl-scheme-more { margin-top: 8px; }
 .pl-res-others > summary, .pl-scheme-more > summary, .pl-steps-fold > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font-size: 12.5px; color: var(--ink); }
-.pl-steps-fold { margin: 4px 0 10px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
-.pl-steps-fold > summary { font: 600 13px/1.3 var(--sans); gap: 4px; }
+/* the planner's own test under a scheme: a row on the panel like a step's head, not a box (the sheet's UX pass) */
+.pl-steps-fold { margin: 0; border-top: 1px solid var(--line); }
+.pl-steps-fold > summary { list-style: none; gap: 4px; min-height: 44px; padding: 10px 14px; font: 600 13px/1.3 var(--sans); }
+.pl-steps-fold > summary::-webkit-details-marker { display: none; }
+.pl-steps-fold > summary::after { content: ""; flex: none; margin-left: auto; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); transition: transform .15s ease; }
+.pl-steps-fold[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+.pl-steps-fold > summary:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.pl-steps-fold > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .pl-steps-fold > summary .cont { font-weight: 400; color: var(--muted); }
-.pl-steps-fold[open] > summary { margin-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) { .pl-steps-fold > summary::after { transition: none; } }
+/* the scheme's sections as the architect's numbered steps: the one open in blue, one line each until opened; inside a
+   step, its groups under a small label with a hairline between them */
+.planner .pl-scheme-steps .arch-step.expanded:not(.done) .arch-n { background: var(--step-on, #2a6fb8); border-color: var(--step-on, #2a6fb8); color: var(--step-on-ink, #fff); }
+.planner .pl-scheme-steps .arch-step-h { padding-top: 11px; padding-bottom: 11px; }
+/* a step's tables and items take the panel's width; the line joining the numbers stops at the open step */
+.planner .pl-scheme-steps .arch-step-body { padding: 2px 14px 16px; }
+.pl-scheme-steps .arch-step.expanded::before { display: none; }
+.pl-scheme-steps .arch-step-body > .pl-rz-t, .pl-scheme-steps .arch-step-body > .pl-tiles { margin-top: 0; }
+.pl-resolve > .pl-sub { margin: 16px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pl-resolve > .pl-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.pl-resolve > .pl-res-others { margin-top: 10px; }
+.pl-resolve > .pl-res-add { margin-top: 4px; }
+.pl-resolve .pl-res-list > .pl-res:last-child { border-bottom: 0; }
+/* an item's outcome, then its comment the width of the panel under it; side by side once the panel is pulled wide
+   (Kai: room to type the comments) */
+.pl-resolve { container-type: inline-size; }
+.pl-resolve .pl-res-answer { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.pl-resolve .pl-res-answer > select { width: auto; max-width: 100%; }
+.pl-resolve .pl-res-answer > textarea.pl-res-note { justify-self: stretch; }
+@container (min-width: 520px) {
+  .pl-resolve .pl-res-answer:not(.is-own .pl-res-answer) { grid-template-columns: minmax(0, 13em) minmax(0, 1fr); }
+  .pl-resolve .pl-res-answer > select { width: 100%; }
+}
 .pl-inbox li { grid-template-columns: 1fr auto; }
 .pl-inbox li .btn { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
 .pl-key i.k-building { background: var(--c-half-building); border-color: var(--c-half-line); }

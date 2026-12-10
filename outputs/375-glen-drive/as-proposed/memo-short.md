@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | The decision wanted | This memo states no decision. |
-| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; the first plans place 113 of the 163, and the money counts those 113 |
+| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; the first plans place 114 of the 163, and the money counts those 114 |
 | Who operates | Not named |
 | Which program | the Community Housing Fund |
 | The amount | Capital cost $96.2M. Asked: none named yet. Still to find: $93.2M (97% of the cost). |
@@ -29,7 +29,7 @@
 - *Uncertain* · Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu. Schedule C requires 12 trees on a 2,134 m² site; no tree survey is on file.
 
 ## 2. Does it fit the funders?
-**Does not pass this screen's eligibility checks for the Community Housing Fund.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 113 of 163 homes on the plates as drawn (answer 3); this answer counts all 163.
+**Does not pass this screen's eligibility checks for the Community Housing Fund.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 114 of 163 homes on the plates as drawn (answer 3); this answer counts all 163.
 - *Fail* · BC Housing Community Housing Fund: eligibility and unit mix. Does not meet the criteria: unit mix market 54.6%, rgi 22.7%, deep subsidy 22.7% is not 30/50/20. Its 2025 call did not proceed (February 2026), so no intake is open now; the program page says it will post when next seeking proposals (as of 22 Sep 2026).
 
 Other programs written for this kind of housing, listed from their own pages and **not tested**:
@@ -55,41 +55,41 @@ Other programs written for this kind of housing, listed from their own pages and
 | The staffing model and its cost | Uncertain | Operator: give the staffing model (who is on site, by shift) and its yearly cost. |
 | Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu | Uncertain | Architect: obtain the arborist report and survey (every tree on the site, within 2 m of the boundary, and on the adjoining street). Ask: a certified arborist, then the City staff who review trees with the development permit. |
 | BC Housing Community Housing Fund: eligibility and unit mix | Fail | Manager: change what fails, or ask BC Housing which program fits the scheme as it is (answer 2 lists the other programs in the rules written for this housing; their criteria are not tested here, and a program not in the rules may fit as well). Ask: BC Housing, a development manager in Development and Asset Strategies. |
-| Homes that do not fit the plates | Conditional | Architect: 113 of 163 homes fit the plates on 15 floors at the unit sizes assumed; did not fit: 5 one-bedroom, 45 studio. Options: more storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 163; the money counts the 113 placed. |
+| Homes that do not fit the plates | Conditional | Architect: 114 of 163 homes fit the plates on 15 floors at the unit sizes assumed; did not fit: 19 one-bedroom, 30 studio. Options: more storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 163; the money counts the 114 placed. |
 
 ## 4. Does the money work? (feasibility grade)
-**Needs more sources.** The gap is $93,221,157, 97% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No support staffing is entered for the 25 supportive housing homes and the 80 shelter beds, so the running costs here are the building's alone and the subsidy it needs is not known. No Community Housing Fund grant is counted: the option does not meet the fund's criteria (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 113 homes the first plans place, of the 163 entered; the floor area and its cost are the option's.
+**Needs more sources.** The gap is $93,242,439, 97% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No support staffing is entered for the 25 supportive housing homes and the 80 shelter beds, so the running costs here are the building's alone and the subsidy it needs is not known. No Community Housing Fund grant is counted: the option does not meet the fund's criteria (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 114 homes the first plans place, of the 163 entered; the floor area and its cost are the option's.
 
 **For the development manager:** Look for more sources as well: other grants (answer 2 lists the programs and whether each is taking proposals; a municipal grant, a capital campaign or a foundation), more equity, a land contribution or a partner. A revised memo counts what is found as other grants or equity.
 
 - Capital cost **$96,218,453**: hard $71,272,928 (escalated ×1.0311), soft $17,818,232, contingency $7,127,293, land $0.
-- Net operating income **$222,951 a year**: rent $1,617,083 less vacancy $59,832, operating cost $1,254,500 and reserve $79,800.
-- Funding **$2,997,296**: grants $0, equity $0, supportable debt $2,997,296 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
-- Gap **$93,221,157** (97% of the capital cost).
-- Not counted: Community Housing Fund grant ($20,120,667 at the provisional rate), because the option does not meet the fund's criteria (answer 2).
+- Net operating income **$221,368 a year**: rent $1,622,812 less vacancy $60,044, operating cost $1,261,000 and reserve $80,400.
+- Funding **$2,976,014**: grants $0, equity $0, supportable debt $2,976,014 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
+- Gap **$93,242,439** (97% of the capital cost).
+- Not counted: Community Housing Fund grant ($20,298,726 at the provisional rate), because the option does not meet the fund's criteria (answer 2).
 - Still to settle: a hard cost for this building (15 storeys, above the six a wood frame reaches): the base is a small wood-frame catalogue figure, so enter a cost consultant's rate a square metre; support staffing and who pays for it (the 25 supportive housing homes and the 80 shelter beds run on an operating agreement; none is entered).
 
 **Where the money comes from**, each source with its status:
 
 | Source | Amount | Status |
 |---|---|---|
-| Mortgage the net income carries | $2,997,296 | sized by this screen |
-| Community Housing Fund grant | $20,120,667 | not counted |
-| Still to find | $93,221,157 | to find |
+| Mortgage the net income carries | $2,976,014 | sized by this screen |
+| Community Housing Fund grant | $20,298,726 | not counted |
+| Still to find | $93,242,439 | to find |
 
 ### What it takes to run, a year
 
 | | A year | |
 |---|---:|---|
-| Market rent, 37 homes | $926,581 | $2,087 a month a home (the rules' figure) |
-| Rent geared to income, 26 homes | $347,121 | $1,113 a month a home (the rules' figure) |
-| Deep subsidy, 50 homes | $343,381 | $572 a month a home (the rules' figure) |
-| Vacancy | -$59,832 | 3.7%, the CMHC survey's rate, on all tiers |
-| Operating cost | -$1,254,500 | $6,500 a home a year (placeholder); and 80 beds at $6,500 a bed a year (a home’s figure) |
-| Replacement reserve | -$79,800 | with 20 sleeping rooms of four beds, each held like a home |
+| Market rent, 37 homes | $926,098 | $2,086 a month a home (the rules' figure) |
+| Rent geared to income, 26 homes | $346,854 | $1,112 a month a home (the rules' figure) |
+| Deep subsidy, 51 homes | $349,860 | $572 a month a home (the rules' figure) |
+| Vacancy | -$60,044 | 3.7%, the CMHC survey's rate, on all tiers |
+| Operating cost | -$1,261,000 | $6,500 a home a year (placeholder); and 80 beds at $6,500 a bed a year (a home’s figure) |
+| Replacement reserve | -$80,400 | with 20 sleeping rooms of four beds, each held like a home |
 | Support staffing | not entered | not entered, and this kind of housing runs on it |
-| **Left after running costs** | **$222,951** | before any operating subsidy or loan payment |
-| Loan payment | -$202,683 | on the mortgage the funding counts (the capital figures above) |
+| **Left after running costs** | **$221,368** | before any operating subsidy or loan payment |
+| Loan payment | -$201,244 | on the mortgage the funding counts (the capital figures above) |
 | **Subsidy needed to run it** | **not entered** | not given: the support staffing is not entered, so what running it costs is not known |
 
 > The rents and the running cost are placeholders until the operator's own are entered (the option's operating figures); support staffing and an operating subsidy are never assumed. A funder compares the subsidy a home a month, or a bed a month for a shelter.
@@ -98,8 +98,8 @@ Other programs written for this kind of housing, listed from their own pages and
 
 | Part | Places | Rent | Vacancy | Running cost | Reserve | Staffing | Subsidy | Left a year |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Independent homes | 88 homes | $1,445,393 | -$53,480 | -$572,000 | -$52,800 | — | — | $767,113 |
-| Supportive homes | 25 homes | $171,690 | -$6,353 | -$162,500 | -$15,000 | not entered | — | -$12,163 |
+| Independent homes | 89 homes | $1,451,312 | -$53,699 | -$578,500 | -$53,400 | — | — | $765,713 |
+| Supportive homes | 25 homes | $171,500 | -$6,346 | -$162,500 | -$15,000 | not entered | — | -$12,346 |
 | Shelter beds | 80 beds | $0 | $0 | -$520,000 | -$12,000 | not entered | — | -$532,000 |
 
 > Each part's own running cost, staffing and subsidy where the operator entered them; the rents by tier. What a part leaves a year is what it needs, or gives, before any loan payment.

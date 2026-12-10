@@ -1,41 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="692" height="1538" viewBox="0 0 692 1538" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Floor plans by program">
+<svg xmlns="http://www.w3.org/2000/svg" width="692" height="1586" viewBox="0 0 692 1586" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" font-size="12" fill="#1f2933" role="img" aria-label="Floor plans by program">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="48" y="44" font-size="14" font-weight="600">Plans by program · metres, project north up</text>
 <text x="48.0" y="78.0" font-size="13" font-weight="600">Ground floor</text>
-<text x="48.0" y="93.0" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · separation 36.3 m, at least 9 m · pass</text>
+<text x="48.0" y="93.0" font-size="10.5" fill="#2f7d4a">Egress: 2 exits, 2 required · separation 36.3 m, at least 9 m · pass</text>
 <rect x="48.0" y="100.0" width="532.4" height="260.0" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
 <rect x="48.0" y="100.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="265.8" y="100.0" width="96.8" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="278.3" y="100.0" width="71.9" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="550.0" y="100.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="217.6" width="532.4" height="24.9" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="242.4" width="40.7" height="117.6" fill="#d9e6d2" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="88.7" y="242.4" width="19.5" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="108.2" y="242.4" width="268.4" height="117.6" fill="#f6e7c1" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="78.4" y="100.0" width="187.4" height="117.6" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="362.6" y="100.0" width="187.4" height="117.6" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="376.6" y="303.3" width="59.6" height="56.7" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="376.6" y="255.3" width="59.6" height="48.0" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="376.6" y="242.4" width="59.6" height="12.9" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="436.3" y="242.4" width="65.1" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="501.3" y="242.4" width="71.6" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="573.0" y="242.4" width="7.5" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="78.4" y="100.0" width="199.8" height="117.6" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="350.2" y="100.0" width="199.8" height="117.6" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="376.6" y="267.2" width="30.8" height="92.8" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="376.6" y="242.4" width="30.8" height="24.8" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="407.6" y="242.4" width="65.1" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="472.7" y="242.4" width="54.8" height="117.6" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="527.5" y="302.2" width="33.2" height="57.8" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="527.5" y="242.4" width="33.2" height="59.7" fill="#e6dfd0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="560.5" y="242.4" width="19.9" height="117.6" fill="#e2e2df" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="141.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M48.0 158.1h30.4M48.0 162.0h30.4M48.0 165.8h30.4M48.0 169.7h30.4M48.0 173.6h30.4M48.0 177.4h30.4M48.0 181.3h30.4M48.0 185.2h30.4M48.0 189.1h30.4M48.0 192.9h30.4M48.0 196.8h30.4M48.0 200.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="63.2" y1="158.1" x2="63.2" y2="201.0" stroke="#1f2933" stroke-width="0.8"/>
 <line x1="50.1" y1="217.6" x2="62.5" y2="217.6" stroke="#ffffff" stroke-width="1.6"/>
 <path d="M50.1 205.1L50.1 217.6M62.5 217.6L62.1 214.3L60.9 211.3L58.9 208.8L56.3 206.8L53.3 205.5L50.1 205.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="265.8" y="141.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M265.8 158.1h30.4M265.8 162.0h30.4M265.8 165.8h30.4M265.8 169.7h30.4M265.8 173.6h30.4M265.8 177.4h30.4M265.8 181.3h30.4M265.8 185.2h30.4M265.8 189.1h30.4M265.8 192.9h30.4M265.8 196.8h30.4M265.8 200.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="281.0" y1="158.1" x2="281.0" y2="201.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="267.9" y1="217.6" x2="280.3" y2="217.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M267.9 205.1L267.9 217.6M280.3 217.6L279.9 214.3L278.7 211.3L276.7 208.8L274.1 206.8L271.1 205.5L267.9 205.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="332.2" y="141.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M332.2 158.1h30.4M332.2 162.0h30.4M332.2 165.8h30.4M332.2 169.7h30.4M332.2 173.6h30.4M332.2 177.4h30.4M332.2 181.3h30.4M332.2 185.2h30.4M332.2 189.1h30.4M332.2 192.9h30.4M332.2 196.8h30.4M332.2 200.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="347.4" y1="158.1" x2="347.4" y2="201.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="348.1" y1="217.6" x2="360.6" y2="217.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M348.1 205.1L348.1 217.6M360.6 217.6L360.1 214.3L358.9 211.3L356.9 208.8L354.3 206.8L351.3 205.5L348.1 205.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="300.4" y="187.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M300.4 187.1L328.1 217.6M300.4 217.6L328.1 187.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="282.4" y="187.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M282.4 187.1L310.1 217.6M282.4 217.6L310.1 187.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="318.4" y="187.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M318.4 187.1L346.0 217.6M318.4 217.6L346.0 187.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
 <rect x="550.0" y="141.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M550.0 158.1h30.4M550.0 162.0h30.4M550.0 165.8h30.4M550.0 169.7h30.4M550.0 173.6h30.4M550.0 177.4h30.4M550.0 181.3h30.4M550.0 185.2h30.4M550.0 189.1h30.4M550.0 192.9h30.4M550.0 196.8h30.4M550.0 200.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="565.2" y1="158.1" x2="565.2" y2="201.0" stroke="#1f2933" stroke-width="0.8"/>
@@ -45,12 +38,15 @@
 <text x="68.3" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">DS</text>
 <text x="98.4" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
 <text x="242.4" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Amenity</text>
-<text x="172.1" y="162.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Services, bicycles</text>
-<text x="456.3" y="162.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Services, bicycles</text>
-<text x="406.4" y="335.1" font-size="9.5" text-anchor="middle" fill="#1f2933">SV</text>
-<text x="406.4" y="282.8" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
-<text x="468.9" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
-<text x="537.2" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="178.3" y="162.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Services, bicycles</text>
+<text x="450.1" y="162.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Services, bicycles</text>
+<text x="392.0" y="317.1" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="392.0" y="258.3" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="440.1" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="500.1" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="544.1" y="334.6" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="544.1" y="275.8" font-size="9.5" text-anchor="middle" fill="#1f2933">OT</text>
+<text x="570.5" y="304.7" font-size="9.5" text-anchor="middle" fill="#1f2933">SV</text>
 <path d="M68.3 380.0L68.3 363.0M64.3 369.0L68.3 363.0L72.3 369.0" stroke="#1f2933" stroke-width="1.4" fill="none"/>
 <text x="74.3" y="379.0" font-size="9.5" fill="#1f2933">entry</text>
 <path d="M48.0 387.0L580.4 387.0M45.0 390.0L51.0 384.0M577.4 390.0L583.4 384.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
@@ -58,116 +54,105 @@
 <path d="M592.4 100.0L592.4 360.0M589.4 103.0L595.4 97.0M589.4 363.0L595.4 357.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <text x="598.4" y="233.5" font-size="10" fill="#5f6672">18.8 m</text>
 <text x="314.2" y="412.0" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E HASTINGS ST · STREET SIDE</text>
-<text x="48.0" y="436.0" font-size="13" font-weight="600">Typical floor (levels 3 to 7): 6 two-bedroom · 70 m² spare</text>
-<text x="48.0" y="451.0" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · travel 5.6 m, limit 45 m · pass</text>
+<text x="48.0" y="436.0" font-size="13" font-weight="600">Typical floor (levels 2 to 6)</text>
+<text x="48.0" y="451.0" font-size="10.5" fill="#2f7d4a">Egress: 2 exits, 2 required · travel 14.5 m, limit 45 m · pass</text>
 <rect x="48.0" y="458.0" width="532.4" height="260.0" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
 <rect x="48.0" y="458.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="265.8" y="458.0" width="96.8" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="278.3" y="458.0" width="71.9" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="550.0" y="458.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="575.6" width="532.4" height="24.9" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="451.0" y="600.4" width="129.4" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="600.4" width="133.5" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="181.5" y="600.4" width="134.7" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="316.2" y="600.4" width="134.7" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="78.4" y="458.0" width="130.7" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="362.6" y="458.0" width="130.7" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="209.1" y="458.0" width="56.7" height="117.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
-<rect x="493.3" y="458.0" width="56.7" height="117.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="410.6" y="600.4" width="169.8" height="117.6" fill="#6b9fd4" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="600.4" width="132.4" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="180.4" y="600.4" width="133.5" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="313.8" y="600.4" width="96.8" height="117.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="78.4" y="458.0" width="134.3" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="212.7" y="458.0" width="65.6" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="350.2" y="458.0" width="100.0" height="117.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="450.2" y="458.0" width="99.9" height="117.6" fill="#b9d4f0" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="499.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M48.0 516.1h30.4M48.0 520.0h30.4M48.0 523.8h30.4M48.0 527.7h30.4M48.0 531.6h30.4M48.0 535.4h30.4M48.0 539.3h30.4M48.0 543.2h30.4M48.0 547.1h30.4M48.0 550.9h30.4M48.0 554.8h30.4M48.0 558.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="63.2" y1="516.1" x2="63.2" y2="559.0" stroke="#1f2933" stroke-width="0.8"/>
 <line x1="50.1" y1="575.6" x2="62.5" y2="575.6" stroke="#ffffff" stroke-width="1.6"/>
 <path d="M50.1 563.1L50.1 575.6M62.5 575.6L62.1 572.3L60.9 569.3L58.9 566.8L56.3 564.8L53.3 563.5L50.1 563.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="265.8" y="499.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M265.8 516.1h30.4M265.8 520.0h30.4M265.8 523.8h30.4M265.8 527.7h30.4M265.8 531.6h30.4M265.8 535.4h30.4M265.8 539.3h30.4M265.8 543.2h30.4M265.8 547.1h30.4M265.8 550.9h30.4M265.8 554.8h30.4M265.8 558.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="281.0" y1="516.1" x2="281.0" y2="559.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="267.9" y1="575.6" x2="280.3" y2="575.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M267.9 563.1L267.9 575.6M280.3 575.6L279.9 572.3L278.7 569.3L276.7 566.8L274.1 564.8L271.1 563.5L267.9 563.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="332.2" y="499.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M332.2 516.1h30.4M332.2 520.0h30.4M332.2 523.8h30.4M332.2 527.7h30.4M332.2 531.6h30.4M332.2 535.4h30.4M332.2 539.3h30.4M332.2 543.2h30.4M332.2 547.1h30.4M332.2 550.9h30.4M332.2 554.8h30.4M332.2 558.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="347.4" y1="516.1" x2="347.4" y2="559.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="348.1" y1="575.6" x2="360.6" y2="575.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M348.1 563.1L348.1 575.6M360.6 575.6L360.1 572.3L358.9 569.3L356.9 566.8L354.3 564.8L351.3 563.5L348.1 563.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="300.4" y="545.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M300.4 545.1L328.1 575.6M300.4 575.6L328.1 545.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="282.4" y="545.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M282.4 545.1L310.1 575.6M282.4 575.6L310.1 545.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="318.4" y="545.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M318.4 545.1L346.0 575.6M318.4 575.6L346.0 545.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
 <rect x="550.0" y="499.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M550.0 516.1h30.4M550.0 520.0h30.4M550.0 523.8h30.4M550.0 527.7h30.4M550.0 531.6h30.4M550.0 535.4h30.4M550.0 539.3h30.4M550.0 543.2h30.4M550.0 547.1h30.4M550.0 550.9h30.4M550.0 554.8h30.4M550.0 558.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="565.2" y1="516.1" x2="565.2" y2="559.0" stroke="#1f2933" stroke-width="0.8"/>
 <line x1="552.1" y1="575.6" x2="564.5" y2="575.6" stroke="#ffffff" stroke-width="1.6"/>
 <path d="M552.1 563.1L552.1 575.6M564.5 575.6L564.1 572.3L562.9 569.3L560.9 566.8L558.3 564.8L555.3 563.5L552.1 563.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
 <text x="314.2" y="591.5" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
-<circle cx="458.0" cy="607.4" r="3.2" fill="#245f9c"/>
-<text x="515.7" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="114.7" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="248.8" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="383.5" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="143.8" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="428.0" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
-<text x="237.5" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Spare</text>
-<text x="521.7" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Spare</text>
-<polyline points="428.0,575.6 428.0,588.0 362.6,588.0" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
-<circle cx="428.0" cy="575.6" r="2.4" fill="#1f2933"/>
-<path d="M 359.6 585.0 L 365.6 591.0 M 359.6 591.0 L 365.6 585.0" stroke="#1f2933" stroke-width="1.4"/>
-<text x="395.3" y="584.0" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">5.6 m</text>
+<circle cx="417.6" cy="607.4" r="3.2" fill="#245f9c"/>
+<text x="495.5" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Three-bedroom+</text>
+<circle cx="55.0" cy="607.4" r="3.2" fill="#245f9c"/>
+<text x="114.2" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<circle cx="187.4" cy="607.4" r="3.2" fill="#245f9c"/>
+<text x="247.1" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<circle cx="320.8" cy="607.4" r="3.2" fill="#245f9c"/>
+<text x="362.2" y="662.7" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<circle cx="85.4" cy="465.0" r="3.2" fill="#245f9c"/>
+<text x="145.6" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<circle cx="219.7" cy="465.0" r="3.2" fill="#245f9c"/>
+<text x="245.5" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="400.2" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<text x="500.1" y="520.3" font-size="9.5" text-anchor="middle" fill="#1f2933">One-bedroom</text>
+<polyline points="362.2,600.4 362.2,588.0 550.0,588.0" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
+<circle cx="362.2" cy="600.4" r="2.4" fill="#1f2933"/>
+<path d="M 547.0 585.0 L 553.0 591.0 M 547.0 591.0 L 553.0 585.0" stroke="#1f2933" stroke-width="1.4"/>
+<text x="456.1" y="584.0" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">14.5 m</text>
 <path d="M48.0 745.0L580.4 745.0M45.0 748.0L51.0 742.0M577.4 748.0L583.4 742.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <text x="314.2" y="757.0" font-size="10" text-anchor="middle" fill="#5f6672">38.5 m</text>
 <path d="M592.4 458.0L592.4 718.0M589.4 461.0L595.4 455.0M589.4 721.0L595.4 715.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <text x="598.4" y="591.5" font-size="10" fill="#5f6672">18.8 m</text>
 <text x="314.2" y="770.0" font-size="10" font-weight="600" letter-spacing="0.5" text-anchor="middle" fill="#5f6672">E HASTINGS ST · STREET SIDE</text>
-<text x="48.0" y="794.0" font-size="13" font-weight="600">Top floor (level 15): 8 studio · 230 m² spare</text>
-<text x="48.0" y="809.0" font-size="10.5" fill="#2f7d4a">Egress: 4 exits, 2 required · travel 5.9 m, limit 45 m · pass</text>
+<text x="48.0" y="794.0" font-size="13" font-weight="600">Top floor (level 15): 1 two-bedroom, 9 studio</text>
+<text x="48.0" y="809.0" font-size="10.5" fill="#2f7d4a">Egress: 2 exits, 2 required · travel 15.7 m, limit 45 m · pass</text>
 <rect x="48.0" y="816.0" width="532.4" height="260.0" fill="#f4f4f2" stroke="#1f2933" stroke-width="1.2"/>
 <rect x="48.0" y="816.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="265.8" y="816.0" width="96.8" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="278.3" y="816.0" width="71.9" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="550.0" y="816.0" width="30.4" height="117.6" fill="#c9c9c5" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="933.6" width="532.4" height="24.9" fill="#f4f4f2" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="48.0" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="114.5" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="181.0" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="247.7" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="314.2" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="380.7" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="447.3" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="513.9" y="958.4" width="66.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
-<rect x="78.4" y="816.0" width="187.4" height="117.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
-<rect x="362.6" y="816.0" width="187.4" height="117.6" fill="#ffffff" stroke="#5f6672" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="516.7" y="958.4" width="63.8" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="48.0" y="958.4" width="63.8" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="180.4" y="958.4" width="63.8" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="313.8" y="958.4" width="63.8" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="78.4" y="816.0" width="63.8" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="212.7" y="816.0" width="65.6" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="111.8" y="958.4" width="68.6" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="244.1" y="958.4" width="69.7" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="377.6" y="958.4" width="139.1" height="117.6" fill="#8fb8e3" stroke="#5f6672" stroke-width="0.8"/>
+<rect x="142.2" y="816.0" width="70.5" height="117.6" fill="#dbe9f8" stroke="#5f6672" stroke-width="0.8"/>
 <rect x="48.0" y="857.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M48.0 874.1h30.4M48.0 878.0h30.4M48.0 881.8h30.4M48.0 885.7h30.4M48.0 889.6h30.4M48.0 893.4h30.4M48.0 897.3h30.4M48.0 901.2h30.4M48.0 905.1h30.4M48.0 908.9h30.4M48.0 912.8h30.4M48.0 916.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="63.2" y1="874.1" x2="63.2" y2="917.0" stroke="#1f2933" stroke-width="0.8"/>
 <line x1="50.1" y1="933.6" x2="62.5" y2="933.6" stroke="#ffffff" stroke-width="1.6"/>
 <path d="M50.1 921.1L50.1 933.6M62.5 933.6L62.1 930.3L60.9 927.3L58.9 924.8L56.3 922.8L53.3 921.5L50.1 921.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="265.8" y="857.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M265.8 874.1h30.4M265.8 878.0h30.4M265.8 881.8h30.4M265.8 885.7h30.4M265.8 889.6h30.4M265.8 893.4h30.4M265.8 897.3h30.4M265.8 901.2h30.4M265.8 905.1h30.4M265.8 908.9h30.4M265.8 912.8h30.4M265.8 916.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="281.0" y1="874.1" x2="281.0" y2="917.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="267.9" y1="933.6" x2="280.3" y2="933.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M267.9 921.1L267.9 933.6M280.3 933.6L279.9 930.3L278.7 927.3L276.7 924.8L274.1 922.8L271.1 921.5L267.9 921.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="332.2" y="857.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M332.2 874.1h30.4M332.2 878.0h30.4M332.2 881.8h30.4M332.2 885.7h30.4M332.2 889.6h30.4M332.2 893.4h30.4M332.2 897.3h30.4M332.2 901.2h30.4M332.2 905.1h30.4M332.2 908.9h30.4M332.2 912.8h30.4M332.2 916.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
-<line x1="347.4" y1="874.1" x2="347.4" y2="917.0" stroke="#1f2933" stroke-width="0.8"/>
-<line x1="348.1" y1="933.6" x2="360.6" y2="933.6" stroke="#ffffff" stroke-width="1.6"/>
-<path d="M348.1 921.1L348.1 933.6M360.6 933.6L360.1 930.3L358.9 927.3L356.9 924.8L354.3 922.8L351.3 921.5L348.1 921.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
-<rect x="300.4" y="903.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
-<path d="M300.4 903.1L328.1 933.6M300.4 933.6L328.1 903.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="282.4" y="903.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M282.4 903.1L310.1 933.6M282.4 933.6L310.1 903.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
+<rect x="318.4" y="903.1" width="27.7" height="30.4" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
+<path d="M318.4 903.1L346.0 933.6M318.4 933.6L346.0 903.1" stroke="#5f6672" stroke-width="0.6" fill="none"/>
 <rect x="550.0" y="857.5" width="30.4" height="76.1" fill="#ffffff" stroke="#1f2933" stroke-width="0.9"/>
 <path d="M550.0 874.1h30.4M550.0 878.0h30.4M550.0 881.8h30.4M550.0 885.7h30.4M550.0 889.6h30.4M550.0 893.4h30.4M550.0 897.3h30.4M550.0 901.2h30.4M550.0 905.1h30.4M550.0 908.9h30.4M550.0 912.8h30.4M550.0 916.7h30.4" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <line x1="565.2" y1="874.1" x2="565.2" y2="917.0" stroke="#1f2933" stroke-width="0.8"/>
 <line x1="552.1" y1="933.6" x2="564.5" y2="933.6" stroke="#ffffff" stroke-width="1.6"/>
 <path d="M552.1 921.1L552.1 933.6M564.5 933.6L564.1 930.3L562.9 927.3L560.9 924.8L558.3 922.8L555.3 921.5L552.1 921.1" stroke="#1f2933" stroke-width="0.7" fill="none"/>
 <text x="314.2" y="949.5" font-size="9.5" text-anchor="middle" fill="#1f2933">Corridor</text>
-<text x="81.3" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="147.8" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="214.3" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="281.0" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="347.5" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="414.0" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="480.5" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="547.2" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
-<text x="172.1" y="878.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Spare</text>
-<text x="456.3" y="878.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Spare</text>
-<polyline points="480.5,958.4 480.5,946.0 550.0,946.0" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
-<circle cx="480.5" cy="958.4" r="2.4" fill="#1f2933"/>
+<text x="548.6" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="79.9" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="212.2" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="345.7" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="110.3" y="878.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="245.5" y="878.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="146.1" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="279.0" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<text x="447.1" y="1020.7" font-size="9.5" text-anchor="middle" fill="#1f2933">Two-bedroom</text>
+<text x="177.4" y="878.3" font-size="9.5" text-anchor="middle" fill="#1f2933">Studio</text>
+<polyline points="345.6,958.4 345.6,946.0 550.0,946.0" fill="none" stroke="#1f2933" stroke-width="1.4" stroke-dasharray="4 2"/>
+<circle cx="345.6" cy="958.4" r="2.4" fill="#1f2933"/>
 <path d="M 547.0 943.0 L 553.0 949.0 M 547.0 949.0 L 553.0 943.0" stroke="#1f2933" stroke-width="1.4"/>
-<text x="515.2" y="942.0" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">5.9 m</text>
+<text x="447.8" y="942.0" font-size="10" text-anchor="middle" fill="#1f2933" stroke="#ffffff" stroke-width="2.5" paint-order="stroke">15.7 m</text>
 <path d="M48.0 1103.0L580.4 1103.0M45.0 1106.0L51.0 1100.0M577.4 1106.0L583.4 1100.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
 <text x="314.2" y="1115.0" font-size="10" text-anchor="middle" fill="#5f6672">38.5 m</text>
 <path d="M592.4 816.0L592.4 1076.0M589.4 819.0L595.4 813.0M589.4 1079.0L595.4 1073.0" stroke="#5f6672" stroke-width="0.5" fill="none"/>
@@ -212,15 +197,18 @@
 <text x="48.0" y="1298.0" font-size="12" fill="#1f2933">Unit depth 8.5 m either side of a 1.8 m corridor; core bay 7.0 m;</text>
 <text x="48.0" y="1314.0" font-size="12" fill="#1f2933">partitions +8% over net areas (declared placeholders). The rules read back from</text>
 <text x="48.0" y="1330.0" font-size="12" fill="#1f2933">the plates are listed with the figure.</text>
-<text x="48.0" y="1346.0" font-size="12" fill="#1f2933">The typical floor stands for levels 3 to 7; other floors differ: level 2, 5</text>
-<text x="48.0" y="1362.0" font-size="12" fill="#1f2933">three-bedroom+; levels 8 to 12, 7 one-bedroom, 2 studio; level 13, 4 one-bedroom,</text>
-<text x="48.0" y="1378.0" font-size="12" fill="#1f2933">6 studio; level 14, 12 studio; level 15, 8 studio.</text>
-<text x="48.0" y="1394.0" font-size="12" fill="#1f2933">Stairs drawn with their treads and exit doors; a switchback stair's flights either</text>
-<text x="48.0" y="1410.0" font-size="12" fill="#1f2933">side of its divider, a scissor stair's two flights crossed; the arrow is the entry</text>
-<text x="48.0" y="1426.0" font-size="12" fill="#1f2933">from the street.</text>
-<text x="48.0" y="1442.0" font-size="12" fill="#1f2933">Egress (BC Building Code 2024, Part 3; figures to be verified): dashed, the</text>
-<text x="48.0" y="1458.0" font-size="12" fill="#1f2933">farthest unit door to its exit along the corridor;</text>
-<text x="48.0" y="1474.0" font-size="12" fill="#1f2933">sprinklered (assumed, a placeholder); a core 7 m wide read as two 2.2 m stairs at</text>
-<text x="48.0" y="1490.0" font-size="12" fill="#1f2933">its ends.</text>
-<text x="48.0" y="1506.0" font-size="12" fill="#1f2933">Rules as of 17 Nov 2026 · drawn from the option and the massing, not a design</text>
+<text x="48.0" y="1346.0" font-size="12" fill="#1f2933">The typical floor stands for levels 2 to 6; other floors differ: levels 7 to 9, 4</text>
+<text x="48.0" y="1362.0" font-size="12" fill="#1f2933">two-bedroom, 3 one-bedroom, 1 studio; level 10, 3 two-bedroom, 4 one-bedroom, 1</text>
+<text x="48.0" y="1378.0" font-size="12" fill="#1f2933">studio; level 11, 7 one-bedroom, 2 studio; level 12, 4 one-bedroom, 7 studio;</text>
+<text x="48.0" y="1394.0" font-size="12" fill="#1f2933">levels 13 to 14, 1 two-bedroom, 12 studio; level 15, 1 two-bedroom, 9 studio.</text>
+<text x="48.0" y="1410.0" font-size="12" fill="#1f2933">Stairs drawn with their treads and exit doors; a switchback stair's flights either</text>
+<text x="48.0" y="1426.0" font-size="12" fill="#1f2933">side of its divider, a scissor stair's two stairs either side of the wall between</text>
+<text x="48.0" y="1442.0" font-size="12" fill="#1f2933">them with an arrow up each; an elevator's shaft is the crossed box; the arrow</text>
+<text x="48.0" y="1458.0" font-size="12" fill="#1f2933">outside is the entry from the street.</text>
+<text x="48.0" y="1474.0" font-size="12" fill="#1f2933">Egress (BC Building Code 2024, Part 3; figures to be verified): dashed, the</text>
+<text x="48.0" y="1490.0" font-size="12" fill="#1f2933">farthest unit door to its exit along the corridor;</text>
+<text x="48.0" y="1506.0" font-size="12" fill="#1f2933">sprinklered (assumed, a placeholder); a core 7 m wide or wider with stairs in it</text>
+<text x="48.0" y="1522.0" font-size="12" fill="#1f2933">read as two 2.2 m stairs, the elevators past them at its end; an elevator core</text>
+<text x="48.0" y="1538.0" font-size="12" fill="#1f2933">holds no stair.</text>
+<text x="48.0" y="1554.0" font-size="12" fill="#1f2933">Rules as of 17 Nov 2026 · drawn from the option and the massing, not a design</text>
 </svg>

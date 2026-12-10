@@ -193,12 +193,16 @@ const lines = (s, per) => Math.max(1, Math.ceil(String(s || "").length / per));
 
 /* An engine sheet (layout.py draws them for the screen, in pixels) at a printed size: a pixel to `per` points (0.75,
    the screen's own size), smaller where the room given (points) is smaller, never blown up to fill it. */
-function sheetAt(svg, boxW, boxH, per = 0.75) {
+function sheetScale(svg, boxW, boxH, per = 0.75) {
   const vb = (String(svg || "").match(/viewBox="([^"]+)"/) || [])[1];
-  if (!vb) return svg;
+  if (!vb) return null;
   const [, , w, hh] = vb.trim().split(/[\s,]+/).map(Number);
-  if (!(w > 0 && hh > 0)) return svg;
-  const k = Math.min(per, boxW / w, boxH / hh);
+  return w > 0 && hh > 0 ? { k: Math.min(per, boxW / w, boxH / hh), w, hh } : null;
+}
+function sheetAt(svg, boxW, boxH, per = 0.75) {
+  const at = sheetScale(svg, boxW, boxH, per);
+  if (!at) return svg;
+  const { k, w, hh } = at;
   return svg.replace(/<svg\b([^>]*)>/, (all, attrs) => `<svg${attrs.replace(/\s(width|height|style)="[^"]*"/g, "")} style="width:${(w * k).toFixed(1)}pt;height:${(hh * k).toFixed(1)}pt">`);
 }
 
@@ -240,6 +244,109 @@ function fitWords(name, room, fs) {
   if (fits(tail)) return cap(tail);
   const n = Math.floor(room / (fs * 0.53)) - 1;
   return n >= 3 ? `${cap(tail).slice(0, n).trimEnd()}…` : "";
+}
+
+/* The stacking drawn for print (9 Dec 2026, a designer's pass: the engine's sheet, drawn for the screen at 34 px a
+   floor, printed a 29-storey tower's labels at 4.5 pt): every floor a row in the room the page has, the floors laid out
+   alike drawn as one block, bracketed and named once, its segments labelled once; the labels at 8 pt, the level marks
+   at 7.2 pt and thinned where two would touch. Each segment is the share of the plate a block takes, as the engine's
+   sheet has it, so the two read alike. Points throughout; `boxW` and `boxH` the room. */
+const STACK_ORDER = ["non_residential", "commercial", "amenity", "design_space", "services", "core", "corridor", "four_bed", "three_bed_plus", "two_bed", "one_bed", "studio", "other", "spare", "void"];
+const STACK_SHORT = { non_residential: "NR", commercial: "CM", amenity: "AM", design_space: "LB", services: "SV", core: "C", corridor: "CR", four_bed: "4B", three_bed_plus: "3B", two_bed: "2B", one_bed: "1B", studio: "ST", other: "OT", spare: "SP", void: "OP" };
+const STACK_WORD = { ...Object.fromEntries(ZONE_KEY), spare: "Spare", void: "Open to below" };
+function stackingFor(lay, boxW, boxH) {
+  const floors = (lay && lay.floors) || [];
+  if (!floors.length) return "";
+  const INK = "#14181d", MUTED = "#5f6672", RULE = "#9aa3ad", FS = 8, FSS = 7.2;
+  const wide = (s, fs) => String(s).length * fs * 0.53;
+  const f2f = Number((lay.plate || {}).floor_to_floor_m) || 0;
+  const rank = k => (STACK_ORDER.includes(k) ? STACK_ORDER.indexOf(k) : 99);
+  const barOf = fl => {
+    const agg = {}, cnt = {};
+    for (const z of fl.zones || []) {
+      agg[z.block] = (agg[z.block] || 0) + (Number(z.area_m2) || 0);
+      if (z.unit) cnt[z.block] = (cnt[z.block] || 0) + 1;
+    }
+    const total = Object.values(agg).reduce((t, a) => t + a, 0) || 1;
+    return Object.keys(agg).sort((a, b) => rank(a) - rank(b)).map(k => ({ k, share: agg[k] / total, n: cnt[k] || 0 }));
+  };
+  // floors alike: the same bar (blocks, shares and homes), one after another
+  const groups = [];
+  for (const fl of floors) {
+    const bar = barOf(fl), sig = bar.map(s => `${s.k}:${s.share.toFixed(3)}:${s.n}`).join("|"), g = groups[groups.length - 1];
+    if (g && g.sig === sig) g.floors.push(fl);
+    else groups.push({ sig, bar, floors: [fl] });
+  }
+  const zOf = fl => Number(fl.z != null ? fl.z : (fl.level || 0) * f2f) || 0;
+  const mark = z => `${z ? "+" : "±"}${z ? String(Math.round(z * 100) / 100) : "0.0"} m`;
+  const nameOf = g => {
+    const a = g.floors[0], b = g.floors[g.floors.length - 1];
+    if (a === b) return a.name || "";
+    const ma = /^Level (\d+)$/.exec(a.name || ""), mb = /^Level (\d+)$/.exec(b.name || "");
+    return ma && mb ? `Levels ${ma[1]} to ${mb[1]}` : `${a.name} to ${b.name}`;
+  };
+  // the key, in rows across the room, of the blocks drawn
+  const keys = [...new Set(groups.flatMap(g => g.bar.map(s => s.k)))].sort((a, b) => rank(a) - rank(b));
+  const legend = [];
+  let lx = 0, ly = 0;
+  for (const k of keys) {
+    const t = `${STACK_WORD[k] || BLOCK_WORD[k] || k} · ${STACK_SHORT[k] || k}`, iw = 13 + wide(t, FSS) + 14;
+    if (lx && lx + iw > boxW) { lx = 0; ly += 12; }
+    legend.push({ k, t, x: lx, y: ly });
+    lx += iw;
+  }
+  const legH = keys.length ? ly + 12 : 0;
+  const nameW = Math.min(110, Math.max(...groups.map(g => Math.max(wide(nameOf(g), FS), g.floors.length > 1 ? wide(`${g.floors.length} floors alike`, FSS) : 0))) + 16);
+  const markW = 52, x0 = nameW, barW = boxW - nameW - markW - 6, head = 14;
+  const avail = boxH - head - 12 - legH;
+  const p = Math.min(24, avail / floors.length), gap = Math.min(3, p * 0.2);
+  const tone = k => (k === "spare" || k === "void" ? "#ffffff" : BLOCK_TONE[k] || "#eeeeec");
+  const out = [];
+  let y = head, lastMark = -Infinity, lastName = -Infinity;
+  out.push(`<text x="${x0 + barW + 6}" y="8" font-size="${FSS}" font-weight="600" letter-spacing="0.5" fill="${MUTED}">LEVEL</text>`);
+  for (const g of [...groups].reverse()) {
+    const n = g.floors.length, gh = n * p - gap, mid = y + gh / 2;
+    // the block: each segment the group's height, a hairline between its floors, the plate outlined
+    let x = x0;
+    for (const s of g.bar) {
+      const w = barW * s.share;
+      out.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${gh.toFixed(1)}" fill="${tone(s.k)}" stroke="#ffffff" stroke-width="0.75"/>`);
+      s.x = x; s.w = w;
+      x += w;
+    }
+    for (let i = 1; i < n; i++) out.push(`<line x1="${x0}" y1="${(y + i * p - gap / 2).toFixed(1)}" x2="${(x0 + barW).toFixed(1)}" y2="${(y + i * p - gap / 2).toFixed(1)}" stroke="#ffffff" stroke-width="${Math.max(0.5, gap).toFixed(2)}"/>`);
+    out.push(`<rect x="${x0}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${gh.toFixed(1)}" fill="none" stroke="${RULE}" stroke-width="0.5"/>`);
+    // the segments' words, once a group, where the block is tall enough to hold them
+    if (gh >= FS + 1) for (const s of g.bar) {
+      const tail = s.n ? ` × ${s.n}` : "", room = s.w - 6;
+      const lab = [`${STACK_WORD[s.k] || BLOCK_WORD[s.k] || s.k}${tail}`, `${STACK_SHORT[s.k] || ""}${tail}`, STACK_SHORT[s.k] || ""].find(t => t && wide(t, FS) <= room);
+      if (lab) out.push(`<text x="${(s.x + 3).toFixed(1)}" y="${(mid + FS * 0.35).toFixed(1)}" font-size="${FS}" fill="${INK}">${h(lab)}</text>`);
+    }
+    // the floors' name, a bracket where several are alike
+    if (n > 1) out.push(`<path d="M${x0 - 4} ${(y + 0.5).toFixed(1)} h-3 V${(y + gh - 0.5).toFixed(1)} h3" fill="none" stroke="${MUTED}" stroke-width="0.6"/>`);
+    const two = n > 1 && gh >= 2 * FS + 4;
+    if (mid - (two ? FS : FS / 2) >= lastName + 1 && gh >= FS - 1) {
+      out.push(`<text x="0" y="${(two ? mid - 1.5 : mid + FS * 0.35).toFixed(1)}" font-size="${FS}" fill="${INK}">${h(nameOf(g))}</text>`);
+      if (two) out.push(`<text x="0" y="${(mid + FSS + 0.5).toFixed(1)}" font-size="${FSS}" fill="${MUTED}">${h(`${n} floors alike`)}</text>`);
+      lastName = mid + (two ? FSS + 2 : FS / 2);
+    }
+    // each floor's level at the foot of its row: a tick every floor, the figure where it does not touch the last
+    for (let i = n - 1; i >= 0; i--) {
+      const fy = y + (n - i) * p - gap, fl = g.floors[i];
+      out.push(`<line x1="${(x0 + barW + 1).toFixed(1)}" y1="${fy.toFixed(1)}" x2="${(x0 + barW + 4).toFixed(1)}" y2="${fy.toFixed(1)}" stroke="${MUTED}" stroke-width="0.5"/>`);
+      const named = i === 0 || i === n - 1;
+      if (named && fy - lastMark >= FSS + 2) {
+        out.push(`<text x="${(x0 + barW + 6).toFixed(1)}" y="${(fy + FSS * 0.35).toFixed(1)}" font-size="${FSS}" fill="${MUTED}">${mark(zOf(fl))}</text>`);
+        lastMark = fy;
+      }
+    }
+    y += n * p;
+  }
+  const ky = y + 10;
+  for (const e of legend) out.push(`<rect x="${e.x}" y="${(ky + e.y).toFixed(1)}" width="9" height="7" fill="${tone(e.k)}" stroke="${MUTED}" stroke-width="0.4"/><text x="${e.x + 13}" y="${(ky + e.y + 6.4).toFixed(1)}" font-size="${FSS}" fill="${MUTED}">${h(e.t)}</text>`);
+  const H = ky + legH;
+  const said = groups.map(g => `${nameOf(g)}: ${g.bar.filter(s => s.k !== "spare").map(s => `${STACK_WORD[s.k] || s.k}${s.n ? ` × ${s.n}` : ""}`).join(", ")}`).reverse().join("; ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${boxW.toFixed(1)} ${H.toFixed(1)}" style="width:${boxW.toFixed(1)}pt;height:${H.toFixed(1)}pt" role="img" aria-label="${h(`Stacking, top floor first. ${said}`)}" font-family="'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif">${out.join("")}</svg>`;
 }
 
 /* The floor plans' room on a page (points) and the scales they are drawn at: every plan in the package at one
@@ -1148,9 +1255,16 @@ export function preappDocument(run, info = {}) {
     };
     const groups = floorGroups(lay).filter(g => floorWords(g.first)).reverse();
     const stackList = groups.length ? `<h3 class="gap">Floor by Floor</h3><dl class="facts compact">${groups.slice(0, 14).map(g => `<div><dt>${h(`${g.building ? `${g.building}, ` : ""}${g.name}`)}</dt><dd>${h(cap(floorWords(g.first)))}${g.n > 1 ? h(", on each") : ""}</dd></div>`).join("")}</dl>${groups.length > 14 ? `<p class="note">And ${groups.length - 14} more groups of floors, in the floor plans.</p>` : ""}` : "";
+    // the engine's sheet where its 10 px labels print at the package's smallest size or more; a taller building's
+    // stacking drawn here for print instead, floors laid out alike as one block (9 Dec 2026, a designer's pass: 1010 Expo
+    // Blvd's 29 storeys printed at 4.5 pt)
+    const stackSheet = S.stacking ? drawingOnly(S.stacking) : "";
+    const stackK = stackSheet ? (sheetScale(stackSheet, 9.6 * IN, 7.6 * IN, 1) || {}).k : null;
+    const stackOwn = !!stackSheet && stackK != null && stackK * 10 < 7.2 && (lay.floors || []).length > 0;
+    const stackFig = stackOwn ? stackingFor(lay, 9.6 * IN, 7.6 * IN) : stackSheet ? sheetAt(stackSheet, 9.6 * IN, 7.6 * IN, 1) : "";
     add(3, "Homes, Program and Stacking", `<h2 class="pt">Homes, Program and Stacking</h2><div class="body split wide">
         <div><h3>Program</h3>${progTable}<p class="note">Each home at BC Housing's design guidelines' minimum net area with the design allowance, gross with its partitions; the zoning sets no home size read here.</p>${stackList}</div>
-        ${S.stacking ? `<figure class="dwg"><div class="sv at top">${sheetAt(drawingOnly(S.stacking), 9.6 * IN, 7.6 * IN, 1)}</div><figcaption><b>Stacking.</b> One bar per floor, top first; each segment the share of the plate a block takes.</figcaption></figure>` : `<div></div>`}</div>`);
+        ${stackFig ? `<figure class="dwg"><div class="sv at top">${stackFig}</div><figcaption><b>Stacking.</b> ${stackOwn ? "Each floor a row, top first; floors laid out alike drawn as one block and named once; each segment the share of the plate a block takes." : "One bar per floor, top first; each segment the share of the plate a block takes."}</figcaption></figure>` : `<div></div>`}</div>`);
   }
   if (shadowPlan) {
     add(3, "Shadows", `<h2 class="pt">Shadows</h2><div class="body split">

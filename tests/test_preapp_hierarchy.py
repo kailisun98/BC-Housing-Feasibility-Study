@@ -102,6 +102,17 @@ class AHierarchy(unittest.TestCase):
     def test_the_cover_says_the_address_once(self):
         self.assertIn("const coverAddr = named ?", self.js)
 
+    def test_a_tall_stacking_is_drawn_for_print(self):
+        # 1010 Expo Blvd's 29 storeys printed the engine sheet's 10 px labels at 4.5 pt: where the sheet would print them
+        # under the package's smallest size, the package draws the stacking itself, floors alike as one block
+        self.assertIn("function stackingFor(lay, boxW, boxH)", self.js)
+        self.assertIn("stackK * 10 < 7.2", self.js)
+        self.assertIn("const stackFig = stackOwn ? stackingFor(lay, 9.6 * IN, 7.6 * IN)", self.js)
+        self.assertIn("floors alike`", self.js)
+        self.assertIn("floors laid out alike drawn as one block and named once", self.js)
+        # its labels at 8 pt and its marks at 7.2, sizes of the package's scale
+        self.assertIn("FS = 8, FSS = 7.2", self.js)
+
 
 class TheSectionLabel(unittest.TestCase):
     def test_the_height_over_the_benchmark_reads_as_the_roof(self):

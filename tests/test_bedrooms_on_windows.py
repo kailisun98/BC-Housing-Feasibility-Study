@@ -120,6 +120,14 @@ class BedroomsOnWindows(unittest.TestCase):
 
 
 class TheRuleIsWritten(unittest.TestCase):
+    def test_the_homes_board_and_the_bubble_plans_both_give_a_corner_home_its_other_wall(self):
+        # Kai, 10 Dec 2026: "do the homes board corner layout too"
+        board = (UI / "homes-board.js").read_text(encoding="utf-8")
+        self.assertIn("const side = unit ? sideFace(z, P, face, walks) : null;", board)
+        self.assertIn("homeRooms(z, face, z.block, span, Math.max(0, B.level - lv0), side)", board)
+        bubbles = (UI / "figures" / "bubbles.js").read_text(encoding="utf-8")
+        self.assertIn("homeRooms(z, face, u, span, Math.max(0, lv - lv0), side)", bubbles)
+
     def test_the_module_says_why(self):
         js = (UI / "figures" / "home-rooms.js").read_text(encoding="utf-8")
         self.assertIn('Kai: "bedrooms all need windows"', js)

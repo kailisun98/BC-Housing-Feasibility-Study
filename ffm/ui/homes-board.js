@@ -29,7 +29,7 @@ import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
 import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
-import { homeRooms, ROOM_KEY, roomsOf, sharedRooms, windowFace } from "./figures/home-rooms.js";
+import { homeRooms, ROOM_KEY, roomsOf, sharedRooms, sideFace, windowFace } from "./figures/home-rooms.js";
 
 // each home's rooms drawn in its block (9 Dec 2026, Kai: "add bubble diagrams showing diagrammatic programs in units like
 // the homeowners plan views"; figures/home-rooms.js): on unless put away, kept per browser; always on in the plans the
@@ -427,7 +427,10 @@ function roomsHtml(z, P, py, floors) {
   // the open walkways along the buildings' faces, on any floor: a home at grade below one is entered from that face too
   const walks = [...((B.ext && B.ext.walks) || []), ...((B.between && B.between.walks) || [])];
   const face = windowFace(z, P, walks);
-  const rooms = unit ? homeRooms(z, face, z.block, span, Math.max(0, B.level - lv0)) : sharedRooms(z, face, nameOf(z));
+  // a corner home's other outside wall, so the bedrooms its window wall is too short for go down that wall, each on a
+  // window (10 Dec 2026, Kai: "bedrooms all need windows", then "do the homes board corner layout too")
+  const side = unit ? sideFace(z, P, face, walks) : null;
+  const rooms = unit ? homeRooms(z, face, z.block, span, Math.max(0, B.level - lv0), side) : sharedRooms(z, face, nameOf(z));
   const T = B.turn || 0, q = Math.abs(T) === 90, inset = 0.18, MIN = 0.34;
   const chip = unit && z.no ? chipHtml(z, py, homeNotes(z, floors), T) : null;
   const [rx, ry] = RIGHT[T] || RIGHT[0], [dx, dy] = DOWN[T] || DOWN[0];

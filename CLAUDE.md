@@ -4109,9 +4109,12 @@ sites:
   waits a tick and asks only if the guide's own reading has not started; `guideReadSite` redraws its floor-area line
   (`[data-live="envelope"]`).
 - **One layout a count.** `suggest.fit_to_plans` keeps each count's layout (`solved`): its bisection asks the same counts
-  again (Glen: 15 layouts, 9 counts). Its output is unchanged on every saved site with the hash seed fixed. Found on the
-  way, not fixed: `read_site`'s `lot.yield.rule_ids` lists the FSR and height rules in either order from one process to
-  the next.
+  again (Glen: 15 layouts, 9 counts). Its output is unchanged on every saved site with the hash seed fixed.
+- **The reading repeats.** `lot_reading`'s `yield.rule_ids` came from a set, so the height and FSR rules swapped order
+  from one Python process to the next (string hashes are seeded per process). They are the storeys' rule, then the floor
+  area's. Every saved option's run (84 files) and the readings were then the same under three hash seeds.
+  `tests/test_reading_repeats.py` reads 998 E 19th Ave in two processes under different seeds. A new set of strings that
+  reaches an output should be sorted or kept in order.
 - **The engine's files** (`core/engine.js` `loadEngine`) are fetched all at once while Pyodide starts, not one after
   another once it has.
 - Before → after, local: engine ready 4.0–4.6 s → 2.9–3.3 s; choosing 375 Glen Drive 2.4 s → 0.9–1.0 s, 1010 Expo Blvd

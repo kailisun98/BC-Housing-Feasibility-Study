@@ -1524,7 +1524,9 @@ def lot_reading(site: dict, on: date, rules: list[Rule], fit_plans: bool = True)
               "storeys": o.get("storeys"), "height_m": o.get("height_m"), "gfa_m2": o.get("gfa_m2"),
               "fsr": round(o["gfa_m2"] / float(site["site_area_m2"]), 2) if o.get("gfa_m2") and site.get("site_area_m2") else None,
               "homes": homes or None, "mix_note": "the tool's starting mix and BC Housing's areas plus 10%, a placeholder",
-              "rule_ids": [x for x in {(f.get("storeys") or {}).get("rule_id"), (f.get("gfa_m2") or {}).get("rule_id")} if x],
+              # the storeys' rule, then the floor area's, once each: a set gave them in either order from one run to the next
+              # (Python seeds string hashes per process), so the reading was not the same twice (9 Dec 2026)
+              "rule_ids": list(dict.fromkeys(x for x in ((f.get("storeys") or {}).get("rule_id"), (f.get("gfa_m2") or {}).get("rule_id")) if x)),
               "note": S.get("candidate_note") or (f.get("gfa_m2") or {}).get("note")}
     # a social housing reading that stands on the Director's height variance is not outright (9 Dec 2026, the planner's
     # second walk: RM-4 social housing read "Outright" at 19.8 m, though s.3.1.2.11 makes anything over 10.7 m a variance)

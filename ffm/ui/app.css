@@ -2532,7 +2532,9 @@ html:not(.settled) .panes { transition: none; }
 .ax-street { fill: none; stroke: var(--c-paper); stroke-width: 5; stroke-linecap: round; stroke-opacity: .9; pointer-events: none; }
 .ax-street.lane { stroke-width: 2.5; }
 /* the sidewalks (8 Dec 2026): a band of their placeholder width on the ground, a shade darker than the street */
-.ax-sidewalk { fill: none; stroke: color-mix(in srgb, var(--c-half-line) 88%, var(--c-paper)); stroke-linecap: butt; stroke-linejoin: round; }
+/* a sidewalk is ground, not a line (9 Dec 2026, Kai: "the street edges on the axon are reading very heavy"): a pale
+   band a shade off the paper, where it was the lot lines' grey */
+.ax-sidewalk { fill: none; stroke: color-mix(in srgb, var(--c-half-line) 38%, var(--c-paper)); stroke-linecap: butt; stroke-linejoin: round; }
 .pl-key i.k-sidewalk { height: 4px; width: 14px; border: 0; background: color-mix(in srgb, var(--c-half-line) 70%, var(--c-paper)); }
 .ax-street-n { font: 500 9px/1 var(--sans); letter-spacing: .04em; fill: var(--c-drawmuted); paint-order: stroke; stroke: var(--c-paper); stroke-width: 2.5; pointer-events: none; }
 .ax-building.ghost.side, .ax-building.ghost.top, .ax-building.ghost.roof { fill-opacity: .28; stroke-opacity: .45; }
@@ -3297,6 +3299,20 @@ details.pl-res-who > summary { cursor: pointer; width: max-content; min-height: 
 .pl-axo-tools .pl-axo-fit { display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
 /* where the bar (Plan | Axonometric, Shadows) and the tools would meet, the tools go under the bar */
 @media (max-width: 1200px) { .pl-axo-tools { top: 64px; } }
+/* the planner's comments (9 Dec 2026, Kai): a comment box on each item that grows with its text, your own comments and
+   a box to add one; the scheme's own figures under a head where the rezoning leads */
+.pl-res-answer textarea.pl-res-note { resize: vertical; field-sizing: content; min-height: 30px; max-height: 12em; line-height: 1.4; }
+.pl-res-mine { margin-top: 10px; }
+.pl-res-mine-h { margin: 0 0 4px; font: 600 12.5px/1.3 var(--sans); color: var(--ink); }
+.pl-res-mine-h .cont { font-weight: 400; color: var(--muted); }
+.pl-res-own { list-style: none; margin: 0; padding: 0; }
+/* your own comment: its text the full width, its outcome and Remove under it */
+.pl-res.is-own .pl-res-answer { grid-template-columns: minmax(0, 13em) auto; justify-content: space-between; padding: 6px 0; align-items: start; }
+.pl-res.is-own .pl-res-answer textarea.pl-res-note { grid-column: 1 / -1; order: -1; }
+.pl-res-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.pl-res-add textarea { min-height: 44px; font: 12px/1.4 var(--sans); color: var(--ink); background: var(--panel, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; resize: vertical; field-sizing: content; max-height: 12em; }
+.pl-scheme-own { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) { .pl-res-add { grid-template-columns: minmax(0, 1fr); } }
 /* the scheme's homes (feature 6) */
 .pl-homes { margin-top: 10px; }
 .pl-homes > summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; font: 600 13px/1.3 var(--sans); color: var(--ink); }

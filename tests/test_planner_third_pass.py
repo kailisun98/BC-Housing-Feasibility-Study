@@ -230,5 +230,37 @@ class TheDrawingsAfterKai(unittest.TestCase):
         self.assertIn('data-axo="fit"', self.pl)
 
 
+class TheSchemeSheetInKaisOrder(unittest.TestCase):
+    """9 Dec 2026, Kai: the rezoning first, then the policies, then the responses; and comments on the items."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pl = (UI / "planner.js").read_text(encoding="utf-8")
+        cls.rs = (UI / "planner-responses.js").read_text(encoding="utf-8")
+        cls.srv = (UI / "server.py").read_text(encoding="utf-8")
+
+    def test_the_rezoning_then_the_policies_then_the_responses(self):
+        body = self.pl[self.pl.index("const rz = rezoningHtml(SR);"):]
+        body = body[:body.index("</details>`;")]
+        lead, pol, res = body.index("${rz || scheme}"), body.index("${policyHtml("), body.index("${resolveHtml(S, SR, rd)}")
+        self.assertLess(lead, pol)
+        self.assertLess(pol, res)
+
+    def test_each_item_takes_a_comment_and_the_planner_adds_their_own(self):
+        self.assertIn('placeholder="Add a comment…"', self.pl)
+        self.assertIn('id="pl-res-add"', self.pl)
+        self.assertIn("data-own-drop", self.pl)
+        self.assertIn("export const NOTE_MAX = 1000;", self.rs)
+        self.assertIn('export const OWN = "own:";', self.rs)
+        self.assertIn('lines.push("Further comments:");', self.rs)
+        self.assertNotIn(".slice(0, 280)", self.rs)
+        self.assertIn('strip()[:1000]   # planner-responses.js NOTE_MAX', self.srv)
+
+    def test_no_contour_lines_in_either_drawing(self):
+        self.assertNotIn('className: "pl-contour"', self.pl)
+        self.assertNotIn('class="ax-contour', self.pl)
+        self.assertNotIn('key("k-contour"', self.pl)
+        self.assertIn('const ground = "";', self.pl)
+
 if __name__ == "__main__":
     unittest.main()

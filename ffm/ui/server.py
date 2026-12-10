@@ -919,7 +919,7 @@ def save_response(site_id: str, folder: str, body: Any) -> dict:
     outcome = body.get("outcome") or ""
     if outcome not in PLANNER_OUTCOMES:
         raise ApiError(400, f"outcome must be one of {', '.join(o or '(blank)' for o in PLANNER_OUTCOMES)}.")
-    note = str(body.get("note") or "").strip()[:280]
+    note = str(body.get("note") or "").strip()[:1000]   # planner-responses.js NOTE_MAX
     f = out / "responses.json"
     items = _read(f) if f.exists() else {}
     key = body["id"].strip()[:200]

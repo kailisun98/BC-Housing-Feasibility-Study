@@ -18,7 +18,7 @@ import { syncRunButton } from "./runs.js";
 import { sunShadows, tok } from "./figures/common.js";
 import { policyHtml, policyRead } from "./planner-policy.js";
 import { homesHtml, homesOf, homesPrint } from "./planner-homes.js";
-import { OUTCOMES, answered, takeServerResponses, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
+import { NOTE_MAX, OWN, isOwn, ownComments, OUTCOMES, answered, takeServerResponses, readBefore, readBeforeOf, keepScheme, keptScheme, letterText, outcomeWord, recordReading, responsesOf, responsesParam, revisionHtml, setResponse, takeResponsesParam } from "./planner-responses.js";
 import { KEPT_MAX, defaultName, downloadComparison, downloadReport, downloadView, drop, keep, kept, keptHtml, ownWords, r11Clean, r11Words, readLink, sameScenario, scenarioLink, signed, snapshot } from "./planner-scenarios.js";
 
 const VIEW_KEY = "ffm.planner.view";
@@ -723,12 +723,8 @@ function paintMap() {
         L.polygon(b.ring_lonlat.map(p => [p[1], p[0]]), { stroke: false, fillColor: ink, fillOpacity: tall >= 12 ? 0.62 : tall >= 6 ? 0.46 : 0.32, interactive: false, className: "pl-building" }).addTo(V.layers);
       }
     }
-    // the ground on the plan: the 1 m contours, every fifth a little heavier, each naming its height on hover
-    for (const cn of V.read.contours || []) {
-      const five = Math.round(cn.elevation_m) % 5 === 0;
-      L.polyline(cn.points.map(p => [p[1], p[0]]), { color: tok("--c-bench", "#c77d14"), weight: five ? 1.1 : 0.6, opacity: five ? 0.75 : 0.5, className: "pl-contour" })
-        .bindTooltip(`${Math.round(cn.elevation_m)} m above sea level`, { sticky: true }).addTo(V.layers);
-    }
+    // no contour lines on the plan (9 Dec 2026, Kai: "remove the grading lines for topo, i dont think it is adding
+    // anything"); the contours still set the height each lot stands at in the axonometric
     // the sidewalks (8 Dec 2026, Kai: "also sidewalks"): the City's line for each side of a block, drawn at the
     // placeholder width in metres at this zoom, with the block and its condition rating on hover
     const perPx = 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / Math.pow(2, map.getZoom());
@@ -1052,19 +1048,9 @@ function axoInner() {
   const far = l => l.ring_m.reduce((s, p) => s + depth(p[0], p[1]), 0) / l.ring_m.length;
   const order = R.lots.slice().sort((a, b) => far(b) - far(a));
 
-  // the ground: every contour as a line at its height above the lowest in view; each elevation named once
-  let ground = "";
-  const named = new Set();
-  const runs = (R.contours || []).slice().sort((a, b) => b.points_m.length - a.points_m.length);
-  for (const cn of runs) {
-    const z = cn.elevation_m - low, five = Math.round(cn.elevation_m) % 5 === 0;
-    ground += `<polyline class="ax-contour${five ? " five" : ""}" points="${at(cn.points_m.map(p => pr(p[0], p[1], z)))}"/>`;
-    if (five && !named.has(cn.elevation_m) && cn.points_m.length > 6) {      // only the fifth metres are named
-      named.add(cn.elevation_m);
-      const p = pr(...cn.points_m[Math.floor(cn.points_m.length / 2)], z);
-      ground += `<text class="ax-contour-n" x="${p[0].toFixed(1)}" y="${(p[1] - 2).toFixed(1)}">${h(Math.round(cn.elevation_m))} m</text>`;
-    }
-  }
+  // the ground: no contour lines (9 Dec 2026, Kai: "remove the grading lines for topo"); each lot still stands at the
+  // height of the contour nearest its centre
+  const ground = "";
 
   let lots = "";
   for (const l of order) {
@@ -1785,11 +1771,15 @@ function schemeHtml(R) {
         <thead><tr><th scope="col">Figure</th><th scope="col">Scheme</th><th scope="col">Limit</th><th scope="col">Reads</th></tr></thead>
         <tbody>${r.rows.map(x => `<tr><th scope="row">${h(x.figure)}</th><td>${h(val(x.figure, x.scheme))}</td><td>${h(val(x.figure, x.limit))}</td><td>${x.status === "info" ? h(x.words) : marked(x.status, x.words)}</td></tr>`).join("")}</tbody></table>`).join("");
     recordReading(S, SR, rd);
-    body = `${tiles}${facts}
-      ${resolveHtml(S, SR, rd)}
-      ${rezoningHtml(SR)}
-      ${revisionHtml(S, SR, rd, V.revPick)}
+    // the order the planner reads it in (9 Dec 2026, Kai: "first show what the rezoning changes, then the policies to
+    // consider, and then the responses below"); the scheme's own figures follow, and lead where no rezoning is asked
+    const rz = rezoningHtml(SR);
+    const scheme = `${rz ? `<h3 class="pl-resolve-h">The scheme <span class="cont">· its figures against ${h(rd.district || "the zoning")}</span></h3>` : ""}${tiles}${facts}`;
+    body = `${rz || scheme}
       ${policyHtml(V.policy && V.policy.key === schemeKeyOf(S) ? V.policy.data : null, V.policy && V.policy.busy)}
+      ${resolveHtml(S, SR, rd)}
+      ${rz ? `<div class="pl-scheme-own">${scheme}</div>` : ""}
+      ${revisionHtml(S, SR, rd, V.revPick)}
       <details class="pl-scheme-more"${V.schemeTablesOpen ? " open" : ""}><summary>Each figure, schedule by schedule</summary>
         <p class="pl-fine">${SR.addresses && SR.addresses.length ? `On ${h(SR.addresses.map(a => String(a).split(",")[0]).join(", "))}. ` : ""}Read for ${h(tenure || "the tenure in the test")}${S.tenure && SR.tenure === S.tenure ? ", the scheme's own tenure" : ""}. ${h(fmtNum(g.storeys || 0))} storeys, ${h(fmtNum(Math.round(g.footprint_m2)))} m² on the ground.</p>
         ${tables}
@@ -1921,7 +1911,8 @@ function resolveHtml(S, SR, rd) {
   for (const it of mine) it.planning = planningOwns(it, S);
   mine.sort((a, b) => (b.planning - a.planning) || ((STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3)));
   const nPlan = mine.filter(it => it.planning).length;
-  V.resItems = [...mine, ...others];      // what the letter is built from (letterDialog)
+  const own = ownComments(S);
+  V.resItems = [...mine, ...others, ...own];      // what the letter is built from (letterDialog)
   // each item: its outcome (a select named for the item) and a note; who it asks behind a disclosure (the planner's
   // second walk: "each item carries three lines of 'Asks:'")
   const li = (it, i) => {
@@ -1932,8 +1923,20 @@ function resolveHtml(S, SR, rd) {
         ${it.who ? `<details class="pl-res-who"><summary>Who</summary>${h(it.who.charAt(0).toUpperCase() + it.who.slice(1))}</details>` : ""}</span></div>
       <div class="pl-res-answer">
         <select data-outcome="${h(it.id)}" aria-label="Your response to ${h(it.title)}">${OUTCOMES.map(([k, w]) => `<option value="${k}"${(r.outcome || "") === k ? " selected" : ""}>${h(w)}</option>`).join("")}</select>
-        <label class="sr-only" for="${nid}">A note on ${h(it.title)}</label>
-        <input type="text" id="${nid}" class="pl-res-note" data-note="${h(it.id)}" value="${h(r.note || "")}" maxlength="280" placeholder="A note for the letter">
+        <label class="sr-only" for="${nid}">Your comment on ${h(it.title)}</label>
+        <textarea id="${nid}" class="pl-res-note" data-note="${h(it.id)}" rows="1" maxlength="${NOTE_MAX}" placeholder="Add a comment…">${h(r.note || "")}</textarea>
+      </div></li>`;
+  };
+  // the planner's own comments (9 Dec 2026, Kai: "allow the planner to add comments"): a point the list does not raise,
+  // with an outcome like any item, into the letter
+  const ownLi = (it, i) => {
+    const r = resp[it.id] || {}, nid = `pl-res-n-own${i}`;
+    return `<li class="pl-res is-own" data-res-row="${h(it.id)}">
+      <div class="pl-res-answer">
+        <select data-outcome="${h(it.id)}" aria-label="Your response to your comment ${i + 1}">${OUTCOMES.map(([k, w]) => `<option value="${k}"${(r.outcome || "") === k ? " selected" : ""}>${h(k ? w : "A comment")}</option>`).join("")}</select>
+        <label class="sr-only" for="${nid}">Your comment ${i + 1}</label>
+        <textarea id="${nid}" class="pl-res-note" data-note="${h(it.id)}" rows="1" maxlength="${NOTE_MAX}">${h(r.note || "")}</textarea>
+        <button type="button" class="btn btn-small btn-quiet pl-res-drop" data-own-drop="${h(it.id)}" aria-label="Remove your comment ${i + 1}">Remove</button>
       </div></li>`;
   };
   const open = mine.filter(it => !answered(resp[it.id])).length;
@@ -1941,6 +1944,15 @@ function resolveHtml(S, SR, rd) {
       <h3 class="pl-resolve-h">For you to resolve <span class="cont">· ${resolveCount(open, mine.length, nPlan)}</span></h3>
       ${mine.length ? `<ul class="pl-res-list">${mine.map(li).join("")}</ul>` : ""}
       ${others.length ? `<details class="pl-res-others"${V.othersOpen ? " open" : ""}><summary>${others.length} more for the architect or others</summary><ul class="pl-res-list">${others.map((it, i) => li(it, i + mine.length)).join("")}</ul></details>` : ""}
+      <div class="pl-res-mine">
+        <h4 class="pl-res-mine-h">Your comments${own.length ? ` <span class="cont">· ${own.length}</span>` : ""}</h4>
+        ${own.length ? `<ul class="pl-res-own">${own.map(ownLi).join("")}</ul>` : ""}
+        <div class="pl-res-add">
+          <label class="sr-only" for="pl-res-add-t">A comment of your own</label>
+          <textarea id="pl-res-add-t" rows="2" maxlength="${NOTE_MAX}" placeholder="A point the list does not raise: it goes into the letter">${h(V.ownDraft || "")}</textarea>
+          <button type="button" class="btn btn-small" id="pl-res-add">Add the comment</button>
+        </div>
+      </div>
       <p class="pl-res-letter"><button type="button" class="btn btn-small" id="pl-letter-open">Draft the pre-application letter</button>
         <span class="pl-fine">Built from these items and your responses; kept in this browser with the scheme, and in its link and printed page.</span></p>
     </div>`;
@@ -2382,7 +2394,6 @@ function chromeHtml() {
     key("k-building", "stands today (2009 footprints)"),
     key("k-tree", "street trees"),
     V.read && (V.read.sidewalks || []).length ? key("k-sidewalk", "sidewalks") : "",
-    key("k-contour", "1 m contours"),
     !axo && V.stations ? key("k-toa", "transit-oriented tiers, 200, 400 and 800 m from a SkyTrain station") : "",
   ].join("");
   const compass = axo && V.read && (V.read.lots || []).length ? `<span class="pl-axo-from">${compassHtml(axoFrom(V.axoAngle || 0))}</span>` : "";
@@ -2590,7 +2601,41 @@ function wire(root) {
     if (cnt && sels.length) cnt.textContent = `· ${resolveCount(sels.filter(b => !b.value).length, sels.length, list.querySelectorAll(":scope > .pl-res-list .is-planning").length)}`;
     setStatus(`${outcomeWord(c.value)}: kept with the scheme in this browser.`, "ok");
   }));
-  $$("[data-note]", root).forEach(c => c.addEventListener("change", () => { if (V.scheme) { setResponse(V.scheme, c.dataset.note, { note: c.value }); pushResponse(c.dataset.note); } }));
+  $$("[data-note]", root).forEach(c => c.addEventListener("change", () => {
+    if (!V.scheme) return;
+    const id = c.dataset.note;
+    setResponse(V.scheme, id, { note: c.value.slice(0, NOTE_MAX) });
+    pushResponse(id);
+    // a comment of your own emptied is taken off the list
+    if (isOwn(id) && !c.value.trim()) { chrome(); setStatus("Your comment was taken off.", "ok"); }
+    else setStatus("Comment kept with the scheme in this browser.", "ok");
+  }));
+  const addT = $("#pl-res-add-t", root), addB = $("#pl-res-add", root);
+  if (addT) addT.addEventListener("input", () => { V.ownDraft = addT.value; });
+  if (addT && addB) {
+    const add = () => {
+      const text = addT.value.trim();
+      if (!V.scheme) return;
+      if (!text) { setStatus("Type the comment first.", "info"); addT.focus(); return; }
+      const id = `${OWN}${Date.now().toString(36)}`;
+      setResponse(V.scheme, id, { outcome: "", note: text.slice(0, NOTE_MAX) });
+      pushResponse(id);
+      V.ownDraft = "";
+      chrome();
+      setStatus("Comment added: it goes into the letter.", "ok");
+      const again = $("#pl-res-add-t"); if (again) again.focus();
+    };
+    addB.addEventListener("click", add);
+    addT.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } });
+  }
+  $$("[data-own-drop]", root).forEach(b => b.addEventListener("click", () => {
+    if (!V.scheme) return;
+    setResponse(V.scheme, b.dataset.ownDrop, { outcome: "", note: "" });
+    pushResponse(b.dataset.ownDrop);
+    chrome();
+    setStatus("Your comment was taken off.", "ok");
+    const t = $("#pl-res-add-t"); if (t) t.focus();
+  }));
   const letterBtn = $("#pl-letter-open", root); if (letterBtn) letterBtn.addEventListener("click", letterDialog);
   const revPick = $("#pl-rev-pick", root); if (revPick) revPick.addEventListener("change", () => { V.revPick = revPick.value; chrome(); });
   const sFile = $("#pl-scheme-file", root), sOpen = $("#pl-scheme-open", root);
@@ -2640,7 +2685,7 @@ function printHtml() {
     const sized = `<style>#pl-print .ax-street-n{font-size:${(9 * ts).toFixed(2)}px;stroke-width:${(2.5 * ts).toFixed(2)}px}#pl-print .ax-contour-n{font-size:${(8 * ts).toFixed(2)}px}#pl-print .ax-yard-n{font-size:${(8 * ts).toFixed(2)}px;stroke-width:${(2.5 * ts).toFixed(2)}px}#pl-print .ax-street{stroke-width:${(5 * s).toFixed(2)}px}#pl-print .ax-street.lane{stroke-width:${(2.5 * s).toFixed(2)}px}</style>`;
     const key = (cls, words) => `<span class="pp-key"><span class="pp-k ${cls}"></span>${words}</span>`;
     fig = `<figure class="pp-fig">${sized}<svg viewBox="${view}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The lots from the ${h(axoFrom(V.axoAngle || 0))} and above">${inner}</svg>
-      <figcaption>Seen from the ${h(axoFrom(V.axoAngle || 0))} and above, on the City's 1 m contours. ${key("pp-k-b", "standing today (2009 footprints)")} ${key("pp-k-z", "envelope as zoned")}${n && (V.tested || own) ? ` ${key("pp-k-t", "envelope tested")}` : ""}. Schematic: each lot's outline shrunk to its plate, at the height allowed.</figcaption></figure>`;
+      <figcaption>Seen from the ${h(axoFrom(V.axoAngle || 0))} and above, each lot at the height of the City's 1 m contour nearest it. ${key("pp-k-b", "standing today (2009 footprints)")} ${key("pp-k-z", "envelope as zoned")}${n && (V.tested || own) ? ` ${key("pp-k-t", "envelope tested")}` : ""}. Schematic: each lot's outline shrunk to its plate, at the height allowed.</figcaption></figure>`;
   } else fig = `<p class="pp-none">The drawing is not in hand: zoom the map in until the lots are drawn, then print again.</p>`;
   // the lots by name, up to a page's worth beside the table (with the levies, eight fit); a block's long list is counted,
   // its every lot in the spreadsheet
@@ -2705,7 +2750,8 @@ function schemePrint() {
   const S = V.scheme;
   if (!S || !(V.resItems || []).length) return "";
   const resp = responsesOf(S);
-  const rows = V.resItems.filter(it => it.planning || answered(resp[it.id])).map(it => { const r = resp[it.id] || {};
+  const rows = V.resItems.filter(it => it.planning || it.own || answered(resp[it.id])).map(it => { const r = resp[it.id] || {};
+    if (it.own) return `<li><b>${h(it.title)}</b>${r.outcome ? ` (${h(outcomeWord(r.outcome))})` : ""}: ${h(r.note || "")}</li>`;
     return `<li><b>${h(it.title)}</b>: ${h(outcomeWord(r.outcome || ""))}${r.note ? ` · ${h(r.note)}` : ""}</li>`; }).join("");
   return `<h2>${h(S.label)}, your responses</h2><ul class="pp-lots pp-resp">${rows}</ul>${homesPrint(S.homes_brief)}`;
 }

@@ -24,6 +24,15 @@ const HISTORY_MAX = 40;
 const read = (k, dflt) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? dflt; } catch (e) { return dflt; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
+/* A comment's length (9 Dec 2026, Kai: "allow the planner to add comments"; it was a 280-character note). */
+export const NOTE_MAX = 1000;
+/* The planner's own comments, beside the items the reading raised: kept as responses whose id starts "own:". */
+export const OWN = "own:";
+export const isOwn = id => String(id || "").startsWith(OWN);
+export const ownComments = S => Object.entries(responsesOf(S)).filter(([id, r]) => isOwn(id) && r && String(r.note || "").trim())
+  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  .map(([id]) => ({ id, own: true, status: "info", title: "Your comment", words: "", who: "" }));
+
 export const schemeKey = S => `${S.from.by || ""}|${S.from.on || ""}|${S.label}`;
 
 /* {itemId: {outcome, note, at}} for a scheme; an old tick comes back as "Resolved". */
@@ -60,15 +69,15 @@ export function takeServerResponses(S, items) {
     const mine = have[id];
     if (mine && mine.at && String(r.at || "").slice(0, 10) < mine.at) continue;
     if (mine && (mine.outcome || "") === (r.outcome || "") && (mine.note || "") === (r.note || "")) continue;
-    setResponse(S, id, { outcome: r.outcome || "", note: String(r.note || "").slice(0, 280), by: r.by || "" });
+    setResponse(S, id, { outcome: r.outcome || "", note: String(r.note || "").slice(0, NOTE_MAX), by: r.by || "" });
     n += 1;
   }
   return n;
 }
 
-/* The responses in a link (`resp`): base64url of [[id, outcome, note]], notes cut to keep the link short. */
+/* The responses in a link (`resp`): base64url of [[id, outcome, note]]. */
 export function responsesParam(S) {
-  const rows = Object.entries(responsesOf(S)).filter(([, r]) => r.outcome || r.note).map(([id, r]) => [id, r.outcome || "", String(r.note || "").slice(0, 280)]);
+  const rows = Object.entries(responsesOf(S)).filter(([, r]) => r.outcome || r.note).map(([id, r]) => [id, r.outcome || "", String(r.note || "").slice(0, NOTE_MAX)]);
   if (!rows.length) return "";
   const bytes = new TextEncoder().encode(JSON.stringify(rows));
   let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
@@ -89,7 +98,7 @@ export function takeResponsesParam(S, v) {
     if (!Array.isArray(row) || typeof row[0] !== "string") continue;
     const [id, outcome, note] = row;
     if (have[id] || !OUTCOMES.some(o => o[0] === outcome)) continue;
-    setResponse(S, id, { outcome, note: String(note || "").slice(0, 280) });
+    setResponse(S, id, { outcome, note: String(note || "").slice(0, NOTE_MAX) });
     n += 1;
   }
   return n;
@@ -159,14 +168,21 @@ export function letterText({ S, SR, rd, items, responses, planner, inForce, toda
   lines.push("");
   const groups = [["not_supportable", "Not supportable as proposed"], ["revise", "To revise"], ["variance", "Where a variance appears supportable"], ["accepted", "Acceptable as proposed"], ["resolved", "Resolved"], ["", "Still open"]];
   for (const [k, head] of groups) {
-    const these = items.filter(it => ((responses[it.id] || {}).outcome || "") === k);
+    const these = items.filter(it => ((responses[it.id] || {}).outcome || "") === k && !(it.own && !k));
     if (!these.length) continue;
     lines.push(`${head}:`);
     these.forEach((it, i) => {
       const r = responses[it.id] || {};
+      if (it.own) { lines.push(`${i + 1}. ${String(r.note || "").trim()}`); return; }
       lines.push(`${i + 1}. ${it.title}. ${it.words.charAt(0).toUpperCase() + it.words.slice(1)}${/[.!?]$/.test(it.words) ? "" : "."}`);
       if (r.note && r.note.trim()) lines.push(`   ${r.note.trim()}`);
     });
+    lines.push("");
+  }
+  const further = items.filter(it => it.own && !(responses[it.id] || {}).outcome && String((responses[it.id] || {}).note || "").trim());
+  if (further.length) {
+    lines.push("Further comments:");
+    further.forEach((it, i) => lines.push(`${i + 1}. ${String(responses[it.id].note).trim()}`));
     lines.push("");
   }
   lines.push("Figures are read from the scheme's own package and the City's open data, under the rules as of the date above; please confirm any figure this letter relies on.");

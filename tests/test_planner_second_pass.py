@@ -159,7 +159,7 @@ class SchemeInOneColumn(unittest.TestCase):
         self.assertIn("(b.planning - a.planning)", self.pl)
         self.assertIn('<span class="pl-res-tag">Planning</span>', self.pl)
         self.assertIn("function rezoningHtml(SR)", self.pl)
-        self.assertIn("${rezoningHtml(SR)}", self.pl)
+        self.assertIn("const rz = rezoningHtml(SR);", self.pl)
         self.assertIn("What the rezoning changes", self.pl)
 
     def test_open_items_travel_with_the_scheme_but_not_to_the_engine(self):

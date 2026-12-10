@@ -7,10 +7,8 @@
 <text x="132.0" y="89.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="72" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="89.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.2" y="72" width="340.5" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
-<text x="248.2" y="89.0" font-size="10" fill="#1f2933">Studio × 12</text>
-<rect x="584.7" y="72" width="63.3" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="588.7" y="89.0" font-size="10" fill="#1f2933">Spare</text>
+<rect x="244.2" y="72" width="403.8" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="89.0" font-size="10" fill="#1f2933">Studio × 14</text>
 <line x1="650" y1="98" x2="656" y2="98" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="101.0" font-size="9.5" fill="#5f6672">+42.7 m</text>
 <text x="48" y="123.0" font-size="11" fill="#5f6672">Level 14</text>
@@ -20,65 +18,53 @@
 <text x="211.8" y="123.0" font-size="10" fill="#1f2933">CR</text>
 <rect x="244.2" y="106" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
 <text x="248.2" y="123.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="310.9" y="106" width="255.4" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
-<text x="314.9" y="123.0" font-size="10" fill="#1f2933">Studio × 9</text>
-<rect x="566.3" y="106" width="81.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="570.3" y="123.0" font-size="10" fill="#1f2933">Spare</text>
+<rect x="310.8" y="106" width="337.2" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
+<text x="314.8" y="123.0" font-size="10" fill="#1f2933">Studio × 12</text>
 <line x1="650" y1="132" x2="656" y2="132" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="135.0" font-size="9.5" fill="#5f6672">+39.65 m</text>
 <text x="48" y="157.0" font-size="11" fill="#5f6672">Level 13</text>
-<rect x="128.0" y="140" width="79.9" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
+<rect x="128.0" y="140" width="79.8" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
 <text x="132.0" y="157.0" font-size="10" fill="#1f2933">C</text>
-<rect x="207.9" y="140" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
-<text x="211.9" y="157.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="140" width="367.0" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="157.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
-<rect x="611.3" y="140" width="36.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="615.3" y="157.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="207.8" y="140" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
+<text x="211.8" y="157.0" font-size="10" fill="#1f2933">CR</text>
+<rect x="244.2" y="140" width="403.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="157.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
 <line x1="650" y1="166" x2="656" y2="166" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="169.0" font-size="9.5" fill="#5f6672">+36.6 m</text>
 <text x="48" y="191.0" font-size="11" fill="#5f6672">Level 12</text>
-<rect x="128.0" y="174" width="79.9" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
+<rect x="128.0" y="174" width="79.8" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
 <text x="132.0" y="191.0" font-size="10" fill="#1f2933">C</text>
-<rect x="207.9" y="174" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
-<text x="211.9" y="191.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="174" width="367.0" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="191.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
-<rect x="611.3" y="174" width="36.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="615.3" y="191.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="207.8" y="174" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
+<text x="211.8" y="191.0" font-size="10" fill="#1f2933">CR</text>
+<rect x="244.2" y="174" width="403.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="191.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
 <line x1="650" y1="200" x2="656" y2="200" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="203.0" font-size="9.5" fill="#5f6672">+33.55 m</text>
 <text x="48" y="225.0" font-size="11" fill="#5f6672">Level 11</text>
-<rect x="128.0" y="208" width="79.9" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
+<rect x="128.0" y="208" width="79.8" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
 <text x="132.0" y="225.0" font-size="10" fill="#1f2933">C</text>
-<rect x="207.9" y="208" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
-<text x="211.9" y="225.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="208" width="367.0" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="225.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
-<rect x="611.3" y="208" width="36.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="615.3" y="225.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="207.8" y="208" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
+<text x="211.8" y="225.0" font-size="10" fill="#1f2933">CR</text>
+<rect x="244.2" y="208" width="403.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="225.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
 <line x1="650" y1="234" x2="656" y2="234" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="237.0" font-size="9.5" fill="#5f6672">+30.5 m</text>
 <text x="48" y="259.0" font-size="11" fill="#5f6672">Level 10</text>
-<rect x="128.0" y="242" width="79.9" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
+<rect x="128.0" y="242" width="79.8" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
 <text x="132.0" y="259.0" font-size="10" fill="#1f2933">C</text>
-<rect x="207.9" y="242" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
-<text x="211.9" y="259.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="242" width="367.0" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="259.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
-<rect x="611.3" y="242" width="36.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="615.3" y="259.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="207.8" y="242" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
+<text x="211.8" y="259.0" font-size="10" fill="#1f2933">CR</text>
+<rect x="244.2" y="242" width="403.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="259.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
 <line x1="650" y1="268" x2="656" y2="268" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="271.0" font-size="9.5" fill="#5f6672">+27.45 m</text>
 <text x="48" y="293.0" font-size="11" fill="#5f6672">Level 9</text>
-<rect x="128.0" y="276" width="79.9" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
+<rect x="128.0" y="276" width="79.8" height="26" fill="#c9c9c5" stroke="#ffffff" stroke-width="1"/>
 <text x="132.0" y="293.0" font-size="10" fill="#1f2933">C</text>
-<rect x="207.9" y="276" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
-<text x="211.9" y="293.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="276" width="367.0" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="293.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
-<rect x="611.3" y="276" width="36.7" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="615.3" y="293.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="207.8" y="276" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
+<text x="211.8" y="293.0" font-size="10" fill="#1f2933">CR</text>
+<rect x="244.2" y="276" width="403.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="293.0" font-size="10" fill="#1f2933">One-bedroom × 11</text>
 <line x1="650" y1="302" x2="656" y2="302" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="305.0" font-size="9.5" fill="#5f6672">+24.4 m</text>
 <text x="48" y="327.0" font-size="11" fill="#5f6672">Level 8</text>
@@ -86,12 +72,10 @@
 <text x="132.0" y="327.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="310" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="327.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="310" width="182.0" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="327.0" font-size="10" fill="#1f2933">Two-bedroom × 4</text>
-<rect x="426.3" y="310" width="166.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="430.3" y="327.0" font-size="10" fill="#1f2933">One-bedroom × 5</text>
-<rect x="593.1" y="310" width="54.9" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="597.1" y="327.0" font-size="10" fill="#1f2933">Spare</text>
+<rect x="244.2" y="310" width="200.0" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="327.0" font-size="10" fill="#1f2933">Two-bedroom × 4</text>
+<rect x="444.2" y="310" width="203.8" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="448.2" y="327.0" font-size="10" fill="#1f2933">One-bedroom × 5</text>
 <line x1="650" y1="336" x2="656" y2="336" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="339.0" font-size="9.5" fill="#5f6672">+21.35 m</text>
 <text x="48" y="361.0" font-size="11" fill="#5f6672">Level 7</text>
@@ -99,11 +83,10 @@
 <text x="132.0" y="361.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="344" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="361.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="344" width="318.5" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="361.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
-<rect x="562.8" y="344" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="566.8" y="361.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="629.5" y="344" width="18.5" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<rect x="244.2" y="344" width="333.1" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="361.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
+<rect x="577.3" y="344" width="70.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="581.3" y="361.0" font-size="10" fill="#1f2933">1B × 2</text>
 <line x1="650" y1="370" x2="656" y2="370" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="373.0" font-size="9.5" fill="#5f6672">+18.3 m</text>
 <text x="48" y="395.0" font-size="11" fill="#5f6672">Level 6</text>
@@ -111,11 +94,10 @@
 <text x="132.0" y="395.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="378" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="395.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="378" width="318.5" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="395.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
-<rect x="562.8" y="378" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="566.8" y="395.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="629.5" y="378" width="18.5" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<rect x="244.2" y="378" width="333.1" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="395.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
+<rect x="577.3" y="378" width="70.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="581.3" y="395.0" font-size="10" fill="#1f2933">1B × 2</text>
 <line x1="650" y1="404" x2="656" y2="404" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="407.0" font-size="9.5" fill="#5f6672">+15.25 m</text>
 <text x="48" y="429.0" font-size="11" fill="#5f6672">Level 5</text>
@@ -123,11 +105,10 @@
 <text x="132.0" y="429.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="412" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="429.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="412" width="318.5" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="429.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
-<rect x="562.8" y="412" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="566.8" y="429.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="629.5" y="412" width="18.5" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<rect x="244.2" y="412" width="333.1" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="429.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
+<rect x="577.3" y="412" width="70.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="581.3" y="429.0" font-size="10" fill="#1f2933">1B × 2</text>
 <line x1="650" y1="438" x2="656" y2="438" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="441.0" font-size="9.5" fill="#5f6672">+12.2 m</text>
 <text x="48" y="463.0" font-size="11" fill="#5f6672">Level 4</text>
@@ -135,11 +116,10 @@
 <text x="132.0" y="463.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="446" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="463.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="446" width="318.5" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="463.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
-<rect x="562.8" y="446" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="566.8" y="463.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="629.5" y="446" width="18.5" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+<rect x="244.2" y="446" width="333.1" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="463.0" font-size="10" fill="#1f2933">Two-bedroom × 7</text>
+<rect x="577.3" y="446" width="70.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="581.3" y="463.0" font-size="10" fill="#1f2933">1B × 2</text>
 <line x1="650" y1="472" x2="656" y2="472" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="475.0" font-size="9.5" fill="#5f6672">+9.15 m</text>
 <text x="48" y="497.0" font-size="11" fill="#5f6672">Level 3</text>
@@ -147,14 +127,12 @@
 <text x="132.0" y="497.0" font-size="10" fill="#1f2933">C</text>
 <rect x="207.8" y="480" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="211.8" y="497.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="244.3" y="480" width="172.9" height="26" fill="#6b9fd4" stroke="#ffffff" stroke-width="1"/>
-<text x="248.3" y="497.0" font-size="10" fill="#1f2933">Three-bedroom+ × 3</text>
-<rect x="417.2" y="480" width="136.5" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
-<text x="421.2" y="497.0" font-size="10" fill="#1f2933">Two-bedroom × 3</text>
-<rect x="553.6" y="480" width="66.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
-<text x="557.6" y="497.0" font-size="10" fill="#1f2933">1B × 2</text>
-<rect x="620.4" y="480" width="27.6" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="624.4" y="497.0" font-size="10" fill="#1f2933">SP</text>
+<rect x="244.2" y="480" width="187.3" height="26" fill="#6b9fd4" stroke="#ffffff" stroke-width="1"/>
+<text x="248.2" y="497.0" font-size="10" fill="#1f2933">Three-bedroom+ × 3</text>
+<rect x="431.5" y="480" width="145.8" height="26" fill="#8fb8e3" stroke="#ffffff" stroke-width="1"/>
+<text x="435.5" y="497.0" font-size="10" fill="#1f2933">Two-bedroom × 3</text>
+<rect x="577.3" y="480" width="70.7" height="26" fill="#b9d4f0" stroke="#ffffff" stroke-width="1"/>
+<text x="581.3" y="497.0" font-size="10" fill="#1f2933">1B × 2</text>
 <line x1="650" y1="506" x2="656" y2="506" stroke="#5f6672" stroke-width="0.8"/>
 <text x="658" y="509.0" font-size="9.5" fill="#5f6672">+6.1 m</text>
 <text x="48" y="531.0" font-size="11" fill="#5f6672">Level 2</text>
@@ -164,8 +142,8 @@
 <text x="211.8" y="531.0" font-size="10" fill="#1f2933">CR</text>
 <rect x="244.2" y="514" width="115.2" height="26" fill="#6b9fd4" stroke="#ffffff" stroke-width="1"/>
 <text x="248.2" y="531.0" font-size="10" fill="#1f2933">3B × 2</text>
-<rect x="359.5" y="514" width="78.6" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-<text x="363.5" y="531.0" font-size="10" fill="#1f2933">Spare</text>
+<rect x="359.5" y="514" width="78.6" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
+<text x="363.5" y="531.0" font-size="10" fill="#1f2933">Studio × 3</text>
 <rect x="438.0" y="514" width="210.0" height="26" fill="#e6dfd0" stroke="#ffffff" stroke-width="1"/>
 <text x="442.0" y="531.0" font-size="10" fill="#1f2933">other</text>
 <line x1="650" y1="540" x2="656" y2="540" stroke="#5f6672" stroke-width="0.8"/>
@@ -177,9 +155,8 @@
 <text x="312.5" y="565.0" font-size="10" fill="#1f2933">C</text>
 <rect x="388.3" y="548" width="36.4" height="26" fill="#f4f4f2" stroke="#ffffff" stroke-width="1"/>
 <text x="392.3" y="565.0" font-size="10" fill="#1f2933">CR</text>
-<rect x="424.7" y="548" width="28.4" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
+<rect x="424.7" y="548" width="31.3" height="26" fill="#dbe9f8" stroke="#ffffff" stroke-width="1"/>
 <text x="428.7" y="565.0" font-size="10" fill="#1f2933">ST</text>
-<rect x="453.1" y="548" width="2.9" height="26" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
 <rect x="455.9" y="548" width="13.0" height="26" fill="#d9e6d2" stroke="#ffffff" stroke-width="1"/>
 <rect x="468.9" y="548" width="179.1" height="26" fill="#e6dfd0" stroke="#ffffff" stroke-width="1"/>
 <text x="472.9" y="565.0" font-size="10" fill="#1f2933">other</text>
@@ -207,8 +184,8 @@
 <rect x="48.0" y="27.0" width="12" height="12" fill="#ffffff" stroke="#5f6672" stroke-width="0.8"/>
 <text x="64.0" y="37.0" fill="#5f6672" font-size="11">Spare · SP</text>
 </g>
-<text x="48.0" y="668.0" font-size="12" fill="#1f2933">134 of 163 units placed on 15 floors of 38.98 × 25.19 m (982 m² each)</text>
-<text x="48.0" y="684.0" font-size="12" fill="#1f2933">Did not fit: Studio × 29, 1,137 m²</text>
+<text x="48.0" y="668.0" font-size="12" fill="#1f2933">142 of 163 units placed on 15 floors of 38.98 × 25.19 m (982 m² each)</text>
+<text x="48.0" y="684.0" font-size="12" fill="#1f2933">Did not fit: Studio × 21, 823 m²</text>
 <text x="48.0" y="700.0" font-size="12" fill="#1f2933">A segment too short for its name carries its short name from the key, or none; the levels at</text>
 <text x="48.0" y="716.0" font-size="12" fill="#1f2933">the right are each floor's height above the ground floor.</text>
 <text x="48.0" y="732.0" font-size="12" fill="#1f2933">Rules as of 17 Nov 2026 · drawn from the option and the massing, not a design</text>

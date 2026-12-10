@@ -10,10 +10,10 @@
 
 | | |
 |---|---|
-| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; 134 of the 163 fit the first plans |
+| Who is housed | 163 homes and 80 beds, independent rental (social housing), 25 of them supportive homes: 89 at market rent, 37 rent geared to income, 37 deep subsidy; 142 of the 163 fit the first plans |
 | Who operates | Not named |
 | Which program | the Community Housing Fund. Does not pass this screen's eligibility checks for the Community Housing Fund |
-| The amount | Capital cost $96.2M. Asked: nothing from a program. Still to find: $90.7M (94% of the cost). |
+| The amount | Capital cost $96.2M. Asked: nothing from a program. Still to find: $89.6M (93% of the cost). |
 | The decision wanted | not stated |
 | The answers | Outright: yes · By the Director's discretion: not needed · By rezoning: not yet confirmed · The funders' criteria: Does not pass this screen's eligibility checks for the Community Housing Fund · The money: Needs more sources |
 | The top 3 of 9 open items | 1. BC Housing Community Housing Fund: eligibility and unit mix (fail). 2. District schedule figures entered unverified (CD-1 (819)) (uncertain). 3. Yards not checked: no CD-1 (819) yard rule in the rules (uncertain). |
@@ -27,7 +27,7 @@
 - *Uncertain* — Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu: Schedule C requires 12 trees on a 2,134 m² site; no tree survey is on file.
 
 ## 2. Does it fit the funders?
-**Does not pass this screen's eligibility checks for the Community Housing Fund.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 134 of 163 homes on the plates as drawn (answer 3); this answer counts all 163.
+**Does not pass this screen's eligibility checks for the Community Housing Fund.** The Community Housing Fund's 2025 call did not proceed (February 2026), so no intake is open now. The first layout places 142 of 163 homes on the plates as drawn (answer 3); this answer counts all 163.
 - *Fail* — BC Housing Community Housing Fund: eligibility and unit mix: Community Housing Fund: does not meet the criteria: unit mix market 54.6%, rgi 22.7%, deep subsidy 22.7% is not 30/50/20. Its 2025 call did not proceed (February 2026), so no intake is open now; the program page says it will post when next seeking proposals (as of 22 Sep 2026).
 
 Other programs written for this kind of housing, listed from their own pages and **not tested**:
@@ -53,41 +53,41 @@ Other programs written for this kind of housing, listed from their own pages and
 | The staffing model and its cost | Uncertain | Operator: give the staffing model (who is on site, by shift) and its yearly cost. |
 | Protection of Trees By-law 9958: minimum trees, protection distances, cash in lieu | Uncertain | Architect: obtain the arborist report and survey (every tree on the site, within 2 m of the boundary, and on the adjoining street). Ask: a certified arborist, then the City staff who review trees with the development permit. |
 | BC Housing Community Housing Fund: eligibility and unit mix | Fail | Manager: change what fails, or ask BC Housing which program fits the scheme as it is (answer 2 lists the other programs in the rules written for this housing; their criteria are not tested here, and a program not in the rules may fit as well). Ask: BC Housing, a development manager in Development and Asset Strategies. |
-| Homes that do not fit the plates | Conditional | Architect: 134 of 163 homes fit the plates on 15 floors at the unit sizes assumed; did not fit: 29 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 163; the money counts the 134 placed. |
+| Homes that do not fit the plates | Conditional | Architect: 142 of 163 homes fit the plates on 15 floors at the unit sizes assumed; did not fit: 21 studio. More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all 163; the money counts the 142 placed. |
 
 ## 4. Does the money work? (feasibility grade)
-**Needs more sources.** The gap is $90,665,785, 94% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No support staffing is entered for the 25 supportive housing homes and the 80 shelter beds, so the running costs here are the building's alone and the subsidy it needs is not known. No Community Housing Fund grant is counted: the option does not meet the fund's criteria (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 134 homes the first plans place, of the 163 entered; the floor area and its cost are the option's.
+**Needs more sources.** The gap is $89,580,579, 93% of the capital cost, more than the 15% line (this tool's screening line, not a funder's rule). No support staffing is entered for the 25 supportive housing homes and the 80 shelter beds, so the running costs here are the building's alone and the subsidy it needs is not known. No Community Housing Fund grant is counted: the option does not meet the fund's criteria (answer 2). Placeholders in use: Hard cost base, Soft costs, Contingency, Operating cost, Replacement reserve. It counts the 142 homes the first plans place, of the 163 entered; the floor area and its cost are the option's.
 
 **For the development manager:** Look for more sources as well: other grants (answer 2 lists the programs and whether each is taking proposals; a municipal grant, a capital campaign or a foundation), more equity, a land contribution or a partner. A revised memo counts what is found as other grants or equity.
 
 - Capital cost **$96,218,453**: hard $71,272,928 (escalated ×1.0311), soft $17,818,232, contingency $7,127,293, land $0.
-- Net operating income **$413,030 a year**: rent $1,969,294 less vacancy $72,864, operating cost $1,391,000 and reserve $92,400.
-- Funding **$5,552,668**: grants $0, equity $0, supportable debt $5,552,668 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
-- Gap **$90,665,785** (94% of the capital cost).
-- Not counted: Community Housing Fund grant ($23,859,906 at the provisional rate), because the option does not meet the fund's criteria (answer 2).
+- Net operating income **$493,752 a year**: rent $2,112,100 less vacancy $78,148, operating cost $1,443,000 and reserve $97,200.
+- Funding **$6,637,874**: grants $0, equity $0, supportable debt $6,637,874 at 6.19% repaid over 40 years, the loan the lender sizes so net income is 1.10 times the payment.
+- Gap **$89,580,579** (93% of the capital cost).
+- Not counted: Community Housing Fund grant ($25,284,378 at the provisional rate), because the option does not meet the fund's criteria (answer 2).
 - Left to a person: a hard cost for this building (15 storeys, above the six a wood frame reaches): the base is a small wood-frame catalogue figure, so enter a cost consultant's rate a square metre; support staffing and who pays for it (the 25 supportive housing homes and the 80 shelter beds run on an operating agreement; none is entered).
 
 **Where the money comes from**, each source with its status:
 
 | Source | Amount | Status |
 |---|---|---|
-| Mortgage the net income carries | $5,552,668 | sized by this screen |
-| Community Housing Fund grant | $23,859,906 | not counted |
-| Still to find | $90,665,785 | to find |
+| Mortgage the net income carries | $6,637,874 | sized by this screen |
+| Community Housing Fund grant | $25,284,378 | not counted |
+| Still to find | $89,580,579 | to find |
 
 ### What it takes to run, a year
 
 | | A year | |
 |---|---:|---|
-| Market rent, 48 homes | $1,190,867 | $2,067 a month a home (the rules' figure) |
-| Rent geared to income, 31 homes | $408,187 | $1,097 a month a home (the rules' figure) |
-| Deep subsidy, 55 homes | $370,240 | $561 a month a home (the rules' figure) |
-| Vacancy | -$72,864 | 3.7%, the CMHC survey's rate, on all tiers |
-| Operating cost | -$1,391,000 | $6,500 a home a year (placeholder); and 80 beds at $6,500 a bed a year (a home’s figure) |
-| Replacement reserve | -$92,400 | with 20 sleeping rooms of four beds, each held like a home |
+| Market rent, 53 homes | $1,311,172 | $2,062 a month a home (the rules' figure) |
+| Rent geared to income, 32 homes | $419,574 | $1,093 a month a home (the rules' figure) |
+| Deep subsidy, 57 homes | $381,354 | $558 a month a home (the rules' figure) |
+| Vacancy | -$78,148 | 3.7%, the CMHC survey's rate, on all tiers |
+| Operating cost | -$1,443,000 | $6,500 a home a year (placeholder); and 80 beds at $6,500 a bed a year (a home’s figure) |
+| Replacement reserve | -$97,200 | with 20 sleeping rooms of four beds, each held like a home |
 | Support staffing | not entered | not entered, and this kind of housing runs on it |
-| **Left after running costs** | **$413,030** | before any operating subsidy or loan payment |
-| Loan payment | -$375,482 | on the mortgage the funding counts (the capital figures above) |
+| **Left after running costs** | **$493,752** | before any operating subsidy or loan payment |
+| Loan payment | -$448,865 | on the mortgage the funding counts (the capital figures above) |
 | **Subsidy needed to run it** | **not entered** | not given: the support staffing is not entered, so what running it costs is not known |
 
 > The rents and the running cost are placeholders until the operator's own are entered (the option's operating figures); support staffing and an operating subsidy are never assumed. A funder compares the subsidy a home a month, or a bed a month for a shelter.
@@ -96,8 +96,8 @@ Other programs written for this kind of housing, listed from their own pages and
 
 | Part | Places | Rent | Vacancy | Running cost | Reserve | Staffing | Subsidy | Left a year |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Independent homes | 109 homes | $1,801,003 | -$66,637 | -$708,500 | -$65,400 | — | — | $960,466 |
-| Supportive homes | 25 homes | $168,291 | -$6,227 | -$162,500 | -$15,000 | not entered | — | -$15,436 |
+| Independent homes | 117 homes | $1,944,839 | -$71,959 | -$760,500 | -$70,200 | — | — | $1,042,180 |
+| Supportive homes | 25 homes | $167,261 | -$6,189 | -$162,500 | -$15,000 | not entered | — | -$16,428 |
 | Shelter beds | 80 beds | $0 | $0 | -$520,000 | -$12,000 | not entered | — | -$532,000 |
 
 > Each part's own running cost, staffing and subsidy where the operator entered them; the rents by tier. What a part leaves a year is what it needs, or gives, before any loan payment.
@@ -111,21 +111,21 @@ Other programs written for this kind of housing, listed from their own pages and
 | Contingency | $7,127,293 | `f.soft_costs` (placeholder) | 10% of hard cost |
 | Land | $0 | `f.land` | nominal: the owner is a municipality, and this screen carries the land of a church, a society or a government at $0 on a long lease or a transfer (F3) |
 | Capital cost | $96,218,453 | the option | hard + soft + contingency + land |
-| Market rent | $1,190,867 a year | `f.rents` | CMHC October 2025, 48 units; some unit types priced at the CMHC all-units average: the table has no figure for them |
-| Rent-geared-to-income | $408,187 a year | `f.rgi_rents` | 30% of an income of 70% of the Housing Income Limit (Vancouver), the way BC Housing's call documents estimate it: $1,015 a month for one bedroom or less, $1,260 for two, $1,505 for three; an estimate, so enter the operator's own rent when there is one |
-| Deep-subsidy rent | $370,240 a year | `f.rgi_rents` | the income assistance shelter allowance, $500 a month for one bedroom or less and $695 for two; $769 for three, 30% of the deep-subsidy income limit; the 25 supportive homes at the shelter component of income assistance, taken out of the market tier |
-| Vacancy | $72,864 a year | `f.rents` | 3.7% of gross rent, the CMHC survey's rate |
-| Operating cost | $1,391,000 a year | `f.operating` (placeholder) | $6,500 per unit; and 80 beds at $6,500 a bed a year (a home's figure: enter the operator's cost a bed) |
-| Replacement reserve | $92,400 a year | `f.operating` (placeholder) | $600 per unit; and 20 sleeping rooms of four beds, each held like a home |
+| Market rent | $1,311,172 a year | `f.rents` | CMHC October 2025, 53 units; some unit types priced at the CMHC all-units average: the table has no figure for them |
+| Rent-geared-to-income | $419,574 a year | `f.rgi_rents` | 30% of an income of 70% of the Housing Income Limit (Vancouver), the way BC Housing's call documents estimate it: $1,015 a month for one bedroom or less, $1,260 for two, $1,505 for three; an estimate, so enter the operator's own rent when there is one |
+| Deep-subsidy rent | $381,354 a year | `f.rgi_rents` | the income assistance shelter allowance, $500 a month for one bedroom or less and $695 for two; $769 for three, 30% of the deep-subsidy income limit; the 25 supportive homes at the shelter component of income assistance, taken out of the market tier |
+| Vacancy | $78,148 a year | `f.rents` | 3.7% of gross rent, the CMHC survey's rate |
+| Operating cost | $1,443,000 a year | `f.operating` (placeholder) | $6,500 per unit; and 80 beds at $6,500 a bed a year (a home's figure: enter the operator's cost a bed) |
+| Replacement reserve | $97,200 a year | `f.operating` (placeholder) | $600 per unit; and 20 sleeping rooms of four beds, each held like a home |
 | Support staffing | not given a year | the option | not entered: the 25 supportive housing homes and the 80 shelter beds run on staffing this screen does not estimate |
-| Net operating income | $413,030 a year | the option | gross rent less vacancy, operating cost, reserve and support staffing, before any operating subsidy |
+| Net operating income | $493,752 a year | the option | gross rent less vacancy, operating cost, reserve and support staffing, before any operating subsidy |
 | Operating subsidy | not given a year | the option | none entered |
-| Community Housing Fund grant | $0 | `bch.chf.eligibility` | not counted: the option does not meet the fund's criteria (answer 2); $178,059 per unit × 134 = $23,859,906 is what the 2026-27 provisional rate would give if it did |
+| Community Housing Fund grant | $0 | `bch.chf.eligibility` | not counted: the option does not meet the fund's criteria (answer 2); $178,059 per unit × 142 = $25,284,378 is what the 2026-27 provisional rate would give if it did |
 | Equity | $0 | the option | none entered |
-| Supportable debt | $5,552,668 | `f.mortgage` | the largest loan the net operating income carries: the lender wants net income 1.10 times the loan payment (the debt coverage ratio), at 6.19% repaid over 40 years (the amortization), $375,482 a year in payments |
-| Funding | $5,552,668 | the option | grants + equity + supportable debt |
-| Gap | $90,665,785 | the option | capital cost less funding; a negative gap is headroom, and a gap above the 15% line (this tool's screening line, not a funder's rule) of the capital cost reads Needs more sources |
-| Homes counted | 134 | the option | the 134 homes the first plans place, of the 163 the option enters (answer 3 names the rest); the rents, running costs, grant and debt count these |
+| Supportable debt | $6,637,874 | `f.mortgage` | the largest loan the net operating income carries: the lender wants net income 1.10 times the loan payment (the debt coverage ratio), at 6.19% repaid over 40 years (the amortization), $448,865 a year in payments |
+| Funding | $6,637,874 | the option | grants + equity + supportable debt |
+| Gap | $89,580,579 | the option | capital cost less funding; a negative gap is headroom, and a gap above the 15% line (this tool's screening line, not a funder's rule) of the capital cost reads Needs more sources |
+| Homes counted | 142 | the option | the 142 homes the first plans place, of the 163 the option enters (answer 3 names the rest); the rents, running costs, grant and debt count these |
 
 > A feasibility screen, not a lender's model: hard costs from a Class D catalogue estimate escalated by the Statistics Canada index, rents from the CMHC survey, debt at the posted five-year rate under CMHC's coverage ratio. Placeholders are marked; replace them with the project's own budget before anyone relies on the gap.
 
@@ -141,7 +141,7 @@ Other programs written for this kind of housing, listed from their own pages and
 `massing.json` carries the same geometry for the Revit script (`revit/ffm_massing_pyrevit.py`).
 
 ## Layouts derived from the option
-15 floors of 38.98 × 25.19 m (982 m² each); a double-loaded corridor, units 11.7 m deep; 134 of 163 units placed.
+15 floors of 38.98 × 25.19 m (982 m² each); a double-loaded corridor, units 11.7 m deep; 142 of 163 units placed.
 
 | Block | Count | Area | From |
 |---|---|---|---|
@@ -165,64 +165,66 @@ Other programs written for this kind of housing, listed from their own pages and
 | Supportive: Harm reduction room | 1 | 10 m² | placeholder: a room the operator can staff for overdose prevention, where its model includes one |
 | Parking | 59 | 1,770 m² | placeholder: below grade, not on the plates |
 
+Placed by hand in the block editor and re-checked by the engine; the option file carries the placement under `layout.zones`, so this run reproduces it.
+
 Adjacency rules, in plain words, read back from the plates:
 
 - *info* — non residential: on the ground floor, facing the street. No non-residential space in the option
 - *info* — amenity: on the ground floor, next to the entry. No amenity in the program
 - *conditional* — services: on the ground floor, away from the street. On the ground floor but facing the street: the lane side has no room left beside the core
 - *pass* — core: at the centre of every floor, the corridor through it. One core bay at the centre of every floor, the corridor through it, and an exit stair at each end of the corridor
-- *conditional* — units: on both sides of the corridor, above whatever the ground floor gives to other uses. Units on both sides of the corridor; 29 studio (1,137 m²) did not fit: more storeys, a larger plate or a smaller program
+- *conditional* — units: on both sides of the corridor, above whatever the ground floor gives to other uses. Units on both sides of the corridor; 21 studio (823 m²) did not fit: more storeys, a larger plate or a smaller program
 - *conditional* — three bed plus: from the lowest residential floor up, stacked in the same bays. Three-bedroom units on levels 2 to 3, above some smaller units
 - *info* — accessible: next to the core, on the lowest residential floor. No accessible units stated on the option
 
-Did not fit on the plates: Studio × 29 (1,137 m²). More storeys, a larger plate or a smaller program.
-- Note: The homes are placed floor by floor, not stacked in bays: stacked, the plates held 121 homes against 134.
-- Note: Daylight (a placeholder for the architect's study, not a rule): 121 homes run 11.7 m from the window wall, past the 10 m a home is usually lit to. A shallower plate, a courtyard cut out of it, or wider homes.
+Did not fit on the plates: Studio × 21 (823 m²). More storeys, a larger plate or a smaller program.
+- Note: Daylight (a placeholder for the architect's study, not a rule): 115 homes run 11.7 m from the window wall, past the 10 m a home is usually lit to. A shallower plate, a courtyard cut out of it, or wider homes.
+- Note: Proportions (placeholders, not rules): 8 homes are more than 2.5 times as deep as wide (up to 2.7 times). Wider homes, or a shallower plate.
 - Note: Lot is not a clean rectangle: frontage x depth = 1,941 m² against a recorded 2,134 m²; the plan uses the rectangle, the FSR uses the recorded area.
 - Note: The lot polygon measures 1,926 m² against a recorded site area of 2,134 m²; the FSR uses the recorded area, the plan the polygon. Check which is the development site.
 - Note: Option height 51.0 m exceeds 15 x 3.05 m = 45.8 m; the extra 5.2 m is parapet, roof structure or taller ground floor, and the mass uses the stated height.
-- Note: The homes are 58% of the floor area (net to gross), under the 70% this screen flags: cores, corridors or spare floor take more than a cost consultant would expect.
+- Note: The homes are 65% of the floor area (net to gross), under the 70% this screen flags: cores, corridors or spare floor take more than a cost consultant would expect.
 
 ### Egress
 
 Egress (sprinklered, BCBC 2024 Part 3): pass; 15 floors: 15 pass; farthest travel 7.7 m, limit 45 m. Read against `bcbc.exits` (BC Building Code 2024, Div B 3.4.2.1, 3.4.2.3, 3.4.2.5, 3.3.1.9; figures entered from recollection and to be verified against the code text). Sprinklered is assumed (a declared placeholder; `sprinklered: false` on the option switches the limits). Exits are the core zones, a core 7 m wide or wider read as two 2.2 m stairs at its ends (a placeholder); travel runs from a unit's door along the corridor to the nearest core.
 
-- *pass* — Ground floor: 4 exits, 2 required · travel 1.5 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Ground floor: 4 exits, 2 required · travel 1.3 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
 - *pass* — Level 2: 4 exits, 2 required · travel 5.7 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 3: 4 exits, 2 required · travel 5.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 4: 4 exits, 2 required · travel 5.6 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 5: 4 exits, 2 required · travel 5.6 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 6: 4 exits, 2 required · travel 5.6 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 7: 4 exits, 2 required · travel 5.6 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 8: 4 exits, 2 required · travel 6.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 9: 4 exits, 2 required · travel 7.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 10: 4 exits, 2 required · travel 7.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 11: 4 exits, 2 required · travel 7.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 12: 4 exits, 2 required · travel 7.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
-- *pass* — Level 13: 4 exits, 2 required · travel 7.4 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 3: 4 exits, 2 required · travel 4.9 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 4: 4 exits, 2 required · travel 5.2 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 5: 4 exits, 2 required · travel 5.2 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 6: 4 exits, 2 required · travel 5.2 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 7: 4 exits, 2 required · travel 5.2 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 8: 4 exits, 2 required · travel 6.8 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 9: 4 exits, 2 required · travel 7.1 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 10: 4 exits, 2 required · travel 7.1 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 11: 4 exits, 2 required · travel 7.1 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 12: 4 exits, 2 required · travel 7.1 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
+- *pass* — Level 13: 4 exits, 2 required · travel 7.1 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
 - *pass* — Level 14: 4 exits, 2 required · travel 7.7 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
 - *pass* — Level 15: 4 exits, 2 required · travel 7.7 m, limit 45 m · separation 36.8 m, at least 9 m · dead end 0.0 m, limit 6 m.
 
 ### Area schedule
 
-| Floor | Homes | Homes m² | Circulation m² | Cores m² | Program m² | Services m² | Spare m² | Gross m² | Efficiency |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Ground floor | 1 | 51 | 95 | 154 | 345 | 348 | 6 | 1,003 | 5% |
-| Level 2 | 2 | 206 | 70 | 154 | 405 | 0 | 152 | 1,003 | 20% |
-| Level 3 | 8 | 671 | 70 | 154 | 0 | 0 | 53 | 1,002 | 67% |
-| Level 4 | 9 | 688 | 70 | 154 | 0 | 0 | 36 | 1,002 | 69% |
-| Level 5 | 9 | 688 | 70 | 154 | 0 | 0 | 36 | 1,002 | 69% |
-| Level 6 | 9 | 688 | 70 | 154 | 0 | 0 | 36 | 1,002 | 69% |
-| Level 7 | 9 | 688 | 70 | 154 | 0 | 0 | 36 | 1,002 | 69% |
-| Level 8 | 9 | 622 | 70 | 154 | 0 | 0 | 106 | 1,002 | 62% |
-| Level 9 | 11 | 655 | 70 | 154 | 0 | 0 | 71 | 1,002 | 65% |
-| Level 10 | 11 | 655 | 70 | 154 | 0 | 0 | 71 | 1,002 | 65% |
-| Level 11 | 11 | 655 | 70 | 154 | 0 | 0 | 71 | 1,002 | 65% |
-| Level 12 | 11 | 655 | 70 | 154 | 0 | 0 | 71 | 1,002 | 65% |
-| Level 13 | 11 | 655 | 70 | 154 | 0 | 0 | 71 | 1,002 | 65% |
-| Level 14 | 11 | 575 | 70 | 154 | 0 | 0 | 158 | 1,002 | 57% |
-| Level 15 | 12 | 608 | 70 | 154 | 0 | 0 | 122 | 1,002 | 61% |
-| **Total** | 134 | 8,757 | 1,078 | 2,308 | 750 | 348 | 1,092 | 15,035 | 58% |
+| Floor | Homes | Homes m² | Circulation m² | Cores m² | Program m² | Services m² | Gross m² | Efficiency |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ground floor | 1 | 56 | 95 | 154 | 345 | 348 | 1,003 | 6% |
+| Level 2 | 5 | 346 | 70 | 154 | 405 | 0 | 1,003 | 34% |
+| Level 3 | 8 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 4 | 9 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 5 | 9 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 6 | 9 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 7 | 9 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 8 | 9 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 9 | 11 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 10 | 11 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 11 | 11 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 12 | 11 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 13 | 11 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 14 | 14 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| Level 15 | 14 | 721 | 70 | 154 | 0 | 0 | 1,003 | 72% |
+| **Total** | 142 | 9,777 | 1,078 | 2,308 | 750 | 348 | 15,044 | 65% |
 
 Homes are counted net of their partitions (8% of a home's gross is its walls, shown apart); a home over more than one floor is counted once, on its entry floor. Cut-outs (a courtyard, a podium roof) are not floor area. Efficiency is the homes' net over the gross; under 70% is flagged (a placeholder for what a cost consultant would query). **Flagged.** The same table is `area-schedule.csv` beside this memo.
 
@@ -233,8 +235,8 @@ Homes are counted net of their partitions (8% of a home's gross is its walls, sh
 - *pass* — Staff office: a staff office drawn
 - *pass* — Desk sees the entry: the desk is beside the entry
 - *pass* — Laundry: a shared laundry room drawn
-- *pass* — Garbage, recycling and services: 348 m² of services for 134 homes
-- *missing* — Accessible homes: 0 accessible homes drawn, 7 wanted (BC Housing's 5% of 134)
+- *pass* — Garbage, recycling and services: 348 m² of services for 142 homes
+- *missing* — Accessible homes: 0 accessible homes drawn, 8 wanted (BC Housing's 5% of 142)
 - *info* — Shared indoor space: 80 m² of amenity or dining, 0.6 m² a home
 
 ![Stacking diagram](stacking.svg)

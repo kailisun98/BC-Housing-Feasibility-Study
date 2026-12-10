@@ -3103,6 +3103,10 @@ html[data-mode="architect"][data-arch-rail="sheet"] :is(#rail-tabs, #step-site, 
    with its thin grey line, and the home's own outline in ink round them */
 .bubble-key i.bubble-room { width: 16px; border: 1px solid #7d8590; border-radius: 4px; }
 .bubble-key i.bubble-home { width: 16px; background: #fff; border: 1.2px solid #1f2933; border-radius: 2px; }
+/* a window as the plans draw it (10 Dec 2026, Kai: "bedrooms all need windows"): a gap in the wall between two thin lines,
+   the glass a hairline between them */
+.bubble-key i.bubble-window { width: 18px; height: 5px; border: 0.8px solid #1f2933; border-radius: 0;
+  background: linear-gradient(#1f2933, #1f2933) center / 100% 0.6px no-repeat, #fff; }
 /* the layout and its axonometric are chosen above: the sheet's own switch would say it twice */
 #panel-drawings[data-draw] .figure[data-sheet="plans"] .fig-tools > .seg { display: none; }
 #panel-drawings[data-draw] .figures { grid-template-columns: minmax(0, 1fr); }

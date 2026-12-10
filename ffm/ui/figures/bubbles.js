@@ -11,11 +11,17 @@
    its entry from the street. Floors laid out alike are drawn once. Approximate by design: the places and the sizes are
    the plans', the rooms are a diagram. Drawn to Kai's conventions: project north (the quarter turn nearest true north,
    labels kept level), the north arrow bottom right, and no dimension lines (it is a diagram, 9 Dec 2026: "remove the
-   dimensions" on the blocks). Pure: the caller passes the layouts and the plate's bearing. */
+   dimensions" on the blocks). Pure: the caller passes the layouts and the plate's bearing.
+
+   Every bedroom on a window (10 Dec 2026, Kai: "bedrooms all need windows ... refine and polish how these unit bubbles
+   look"): the rooms come from home-rooms.js, which keeps the living room and every bedroom on the home's window wall
+   (a corner home's other outside wall too, `sideFace`); each of those rooms has a window drawn in the wall where it
+   meets the outside, a plan's window: a gap in the wall between two thin lines with the glass between. The room names
+   sit a step quieter than the home's tag, and the entry is named where it fits. */
 
 import { fmtNum, h } from "../core/util.js";
 import { BLOCK_TONE, northArrow, projectTurn } from "./common.js";
-import { homeRooms, ROOM_TONE, sharedRooms, windowFace } from "./home-rooms.js";
+import { homeRooms, ROOM_TONE, sharedRooms, sideFace, windowFace, WINDOW_ROOMS } from "./home-rooms.js";
 
 const UNITS = { four_bed: "4b", three_bed_plus: "3b", two_bed: "2b", one_bed: "1b", studio: "studio" };
 const KIND_NAME = { four_bed: "Four-bedroom", three_bed_plus: "Three-bedroom", two_bed: "Two-bedroom", one_bed: "One-bedroom", studio: "Studio" };
@@ -40,8 +46,10 @@ export const ROOMED = new Set(["homes", "amenity", "other"]);
 // a merged bubble must still fill this share of its box, or the two stay apart
 const FILL_MIN = 0.85;
 // the rooms' tones in the key, in reading order (home-rooms.js ROOM_TONE)
-const ROOM_WORD = [["living", "Living, kitchen"], ["bed", "Bedroom"], ["wet", "Bath"], ["den", "Den"], ["stair", "Stair in a home"],
-  ["door", "Entry"], ["shared", "Shared room"], ["store", "Store room"]];
+const ROOM_WORD = [["living", "Living, kitchen"], ["bed", "Bedroom"], ["wet", "Bath"], ["store", "Storage, laundry"], ["den", "Den"],
+  ["stair", "Stair in a home"], ["door", "Entry, hall"], ["shared", "Shared room"]];
+// a room's name on the plan where home-rooms.js leaves it blank (it writes the home's tag in the entry on the homes board)
+const ROOM_NAME = { door: ["Entry", ""], entry: ["Entry", ""] };
 
 /* The use a zone counts as, with what keeps two zones of one use apart (a brief item by its label, a named space by
    its name); null for what is not program (a void, spare floor). */
@@ -128,12 +136,32 @@ function labelOf(c, r) {
   return stackSvg(rows, r.x + r.w / 2, r.y + r.h / 2, tall);
 }
 
-/* A room's name in its bubble: across where it fits, else its short form, else up the bubble. */
+/* A room's name in its bubble, in the quieter ink under the home's tag: across where it fits, else its short form, else
+   up the bubble. */
 function roomName(room, r) {
-  for (const up of [false, true]) for (const t of [room.name, room.short]) for (const fs of [9, 8]) {
-    if (t && stackFits([[t, fs, 400]], up ? r.h : r.w, up ? r.w : r.h)) return stackSvg([[t, fs, 400]], r.x + r.w / 2, r.y + r.h / 2, up, true);
+  const [name, short] = ROOM_NAME[room.key] || [room.name, room.short];
+  for (const up of [false, true]) for (const t of [name, short]) for (const fs of [9, 8]) {
+    if (t && stackFits([[t, fs, 400]], up ? r.h : r.w, up ? r.w : r.h)) return stackSvg([[t, fs, 400]], r.x + r.w / 2, r.y + r.h / 2, up);
   }
   return "";
+}
+
+/* A window in the home's wall where the room `room` (a lot box) meets its outside face `f` of the home `z`: the middle of
+   that stretch, at least 0.6 m and kept 0.35 m from its ends, drawn as a plan draws one (a gap in the wall between two
+   thin lines, the glass a hairline between them). "" where the room does not meet that face. */
+function windowSvg(room, z, f, R, s) {
+  const e = 0.03, y = f === "y0" ? z.y : f === "y1" ? z.y + z.d : null, x = f === "x0" ? z.x : f === "x1" ? z.x + z.w : null;
+  const meets = y != null ? Math.abs((f === "y0" ? room.y : room.y + room.d) - y) < e : Math.abs((f === "x0" ? room.x : room.x + room.w) - x) < e;
+  if (!meets) return "";
+  const a0 = y != null ? room.x : room.y, a1 = y != null ? room.x + room.w : room.y + room.d, len = a1 - a0;
+  const inset = Math.max(0.35, len * 0.18);
+  if (len - 2 * inset < 0.6) return "";
+  const b0 = a0 + inset, b1 = a1 - inset;
+  const p = R(y != null ? { x0: b0, y0: y, x1: b1, y1: y } : { x0: x, y0: b0, x1: x, y1: b1 });
+  const t = Math.max(2.6, Math.min(4, 0.2 * s)), flat = p.h < p.w;
+  const r = flat ? { x: p.x, y: p.y - t / 2, w: p.w, h: t } : { x: p.x - t / 2, y: p.y, w: t, h: p.h };
+  const glass = flat ? `x1="${f1(r.x)}" y1="${f1(p.y)}" x2="${f1(r.x + r.w)}" y2="${f1(p.y)}"` : `x1="${f1(p.x)}" y1="${f1(r.y)}" x2="${f1(p.x)}" y2="${f1(r.y + r.h)}"`;
+  return `<g class="bubble-window"><rect x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" fill="#ffffff" stroke="${INK}" stroke-width="0.7"/><line ${glass} stroke="${INK}" stroke-width="0.5"/></g>`;
 }
 
 /* A home's or a shared room's tag in a room `r` on the page: its name (the longest that fits) over its area, then what
@@ -161,7 +189,9 @@ function roomedSvg(z, kind, o, lv, fl, R, s) {
   const last = Array.isArray(z.levels) && z.levels.length ? Number(z.levels[z.levels.length - 1]) : lv;
   const span = Math.max(1, last - lv0 + 1);
   const label = String(z.name || z.label || (z.block === "amenity" ? "Amenity" : "Shared"));
-  const rooms = unit ? homeRooms(z, face, u, span, Math.max(0, lv - lv0)) : sharedRooms(z, face, label);
+  // a corner home's other outside wall takes the bedrooms its window wall is too short for
+  const side = unit ? sideFace(z, plate, face, walks) : null;
+  const rooms = unit ? homeRooms(z, face, u, span, Math.max(0, lv - lv0), side) : sharedRooms(z, face, label);
   const hr = R(boxOf(z)), ip = Math.max(1.2, Math.min(3, 0.16 * s));
   let shapes = `<rect x="${f1(hr.x)}" y="${f1(hr.y)}" width="${f1(hr.w)}" height="${f1(hr.h)}" rx="1.5" fill="#ffffff" stroke="${INK}" stroke-width="1"/>`;
   const tones = new Set(), drawn = [];
@@ -174,6 +204,11 @@ function roomedSvg(z, kind, o, lv, fl, R, s) {
     const tone = Object.keys(ROOM_TONE).find(k => ROOM_TONE[k] === room.tone);
     if (tone) tones.add(tone);
     drawn.push({ room, r });
+  }
+  // a window in the wall of each room that looks out: on the window face, and on a corner home's other outside wall
+  for (const room of rooms) if (WINDOW_ROOMS.has(room.key)) for (const f of [face, side]) if (f) {
+    const w = windowSvg(room, z, f, R, s);
+    if (w) { shapes += w; tones.add("window"); }
   }
   // the tag: a home's kind over its whole area (a home over several floors reads all of it), a shared room's name
   // `sets` are the names to try, the ones that say what it is first and the clipped ones ("Harm" for "Harm reduction")
@@ -215,7 +250,7 @@ function roomedSvg(z, kind, o, lv, fl, R, s) {
     const d = byArea[0], flat = sets.flat(), n = flat[flat.length - 1];
     if (n && stackFits([[n, 8, 600]], d.r.w, d.r.h)) { host = d; labels += stackSvg([[n, 8, 600]], d.r.x + d.r.w / 2, d.r.y + d.r.h / 2); }
   }
-  for (const d of drawn) if (d !== host && d.room.name) labels += roomName(d.room, d.r);
+  for (const d of drawn) if (d !== host && (d.room.name || ROOM_NAME[d.room.key])) labels += roomName(d.room, d.r);
   const doorRoom = rooms.find(r => r.key === "door" || r.key === "entry");
   const door = doorRoom ? { x0: doorRoom.x, y0: doorRoom.y, x1: doorRoom.x + doorRoom.w, y1: doorRoom.y + doorRoom.d } : null;
   return { shapes, labels, door, tones };
@@ -363,7 +398,8 @@ export function bubblePlansHtml(B, { bearing = null } = {}) {
     return `<div class="bubble-floor${wide ? " wide" : ""}"><div class="bubble-head"><b>${h(name)}</b> <span class="cont">· ${h(head)}</span></div>
       ${svg} aria-label="${h(`Bubble plan of ${name}, project north up: ${head}, each home with its rooms`)}">${body}</div>`;
   }).join("");
-  const home = used.has("homes") ? `<span class="bubble-key"><i class="bubble-home"></i>A home: its kind and area in its living room</span>` : "";
+  const home = (used.has("homes") ? `<span class="bubble-key"><i class="bubble-home"></i>A home: its kind and area in its living room</span>` : "")
+    + (tones.has("window") ? `<span class="bubble-key"><i class="bubble-window"></i>Window: the living room and every bedroom</span>` : "");
   const roomKeys = ROOM_WORD.filter(([t]) => tones.has(t)).map(([t, word]) =>
     `<span class="bubble-key"><i class="bubble-room" style="background:${ROOM_TONE[t]}"></i>${h(word)}</span>`).join("");
   const keys = Object.keys(BUBBLE_KIND).filter(k => used.has(k) && !ROOMED.has(k)).map(k => { const K = BUBBLE_KIND[k];

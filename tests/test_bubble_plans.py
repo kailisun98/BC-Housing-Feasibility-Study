@@ -79,8 +79,10 @@ class BubblePlans(unittest.TestCase):
         self.assertIn('if (z.block === "void" || z.block === "spare") return null;', self.js)
 
     def test_each_home_is_drawn_with_its_rooms_as_the_homes_board_draws_them(self):
-        self.assertIn('import { homeRooms, ROOM_TONE, sharedRooms, windowFace } from "./home-rooms.js";', self.js)
-        self.assertIn("homeRooms(z, face, u, span, Math.max(0, lv - lv0))", self.js)
+        self.assertIn('import { homeRooms, ROOM_TONE, sharedRooms, sideFace, windowFace, WINDOW_ROOMS } from "./home-rooms.js";', self.js)
+        # a corner home's other outside wall goes with it, so the bedrooms its window wall is too short for stay on a window
+        self.assertIn("const side = unit ? sideFace(z, plate, face, walks) : null;", self.js)
+        self.assertIn("homeRooms(z, face, u, span, Math.max(0, lv - lv0), side)", self.js)
         self.assertIn("sharedRooms(z, face, label)", self.js)
         # a floor's head keeps the mix; a bubble of one use is still fully rounded
         self.assertIn('${x} × ${UNITS[u]}', self.js)
@@ -155,6 +157,21 @@ class TheRoomsInEachHome(unittest.TestCase):
         self.assertIn(">Laundry</text>", ground)
         self.assertNotIn(">Supportive:</text>", ground, "a brief item's part of the building is not its name")
         self.assertNotIn(">Shelter:</text>", ground)
+
+    def test_the_living_room_and_every_bedroom_has_its_window_drawn(self):
+        # Kai, 10 Dec 2026: "bedrooms all need windows". Levels 10 to 15 hold eight one-bedrooms and two studios: each
+        # one-bedroom's living room and bedroom and each studio's room has a window in the outside wall
+        top = self.svgs["Levels 10 to 15"]
+        self.assertGreaterEqual(top.count('<g class="bubble-window">'), 8 * 2 + 2)
+        self.assertIn("Window: the living room and every bedroom", self.glen)
+        self.assertIn(".bubble-key i.bubble-window", (UI / "app.css").read_text(encoding="utf-8"))
+
+    def test_the_entry_is_named_and_the_rooms_read_quieter_than_the_home(self):
+        top = self.svgs["Levels 10 to 15"]
+        self.assertIn(">Entry</text>", top)
+        # the home's kind in ink, the rooms' names in the softer grey
+        self.assertRegex(top, r'font-weight="600"[^>]*fill="#1f2933">(One-bedroom|1b)</text>')
+        self.assertRegex(top, r'fill="#3d4652"[^>]*>Bedroom</text>')
 
     def test_a_long_slab_draws_whole_and_nothing_is_unset(self):
         for k, html in self.out.items():

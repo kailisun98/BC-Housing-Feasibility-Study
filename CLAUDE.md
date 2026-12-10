@@ -3628,9 +3628,10 @@ Kai, of the package's assumed sidewalks: "Yes, place them", then "make these vis
   widths dataset was tried for the far property line and left out: 6 points within 130 m of 602 Keefer St, none on Keefer.
 - **The lookup** (`lookup.py`): `CITY_CONTEXT["sidewalks"]`, `sidewalk_side(hblock)`, and `city_elements(..., lanes,
   sidewalks)` makes each City line (each line of a MultiLineString) a way tagged `footway=sidewalk` with `ffm:source`
-  city, `ffm:street`, `ffm:side`, and no `name`. `osm.overpass_sidewalks` (25 s) runs in a thread beside the City's
+  city, `ffm:street`, `ffm:side`, and no `name`. `osm.overpass_sidewalks` runs in a thread beside the City's
   fetches; a timeout leaves the City's alone, and the query line says so. The web build does the same in
-  `core/api.js` `staticLookup` (an AbortController, 25 s). `assemble` names OpenStreetMap in the block's source and
+  `core/api.js` `staticLookup`. Since 9 Dec the lookup waits for it at most 4 s past the City's records, and a failure
+  is kept for a day, in which it is not asked (see "Choosing a site, faster"). `assemble` names OpenStreetMap in the block's source and
   attribution (`OSM_SIDEWALKS_CREDIT`) and adds its source to `site.sources` only where one of its sidewalks is kept.
 - **The context** (`osm.build`): sidewalks never count as roads (`is_sidewalk`), so a named one is never the front street.
   `sidewalks_in_frame` gives `osm.sidewalks` [{id, source "osm" | "city", street, side, width_m, points}]: OpenStreetMap's
@@ -4137,6 +4138,15 @@ sites:
 - Before → after, local: engine ready 4.0–4.6 s → 2.9–3.3 s; choosing 375 Glen Drive 2.4 s → 0.9–1.0 s, 1010 Expo Blvd
   1.3 s → 0.8–1.0 s, 998 E 19th Ave 0.4–0.6 s → 0.3 s. What is left is the reading itself in Pyodide (Glen 0.7–0.9 s,
   mostly `lot_reading`'s layouts) and Pyodide's own start.
+- **The address lookup** (`core/api.js` `staticLookup`, `lookup.py` `lookup`; Kai: "still very slow at reading the
+  site"). Every lookup waited 25 s for OpenStreetMap's sidewalks: overpass-api.de refuses this machine's network (its
+  status page: "permanently banned", 9 Dec 2026), and from the browser the request hangs until it is aborted. 609 Heatley
+  Ave took 25.8 s with the City's records in after 1.2 s. Now the sidewalks are waited for at most 4 s past the City's
+  records (`WALKS_WAIT_MS` / `SIDEWALK_WAIT_S`), and a failure or a wait run out is kept for a day (`WALKS_SKIP_MS` /
+  `SIDEWALK_SKIP_S`: localStorage `ffm.osm.walks.failed` in the browser, the process on the local server), so the next
+  lookups do not ask. The City's six requests before the surroundings are asked together. 609 Heatley Ave: 4.8 s the
+  first time, 0.8 s after, then 0.3 s to use it and read it. Do not work round the ban with another public Overpass
+  server; whether to keep asking OpenStreetMap at all is Kai's to decide.
 
 ## One house question, each building measured, setback lines, rooms in the homes (9 Dec 2026)
 

@@ -211,7 +211,8 @@ class ThePage(unittest.TestCase):
         self.assertIn("function lotTakes(lot)", rs)
         self.assertIn('id="guide-lookup-nearest"', rs)
         api = (self.UI / "core" / "api.js").read_text(encoding="utf-8")
-        for ds in ("rapid-transit-stations", 'within("lanes")', "extra.zoning_centre", "extra.nearest_rows"):
+        # the City's records beside the parcel are asked together since 9 Dec 2026, each under its key in `extra`
+        for ds in ("rapid-transit-stations", 'within("lanes")', '["zoning_centre", ', '["nearest_rows", ', "extra[asked[i][0]]"):
             self.assertIn(ds, api)
 
 

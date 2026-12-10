@@ -55,6 +55,16 @@ async function loadStaticRun(runId) {
            downloads: { html: `${base}/memo.html`, md: `${base}/memo.md`, massing: massing ? `${base}/massing.json` : null } };
 }
 
+/* OpenStreetMap's sidewalks in a lookup (the twins of lookup.py SIDEWALK_WAIT_S, SIDEWALK_SKIP_S): waited for this long
+   past the City's records, and after a failure or a wait run out not asked again in this browser for a day. */
+const WALKS_WAIT_MS = 4000, WALKS_SKIP_MS = 24 * 3600 * 1000, WALKS_FAILED_KEY = "ffm.osm.walks.failed";
+function walksFailedLately() {
+  try { return Date.now() - Number(localStorage.getItem(WALKS_FAILED_KEY) || 0) < WALKS_SKIP_MS; } catch (e) { return false; }
+}
+function walksFailed() {
+  try { localStorage.setItem(WALKS_FAILED_KEY, String(Date.now())); } catch (e) { /* storage off: asked again next time */ }
+}
+
 /* On the web the browser fetches the point and the City's records itself (both sources allow it) and the engine
    assembles the site from them, as lookup.py does on the local server. */
 async function staticLookup(q, siteId = null) {
@@ -102,7 +112,10 @@ async function staticLookup(q, siteId = null) {
     lat = Number(best.lat); lon = Number(best.lon); display = best.display_name || "";
     parcels = await cov("property-parcel-polygons", { where: `within_distance(geom, geom'POINT(${lon} ${lat})', 15m)`, limit: "5" });
   }
-  const zoning = await cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${lon} ${lat})', 3m)`, limit: "3" });
+  // once the parcel is known, the City's records are asked together, not one after another (9 Dec 2026: six requests in
+  // a row before the surroundings were asked); each is awaited where it is used, below
+  const zoningP = cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${lon} ${lat})', 3m)`, limit: "3" });
+  zoningP.catch(() => { /* thrown where it is awaited, below */ });
   // the surroundings around the parcel's centre: the City's streets, lanes, 2009 building footprints and public trees
   // (quick requests, paged by a hundred), else the Overpass API as python -m ffm context queries it; if
   // neither answers, the site still comes back, without its context
@@ -110,16 +123,18 @@ async function staticLookup(q, siteId = null) {
   const pc = JSON.parse(engine.parcelCenter(JSON.stringify(parcels), q.trim()));
   const c = pc || [lat, lon];
   // as lookup.py (25 Nov 2026): the district at the parcel's centre, the SkyTrain stations for a transit tier, and the
-  // City's numbers near one its list lacks, so the nearest on the street is named and a far "nearest" parcel refused
-  const extra = {};
-  try {
-    if (pc) extra.zoning_centre = await cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${pc[1]} ${pc[0]})', 3m)`, limit: "3" });
+  // City's numbers near one its list lacks, so the nearest on the street is named and a far "nearest" parcel refused;
+  // one that fails leaves the site without it
+  let nw = null;
+  try { nw = JSON.parse(engine.nearestWhere(q.trim())); } catch (e) { /* no numbers near it are asked */ }
+  const asked = [
+    pc ? ["zoning_centre", cov("zoning-districts-and-labels", { where: `within_distance(geom, geom'POINT(${pc[1]} ${pc[0]})', 3m)`, limit: "3" })] : null,
     // the City's local area there, for the Downtown Eastside Plan (9 Dec 2026; lookup.dtes_plan_why)
-    extra.local_area = await cov("local-area-boundary", { where: `within_distance(geom, geom'POINT(${c[1]} ${c[0]})', 1m)`, limit: "2" });
-    extra.stations = await cov("rapid-transit-stations", { limit: "100" });
-    const nw = JSON.parse(engine.nearestWhere(q.trim()));
-    if (!found && !byId && nw) extra.nearest_rows = await cov("property-addresses", { where: nw, limit: "100" });
-  } catch (e) { /* the site comes back without them */ }
+    ["local_area", cov("local-area-boundary", { where: `within_distance(geom, geom'POINT(${c[1]} ${c[0]})', 1m)`, limit: "2" })],
+    ["stations", cov("rapid-transit-stations", { limit: "100" })],
+    !found && !byId && nw ? ["nearest_rows", cov("property-addresses", { where: nw, limit: "100" })] : null,
+  ].filter(Boolean);
+  const extrasP = Promise.allSettled(asked.map(([, p]) => p));
   const within = async ds => {
     const out = [];
     for (let page = 0; page < 4; page++) {
@@ -132,15 +147,20 @@ async function staticLookup(q, siteId = null) {
     return out;
   };
   let elements = null, source = "osm", query = "";
-  // OpenStreetMap's mapped sidewalks beside the City's (9 Dec 2026, as lookup.py): asked at once, waited for no longer
-  // than 25 s, and a failure leaves the City's sidewalk inventory alone
-  const mappedWalks = (async () => {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  // OpenStreetMap's mapped sidewalks beside the City's (9 Dec 2026, as lookup.py): asked at once, and a failure leaves
+  // the City's sidewalk inventory alone. Waited for WALKS_WAIT_MS past the City's records, no longer; a failure or a
+  // wait run out is kept in this browser, and for WALKS_SKIP_MS they are not asked (9 Dec 2026, Kai: "still very slow
+  // at reading the site": every lookup waited the full 25 s for a server that refused this network)
+  const skipWalks = walksFailedLately();
+  const walksCtl = new AbortController();
+  const mappedWalks = skipWalks ? Promise.resolve(null) : (async () => {
+    const timer = setTimeout(() => walksCtl.abort(), 25000);
     try {
       const ov = `[out:json][timeout:20];way(around:${radius},${c[0].toFixed(6)},${c[1].toFixed(6)})["footway"="sidewalk"];out tags geom;`;
-      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(ov), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
-      return r.ok ? ((await r.json()).elements || []).filter(e => e.type === "way" && (e.tags || {}).footway === "sidewalk") : null;
-    } catch (e) { return null; } finally { clearTimeout(timer); }
+      const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(ov), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: walksCtl.signal });
+      if (!r.ok) { walksFailed(); return null; }
+      return ((await r.json()).elements || []).filter(e => e.type === "way" && (e.tags || {}).footway === "sidewalk");
+    } catch (e) { walksFailed(); return null; } finally { clearTimeout(timer); }
   })();
   try {
     const [streets, buildings, trees, lanes, walks] = await Promise.all([within("public-streets"), within("building-footprints-2009"), within("public-trees"), within("lanes"), within("sidewalk-condition-rating").catch(() => [])]);
@@ -148,9 +168,10 @@ async function staticLookup(q, siteId = null) {
       elements = JSON.parse(engine.cityElements(JSON.stringify(streets), JSON.stringify(buildings), JSON.stringify(trees), JSON.stringify(lanes), JSON.stringify(walks)));
       source = "city";
       query = `City of Vancouver Open Data within ${radius} m: ${streets.length} streets, ${buildings.length} buildings, ${trees.length} trees, ${walks.length} sidewalks`;
-      const mapped = await mappedWalks;
+      const mapped = await Promise.race([mappedWalks, new Promise(res => setTimeout(() => res(undefined), WALKS_WAIT_MS))]);
+      if (mapped === undefined) walksCtl.abort();      // too slow: given up, and kept as a failure
       if (mapped) { elements = elements.concat(mapped); query += `; OpenStreetMap: ${mapped.length} mapped sidewalks`; }
-      else query += "; OpenStreetMap's sidewalks not fetched";
+      else query += skipWalks ? "; OpenStreetMap's sidewalks not asked (a request failed in the last day)" : "; OpenStreetMap's sidewalks not fetched";
     }
   } catch (e) { elements = null; }
   if (!elements) {
@@ -160,6 +181,9 @@ async function staticLookup(q, siteId = null) {
       if (r.ok) { elements = (await r.json()).elements || []; query = ov; }
     } catch (e) { elements = null; }
   }
+  const extra = {};
+  (await extrasP).forEach((r, i) => { if (r.status === "fulfilled") extra[asked[i][0]] = r.value; });
+  const zoning = await zoningP;
   const res = JSON.parse(engine.lookupAssembleFrom(q.trim(), lat, lon, display, JSON.stringify(zoning), JSON.stringify(parcels), elements ? JSON.stringify(elements) : "", radius, query, source, JSON.stringify(extra)));
   if (!elements) res.site.notes += " The context could not be fetched in the browser; the plan draws a schematic context.";
   return res;

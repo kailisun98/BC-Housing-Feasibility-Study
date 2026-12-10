@@ -70,7 +70,7 @@ class TheSpreads(unittest.TestCase):
                       "Preliminary Elevations", "Questions for City Staff", "Floor Plans", "Area Schedule",
                       "Zoning and Code Clauses", "Sources", "About this Package"]:
             self.assertRegex(self.js, rf'<h2 class="pt">{re.escape(title)}</h2>', title)
-        for title in ("Variances Sought", "Beyond the Zoning in Force", "Departures from the CD-1"):
+        for title in ("Relaxations Sought", "Beyond the Zoning in Force", "Departures from the CD-1"):
             self.assertIn(f'"{title}"', self.js)
         self.assertIn('{ 1: "Introduction", 2: "Site Context & Analysis", 3: "Preliminary Proposal", 4: "Appendices" }', self.js)
 
@@ -183,7 +183,7 @@ class TheSpreads(unittest.TestCase):
 
     def test_the_planners_words_not_the_tools(self):
         js = code("preapp.js")
-        for words in ("Exceeds: variance sought", "Exceeds: rezoning sought", "Below minimum: relaxation sought", "Staff to advise",
+        for words in ("Exceeds: relaxation sought", "Exceeds: rezoning sought", "Below minimum: relaxation sought", "Staff to advise",
                       "For information", '"Meets"', "Set by the rezoning"):
             self.assertIn(words, js)
         self.assertNotIn("STATUS_WORD", js)
@@ -202,10 +202,10 @@ class TheSpreads(unittest.TestCase):
         self.assertIn("We Ask Staff to Advise On", js)
         self.assertIn(".slice(0, 6)", js)
         self.assertRegex(js, r"We propose a \$\{")
-        self.assertIn("or advise what they would?", js)
+        self.assertIn("or tell us what they would support?", js)
 
     def test_it_says_it_is_not_the_citys(self):
-        self.assertIn("not affiliated with, reviewed by or a position of", self.js)
+        self.assertIn("not affiliated with or reviewed by", self.js)
         self.assertIn("not legal or planning advice", self.js)
 
     def test_no_money_and_no_note_the_tool_writes_for_itself(self):

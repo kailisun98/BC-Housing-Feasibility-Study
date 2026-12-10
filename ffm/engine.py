@@ -285,7 +285,7 @@ def summarise(results: list[dict], option: dict, site: dict | None = None) -> di
                   if r["status"] != NA and r["layer"] == "A" and r.get("check", "").startswith("district_")
                   and (r.get("source") or {}).get("verified") is False]
     if unverified and not outside:
-        why_unverified = sorted({(r.get("source") or {}).get("unverified_because") or f"entered from recollection of {written_in}" for r in results
+        why_unverified = sorted({(r.get("source") or {}).get("unverified_because") or "entered from memory" for r in results
                                  if r["rule_id"] in unverified})
         extra_open.append({"rule_id": "coverage.schedule_unverified", "title": f"District schedule figures entered unverified ({district})", "status": "uncertain",
                            "finding": f"The figures in {', '.join(unverified)} were {'; '.join(why_unverified)}, and not read from {written_in} itself; "

@@ -35,12 +35,16 @@ const sec11Of = opt => ((opt || {}).rear_building || {}).regulated === "section_
 function verdictSentence(L) {
   const a = L.summary.answers.allowed, o = a.outright || {};
   const tested = (L.run.zoning || {}).basis === "tested";
-  if (tested) return `This reads ${L.run.zoning.district}, a zoning the lot does not have: it holds only if Council rezones the lot, and whether the City would support that is not something this page can tell.`;
+  if (tested) return `This reads ${L.run.zoning.district}, a zoning the lot does not have: it holds only if Council rezones the lot, and this page cannot say whether the City would support that.`;
+  // a rezoning Council has already decided (option.rezoning_approved_on, 9 Dec 2026): the limits it is over are not open
+  // items, so "the list below says which limit" pointed at nothing; said as a fact, without the word "approved"
+  const opt = L.inputs.option || {}, decided = ((a.by_rezoning || {}).verdict === "approved") && opt.rezoning_approved_on;
+  if (o.verdict === "no" && decided) return `As drawn, this is more than the lot's ${L.inputs.site.zoning_district || "own"} zoning allows, and Council rezoned the lot for it on ${dateWords(opt.rezoning_approved_on)}. You still need a permit.`;
   switch (o.verdict) {
-    case "yes": return "This is within the zoning limits read here, with no rezoning. A permit is still needed, and only the City approves one.";
-    case "yes, with conditions": return "This is within the zoning limits read here if the conditions listed below are met. A permit is still needed, and only the City approves one.";
-    case "no": return "As drawn, this is more than the zoning read here allows on the lot. The list below says which limit, and by how much.";
-    case "not yet confirmed": return "The rules could not settle this yet: a figure is missing, or the call belongs to a person. The list below says which.";
+    case "yes": return "This is within the zoning limits, with no rezoning. You still need a permit.";
+    case "yes, with conditions": return "This is within the zoning limits if the conditions listed below are met. You still need a permit.";
+    case "no": return "As drawn, this is more than the zoning allows on the lot. The list below says which limit, and by how much.";
+    case "not yet confirmed": return "The rules could not settle this yet: a figure is missing, or someone has to decide. The list below says which.";
     default: return `The zoning for this lot was not assessed${o.why ? `: ${o.why}` : ""}. The list below says who to ask.`;
   }
 }
@@ -72,7 +76,7 @@ export function plainSentences(run, where = "the list below") {
   if (!lane && lay && lay.units_total && lay.units_placed < lay.units_total) out.push(`The first rough floor plans fit ${lay.units_placed} of the ${lay.units_total} homes. The count is what the zoning was tested on; fitting them is an architect's work.`);
   out.push(verdictSentence(L));
   const open = L.summary.answers.unsure || [];
-  out.push(open.length ? `${open.length} thing${open.length === 1 ? " is" : "s are"} still open: ${where} says what each is and who can settle it.` : "Nothing was left open by the rules read here.");
+  out.push(open.length ? `${open.length} thing${open.length === 1 ? " is" : "s are"} still open: ${where} says what each is and who can settle it.` : "The rules leave nothing open.");
   return out;
 }
 
@@ -113,7 +117,7 @@ export function plainFrontHtml(run) {
   const L = run.ledger;
   return `<section class="card plain-front" id="plain-front" aria-labelledby="plain-front-h">
       <p class="eyebrow">In plain words</p>
-      <h2 id="plain-front-h">What the rules read here say about your lot</h2>
+      <h2 id="plain-front-h">What the rules say about your lot</h2>
       ${plainSentences(run, "section 3 below, “What should be resolved?”,").map(s => `<p class="plain-line">${h(s)}</p>`).join("")}
       <div class="form-actions plain-actions">
         <button type="button" class="btn btn-primary" id="plain-download">Download the summary</button>
@@ -125,7 +129,7 @@ export function plainFrontHtml(run) {
 
 /* The build in figures, for the summary's table: what it is, its floors, height, floor area, footprint, rooms, what the
    zoning read here says and a rough cost. Every figure is the run's. */
-const OUTRIGHT_PLAIN = { yes: "Within the limits read here", "yes, with conditions": "Within the limits, with conditions", no: "Over a limit read here",
+const OUTRIGHT_PLAIN = { yes: "Within the zoning limits", "yes, with conditions": "Within the limits, with conditions", no: "Over a zoning limit",
   "not yet confirmed": "Not settled yet", "not assessed": "Not assessed" };
 function buildFacts(run) {
   const L = run.ledger, opt = L.inputs.option, m = run.massing || {};
@@ -139,7 +143,7 @@ function buildFacts(run) {
     rows.push(["Floors", t ? `${st}: ${t.map((x, k) => `${k ? "an upper floor" : "a ground floor"} of about ${fmtNum(Math.round(x.width_m * x.depth_m))} m²`).join(" and ")}, the upper one stepped back` : `${st} storey${st === 1 ? "" : "s"}`]);
   }
   if (opt.height_m) rows.push(["Height tested", `${fmtNum(opt.height_m)} m`]);
-  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${lane && sec11Of(opt) ? ", allowable in zoned FSR (Section 11)" : F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
+  if (F.gfa) rows.push(["Floor area", `${fmtNum(Math.round(F.gfa))} m²${lane && sec11Of(opt) ? ", counted within the floor area your zoning allows (Section 11)" : F.fsr != null ? `, ${(Math.round(F.fsr * 100) / 100).toFixed(2)} times the lot's area${F.kept ? `, counting the ${fmtNum(Math.round(F.kept))} m² of the house kept` : ""}` : ""}`]);
   if (p.plate_width_m && p.plate_depth_m) rows.push(["Footprint", `about ${fmtNum(p.plate_width_m)} by ${fmtNum(p.plate_depth_m)} m`]);
   if (lane && sp && typeof sp === "object") rows.push(["Rooms", laneRooms(sp)]);
   const o = (L.summary.answers.allowed || {}).outright || {};
@@ -262,7 +266,7 @@ ${limits.length ? `<h2>The zoning's figures</h2>
 <h2>Checklist</h2>
 <p class="meta">${esc(String(site.address || site.id).split(",")[0])} · rules as of ${esc(dateWords(L.run.as_of))}</p>
 ${items.length ? `${verify.length ? `<h3>To verify <span>· what nobody has checked yet</span></h3>${table(verify, "What to verify")}` : ""}
-${todo.length ? `<h3>To do <span>· a condition to meet or a limit to fix</span></h3>${table(todo, "What to do")}` : ""}` : "<p>Nothing was left open by the rules read here.</p>"}
+${todo.length ? `<h3>To do <span>· a condition to meet or a limit to fix</span></h3>${table(todo, "What to do")}` : ""}` : "<p>The rules leave nothing open.</p>"}
 ${consult.length ? `<h2>Who to consult</h2><ul class="consult">${consult.map(c => `<li><b>${esc(cap(c.who))}</b>: ${c.ns.length === 1 ? "item" : "items"} ${c.ns.join(", ")}.</li>`).join("\n")}</ul>` : ""}
 </section>
 <h2>What this is</h2>

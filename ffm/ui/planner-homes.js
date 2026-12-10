@@ -45,7 +45,7 @@ export function belowMarketRows(H) {
   return [
     ["Homes with two bedrooms or more", fam == null ? "no homes given" : pct(fam), `at least ${pct(BELOW_MARKET.family_share)}`, fam == null ? "uncertain" : fam + 1e-9 >= BELOW_MARKET.family_share ? "pass" : "fail"],
     ["Below-market homes", bs == null ? "not given" : `${pct(bs)} of the homes`, `${pct(BELOW_MARKET.floor_share)} of the residential floor area`, bs == null ? "uncertain" : bs + 1e-9 >= BELOW_MARKET.floor_share ? "conditional" : "fail"],
-    ["Their discount", bd == null ? "not given" : `${pct(bd)} under the market`, `at least ${pct(BELOW_MARKET.discount)} under CMHC's average rents`, bd == null ? "uncertain" : bd + 1e-9 >= BELOW_MARKET.discount ? "pass" : "fail"],
+    ["Discount to market", bd == null ? "not given" : `${pct(bd)} below market`, `at least ${pct(BELOW_MARKET.discount)} below CMHC's average rents`, bd == null ? "uncertain" : bd + 1e-9 >= BELOW_MARKET.discount ? "pass" : "fail"],
     ["Secured for", H.years == null ? "not given" : `${fmtNum(H.years)} years`, `at least ${BELOW_MARKET.years} years`, H.years == null ? "uncertain" : H.years >= BELOW_MARKET.years ? "pass" : "fail"],
   ];
 }
@@ -59,17 +59,17 @@ export function homesHtml(H, open) {
   const bm = belowMarketRows(H);
   const bmTable = bm.length ? `<table class="pl-scheme-t pl-homes-bm"><caption>Against ${h(BELOW_MARKET.title)} (${h(BELOW_MARKET.rule_id)})</caption>
       <thead><tr><th scope="col">What</th><th scope="col">Scheme</th><th scope="col">The policy</th><th scope="col">Reads</th></tr></thead>
-      <tbody>${bm.map(([k, v, a, st]) => `<tr><th scope="row">${h(k)}</th><td>${h(v)}</td><td>${h(a)}</td><td>${marked(st, st === "pass" ? "meets it" : st === "fail" ? "short of it" : st === "conditional" ? "counts homes, the policy floor area: confirm" : "to ask the applicant")}</td></tr>`).join("")}</tbody></table>` : "";
+      <tbody>${bm.map(([k, v, a, st]) => `<tr><th scope="row">${h(k)}</th><td>${h(v)}</td><td>${h(a)}</td><td>${marked(st, st === "pass" ? "meets it" : st === "fail" ? "short of it" : st === "conditional" ? "the scheme gives a share of homes, the policy asks for a share of floor area: confirm" : "to ask the applicant")}</td></tr>`).join("")}</tbody></table>` : "";
   const tiers = H.rent_tiers ? Object.entries(H.rent_tiers).filter(([, n]) => Number(n)).map(([k, n]) => `${fmtNum(n)} ${k.replace(/_/g, " ")}`).join(", ") : "";
   const lines = [
     H.accessible != null ? `${fmtNum(H.accessible)} accessible home${H.accessible === 1 ? "" : "s"}.` : "Accessible homes: not given.",
     tiers ? `Rents by tier: ${h(tiers)}.` : "",
-    `Parking: ${H.parking == null ? "not given" : `${fmtNum(H.parking)} space${H.parking === 1 ? "" : "s"}`}; the City asks for none since ${PARKING.from} (${h(PARKING.rule_id)}).`,
+    `Parking: ${H.parking == null ? "not given" : `${fmtNum(H.parking)} space${H.parking === 1 ? "" : "s"}`}; the Parking By-law has required none since ${PARKING.from} (${h(PARKING.rule_id)}).`,
     `Bicycle spaces: ${H.bicycles == null ? "not given" : fmtNum(H.bicycles)}; the Parking By-law's bicycle minimums are not in the rules, so they are not read.`,
   ].filter(Boolean);
   return `<details class="pl-homes pl-fold"${open ? " open" : ""}><summary>The homes · ${fmtNum(asked)} asked${anyDrawn ? `, ${fmtNum(drawn)} drawn` : ""}${asked ? ` · ${pct(fam / asked)} with two bedrooms or more` : ""}</summary>
       ${H.mix.length ? `<table class="pl-scheme-t pl-homes-t"><thead><tr><th scope="col">Home</th><th scope="col">Asked</th><th scope="col">Share</th>${anyDrawn ? `<th scope="col">Drawn</th>` : ""}</tr></thead><tbody>${mixRows}</tbody></table>` : ""}
-      ${anyDrawn && drawn < asked ? `<p class="pl-fine">The architect's first plans draw ${fmtNum(drawn)} of the ${fmtNum(asked)} homes asked; the rest have no place on the plates yet.</p>` : ""}
+      ${anyDrawn && drawn < asked ? `<p class="pl-fine">The architect's first plans draw ${fmtNum(drawn)} of the ${fmtNum(asked)} homes proposed; the rest have no place on the plates yet.</p>` : ""}
       ${bmTable}
       <p class="pl-fine">${lines.join(" ")}</p>
     </details>`;
@@ -81,5 +81,5 @@ export function homesPrint(H) {
   const asked = H.mix.reduce((s, r) => s + r.asked, 0), anyDrawn = H.mix.some(r => r.drawn != null);
   const fam = H.mix.filter(r => FAMILY.has(r.key)).reduce((s, r) => s + r.asked, 0);
   const mix = H.mix.map(r => `${fmtNum(r.asked)} ${r.label.toLowerCase()}`).join(", ");
-  return `<p class="pp-homes">Homes asked: ${h(mix)} (${fmtNum(asked)}${anyDrawn ? `, ${fmtNum(H.mix.reduce((s, r) => s + (r.drawn || 0), 0))} drawn` : ""}); ${asked ? pct(fam / asked) : "—"} with two bedrooms or more. Parking: ${H.parking == null ? "not given" : fmtNum(H.parking)}; none required since ${PARKING.from}.</p>`;
+  return `<p class="pp-homes">Homes proposed: ${h(mix)} (${fmtNum(asked)}${anyDrawn ? `, ${fmtNum(H.mix.reduce((s, r) => s + (r.drawn || 0), 0))} drawn` : ""}); ${asked ? pct(fam / asked) : "—"} with two bedrooms or more. Parking: ${H.parking == null ? "not given" : fmtNum(H.parking)}; none required since ${PARKING.from}.</p>`;
 }

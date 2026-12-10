@@ -273,7 +273,7 @@ export function reportMarkdown(list, today) {
     L.push(`| Height, m | ${heightSpan(z)} | ${heightSpan(sc)} | ${ch.height_m == null ? "" : signed(ch.height_m, 1)} |`);
     L.push(`| Storeys | ${storeySpan(z)} | ${storeySpan(sc)} | ${ch.storeys == null ? "" : signed(ch.storeys)} |`, "");
     if (s.levies) L.push(`Development cost levies and the amenity cost charge, a first figure at the rates of ${s.levies.rates_from} (to confirm with the City): ${levyWords(s.levies)}, on ${n0(s.levies.base_m2)} m² of floor area.`, "");
-    if (t.toa) L.push(`At the Province's transit-oriented minimum, for the lots in a tier and the others as zoned: ${n0(t.toa.homes)} homes, ${n0(t.toa.people)} people, a floor space ratio of ${fsr(t.toa.fsr)}. A floor the City may not refuse, not a rezoning; the tier is read from the distance to the nearest SkyTrain station, to confirm on the City's map.`, "");
+    if (t.toa) L.push(`At the Province's transit-oriented minimum, for the lots in a tier and the others as zoned: ${n0(t.toa.homes)} homes, ${n0(t.toa.people)} people, a floor space ratio of ${fsr(t.toa.fsr)}. The City may not refuse a rezoning to this minimum, but it is not the zoning in force; the tier is read from the distance to the nearest SkyTrain station, to confirm on the City's map.`, "");
     const link = scenarioLink(s);
     if (link) L.push(`To open it again: ${link}`, "");
     if (t.existing) L.push(`Standing on ${t.lots === 1 ? "it" : "them"} today, roughly ${n0(t.existing.floor_m2_rough)} m² of floor in ${plural(t.existing.buildings, "building")} (2009 footprints).`, "");

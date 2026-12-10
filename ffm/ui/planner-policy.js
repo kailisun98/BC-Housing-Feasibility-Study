@@ -127,12 +127,12 @@ export function policyParts(P, busy, items) {
   if (!P) return null;
   const her = P.heritage;
   const herLine = !her ? "" : her.on.length
-    ? `On the Vancouver Heritage Register: ${her.on.map(x => `${h(x.address)}${x.name ? ` (${h(x.name)})` : ""}, group ${h(x.group || "not given")}${x.designated ? ", designated" : ""}`).join("; ")}. A rezoning that removes it is the heritage group's to weigh.`
+    ? `On the Vancouver Heritage Register: ${her.on.map(x => `${h(x.address)}${x.name ? ` (${h(x.name)})` : ""}, group ${h(x.group || "not given")}${x.designated ? ", designated" : ""}`).join("; ")}. Heritage staff would weigh a rezoning that removes it.`
     : `No entry of the Vancouver Heritage Register stands on the lots${her.near.length ? `; beside them: ${her.near.slice(0, 4).map(x => `${h(x.address)} (group ${h(x.group || "–")}, ${m(x.gap)} away)`).join(", ")}` : ""}.`;
   // a pre-1940 house is not in the register but may be a character house: said, with the year the tax report records
   const ch = P.character;
   const charLine = !ch ? "Character (pre-1940) houses are not in the register, and the property tax report was not read."
-    : ch.length ? `Built before 1940, by the property tax report: ${ch.map(x => `${h(x.address)} (${x.year})`).join(", ")}. A house that old may be a character house, which the register does not list; whether it has character merit, and what keeping it would earn, is the City's to say. The year is BC Assessment's record, not a survey of the house.`
+    : ch.length ? `Built before 1940, by the property tax report: ${ch.map(x => `${h(x.address)} (${x.year})`).join(", ")}. A house that old may be a character house, which the register does not list; whether it has character merit, and what retaining it would allow, is for the City to say. The year is BC Assessment's record; no one has surveyed the house.`
     : "No house on the lots is recorded as built before 1940 in the property tax report."
   const parks = P.parks || [];
   const shaded = parks.filter(p => p.shaded.length);

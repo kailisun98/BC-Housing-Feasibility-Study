@@ -304,7 +304,7 @@ function questionsHtml(tenurePicks) {
    "If architects change it, show, 'Confirm with city for a relaxation'"); a larger one than the schedule asks needs none. */
 function yardNote(y) {
   if (y.yours && y.minimum != null && Number(y.value) < Number(y.minimum)) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum${y.clause ? ` (${y.clause})` : ""}`;
-  if (y.yours && y.minimum != null && Number(y.value) > Number(y.minimum)) return `Yours, over the ${m(y.minimum)} minimum: no relaxation needed`;
+  if (y.yours && y.minimum != null && Number(y.value) > Number(y.minimum)) return `Your figure is over the ${m(y.minimum)} minimum: no relaxation needed`;
   if (y.yours && y.note) return `Yours; the schedule's is ${y.note}${y.clause ? ` (${y.clause})` : ""}`;
   if (y.yours) return "Yours: confirm with the City, the rules hold no setback here";
   if (y.short) return `Confirm with the City for a relaxation: ${m(y.minimum)} is the minimum`;
@@ -379,7 +379,7 @@ function coopFormHtml(t) {
   const note = v === "co_op_non_equity" && t === "other"
     ? "Counted as any other tenure here. Whether the City reads a non-equity co-op as rental, which some schedules allow more homes for, is left open in the memo for the City to answer."
     : v ? "The schedule's limits stay those of the tenure above; the memo says what the form leaves to a lawyer and a lender."
-    : "A co-op or a strata decides what a lender will finance and who owns the shared spaces. Not decided yet is a fine answer.";
+    : "A co-op or a strata decides what a lender will finance and who owns the shared spaces. You can leave it undecided for now.";
   // the names in the list, what each is behind the (i) (9 Dec 2026, Kai)
   const about = `<dl class="info-list">${LEGAL_FORMS.filter(([k]) => LEGAL_FORM_ABOUT[k]).map(([k, w]) => `<div><dt>${h(w)}</dt><dd>${h(LEGAL_FORM_ABOUT[k])}</dd></div>`).join("")}</dl>`;
   return `<div class="arch-field coop-form"><span class="arch-label-row"><label class="arch-label" for="arch-legal-form">How the group holds it</label>${infoTip("arch-legal-form-tip", "What the co-ops and a strata are", about)}</span>
@@ -512,7 +512,7 @@ function buildingBody() {
       return `<p class="pl-warn">The setbacks leave no plate on this lot as it is fronted, so there is no building to size yet. ${alt ? "Front the lot on its other street, or set" : "Set"} the setbacks you are testing.</p><p>${alt} ${toYards}</p>`;
     }
     if (D.reason === "not_permitted") return `<p class="pl-warn">${h(district)} does not permit this tenure, so the limits give it no building. Choose another tenure, or propose another zoning.</p><p>${toYards}</p>`;
-    return `<p class="pl-warn">The limits give no building here: ${h(D.words || "the rules hold no height or floor area for this district")}.</p><p>${toYards} <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button></p>`;
+    return `<p class="pl-warn">The limits leave no room for a building here: ${h(D.words || "the rules hold no height or floor area for this district")}.</p><p>${toYards} <button type="button" class="linkish" data-every>Enter the figures yourself, as schedules</button></p>`;
   }
   const lim = D.limit || {};
   const less = A.less || D.gfa_yours;
@@ -686,7 +686,7 @@ function moneyBody() {
       <span class="arch-note" id="${id}-n">${h(note)}</span></label>`;
   };
   return `<p class="help">${h(MONEY_LEAD[view])}</p>${MONEY_KEYS[view].map(field).join("")}
-    <p class="help">${view === "cost" ? "A blank is a fine answer: the summary says which rate it used. A builder or a quantity surveyor prices the real thing." : "Only you know these. A blank is a fine answer: the memo says what it counts in its place."}</p>`;
+    <p class="help">${view === "cost" ? "You can leave it blank: the summary says which rate it used. A builder or a quantity surveyor prices the real thing." : "Only you know these. Leave any blank and the memo says what it counts in its place."}</p>`;
 }
 
 function moneySum() {
@@ -932,10 +932,10 @@ function goStep(n, say = true) {
   if (head) head.focus({ preventScroll: true });
   // the homeowner's in plain words (8 Dec 2026, archHome)
   if (say && archHome()) { setStatus(HOME_SAYS[n - 1], "info"); return; }
-  if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and setbacks: the zoning proposed, the tenure, and the setbacks that zoning asks. What the site told is shown; not sure is a fine answer to the rest."
-    : n === 4 && archCoop() && isStrata() ? "Funding and cost: a strata's homes are its households' own, so no co-op program is read; the land, the building's cost and a household's month. Blank is a fine answer; then run the rules."
-    : n === 4 && archCoop() ? "Co-op funding and cost: the programs that fund a co-op's homes, what Build Canada Homes looks for, the land and the cost. Not sure is a fine answer; then run the rules."
-    : n === 4 ? "The money: the land, the building's cost, and a sale price or the rents. Blank is a fine answer; then run the rules."
+  if (say) setStatus(n === 1 ? "The site: an address, or a lot pressed on the map." : n === 2 ? "Zoning and setbacks: the zoning proposed, the tenure, and the setbacks that zoning asks. What the site told is shown; answer the rest, or say you are not sure."
+    : n === 4 && archCoop() && isStrata() ? "Funding and cost: a strata's homes are its households' own, so no co-op program is read; the land, the building's cost and a household's month. Leave any of them blank, then run the rules."
+    : n === 4 && archCoop() ? "Co-op funding and cost: the programs that fund a co-op's homes, what Build Canada Homes looks for, the land and the cost. Answer what you know, then run the rules."
+    : n === 4 ? "The money: the land, the building's cost, and a sale price or the rents. Leave any of them blank, then run the rules."
     : archCoop() ? "The building: storeys and floor to floor; then the households and the spaces they share. Then the co-op funding."
     : `The building: storeys and floor to floor. The height, the floor area and the homes follow from the limits; then ${archMoney() ? "the money" : "run the rules"}.`, "info");
 }
@@ -1237,7 +1237,7 @@ function writeOption(fresh) {
 
 /* Run the rules from the sheet (and Ctrl+Enter while it is up, runs.js): the homes are waited for, the option written. */
 export async function architectRun() {
-  if (state.running || !state.site || !A.D || !A.D.storeys) { if (!A.D || !A.D.storeys) setStatus("Nothing to run yet: the site is still being read, or the limits give no building. Every input, as schedules, takes your own figures.", "info"); return; }
+  if (state.running || !state.site || !A.D || !A.D.storeys) { if (!A.D || !A.D.storeys) setStatus("Nothing to run yet: the site is still being read, or the limits leave no room for a building. Every input, as schedules, takes your own figures.", "info"); return; }
   if (!isR11(A.D) && !laneway() && (needHomes() || A.sBusy)) { A.step = 3; await readHomes(); }
   if (!writeOption(true)) return;
   A.touched = false;
@@ -1389,7 +1389,7 @@ function drawRail() {
   const on = (sel, fn) => { const b = $(sel, el); if (b) b.addEventListener("click", fn); };
   on("#arch-another", () => anotherSite().catch(e => toast(e.message, true)));
   on("#arch-run-again", () => { if (writeOption(false)) runRules({ sheet: true }); });
-  on("#arch-save-new", () => { A.letter += 1; if (writeOption(true)) { setStatus(`Option ${LETTERS[A.letter % LETTERS.length]} is a new option, unsaved; running the rules on it. Compare with, above the memo, sets it beside the last.`, "busy"); runRules({ sheet: true }); } });
+  on("#arch-save-new", () => { A.letter += 1; if (writeOption(true)) { setStatus(`Option ${LETTERS[A.letter % LETTERS.length]} is new and unsaved; the rules are running on it. Use Compare with, above the memo, to set it beside the last.`, "busy"); runRules({ sheet: true }); } });
   wireGroups(el);
   if (key) { const again = $(key, el); if (again && !again.disabled) again.focus({ preventScroll: true }); }
 }

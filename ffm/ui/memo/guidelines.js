@@ -32,7 +32,7 @@ function fireHtml(f) {
       <tbody>${rows}</tbody>
     </table></div>
     <p class="gl-open">${pill(f.openings.status)} <b>${h(f.openings.title)}.</b> ${h(f.openings.finding)} <span class="gl-who">${h(f.openings.action)}</span></p>
-    <p class="quiet">Limiting distance: ${h(d.words || "")}; ${h(d.measured || "")}. ${h(d.source || "")}${d.verified === false ? ` <span class="gl-unverified">typed from recollection, to confirm</span>` : ""}.${(f.placeholders || []).length ? ` Placeholders: ${h(f.placeholders.join("; "))}.` : ""}</p>
+    <p class="quiet">Limiting distance: ${h(d.words || "")}; ${h(d.measured || "")}. ${h(d.source || "")}${d.verified === false ? ` <span class="gl-unverified">typed from memory, to confirm</span>` : ""}.${(f.placeholders || []).length ? ` Placeholders: ${h(f.placeholders.join("; "))}.` : ""}</p>
   </details>`;
 }
 

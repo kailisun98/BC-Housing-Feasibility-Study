@@ -32,7 +32,7 @@ from .lookup import TOA_BAND_WORDS, civic_address, parcel_metrics, project, ring
 from .rules_loader import Rule, load_rules
 
 PERSONS_PER_HOME = 2.1
-PERSONS_NOTE = ("2.1 people a home: the City of Vancouver's average household size as recalled from the 2021 Census, typed from recollection and to confirm; "
+PERSONS_NOTE = ("2.1 people a home: Vancouver's average household size in the 2021 Census, typed from memory and not yet checked; "
                 "new homes of a different size mix will differ")
 MAX_LOTS = 320
 STOREY_M = 3.0

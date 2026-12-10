@@ -869,7 +869,7 @@ def lifts_needed(homes: int, storeys: int, ground_oriented: bool = False, beds: 
 # desk, staff room, clinic or laundry, and a shelter no sleeping rooms).
 BRIEF_DEFAULTS: dict[str, list[dict]] = {
     "supportive": [
-        {"label": "24/7 front desk", "area_m2": 12, "next_to": "entry", "note": "staffed at all hours, beside the entry with a view of it and of the lift"},
+        {"label": "24/7 front desk", "area_m2": 12, "next_to": "entry", "note": "staffed at all hours, beside the entry with a view of it and of the elevator"},
         {"label": "Staff office", "area_m2": 15},
         {"label": "Staff washroom", "area_m2": 4},
         {"label": "Program room", "area_m2": 40, "note": "case planning, groups, life skills"},
@@ -3964,7 +3964,7 @@ def _egress_summary(floors: list[dict], overall: str, sprinklered: bool, travel_
     tr = [f["farthest_travel_m"] for f in floors if f["farthest_travel_m"] is not None]
     if tr:
         # every figure carries its unit and says which side of it the limit is (17 Nov 2026: "travel 30.1 m of 45")
-        bits.append(f"farthest travel {max(tr):.1f} m, limit {travel_limit:g} m")
+        bits.append(f"longest travel distance {max(tr):.1f} m, limit {travel_limit:g} m")
     de = [f["dead_end_m"] for f in floors if f["dead_end_m"] is not None]
     if de and max(de) > dead_limit + 1e-6:
         bits.append(f"dead-end corridors up to {max(de):.1f} m, limit {dead_limit:g} m")
@@ -6331,7 +6331,7 @@ def markdown(L: dict) -> list[str]:
         if eg.get("ground_oriented"):
             M.append(f"{eg['summary']} Part 3's exit clauses (`{eg['rule_id']}`) are not read on homes with their own doors; Part 9's (9.9.9, egress from dwelling units) are not in the rules, so the upper homes' stairs are a placeholder to confirm.")
         else:
-            M.append(f"{eg['summary']} Read against `{eg['rule_id']}` (BC Building Code 2024, Div B 3.4.2.1, 3.4.2.3, 3.4.2.5, 3.3.1.9; figures entered from recollection and to be verified against the code text). "
+            M.append(f"{eg['summary']} Read against `{eg['rule_id']}` (BC Building Code 2024, Div B 3.4.2.1, 3.4.2.3, 3.4.2.5, 3.3.1.9; figures not yet checked against the code text). "
                      + ("Sprinklered is assumed (a declared placeholder; `sprinklered: false` on the option switches the limits). " if eg["sprinklered_is_placeholder"] else ("Sprinklered, as the option states. " if eg["sprinklered"] else "Unsprinklered, as the option states. "))
                      + f"Exits are the core zones, a core {LAYOUT_ASSUMPTIONS['core_bay_m'][0]:g} m wide or wider read as two {LAYOUT_ASSUMPTIONS['stair_width_m'][0]} m stairs at its ends (a placeholder); travel runs from a unit's door along the corridor to the nearest core.")
         M.append("")

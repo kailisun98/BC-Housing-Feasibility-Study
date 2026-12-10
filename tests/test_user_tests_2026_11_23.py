@@ -187,7 +187,7 @@ class TheMemoPageOne(unittest.TestCase):
         md = memo.markdown(evaluate(SITE, o, AS_OF))
         self.assertIn("**Proponent:** not named", md)
         self.assertNotIn("None", md.split("## 1.")[0])
-        self.assertIn("not affiliated with, reviewed by or a position of BC Housing", md)
+        self.assertIn("not affiliated with or reviewed by BC Housing", md)
 
     def test_open_items_carry_no_repository_or_stop_numbers(self):
         site = dict(SITE, zoning_district="I-2")

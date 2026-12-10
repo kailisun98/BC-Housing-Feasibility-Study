@@ -167,7 +167,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
           <div class="pf-chips" role="group" aria-label="Add a consultant">${ROLES.filter(r => !P.team.some(t => t.role === r)).map(r => `<button type="button" class="btn btn-quiet btn-small" data-team-add="${h(r)}">+ ${h(r)}</button>`).join("")}
             <button type="button" class="btn btn-quiet btn-small" data-team-add="">+ Another</button></div>`;
       } else if (step === "lot") {
-        const seen = [E.count ? `${E.count} building${E.count === 1 ? "" : "s"} on the lot` : "", E.footprint ? `${Math.round(E.footprint)} m² of ground covered` : "", E.height ? `the tallest ${E.height.toFixed(1)} m` : ""].filter(Boolean);
+        const seen = [E.count ? `${E.count} building${E.count === 1 ? "" : "s"} on the lot` : "", E.footprint ? `${Math.round(E.footprint)} m² of footprint` : "", E.height ? `the tallest ${E.height.toFixed(1)} m` : ""].filter(Boolean);
         html = `<h3>The lot today</h3><p class="pf-lead">The Lot Today on the Site Overview. ${seen.length ? `The City's open data shows ${h(seen.join(", "))}; what it cannot say is what the buildings hold.` : "The open data shows no building on the lot."} Staff read tenant protection from the homes and those rented.</p>
           <div class="pf-grid">
             ${field("project.existing.use", "Use today", { ph: E.use || "e.g. two single-family houses", wide: true })}
@@ -182,7 +182,7 @@ export function preappFlow(run, { action = "pdf" } = {}) {
           <h4 class="pf-group">${F.variances.length ? "The reason for each variance" : "Variances"}</h4>
           ${F.variances.length ? F.variances.map(v => `<label class="pf-field wide" for="pf-r-${h(v.key).replace(/\W/g, "-")}"><span><b>${h(v.figure)}</b>: ${h(variancePhrase(v))}</span>
               <textarea id="pf-r-${h(v.key).replace(/\W/g, "-")}" rows="2" data-rk="${h(v.key)}" placeholder="Why the proposal needs it, and what it gives the street or the homes">${h(D.opt.rationale[v.key] || "")}</textarea></label>`).join("")
-            : `<p class="quiet">No figure goes past a limit as read, so there is nothing to explain.</p>`}`;
+            : `<p class="quiet">No figure is over a limit, so there is nothing to explain.</p>`}`;
       } else if (step === "questions") {
         const qs = D.opt.questions, on = qs.filter(q => q.on).length;
         html = `<h3>Questions for staff</h3><p class="pf-lead">The letter's numbered asks, at most ${MAX_QUESTIONS}. One sentence each, our position and what we ask. Drafted from the variances; the City's open items from the run are offered unticked.</p>

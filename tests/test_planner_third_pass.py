@@ -171,7 +171,7 @@ class TheRemainder(unittest.TestCase):
     def test_pre_1940_houses_from_the_tax_report(self):
         self.assertIn("property-tax-report", self.pol)
         self.assertIn("export const CHARACTER_BEFORE = 1940;", self.pol)
-        self.assertIn("is the City's to say", self.pol)
+        self.assertIn("is for the City to say", self.pol)
 
     def test_the_server_keeps_a_response(self):
         import json

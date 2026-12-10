@@ -424,7 +424,7 @@ def open_items(results: list[dict], site: dict, option: dict) -> list[dict]:
                             "is not read again, and its floor area is an estimate unless one was entered. Its rooms are drawn as rough bubbles; the plans "
                             "must hold the main room and bedroom s.11.3.8.7 asks."
                             + (" " + " and ".join(f"The {m2:,.0f} m² outbuilding" for m2 in gone) + " on the lot is taken down for it." if gone else ""),
-                 "action": "Owner: ask the City for an enquiry on the laneway house with a sketch of it on the lot, before any drawing is paid for."}]
+                 "action": "Owner: make an enquiry to the City about the laneway house with a sketch of it on the lot, before any drawing is paid for."}]
     sbr = rb.get("setbacks_m") or {}
     lane = _num(sbr.get("lane")) if sbr.get("lane") is not None else _num(sbr.get("rear"))
     placeholders = [f"{KEPT_GAP_M:g} m between the house and the laneway house"]

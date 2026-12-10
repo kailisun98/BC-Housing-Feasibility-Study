@@ -141,7 +141,7 @@ function quietCard(eyebrow, title, line) {
 }
 
 /* The memo's disclaimer: in the Reader's title block, and at the foot of the answers where the memo is in tabs. */
-const DISCLAIMER = "A feasibility screen, not legal, planning or funding advice. Deterministic output of the rule stack listed under Sources: same inputs and rule set, same memo; every number links to the document it came from. An independent student tool: not affiliated with, reviewed by or a position of BC Housing, the Province, CMHC or the City of Vancouver.";
+const DISCLAIMER = "A feasibility screen, not legal, planning or funding advice. It applies the rules listed under Sources to the inputs, so the same inputs and rules give the same memo, and every number links to the document it came from. An independent student tool, not affiliated with or reviewed by BC Housing, the Province, CMHC or the City of Vancouver, and it does not speak for them.";
 
 export function renderMemo(run) {
   const L = run.ledger, res = L.results, ans = L.summary.answers;

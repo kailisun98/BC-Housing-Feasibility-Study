@@ -1706,7 +1706,7 @@ function sheetHtml() {
 }
 
 /* How a scheme reads under each schedule, in a few words (the status line). */
-const SCHEME_READ_WORD = { pass: "within its limits", conditional: "past its outright limits, within what the Director of Planning may allow", fail: "past its limits", uncertain: "not fully read" };
+const SCHEME_READ_WORD = { pass: "within its limits", conditional: "over its outright limits, within what the Director of Planning may allow", fail: "over its limits", uncertain: "not fully read" };
 function schemeVerdictWords(S) {
   return (S.readings || []).map(r => `${r.basis === "tested" ? `under ${r.district}${r.asked ? ", the district it asks for" : r.planner ? ", your test" : ""}, ${SCHEME_READ_WORD[r.status] || r.status}` : `${r.district ? `under ${r.district}` : "as zoned"}, ${SCHEME_READ_WORD[r.status] || r.status}`}`).join("; ");
 }
@@ -1763,7 +1763,7 @@ function schemeHtml(R) {
     const inForceWords = SR.readings.filter(r => r.basis !== "tested").map(r => r.district || "the zoning").join(", ");
     const against = rd.basis === "tested" ? `Against ${rd.district}, the district the scheme asks for · ${inForceWords} in force` : `Against ${rd.district || "the zoning"}, in force`;
     // the planner's own test of another district, said apart and never in the scheme's place
-    const mineWords = mine ? `<p class="pl-fine pl-mine-test">Your test, ${h(mine.district)}: ${marked(mine.status, mine.status === "pass" ? "within its limits" : mine.status === "fail" ? "past its limits" : "to confirm")}. The figures above stay the scheme's against ${h(rd.district || "the zoning")}.</p>` : "";
+    const mineWords = mine ? `<p class="pl-fine pl-mine-test">Your test, ${h(mine.district)}: ${marked(mine.status, mine.status === "pass" ? "within its limits" : mine.status === "fail" ? "over its limits" : "to confirm")}. The figures above stay the scheme's against ${h(rd.district || "the zoning")}.</p>` : "";
     const facts = `<p class="pl-scheme-facts">${[S.route, tenure ? tenure.charAt(0).toUpperCase() + tenure.slice(1) : "", nLots ? `${nLots} lot${nLots === 1 ? "" : "s"}, ${fmtNum(Math.round(lotsArea(nLots, g.site_area_m2)))} m²` : ""].filter(Boolean).map(h).join(" · ")}</p>
       ${st ? `<p class="pl-scheme-facts">One building, stepped: ${st.low} storeys over its ${fmtNum(st.base_m2)} m² footprint, ${fmtNum(g.storeys)} on ${fmtNum(st.top_m2)} m² of it.</p>` : ""}
       <p class="pl-fine">${h(against)}.${V.tested ? ` In the axonometric, ${h(V.tested)}'s limit is the blue outline it stands inside.` : " Choose a district in the test below to read it against a rezoning too."}</p>${mineWords}
@@ -1850,7 +1850,7 @@ function rezoningParts(SR) {
     body: `<table class="pl-rz-t"><caption class="sr-only">${h(moved.length ? `Rezoning to ${asked.district} moves ${moved.join(", ")}.` : `Rezoning to ${asked.district} moves none of the limits read here.`)}</caption>
         <thead><tr><th scope="col">Limit</th><th scope="col">${h(now.district || "In force")} today</th><th scope="col">${h(asked.district)} asked</th><th scope="col">The scheme</th></tr></thead>
         <tbody>${rows}</tbody></table>
-      <p class="pl-fine">Marked rows are the limits the rezoning moves; the scheme's figure is read against ${h(asked.district)}. A height is the most a building of the scheme's type may stand; Test it yourself draws the whole storeys that fit under it.</p>` };
+      <p class="pl-fine">Marked rows are the limits the rezoning moves; the scheme's figure is read against ${h(asked.district)}. A height is the most a building of the scheme's type may reach; Test it yourself draws the whole storeys that fit under it.</p>` };
 }
 
 /* A stepped scheme (a mass in tiers): the storeys of its lowest tier, and the ground the top tier covers against the
@@ -1917,11 +1917,13 @@ function resolveParts(S, SR, rd) {
   if (rzItem && rd.basis === "tested") {
     rzItem.words = `decide whether a rezoning to ${rd.district} is supportable on this lot, and under which policy, before these figures are relied on.`;
     rzItem.who = "you, with the rezoning centre";
+    // the letter goes to the applicant, so the same item is said to them, not as the planner's own to-do
+    rzItem.letter = `Staff have yet to decide whether a rezoning to ${rd.district} can be supported on this lot, and under which policy, so treat these figures as provisional until then.`;
   }
   if (onlyIfRezoned.length) {
     const rz = mine.find(it => it.id === "rule:coverage.tested_district");
     const said = `${onlyIfRezoned.join(" and ")} hold${onlyIfRezoned.length === 1 ? "s" : ""} only if it is rezoned.`;
-    if (rz) rz.words = `${rz.words} ${said}`;
+    if (rz) { rz.words = `${rz.words} ${said}`; if (rz.letter) rz.letter = `${rz.letter} ${said}`; }
     else mine.push({ id: "rule:rezoned-only", status: "conditional", title: "Only if rezoned", words: said, who: "" });
   }
   // the planning department's own calls (9 Dec 2026, Kai: "highlight … specifically in the ballpark for planning"): the
@@ -2174,7 +2176,7 @@ function levyHtml(R) {
   rows.push(`<tr><th scope="row">Amenity cost charge</th><td class="num">${Lv.acc_cad == null ? "not yet in force" : Lv.exempt ? "exempt" : dollars(Lv.acc_cad)}</td></tr>`);
   rows.push(`<tr class="pl-levy-sum"><th scope="row">${Lv.exempt ? "Would be, without the exemption" : "Together"}</th><td class="num"><b>${dollars(Lv.exempt ? Lv.would_be_cad : Lv.total_cad)}</b></td></tr>`);
   const bands = Object.entries(Lv.by_band_m2 || {}).map(([k, m2]) => `${fmtNum(m2)} m² ${h(((Lv.bands || []).find(b => b.key === k) || {}).words || k)}`).join("; ");
-  return `<details class="pl-levies" id="pl-levies"${V.leviesOpen ? " open" : ""}><summary>Levies and amenity charges, a first figure · ${Lv.exempt ? "exempt" : dollars(Lv.total_cad)}</summary>
+  return `<details class="pl-levies" id="pl-levies"${V.leviesOpen ? " open" : ""}><summary>Development cost levies and the amenity cost charge, a first figure · ${Lv.exempt ? "exempt" : dollars(Lv.total_cad)}</summary>
       <table class="pl-results pl-levy-t"><caption>On the ${fmtNum(Lv.properties)} ${Lv.properties === 1 ? "building" : "buildings"} the test gives, by floor space ratio band; rates of ${h(Lv.rates_from)}</caption><tbody>${rows.join("")}</tbody></table>
       <p class="pl-fine">${bands ? `By band: ${bands}. ` : ""}${(Lv.notes || []).map(h).join(" ")} Not counted: ${h((Lv.left_out || []).join(", "))}.</p>
       <p class="pl-fine">From ${(Lv.sources || []).map(s => `<a href="${h(s.url)}" target="_blank" rel="noopener">${h(s.title)}</a>`).join("; ")}.</p>
@@ -2785,7 +2787,7 @@ function printHtml() {
       </div>
       <footer class="pp-foot">
         <ol>
-          <li>Rules as of ${h(asOf)}. Capacity under the written rules, not a forecast: no lot is assumed to redevelop${V.tested ? `, and ${h(V.tested)} is not a rezoning anyone has supported` : ""}.</li>
+          <li>Rules as of ${h(asOf)}. Capacity under the written rules, not a forecast: no lot is assumed to redevelop${V.tested ? `, and ${h(V.tested)} is not a rezoning that staff or Council have supported` : ""}.</li>
           <li>People are homes times ${h(per || 2.1)}, the City's average household size as recalled from the 2021 Census, to confirm.</li>
           <li>${h(toaLine)}</li>
         </ol>

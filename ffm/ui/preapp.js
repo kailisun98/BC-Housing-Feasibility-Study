@@ -531,7 +531,7 @@ function standing(r, route, sought = false) {
     const over = r.limit_kind === "maximum" ? Number(r.proposed) > Number(r.limit) + 1e-9 : r.limit_kind === "minimum" ? Number(r.proposed) < Number(r.limit) - 1e-9 : false;
     if (over && route === "approved") return ["info", "Set by the rezoning"];
     if (over && r.limit_kind === "minimum") return ["conditional", sought ? "Below minimum: question for staff" : route === "rezoning" ? "Below minimum: rezoning sought" : "Below minimum: relaxation sought"];
-    if (over) return ["conditional", sought ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: variance sought"];
+    if (over) return ["conditional", sought ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: relaxation sought"];
     return r.status === "uncertain" ? ["uncertain", "Staff to advise"] : ["pass", "Meets"];
   }
   if (r.status === "pass") return ["pass", "Meets"];
@@ -542,7 +542,7 @@ function standing(r, route, sought = false) {
 const said = ([cls, words]) => `<span class="st st-${h(cls)}">${h(words)}</span>`;
 // a rule's own status in the package's words, for the policy and clause tables
 const RULE_WORDS = { pass: ["pass", "Meets as proposed"], conditional: ["uncertain", "Staff to advise"], uncertain: ["uncertain", "Staff to advise"],
-  fail: ["conditional", "Does not meet: see the variances"], info: ["info", "For information"], not_applicable: ["na", "Not applicable"] };
+  fail: ["conditional", "Does not meet: see the relaxations"], info: ["info", "For information"], not_applicable: ["na", "Not applicable"] };
 const ruleSaid = s => said(RULE_WORDS[s] || ["na", "Not checked"]);
 /* A clause as read, on the approval route: a district's outright limit the proposal passes is the rezoning's to set, or
    the rezoning or the variance sought; never "does not meet" under a CD-1 Council approved (the planner's review). */
@@ -551,7 +551,7 @@ function clauseState(r, route) {
   if (/^district_/.test(check)) {
     if (route === "approved" && ["fail", "conditional"].includes(r.status)) return ["info", "Set by the rezoning"];
     if (route === "rezoning" && r.status === "fail") return ["conditional", "Exceeds: rezoning sought"];
-    if (route === "relax" && r.status === "fail") return ["conditional", "Exceeds: variance sought"];
+    if (route === "relax" && r.status === "fail") return ["conditional", "Exceeds: relaxation sought"];
     if (route === "cd1" && r.status === "fail") return ["conditional", "Exceeds: question for staff"];
   }
   // under a rezoning Council approved, the policy it was approved under is not reopened (the finish review: A1 read
@@ -729,7 +729,7 @@ function yardsQuestion(yv, route) {
   const what = `We propose yards of ${props}, against ${named}'s minimums of ${lims}${clauses.length ? ` (${clauses.join("; ")})` : ""}`;
   if (yv[0].sought || route === "cd1") return `${what}; could staff support them under ${yv[0].against}, or would ${route === "cd1" ? "they call for an amendment to the CD-1" : "they call for a CD-1 instead"}?`;
   const how = route === "rezoning" ? "through the rezoning" : route === "approved" ? "as departures from the CD-1" : "as relaxations by the Director of Planning";
-  return `${what}; would staff support them ${how}, or advise what they would?`;
+  return `${what}; would staff support them ${how}, or tell us what they would support?`;
 }
 
 /* The policy a rezoning is sought under: the option's own words, else the source of the rezoning policy the ledger read.
@@ -745,19 +745,19 @@ const propWords = v => (v.unit === "%" ? pct(v.proposed) : v.kind === "listed" ?
 const limitWords = v => (v.kind === "listed" ? `Not listed in ${v.against}` : Array.isArray(v.limit) ? `the ${v.limit.map(x => num(x)).join("–")} ${v.unit} benchmark` : v.unit === "%" ? `at most ${pct(v.limit)}` : `${v.kind === "minimum" ? "at least" : "at most"} ${num(v.limit)}${v.unit ? ` ${v.unit}` : ""}`);
 const valueWords = v => (v.kind === "listed" ? `not listed in ${v.against}` : `${propWords(v)} against ${lc(limitWords(v))}`);
 
-/* A variance as one question for staff: our position, against what and where, ending in what we ask. */
+/* A relaxation as one question for staff: our position, against what and where, ending in what we ask. */
 function questionFor(v, route) {
   const named = /^(the\s|[A-Z]{1,4}-\d)/i.test(String(v.against || "")) ? v.against : `the ${v.against}`;   // RM-1, the CD-1, the Interim…
   const of = `${v.against ? ` of ${named}` : ""}${v.clause ? `, ${v.clause}` : ""}`;
   const lim = Array.isArray(v.limit) ? `the ${v.limit.map(x => num(x)).join("–")} ${v.unit} benchmark` : v.unit === "%" ? `the ${pct(v.limit)} maximum`
     : `the ${num(v.limit)}${v.unit ? ` ${v.unit}` : ""} ${v.kind === "minimum" ? "minimum" : "maximum"}`;
   if (v.key === "use") return `${v.against} lists no use for ${v.proposed ? lc(v.proposed) : "this building"} as proposed; which district, or a CD-1, would staff consider?`;
-  if (v.key === "benchmark_height") return `We propose a height of ${propWords(v)}, above ${lim}${of}; would staff support the additional height, or advise what they would?`;
+  if (v.key === "benchmark_height") return `We propose a height of ${propWords(v)}, above ${lim}${of}; would staff support the additional height, or tell us what they would support?`;
   const what = `We propose a ${lc(v.figure).replace(/^building /, "")} of ${propWords(v)} against ${lim}${of}`;
   if (v.sought) return `${what}; could staff support it under ${v.against}, or would it call for a CD-1 instead?`;
   if (route === "cd1") return `${what}; could staff support it under ${v.against}, or would it call for an amendment to the CD-1?`;
   const how = route === "rezoning" ? "through the rezoning" : route === "approved" ? "as a departure from the CD-1" : "as a relaxation by the Director of Planning";
-  return `${what}; would staff support it ${how}, or advise what they would?`;
+  return `${what}; would staff support it ${how}, or tell us what they would support?`;
 }
 
 /* The footprint's share of the lot: the ground the engine says the new building covers (`coverage_m2`: every
@@ -951,16 +951,16 @@ export function preappDocument(run, info = {}) {
   // what the lot is allowed without the rezoning, said once beside the policies (the law that sets it is not one of them)
   const ssmuh = ["rezoning", "approved"].includes(route) ? res.find(r => r.check === "ssmuh_minimum_units" && r.status !== "not_applicable" && r.finding) : null;
   const ssmuhN = ssmuh && ssmuh.values ? ssmuh.values.minimum_units ?? ssmuh.values.base_units : null;
-  const withoutWords = ssmuhN ? `Without the rezoning, the Province's small-scale multi-unit housing law has ${inForce || "the zoning in force"} allow at least ${ssmuhN} homes on this lot${ssmuh.status === "uncertain" ? ", more if a frequent bus stop is near" : ""}; it asks nothing of the rezoning itself.` : "";
+  const withoutWords = ssmuhN ? `Without the rezoning, the Province's small-scale multi-unit housing rules require ${inForce || "the zoning in force"} to allow at least ${ssmuhN} homes on this lot${ssmuh.status === "uncertain" ? " (more if a frequent bus stop is near)" : ""}. They ask nothing of the rezoning itself.` : "";
   const famDrawn = familyOnDrawn(res.find(r => r.check === "family_unit_share" && r.status !== "not_applicable"), homes);
   const polState = r => (r.check === "family_unit_share" && famDrawn ? famDrawn[1] : clauseState(r, route));
   const tenants = F.existing.rental > 0 && F.existing.keep !== true;
   const staffOpen = policies.some(r => ["uncertain", "conditional"].includes(polState(r)[0])) || tenants;
   const noneOpen = staffOpen ? "We ask staff to advise on the items marked “Staff to advise” in the Project Overview and the Policy Context."
-    : "No question waits on staff: every figure the zoning sets is met as read here.";
+    : "We have no questions for staff: the proposal meets every figure the zoning sets.";
 
   const rat = [
-    env ? `Setbacks: ${yardWords(env)}.` : "",
+    env ? `Yards: ${yardWords(env)}.` : "",
     storeys && height ? `Height: ${plural(Number(storeys), "storey")}${opt.floor_to_floor_m ? ` at ${num(opt.floor_to_floor_m, 1)} m floor to floor` : ""}, ${num(height, 1)} m.` : "",
     opt.construction_type ? `Built in ${optWord("option", "construction_type", opt.construction_type).toLowerCase()}.` : "",
     // a form of several buildings: each building's own plate, not the first's as the whole (8 Dec 2026)
@@ -971,8 +971,8 @@ export function preappDocument(run, info = {}) {
   // the letter's blocks; one page where they fit (the finish review: the letter ran to "continued" with two thirds of
   // both pages white), else two, as the precedent's letter runs over
   const anyReason = variances.some(v => String(rationale[v.key] || "").trim());
-  const noDeparture = route === "outright" ? "None: the proposal meets the zoning's figures as read here."
-    : route === "cd1" ? `None: the proposal meets ${inForce}'s figures as read here.` : "None of the zoning's figures is exceeded as read here.";
+  const noDeparture = route === "outright" ? "None: the proposal meets the zoning's figures."
+    : route === "cd1" ? `None: the proposal meets ${inForce}'s figures.` : "The proposal exceeds none of the zoning's figures.";
   const policyWords = F.policy ? (route === "approved" ? `Council approved the rezoning${opt.rezoning_approved_on ? ` on ${dateWords(opt.rezoning_approved_on)}` : ""} under ${F.policy}.` : route === "rezoning" ? `We seek the rezoning under ${F.policy}.` : F.policy) : "";
   // the signature, as the letter closes and as the questions page gives the contact: the registration once, where the
   // signer's own line does not already carry it (a designer's pass: "Architect AIBC" over "AIBC")
@@ -1047,7 +1047,7 @@ export function preappDocument(run, info = {}) {
   const lotToday = [
     ["Buildings", E.count ? `${plural(E.count, "building")}${E.names.length ? ` (${E.names.join(", ")})` : ""}` : ""],
     ["Use today", E.use],
-    ["Ground covered", E.footprint ? `${m2(E.footprint)}${area ? `, ${pct(E.footprint / area)} of the lot` : ""}` : ""],
+    ["Site coverage", E.footprint ? `${m2(E.footprint)}${area ? `, ${pct(E.footprint / area)} of the lot` : ""}` : ""],
     ["Tallest", E.height ? `${num(E.height, 1)} m${E.storeys ? `, ${plural(E.storeys, "storey")}` : ""}` : E.storeys ? plural(E.storeys, "storey") : ""],
     ["Homes today", E.homes != null ? `${E.homes}${E.rental != null ? `, ${E.rental} rented` : ""}` : ""],
     ["Trees on the lot", E.trees != null ? String(E.trees) : ""],
@@ -1287,7 +1287,7 @@ export function preappDocument(run, info = {}) {
       ${anyReason ? "" : `<p class="note">Our reasons for each will be presented at the meeting this inquiry requests.</p>`}` : "";
   // a district sought is a standard schedule: a figure past its limits is not the rezoning's to set, but a relaxation
   // under it or a CD-1 in its place (the planner's reading, 8 Dec 2026, on Keefer RT-3 to RM-8)
-  const vHead = route === "rezoning" ? (tested ? `Beyond ${district}, the District Sought` : "Beyond the Zoning in Force") : ["approved", "cd1"].includes(route) ? "Departures from the CD-1" : "Variances Sought";
+  const vHead = route === "rezoning" ? (tested ? `Beyond ${district}, the District Sought` : "Beyond the Zoning in Force") : ["approved", "cd1"].includes(route) ? "Departures from the CD-1" : "Relaxations Sought";
   const vLead = [
     route === "rezoning" ? (tested ? `Read against ${district}, the district sought. A figure past ${district}'s limits would need the Director of Planning's relaxation under ${district}, or a CD-1 in its place; each is a question for staff.` : `Each figure past ${district}'s limits is for the rezoning to set.`) : "",
     route === "cd1" ? `Read against ${inForce}'s by-law. A figure past its limits is a question for staff: a departure the by-law allows, or an amendment to the CD-1.` : "",
@@ -1395,7 +1395,7 @@ export function preappDocument(run, info = {}) {
           <div><dt>Prepared by</dt><dd>${h([signer, office].filter(Boolean).join(", ") || "The applicant")}</dd></div>
           <div><dt>Rules as of</dt><dd>${h(asOf)}</dd></div>
           <div><dt>Printed</dt><dd>${h(dateWords(todayISO()))}</dd></div></dl></div>
-      <div><p class="disclaimer">Prepared with First Read, a feasibility screen. It is not legal or planning advice, and it is not affiliated with, reviewed by or a position of ${h(city)}. Every figure is read from public data and the rules as they stood on ${h(asOf)}; the City's own review decides.</p>
+      <div><p class="disclaimer">Prepared with First Read, a feasibility screen. It is not legal or planning advice, and it is not affiliated with or reviewed by ${h(city)} and does not speak for it. Every figure comes from public data and the rules as they stood on ${h(asOf)}; the City's own review decides.</p>
         <p>The drawings are indicative: program blocking and massing from the zoning's figures, to be developed by ${h(we)} with the City's advice.</p></div></div>`);
 
   /* ---------------------------------------------------------------- contents and the pages' frames */
@@ -1491,7 +1491,7 @@ function routeLines(F, opt) {
   if (route === "cd1") {
     return `<dl class="route">${row("Zoning in force", `${F.cd1Name}.`)}
       ${row("Outright", "Not applicable: the CD-1 governs.")}
-      ${row("Route", `A development permit under ${F.cd1Name}. ${F.variances.length ? "Departures from its by-law are listed as asks." : "No departure from its by-law is sought as read here."}`)}</dl>`;
+      ${row("Route", `A development permit under ${F.cd1Name}. ${F.variances.length ? "Departures from its by-law are listed as asks." : "No departure from its by-law is sought."}`)}</dl>`;
   }
   if (route === "rezoning") {
     return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
@@ -1502,13 +1502,13 @@ function routeLines(F, opt) {
   }
   if (route === "relax") {
     return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
-      ${row("Outright", first ? `Not allowed: ${lc(first.figure)} proposed at ${propWords(first)} against ${lc(limitWords(first))}.` : "Not allowed as read here.")}
+      ${row("Outright", first ? `Not allowed: ${lc(first.figure)} proposed at ${propWords(first)} against ${lc(limitWords(first))}.` : "Not allowed.")}
       ${row("Director of Planning's discretion", `Requested under ${inForce || "the schedule"}${first && first.clause ? `, ${first.clause}` : ""}.`)}
       ${row("Rezoning", "Not required.")}</dl>
       <p class="note">The decision rests with the Director of Planning; this package states the request, not the outcome.</p>`;
   }
   return `<dl class="route">${row("Zoning in force", inForce || "Not found")}
-    ${row("Outright", "The proposal meets the schedule's figures as read here.")}
+    ${row("Outright", "The proposal meets the schedule's figures.")}
     ${row("Route", "A development permit; no relaxation or rezoning is sought.")}</dl>`;
 }
 
@@ -1600,7 +1600,7 @@ function overviewTable(F, { site, opt, run, lay, pm, info, qOf }) {
   const sb = opt.setbacks_m || {};
   const yard = k => { const r = G(`${cap(k)} yard`); return r && r.proposed != null ? `${num(r.proposed)} m` : sb[k] != null ? `${num(sb[k])} m` : ""; };
   const vOf = key => F.variances.find(v => v.key === key);
-  const past = tested || route === "cd1" ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: variance sought";
+  const past = tested || route === "cd1" ? "Exceeds: question for staff" : route === "rezoning" ? "Exceeds: rezoning sought" : "Exceeds: relaxation sought";
   // a row's standing: against the CD-1's figures under an approved rezoning, else the district read's row
   const st = (fig, key) => {
     if (approved) return vOf(key) ? ["conditional", "Exceeds: departure sought"] : Number(cd1[key === "height" ? "height_m" : key]) ? ["pass", "Meets"] : null;

@@ -32,7 +32,12 @@
 <section class="hero page two wrap" aria-labelledby="hero-h">
   <div class="hero-text">
     <h1 id="hero-h">An address and an option go in.<br><span class="dim">A dated, cited memo comes out.</span></h1>
-    <p class="lede">You give it an address and an option. Plain code checks them against rules kept with their source and date, so the same inputs give the same answer, whoever you are. Every answer names its rule; the calls stay with people.</p>
+    <p class="lede">Plain code checks the two against rules kept with their source and date, so the same inputs give the same answer. Every answer names its rule.</p>
+    <!-- the page's sections by name (9 Dec 2026, a designer's review: the six-line index under the hero said each section a
+         third time; the drawing beside this is the page's summary) -->
+    <nav class="how-jumps" aria-label="On this page">
+      <a href="#inside">What goes in</a><a href="#logic">Code and people</a><a href="#layers">Six layers</a><a href="#roles">Each role</a><a href="#after">Who settles what</a>
+    </nav>
   </div>
   <div class="hero-art">
     <!-- the option over the rule stack: the same 30° projection as the home page's massing, the stack's six layers
@@ -88,31 +93,14 @@
   </div>
 </section>
 
-<!-- ------------------------------------------------------------ the page in six lines (7 Dec 2026, the critique: 2,373
-     words with nothing to say which part answers what; each line jumps to its section) -->
-<section class="sec how-short" aria-labelledby="short-h">
-  <div class="wrap">
-    <h2 class="short-h" id="short-h">The page in six lines.</h2>
-    <ol class="how-index reveal">
-      <li><a href="#inside"><span class="hi-n">01</span><span class="hi-t">What goes in, what comes out</span><span class="hi-d">Five inputs go in: the address, the lot, the option, the programs and a tree survey. Six outputs come out, the dated memo among them.</span></a></li>
-      <li><a href="#logic"><span class="hi-n">02</span><span class="hi-t">Code applies the rules</span><span class="hi-d">Plain code runs the rules in twelve steps. A language model reads a PDF once, and people make six calls.</span></a></li>
-      <li><a href="#layers"><span class="hi-n">03</span><span class="hi-t">Six layers of rules</span><span class="hi-d">Zoning, the Province, City policy, design standards, the funders and the cost assumptions, each dated and cited.</span></a></li>
-      <li><a href="#roles"><span class="hi-n">04</span><span class="hi-t">Six kinds of user</span><span class="hi-d">The same rules and findings for everyone. Your role changes the layout and the words a status is said in.</span></a></li>
-      <li><a href="#steps"><span class="hi-n">05</span><span class="hi-t">Three stops, then a memo</span><span class="hi-d">The site, the option, the run. The memo comes back with four answers and a name on every open item.</span></a></li>
-      <li><a href="#after"><span class="hi-n">06</span><span class="hi-t">Who settles what</span><span class="hi-d">The first case's six open items, in the order a project meets them.</span></a></li>
-    </ol>
-  </div>
-</section>
-
 <!-- ------------------------------------------------------------ inside the tool -->
 <section class="sec" id="inside" aria-labelledby="inside-h">
   <div class="wrap">
     <div class="sec-head reveal">
-      <h2 id="inside-h">Five inputs go through six layers of rules and come out as six outputs.</h2>
-      <p class="sub">Each rule is stored as a structured clause with its source, its section and the date it took effect. Once it is in, the tool reuses it for every address, and someone reads the source again only when the rule changes.</p>
+      <h2 id="inside-h">What goes in, what comes out.</h2>
     </div>
 
-    <div class="diagram reveal" role="img" aria-label="Five inputs, each with a line into the tool, which holds six layers of rules and four steps: the rules engine, the massing, the pro&#8209;forma and the memo writer. Lines fan out from the tool to six outputs: a cited rule table, a massing, a funding-fit answer, a pro&#8209;forma with every line cited, the memo with its two-page summary, and a version ledger. A rule or program change reruns the tool with a new revision.">
+    <div class="diagram reveal" role="img" aria-label="Five inputs, each with a line into the tool, which holds six layers of rules, 196 in all, and four steps: the rules engine, the massing, the pro&#8209;forma and the memo writer. Lines fan out from the tool to six outputs: a cited rule table, a massing, a funding-fit answer, a pro&#8209;forma with every line cited, the memo with its two-page summary, and a version ledger. A rule is read once and reused for every address; when one changes, the tool runs again with a new revision.">
       <!-- the leaders into the tool and out to the outputs are drawn by site.js from data-to (site.css "connectors") -->
       <div class="io" data-links>
         <div class="col in">
@@ -124,17 +112,17 @@
           <div class="node" data-to="io-tool"><b>Tree survey</b><span>optional</span></div>
         </div>
         <div class="col mid">
-          <p class="col-title">Inside</p>
+          <p class="col-title">Inside · 196 rules, each with its source, section and date</p>
           <div class="inside" id="io-tool" data-to="io-o1 io-o2 io-o3 io-o4 io-o5 io-o6">
-            <div class="node band"><b><span class="lk">A</span>Zoning district</b><span>R1-1, RT, RM, RR, C-2; a CD-1 by its own by-law</span></div>
-            <div class="node band"><b><span class="lk">B</span>Provincial overrides</b><span>SSMUH, transit-oriented areas</span></div>
-            <div class="node band"><b><span class="lk">C</span>City policy</b><span>family mix, rents, trees, levies</span></div>
-            <div class="node band"><b><span class="lk">D</span>Code and design standards</b><span>unit areas, the code basis, exits</span></div>
-            <div class="node band"><b><span class="lk">E</span>Funding programs</b><span>BC Builds, Community Housing Fund</span></div>
-            <div class="node band"><b><span class="lk">F</span>Assumptions</b><span>costs, rents, rates; dated, refreshed</span></div>
+            <div class="node band"><b><span class="lk">A</span>Zoning district</b></div>
+            <div class="node band"><b><span class="lk">B</span>Province</b></div>
+            <div class="node band"><b><span class="lk">C</span>City policy</b></div>
+            <div class="node band"><b><span class="lk">D</span>Design standards</b></div>
+            <div class="node band"><b><span class="lk">E</span>Funders</b></div>
+            <div class="node band"><b><span class="lk">F</span>Assumptions</b></div>
             <div class="gap"></div>
             <div class="node"><span class="kind">script</span><b>Rules engine</b><span>six statuses, from pass to not applicable</span></div>
-            <div class="node"><span class="kind">script</span><b>Massing from the envelope</b><span>plan, section, 3D; the plans by program; then Revit</span></div>
+            <div class="node"><span class="kind">script</span><b>Massing from the envelope</b><span>plan, section, 3D; plans by program, exits checked; then Revit</span></div>
             <div class="node"><span class="kind">script</span><b>Pro&#8209;forma, feasibility grade</b><span>capital, income, funding, the gap</span></div>
             <div class="node signal"><span class="kind">script · stamped</span><b>Memo with the revision</b><span>R1, R2… and a rules fingerprint</span></div>
           </div>
@@ -145,11 +133,11 @@
           <div class="node" id="io-o2"><b>Massing</b></div>
           <div class="node" id="io-o3"><b>Funding-fit answer</b></div>
           <div class="node" id="io-o4"><b>Pro&#8209;forma, every line cited</b></div>
-          <div class="node" id="io-o5"><b>Memo, two-page summary first</b></div>
-          <div class="node" id="io-o6"><b>Version ledger</b></div>
+          <div class="node" id="io-o5"><b>Memo, two-page summary first</b><span>the ask and four answers, then each clause by its reference (C6), on screen and on paper; a PDF for a board or an owner</span></div>
+          <div class="node" id="io-o6"><b>Version ledger</b><span>R1, R2…, each dated, and what moved</span></div>
         </div>
       </div>
-      <p class="loop"><span class="ret">↺</span> When a rule or program changes, run it again: the memo gets a new revision and lists what moved.</p>
+      <p class="loop"><span class="ret">↺</span> A rule is read once and reused for every address. When one changes, run again: the memo gets a new revision and lists what moved. Most of a reading takes under a second.</p>
     </div>
   </div>
 </section>
@@ -160,14 +148,12 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2 id="logic-h">Code applies the rules. People make the calls.</h2>
-      <p class="sub">There are twelve steps. One takes the inputs, five are ordinary code, and three are checks that stop the run if they fail. One uses a language model, once, to turn a PDF into a clause and a date, and two belong to a person. An input marked "not sure" stops the rule that needs it, and the memo reports that rule as uncertain.</p>
     </div>
 
-    <!-- the twelve steps fold (7 Dec 2026, the critique): the sentence above says what they are; the diagram is for a reader
-         who wants each one -->
-    <details class="fold reveal">
-      <summary>The twelve steps, one by one <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
-    <div class="diagram logic reveal" role="img" aria-label="Twelve numbered steps in three rows of four, each row read left to right. Steps 1 to 4: inputs, look up the site, extract rules (a model, once, offline), verify the rule table (a person). Steps 5 to 8: test the option, is it cited and dated, draw the massing, does it match the rules. Steps 9 to 12: funding fit, write the memo from the ledger, do the numbers tie out and stamp the revision, review and decide (a person).">
+    <!-- the twelve steps, open (9 Dec 2026, a designer's review: they had been folded under a paragraph that said the same
+         as their kind labels and the legend), and the four calls a person makes along the way as a fourth row, without
+         arrows, since they are not in sequence (they were four paragraphs under a heading of their own) -->
+    <div class="diagram logic reveal" role="img" aria-label="Twelve numbered steps in three rows of four, each row read left to right. Steps 1 to 4: inputs, look up the site, extract rules (a model, once, offline), verify the rule table (a person). Steps 5 to 8: test the option, is it cited and dated, draw the massing, does it match the rules (if not, the massing is drawn again). Steps 9 to 12: funding fit, write the memo from the ledger, do the numbers tie out and stamp the revision, review and decide (a person). Under them, four more calls a person makes along the way: facts the open data cannot settle, which option to test, whether the massing makes a good building, and what the rules leave open.">
       <!-- three rows of four, each read left to right in number order like lines of text; the steps arrive in that order
            with the arrow after each (site.css, "the twelve steps arrive in reading order"); --i is each one's place -->
       <div class="row four">
@@ -180,7 +166,7 @@
         <div class="node" style="--i: 5"><span class="kind">05 · script</span><b>Test the option</b><span>pass, fail, uncertain</span></div>
         <div class="node check" style="--i: 6"><span class="kind">06 · check</span><b>Cited and dated?</b><span>a source and a date on all</span></div>
         <div class="node" style="--i: 7"><span class="kind">07 · script</span><b>Draw the massing</b><span>floor plates in the envelope</span></div>
-        <div class="node check" style="--i: 8"><span class="kind">08 · check</span><b>Matches the rules?</b><span>area and height agree</span></div>
+        <div class="node check" style="--i: 8"><span class="kind">08 · check</span><b>Matches the rules?</b><span>area and height agree; if not, back to 07</span></div>
       </div>
       <div class="row four">
         <div class="node" style="--i: 9"><span class="kind">09 · script</span><b>Funding fit</b><span>each program's criteria</span></div>
@@ -188,25 +174,20 @@
         <div class="node check" style="--i: 11"><span class="kind">11 · check</span><b>Numbers tie out?</b><span>stamp the revision</span></div>
         <div class="node person" style="--i: 12"><span class="kind">12 · person</span><b>Review and decide</b><span>an owner, a board or Council</span></div>
       </div>
-      <div class="legend" style="--i: 13">
+      <p class="row-label" style="--i: 13">Four more calls along the way; the memo names who makes each</p>
+      <div class="row four calls">
+        <div class="node person" style="--i: 14"><span class="kind">person</span><b>Facts the open data can't settle</b><span>such as the transit-oriented tier on the City's map</span></div>
+        <div class="node person" style="--i: 15"><span class="kind">person</span><b>Which option to test</b><span>storeys, homes, tenure, district; a tested district is not a rezoning</span></div>
+        <div class="node person" style="--i: 16"><span class="kind">person</span><b>Whether the massing is a good building</b><span>where it stands, its front, its floors: the architect's</span></div>
+        <div class="node person" style="--i: 17"><span class="kind">person</span><b>What the rules leave open</b><span>a CD-1's final terms, a waived charge, a height over the benchmark, a private site's land price</span></div>
+      </div>
+      <div class="legend" style="--i: 18">
         <span><i></i><b>script</b> ordinary code, the same result every time</span>
         <span><i class="signal"></i><b>model</b> Claude reads a PDF once; a person confirms what it found; the engine decides</span>
         <span><i class="check"></i><b>check</b> stops the run if it fails</span>
         <span><i class="person"></i><b>person</b> a judgement the tool leaves to someone named</span>
       </div>
-      <p class="diagram-cap" style="--i: 13">If the massing fails the "matches the rules" check, it is redrawn. Each step hands the next one a file: the rule table, the ledger, the massing, and the memo with its stamp.</p>
-    </div>
-    </details>
-
-    <div class="statuses reveal">
-      <h3>Six calls stay with people</h3>
-      <p class="statuses-sub">Two are among the twelve steps, 04 and 12: a person checks the rule table before it becomes data, and an owner, a board or Council decides whether to proceed, with the memo in front of them. The other four come up on the way, and the memo names who makes each.</p>
-      <ol class="items four reveal">
-        <li class="item"><h3>Facts the open data cannot settle.</h3><p>A person confirms what the data leaves open, such as which transit-oriented tier a parcel falls in on the City's map, and enters it.</p></li>
-        <li class="item"><h3>Which option to test.</h3><p>The storeys, the homes, the tenure and the district to test are the call of whoever is asking. A tested district is never a rezoning: Council decides that.</p></li>
-        <li class="item"><h3>Whether the massing makes a good building.</h3><p>The massing shows what the rules allow. Where it stands, which street is the front and how the floors are laid out are the architect's to draw and to judge.</p></li>
-        <li class="item"><h3>What the rules leave open.</h3><p>The memo hands a person what the engine cannot read: what a CD-1 rezoning is negotiated to, whether Council waives a charge, a height above the staff benchmark, the land price on a private site.</p></li>
-      </ol>
+      <p class="diagram-cap" style="--i: 18">Each step hands the next one a file: the rule table, the ledger, the massing, and the memo with its stamp.</p>
     </div>
   </div>
 </section>
@@ -216,27 +197,19 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2 id="layers-h">Six layers apply to one address at the same time.</h2>
-      <p class="sub">Each layer comes from a different body and changes on its own schedule. Where two layers conflict on geometry, the stricter one governs, and where the Province sets a minimum, it overrides a lower local limit.</p>
+      <p class="sub">Each comes from a different body, on its own schedule. Where two conflict on geometry the stricter governs, and a Province minimum overrides a lower local limit. Today each is read by a different person, one stage too late.</p>
     </div>
-    <!-- each layer's letter and count follow its name: the letter is the memo's reference (A1, C5), the count the rule ids
-         in rules/a_ to f_*.json on 9 Dec 2026 (since 25 Nov: the R3, R4-1 and R5 schedules in A, the tower standards in C,
-         Build Canada Homes in E); the districts are 25 Nov's forty-two and the eight R3-1 to R5-4 -->
-    <ol class="items reveal">
-      <li class="item"><h3>Zoning district&ensp;<span class="n">A · 161 rules</span></h3><p>The shape a building may take: height, yards, floor space ratio and the uses a district allows, from Vancouver's Zoning and Development By-law. Fifty districts are read from the City's own PDFs, and a CD-1 site matches the rules keyed to its own by-law's number.</p></li>
-      <li class="item"><h3>Province&ensp;<span class="n">B · 2 rules</span></h3><p>Minimums a city cannot go below: the least number of homes on a small lot, set by its size and its distance to a bus stop, and minimum heights near transit stations. Bills 44 and 47, in force since 2024.</p></li>
-      <li class="item"><h3>City policy&ensp;<span class="n">C · 7 rules</span></h3><p>What attaches to a rezoning: family-sized units, the definition of social housing, below-market rents, the tree by-law, development charges, and the Downtown Eastside Plan's own family target. A tower is read against the tower standards of the City-wide design guidelines. The family-unit rule changed on 27 Oct 2026.</p></li>
-      <li class="item"><h3>Design standards&ensp;<span class="n">D · 4 rules</span></h3><p>What shapes the option itself: BC Housing's minimum unit areas and floor area for a shelter bed, the code basis under the 2025 Vancouver Building By-law, and the code's exit clauses. The exits are read on every floor of the plans; the rest are flagged for the architect.</p></li>
-      <li class="item"><h3>Funders&ensp;<span class="n">E · 14 rules</span></h3><p>Whether the money comes: the published criteria of the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, applied as written. A housing co&#8209;operative is also read against the priorities Build Canada Homes publishes. Nine more programs, for supportive housing, shelters, Indigenous-led housing and women leaving violence among them, are named without testing their criteria.</p></li>
-      <li class="item"><h3>Assumptions&ensp;<span class="n">F · 8 assumptions</span></h3><p>What the pro&#8209;forma counts with: an early-stage (Class D) construction cost, the Statistics Canada price index, the Bank of Canada rate, CMHC rents, BC Housing's income limits and CMHC's coverage ratio. Each is dated and cited, and a placeholder says it is one.</p></li>
-    </ol>
-
-    <!-- who reads which layer, when: moved here from case.html (#when) on 1 Dec 2026, when the case page was cut to the
-         case itself. Each entry names its stage for the phone, where the header row is hidden and the empty cells drop out;
-         a memo cell's --r is its row, so the column fills top to bottom as the table arrives (site.css) -->
-    <div class="statuses reveal">
-      <h3>Today each layer is read by a different person, one stage too late</h3>
-      <p class="statuses-sub">Who usually reads layers A to E today, at each stage of a non&#8209;profit's project. The lit column is First Read, which reads all five at feasibility.</p>
-      <div class="when reveal" role="group" aria-label="Rule layers by project stage: who reads each layer today, and First Read reading all five at feasibility">
+    <!-- one table for the six layers (9 Dec 2026, a designer's review: the layers were drawn five times on the page; their
+         items, the who-reads-what grid and the "What it does not know yet" box are merged here). Each layer's first cell:
+         its letter, its name, its rule count (the rule ids in rules/a_ to f_*.json on 9 Dec 2026), what it decides and what
+         it holds; an amber line names what in it is not yet settled. The six not checked are the rules whose newest version
+         says source.verified false: cov.cd1_819.outright_fsr and .outright_height, bc.toa.minimum_density,
+         cov.dtes.family_units, bcbc.exits, and bc.code_basis, whose construction types were entered from general practice.
+         Who reads which layer, when: moved here from case.html (#when) on 1 Dec 2026. Each entry names its stage for the
+         phone, where the header row is hidden and the empty cells drop out; a memo cell's --r is its row, so the column
+         fills top to bottom as the table arrives (site.css) -->
+    <div class="layers-table reveal">
+      <div class="when reveal" role="group" aria-label="The six rule layers, what each decides, and who reads layers A to E today at each stage of a project, with First Read reading all five at feasibility">
         <div class="h">Rule layer</div>
         <div class="h">Site found</div>
         <div class="h memo-col">Feasibility · the memo</div>
@@ -244,55 +217,46 @@
         <div class="h">Funding bid</div>
         <div class="h">Design and build</div>
 
-        <div class="lay"><span class="lk">A</span><div><b>Zoning district</b><span>density, height, the rezoning path</span></div></div>
+        <div class="lay"><span class="lk">A</span><div><b>Zoning district <span class="n">161 rules</span></b><span>The shape a building may take: height, yards, floor space ratio, uses. 52 districts, 50 of them read from the City's own PDFs, and two CD&#8209;1 by-laws, each matched by its number.</span><em class="unv">Not yet checked: CD&#8209;1 (819), from a referral report's draft. RM&#8209;1's figures come from a referral report.</em></div></div>
         <div></div>
         <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 0"><p class="who"><b>First Read</b>day one, cited</p></div>
         <div data-stage="Pre&#8209;development"><p class="who"><b>City planning staff</b>at pre-application</p></div>
         <div></div>
         <div></div>
 
-        <div class="lay"><span class="lk">B</span><div><b>Province</b><span>small-scale minimums, transit-oriented areas</span></div></div>
+        <div class="lay"><span class="lk">B</span><div><b>Province <span class="n">2 rules</span></b><span>Minimums the Province requires a city to allow: homes on a small lot, by its size and its distance to a bus stop; heights near transit stations. Bills 44 and 47, in force since 2024.</span><em class="unv">Not yet checked: the transit-oriented tiers 4 and 5.</em></div></div>
         <div></div>
         <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 1"><p class="who"><b>First Read</b>day one, cited</p></div>
         <div></div>
         <div></div>
         <div data-stage="Design and build"><p class="who"><b>The architect</b>if someone asks, during design</p></div>
 
-        <div class="lay"><span class="lk">C</span><div><b>City policy</b><span>family units, social housing, trees, levies</span></div></div>
+        <div class="lay"><span class="lk">C</span><div><b>City policy <span class="n">7 rules</span></b><span>What attaches to a rezoning: family-sized units, social housing, below-market rents, trees, development cost levies, the Downtown Eastside Plan's family target; the tower standards.</span><em class="unv">Not yet checked: the Downtown Eastside family target.</em></div></div>
         <div></div>
         <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 2"><p class="who"><b>First Read</b>day one, cited</p></div>
         <div data-stage="Pre&#8209;development"><p class="who"><b>Planners and an arborist</b>once a site plan exists</p></div>
         <div></div>
         <div></div>
 
-        <div class="lay"><span class="lk">D</span><div><b>Design standards</b><span>unit areas, the code basis, exits</span></div></div>
+        <div class="lay"><span class="lk">D</span><div><b>Design standards <span class="n">4 rules</span></b><span>What shapes the option: BC Housing's minimum unit areas and the floor area for a shelter bed, the code basis under the 2025 Vancouver Building By-law, exits on every floor; the rest flagged for the architect.</span><em class="unv">Not yet checked: the exit clauses, and the construction types the code basis assumes.</em></div></div>
         <div></div>
         <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 3"><p class="who"><b>First Read</b>day one, as flags</p></div>
         <div></div>
         <div></div>
         <div data-stage="Design and build"><p class="who"><b>The architect</b>during design</p></div>
 
-        <div class="lay"><span class="lk">E</span><div><b>Funders</b><span>Community Housing Fund, BC Builds, CMHC</span></div></div>
+        <div class="lay"><span class="lk">E</span><div><b>Funders <span class="n">14 rules</span></b><span>Whether the money comes: the Community Housing Fund, BC Builds, the pre&#8209;development loan and CMHC's readiness test, as written; Build Canada Homes for a co&#8209;op; nine more programs named, their criteria untested (supportive housing, shelters, Indigenous-led housing and women leaving violence among them).</span></div></div>
         <div></div>
         <div class="memo-col" data-stage="Feasibility · the memo" style="--r: 4"><p class="who"><b>First Read</b>day one, against each program</p></div>
         <div></div>
         <div data-stage="Funding bid"><p class="who"><b>The development manager</b>when a call opens</p></div>
         <div></div>
       </div>
-      <p class="diagram-cap">Pre&#8209;development costs $200,000 to $500,000 a project, by Future of Good's and WC Studio's figures, and today that is where the answer arrives. First Read moves it one stage earlier, where a wrong answer costs the few hours it took to gather the inputs.</p>
-    </div>
-
-    <!-- the six are the rules whose newest version says source.verified false in rules/*.json on 9 Dec 2026:
-         cov.cd1_819.outright_fsr, cov.cd1_819.outright_height, bc.toa.minimum_density, cov.dtes.family_units, bcbc.exits,
-         and bc.code_basis, whose 5 Dec 2026 version's construction types were entered from general practice -->
-    <div class="unknowns reveal">
-      <h3>What it does not know yet</h3>
-      <ul>
-        <li>Six of the 196 rules are entered but not yet checked against their documents: CD-1 (819), read from a referral report's draft; the building code's exit clauses, and the construction types its code basis assumes; the transit-oriented tiers 4 and 5; and the Downtown Eastside family target. A district schedule like that becomes an open item in the memo of any site it is used on.</li>
-        <li>The figures for RM-1, the approved case's own district, come from the City's referral report rather than the district schedule.</li>
-        <li>A district with no schedule in the rules reads "not assessed".</li>
-        <li>In the costs, the soft costs, the contingency and the operating figures are placeholders until a project gives its own, and the construction cost is a figure for two- to four-unit buildings.</li>
-      </ul>
+      <!-- layer F under the table: the stage columns compare who reads A to E -->
+      <div class="when-f">
+        <div class="lay"><span class="lk">F</span><div><b>Assumptions <span class="n">8</span></b><span>What the pro&#8209;forma counts with: an early-stage (Class D) construction cost, the Statistics Canada price index, the Bank of Canada rate, CMHC rents, BC Housing's income limits and CMHC's coverage ratio, each dated and cited.</span><em class="unv">Placeholders until a project gives its own: the soft costs, the contingency and the operating figures. The construction cost is a figure for two- to four-unit buildings.</em></div></div>
+      </div>
+      <p class="diagram-cap">Amber marks what is not yet settled: six of the 196 rules are not yet checked against their documents, and each becomes an open item in the memo of any site it is used on. A district with no schedule in the rules reads "not assessed".</p>
     </div>
   </div>
 </section>
@@ -305,27 +269,36 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2 id="roles-h">One ledger, laid out for six kinds of person.</h2>
-      <p class="sub">A non&#8209;profit, a developer, an architect, a homeowner, a city planner and a cohousing planner get the same rules, the same findings and the same stamp. Your role changes how the page is laid out, the words a status is said in, and who the run goes to next.</p>
     </div>
-    <ol class="items four reveal">
-      <li class="item"><h3>One engine and one stamp for all.</h3><p>Every role runs every layer through the same engine. A run opened under two roles keeps its stamp, and no number differs. A city planner's map reads each lot with the same rules.</p></li>
-      <li class="item"><h3>The layout follows the role.</h3><p>A non&#8209;profit gets three stops: the site, the option, the run. An architect answers three steps beside the drawing: the site, the zoning, the building. A developer, a homeowner and a cohousing planner get the architect's sheet in their own words, with a fourth step for the money. A city planner gets a map, and a reader the memo alone, as on paper.</p></li>
-      <li class="item"><h3>Plain words for a homeowner.</h3><p>A homeowner reads each status in the plain words of the table below. The status's own word stays one hover away.</p></li>
-      <li class="item"><h3>The funders, tested only when sought.</h3><p>A non&#8209;profit seeks public funding, from the Community Housing Fund or BC Builds, and gets a two-page PDF for its board. A cohousing group building as a co&#8209;op is read against the programs that fund a co&#8209;op's homes. A developer and a homeowner seek none: the funders' rules stay in the ledger and raise no open item.</p></li>
-    </ol>
+    <!-- the roles as one table (9 Dec 2026, a designer's review: four paragraphs of "X gets A, Y gets B"); from
+         ffm/ui/roles.js ROLES: the layout is each role's `mode`, the funders its `no_funders` and option.public_funding, the
+         plain words its `plain` -->
+    <table class="st-table roles-table reveal">
+      <thead><tr><th scope="col">Role</th><th scope="col">The page it opens on</th><th scope="col">Status words</th><th scope="col">Funders</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Non&#8209;profit</th><td data-k="Opens on">three stops: the site, the option, the run</td><td data-k="Status words">the status's own</td><td data-k="Funders">the Community Housing Fund, BC Builds; a two-page PDF for its board</td></tr>
+        <tr><th scope="row">Architect</th><td data-k="Opens on">three steps beside the drawing: the site, the zoning, the building</td><td data-k="Status words">the status's own</td><td data-k="Funders">tested where the option seeks them</td></tr>
+        <tr><th scope="row">Developer</th><td data-k="Opens on">the architect's sheet in a developer's words, with a step for the money</td><td data-k="Status words">the status's own</td><td data-k="Funders">none sought: kept in the ledger, no open item</td></tr>
+        <tr><th scope="row">Homeowner</th><td data-k="Opens on">the architect's sheet in plain words, with a step for a rough building cost</td><td data-k="Status words">plain words, the status's own on hover</td><td data-k="Funders">none sought: kept in the ledger, no open item</td></tr>
+        <tr><th scope="row">Cohousing planner</th><td data-k="Opens on">the architect's sheet in a co&#8209;op's words, with a step for its funding and cost</td><td data-k="Status words">the status's own</td><td data-k="Funders">as a co&#8209;op: the programs that fund a co&#8209;op's homes</td></tr>
+        <tr><th scope="row">City planner</th><td data-k="Opens on">a map, each lot read by the same rules</td><td data-k="Status words">the status's own</td><td data-k="Funders">not read for a block</td></tr>
+        <tr><th scope="row">Anyone sent a memo</th><td data-k="Opens on">the memo alone, as on paper</td><td data-k="Status words">the status's own</td><td data-k="Funders">as the memo found them</td></tr>
+      </tbody>
+    </table>
+    <p class="diagram-cap reveal">Every role runs every layer through one engine, and a run opened under two roles keeps its stamp and every number. The role changes the layout, the words a status is said in, and who the run goes to next.</p>
     <!-- the six statuses and the homeowner's words for them: core/util.js STATUS_WORD and PLAIN_STATUS_WORD -->
     <div class="statuses reveal">
       <h3>Six statuses, the same for every role</h3>
-      <p class="statuses-sub">Every finding takes one of six. None of them is "approved": First Read approves nothing. Where Council has already decided, as on the first case's rezoning, the memo records the date it did.</p>
+      <p class="statuses-sub">None of them is "approved": First Read approves nothing. A decision already made, such as the first case's rezoning, is recorded with its date.</p>
       <table class="st-table">
-        <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col">In plain words</th></tr></thead>
+        <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col">A homeowner reads</th></tr></thead>
         <tbody>
-          <tr><td data-k="Status"><span class="pill pill-pass">Pass</span></td><td data-k="What it means">The option meets the rule as the rules read it.</td><td data-k="In plain words">Within the rules read here</td></tr>
-          <tr><td data-k="Status"><span class="pill pill-conditional">Conditional</span></td><td data-k="What it means">It meets the rule only with an approval, a payment or a change the finding names.</td><td data-k="In plain words">Needs an approval</td></tr>
-          <tr><td data-k="Status"><span class="pill pill-fail">Fail</span></td><td data-k="What it means">It does not meet the rule as drawn.</td><td data-k="In plain words">Not as drawn</td></tr>
-          <tr><td data-k="Status"><span class="pill pill-uncertain">Uncertain</span></td><td data-k="What it means">A figure is missing or a person has to judge; the finding names who.</td><td data-k="In plain words">Ask someone</td></tr>
-          <tr><td data-k="Status"><span class="pill pill-info">Info</span></td><td data-k="What it means">Recorded, not tested: an assumption or a flag.</td><td data-k="In plain words">For your information</td></tr>
-          <tr><td data-k="Status"><span class="pill pill-not_applicable">Not applicable</span></td><td data-k="What it means">The rule is not about this site or this option.</td><td data-k="In plain words">Does not apply</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-pass">Pass</span></td><td data-k="What it means">The option meets the rule as the rules read it.</td><td data-k="A homeowner reads">Within the rules</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-conditional">Conditional</span></td><td data-k="What it means">It meets the rule only with an approval, a payment or a change the finding names.</td><td data-k="A homeowner reads">Needs an approval</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-fail">Fail</span></td><td data-k="What it means">It does not meet the rule as drawn.</td><td data-k="A homeowner reads">Not as drawn</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-uncertain">Uncertain</span></td><td data-k="What it means">A figure is missing, an input is "not sure", or a person has to judge; the finding names who.</td><td data-k="A homeowner reads">Ask someone</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-info">Info</span></td><td data-k="What it means">Recorded, not tested: an assumption or a flag.</td><td data-k="A homeowner reads">For your information</td></tr>
+          <tr><td data-k="Status"><span class="pill pill-not_applicable">Not applicable</span></td><td data-k="What it means">The rule is not about this site or this option.</td><td data-k="A homeowner reads">Does not apply</td></tr>
         </tbody>
       </table>
     </div>
@@ -335,47 +308,19 @@
   </div>
 </section>
 
-<!-- ------------------------------------------------------------ in the tool: the stops are numbered, the parts of what
-     comes back are not (they are not a sequence) -->
-<section class="sec" id="steps" aria-labelledby="steps-h">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <h2 id="steps-h">Three stops in the tool, then a memo to keep.</h2>
-      <p class="sub">You give the tool a site, shape an option and run it. What comes back is a dated memo with four answers, the open items with a name on each, the drawings, and a PDF to hand round.</p>
-    </div>
-    <div class="steps-strip reveal" aria-hidden="true">
-      <span class="on"><i>1</i> The site</span><span class="ln"></span>
-      <span class="on"><i>2</i> The option</span><span class="ln"></span>
-      <span class="on"><i>3</i> Run</span><span class="ln"></span>
-      <span><i>4</i> The memo</span>
-    </div>
-    <ol class="items four reveal" style="margin-top: 36px">
-      <li class="item"><h3>A memo, dated and numbered R1, R2, R3.</h3><p>Its title block names the site, the option and the date of the rules it read. The ask and the four answers come first; every clause follows with its numbers, its source and its reference, such as C6, the same on screen and on paper.</p></li>
-      <li class="item"><h3>Four answers: allowed, funded, unsure, money.</h3><p>Is it allowed, outright and by rezoning; does it fit the funders; what is still unsure; does the money work. Each answer names the rules that decide it.</p></li>
-      <li class="item"><h3>Open items, a name on every one.</h3><p>Each open item says who settles it and what to do next. The approved case has six; the section below puts them in order, person by person.</p></li>
-      <li class="item"><h3>Drawings, and a PDF to hand round.</h3><p>The massing the rules allow in plan, section and 3D, the floor plans with their exits checked, and a Revit sheet from the same numbers. Download PDF lays it all out for a board or an owner.</p></li>
-    </ol>
-    <div class="sec-foot reveal">
-      <a class="btn btn-ghost" href="app.html?tour=1">Run the real case with a walkthrough <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
-    </div>
-  </div>
-</section>
-
 <!-- ------------------------------------------------------------ after the memo: who settles what, in order -->
-<section class="sec slab" id="after" aria-labelledby="after-h">
+<section class="sec" id="after" aria-labelledby="after-h">
   <div class="wrap">
     <div class="sec-head reveal">
       <h2 id="after-h">Who settles each open item, and in what order.</h2>
-      <p class="sub">In <a class="inline" href="case.html">the first case</a>, a funding-fit memo for BC non&#8209;profit housing, the approved scheme's memo (R1) leaves six open items, each with a person to settle it. Here they are in the order a project meets them, from before the board votes to the permit.</p>
+      <p class="sub">The six open items R1 leaves at <a class="inline" href="case.html">998 E 19th Ave</a>, as the seven steps that settle them and one decision already made, in the order a project meets them.</p>
     </div>
 
     <!-- the open items and their actions from outputs/998-e-19th-ave/as-approved/ledger.json (summary.answers.unsure,
          as memo.md answer 3 prints them) and layout.json (the plate; its exits pass); the fund's status from
          rules/e_funding_programs.json; the owner's tenure plan from the site's inputs. Lanes as rows, stages as
          columns, the hand-offs drawn by site.js from data-to; a phone reads it as one numbered list -->
-    <details class="fold reveal">
-      <summary>The six in order, person by person <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
-    <div class="lanes" data-links role="group" aria-label="Who settles each of the approved case's open items, in order">
+    <div class="lanes reveal" data-links role="group" aria-label="Who settles each of the approved case's open items, in order">
       <p class="ph" style="grid-column: 2">Before the board votes</p>
       <p class="ph" style="grid-column: 3">Before the plans are fixed</p>
       <p class="ph" style="grid-column: 4">The rezoning</p>
@@ -414,11 +359,11 @@
         <div class="node" id="ln-9" data-who="The City · the permit"><span class="kind">08</span><b>The final tree count</b><span>Set at the development permit.</span></div>
       </div>
     </div>
-    <p class="diagram-cap lanes-cap">The rezoning is already decided. No rule sets this order; it is the usual one. The funders' figures and the land tenure cost nothing to settle, so they come first, and the permit follows the rezoning Council approved.</p>
-    </details>
+    <p class="diagram-cap lanes-cap">No rule sets this order; it is the usual one. The funders' figures and the land tenure cost nothing to settle, so they come first.</p>
     <!-- the page ends on one next step (1 Dec 2026, the critique: it had ended on the caption above) -->
     <div class="sec-foot reveal">
       <a class="btn btn-paper" href="app.html" title="The tool asks who you are, then for an address.">Try it on your own lot <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
+      <a class="text-link" href="app.html?tour=1">Or run the first case with a walkthrough <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
     </div>
   </div>
 </section>

@@ -4236,6 +4236,51 @@ in cost of construction also the "ask someone" tags feel redundant. Do a UX UI p
   on at letter width, not printed through Edge (the sandbox stopped the page's document from reaching a local file).
   `tests/test_units_numbered_export.py`.
 
+## A plain-words pass on the site, the tool and its memos; How it works cut to its diagrams (9 Dec 2026)
+
+Kai: "/humanizer review all the text on the site and the tool and outputs it creates. Rewrite artificial sounding text.
+Consult with architects and planners as needed", then "also have a separate graphic designer review the website. There
+still appears to be too much text in 'how it works'". Three AI role-plays read the work (an architect and a city planner
+on Sonnet, a graphic designer on Opus, each model Kai's choice); never quote or credit them. Every fact was kept; rule
+JSON was not touched (its text is in the versions and the fingerprints).
+- **The engine's and the page's words** (twins kept equal): `memo.finding_item` (status · title. finding, the program not
+  said twice) and ": " in place of " — " in memo.md's lists and sources; one disclaimer in memo.py, memo.js, paper.js and
+  preapp.js ("A feasibility screen, not legal, planning or funding advice…"); `checks.entry_words` / answers.js
+  `entryWords`; "Options: more storeys…" and "Still to settle:" (memo.py, answers.js, proforma.py); "make an enquiry to the
+  City about…" (checks.py, laneway.py); "…is for the City to say" (planner-policy.js); "20% of floor area at 20% below"
+  spelled out; "from memory" for "from recollection" where a person reads it (area.py, fire.py, engine.py's fallback,
+  util.js, guidelines.js); the homeowner's pass is "Within the rules" (`PLAIN_STATUS_WORD`) and plain.js says "What the rules
+  say about your lot" with no "read here"; architect.js varies "is a fine answer". Pins moved in test_planner_third_pass,
+  test_preapp, test_user_tests_2026_11_23 and test_generalist.
+- **The committed memos** were rewritten with `python -m ffm memo --out <run>` for the seven runs (not
+  `375-glen-drive/first-run`): memo.md, memo.html and memo-short.md only; ledgers and fingerprints unchanged.
+- **how.html**, after the designer: a jump list under the hero (five sections); "The page in six lines", the "Three
+  stops" section, the unknowns box and the six layer item lists are gone; the inputs diagram's bands are names; the logic
+  diagram is open (no fold) with four person nodes in a row for the calls people make; the six layers are one table
+  (`.layers-table`, each cell the layer's rule count, what it holds and, in amber, what is not yet checked; F has its own
+  `.when-f` row); the roles are one table (`.roles-table`: the page each opens on, its status words, funders); the lanes are
+  unfolded. At 1440 the page went from 8,290 to 7,515 px with nothing folded.
+- **The other pages**: case.html (the BC Housing check named in its link, the placeholders said once in the hero caption,
+  the memo row's sub one line, R1 and R3 without a repeat of answers 3 and 4, R2 cut, the two more sites as short cards
+  with 54.6 / 22.7 / 22.7 as home has it); home.html (the hero and drawing captions trimmed, the district count moved to
+  how.html's layer A cell: 52 districts, 50 from the City's PDFs, RM-1 and RM-1N from a referral report, two CD-1 by-laws);
+  the role pages' last two diagram nodes are short labels and their lists carry the detail; who-block's schematic caption
+  sits under its drawing (`.sh-cap`) and what it leaves out is a list (`ul.sit-not`, kept as `class="sit-not"` for
+  test_walkthrough_fixes); the role pages' section headings end in a period as the other pages' do.
+- **The homeowner captures retaken** (same day, Kai: "Yes, retake them"): `shot-375-homeowner.png` (home, 456 × 432) and
+  `shot-homeowner.png` (who-house, 472 × 442 with 5 px round the panel) are day captures at 2x of `#plain-front`, the panel
+  as it is since its lead was shortened (ad48163: the sentences, the two buttons, the note; the open items are in section 3
+  under it), mapped to the night as "The captures at night" says; their tEXt says so. home.html's and who-house.html's
+  widths, heights, alt text and home's caption follow, and site.css's 452 px plain column is 456. The capture showed
+  `verdictSentence` (plain.js) telling an owner of 998 E 19th Ave the building is over the zoning, "the list below says
+  which limit", while Council had rezoned the lot and no open item lists a limit: with `by_rezoning` "approved" and
+  `option.rezoning_approved_on`, an outright "no" now reads "As drawn, this is more than the lot's RM-1 zoning allows, and
+  Council rezoned the lot for it on 25 Jul 2024. You still need a permit." (still never "approved").
+- **After e3355cb** (three stairs a floor, the same evening, which redrew 998 E 19th Ave's plans and left its memos to this
+  pass): the seven memos were regenerated again, so 998's read 67 of 105 placed and a 71% gap; `shot-homeowner.png` was
+  retaken to read 67, and case.html's R2 paragraph says "from R1's 71%".
+- The role pages' H1s keep the shared hero size.
+
 ## The money counts every building; a household's month back, over 40 years (9 Dec 2026)
 
 Kai, on the month hidden above: "the monthly numbers seemed high"; "If split over 40 years for that previous test case,

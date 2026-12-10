@@ -362,7 +362,7 @@ def _over_outright(option: Option, subject: str, said: str, vals: dict, what: st
     if path and approved:
         # a rezoning Council has approved is not asked for again (25 Nov 2026, the funder-side reader: a scheme approved in
         # July 2024 was told to take the rezoning and make a pre-application enquiry)
-        return _r(FAIL, f"{subject} exceeds {said}, so it is not allowed outright; the rezoning ({path}) was approved by Council on {approved}, and it sets the {what} now.",
+        return _r(FAIL, f"{subject} exceeds {said}, so it is not allowed outright. The rezoning ({path}) was approved by Council on {approved} and now sets the {what}.",
                   vals, action="")
     if path:
         return _r(FAIL, f"{subject} exceeds {said}, so it is not allowed outright; rezoning is required ({path}), where {what} is negotiated.",
@@ -584,7 +584,7 @@ def district_outright_fsr(site, option, p) -> Result:
         said = f"sub-area {lim['sub_area']}'s {lim['floor_area_cap']:,.0f} m², the most the by-law allows there"
     if lim["discretionary"] and round(f, 2) <= lim["discretionary"]:
         vals["max_fsr_discretionary"] = lim["discretionary"]
-        return _r(COND, f"{subject} exceeds {said}; the Director of Planning may increase it to at most {lim['discretionary']} ({lim['discretionary_clause']}), a discretionary approval, not assumed.",
+        return _r(COND, f"{subject} exceeds {said}; the Director of Planning may increase it to at most {lim['discretionary']} ({lim['discretionary_clause']}); that is discretionary and not assumed here.",
                   vals, action=f"Architect: make the case for the increase under {lim['discretionary_clause']} with the development permit application.")
     if lim["increases"] and not path:
         return _r(UNSURE, f"{subject} exceeds the base of {mx}; the schedule's increases ({lim['increases']}) may reach it, and they are not computed here.",
@@ -651,8 +651,8 @@ def district_outright_height(site, option, p) -> Result:
         clause = lim["discretionary_clause"]
         vals["max_height_m_variance"] = var
         return _r(COND, f"{what} {verb} the outright maximum of {limit_words}; " + ("for 100% social housing " if lim["discretionary_social"] else "")
-                  + f"the Director of Planning may vary it to at most {var} m ({clause}), a discretionary approval, not assumed.",
-                  vals, action=f"Architect: ask for the height variance under {clause} with the development permit application.")
+                  + f"the Director of Planning may permit up to {var} m ({clause}); that is discretionary and not assumed here.",
+                  vals, action=f"Architect: ask for the height relaxation under {clause} with the development permit application.")
     return _over_outright(option, what, f"the outright maximum of {limit_words}", vals, "height")
 
 
@@ -849,8 +849,8 @@ def below_market_rental_policy(site, option, p) -> Result:
         return _r(UNSURE, "Below-market floor area share or rent discount not stated.", action="Manager: state the share of floor area and the discount to CMHC average rent.")
     vals = {"below_market_floor_area_share": share, "below_market_discount": disc}
     if share + 1e-9 >= p["min_below_market_floor_area_share"] and disc + 1e-9 >= p["min_discount_to_cmhc_average"]:
-        return _r(PASS, f"{_pct(share)} of floor area at {_pct(disc)} below CMHC average rent meets the 20% at 20% policy; a {p['covenant_years']}-year covenant applies.", vals)
-    return _r(FAIL, f"{_pct(share)} of floor area at {_pct(disc)} below CMHC average rent does not meet the 20% at 20% policy.", vals, action="Increase the below-market share or the discount.")
+        return _r(PASS, f"{_pct(share)} of floor area at {_pct(disc)} below CMHC average rent meets the policy's 20% of floor area at 20% below; a {p['covenant_years']}-year covenant applies.", vals)
+    return _r(FAIL, f"{_pct(share)} of floor area at {_pct(disc)} below CMHC average rent does not meet the policy's 20% of floor area at 20% below.", vals, action="Increase the below-market share or the discount.")
 
 
 def _schedule_c_required(area: float, p: Params) -> int:
@@ -1129,7 +1129,7 @@ def bc_builds_fit(site, option, p) -> Result:
     if share is None or disc is None:
         unknown.append("share of units at least 20% below market")
     elif share + 1e-9 < p["min_below_market_unit_share"] or disc + 1e-9 < p["min_discount_to_market"]:
-        fails.append(f"{_pct(share)} of units at {_pct(disc)} below market does not meet 20% at 20%")
+        fails.append(f"{_pct(share)} of units at {_pct(disc)} below market does not meet the program's minimum of 20% of units at 20% below market")
     gfa, nonres = option.get("gfa_m2"), non_residential_m2(option)
     if gfa:
         nr = nonres / gfa
@@ -1192,6 +1192,10 @@ def program_intake(status: Any) -> dict[str, Any] | None:
         return {"open": True, "note": f"intake is {re.search(r'continuous|ongoing|rolling', low).group(0)}", "more": None, "status": s}
     if re.search(r"\bopen\b", low):
         return {"open": True, "note": f"intake: {s}", "more": None, "status": s}
+    # "not stated on the page read (23 Nov 2026)" as a sentence, not a label over a fragment (9 Dec 2026)
+    silent = re.match(r"not stated on the (?:program )?page(?: read)?\s*\((?:read\s+)?([^)]*)\)", s)
+    if silent:
+        return {"open": None, "note": f"its page does not say whether an intake is open (read {silent.group(1)})", "more": None, "status": s}
     return {"open": None, "note": f"intake: {s}", "more": None, "status": s}
 
 
@@ -1228,6 +1232,22 @@ def info_only(site, option, p) -> Result:
 
 
 KIND_WORDS = {"independent": "independent rental", **HOUSING_WORDS}
+
+
+def entry_words(enters: Any) -> str:
+    """How a project enters a program, as a sentence (9 Dec 2026: "A project enters not stated on the page read" did not
+    parse where the rule records that the page is silent, has no application, or the program is complete). The page's
+    twin is `entryWords` in memo/answers.js."""
+    s = str(enters or "").strip().rstrip(".")
+    if not s or re.match(r"not stated on the (program )?page( read)?\b", s):
+        rest = re.sub(r"^not stated on the (program )?page( read)?", "", s).lstrip(" ;,")
+        return "Its page does not say how a project enters" + (f"; {rest}." if rest else ".")
+    if s.startswith("not by application:"):
+        rest = s[len("not by application:"):].strip()
+        return f"There is no application: {rest[:1].upper() + rest[1:]}."
+    if s.startswith("it does not:"):
+        return f"No project enters it now: {s[len('it does not:'):].strip()}."
+    return f"A project enters {s}."
 
 
 def program_match(site, option, p) -> Result:
@@ -1278,7 +1298,7 @@ def program_match(site, option, p) -> Result:
     if p.get("funds"):
         bits.append(f"It funds {p['funds']}.")
     if p.get("how_a_project_enters"):
-        bits.append(f"A project enters {p['how_a_project_enters']}.")
+        bits.append(entry_words(p["how_a_project_enters"]))
     # who owns the building and what residents pay, where the program's framework says (read 23 Nov 2026): a society
     # planning to build on its own land needs to know the Province owns what the Supportive Housing Fund builds
     for key, lead_in in (("owner", "The building is owned by"), ("rents", "Rents:")):
@@ -1954,13 +1974,13 @@ def district_outright_use(site, option, p) -> Result:
         vals["regulated_in"] = v["regulated_in"]
         return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}), regulated by {v['regulated_in']}; it is not allowed "
                         f"outright.{varied}{other}",
-                  vals, action="Owner: ask the City for an enquiry on the laneway house before any drawing is paid for.")
+                  vals, action="Owner: make an enquiry to the City about the laneway house before any drawing is paid for.")
     if v.get("regulated_by"):
         vals["regulated_by"] = v["regulated_by"]
         return _r(COND, f"{what[0].upper()}{what[1:]} is two principal buildings on one site, which the schedule lists as \"{v['as']}\": "
                         f"{APPROVAL_WORDS['conditional']} (p. {v['page']}; {v['regulated_by']}, the Director of Planning may permit more than 1 principal "
                         f"building on a site). No dwelling use is outright here.{varied}{other}",
-                  vals, action=f"Owner: ask the City for an enquiry on a second principal building ({v['regulated_by']}) before any drawing is paid for.")
+                  vals, action=f"Owner: make an enquiry to the City about a second principal building ({v['regulated_by']}) before any drawing is paid for.")
     are = "are" if what.endswith("homes") and not what.startswith(("a ", "an ")) else "is"   # "a multiplex of 6 homes" is one building
     return _r(COND, f"{v['as']} is {APPROVAL_WORDS['conditional']} (p. {v['page']}): {what} here {are} not allowed outright; {'they are' if are == 'are' else 'it is'} approved at the Director's discretion.{varied}{other}",
               vals, action="Architect: make the case for the conditional use with the development permit application.")
@@ -2119,7 +2139,7 @@ def district_setbacks(site, option, p) -> Result:
         if W > float(mf) + 0.05:
             vary = p.get("max_site_frontage_variance")
             wide = (f"The site is {W:.1f} m wide, over the schedule's maximum site frontage of {mf} m" + (f" ({p['max_site_frontage_clause']})" if p.get("max_site_frontage_clause") else "")
-                    + (f"; the Director of Planning or the Development Permit Board may vary it under {vary}, a discretionary approval, not assumed" if vary else "") + ".")
+                    + (f"; the Director of Planning or the Development Permit Board may relax it under {vary}; that is discretionary and not assumed here" if vary else "") + ".")
     wide_action = ("Architect: ask for the maximum site frontage to be varied with the development permit application, or keep the lots as separate sites." if wide else "")
     if not any(v is not None for v in sb.values()):
         if wide:

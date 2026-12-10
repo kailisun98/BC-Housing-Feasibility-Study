@@ -231,7 +231,7 @@ export function coopFundingHtml(run) {
     const intake = p.intake && p.intake.note ? `${p.intake.open === false ? "Not taking proposals: " : ""}${p.intake.note}` : "";
     const src = p.source && p.source.url ? `<a href="${h(p.source.url)}" target="_blank" rel="noopener">${h(p.source.title || "Its page")}</a>` : "";
     const lists = p.rule_id === "canada.bch.coop_fit"
-      ? `${listOf("In line", v.aligned)}${listOf("To work on", (v.fails || []).concat(v.conds || []))}${listOf("Not yet known", v.unknown)}${listOf("Good to know", v.notes)}`
+      ? `${listOf("In line", v.aligned)}${listOf("To work on", (v.fails || []).concat(v.conds || []))}${listOf("Not yet known", v.unknown)}${listOf("Notes", v.notes)}`
       : `<p class="finding">${h(p.finding)}</p>`;
     return `<li class="coop-prog${p.targeted ? " targeted" : ""}">
         <h3>${h(name)}${p.targeted ? ` <span class="cont">· read for this option</span>` : ""}</h3>

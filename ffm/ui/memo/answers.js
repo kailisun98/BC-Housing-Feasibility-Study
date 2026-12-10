@@ -13,6 +13,23 @@ import { envelopeFigure } from "../figures/envelope.js";
 import { routesHtml } from "./front.js";
 import { monthTerms } from "../cohousing.js";
 
+/* How a project enters a program, as a sentence (9 Dec 2026; the twin of checks.entry_words): "A project enters not
+   stated on the page read" did not parse where the rule records a silent page, no application, or a finished program. */
+export function entryWords(enters) {
+  const s = String(enters || "").trim().replace(/\.$/, "");
+  const silent = /^not stated on the (program )?page( read)?/;
+  if (!s || silent.test(s)) {
+    const rest = s.replace(silent, "").replace(/^[\s;,]+/, "");
+    return "Its page does not say how a project enters" + (rest ? `; ${rest}.` : ".");
+  }
+  if (s.startsWith("not by application:")) {
+    const rest = s.slice("not by application:".length).trim();
+    return `There is no application: ${rest.slice(0, 1).toUpperCase() + rest.slice(1)}.`;
+  }
+  if (s.startsWith("it does not:")) return `No project enters it now: ${s.slice("it does not:".length).trim()}.`;
+  return `A project enters ${s}.`;
+}
+
 /* The outright answer as a reader says it (20 Nov 2026): where the option is over the district's own FSR or height,
    the engine reads that as fail, "not allowed outright; rezoning is required" (it read uncertain before), and the
    memo says "Not outright: rezoning required." The card's wash still comes from the operative answer, by rezoning
@@ -157,7 +174,7 @@ export function answerFunders(L, run = null) {
     const up = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
     // folded behind its count (26 Nov 2026: 890 px open in answer 2 on 375 Glen Drive); the paper prints it in full
     body += `<details class="pf-lines doors-fold"><summary>Other programs written for this kind of housing <span class="cont">· ${doors.length} listed from their own pages, not tested</span></summary>
-      <ul class="finding-list door-list">${doors.map(m => `<li><span class="fl-marks">${refTagOf(m.rule_id).trim()}${m.open === false ? ' <span class="ph-tag">no intake open</span>' : ""}</span><span><span class="title">${h(up(m.program))}${m.if && m.if.length ? ` <span class="cont">· if the housing is ${h(m.if.join(" and "))}</span>` : ""}:</span> <span class="cont">${h(m.what || "")}. A project enters ${h(m.enters || "in a way its page does not state")}.${m.intake ? ` ${h(up(String(m.intake).replace(/\.$/, "")))}.` : ""}${m.differs ? ` Its homes are all rent geared to income; this option has ${h(m.differs.market_units)} at market rent.` : ""}</span></span></li>`).join("")}</ul>
+      <ul class="finding-list door-list">${doors.map(m => `<li><span class="fl-marks">${refTagOf(m.rule_id).trim()}${m.open === false ? ' <span class="ph-tag">no intake open</span>' : ""}</span><span><span class="title">${h(up(m.program))}${m.if && m.if.length ? ` <span class="cont">· if the housing is ${h(m.if.join(" and "))}</span>` : ""}:</span> <span class="cont">${h(m.what || "")}. ${h(entryWords(m.enters))}${m.intake ? ` ${h(up(String(m.intake).replace(/\.$/, "")))}.` : ""}${m.differs ? ` Its homes are all rent geared to income; this option has ${h(m.differs.market_units)} at market rent.` : ""}</span></span></li>`).join("")}</ul>
     </details>`;
   }
   // what the answer covers, in the engine's words: a short list of programs is a limit of the tool, not of the project
@@ -203,7 +220,7 @@ export function layoutOpenItems(run) {
   if (short.length && lay.units_total) {
     const words = short.map(s => `${s.units ? s.units + " " : ""}${String(s.label || "").toLowerCase()}`).join(", ");
     out.push({ title: "Homes that do not fit the plate", status: "conditional",
-      action: `Architect: ${lay.units_placed} of ${lay.units_total} homes fit the plate on ${(lay.floors || []).length} floors; did not fit: ${words}. More storeys, a larger plate or a smaller program. ${archMoney() ? "The rules" : "The funders' checks"} count all ${lay.units_total}; the money counts the ${lay.units_placed} placed.` });
+      action: `Architect: ${lay.units_placed} of ${lay.units_total} homes fit the plate on ${(lay.floors || []).length} floors; did not fit: ${words}. Options: more storeys, a larger plate or a smaller program. ${archMoney() ? "The rules" : "The funders' checks"} count all ${lay.units_total}; the money counts the ${lay.units_placed} placed.` });
   }
   if (spaces.length) out.push(sharedSpacesItem(spaces));
   // the floor area the rules test against the floor area the plans draw (25 Nov 2026; twin of memo.layout_open_items)
@@ -522,7 +539,7 @@ export function answerMoney(run) {
     const body = `${next ? `<p class="finding money-next"><span class="cont">Next:</span> ${leadCont(next)}</p>` : ""}
       <dl class="pf-four pf-view">${figs}</dl>
       ${pf.view === "household" ? householdTable(hh) : ""}
-      ${v.unsure && v.unsure.length ? `<p class="path">Left to a person: ${h(v.unsure.join("; "))}.</p>` : ""}
+      ${v.unsure && v.unsure.length ? `<p class="path">Still to settle: ${h(v.unsure.join("; "))}.</p>` : ""}
       ${v.why.length > 1 ? `<p class="path">${h(v.why.slice(1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))}</p>` : ""}
       <details class="pf-lines"><summary>Every line, where it came from <span class="cont">(${(pf.lines || []).length} lines)</span></summary>
         <table class="plain"><thead><tr><th>Line</th><th>Figure</th><th>From</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table>
@@ -541,7 +558,7 @@ export function answerMoney(run) {
       <div><dt>Gap</dt><dd><b>${h(money(g.value))}</b><span class="cont">${g.share_of_capital != null ? `${h(Math.round(g.share_of_capital * 100))}% of the capital cost; a negative gap is headroom` : ""}</span></dd></div>
     </dl></div>
     ${moneyWords(pf, run)}
-    ${v.unsure && v.unsure.length ? `<p class="path">Left to a person: ${h(v.unsure.join("; "))}.</p>` : ""}
+    ${v.unsure && v.unsure.length ? `<p class="path">Still to settle: ${h(v.unsure.join("; "))}.</p>` : ""}
     ${v.why.length > 1 ? `<p class="path">${h(v.why.slice(1).map(w => w[0].toUpperCase() + w.slice(1) + ".").join(" "))}</p>` : ""}
     ${sourcesTable(pf)}
     ${operatingTable(pf)}

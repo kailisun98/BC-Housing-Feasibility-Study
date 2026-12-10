@@ -32,7 +32,7 @@ DEFINITION = {
     "source": "British Columbia Building Code, Division A, 1.4.1.2 (defined terms); the Vancouver Building By-law carries the same term",
     "verified": False,
     "measured": "here, the shortest distance from the face to that line, which is never more than the distance at right angles to the face",
-    "verify": "Typed from recollection: confirm the wording and the article against the Vancouver Building By-law in force.",
+    "verify": "Typed from memory: confirm the wording and the article against the Vancouver Building By-law in force.",
 }
 
 

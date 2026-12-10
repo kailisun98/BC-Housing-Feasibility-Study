@@ -15,7 +15,7 @@ export const VERDICT_OUTRIGHT = { no: "Not outright.", yes: "Allowed outright.",
 
 /* The six statuses in plain words, for a reader who has not met them (a homeowner; roles.js sets data-plain on <html>).
    The mark and the colour are the status's own either way; the status's word stays in the title. */
-export const PLAIN_STATUS_WORD = { pass: "Within the rules read here", conditional: "Needs an approval", fail: "Not as drawn",
+export const PLAIN_STATUS_WORD = { pass: "Within the rules", conditional: "Needs an approval", fail: "Not as drawn",
   uncertain: "Ask someone", not_applicable: "Does not apply", info: "For your information" };
 const plainWords = () => typeof document !== "undefined" && document.documentElement.dataset.plain === "1";
 
@@ -161,7 +161,7 @@ export function sourceLink(src) {
 /* A rule whose figures were entered from recollection and not read from the document says so wherever it is cited
    (16 Nov 2026: the district schedules seeded that day, the building code's exit clauses). */
 export function unverifiedTag(src) {
-  return src && src.verified === false ? ` <span class="unverified" title="${h(src.verify || "Entered from recollection, not read from the document; confirm before relying on it")}">unverified</span>` : "";
+  return src && src.verified === false ? ` <span class="unverified" title="${h(src.verify || "Entered from memory, not read from the document; confirm before relying on it")}">unverified</span>` : "";
 }
 
 /* One line of feedback for every action, in the status strip under the steps: info, ok, error or busy. */

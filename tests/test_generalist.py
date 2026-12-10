@@ -491,7 +491,7 @@ class AnAreaLotByLot(unittest.TestCase):
     def test_it_says_what_the_figures_are_not(self):
         r = self.area.read(self.data, self.on, rules=RULES)
         text = " ".join(r["assumptions"])
-        for word in ("not a forecast", "typed from recollection", "schematic", "not assessed"):
+        for word in ("not a forecast", "typed from memory", "schematic", "not assessed"):
             self.assertIn(word, text)
         with self.assertRaises(ValueError):
             self.area.read(dict(self.data, parcels=[]), self.on, rules=RULES)

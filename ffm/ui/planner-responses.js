@@ -8,8 +8,8 @@ import { h, fmtNum } from "./core/util.js";
 export const OUTCOMES = [
   ["", "Open"],
   ["resolved", "Resolved"],
-  ["accepted", "Acceptable as proposed"],
-  ["variance", "A variance is supportable"],
+  ["accepted", "No concerns at this stage"],
+  ["variance", "A relaxation may be supportable"],
   ["revise", "Applicant to revise"],
   ["not_supportable", "Not supportable"],
 ];
@@ -164,9 +164,10 @@ export function letterText({ S, SR, rd, items, responses, planner, inForce, toda
   lines.push(`To: ${to}`);
   lines.push(`Re: ${site}${S.from.revision ? `, ${S.from.revision}` : ""}${S.from.on ? ` (sent ${S.from.on})` : ""}`);
   lines.push("");
-  lines.push(`Thank you for the scheme for ${site}${fig ? ` (${fig})` : ""}${rd && rd.basis === "tested" ? `, which asks for a rezoning to ${rd.district}${inForce ? ` from ${inForce}` : ""}` : inForce ? `, under the ${inForce} zoning in force` : ""}. Staff's comments on the items below follow from a first reading against the district schedule${rd && rd.district ? ` (${rd.district})` : ""}; they are not a decision on any application.`);
+  if (S.from.by) { lines.push(`Dear ${S.from.by},`); lines.push(""); }
+  lines.push(`Thank you for your proposal for ${site}${fig ? ` (${fig})` : ""}${rd && rd.basis === "tested" ? `, which would rezone the site ${inForce ? `from ${inForce} ` : ""}to ${rd.district}` : inForce ? `, under the ${inForce} zoning in force` : ""}. These comments come from a first reading of the proposal against the district schedule${rd && rd.district ? ` (${rd.district})` : ""}. They are not a decision on any application.`);
   lines.push("");
-  const groups = [["not_supportable", "Not supportable as proposed"], ["revise", "To revise"], ["variance", "Where a variance appears supportable"], ["accepted", "Acceptable as proposed"], ["resolved", "Resolved"], ["", "Still open"]];
+  const groups = [["not_supportable", "Not supportable as proposed"], ["revise", "Applicant to revise"], ["variance", "Where staff could support a relaxation"], ["accepted", "No concerns at this stage"], ["resolved", "Resolved"], ["", "Comments to follow"]];
   for (const [k, head] of groups) {
     const these = items.filter(it => ((responses[it.id] || {}).outcome || "") === k && !(it.own && !k));
     if (!these.length) continue;
@@ -174,7 +175,8 @@ export function letterText({ S, SR, rd, items, responses, planner, inForce, toda
     these.forEach((it, i) => {
       const r = responses[it.id] || {};
       if (it.own) { lines.push(`${i + 1}. ${String(r.note || "").trim()}`); return; }
-      lines.push(`${i + 1}. ${it.title}. ${it.words.charAt(0).toUpperCase() + it.words.slice(1)}${/[.!?]$/.test(it.words) ? "" : "."}`);
+      const said = it.letter || it.words;      // an item worded for the planner has its own words for the applicant
+      lines.push(`${i + 1}. ${it.title}. ${said.charAt(0).toUpperCase() + said.slice(1)}${/[.!?]$/.test(said) ? "" : "."}`);
       if (r.note && r.note.trim()) lines.push(`   ${r.note.trim()}`);
     });
     lines.push("");
@@ -185,7 +187,7 @@ export function letterText({ S, SR, rd, items, responses, planner, inForce, toda
     further.forEach((it, i) => lines.push(`${i + 1}. ${String(responses[it.id].note).trim()}`));
     lines.push("");
   }
-  lines.push("Figures are read from the scheme's own package and the City's open data, under the rules as of the date above; please confirm any figure this letter relies on.");
+  lines.push("Figures come from your package and the City's open data, and from the rules in force on the date above. Please confirm any figure this letter relies on.");
   lines.push("");
   lines.push(planner ? `${planner}` : "[Your name]");
   lines.push("City of Vancouver, Planning");

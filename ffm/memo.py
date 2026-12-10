@@ -33,6 +33,20 @@ STATUS_COLOR = {
 }
 
 
+def finding_item(r: dict) -> str:
+    """One finding as a list item: its status, its title, then the finding (9 Dec 2026). The finding no longer repeats a
+    program the title already names ("BC Builds: eligibility …: BC Builds: whether it meets …"), and no dash stands
+    between the status and the title."""
+    title, finding = str(r.get("title") or "").rstrip(". "), str(r.get("finding") or "")
+    head = title.split(":")[0].strip()
+    for name in (head, re.sub(r"^BC Housing ", "", head)):
+        if name and finding.startswith(name + ": "):
+            finding = finding[len(name) + 2:]
+            finding = finding[:1].upper() + finding[1:]
+            break
+    return f"- *{STATUS_WORD[r['status']]}* · {title}. {finding}"
+
+
 def _src(r: dict) -> str:
     s = r.get("source") or {}
     t, u, sec = s.get("title"), s.get("url"), s.get("section")
@@ -112,7 +126,7 @@ def layout_open_items(lay: dict | None) -> list[dict]:
         words = ", ".join((f"{s['units']} " if s.get("units") else "") + str(s.get("label") or "").lower() for s in short)
         out.append({"title": "Homes that do not fit the plates", "status": "conditional",
                     "action": f"Architect: {placed} of {total} homes fit the plates on {len(lay.get('floors') or [])} floors at the unit sizes assumed; did not fit: {words}. "
-                              f"More storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all {total}; the money counts the {placed} placed."})
+                              f"Options: more storeys, a larger plate, smaller homes or a smaller program. The funders' checks count all {total}; the money counts the {placed} placed."})
     if spaces:
         out.append(shared_spaces_item(spaces))
     # the floor area the rules test against the floor area the plans draw (25 Nov 2026: 340 m² tested, 307 m² drawn)
@@ -177,7 +191,7 @@ def _cad(x) -> str:
     return f"${x / 1e6:,.1f}M" if abs(x) >= 1e6 else f"${x:,.0f}"
 
 
-from .checks import operator_of      # who operates: the option's operator, the signing organization, or the proponent line
+from .checks import entry_words, operator_of      # who operates: the option's operator, the signing organization, or the proponent line
 
 # who is housed, where the homes are not social housing
 OWN_TENURE_WORDS = {"other": "homes to own or to sell", "secured_market_rental": "secured market rental"}
@@ -376,9 +390,9 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append("**Operating figures:** not yet signed by an operator  ")
     L.append(f"**Rules as of:** {run['as_of']} · **version stamp:** `{run['stamp']['stamp']}` · engine {run['engine_version']}  ")
     L.append("")
-    L.append("> Deterministic output of the rule stack listed under *Sources*. Same inputs and rule set give the same memo. "
-             "It is a feasibility screen, not legal, planning or funding advice; every number links to the document it came from, so check it there. "
-             "An independent student tool: not affiliated with, reviewed by or a position of BC Housing, the Province, CMHC or the City of Vancouver.")
+    L.append("> A feasibility screen, not legal, planning or funding advice. It applies the rules listed under *Sources* to the inputs below, "
+             "so the same inputs and rules give the same memo, and every number links to the document it came from: check it there. "
+             "An independent student tool, not affiliated with or reviewed by BC Housing, the Province, CMHC or the City of Vancouver, and it does not speak for them.")
     # the first layout's open items belong on page one: a count the plates do not hold changes how answers 2 and 4 read
     lay_items = layout_open_items(layout)
     unplaced = (f" The first layout places {layout.get('units_placed')} of {layout.get('units_total')} homes on the plates as drawn (answer 3); this answer counts all {layout.get('units_total')}."
@@ -414,7 +428,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append(f"**By rezoning: approved.** {bz['why'][:1].upper() + bz['why'][1:]}.")
         for r in res:
             if r["layer"] in ("A", "B", "C") and r["status"] in ("fail", "conditional", "uncertain") and not r.get("check", "").startswith("district_outright"):
-                L.append(f"- *{STATUS_WORD[r['status']]}* — {r['title']}: {r['finding']}")
+                L.append(finding_item(r))
         L.append("")
     elif bz.get("verdict") == "needed":
         L.append(f"**By rezoning: needed.** {bz['why'][:1].upper() + bz['why'][1:]}.")
@@ -427,13 +441,13 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         L.append(f"**Approval route: {ans['allowed'].get('rezoning_path') or ans['allowed'].get('approval_route', '').replace('_', ' ')}.** No rezoning is proposed, so the rules written for rezonings are not read; what else is open in the City's and the Province's rules:")
         for r in res:
             if r["layer"] in ("A", "B", "C") and r["status"] in ("fail", "conditional", "uncertain") and not r.get("check", "").startswith("district_outright"):
-                L.append(f"- *{STATUS_WORD[r['status']]}* — {r['title']}: {r['finding']}")
+                L.append(finding_item(r))
         L.append("")
     elif ans["allowed"].get("rezoning_path") or ans["allowed"].get("approval_route") == "rezoning":
         L.append(f"**By rezoning ({ans['allowed'].get('rezoning_path') or 'path not written'}): {bz['verdict']}.**")
         for r in res:
             if r["layer"] in ("A", "B", "C") and r["status"] in ("fail", "conditional", "uncertain") and not r.get("check", "").startswith("district_outright"):
-                L.append(f"- *{STATUS_WORD[r['status']]}* — {r['title']}: {r['finding']}")
+                L.append(finding_item(r))
         L.append("")
     L.append("## 2. Does it fit the funders?")
     # the criteria in words, and a closed intake beside them (20 Nov 2026: "Yes." over a fund whose call was cancelled);
@@ -443,7 +457,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
     L.append(f"**{fd.get('words') or fd['verdict'].capitalize()}.**" + "".join(f" {c[:1].upper() + c[1:]}." for c in closed) + unplaced)
     for r in res:
         if r["layer"] == "E" and r.get("check") != "program_match" and r["rule_id"] in (opt.get("target_programs") or [r["rule_id"]]):
-            L.append(f"- *{STATUS_WORD[r['status']]}* — {r['title']}: {r['finding']}")
+            L.append(finding_item(r))
     # the programs the rules list without testing them, where they are written for this housing (23 Nov 2026)
     doors = [m for m in fd.get("matches") or [] if not m.get("ended")]
     if doors:
@@ -452,7 +466,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         for m in doors:
             cond = f" (if the housing is {' and '.join(m['if'])})" if m.get("if") else ""
             intake = (m.get("intake") or "").rstrip(".")
-            L.append(f"- **{m['program'][:1].upper() + m['program'][1:]}**{cond}: {m.get('what') or ''}. A project enters {m.get('enters') or 'in a way its page does not state'}."
+            L.append(f"- **{m['program'][:1].upper() + m['program'][1:]}**{cond}: {m.get('what') or ''}. {entry_words(m.get('enters'))}"
                      + (f" {intake[:1].upper() + intake[1:]}." if intake else "")
                      + (f" Its homes are all rent geared to income; this option has {m['differs']['market_units']} at market rent." if m.get("differs") else ""))
     if fd.get("scope"):
@@ -503,7 +517,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
                     if mm.get("tower") and mm.get("podium_storeys") else
                     " + ".join(f"{t['width_m'] * t['depth_m']:,.0f} m² × {t['storeys']}" for t in tiers) + " storeys" if tiers else
                     f"plate {mm['plate_area_m2']:,.0f} m² × {mm['storeys']} storeys")
-            L.append(f"- **{mm['label']}** — {made} = {mm['gfa_m2']:,.0f} m² "
+            L.append(f"- **{mm['label']}**: {made} = {mm['gfa_m2']:,.0f} m² "
                      + (f"(FSR {mm['fsr']:.2f})" if mm.get("fsr") is not None else f"(allowable in zoned FSR, {mm.get('fsr_excluded') or 'by the by-law'})")
                      + f", {mm['height_m']} m high, inside a {massing['envelope']['width_m']} × {massing['envelope']['depth_m']} m setback envelope. "
                      f"Derived from: {', '.join(mm['derived_from'])}.")
@@ -640,7 +654,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         seen.add(key)
         line = f"- {s.get('title') or s.get('url')}"
         if s.get("url"):
-            line += f" — {s['url']}"
+            line += f": {s['url']}"
         if s.get("verify"):
             line += f" *(verify: {s['verify']})*"
         L.append(line)
@@ -648,7 +662,7 @@ def markdown(ledger: dict, massing: dict | None = None, diff: dict | None = None
         key = (src.get("title"), src.get("url"))
         if key not in seen:
             seen.add(key)
-            L.append(f"- {src.get('title')} — {src.get('url')}")
+            L.append(f"- {src.get('title')}: {src.get('url')}")
     L.append("")
     L.append("## Version stamp")
     L.append(f"- Rules hash (SHA-256 over all rule files): `{run['stamp']['rules_hash']}`")

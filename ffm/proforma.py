@@ -1108,7 +1108,7 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
             if s.get("margin") is not None:
                 L.append(f"- Margin **{_money(s['margin'])}**" + (f" ({s['margin_on_cost'] * 100:.0f}% of the cost)" if s.get("margin_on_cost") is not None else "") + ", before financing, marketing and commissions.")
         if v["unsure"]:
-            L.append("- Left to a person: " + "; ".join(v["unsure"]) + ".")
+            L.append("- Still to settle: " + "; ".join(v["unsure"]) + ".")
         L.append("")
         if not short:
             L.append("| Line | Figure | From | Note |")
@@ -1136,7 +1136,7 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
     for x in f.get("not_counted") or []:
         L.append(f"- Not counted: {x['label']} ({_money(x['value'])} at the provisional rate), because {x['why']}.")
     if v["unsure"]:
-        L.append("- Left to a person: " + "; ".join(v["unsure"]) + ".")
+        L.append("- Still to settle: " + "; ".join(v["unsure"]) + ".")
     L.append("")
     L.extend(sources_markdown(pf))
     L.extend(operating_markdown(pf))

@@ -35,7 +35,19 @@ class LaneSchedule(unittest.TestCase):
     def test_the_summary_carries_an_area_schedule(self):
         self.assertIn("function areasSection(run, esc)", self.plain)
         self.assertIn("${areasSection(run, esc)}", self.plain)
-        self.assertLess(self.plain.index("${areasSection(run, esc)}"), self.plain.index('<section class="checklist">'))
+        self.assertLess(self.plain.index("${areasSection(run, esc)}"), self.plain.index('<section class="page checklist"'))
+
+    def test_the_summary_is_three_parts_each_from_the_top_of_a_page(self):
+        # 10 Dec 2026, Kai: "separate the rooms and area schedule and checklist of things to do"
+        build, rooms, check = (self.plain.index(s) for s in ('aria-labelledby="h-doc"', 'aria-labelledby="h-rooms"', 'aria-labelledby="h-check"'))
+        self.assertLess(build, rooms)
+        self.assertLess(rooms, check)
+        self.assertIn(".page + .page { break-before: page; }", self.plain)
+        self.assertIn('counter(page) " of " counter(pages)', self.plain)
+        # a floor's rooms stay together, and who to consult moves whole
+        self.assertIn('<tbody class="floor">', self.lane)
+        self.assertIn(".consult-sec { break-inside: avoid; }", self.plain)
+        self.assertIn("return { rooms, uses, floors, usesBrief };", self.lane)
 
 
 if __name__ == "__main__":

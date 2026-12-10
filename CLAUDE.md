@@ -3974,6 +3974,25 @@ from the existing options". Kai saved Section 11 (`02 A2\00 Research\zoning-by-l
   `/api/pdf`. `tests/test_lane_schedule.py`. Port 8840 was another chat's static build that evening: print from a free
   port. Kai's 2565 Dundas St screenshot without the house in the section was older code (the local run draws "kept,
   6.3 m").
+- **The owner's summary in three parts** (10 Dec 2026; Kai: "work with the gaps and spacing. follow best practices in
+  document design, there are weird breaks right now. separate the rooms and area schedule and checklist of things to
+  do"). Before, it printed 5 pages on a laneway lot: page 1 half empty, the area schedule split over two pages, one
+  checklist item alone on the last. `plainDocument` (`plain.js`) is now three `section.page`s, each from the top of a
+  letter page (`.page + .page { break-before: page }`):
+  1. the address, the plain sentences as one lead paragraph, the 3D view beside its facts, the zoning's figures, and
+     "What this is";
+  2. "The rooms and their areas": the plans, then the area schedule as three narrow tables side by side
+     (`laneScheduleTables` now also returns `floors`, a table a floor, and `usesBrief`). For any other building it is
+     "The floor areas" alone, and with neither there is no part 2;
+  3. the checklist as one table with "To verify" and "To do" as row groups (only "To do" items carry their status
+     word), then "Who to consult" (`.consult-sec`, moved whole rather than split).
+  `DOC_CSS` holds one spacing scale (4/8/12/16/24 px) and one style per level. `@page` margin boxes print the address,
+  the rules date and "Page n of N" (Edge 158 prints them under `--no-pdf-header-footer`). On screen the parts are
+  sheets. A floor's rooms are their own `tbody.floor`, kept together on paper.
+  Checked through `server.render_pdf` on a scratch R1-1 laneway lot (3 pages, nothing split) and on
+  `998-e-19th-ave/as-approved` (3 pages). The check runs headless Edge over CDP: it loads the page from a local server,
+  calls `plainDocument` on an `api/read` payload, prints it, and renders the PDF pages with `pypdfium2` (the scripts
+  were scratch).
 
 ## Every home on a corridor, the stairs and the elevator drawn apart (9 Dec 2026)
 

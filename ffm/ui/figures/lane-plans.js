@@ -413,19 +413,28 @@ const m2 = v => r1(v).toFixed(1);
 const share = (v, t) => (t > 0 ? `${Math.round(v / t * 100)}%` : "");
 
 /* The schedule's two tables as HTML, for the page's card and the summary (each styles them its own way): the rooms by
-   floor, each floor's sum under its rooms; then the areas by use, a column a floor. */
+   floor, each floor's sum under its rooms; then the areas by use, a column a floor. Each floor is a row group of its own
+   (10 Dec 2026), so a printed page keeps a floor's rooms and its sum together. */
 export function laneScheduleTables(S) {
   const two = S.floors.length > 1;
   const rooms = `<table class="plain area-table lane-rooms"><thead><tr><th scope="col">Room</th><th scope="col" class="num">About, m</th><th scope="col" class="num">Area m²</th><th scope="col" class="num">Share</th></tr></thead>
-    <tbody>${S.floors.map(f => `<tr class="floor-head"><th scope="colgroup" colspan="4">${h(f.name)}</th></tr>`
+    ${S.floors.map(f => `<tbody class="floor"><tr class="floor-head"><th scope="colgroup" colspan="4">${h(f.name)}</th></tr>`
       + f.rows.map(r => `<tr><th scope="row">${h(r.name)}</th><td class="num">${h(r.size)}</td><td class="num">${m2(r.area)}</td><td class="num">${share(r.area, S.total)}</td></tr>`).join("")
-      + `<tr class="sub"><th scope="row">${h(f.name)}, in all</th><td></td><td class="num">${m2(f.area)}</td><td class="num">${share(f.area, S.total)}</td></tr>`).join("")}
-      <tr class="total"><th scope="row">The house</th><td></td><td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
+      + `<tr class="sub"><th scope="row">${h(f.name)}, in all</th><td></td><td class="num">${m2(f.area)}</td><td class="num">${share(f.area, S.total)}</td></tr></tbody>`).join("")}
+    <tbody><tr class="total"><th scope="row">The house</th><td></td><td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
   const head = `<th scope="col">Use</th>${two ? S.floors.map(f => `<th scope="col" class="num">${h(f.short)} m²</th>`).join("") : ""}<th scope="col" class="num">${two ? "Both floors" : "Area"} m²</th><th scope="col" class="num">Share</th>`;
   const uses = `<table class="plain area-table lane-uses"><thead><tr>${head}</tr></thead>
     <tbody>${S.uses.map(u => `<tr><th scope="row">${h(u.label)}</th>${two ? u.by.map(v => `<td class="num">${v > 0.05 ? m2(v) : "–"}</td>`).join("") : ""}<td class="num">${m2(u.total)}</td><td class="num">${share(u.total, S.total)}</td></tr>`).join("")}
       <tr class="total"><th scope="row">The house</th>${two ? S.floors.map(f => `<td class="num">${m2(f.area)}</td>`).join("") : ""}<td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
-  return { rooms, uses };
+  // the same schedule as narrow tables, for a sheet that sets them side by side (the summary, 10 Dec 2026): a table a
+  // floor, its rooms and their sum, and the areas by use with the house's total and each use's share of it
+  const floors = S.floors.map(f => `<table class="plain area-table lane-floor"><caption>${h(f.name)}</caption><thead><tr><th scope="col">Room</th><th scope="col" class="num">About, m</th><th scope="col" class="num">m²</th></tr></thead>
+    <tbody>${f.rows.map(r => `<tr><th scope="row">${h(r.name)}</th><td class="num">${h(r.size)}</td><td class="num">${m2(r.area)}</td></tr>`).join("")}</tbody>
+    <tbody><tr class="sub"><th scope="row">In all</th><td></td><td class="num">${m2(f.area)}</td></tr></tbody></table>`);
+  const usesBrief = `<table class="plain area-table lane-uses-brief"><caption>By use</caption><thead><tr><th scope="col">Use</th><th scope="col" class="num">m²</th><th scope="col" class="num">Share</th></tr></thead>
+    <tbody>${S.uses.map(u => `<tr><th scope="row">${h(u.label)}</th><td class="num">${m2(u.total)}</td><td class="num">${share(u.total, S.total)}</td></tr>`).join("")}</tbody>
+    <tbody><tr class="total"><th scope="row">The house</th><td class="num">${m2(S.total)}</td><td class="num">100%</td></tr></tbody></table>`;
+  return { rooms, uses, floors, usesBrief };
 }
 
 /* What the schedule's areas are, in a sentence. */

@@ -163,28 +163,120 @@ function limitRows(run) {
     .map(r => ({ figure: lane && /yard/i.test(r.figure) && !/laneway_house/.test(r.rule_id || "") ? `${r.figure}, the house kept` : r.figure, yours:`${fmtNum(Math.round(r.proposed * 100) / 100)}${r.unit ? ` ${r.unit}` : ""}`, limit: `${fmtNum(r.limit)}${r.unit ? ` ${r.unit}` : ""}`, word: PLAIN_STATUS_WORD[r.status] || r.status }));
 }
 
-/* The area schedule for the summary (9 Dec 2026, Kai: "add an area schedule to the summary sheet as well"): a laneway
-   house's rooms and their areas by use (lane-plans.js); any other building the first plans' schedule, a row a floor with
-   its homes and gross area (layout.area_schedule). Empty where the run has neither. */
+/* The area schedule for the summary's second part (9 Dec 2026, Kai: "add an area schedule to the summary sheet as well";
+   10 Dec: "separate the rooms and area schedule and checklist"): a laneway house's rooms floor by floor beside its areas
+   by use (lane-plans.js); any other building the first plans' schedule, a row a floor with its homes and gross area
+   (layout.area_schedule). Empty where the run has neither. */
 const TYPE_WORD = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+", four_bed: "4-bed" };
 function areasSection(run, esc) {
   const S = laneSchedule(run);
   if (S) {
     const T = laneScheduleTables(S);
-    return `<section class="areas"><h2>Area schedule</h2>
-<p class="meta">The laneway house room by room, about ${fmtNum(Math.round(S.total * 10) / 10)} m² on ${S.floors.length === 1 ? "one floor" : `${S.floors.length} floors`}, as the sketch shares out its floors.</p>
-${T.rooms}<h3>By use</h3>${T.uses}<p class="note">${esc(laneScheduleNote(S))}</p></section>`;
+    // side by side: a table a floor, then the areas by use with the house's total, so the schedule fits under the plans
+    return `<section class="areas" aria-labelledby="h-areas"><h3 class="sec" id="h-areas">Area schedule</h3>
+<div class="floors">${[...T.floors, T.usesBrief].map(t => `<div>${t}</div>`).join("")}</div>
+<p class="note">${esc(laneScheduleNote(S))}</p></section>`;
   }
   const s = (run.layout || {}).area_schedule;
   if (!s || !(s.floors || []).length) return "";
   const m2 = v => Math.round(Number(v) || 0).toLocaleString("en-CA");
   const types = r => Object.entries(r.homes || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${TYPE_WORD[k] || k}`).join(", ");
   const row = (r, cls = "") => `<tr${cls ? ` class="${cls}"` : ""}><th scope="row">${esc(r.name)}</th><td class="num">${esc(r.homes_total)}</td><td>${esc(types(r))}</td><td class="num">${m2(r.gross_m2)}</td></tr>`;
-  return `<section class="areas"><h2>Area schedule</h2>
+  return `<section class="areas" aria-labelledby="h-areas"><h3 class="sec" id="h-areas">Area schedule</h3>
 <table class="area-table"><thead><tr><th scope="col">Floor</th><th scope="col" class="num">Homes</th><th scope="col">By type</th><th scope="col" class="num">Gross m²</th></tr></thead>
-<tbody>${s.floors.map(r => row(r)).join("")}${row({ name: "In all", homes_total: s.totals.homes_total, homes: s.totals.homes, gross_m2: s.totals.gross_m2 }, "total")}</tbody></table>
-<p class="note">From the first rough floor plans, each floor's area with its walls. A home on more than one floor is counted on the floor you enter it.</p></section>`;
+<tbody>${s.floors.map(r => row(r)).join("")}</tbody><tbody>${row({ name: "In all", homes_total: s.totals.homes_total, homes: s.totals.homes, gross_m2: s.totals.gross_m2 }, "total")}</tbody></table>
+<p class="note">Each floor's area is measured with its walls. A home on more than one floor is counted on the floor you enter it.</p></section>`;
 }
+
+/* The summary's look on paper and on screen (10 Dec 2026, Kai: "work with the gaps and spacing … there are weird breaks
+   right now"). One spacing scale (4, 8, 12, 16, 24 px) and one rule a level: the address the document's title, a part's
+   title at the head of its page, a section a small capital heading over a rule, and tables in one style. On paper each
+   part starts a letter page and every page carries the address, the rules date and its number in the margin; on screen
+   the parts are sheets. Nothing a part holds is split from its heading, a floor's rooms stay together, and the figure
+   and its facts stay side by side. `foot` is the margin's text, already a CSS string. */
+const DOC_CSS = foot => `
+  :root { --ink: #1c2430; --muted: #5b6470; --rule: #c9ced5; --hair: #e4e7eb;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; --serif: Georgia, "Times New Roman", serif;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 12.5px/1.45 var(--sans); color: var(--ink); }
+  p, h1, h2, h3, figure, ul { margin: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* the levels */
+  .kicker { font: 600 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s2); }
+  h1 { font: 700 24px/1.2 var(--serif); }
+  .meta { font-size: 12px; color: var(--muted); margin-top: var(--s1); }
+  .doc-head { padding-bottom: var(--s4); border-bottom: 1.5px solid var(--ink); }
+  .lede { font: 15px/1.55 var(--serif); margin-top: var(--s4); max-width: 66ch; }
+  .part { font: 700 20px/1.25 var(--serif); padding-bottom: var(--s2); border-bottom: 1.5px solid var(--ink); }
+  .part-meta { color: var(--muted); margin-top: var(--s2); max-width: 78ch; }
+  .sec { font: 700 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; margin: var(--s5) 0 var(--s3); padding-top: var(--s2); border-top: 1px solid var(--rule); break-after: avoid; }
+  .sec span { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .tcap { font-weight: 700; margin-bottom: var(--s1); break-after: avoid; }
+  .note, figcaption, ul.notes { font-size: 11px; line-height: 1.45; color: var(--muted); }
+  .note { margin-top: var(--s2); }
+
+  /* tables, one style */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 5px var(--s3) 5px 0; border-bottom: 1px solid var(--hair); }
+  th:last-child, td:last-child { padding-right: 0; }
+  thead th { font-size: 11px; font-weight: 600; color: var(--muted); padding-top: 0; border-bottom: 1px solid var(--ink); }
+  tbody th { font-weight: 400; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr, tbody.floor, figure, .build, .plans { break-inside: avoid; }
+
+  /* 1, the build */
+  .build { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+  .axon svg { display: block; width: 100%; height: auto; max-height: 300px; border: 1px solid var(--hair); border-radius: 3px; background: #fff; }
+  figcaption { margin-top: var(--s2); }
+  .facts th { width: 36%; font-weight: 600; color: var(--muted); }
+  .facts tr:first-child th, .facts tr:first-child td { padding-top: 0; }
+  .limits th:first-child { width: 40%; }
+  .about { margin-top: var(--s5); padding-top: var(--s2); border-top: 1px solid var(--hair); font-size: 11px; color: var(--muted); }
+
+  /* 2, the rooms and their areas */
+  .plans { display: flex; flex-wrap: wrap; justify-content: space-around; gap: var(--s4) var(--s5); }
+  .plans svg { display: block; max-width: 100%; height: auto; }
+  .plans figcaption { text-align: center; color: var(--ink); }
+  ul.notes { margin-top: var(--s3); padding-left: var(--s4); }
+  .floors { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s5); align-items: start; }
+  caption { caption-side: top; text-align: left; font-weight: 700; padding-bottom: var(--s1); }
+  .area-table th, .area-table td { padding-top: 3px; padding-bottom: 3px; }
+  .area-table tr.sub th, .area-table tr.sub td { font-weight: 600; border-top: 1px solid var(--rule); }
+  .area-table tr.total th, .area-table tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 0; }
+  .area-table tr.floor-head th { padding-top: var(--s3); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  /* 3, the checklist: one table, the things to verify and the things to do as its two groups */
+  table.check { font-size: 12px; line-height: 1.4; margin-top: var(--s4); }
+  table.check .c-box { width: 44px; } table.check .c-who { width: 34%; }
+  table.check td { padding-top: 5px; padding-bottom: 5px; }
+  table.check tr.grp th { padding: var(--s4) 0 var(--s1); font: 700 10.5px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--rule); }
+  table.check tbody:first-of-type tr.grp th { padding-top: var(--s2); }
+  table.check tr.grp { break-after: avoid; }
+  table.check tr.grp span { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .cb { white-space: nowrap; font-weight: 700; }
+  .box { display: inline-block; width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 2px; vertical-align: -2px; margin-right: 7px; }
+  .st { display: inline-block; font: 600 10px/1 var(--sans); border: 1px solid var(--ink); border-radius: 3px; padding: 2px 5px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+  .do { margin-top: 2px; }
+  .who b { font-weight: 600; } .contact { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+  table.consult { font-size: 12px; } table.consult th, table.consult td { padding-top: 4px; padding-bottom: 4px; }
+  table.consult tbody th { font-weight: 600; } table.consult td { width: 18%; }
+  /* who to consult is short: it moves to the next page whole rather than leave a row or two behind */
+  .consult-sec { break-inside: avoid; }
+
+  /* paper: letter, a part a page, the address and the page in the margin */
+  @page { size: letter; margin: 14mm 16mm 16mm;
+    @bottom-left { content: ${foot}; font-family: "Segoe UI", system-ui, sans-serif; font-size: 8.5px; color: #5b6470; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Segoe UI", system-ui, sans-serif; font-size: 8.5px; color: #5b6470; } }
+  @media print { .page + .page { break-before: page; } a { color: inherit; } }
+  /* screen: the parts as sheets */
+  @media screen {
+    html { background: #e8ebee; } body { padding: var(--s5) var(--s3) 48px; }
+    .page { max-width: 8.5in; min-height: 11in; margin: 0 auto var(--s5); padding: 14mm 16mm 16mm; background: #fff;
+      box-shadow: 0 1px 2px rgba(28, 36, 48, .10), 0 8px 28px rgba(28, 36, 48, .08); } }
+  @media screen and (max-width: 640px) { .build, .floors { grid-template-columns: 1fr; } .page { min-height: 0; padding: var(--s5) var(--s4); } }`;
 
 /* The summary an owner keeps (9 Dec 2026, Kai: "Export for homeowner should be simpler. A summary, a checklist of open
    items and who to consult"; then, the same day, "it should be a summary of the build with a screen cap of the axon. and
@@ -193,84 +285,81 @@ ${T.rooms}<h3>By use</h3>${T.uses}<p class="note">${esc(laneScheduleNote(S))}</p
    zoning's figures against the build's, and the open items as a checklist in two parts: what to verify (what nobody has
    checked: the uncertain items) and what to do (a condition to meet, a limit to fix: the conditional and failing ones),
    each with a box to tick and who can settle it; then who to consult, once each. The homeowner's Download PDF and Print
-   give it (paper.js), and the HTML opens anywhere. The rules and every clause stay in the memo and the architect's file. */
+   give it (paper.js), and the HTML opens anywhere. The rules and every clause stay in the memo and the architect's file.
+   Since 10 Dec 2026 (Kai: "separate the rooms and area schedule and checklist of things to do") it is three parts, each
+   from the top of a page: 1 the build (the plain sentences as its lead, the 3D view and its facts, the zoning's
+   figures, what this is), 2 the rooms and their areas (the room plans and the area schedule; a building with no rooms
+   sketched has its floor areas alone), 3 the checklist and who to consult. A run with neither plans nor an area schedule
+   has no part 2. */
 export function plainDocument(run) {
   const L = run.ledger, site = L.inputs.site;
+  const address = String(site.address || site.id), place = address.split(",")[0], asOf = dateWords(L.run.as_of);
   const all = openItems(run);
   const verify = all.filter(i => i.status !== "fail" && i.status !== "conditional"), todo = all.filter(i => i.status === "fail" || i.status === "conditional");
   const items = [...verify, ...todo], consult = consultList(items);
   const esc = h, cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   // the axonometric as drawn on screen, made still: no keyboard focus, no "drag to turn" in its name
   const axon = (axonOf(run) || "").replace(/\stabindex="0"/, "").replace(/aria-label="[^"]*"/, `aria-label="${esc("The building in 3D on its lot, with what is round it in grey")}"`);
-  const plans = lanePlans(run, 22);
-  const limits = limitRows(run);
-  const facts = buildFacts(run);
+  const plans = lanePlans(run, 22), S = laneSchedule(run), areas = areasSection(run, esc);
+  const limits = limitRows(run), facts = buildFacts(run);
+  const roomsPart = !!(plans || areas), checkPage = roomsPart ? 3 : 2;
+  // the page margin's text as a CSS string: no quote, backslash or "<" can end it or the style element
+  const cssString = s => `"${String(s).replace(/[\\"]/g, c => `\\${c}`).replace(/</g, "\\3C ").replace(/\s+/g, " ")}"`;
   let n = 0;
-  const table = (list, head) => `<table class="check"><thead><tr><th class="cb" scope="col"><span class="sr">Done</span></th><th scope="col">${head}</th><th scope="col">Who can settle it</th></tr></thead><tbody>${list.map(i => `<tr>
-  <td class="cb"><span class="box" aria-hidden="true"></span></td>
-  <td><span class="n">${++n}.</span> <b>${esc(i.title)}</b> <span class="st">${esc(i.word)}</span><span class="do">${esc(i.todo || i.finding || "")}</span></td>
-  <td class="who">${esc(cap(i.person))}${i.contact && officeOf(i.contact).toLowerCase() !== String(i.person).toLowerCase() ? `<span class="contact">ask ${esc(i.contact)}</span>` : ""}</td></tr>`).join("\n")}</tbody></table>`;
+  // the checklist, one table: a row an item (the box and its number, what it is and what to do, who can settle it), the
+  // things to verify and the things to do as its two groups. Every item to verify is one nobody has checked ("Ask
+  // someone"), so only an item to do carries its word (an approval needed, or over a limit).
+  const row = (i, word) => `<tr><td class="cb"><span class="box" aria-hidden="true"></span>${++n}</td>
+  <td><p><b>${esc(i.title)}</b>${word ? `<span class="st">${esc(i.word)}</span>` : ""}</p><p class="do">${esc(i.todo || i.finding || "")}</p></td>
+  <td class="who"><b>${esc(cap(i.person))}</b>${i.contact && officeOf(i.contact).toLowerCase() !== String(i.person).toLowerCase() ? `<span class="contact">Ask ${esc(i.contact)}</span>` : ""}</td></tr>`;
+  const group = (list, label, sub, word) => list.length ? `<tbody><tr class="grp"><th scope="colgroup" colspan="3">${label} <span>· ${sub}</span></th></tr>
+${list.map(i => row(i, word)).join("\n")}</tbody>` : "";
+  const checklist = items.length ? `<table class="check"><colgroup><col class="c-box"><col><col class="c-who"></colgroup>
+<thead><tr><th scope="col"><span class="sr">Done, and the item's number</span></th><th scope="col">Item</th><th scope="col">Who can settle it</th></tr></thead>
+${group(verify, "To verify", "what nobody has checked yet", false)}
+${group(todo, "To do", "a condition to meet or a limit to fix", true)}</table>` : "";
+  const roomsTitle = S ? "The rooms and their areas" : plans ? "The rooms" : "The floor areas";
+  const roomsMeta = S
+    ? `The laneway house, about ${fmtNum(Math.round(S.total))} m² on ${S.floors.length === 1 ? "one floor" : `${S.floors.length} floors`}. Each room is drawn at about the size it could be, to show how the floors could be shared out. It is not a design: an architect draws the real plans.`
+    : "The homes the first rough floor plans fit on each floor. The plans are not a design: an architect draws the real ones.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>First Read summary: ${esc(String(site.address || site.id).split(",")[0])}</title>
-<style>
-  body { font: 14.5px/1.55 Georgia, "Times New Roman", serif; color: #1c2430; max-width: 760px; margin: 32px auto; padding: 0 20px; }
-  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; } h2 { font: 600 13.5px/1.3 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; margin: 26px 0 10px; padding-top: 8px; border-top: 1px solid #c9ced5; }
-  h3 { font: 600 14px/1.3 system-ui, sans-serif; margin: 16px 0 6px; } h3 span { font-weight: 400; color: #5b6470; }
-  .meta, .note { font: 13px/1.5 system-ui, sans-serif; color: #5b6470; } p { margin: 0 0 9px; }
-  .build { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-  .axon { margin: 0; } .axon svg { display: block; width: 100%; height: auto; max-height: 380px; background: #fff; border: 1px solid #dde1e6; border-radius: 4px; }
-  .axon figcaption, .plans figcaption { font: 12px/1.45 system-ui, sans-serif; color: #5b6470; margin-top: 5px; }
-  table { width: 100%; border-collapse: collapse; font: 13px/1.45 system-ui, sans-serif; }
-  .facts th { text-align: left; font-weight: 600; color: #5b6470; width: 34%; padding: 5px 8px 5px 0; vertical-align: top; } .facts td { padding: 5px 0; vertical-align: top; border-bottom: 1px solid #eceef1; } .facts th { border-bottom: 1px solid #eceef1; }
-  .plans { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; } .plans figure { margin: 0; } .plans svg { display: block; max-width: 100%; height: auto; }
-  ul.notes { font: 12.5px/1.5 system-ui, sans-serif; color: #5b6470; padding-left: 18px; margin: 8px 0 0; }
-  .limits th, .limits td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid #eceef1; } .limits thead th { color: #5b6470; font-weight: 600; }
-  /* the area schedule: a laneway house's rooms by floor, each floor's sum, then by use; else a row a floor */
-  .area-table { margin-bottom: 8px; } .area-table th, .area-table td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid #eceef1; }
-  .area-table thead th { color: #5b6470; font-weight: 600; } .area-table tbody th { font-weight: 400; } .area-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .area-table tr.floor-head th { padding-top: 10px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #5b6470; border-bottom: 1px solid #c9ced5; }
-  .area-table tr.sub th, .area-table tr.sub td { font-weight: 600; } .area-table tr.total th, .area-table tr.total td { font-weight: 700; border-top: 1.5px solid #1c2430; }
-  .area-table tr { break-inside: avoid; } .areas .note { margin-top: 6px; }
-  table.check { margin-bottom: 6px; } table.check thead th { text-align: left; font-weight: 600; color: #5b6470; padding: 4px 8px 4px 0; border-bottom: 1.5px solid #1c2430; }
-  table.check td { vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid #e3e6ea; } table.check tr { break-inside: avoid; }
-  table.check .cb { width: 22px; } table.check td.who { width: 30%; } .contact { display: block; color: #5b6470; margin-top: 2px; }
-  .box { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #1c2430; border-radius: 2px; margin-top: 2px; }
-  .n { font-weight: 600; } .do { display: block; margin-top: 3px; font-family: Georgia, "Times New Roman", serif; font-size: 14px; }
-  .st { font: 600 10.5px/1 system-ui, sans-serif; border: 1px solid #1c2430; border-radius: 3px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  ul.consult { padding-left: 18px; font: 13px/1.5 system-ui, sans-serif; } ul.consult li { margin-bottom: 5px; }
-  figure, .build, .plans { break-inside: avoid; }
-  @media (max-width: 640px) { .build { grid-template-columns: 1fr; } }
-  /* the checklist on a page of its own, with who to consult (9 Dec 2026, Kai: "split the checklist to a separate page") */
-  .checklist { break-before: page; }
-  @media screen { .checklist { margin-top: 44px; padding-top: 14px; border-top: 3px double #c9ced5; } .checklist > h2:first-child { border-top: 0; padding-top: 0; } }
-  @media print { body { margin: 0 auto; } a { color: inherit; } h2 { break-after: avoid; } .checklist > h2:first-child { margin-top: 0; } }
+<title>First Read summary: ${esc(place)}</title>
+<style>${DOC_CSS(cssString(`${place} · First Read summary · rules as of ${asOf}`))}
 </style></head><body>
-<p class="meta">First Read · the first read on what can be designed here</p>
-<h1>${esc(String(site.address || site.id))}</h1>
-<p class="meta">Rules as of ${esc(dateWords(L.run.as_of))} · ${esc(rev(run.run_id))}</p>
-<h2>The build</h2>
-<div class="build">
-  ${axon ? `<figure class="axon">${axon}<figcaption>In 3D on the lot${isLaneway(run) ? ", seen from the lane" : ""}: the building in blue, ${(((run.massing || {}).lot || {}).existing || []).length ? "the house kept and the neighbours" : "the neighbours"} in grey, the yards dashed. Drawn from the figures tested, not a design.</figcaption></figure>` : ""}
-  <table class="facts"><tbody>${facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
-</div>
-<h3>In plain words</h3>
-${plainSentences(run, "the checklist on the last page").map(s => `<p>${esc(s)}</p>`).join("\n")}
-${plans ? `<h2>The rooms, roughly</h2>
-<div class="plans">${plans.plans.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b> · about ${fmtNum(p.area)} m²</figcaption></figure>`).join("")}</div>
-<ul class="notes"><li>Each room is drawn at about the size it could be, to show how the floors could be shared out. It is not a design: an architect draws the real plans.</li>${plans.L.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-${areasSection(run, esc)}
-${limits.length ? `<h2>The zoning's figures</h2>
-<table class="limits"><thead><tr><th scope="col">Figure</th><th scope="col">This build</th><th scope="col">The limit</th><th scope="col">Reads</th></tr></thead><tbody>${limits.map(r => `<tr><td>${esc(r.figure)}</td><td>${esc(r.yours)}</td><td>${esc(r.limit)}</td><td>${esc(r.word)}</td></tr>`).join("")}</tbody></table>` : ""}
-<section class="checklist">
-<h2>Checklist</h2>
-<p class="meta">${esc(String(site.address || site.id).split(",")[0])} · rules as of ${esc(dateWords(L.run.as_of))}</p>
-${items.length ? `${verify.length ? `<h3>To verify <span>· what nobody has checked yet</span></h3>${table(verify, "What to verify")}` : ""}
-${todo.length ? `<h3>To do <span>· a condition to meet or a limit to fix</span></h3>${table(todo, "What to do")}` : ""}` : "<p>The rules leave nothing open.</p>"}
-${consult.length ? `<h2>Who to consult</h2><ul class="consult">${consult.map(c => `<li><b>${esc(cap(c.who))}</b>: ${c.ns.length === 1 ? "item" : "items"} ${c.ns.join(", ")}.</li>`).join("\n")}</ul>` : ""}
+<section class="page" aria-labelledby="h-doc">
+  <header class="doc-head">
+    <p class="kicker">First Read · a summary for the owner</p>
+    <h1 id="h-doc">${esc(address)}</h1>
+    <p class="meta">Rules as of ${esc(asOf)} · ${esc(rev(run.run_id))}</p>
+  </header>
+  <h2 class="sr">The build</h2>
+  <p class="lede">${esc(plainSentences(run, `the checklist on page ${checkPage}`).join(" "))}</p>
+  <h3 class="sec">The build in figures</h3>
+  <div class="build">
+    ${axon ? `<figure class="axon">${axon}<figcaption>In 3D on the lot${isLaneway(run) ? ", seen from the lane" : ""}: the building in blue, ${(((run.massing || {}).lot || {}).existing || []).length ? "the house kept and the neighbours" : "the neighbours"} in grey, the yards dashed. Drawn from the figures tested, not a design.</figcaption></figure>` : ""}
+    <table class="facts"><tbody>${facts.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
+  </div>
+  ${limits.length ? `<h3 class="sec">The zoning's figures</h3>
+  <table class="limits"><thead><tr><th scope="col">Figure</th><th scope="col" class="num">This build</th><th scope="col" class="num">The limit</th><th scope="col">Reads</th></tr></thead>
+  <tbody>${limits.map(r => `<tr><th scope="row">${esc(r.figure)}</th><td class="num">${esc(r.yours)}</td><td class="num">${esc(r.limit)}</td><td>${esc(r.word)}</td></tr>`).join("")}</tbody></table>` : ""}
+  <p class="about"><b>What this is.</b> ${esc(NOT_AN_APPROVAL)} The full memo, the drawings and the file for an architect hold every rule and number behind this summary.</p>
 </section>
-<h2>What this is</h2>
-<p class="note">${esc(NOT_AN_APPROVAL)} The full memo, the drawings and the file for an architect hold every rule and number behind this page.</p>
+${roomsPart ? `<section class="page" aria-labelledby="h-rooms">
+  <h2 class="part" id="h-rooms">${roomsTitle}</h2>
+  <p class="part-meta">${esc(roomsMeta)}</p>
+  ${plans ? `<h3 class="sec">The rooms, roughly</h3>
+  <div class="plans">${plans.plans.map(p => `<figure>${p.svg}<figcaption><b>${esc(p.name)}</b> · about ${fmtNum(p.area)} m²</figcaption></figure>`).join("")}</div>
+  ${plans.L.notes.length ? `<ul class="notes">${plans.L.notes.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}` : ""}
+  ${areasSection(run, esc)}
+</section>` : ""}
+<section class="page checklist" aria-labelledby="h-check">
+  <h2 class="part" id="h-check">Checklist</h2>
+  <p class="part-meta">${items.length ? `${items.length} thing${items.length === 1 ? " is" : "s are"} still open. Tick each one off as it is settled.` : "The rules leave nothing open."}</p>
+  ${checklist}
+  ${consult.length ? `<section class="consult-sec" aria-labelledby="h-consult"><h3 class="sec" id="h-consult">Who to consult</h3>
+  <table class="consult"><thead><tr><th scope="col">Who</th><th scope="col">Items they settle</th></tr></thead>
+  <tbody>${consult.map(c => `<tr><th scope="row">${esc(cap(c.who))}</th><td>${c.ns.join(", ")}</td></tr>`).join("")}</tbody></table></section>` : ""}
+</section>
 </body></html>`;
 }
 

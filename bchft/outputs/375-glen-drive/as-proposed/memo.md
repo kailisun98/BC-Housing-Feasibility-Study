@@ -1,6 +1,6 @@
 # First Read memo: 375 Glen Drive, Vancouver, BC
 
-**Option:** 375 Glen Drive, as referred to public hearing (rezoned as 1015 East Hastings St; referral report, 5 Jan 2021): 15 and 13 storeys, 163 homes, an 80-bed shelter  
+**Option:** 375 Glen Drive, as referred to public hearing · presentation plans (rezoned as 1015 East Hastings St; referral report, 5 Jan 2021): 15 and 13 storeys, 163 homes, an 80-bed shelter  
 **Proponent:** BC Housing with the Vancouver Aboriginal Friendship Centre Society, on City land (non profit society)  
 **Rules as of:** 2026-11-17 · **version stamp:** `7532496a9e6ef1ff` · engine 0.1.0  
 

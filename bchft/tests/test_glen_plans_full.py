@@ -21,6 +21,14 @@ class GlenDrivePlansFull(unittest.TestCase):
         cls.option = json.loads((ROOT / "options" / "375-glen-drive-as-proposed.json").read_text(encoding="utf-8"))
         cls.L = json.loads((RUN / "layout.json").read_text(encoding="utf-8"))
 
+    def test_the_presentation_version_is_named_so_it_can_be_found(self):
+        # Kai, 10 Dec 2026: "just save the name so i can identify and download it"; the run list shows it as
+        # "R2 · As referred to public hearing · presentation plans", and the package downloads as
+        # 375-glen-drive_as-proposed_R2_pre-application.pdf
+        self.assertIn("· presentation plans (", self.option["name"])
+        ledger = json.loads((RUN / "ledger.json").read_text(encoding="utf-8"))
+        self.assertEqual(ledger["inputs"]["option"]["name"], self.option["name"])
+
     def test_the_option_carries_a_placement_on_every_floor(self):
         zones = self.option["layout"]["zones"]
         self.assertEqual(sorted(zones, key=int), [str(i) for i in range(self.option["storeys"])])

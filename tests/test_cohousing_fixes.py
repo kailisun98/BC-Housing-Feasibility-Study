@@ -96,22 +96,43 @@ class TheCostByHomeAndTheMonth(unittest.TestCase):
         self.assertEqual((t["down_pct"], t["rate_pct"], t["years"]), (10.0, 4.5, 30))
         self.assertTrue(t["down_own"] and t["rate_own"] and t["years_own"])
 
-    def test_the_memo_and_the_front_sheet_say_the_range_and_the_month(self):
+    def test_the_memo_and_the_front_sheet_say_the_range_but_not_the_month(self):
+        # the month is worked out but not said (9 Dec 2026, Kai: "also hide the by month cost")
         md = "\n".join(proforma.markdown(self.pf))
-        self.assertIn("a month", md)
+        self.assertNotIn("a month", md)
         self.assertNotIn("shared equally", md)
         front = memo.front_sheet(self.led, self.pf, self.L)
         self.assertEqual(len(front["money"]["household_range"]), 2)
         words = memo.view_amount(front["money"])
         self.assertIn("a household, each home its own floor", words)
-        self.assertIn("a month", words)
+        self.assertNotIn("a month", words)
 
-    def test_the_cohousing_card_has_the_month(self):
+    def test_the_cohousing_card_keeps_the_month_but_does_not_show_it(self):
         c = cohousing.read(self.led, self.L, self.pf)
         self.assertEqual(c["split_basis"], "drawn")
         self.assertTrue(all(x.get("monthly_cad") for x in c["homes"]))
-        js = (UI / "cohousing.js").read_text(encoding="utf-8")
-        self.assertIn("A month</th>", js)
+        self.assertFalse(any("month" in p for p in c["placeholders"]))
+        for f in ("cohousing.js", "memo/answers.js", "memo/front.js", "memo/coop-front.js"):
+            js = (UI / f).read_text(encoding="utf-8")
+            self.assertNotIn("A month</th>", js, f)
+            self.assertNotRegex(js, r"perMonth\(|monthly_range \?", f)
+
+    def test_the_cost_by_area_adds_up_and_names_each_shared_space(self):
+        c = cohousing.read(self.led, self.L, self.pf)
+        rows = c["cost"]["by_area"]
+        self.assertEqual(rows[0]["kind"], "homes")
+        self.assertEqual(sum(r["cost_cad"] for r in rows), c["cost"]["total_cad"])
+        self.assertAlmostEqual(sum(r["m2"] for r in rows), c["floor_m2"], delta=0.3)
+        shared = [r for r in rows if r["kind"] == "shared"]
+        self.assertEqual([r["label"] for r in shared], [s["label"] for s in c["shared"] if s.get("in") != "common_house"])
+        self.assertEqual(c["cost"]["shared_cad"], sum(r["cost_cad"] for r in shared))
+        # a space with no room on the plans has no floor and no cost
+        rows2 = cohousing.cost_by_area([{"label": "Workshop", "area_m2": 20.0, "in": "new", "no_room": True},
+                                        {"label": "Guest room", "area_m2": 16.0, "in": "new", "room": "x"}],
+                                       [{"count": 2, "home_m2": 50.0}], 130.0, 1_300_000)
+        self.assertEqual([(r["label"], r["m2"], r["cost_cad"]) for r in rows2],
+                         [("The homes' own floor", 100.0, 1_000_000), ("Workshop", 0.0, 0), ("Guest room", 16.0, 160_000),
+                          (cohousing.REST_WORDS, 14.0, 140_000)])
 
 
 class TheGroupsLegalForm(unittest.TestCase):

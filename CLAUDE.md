@@ -4190,6 +4190,49 @@ are also barely visible"; "add bubble diagrams showing diagrammatic programs in 
   floor plans carry 43 room bubbles. On that run the memo's FIG 02 card was not shown in the cohousing tabs, so the
   section was checked by drawing `figSection` from the run at a readable size.
 
+## Homes numbered, shared rooms as bubbles, no month, the group's summary a part a sheet (9 Dec 2026)
+
+Kai: "for the cohousing, label by unit.. it is currently unclear which unit belongs to which"; "also show common spaces in
+the same way, overall space and then bubble diagram"; "also hide the by month cost"; "In the printable summary, spearate
+the checklist to a separate sheet. add the area schedule showing the shared spaces and include the shared areas' breakdown
+in cost of construction also the "ask someone" tags feel redundant. Do a UX UI pass on the export".
+- **Home numbers** (`homes-board.js` `numberHomes`, called in `load`): building by building, each from its lowest floor up,
+  a floor's homes front to back and left to right; a home over several floors (`z.home`) one number; homes on the tray
+  after. `z.no` is the page's, never in KEEP, so it never reaches the option; `putAside` and `place` carry it, so a moved
+  home keeps its number. Drawn by `tagHtml` (an ink disc `.hb-no` with the figure, then the kind and the area, the area
+  dropped first where they do not fit) in the home's tag bubble, or in its middle with the rooms off; said in the block's
+  aria-label, the selection line and the tray ("Home 3 · …"). A home drawn with its rooms has an ink outline
+  (`.hb-b.rooms > rect`, before `.hb-b.sel` so a picked or wrong block still restyles).
+- **Shared rooms as their rooms** (`figures/home-rooms.js` `sharedRooms(z, face, label)`, `SHARED`): a common room is a
+  dining room and a lounge at the window, a kitchen, the entry and a WC behind, its name and area in the dining room; a
+  guest room a room and a bath; a workshop a room and storage; anything else one room. One bubble a room carries the tag
+  (`r.tag`); the board draws `amenity` and `other` blocks this way (`isShared`).
+- **No household month**: `monthly_cad` is still worked out (`cohousing.household_split`, the pro-forma's `by_home`, the
+  front sheet's `monthly_range`) but no screen, paper or memo.md says it: `proforma.markdown`, `memo.view_amount` and its
+  twin `viewAmount`, answers.js `householdTable`, cohousing.js's card, coop-front's money line. The co-op sheet no longer
+  asks the down payment, rate and years (figures already on an option stay on it); the month's placeholder line is gone.
+- **The cost by what the floor holds** (`cohousing.cost_by_area`, in `run.cohousing.cost.by_area` with `per_m2_cad`): the
+  homes' own floor, each shared space in the new building with a room (`no_room` rows have no floor and no cost; the house
+  kept as the common house is not in it), and the rest ("Halls, stairs, walls and floor not yet given a use", `REST_WORDS`),
+  at one cost a square metre, the rounding to the largest row so the rows add up to the total to the dollar.
+  `cost.shared_cad` is now their shared rows (only the spaces with a room, where the rooms are known), else as before.
+- **The group's summary** (`memo/coop-front.js`): on screen the summary folds "Areas and cost" (`areaTable`: each home by
+  its number on the plans from `boardPlans(run).homes`, each shared room as the plans draw it (`.shared`), the spaces with
+  no room yet, the rest of the floor area, the total; `costTable` from `by_area`; `householdTable` with each kind's home
+  numbers). The checklist shows a status only where it says more than "open" (`saysMore`: no "Uncertain" / "Ask
+  someone"); whom to ask is in "What to do"; the others' items are grouped under who answers them (`byWho`). The PDF is a
+  part a sheet (`section.sheet.new { break-before: page }`, a running head on sheets 2 to 4): 1 the summary with each
+  household's share and the note on what this is; 2 the areas and the cost; 3 the checklist, the group's then each
+  other's under its head, no who column; 4 the plans two across (330 px high in print) with the key in an odd count's
+  empty cell. At letter width (710 px, 939 px a page) on the test run the four parts measured 825, 933, 1,111 (two
+  pages) and 932 px.
+- Checked in the browser on a throwaway R1-1 courtyard run (cohousing, exterior access, 8 homes, the four shared spaces):
+  homes 1 to 5 in the front building and 6 to 8 at the rear, the same with the rooms off; the common and guest rooms as
+  bubbles; picking home 1 reads "Home 1 · 1 bed · …"; the area schedule's 515.9 m² of homes and 64.7 m² of shared rooms
+  make the 580.6 m² tested, and the cost rows add up to $3,788,899. The PDF was checked as its HTML with the print rules
+  on at letter width, not printed through Edge (the sandbox stopped the page's document from reaching a local file).
+  `tests/test_units_numbered_export.py`.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

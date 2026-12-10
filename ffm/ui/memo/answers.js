@@ -469,18 +469,16 @@ export function sourcesTable(pf) {
     </details>`;
 }
 
-/* Each kind of home's share and its month (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared equally
-   over 6 households" for homes from 52 to 143 m²; proforma._priced and cohousing.household_split). */
+/* Each kind of home's share (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared equally over 6
+   households" for homes from 52 to 143 m²; proforma._priced and cohousing.household_split). The month each would take is
+   still worked out (`monthly_cad`) but not shown (9 Dec 2026, Kai: "also hide the by month cost"). */
 const householdRows = hh => (hh.by_home || []).filter(x => x.cost_cad != null);
 function householdTable(hh) {
   const by = householdRows(hh);
   if (!by.length) return "";
-  const t = hh.terms || {}, month = by.some(x => x.monthly_cad != null);
-  const own = [t.down_own ? "" : `${fmtNum(t.down_pct)}% down`, t.rate_own ? "" : `${t.rate_pct}%, the screen's five-year rate`, t.years_own ? "" : `${t.years} years`].filter(Boolean);
   return `<table class="plain hh-split"><caption>What each household carries: its home's own floor${hh.basis === "drawn" ? " as the plans draw it" : ""}, and an equal share of the rest</caption>
-      <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th>${month ? `<th scope="col" class="num">A month</th><th scope="col" class="num">30% of an income of</th>` : ""}</tr></thead>
-      <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td>${month ? `<td class="num"><b>${h(money(x.monthly_cad))}</b></td><td class="num">${h(money(x.income_cad))} a year</td>` : ""}</tr>`).join("")}</tbody></table>
-    ${month ? `<p class="cont">A month: the share less a ${h(fmtNum(t.down_pct))}% down payment, repaid at ${h(t.rate_pct)}% over ${h(t.years)} years, compounded half-yearly as Canadian mortgages are. ${own.length ? `Placeholders until the group gives its own: ${h(own.join(", "))} (04, the cost).` : "The group's own figures."} Property tax, insurance and the building's running costs are not in it.</p>` : ""}`;
+      <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th></tr></thead>
+      <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td></tr>`).join("")}</tbody></table>`;
 }
 
 export function answerMoney(run) {

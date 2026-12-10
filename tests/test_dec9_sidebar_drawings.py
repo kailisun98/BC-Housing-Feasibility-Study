@@ -64,7 +64,8 @@ class TheGroupsOutput(unittest.TestCase):
         js = read("memo/coop-front.js")
         for name in ("export function checklistOf", "export function coopFrontHtml", "export function wireCoopFront", "export function coopDocument"):
             self.assertIn(name, js)
-        for h2 in ("1 Summary", "2 Checklist", "3 Schematic plans"):
+        # a part a sheet in the PDF (9 Dec 2026, later: the checklist on its own sheet, the areas and the cost added)
+        for h2 in ("</span> Summary</h2>", "head(\"2 Areas and cost\"", "head(\"3 Checklist\"", "head(\"4 Schematic plans\""):
             self.assertIn(h2, js)
         self.assertIn("export function boardPlans(run)", read("homes-board.js"))
         self.assertIn("coopFrontHtml(run)", read("memo/memo.js"))

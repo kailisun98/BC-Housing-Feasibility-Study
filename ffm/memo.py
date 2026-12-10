@@ -296,11 +296,12 @@ def view_amount(m: dict) -> str:
     if view == "cost":
         return f"A rough building cost of {_cad(cap)}, a catalogue placeholder, not a quote."
     if view == "household":
-        rng, mo = m.get("household_range"), m.get("monthly_range")
+        # the share alone: the month (`monthly_range`) stays in the front sheet's figures but is not said (9 Dec 2026, Kai:
+        # "also hide the by month cost")
+        rng = m.get("household_range")
         span = lambda r: _cad(r[0]) if r[0] == r[1] else f"{_cad(r[0])} to {_cad(r[1])}"
         if rng:
-            return (f"A rough building cost of {_cad(cap)}: {span(rng)} a household, each home its own floor"
-                    + (f"; about {span(mo)} a month." if mo else "."))
+            return f"A rough building cost of {_cad(cap)}: {span(rng)} a household, each home its own floor."
         return f"A rough building cost of {_cad(cap)}" + (f", {_cad(m['per_household'])} a household." if m.get("per_household") is not None else ".")
     if view == "sale":
         s = m.get("sale") or {}

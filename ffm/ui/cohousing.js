@@ -15,7 +15,6 @@ const isCohousing = () => (document.documentElement.dataset.role || "") === "coh
 const UNIT_LABEL = { studio: "studio", one_bed: "1-bed", two_bed: "2-bed", three_bed_plus: "3-bed+", four_bed: "4-bed" };
 const mixWords = units => Object.entries(units).filter(([, n]) => n).map(([k, n]) => `${n} ${UNIT_LABEL[k] || k}`).join(", ");
 const money = n => (n == null ? "not worked out" : `$${fmtNum(Math.round(n / 1000) * 1000)}`);     // to the thousand: a catalogue figure is no finer
-const perMonth = n => (n == null ? "" : `$${fmtNum(Math.round(n / 10) * 10)}`);     // a month to the ten dollars: to the thousand it said $4,000 for $4,231
 
 let stageOption = null;       // the option the card last drew: the suggestion with the group's choices, or the page's own
 // the house kept on the lot as the group's common house (5 Dec 2026, wish list piece 2): the shared spaces go in it
@@ -218,17 +217,17 @@ export function cohousingCardHtml(run) {
   const shared = house + (inNew.length
     ? `<p class="dd-line">Shared${ch ? " in the new building" : ""}: ${listed(inNew)}. <b>${h(fmtNum(Math.round(c.new_shared_m2 != null ? c.new_shared_m2 : c.shared_m2)))} m²</b> in all${c.shared_share != null ? `, ${Math.round(c.shared_share * 100)}% of the floor` : ""}${cost && cost.shared_cad ? `, about ${h(money(cost.shared_cad))} of the cost` : ""}.</p>`
     : inOld.length ? "" : `<p class="dd-line warn-text">No shared spaces are on the option, so this reads as homes alone. Add them at stop 02.</p>`);
-  // a month for each kind of home (8 Dec 2026, the cohousing walk-through: one figure "if split evenly", no month)
-  const month = (c.homes || []).some(x => x.monthly_cad != null), t = c.month || {};
-  const rows = (c.homes || []).map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${x.home_m2 != null ? `${h(fmtNum(x.home_m2))} m²` : "<i class=\"muted\">no plans</i>"}</td><td class="num">${x.carries_m2 != null ? `${h(fmtNum(x.carries_m2))} m²` : ""}</td><td class="num">${x.cost_cad != null ? `<b>${h(money(x.cost_cad))}</b>` : `<i class="muted">not worked out</i>`}</td>${month ? `<td class="num">${x.monthly_cad != null ? `<b>${h(perMonth(x.monthly_cad))}</b>` : ""}</td>` : ""}</tr>`).join("");
+  // each kind of home's share (8 Dec 2026, the cohousing walk-through: one figure "if split evenly"); the month it would
+  // take is worked out but not shown (9 Dec 2026, Kai: "also hide the by month cost")
+  const rows = (c.homes || []).map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${x.home_m2 != null ? `${h(fmtNum(x.home_m2))} m²` : "<i class=\"muted\">no plans</i>"}</td><td class="num">${x.carries_m2 != null ? `${h(fmtNum(x.carries_m2))} m²` : ""}</td><td class="num">${x.cost_cad != null ? `<b>${h(money(x.cost_cad))}</b>` : `<i class="muted">not worked out</i>`}</td></tr>`).join("");
   const costs = (c.homes || []).map(x => x.cost_cad).filter(x => x != null);
   const range = costs.length ? (Math.min(...costs) === Math.max(...costs) ? money(costs[0]) : `${money(Math.min(...costs))} to ${money(Math.max(...costs))}`) : "";
   return `<section class="card cohousing-card" id="cohousing" aria-labelledby="cohousing-h">
       <h3 id="cohousing-h">For the group: ${h(c.households)} households</h3>
       <p class="dd-line">${c.floor_m2 ? `${h(fmtNum(c.floor_m2))} m² of floor, <b>${h(fmtNum(c.floor_per_household_m2))} m² a household</b> with everything shared counted in.` : "No floor area is on the option."}${cost ? ` The building alone${cost.land_cad ? " and the land" : ""}: about <b>${h(money(cost.total_cad))}</b>${range ? `, <b>${h(range)} a household</b> by the floor each carries` : `, <b>${h(money(cost.per_household_cad))} a household</b> if split evenly`}.` : " The cost is not worked out for this run."}</p>
       ${shared}
-      ${rows ? `<div class="table-scroll"><table class="gl-table"><thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th>${month ? `<th scope="col" class="num">A month</th>` : ""}</tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="quiet">"It carries" is the home's own floor${c.split_basis === "drawn" ? " as the plans draw it" : ""} and an equal share of the shared spaces, the corridors and the core; the cost is spread over the floor the same way, so the shares add up to the total.${month ? ` A month is the share less a ${h(fmtNum(t.down_pct))}% down payment${t.down_own ? " (the group's)" : ""}, repaid at ${h(t.rate_pct)}%${t.rate_own ? " (the group's)" : ""} over ${h(t.years)} years${t.years_own ? " (the group's, at 04)" : ""}; property tax, insurance and running costs are not in it.` : ""}</p>` : ""}
+      ${rows ? `<div class="table-scroll"><table class="gl-table"><thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="quiet">"It carries" is the home's own floor${c.split_basis === "drawn" ? " as the plans draw it" : ""} and an equal share of the shared spaces, the corridors and the core; the cost is spread over the floor the same way, so the shares add up to the total.</p>` : ""}
       <p class="quiet">Not counted: ${h((c.not_counted || []).join("; "))}. Placeholders: ${h((c.placeholders || []).join("; "))}.</p>
     </section>`;
 }

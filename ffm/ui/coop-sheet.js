@@ -154,10 +154,10 @@ export function coopBody() {
     return `<label class="arch-field" for="${id}"><span class="arch-label">${h(label)}</span>
       <input type="number" id="${id}" data-coop-money="${h(k)}" min="0" step="any" inputmode="decimal" value="${h(C.money[k] ?? "")}" placeholder="blank" aria-describedby="${id}-n">
       <span class="arch-note" id="${id}-n">${h(note)}</span></label>`; };
+  // the down payment, rate and years only make a household's month, which is not shown (9 Dec 2026, Kai: "also hide the
+  // by month cost"), so they are not asked; figures already on the option stay on it
   const month = ([k]) => k.startsWith("finance.household_");
-  const money = Object.entries(MONEY).filter(e => !month(e)).map(moneyRow).join("")
-    + `<h3 class="pl-sub">A household's month</h3><p class="help">Each household carries its home's own floor and an equal share of the rest; the memo turns that into a month, set against 30% of an income.</p>`
-    + Object.entries(MONEY).filter(month).map(moneyRow).join("");
+  const money = Object.entries(MONEY).filter(e => !month(e)).map(moneyRow).join("");
   if (isStrata()) return `<p class="help" id="coop-strata-note">${h(STRATA_NOTE)}</p>
     <h3 class="pl-sub">The cost</h3>${money}
     <p class="help">Blank is fine: the memo says what it counts instead.</p>`;

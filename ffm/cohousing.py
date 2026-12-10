@@ -346,6 +346,43 @@ def household_split(option: dict, layout: dict | None, total: float | None, gfa:
     return {"households": households, "basis": ("drawn" if by_drawing else "program") if sized else None, "homes": homes, "terms": terms}
 
 
+REST_WORDS = "Halls, stairs, walls and floor not yet given a use"
+
+
+def cost_by_area(shared: list[dict[str, Any]], homes: list[dict[str, Any]], gfa: float | None, total: float | None) -> list[dict[str, Any]]:
+    """The building's cost by what its floor holds (9 Dec 2026, Kai: "include the shared areas' breakdown in cost of
+    construction"): the homes' own floor, each shared space in the new building that has a room, and the rest (halls,
+    stairs, the shared spaces' walls, floor not yet given a use), each at the building's one cost a square metre, so the
+    rows add up to the total. A shared space with no room on the plans is a row with no floor and no cost; one in the
+    house kept as the common house is not in the new building. Empty where the homes are not sized. Pure.
+
+    [{"label", "kind": "homes" | "shared" | "rest", "m2", "cost_cad", "asked_m2"?, "no_room"?}]"""
+    sized = [x for x in homes if isinstance(x.get("home_m2"), (int, float)) and x.get("count")]
+    if not (gfa and total and sized and len(sized) == len([x for x in homes if x.get("count")])):
+        return []
+    homes_m2 = sum(x["home_m2"] * x["count"] for x in sized)
+    rows: list[dict[str, Any]] = [{"label": "The homes' own floor", "kind": "homes", "m2": round(homes_m2, 1)}]
+    left = gfa - homes_m2
+    for s in shared:
+        if s.get("in") == "common_house":
+            continue
+        if s.get("no_room"):
+            rows.append({"label": s["label"], "kind": "shared", "m2": 0.0, "asked_m2": s["area_m2"], "no_room": True})
+            continue
+        m2 = min(float(s["area_m2"]), max(left, 0.0))
+        left -= m2
+        rows.append({"label": s["label"], "kind": "shared", "m2": round(m2, 1), "asked_m2": s["area_m2"]})
+    if left > 0.05:
+        rows.append({"label": REST_WORDS, "kind": "rest", "m2": round(left, 1)})
+    rate = total / gfa
+    for r in rows:
+        r["cost_cad"] = round(r["m2"] * rate)
+    # the rounding goes to the largest row, so the rows add up to the total to the dollar
+    big = max(rows, key=lambda r: r["m2"])
+    big["cost_cad"] += round(total) - sum(r["cost_cad"] for r in rows)
+    return rows
+
+
 def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None) -> dict[str, Any] | None:
     """The group's table for a run, or None where the option is not cohousing.
 
@@ -386,6 +423,11 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         not_counted.insert(0, "the land: no price is entered, so the cost here is the building alone")
     if house:
         not_counted.append("renovating the house kept as the common house, and bringing it up to the building code for its new use")
+    by_area = cost_by_area(shared, homes, gfa, total)
+    # the shared spaces' part of the cost: those with a room on the plans, where the rooms are known (a space with no room
+    # is no floor yet); else every shared space in the new building, as before
+    shared_cad = (sum(r["cost_cad"] for r in by_area if r["kind"] == "shared") if by_area
+                  else round(total * new_m2 / gfa) if (total and gfa) else None)
     return {
         "households": households,
         "shared": shared, "shared_m2": shared_m2, "new_shared_m2": new_m2,
@@ -395,16 +437,13 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         "floor_per_household_m2": round(gfa / households, 1) if (gfa and households) else None,
         "homes": homes, "split_basis": split["basis"], "month": split["terms"],
         "cost": ({"total_cad": round(total), "per_household_cad": round(total / households) if households else None,
-                  "shared_cad": round(total * new_m2 / gfa) if gfa else None, "land_cad": round(land) if land else 0,
-                  "hard_cad": round(cap.get("hard") or 0), "soft_cad": round(cap.get("soft") or 0), "contingency_cad": round(cap.get("contingency") or 0)}
+                  "shared_cad": shared_cad, "land_cad": round(land) if land else 0,
+                  "hard_cad": round(cap.get("hard") or 0), "soft_cad": round(cap.get("soft") or 0), "contingency_cad": round(cap.get("contingency") or 0),
+                  "per_m2_cad": round(total / gfa) if gfa else None, "by_area": by_area}
                  if total else None),
         "suggested_shared": shared_spaces(households) if not shared else [],
         "not_counted": not_counted,
         "placeholders": ["the construction cost is the pro-forma's base, a catalogue figure for two- to four-home wood-frame buildings, with its soft-cost and contingency shares: placeholders, not a quote",
-                         "each home carries its own floor and an equal share of the shared spaces, the corridors and the core; a group may split the shared part by home size instead",
-                         *(["the month: " + ", ".join(w for w in (
-                             None if split["terms"]["down_own"] else f"a {split['terms']['down_pct']:g}% down payment",
-                             None if split["terms"]["years_own"] else f"{split['terms']['years']} years to repay") if w)
-                            + "; the group's own figures replace them"]
-                           if split["terms"] and not (split["terms"]["down_own"] and split["terms"]["years_own"]) else [])],
+                         # (the month's placeholders left with the month, 9 Dec 2026: "also hide the by month cost")
+                         "each home carries its own floor and an equal share of the shared spaces, the corridors and the core; a group may split the shared part by home size instead"],
     }

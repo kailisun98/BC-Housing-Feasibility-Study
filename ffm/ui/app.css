@@ -2895,7 +2895,25 @@ details.qs-fold[open] > summary { margin-bottom: 8px; }
 .cf-item > input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--b-signal-deep, #2a6fb8); cursor: pointer; }
 .cf-item .cf-body > label { cursor: pointer; }
 .cf-item.is-done .cf-body > label b { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--muted); }
-.cf-ask { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.cf-who { color: var(--muted); font-size: 13px; }
+.cf-who-h { margin: 14px 0 2px; font-size: 13.5px; font-weight: 600; } .cf-who-h .cont { font-weight: 400; color: var(--muted); }
+/* the areas and the cost, folded under the summary (9 Dec 2026): the area schedule by home number, the cost by what the
+   floor holds, each household's share; the PDF's part 2 is the same tables */
+.cf-areas { margin-top: 12px; border-top: 1px solid var(--line); }
+.cf-areas > summary { min-height: 36px; padding: 8px 0; cursor: pointer; font-weight: 600; font-size: 14px; }
+.cf-areas > summary .cont { font-weight: 400; color: var(--muted); }
+.cf-tables { display: grid; gap: 4px; max-width: 760px; }
+.coop-front table.sched { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; margin: 10px 0 2px; }
+.coop-front table.sched caption { text-align: left; font-weight: 600; padding: 0 0 6px; }
+.coop-front table.sched th, .coop-front table.sched td { text-align: left; font-weight: 400; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.coop-front table.sched thead th { font-weight: 600; color: var(--muted); border-bottom: 1.5px solid var(--ink); }
+.coop-front table.sched .num { text-align: right; padding-right: 0; white-space: nowrap; }
+.coop-front table.sched tr.grp th { font-weight: 600; padding-top: 12px; } .coop-front table.sched tr.grp th span { font-weight: 400; color: var(--muted); }
+.coop-front table.sched tr.sub th, .coop-front table.sched tr.sub td { font-weight: 600; }
+.coop-front table.sched tr.tot th, .coop-front table.sched tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: none; }
+.coop-front table.sched tr.none th, .coop-front table.sched .muted { color: var(--muted); }
+.coop-front table.sched .no { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; border-radius: 50%; background: var(--c-drawink, #1f2933); color: var(--c-paper, #fff); font-size: 11px; font-weight: 700; text-align: center; margin-right: 6px; }
+.cf-tables .note { margin: 4px 0 10px; color: var(--muted); font-size: 13px; max-width: 72ch; }
 .cf-do > summary { display: inline-block; margin-top: 3px; font-size: 12.5px; cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .cf-do p { margin: 4px 0 0; max-width: 72ch; font-size: 13.5px; line-height: 1.5; }
 .cf-others { margin-top: 10px; }
@@ -3518,6 +3536,11 @@ ul.pl-policy-l > li:last-child { border-bottom: 0; }
 .hb-svg .hb-b .hb-rooms rect.hb-room { stroke: var(--c-drawmuted, #5f6672); stroke-width: .7px; stroke-dasharray: none; pointer-events: none; }
 .hb-svg .hb-room-t { fill: var(--c-drawink, #1f2933); }
 .hb-svg .hb-room-tag { fill: var(--c-drawink, #1f2933); font-weight: 600; }
+/* each home's number (9 Dec 2026, Kai: "label by unit"): ink disc, paper figure; and the home's or shared room's own
+   outline in ink round its bubbles, so the rooms read as one home (selection and problems still restyle it below) */
+.hb-svg .hb-no { fill: var(--c-drawink, #1f2933); stroke: none; pointer-events: none; }
+.hb-svg .hb-no-t { fill: var(--c-paper, #fff); font-weight: 700; pointer-events: none; }
+.hb-b.rooms > rect { stroke: var(--c-drawink, #1f2933); stroke-width: 1.8px; }
 .hb-floors .segbtn { position: relative; }
 .hb-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--s-fail-text); vertical-align: middle; }
 .hb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; }

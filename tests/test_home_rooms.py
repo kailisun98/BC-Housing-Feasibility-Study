@@ -55,14 +55,14 @@ class TheSectionMeasuresEachBuilding(unittest.TestCase):
 class RoomsOnTheBoard(unittest.TestCase):
     def test_the_board_draws_rooms_with_a_switch_it_keeps(self):
         b = text("homes-board.js")
-        self.assertIn('import { homeRooms, ROOM_KEY, windowFace } from "./figures/home-rooms.js";', b)
+        self.assertIn('import { homeRooms, ROOM_KEY, sharedRooms, windowFace } from "./figures/home-rooms.js";', b)
         self.assertIn('"ffm.hb.rooms"', b)
         self.assertIn('id="hb-rooms"', b)
         self.assertIn("windowFace(z, P, walks)", b)
         css = text("app.css")
         self.assertIn(".hb-svg .hb-b .hb-rooms rect.hb-room", css)
         self.assertIn(".hb-head {", css)
-        self.assertIn("each home with its rooms sketched in it", text("memo/coop-front.js"))
+        self.assertIn("each home numbered and with its rooms sketched in it", text("memo/coop-front.js"))
 
 
 NODE = shutil.which("node")

@@ -1085,16 +1085,11 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
         hh = pf.get("household") or {}
         by = [x for x in hh.get("by_home") or [] if x.get("cost_cad") is not None]
         if by:
-            t = hh.get("terms") or {}
+            # each home's share only: the month it would take is still worked out (`monthly_cad`) but not printed (9 Dec 2026,
+            # Kai: "also hide the by month cost")
             L.append("- Each household carries its home's own floor" + (" as the plans draw it" if hh.get("basis") == "drawn" else "")
                      + " and an equal share of the rest: " + "; ".join(
-                         f"{x['label']} ({x['count']}) {x['carries_m2']:g} m², **{_money(x['cost_cad'])}**"
-                         + (f", about **{_money(x['monthly_cad'])} a month**, 30% of an income of {_money(x['income_cad'])} a year" if x.get("monthly_cad") is not None else "")
-                         for x in by) + ".")
-            if any(x.get("monthly_cad") is not None for x in by):
-                L.append(f"- A month is the share less a {t.get('down_pct', 0):g}% down payment, repaid at {t.get('rate_pct')}% over {t.get('years')} years"
-                         f"{'' if t.get('down_own') and t.get('years_own') else ' (placeholders where the group has not said)'}. "
-                         "Property tax, insurance and the building's running costs are not in it.")
+                         f"{x['label']} ({x['count']}) {x['carries_m2']:g} m², **{_money(x['cost_cad'])}**" for x in by) + ".")
         elif hh.get("per_household") is not None:
             L.append(f"- Per household **{_money(hh['per_household'])}**, over {hh['households']} households.")
         s = pf.get("sale") or {}

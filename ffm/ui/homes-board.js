@@ -29,7 +29,7 @@ import { markStale } from "./files.js";
 import { runRules } from "./runs.js";
 import { refreshSummary } from "./schedule.js";
 import { BLOCK_TONE, HALF, northArrow, projectTurn, siteContext, turnFrame, upright } from "./figures/common.js";
-import { homeRooms, ROOM_KEY, windowFace } from "./figures/home-rooms.js";
+import { homeRooms, ROOM_KEY, sharedRooms, windowFace } from "./figures/home-rooms.js";
 
 // each home's rooms drawn in its block (9 Dec 2026, Kai: "add bubble diagrams showing diagrammatic programs in units like
 // the homeowners plan views"; figures/home-rooms.js): on unless put away, kept per browser; always on in the plans the
@@ -115,6 +115,7 @@ function load(run) {
   const listed = L.buildings || [];
   const own = Lx => { const k = String((Lx.building || {}).key ?? ""); const r = listed.find(b => String(b.key) === k); return r ? Number(r.units_total) || 0 : Number(Lx.units_total) || 0; };
   B.list = [L, ...(L.others || [])].map(Lx => oneBuilding(Lx, own(Lx))).sort((a, b) => a.index - b.index);
+  numberHomes();
   B.many = B.list.length > 1;
   B.total = B.many ? B.list.reduce((t, s) => t + s.own, 0) : Number(L.units_total) || 0;
   // the one exit stair between an R1-1 courtyard form's two buildings, as the run drew it (stair_between.courtyard_plan);
@@ -246,7 +247,7 @@ function fixedWords() {
   const w = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
   return ` ${w[0].toUpperCase()}${w.slice(1)} stay${parts.length > 1 || parts[0] === "the stairs" ? "" : "s"} where ${parts.length > 1 || parts[0] === "the stairs" ? "they are" : "it is"}.`;
 }
-const LEAD = "Each block is a home, or a room you share, drawn at its own size. Drag one to move it, or pick it and use the arrow keys.";
+const LEAD = "Each block is a home, or a room you share, drawn at its own size; each home has its number, the same on every floor it covers. Drag one to move it, or pick it and use the arrow keys.";
 const homesOn = fl => { const seen = new Set(); return fl.zones.filter(z => isUnit(z) && (z.home == null || (!seen.has(z.home) && seen.add(z.home)))).length; };
 // the key's word for a block
 const keyOf = z => (isOut(z) ? "Stair outside" : isWalk(z) ? "Walkway" : isCourt(z) ? "Courtyard" : z.block === "amenity" ? "Shared rooms" : SHORT[z.block]);
@@ -280,7 +281,15 @@ export function boardPlans(run) {
       const homes = B.list.reduce((t, s) => { const f = s.floors.find(x => x.level === lv); return t + (f ? homesOn(f) : 0); }, 0);
       return { level: lv, name: lv === 0 ? "Ground floor" : `Floor ${lv + 1}`, homes, svg };
     });
-    return { floors, key: [...keys] };
+    // each home by its number and each shared room, as the plans draw them: the summary's area schedule reads the same
+    // numbers (coop-front.js). A home over several floors is one row, on its entry floor, with its whole floor.
+    const homes = [], shared = [], at = (s, lv) => `${s.name && B.list.length > 1 ? `${s.name}, ` : ""}${lv === 0 ? "ground floor" : `floor ${lv + 1}`}`;
+    for (const s of B.list) for (const f of s.floors.slice().sort((a, b) => a.level - b.level)) for (const z of f.zones) {
+      if (isUnit(z) && z.no && !homes.some(x => x.no === z.no)) homes.push({ no: z.no, block: z.block, kind: nameOf(z), accessible: !!z.accessible,
+        m2: Math.round([z, ...linked(z, s.floors).map(o => o.z)].reduce((t, x) => t + x.w * x.d, 0) * 10) / 10, at: at(s, f.level) });
+      else if (isShared(z) && !z.step) shared.push({ name: nameOf(z), m2: Math.round(z.w * z.d * 10) / 10, at: at(s, f.level) });
+    }
+    return { floors, key: [...keys], homes: homes.sort((a, b) => a.no - b.no), shared };
   } catch (e) {
     return null;
   } finally {
@@ -292,16 +301,63 @@ export function boardPlans(run) {
 /* Whether a home on floor `lv` runs over more than one floor, so its stair is drawn in it. */
 const anyHomeStair = lv => B.list.some(s => s.floors.some(f => f.level === lv && f.zones.some(z => isUnit(z) && spanOf(z) > 1)));
 
-/* A home's rooms in its block (figures/home-rooms.js): bubbles inset from the block, so the home's tone frames them, each
-   named level on the page (up the bubble where it is taller than wide and the name does not fit across); the door's
-   bubble holds the home's name and area, so the block's own words give way. `P` the building's plate and the walkways,
-   for the face its windows look out of. */
+/* Each home's number (9 Dec 2026, Kai: "label by unit.. it is currently unclear which unit belongs to which"): the
+   buildings in their order, each from its lowest floor up, a floor's homes from the street side back and left to right
+   as seen from the street; a home over several floors keeps one number on each; the homes not yet on a floor after
+   them. The number is the page's (never written into the option) and stays with the home when it is moved, put aside
+   or placed again, so a household's home keeps its number while the group tries the plans. */
+function numberHomes() {
+  let no = 0;
+  for (const s of B.list) {
+    const seen = new Map();
+    for (const fl of s.floors.slice().sort((a, b) => a.level - b.level)) {
+      for (const z of fl.zones.filter(isUnit).sort((a, b) => Math.round(a.y * 2) - Math.round(b.y * 2) || a.x - b.x)) {
+        if (z.home == null) z.no = ++no;
+        else { if (!seen.has(z.home)) seen.set(z.home, ++no); z.no = seen.get(z.home); }
+      }
+    }
+  }
+  for (const s of B.list) for (const t of s.tray) if (isUnit(t)) t.no = ++no;
+}
+const homeWord = z => (isUnit(z) && z.no ? `Home ${z.no}` : "");
+// a room the residents share (a common room, a guest room, a workshop: amenity and the group's own spaces)
+const isShared = z => z.block === "amenity" || z.block === "other";
+
+/* A tag: a home's number in a dark disc over its kind and area, or a shared space's name over its area, set level on
+   the page in the middle of a box `pw` × `ph` on the page at (cx, cy); the area goes first where they do not all fit,
+   then the words; the number stays. `names` the words, longest first. */
+function tagHtml(cx, cy, pw, ph, no, names, m2, cap, T) {
+  const MIN = 0.34, room = pw - 0.2, gap = 0.12;
+  const R = no ? Math.max(0.28, Math.min(0.55, room / 2, ph / 2.6)) : 0;
+  let nm = null, fs = 0;
+  for (const n of names) { const f = Math.min(fit(n, cap, room), fit(m2, cap, room) / 0.85); if (f >= MIN) { nm = n; fs = f; break; } }
+  const lines = [...(R ? [["no", 2 * R]] : []), ...(nm ? [["name", fs * 1.1], ["m2", fs * 0.95]] : [])];
+  const total = () => lines.reduce((t, l) => t + l[1], 0) + gap * (lines.length - 1);
+  while (lines.length > 1 && total() > ph - 0.1) lines.splice(lines.findIndex(l => l[0] === "m2") >= 0 ? lines.findIndex(l => l[0] === "m2") : lines.findIndex(l => l[0] === "name"), 1);
+  if (!lines.length || (lines.length === 1 && lines[0][0] === "name" && total() > ph)) return "";
+  let y = cy - total() / 2, s = "";
+  for (const [k, hh] of lines) {
+    const my = r2(y + hh / 2);
+    if (k === "no") s += `<circle class="hb-no" cx="${cx}" cy="${my}" r="${r2(R)}"/><text class="hb-no-t" x="${cx}" y="${my}" font-size="${r2(R * (String(no).length > 1 ? 1.0 : 1.2))}" text-anchor="middle" dominant-baseline="central">${no}</text>`;
+    else if (k === "name") s += `<text class="hb-room-tag" x="${cx}" y="${my}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central">${h(nm)}</text>`;
+    else s += `<text class="hb-m2" x="${cx}" y="${my}" font-size="${r2(fs * 0.85)}" text-anchor="middle" dominant-baseline="central">${h(m2)}</text>`;
+    y += hh + gap;
+  }
+  return `<g${T ? ` transform="rotate(${-T} ${cx} ${cy})"` : ""}>${s}</g>`;
+}
+
+/* A home's rooms in its block, or a shared space's (figures/home-rooms.js): bubbles inset from the block, so the block's
+   tone frames them and its outline reads round them as one home, each named level on the page (up the bubble where it
+   is taller than wide and the name does not fit across); one bubble holds the tag (a home's number, kind and area at
+   its door, or in its stair on the floors above; a shared space's name and area), so the block's own words give way.
+   `P` the building's plate and the walkways, for the face its windows look out of. */
 function roomsHtml(z, P, py, floors) {
-  const span = spanOf(z), lv0 = Array.isArray(z.levels) && z.levels.length ? Number(z.levels[0]) : B.level;
+  const unit = isUnit(z), span = unit ? spanOf(z) : 1, lv0 = Array.isArray(z.levels) && z.levels.length ? Number(z.levels[0]) : B.level;
   // the open walkways along the buildings' faces, on any floor: a home at grade below one is entered from that face too
   const walks = [...((B.ext && B.ext.walks) || []), ...((B.between && B.between.walks) || [])];
-  const rooms = homeRooms(z, windowFace(z, P, walks), z.block, span, Math.max(0, B.level - lv0));
-  const T = B.turn || 0, q = Math.abs(T) === 90, inset = 0.12, MIN = 0.34;
+  const face = windowFace(z, P, walks);
+  const rooms = unit ? homeRooms(z, face, z.block, span, Math.max(0, B.level - lv0)) : sharedRooms(z, face, nameOf(z));
+  const T = B.turn || 0, q = Math.abs(T) === 90, inset = 0.18, MIN = 0.34;
   let s = "", t = "";
   for (const r of rooms) {
     const w = r.w - 2 * inset, d = r.d - 2 * inset;
@@ -309,21 +365,29 @@ function roomsHtml(z, P, py, floors) {
     s += `<rect class="hb-room" x="${r2(r.x + inset)}" y="${r2(py(r.y + r.d) + inset)}" width="${r2(w)}" height="${r2(d)}" rx="${r2(Math.min(0.45, Math.min(w, d) / 3))}" fill="${r.tone}" vector-effect="non-scaling-stroke"/>`;
     const pw = q ? d : w, ph = q ? w : d, cx = r2(r.x + r.w / 2), cy = r2(py(r.y + r.d) + r.d / 2);
     const rot = a => (a ? ` transform="rotate(${a} ${cx} ${cy})"` : "");
-    if (r.key === "door") {
-      // the home's name over its area, at the door
-      const name = `${nameOf(z)}${z.accessible ? ", accessible" : ""}`, m2 = `${span > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`;
-      const cap = Math.min(0.7, ph / 2.7);
-      const nm = fit(name, cap, pw - 0.2) >= MIN ? name : nameOf(z), fs = Math.min(fit(nm, cap, pw - 0.2), fit(m2, cap, pw - 0.2) / 0.85);
-      if (fs >= MIN) t += `<text class="hb-room-tag" x="${cx}" y="${r2(cy - fs * 0.55)}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${h(nm)}</text>`
-        + `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.6)}" font-size="${r2(fs * 0.85)}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${m2}</text>`;
-      else if (fit(nameOf(z), Math.min(0.7, ph / 1.4), pw - 0.2) >= MIN) t += `<text class="hb-room-tag" x="${cx}" y="${cy}" font-size="${r2(fit(nameOf(z), Math.min(0.7, ph / 1.4), pw - 0.2))}" text-anchor="middle" dominant-baseline="central"${rot(-T)}>${h(nameOf(z))}</text>`;
+    if (r.tag) {
+      if (unit) {
+        const kind = nameOf(z), m2 = `${span > 1 ? homeM2(z, floors) : Math.round(z.w * z.d)} m²`;
+        t += tagHtml(cx, cy, pw, ph, z.no, [`${kind}${z.accessible ? ", accessible" : ""}`, kind], m2, Math.min(0.7, ph / 3), T);
+      } else {
+        // a shared space's name, shortened where it must be ("Common room and kitchen", "Common room", "Common")
+        const full = nameOf(z), words = full.split(/\s+/);
+        const names = [full, ...[...new Set([full.split(/ and |,/)[0], words.slice(0, 2).join(" "), words[0]])].filter(n => n && n !== full)];
+        t += tagHtml(cx, cy, pw, ph, null, names, `${Math.round(z.w * z.d)} m²`, Math.min(0.75, ph / 2.6), T);
+      }
       continue;
     }
+    if (!r.name) continue;
     // across the bubble, the name or its short form; else up it
     const across = Math.min(0.6, ph / 1.8), up = Math.min(0.6, pw / 1.8);
     const fa = fit(r.name, across, pw - 0.2), fu = fit(r.name, up, ph - 0.2), fsh = fit(r.short, across, pw - 0.2);
     const [word, fs, a] = fa >= MIN ? [r.name, fa, -T] : fu >= MIN && fu >= fsh ? [r.name, fu, -T - 90] : fsh >= MIN ? [r.short, fsh, -T] : [null, 0, 0];
     if (word) t += `<text class="hb-room-t" x="${cx}" y="${cy}" font-size="${r2(fs)}" text-anchor="middle" dominant-baseline="central"${rot(a)}>${h(word)}</text>`;
+  }
+  // a home whose tag's bubble was too small to draw keeps its number, in the middle of the home
+  if (unit && z.no && !t.includes('class="hb-no"')) {
+    const q2 = Math.abs(T) === 90;
+    t += tagHtml(r2(z.x + z.w / 2), r2(py(z.y + z.d) + z.d / 2), q2 ? z.d : z.w, q2 ? z.w : z.d, z.no, [], "", 0.6, T);
   }
   return `<g class="hb-rooms">${s}${t}</g>`;
 }
@@ -670,8 +734,8 @@ function siteHtml(fr, x0, W, H, py, fd) {
 /* One block at its place; `floors` are its building's (a home over several floors reads its whole area). */
 function blockHtml(z, bad, py, floors, P = B.plate) {
     const fixed = isFixed(z), on = B.sel === z._id, prob = bad.get(z._id);
-    // a home's rooms in place of its words, where they are shown (roomsHtml)
-    const rooms = roomsOn && isUnit(z) && !fixed ? roomsHtml(z, P, py, floors) : "";
+    // a home's or a shared room's rooms in place of its words, where they are shown (roomsHtml)
+    const rooms = roomsOn && (isUnit(z) || isShared(z)) && !fixed ? roomsHtml(z, P, py, floors) : "";
     // the block as the page shows it, its words turned back to read level (9 Dec 2026, Kai: "the fonts and text is quite
     // squished in some of the drawings": on a board turned to north the area read above the name, and on a quarter turn
     // the words ran up the block, sized to its other side); `T` the board's turn, `pw` × `ph` the block on the page
@@ -693,10 +757,12 @@ function blockHtml(z, bad, py, floors, P = B.plate) {
     const MIN_FS = 0.4;
     const label = fixed ? `${longOf(z)}, fixed`
       : isOut(z) ? `${longOf(z)}; it moves along the courtyard with the up and down arrows`
-      : `${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
-    return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
+      : `${homeWord(z) ? `${homeWord(z)}, ` : ""}${longOf(z)}${z.accessible ? ", accessible" : ""}, ${area} square metres${many ? `, over ${span} floors` : ""}${prob === "over" ? ", over another block" : prob === "out" ? ", past the building's edge" : ""}`;
+    // the rooms off: a home's number over its kind and area, as its tag reads with the rooms
+    const plain = !rooms && isUnit(z) && z.no ? tagHtml(cx, cy, pw, ph, z.no, [words, nameOf(z).split(/[ ,]/)[0]], m2t, fs, T) : "";
+    return `<g class="hb-b${fixed ? " fixed" : ""}${isOut(z) ? " out" : ""}${isCourt(z) ? " court" : ""}${rooms ? " rooms" : ""}${on ? " sel" : ""}${prob ? " prob" : ""}" data-id="${z._id}"${fixed ? "" : ` tabindex="0" role="button" aria-pressed="${on}"`} aria-label="${h(label)}">
         <rect x="${r2(z.x)}" y="${py(z.y + z.d)}" width="${r2(z.w)}" height="${r2(z.d)}" fill="${toneOf(z)}" vector-effect="non-scaling-stroke"/>
-        ${rooms || `${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
+        ${rooms || plain || `${nfs >= MIN_FS && (!fixed || nfs >= 0.42) ? `<text x="${cx}" y="${r2(cy - (fixed || (isOut(z) && !liftsOf(z)) || fs < 0.5 || mfs < MIN_FS ? 0 : fs * 0.55))}" font-size="${r2(nfs)}" text-anchor="middle" dominant-baseline="central"${level}>${h(name)}</text>` : ""}
         ${!fixed && !isOut(z) && fs >= 0.5 && mfs >= MIN_FS ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(mfs)}" text-anchor="middle" dominant-baseline="central"${level}>${m2t}</text>` : ""}
         ${isOut(z) && liftsOf(z) && fs >= 0.5 ? `<text class="hb-m2" x="${cx}" y="${r2(cy + fs * 0.65)}" font-size="${r2(fs * 0.8)}" text-anchor="middle" dominant-baseline="central"${level}>${liftsOf(z) > 1 ? `${liftsOf(z)} lifts` : "and lift"}</text>` : ""}`}
       </g>`;
@@ -740,7 +806,7 @@ function render(focusId = null) {
     : sel && sel.fl === fl && isOut(sel.z)
     ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">· outside, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m. Drag it along the courtyard, or use the up and down arrows: it moves on every floor.</span></p>`
     : sel && sel.fl === fl
-    ? `<p class="hb-sel"><b>${h(nameOf(sel.z))}</b> <span class="cont">·${inB} ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
+    ? `<p class="hb-sel"><b>${homeWord(sel.z) ? `${homeWord(sel.z)} · ` : ""}${h(nameOf(sel.z))}</b> <span class="cont">·${inB} ${isUnit(sel.z) && spanOf(sel.z) > 1 ? `${homeM2(sel.z)} m² over ${spanOf(sel.z)} floors, ${Math.round(sel.z.w * sel.z.d)} m² on this one` : `${Math.round(sel.z.w * sel.z.d)} m²`}, ${fmtNum(r2(sel.z.w))} × ${fmtNum(r2(sel.z.d))} m</span></p>
        <button type="button" class="btn btn-small" id="hb-turn">Turn it</button><button type="button" class="btn btn-small" id="hb-aside">Put it aside</button>`
     : `<p class="hb-sel quiet">Pick a block to move it, turn it, or put it aside.</p>`;
   // the stair: inside with the hall, or outside between two buildings (the cohousing group's choice; not for homes
@@ -758,14 +824,14 @@ function render(focusId = null) {
   const tray = trays.length
     ? `<div class="hb-tray" aria-labelledby="hb-tray-h"><h3 id="hb-tray-h">Not on a floor yet <span class="cont">· ${trays.length}</span></h3>
         <ul>${trays.map(({ t, s }) => { const where = B.many && s.name ? ` of the ${s.name.toLowerCase()}` : "";
-          return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord({ level: B.level }).toLowerCase())} floor${h(where)}, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
+          return `<li><button type="button" class="btn btn-small hb-place" data-hb-place="${t._id}" title="Place it on the ${h(floorWord({ level: B.level }).toLowerCase())} floor${h(where)}, where there is room"><i style="background:${BLOCK_TONE[t.block] || BLOCK_TONE.other}"></i>${homeWord(t) ? `${homeWord(t)} · ` : ""}${h(nameOf(t))} · ${Math.round(t.w * t.d)} m²<span class="cont">${B.many && s.name ? ` · ${h(s.name.replace(/ building$/i, "").toLowerCase())}` : ""} · place it here</span></button></li>`; }).join("")}</ul></div>`
     : "";
   const kinds = new Map();
   const canvas = canvasHtml(kinds);
   for (const [, f] of at(B.level)) for (const z of f.zones) { const k = keyOf(z); if (k && !kinds.has(k)) kinds.set(k, toneOf(z)); }
   const homesHere = at(B.level).some(([, f]) => f.zones.some(isUnit));
   if (roomsOn && homesHere) for (const [w, t] of ROOM_KEY) if (w !== "Stair in a home" || anyHomeStair(B.level)) kinds.set(w, t);
-  const roomsBtn = homesHere || roomsOn ? `<button type="button" class="btn btn-small hb-rooms-btn" id="hb-rooms" aria-pressed="${roomsOn}" title="${roomsOn ? "Draw each home as one block with its name and area" : "Draw each home's rooms in it: living, kitchen, bedrooms, bath"}">${roomsOn ? "Rooms shown" : "Show rooms"}</button>` : "";
+  const roomsBtn = homesHere || roomsOn ? `<button type="button" class="btn btn-small hb-rooms-btn" id="hb-rooms" aria-pressed="${roomsOn}" title="${roomsOn ? "Draw each home and shared room as one block with its name and area" : "Draw the rooms in each home (living, kitchen, bedrooms, bath) and in each shared room"}">${roomsOn ? "Rooms shown" : "Show rooms"}</button>` : "";
   const key = `<ul class="hb-key">${[...kinds].map(([k, tone]) => `<li><i style="background:${tone}"></i>${h(k)}</li>`).join("")}</ul>`;
   const wrong = badWords(fl, bad);
   const anyBad = B.list.some(s => s.floors.some(f => problems(f, s.plate).size));
@@ -839,7 +905,7 @@ function turn(z) {
 function putAside(z) {
   const all = [{ fl: zoneById(z._id).fl, z }, ...linked(z)];
   for (const o of all) o.fl.zones = o.fl.zones.filter(x => x !== o.z);
-  B.tray.push({ _id: ++B.n, block: z.block, label: z.label, name: z.name, w: z.w, d: z.d, zones: all.length > 1 ? all.map(o => ({ level: o.fl.level, z: o.z })) : null, keep: all.length > 1 ? null : z });
+  B.tray.push({ _id: ++B.n, block: z.block, label: z.label, name: z.name, ...(z.no ? { no: z.no } : {}), w: z.w, d: z.d, zones: all.length > 1 ? all.map(o => ({ level: o.fl.level, z: o.z })) : null, keep: all.length > 1 ? null : z });
   B.sel = null; B.dirty = true;
 }
 
@@ -861,7 +927,7 @@ function place(t) {
       if (f === fl) first = z;
     }
   } else {
-    const z = t.keep ? Object.assign(t.keep, spot) : { _id: ++B.n, block: t.block, ...(t.label ? { label: t.label } : {}), ...(t.name ? { name: t.name } : {}), ...spot };
+    const z = t.keep ? Object.assign(t.keep, spot) : { _id: ++B.n, block: t.block, ...(t.label ? { label: t.label } : {}), ...(t.name ? { name: t.name } : {}), ...(t.no ? { no: t.no } : {}), ...spot };
     fl.zones.push(z);
     first = z;
   }

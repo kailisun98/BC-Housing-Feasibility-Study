@@ -7,10 +7,12 @@
    bathroom behind them). A home over several floors (a rowhouse) has the living room, the kitchen, the door and its stair
    on the floor it is entered from, and the bedrooms with a bathroom and the stair on the floors above. Each room's share
    is its usual size against the others', so the rooms fill the block and move with it; a side too narrow for its rooms
-   in a row at the window is cut both ways, as the laneway plans pack theirs. Schematic: no walls, doors, windows or
-   furniture, and no minimum is read here (the run reads the home's area). Pure. */
+   in a row at the window is cut both ways, as the laneway plans pack theirs. A shared space is drawn the same way, its
+   rooms by what it is called (`sharedRooms`). One room of each carries its tag: a home's number, kind and area, a shared
+   space's name and area. Schematic: no walls, doors, windows or furniture, and no minimum is read here (the run reads
+   the home's area). Pure. */
 
-export const ROOM_TONE = { living: "#dbe9f8", bed: "#b9d4f0", wet: "#d9e6d2", door: "#f4f4f2", stair: "#c9c9c5", den: "#f6e7c1" };
+export const ROOM_TONE = { living: "#dbe9f8", bed: "#b9d4f0", wet: "#d9e6d2", door: "#f4f4f2", stair: "#c9c9c5", den: "#f6e7c1", shared: "#fbf1d8", store: "#e6dfd0" };
 // each room: its name, a short name where the long one does not fit, its usual area (a share of its side), its tone
 const ROOM = {
   studio: { name: "Living, sleeping", short: "Living", want: 20, tone: "living" },
@@ -23,7 +25,24 @@ const ROOM = {
   stair: { name: "Stair", short: "St", want: 4.5, tone: "stair", fixed: 1.2 },
   den: { name: "Den", short: "Den", want: 7, tone: "den" },
   door: { name: "", short: "", want: 5, tone: "door" },
+  // a shared space's rooms (9 Dec 2026, Kai: "also show common spaces in the same way, overall space and then bubble
+  // diagram"): the common room's, and `space`, a space's own room, which carries its name and area
+  dining: { name: "Dining", short: "Din", want: 22, tone: "shared" },
+  lounge: { name: "Lounge", short: "Lng", want: 12, tone: "shared" },
+  ckitchen: { name: "Kitchen", short: "Kit", want: 9, tone: "shared" },
+  wc: { name: "WC", short: "WC", want: 3, tone: "wet" },
+  entry: { name: "", short: "", want: 5, tone: "door" },
+  space: { name: "", short: "", want: 12, tone: "shared" },
+  store: { name: "Storage", short: "Store", want: 7, tone: "store" },
 };
+/* A shared space's rooms by what it is called (the group's list, cohousing.SHARED_SPACES, or a room the plans name):
+   {day: [at the window, behind]}; `tag` is the room that carries the space's name and area. */
+const SHARED = [
+  // the common room's name and area in its dining room, the largest (its entry is too narrow for "Common room and kitchen")
+  [/common|dining|commons|gathering/i, { rooms: [["dining", "lounge"], ["ckitchen", "entry", "wc"]], tag: "dining" }],
+  [/guest/i, { rooms: [["space"], ["bath"]], tag: "space" }],
+  [/workshop|tool|storage/i, { rooms: [["space"], ["store"]], tag: "space" }],
+];
 export const ROOM_KEY = [["Living, kitchen", ROOM_TONE.living], ["Bedroom", ROOM_TONE.bed], ["Bath", ROOM_TONE.wet], ["Stair in a home", ROOM_TONE.stair]];
 const BEDS = { studio: 0, one_bed: 1, two_bed: 2, three_bed_plus: 3, four_bed: 4 };
 // the share of the home's depth, from its window face, the rooms at the window take; under MIN_TWO_BANDS deep, or where
@@ -140,5 +159,20 @@ export function homeRooms(z, face, kind, span = 1, at = 0) {
   const a = across ? { x: z.x, y: z.y, w: z.w * f, d: z.d } : { x: z.x, y: z.y, w: z.w, d: z.d * f };
   const b = across ? { x: z.x + z.w * f, y: z.y, w: z.w * (1 - f), d: z.d } : { x: z.x, y: z.y + z.d * f, w: z.w, d: z.d * (1 - f) };
   const rooms = [...(dw ? side(day[0], day[1], a, face) : []), ...(nw ? side(night[0], night[1], b, face) : [])];
-  return rooms.map(r => ({ ...r, x: r2(r.x), y: r2(r.y), w: r2(r.w), d: r2(r.d), name: ROOM[r.key].name, short: ROOM[r.key].short, tone: ROOM_TONE[ROOM[r.key].tone] }));
+  // the home's tag (its number, kind and area) in the door's room, or, on a floor above its door, in its stair
+  const tag = rooms.find(r => r.key === "door") || rooms.find(r => r.key === "stair") || rooms[rooms.length - 1];
+  return rooms.map(r => asRoom(r, r === tag));
+}
+
+const asRoom = (r, tag) => ({ ...r, x: r2(r.x), y: r2(r.y), w: r2(r.w), d: r2(r.d), name: ROOM[r.key].name, short: ROOM[r.key].short,
+  tone: ROOM_TONE[ROOM[r.key].tone], tag });
+
+/* The rooms of a shared space `z` called `label`, its windows on `face`, as homeRooms gives a home's: a common room's
+   dining room and lounge at the window with its kitchen, entry and WC behind; a guest room with its bath; a workshop with
+   its storage; any other space one room. The `tag` room carries the space's name and area. */
+export function sharedRooms(z, face, label = "") {
+  const spec = (SHARED.find(([re]) => re.test(String(label))) || [null, { rooms: [["space"], []], tag: "space" }])[1];
+  const [front, back] = spec.rooms;
+  const rooms = back.length ? side(front, back, { x: z.x, y: z.y, w: z.w, d: z.d }, face) : [{ key: front[0], x: z.x, y: z.y, w: z.w, d: z.d }];
+  return rooms.map(r => asRoom(r, r.key === spec.tag));
 }

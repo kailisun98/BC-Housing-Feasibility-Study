@@ -145,8 +145,8 @@ export function viewAmount(m) {
   if (m.view === "cost") return `A rough building cost of ${cad(cap)}, a catalogue placeholder, not a quote.`;
   if (m.view === "household") {
     const span = r => (r[0] === r[1] ? cad(r[0]) : `${cad(r[0])} to ${cad(r[1])}`);
-    // the share alone: the month is not said (9 Dec 2026, Kai: "also hide the by month cost"; memo.view_amount's twin)
-    if (m.household_range) return `A rough building cost of ${cad(cap)}: ${span(m.household_range)} a household, each home its own floor.`;
+    // the share and its month (hidden on 9 Dec 2026, back the same day over 40 years: Kai, "add it back in"; memo.view_amount's twin)
+    if (m.household_range) return `A rough building cost of ${cad(cap)}: ${span(m.household_range)} a household, each home its own floor${m.monthly_range ? `; about ${span(m.monthly_range)} a month.` : "."}`;
     return `A rough building cost of ${cad(cap)}${m.per_household != null ? `, ${cad(m.per_household)} a household.` : "."}`;
   }
   if (m.view === "sale") {

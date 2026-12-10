@@ -10,7 +10,11 @@ import json
 import shutil
 import subprocess
 import unittest
+from datetime import date
 from pathlib import Path
+
+from ffm import layout, massing, proforma, suggest
+from ffm.engine import evaluate
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ffm" / "ui"
@@ -101,14 +105,37 @@ class SharedRoomsAsBubbles(unittest.TestCase):
         self.assertIn("sharedRooms(z, face, nameOf(z))", b)
 
 
-class NoHouseholdMonth(unittest.TestCase):
-    def test_no_screen_or_paper_says_a_month_for_a_household(self):
-        for f in ("cohousing.js", "memo/answers.js", "memo/front.js", "memo/coop-front.js"):
-            js = text(f)
-            with self.subTest(f=f):
-                self.assertNotIn("A month</th>", js)
-                self.assertNotIn("monthly_cad != null", js.replace("// ", ""))
-        self.assertNotIn("A household's month</h3>", text("coop-sheet.js"))
+class TheMoneyCountsEveryBuilding(unittest.TestCase):
+    """The pro-forma counted only the front building's homes on a two-building form (9 Dec 2026: a courtyard of 8 homes was
+    priced on the front building's 5, so its rents, its debt and its gap were short). (The household month, hidden the same
+    day, is back: tests/test_cohousing_fixes.py.)"""
+
+    @classmethod
+    def setUpClass(cls):
+        on = date(2026, 12, 9)
+        cls.lot = {"id": "court-test", "address": "300 Test St", "zoning_district": "R1-1", "municipality": "Vancouver",
+                   "frontage_m": 15.24, "depth_m": 38.1, "site_area_m2": 580.6, "context": {"lane_behind": True},
+                   "parcel": {"street": {"name": "Test St"}}}
+        cls.o = suggest.read_design(cls.lot, on, {"tenure": "other", "r11": {"scheme": "courtyard", "units": 8, "access": "exterior"}})["design"]["option"]
+        cls.led = evaluate(cls.lot, cls.o, on)
+        cls.m = massing.build(cls.lot, cls.o, cls.led)
+        cls.L = layout.solve(cls.lot, cls.o, cls.led, cls.m)
+
+    def test_every_buildings_homes_are_counted(self):
+        L = self.L
+        self.assertTrue(L.get("others"), "the courtyard has a rear building")
+        front_only = sum(1 for fl in L["floors"] for z in fl["zones"] if z.get("unit") and not z.get("extra"))
+        self.assertLess(front_only, L["units_placed"])
+        self.assertEqual(sum(proforma.placed_units(L).values()), L["units_placed"])
+        pf = proforma.build(self.lot, self.o, self.led, self.m, layout=L)
+        self.assertEqual(pf["inputs"]["units_total"], L["units_placed"])
+        self.assertEqual(pf["inputs"]["homes_basis"], "entered")
+
+    def test_a_home_drawn_past_the_count_is_still_left_out(self):
+        L = {"floors": [{"zones": [{"unit": "one_bed"}, {"unit": "two_bed"}]}],
+             "others": [{"floors": [{"zones": [{"unit": "one_bed"}, {"unit": "one_bed", "extra": True}]}]}]}
+        got = proforma.placed_units(L)
+        self.assertEqual((got["one_bed"], got["two_bed"]), (2, 1))
 
 
 class TheGroupsPrintableSummary(unittest.TestCase):

@@ -4236,6 +4236,32 @@ in cost of construction also the "ask someone" tags feel redundant. Do a UX UI p
   on at letter width, not printed through Edge (the sandbox stopped the page's document from reaching a local file).
   `tests/test_units_numbered_export.py`.
 
+## The money counts every building; a household's month back, over 40 years (9 Dec 2026)
+
+Kai, on the month hidden above: "the monthly numbers seemed high"; "If split over 40 years for that previous test case,
+what would it show"; "it still feels really high..."; then, on the count below, "Yes, fix it" and "add it back in".
+- **Every building's homes** (`proforma.placed_units`): the pro-forma counted the homes on the main layout's floors only,
+  so a courtyard or side-by-side form was priced on its front building (the 8-home courtyard test: 5 homes, rents
+  $127,380 against $202,848, a $2.6M gap against $1.9M). It now walks `layout["others"]` as `cohousing.drawn_homes` does;
+  `layout.units_placed` already summed the buildings. A household's share was never affected (it is by floor area).
+- **The month is back** everywhere it was: memo.md (`proforma.markdown`), `memo.view_amount` / `viewAmount`, answer 4's
+  household table, the cohousing card, the group's summary and PDF (`coop-front.js` money line and household table), and
+  the co-op sheet's "A household's month" (down payment, rate, years). `cohousing.HOUSEHOLD_YEARS` is **40** (was 25), a
+  placeholder: a loan on the whole building can run that long, as the screen's own debt test does (f.mortgage); a
+  household's own mortgage usually runs 25 to 30, and the words say so. The rate is still f.mortgage's 6.19%, the
+  banks' posted five-year rate, said as such ("a lender usually offers less"); the group's own rate replaces it.
+  `cohousing.month_placeholders(terms)` and the page's `monthTerms(t)` (cohousing.js, used by answers.js and
+  coop-front.js) say what the month rests on.
+- Why the figures run high, for the record (the 8-home courtyard, 580 m² on R1-1): about $6,533 a m² all in before land
+  (the Province's Class D $4,693 a m² for quadplexes and townhouses, the BCPI 1.031, soft costs 25% and contingency 10%,
+  both placeholders); the posted rate (the lowest advertised five-year fixed was about 4.34% in late October 2026, a
+  broker's figure, not in the rules); and homes drawn larger than asked, because the plans fill the floor area tested
+  (one-bedrooms 48 to 65 m² against 38, two-bedrooms 82 to 96 m² against 65). One-bedroom $387,137, two-bedroom
+  $617,738: $1,730 and $2,760 a month over 40 years at 6.19% (they were $2,017 and $3,218 over 25).
+- Checked in the browser on a throwaway run of that courtyard: the summary's table and money line, the card, answer 4
+  (money read per household), the co-op sheet's three fields and the PDF's HTML all show the month and its terms.
+  `tests/test_units_numbered_export.py` `TheMoneyCountsEveryBuilding`; `tests/test_cohousing_fixes.py`.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

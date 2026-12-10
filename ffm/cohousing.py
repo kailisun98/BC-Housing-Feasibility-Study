@@ -283,7 +283,10 @@ def drawn_homes(layout: dict | None) -> dict[str, list[float]]:
 # a household's month (8 Dec 2026, the cohousing walk-through: "nothing turns the total into a monthly figure, which is
 # what Build Canada Homes' 30% question needs"): declared placeholders, each replaced by the group's own figure
 HOUSEHOLD_DOWN_PCT = 20.0          # what a household puts in at the start, a share of what it carries
-HOUSEHOLD_YEARS = 25               # the years a household's loan is repaid over
+# the years a household's loan is repaid over: 40 (9 Dec 2026, Kai, the month back over 40 years after "the monthly numbers
+# seemed high"; 25 before). A loan on the whole building (a co-op's) can run that long, as the screen's own debt test does
+# (f.mortgage); a household's own mortgage in Canada usually runs 25 to 30 years, which the words say
+HOUSEHOLD_YEARS = 40
 INCOME_SHARE = 0.30                # the housing charge held at 30% of income before tax (Build Canada Homes' non-market test)
 
 
@@ -310,6 +313,17 @@ def month_terms(option: dict, rate_pct: float | None) -> dict[str, Any]:
     return {"down_pct": down if down is not None else HOUSEHOLD_DOWN_PCT, "down_own": down is not None,
             "rate_pct": rate if rate is not None else rate_pct, "rate_own": rate is not None, "rate_rule": None if rate is not None else "f.mortgage",
             "years": int(years) if years else HOUSEHOLD_YEARS, "years_own": bool(years), "income_share": INCOME_SHARE}
+
+
+def month_placeholders(terms: dict) -> list[str]:
+    """What a household's month rests on that the group has not given (the month back, 9 Dec 2026): the down payment, the
+    rate (the banks' posted five-year rate, above what a lender usually offers) and the years. Pure."""
+    words = [None if terms.get("down_own") else f"a {terms['down_pct']:g}% down payment",
+             None if terms.get("rate_own") or terms.get("rate_pct") is None
+             else f"{terms['rate_pct']:g}%, the banks' posted five-year rate (a lender's own rate is usually lower)",
+             None if terms.get("years_own") else f"{terms['years']} years to repay (a household's own mortgage usually runs 25 to 30)"]
+    words = [w for w in words if w]
+    return ["the month: " + ", ".join(words) + "; the group's own figures replace them"] if words else []
 
 
 def household_split(option: dict, layout: dict | None, total: float | None, gfa: float | None, rate_pct: float | None = None) -> dict[str, Any]:
@@ -444,6 +458,6 @@ def read(ledger: dict, layout: dict | None = None, proforma: dict | None = None)
         "suggested_shared": shared_spaces(households) if not shared else [],
         "not_counted": not_counted,
         "placeholders": ["the construction cost is the pro-forma's base, a catalogue figure for two- to four-home wood-frame buildings, with its soft-cost and contingency shares: placeholders, not a quote",
-                         # (the month's placeholders left with the month, 9 Dec 2026: "also hide the by month cost")
-                         "each home carries its own floor and an equal share of the shared spaces, the corridors and the core; a group may split the shared part by home size instead"],
+                         "each home carries its own floor and an equal share of the shared spaces, the corridors and the core; a group may split the shared part by home size instead",
+                         *(month_placeholders(split["terms"]) if split["terms"] else [])],
     }

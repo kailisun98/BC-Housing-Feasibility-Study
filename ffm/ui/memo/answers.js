@@ -11,6 +11,7 @@ import { millionsOf, SCREEN_SHARE, stackFigure, stackOf } from "./stack.js";
 import { fewWords, hireGroups, hireHtml, lanesHtml, sentence, todoOf, whoChip, whoOf } from "./lanes.js";
 import { envelopeFigure } from "../figures/envelope.js";
 import { routesHtml } from "./front.js";
+import { monthTerms } from "../cohousing.js";
 
 /* The outright answer as a reader says it (20 Nov 2026): where the option is over the district's own FSR or height,
    the engine reads that as fail, "not allowed outright; rezoning is required" (it read uncertain before), and the
@@ -469,16 +470,18 @@ export function sourcesTable(pf) {
     </details>`;
 }
 
-/* Each kind of home's share (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared equally over 6
-   households" for homes from 52 to 143 m²; proforma._priced and cohousing.household_split). The month each would take is
-   still worked out (`monthly_cad`) but not shown (9 Dec 2026, Kai: "also hide the by month cost"). */
+/* Each kind of home's share and its month (8 Dec 2026, the cohousing walk-through: "$1,465,152 a household, shared
+   equally over 6 households" for homes from 52 to 143 m²; proforma._priced and cohousing.household_split). The month was
+   hidden on 9 Dec 2026 and is back the same day, over 40 years (Kai: "add it back in"). */
 const householdRows = hh => (hh.by_home || []).filter(x => x.cost_cad != null);
 function householdTable(hh) {
   const by = householdRows(hh);
   if (!by.length) return "";
+  const month = by.some(x => x.monthly_cad != null);
   return `<table class="plain hh-split"><caption>What each household carries: its home's own floor${hh.basis === "drawn" ? " as the plans draw it" : ""}, and an equal share of the rest</caption>
-      <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th></tr></thead>
-      <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td></tr>`).join("")}</tbody></table>`;
+      <thead><tr><th scope="col">Home</th><th scope="col" class="num">Households</th><th scope="col" class="num">Floor carried</th><th scope="col" class="num">Its share</th>${month ? `<th scope="col" class="num">A month</th><th scope="col" class="num">30% of an income of</th>` : ""}</tr></thead>
+      <tbody>${by.map(x => `<tr><th scope="row">${h(x.label)}</th><td class="num">${h(x.count)}</td><td class="num">${h(fmtNum(x.carries_m2))} m²</td><td class="num"><b>${h(money(x.cost_cad))}</b></td>${month ? `<td class="num"><b>${h(money(x.monthly_cad))}</b></td><td class="num">${h(money(x.income_cad))} a year</td>` : ""}</tr>`).join("")}</tbody></table>
+    ${month ? `<p class="cont">${h(monthTerms(hh.terms))} Compounded half-yearly, as Canadian mortgages are.</p>` : ""}`;
 }
 
 export function answerMoney(run) {

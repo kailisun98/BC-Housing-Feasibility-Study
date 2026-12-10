@@ -87,7 +87,8 @@ class TheCostByHomeAndTheMonth(unittest.TestCase):
         for x in by:
             self.assertAlmostEqual(x["down_cad"], x["cost_cad"] * t["down_pct"] / 100, delta=1)
             self.assertAlmostEqual(x["monthly_cad"], cohousing.monthly_payment(x["cost_cad"] - x["down_cad"], t["rate_pct"], t["years"]), delta=1)
-            self.assertAlmostEqual(x["income_cad"], x["monthly_cad"] * 12 / 0.30, delta=12)
+            # the month is rounded to the dollar, which moves 12 months over 30% by up to $20
+            self.assertAlmostEqual(x["income_cad"], x["monthly_cad"] * 12 / 0.30, delta=20.5)
 
     def test_the_groups_own_terms_stand_over_the_placeholders(self):
         o = dict(self.o, finance={"land_cost_cad": 5100000, "household_down_payment_pct": 10, "household_rate_pct": 4.5,
@@ -96,26 +97,38 @@ class TheCostByHomeAndTheMonth(unittest.TestCase):
         self.assertEqual((t["down_pct"], t["rate_pct"], t["years"]), (10.0, 4.5, 30))
         self.assertTrue(t["down_own"] and t["rate_own"] and t["years_own"])
 
-    def test_the_memo_and_the_front_sheet_say_the_range_but_not_the_month(self):
-        # the month is worked out but not said (9 Dec 2026, Kai: "also hide the by month cost")
+    def test_the_memo_and_the_front_sheet_say_the_range_and_the_month(self):
+        # hidden on 9 Dec 2026 ("also hide the by month cost") and back the same day over 40 years ("add it back in")
         md = "\n".join(proforma.markdown(self.pf))
-        self.assertNotIn("a month", md)
+        self.assertIn("a month**", md)
+        self.assertIn("the banks' posted five-year rate", md)
+        self.assertIn("over 40 years", md)
         self.assertNotIn("shared equally", md)
         front = memo.front_sheet(self.led, self.pf, self.L)
         self.assertEqual(len(front["money"]["household_range"]), 2)
         words = memo.view_amount(front["money"])
-        self.assertIn("a household, each home its own floor", words)
-        self.assertNotIn("a month", words)
+        self.assertIn("a household, each home its own floor; about", words)
+        self.assertTrue(words.endswith("a month."), words)
 
-    def test_the_cohousing_card_keeps_the_month_but_does_not_show_it(self):
+    def test_the_month_is_over_40_years_and_says_what_it_rests_on(self):
+        self.assertEqual(cohousing.HOUSEHOLD_YEARS, 40)
         c = cohousing.read(self.led, self.L, self.pf)
         self.assertEqual(c["split_basis"], "drawn")
         self.assertTrue(all(x.get("monthly_cad") for x in c["homes"]))
-        self.assertFalse(any("month" in p for p in c["placeholders"]))
-        for f in ("cohousing.js", "memo/answers.js", "memo/front.js", "memo/coop-front.js"):
+        self.assertEqual(c["month"]["years"], 40)
+        said = next(p for p in c["placeholders"] if p.startswith("the month: "))
+        self.assertIn("the banks' posted five-year rate (a lender's own rate is usually lower)", said)
+        self.assertIn("40 years to repay (a household's own mortgage usually runs 25 to 30)", said)
+        # the group's own terms leave nothing to say
+        self.assertEqual(cohousing.month_placeholders({"down_own": True, "rate_own": True, "years_own": True, "rate_pct": 4.5}), [])
+        for f in ("cohousing.js", "memo/answers.js", "memo/coop-front.js"):
             js = (UI / f).read_text(encoding="utf-8")
-            self.assertNotIn("A month</th>", js, f)
-            self.assertNotRegex(js, r"perMonth\(|monthly_range \?", f)
+            self.assertIn("A month</th>", js, f)
+        self.assertIn("monthTerms(", (UI / "memo/coop-front.js").read_text(encoding="utf-8"))
+        self.assertIn("m.monthly_range ?", (UI / "memo/front.js").read_text(encoding="utf-8"))
+        sheet = (UI / "coop-sheet.js").read_text(encoding="utf-8")
+        self.assertIn("A household's month</h3>", sheet)
+        self.assertIn("Blank: 40, a placeholder", sheet)
 
     def test_the_cost_by_area_adds_up_and_names_each_shared_space(self):
         c = cohousing.read(self.led, self.L, self.pf)

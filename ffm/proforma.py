@@ -214,14 +214,16 @@ def mortgage_constant(rate_pct: float, years: int) -> float:
 
 def placed_units(layout: dict | None) -> dict[str, int] | None:
     """The homes the first plans place, by type (a home counted once, on its entry floor), or None without plans. A home
-    the plans draw in spare floor past the option's count (`extra`, 9 Dec 2026) is not one the option enters. Pure."""
+    the plans draw in spare floor past the option's count (`extra`, 9 Dec 2026) is not one the option enters. Every building
+    of a form is counted (`others`, 9 Dec 2026: a courtyard of 8 homes was priced on the front building's 5). Pure."""
     if not layout or not layout.get("floors"):
         return None
     out = {k: 0 for k in UNIT_KEYS}
-    for fl in layout["floors"]:
-        for z in fl.get("zones") or []:
-            if z.get("unit") in out and not z.get("extra"):
-                out[z["unit"]] += 1
+    for L in [layout] + [o for o in (layout.get("others") or []) if isinstance(o, dict)]:
+        for fl in L.get("floors") or []:
+            for z in fl.get("zones") or []:
+                if z.get("unit") in out and not z.get("extra"):
+                    out[z["unit"]] += 1
     return out
 
 
@@ -1085,11 +1087,19 @@ def markdown(pf: dict, short: bool = False) -> list[str]:
         hh = pf.get("household") or {}
         by = [x for x in hh.get("by_home") or [] if x.get("cost_cad") is not None]
         if by:
-            # each home's share only: the month it would take is still worked out (`monthly_cad`) but not printed (9 Dec 2026,
-            # Kai: "also hide the by month cost")
+            # each home's share and its month (the month hidden on 9 Dec 2026 and back the same day, over 40 years: Kai, "add
+            # it back in"); the words say the rate is the banks' posted one
+            t = hh.get("terms") or {}
             L.append("- Each household carries its home's own floor" + (" as the plans draw it" if hh.get("basis") == "drawn" else "")
                      + " and an equal share of the rest: " + "; ".join(
-                         f"{x['label']} ({x['count']}) {x['carries_m2']:g} m², **{_money(x['cost_cad'])}**" for x in by) + ".")
+                         f"{x['label']} ({x['count']}) {x['carries_m2']:g} m², **{_money(x['cost_cad'])}**"
+                         + (f", about **{_money(x['monthly_cad'])} a month**, 30% of an income of {_money(x['income_cad'])} a year" if x.get("monthly_cad") is not None else "")
+                         for x in by) + ".")
+            if any(x.get("monthly_cad") is not None for x in by):
+                posted = "" if t.get("rate_own") else ", the banks' posted five-year rate (a lender usually offers less),"
+                L.append(f"- A month is the share less a {t.get('down_pct', 0):g}% down payment, repaid at {t.get('rate_pct')}%{posted} over {t.get('years')} years"
+                         f"{'' if t.get('down_own') and t.get('years_own') else ' (placeholders where the group has not said)'}. "
+                         "Property tax, insurance and the building's running costs are not in it.")
         elif hh.get("per_household") is not None:
             L.append(f"- Per household **{_money(hh['per_household'])}**, over {hh['households']} households.")
         s = pf.get("sale") or {}

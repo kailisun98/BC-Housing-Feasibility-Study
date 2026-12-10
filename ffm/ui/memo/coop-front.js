@@ -11,7 +11,8 @@
    separate sheet. add the area schedule showing the shared spaces and include the shared areas' breakdown in cost of
    construction also the "ask someone" tags feel redundant"). The build against the zoning, the routes and every open item
    in full stay under it in the memo, folded (memo.js). Every figure is the run's; the sentences only choose the words.
-   No household's month: the engine still works it out, but it is not shown (9 Dec 2026, "also hide the by month cost"). */
+   Each household's month: hidden on 9 Dec 2026 ("also hide the by month cost") and back the same day over 40 years ("add it
+   back in"), the rate said to be the banks' posted one (cohousing.js monthTerms). */
 
 import { cap, floorOf, fmtNum, h, marked, pill, PLAIN_STATUS_WORD, toast } from "../core/util.js";
 import { state } from "../core/state.js";
@@ -24,6 +25,7 @@ import { downloadPackage } from "../handoff.js";
 import { loadPaper } from "../core/lazy.js";
 import { axonOf } from "../figures/lane-plans.js";
 import { boardPlans } from "../homes-board.js";
+import { monthTerms } from "../cohousing.js";
 
 const DONE_KEY = "ffm.coop.done";
 const NOT_AN_APPROVAL = "A first read by an independent student tool, not the City's and not advice. It reads the written rules as of the date shown; only the City approves a building, and an architect draws it.";
@@ -33,6 +35,7 @@ const range = (a, b, f) => (Math.round(a) === Math.round(b) ? f(a) : `${f(a)} to
 const m2 = x => `${fmtNum(Math.round(x * 10) / 10)} m²`;
 const dollars = x => `$${Math.round(x).toLocaleString("en-CA")}`;
 const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "");
+const perMonth = x => `$${fmtNum(Math.round(x / 10) * 10)}`;     // a month to the ten dollars, as the cohousing card
 /* An item's status, said only where it says more than that the item is open (9 Dec 2026, Kai: the "ask someone" tags
    feel redundant: every item on the checklist is one to settle, so "uncertain", "Ask someone" in plain words, is not
    printed; "Needs an approval" and "Not as drawn" are). */
@@ -91,12 +94,15 @@ function factsOf(run) {
   };
 }
 
-/* The money in one sentence: the building, the shared spaces' part of it, each household's share by the floor it carries. */
+/* The money in one sentence: the building, the shared spaces' part of it, each household's share by the floor it carries,
+   and its month. */
 function moneyLine(run) {
   const c = run.cohousing || {}, cost = c.cost;
   if (!cost) return "The cost is not worked out for this run.";
   const costs = (c.homes || []).map(x => x.cost_cad).filter(x => x != null);
-  const share = costs.length ? `Each household's share, by the floor it carries: ${range(Math.min(...costs), Math.max(...costs), cad)}.` : `${cad(cost.per_household_cad)} a household if split evenly.`;
+  const months = (c.homes || []).map(x => x.monthly_cad).filter(x => x != null), t = c.month || {};
+  const month = months.length ? `, about ${range(Math.min(...months), Math.max(...months), perMonth)} a month over ${t.years} years at ${t.rate_pct}%` : "";
+  const share = costs.length ? `Each household's share, by the floor it carries: ${range(Math.min(...costs), Math.max(...costs), cad)}${month}.` : `${cad(cost.per_household_cad)} a household if split evenly.`;
   return `About ${cad(cost.total_cad)} for the building${cost.land_cad ? " and the land" : ", not counting the land"}${cost.shared_cad ? `; ${cad(cost.shared_cad)} of it is the shared spaces` : ""}. ${share} Property tax, insurance and upkeep are not in it.`;
 }
 
@@ -171,10 +177,11 @@ function householdTable(run, A) {
   const c = run.cohousing || {}, homes = (c.homes || []).filter(x => x.count);
   if (!homes.length) return "";
   const nos = key => A.homes.filter(x => x.block === key).map(x => x.no);
+  const month = homes.some(x => x.monthly_cad != null);
   return `<table class="sched homes"><caption>What each household carries: its home's own floor and an equal share of the rest</caption>
-    <thead><tr><th scope="col">Home</th><th scope="col">On the plans</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th></tr></thead>
-    <tbody>${homes.map(x => { const n = nos(x.key); return `<tr><th scope="row">${h(x.label)} <span class="muted">× ${h(x.count)}</span></th><td>${n.length ? `${n.length === 1 ? "Home" : "Homes"} ${h(n.join(", "))}` : ""}</td><td class="num">${x.home_m2 != null ? m2(x.home_m2) : ""}</td><td class="num">${x.carries_m2 != null ? m2(x.carries_m2) : ""}</td><td class="num">${x.cost_cad != null ? `<b>${dollars(x.cost_cad)}</b>` : ""}</td></tr>`; }).join("")}</tbody></table>
-  <p class="note">"It carries" is the home's own floor and an equal share of the shared spaces, the halls and the stairs; the cost is spread the same way, so the shares add up to the building's cost.</p>`;
+    <thead><tr><th scope="col">Home</th><th scope="col">On the plans</th><th scope="col" class="num">The home</th><th scope="col" class="num">It carries</th><th scope="col" class="num">Its share of the cost</th>${month ? `<th scope="col" class="num">A month</th>` : ""}</tr></thead>
+    <tbody>${homes.map(x => { const n = nos(x.key); return `<tr><th scope="row">${h(x.label)} <span class="muted">× ${h(x.count)}</span></th><td>${n.length ? `${n.length === 1 ? "Home" : "Homes"} ${h(n.join(", "))}` : ""}</td><td class="num">${x.home_m2 != null ? m2(x.home_m2) : ""}</td><td class="num">${x.carries_m2 != null ? m2(x.carries_m2) : ""}</td><td class="num">${x.cost_cad != null ? `<b>${dollars(x.cost_cad)}</b>` : ""}</td>${month ? `<td class="num">${x.monthly_cad != null ? `<b>${perMonth(x.monthly_cad)}</b>` : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table>
+  <p class="note">"It carries" is the home's own floor and an equal share of the shared spaces, the halls and the stairs; the cost is spread the same way, so the shares add up to the building's cost.${month ? ` ${h(monthTerms(c.month))}` : ""}</p>`;
 }
 
 // ---- on screen

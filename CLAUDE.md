@@ -1786,7 +1786,8 @@ subtitle and the case's own name are Kai's to decide and are unchanged. Built th
   the top of every published page's head: the page stays hidden behind a form until the hash matches, and the browser
   keeps the match (`localStorage` `first-read.gate`). The local server is not gated. It keeps casual visitors out and
   nothing more: the files are still served and the repository is public. To open the site again: `gate --off`, then
-  publish.
+  publish. **Opened on 12 Dec 2026** (Kai, for the final submission due 13 Dec, whose tool link must open for anyone):
+  `site-gate.json` is removed, so First Read and BCHFT are published with no gate. Do not close it again unasked.
 - **The home page redesigned (30 Nov, `/impeccable`; Kai chose a hero drawn from the tool's data, real captures of the
   tool, the doors right under the hero, and a warm, plain voice to "you").** This replaces the "Who are you?" home of
   the bullet above; the doors and the subtitle stand.

@@ -1,5 +1,0 @@
-{
-  "salt": "f5ce05928926b017",
-  "sha256": "3c1c18bec84bd2847a218b208b5dfb722d0cea0f3307e5a11585dfa0156ca2ce",
-  "note": "The published site asks for a passcode. A convenience lock for a test, not a protection: the repository is public."
-}

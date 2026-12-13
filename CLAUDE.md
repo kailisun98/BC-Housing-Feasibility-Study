@@ -4428,7 +4428,7 @@ in this repository and kailisun.com (a Wix site) links to it.
 - **Addresses.** The homeowner and cohousing recordings show two house lots' addresses that were not in the
   repository before. Kai was asked and chose to publish all four recordings as presented (13 Dec 2026). This does not
   change the rule for other private lots: they are still described, never addressed.
-- **Figures.** The page says 197 rules (the rule ids on 13 Dec 2026; the deck and how.html say 196) and "1,500 and
+- **Figures.** The page says 197 rules (the rule ids on 13 Dec 2026; the deck says 196) and "1,500 and
   more" tests (1,542 then). `tests/test_presentation_page.py` keeps the page's rule count equal to the rule list, and
   checks that every file it names exists and is served, every recording has a poster and ordered captions, every jump
   lands, and the static build carries the page and its media.
@@ -4441,10 +4441,16 @@ in this repository and kailisun.com (a Wix site) links to it.
   evidence table (`.proof`, the readings as `.rd`) and, beside it, the rezoning miss traced in three figures
   (`ol.trace`), each a committed ledger's: `first-run` fails `cov.family_units` at 24.5% against 35%, and
   `as-proposed` passes `cov.dtes.family_units` at 29.0% against 25%. Its button opens the two runs side by side. The
-  home page states no second rule count (it still says 196). The styles are in site.css.
+  home page states no second rule count. The styles are in site.css.
   `tests/test_home_recording.py` keeps the two tables' rows equal, the figures equal to the ledgers, and the recording
   waiting for play. Smooth scrolling does not run in the Claude app's browser pane, so a jump to `#watch` is checked
   there with `scroll-behavior: auto`.
+- **The site's rule counts brought up to 197** (13 Dec 2026, Kai's yes). home.html and how.html had said 196 since the
+  evening of 9 Dec, when `cov.r1_1.laneway_house` made layer A 162 (B 2, C 7, D 4, E 14, F 8 as before). Both now
+  say 197 and how.html's layer A says 162; its six not yet checked are the same six. `tests/test_site_rule_counts.py`
+  keeps every count a site page states equal to `server.list_rules`, how.html's count per layer and its "six"
+  included, so a new rule fails a test until the pages say it. "Counts on 9 Dec 2026" above is the count before
+  that rule.
 
 ## Rules from the assignment brief (binding)
 

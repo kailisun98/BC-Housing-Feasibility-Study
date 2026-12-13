@@ -867,6 +867,14 @@ svg.links path.head { stroke: var(--fg-2); }
   .addr-note a { display: inline-flex; }
 }
 .hh-credit { font-size: 12px; line-height: 1.5; color: var(--fg-3); max-width: 62ch; }
+/* the hero's second way in (13 Dec 2026): the recording further down the page. Quieter than the form's button, so the
+   address stays the one thing asked */
+.hh-watch { margin-top: -8px; }
+.hh-watch .text-link { gap: 10px; font-size: 14.5px; }
+.hh-watch .hw-i { flex: none; width: 22px; height: 22px; }
+.hh-watch .hw-i circle { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.hh-watch .hw-i path { fill: currentColor; }
+.hh-watch .hw-t { margin-left: 2px; color: var(--fg-3); font-weight: 400; }
 
 /* the address, as the tool asks it: a field, who you are, one button */
 .addr { padding: 14px; border: 1px solid var(--line-2); border-radius: 14px; background: color-mix(in srgb, var(--bg-2) 96%, transparent); }
@@ -1042,6 +1050,29 @@ svg.links path.head { stroke: var(--fg-2); }
 .shot.fit .shot-frame img { width: var(--w, auto); max-width: 100%; }
 .shot figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); max-width: 60ch; }
 .shot figcaption b { color: var(--fg); font-weight: 600; }
+/* a recording of the tool (13 Dec 2026, the home page's "Watch it run"): the presentation's player in a capture's frame */
+.clip { margin: 0; }
+.clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; border: 1px solid var(--line-2); background: #0b0d11; box-shadow: 0 10px 24px rgba(0, 0, 0, .38); }
+.clip figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.5; color: var(--fg-2); max-width: 76ch; }
+.clip figcaption b { color: var(--fg); font-weight: 600; margin-right: 4px; }
+/* the check against the City's report (13 Dec 2026): the table, and beside it the miss traced through its rule. A
+   reading's own word takes its status's ink and no wash (the Marked Word Rule: the word says it, the colour repeats it) */
+.proof { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: start; }
+.proof-cap { margin-bottom: 12px; }
+.proof .st-table { margin-top: 0; max-width: none; }
+.proof .st-table td:first-child { width: 130px; color: var(--fg); font-weight: 500; }
+.proof .st-table td:last-child { white-space: nowrap; font-weight: 500; }
+.rd.match { color: var(--st-pass-text); }
+.rd.explained { color: var(--st-conditional-text); }
+.rd.miss { color: var(--st-fail-text); }
+.proof-line { margin-top: 16px; font-size: 14.5px; line-height: 1.5; color: var(--fg-2); }
+.proof-line b { color: var(--fg); font-weight: 600; margin-right: 4px; }
+.trace { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-2); }
+.trace li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 15px 0 16px; border-bottom: 1px solid var(--line); }
+.trace-v { font-size: clamp(28px, 2.5vw, 36px); line-height: 1; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.trace-l { font-size: 13.5px; line-height: 1.5; color: var(--fg-2); }
+.trace-l b { display: block; margin-bottom: 2px; font-size: 14.5px; font-weight: 500; color: var(--fg); }
+@media (max-width: 1000px) { .proof { grid-template-columns: 1fr; } }
 /* 04 what you leave with: four figures in two rows, the site plan beside one floor of the plans, then the stacking
    beside the homeowner's column. A row's two columns are in the proportion of its two figures' shapes (width over
    height: 575/442 and 402/297; 688/602 and 452/602), so the two stand exactly the same height and no figure is left

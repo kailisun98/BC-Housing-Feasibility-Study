@@ -73,6 +73,9 @@
         <p class="addr-note">Vancouver only, for now. No account: the rules run on your own computer, and only the address leaves it. You can change who you are in the tool.</p>
         <p class="addr-note">A student tool from UBC's School of Architecture and Landscape Architecture, free to use. It reads the written rules; only the City approves a building.</p>
       </form>
+      <!-- the hero's second way in (13 Dec 2026): the recording further down the page, for a visitor who would sooner
+           watch than type an address -->
+      <p class="hh-watch"><a class="text-link" href="#watch"><svg class="hw-i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.25"/><path d="M8 6.3v7.4l6-3.7z"/></svg>Watch it run on 375 Glen Drive <span class="hw-t">2 min</span></a></p>
     </div>
   </div>
   <div class="hh-foot wrap">
@@ -170,6 +173,73 @@
         <a class="btn btn-ghost" href="app.html?run=375-glen-drive/as-proposed">Open this memo in the tool <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
         <a class="text-link" href="who-supportive-housing.html">How an architect works on it <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ the same lot, recorded (13 Dec 2026, Kai: the presentation
+     stays a page of its own and the home page borrows its recording and its evidence). media/case-bc-housing.* is the
+     presentation's fourth case: the BC Housing check (bchft/) on 375 Glen Drive with the rules as of 27 Nov 2026, so
+     its screens and figures are that tool's on that day, and the caption says so. preload="none": none of its 20 MB
+     is fetched until a visitor presses play -->
+<section class="sec" id="watch" aria-labelledby="watch-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2 id="watch-h">Watch it run.</h2>
+      <p class="sub">Two minutes on the same lot: the address, the rules, the memo, the architect's plans, and the memo the board reads.</p>
+    </div>
+    <figure class="clip reveal">
+      <video controls preload="none" playsinline width="1536" height="864" poster="media/case-bc-housing.jpg">
+        <source src="media/case-bc-housing.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="English" src="media/case-bc-housing.vtt">
+        <a href="media/case-bc-housing.mp4">Download the recording (MP4)</a>
+      </video>
+      <figcaption><b>375 Glen Drive, from the address to the board.</b> 1:58, with voice-over and captions. Recorded in <a class="inline" href="bchft/">the BC Housing check</a>, the funding tool that runs on the same engine, with the rules as of 27 Nov 2026: its screens and figures are that tool's on that day.</figcaption>
+    </figure>
+    <div class="sec-foot reveal">
+      <a class="text-link" href="presentation.html">Three more cases, recorded <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------------ the check (13 Dec 2026): the presentation's evidence table
+     (its #evidence; tests/test_home_recording.py keeps the two tables' rows equal) and, beside it, the rezoning miss
+     traced through the one rule, each figure a committed ledger's: outputs/375-glen-drive/first-run (the rules as at
+     f3db4f1) fails cov.family_units, 40 of 163 homes (24.5%) against 35%; as-proposed passes cov.dtes.family_units,
+     40 of 138 (29.0%) against the 25% the referral report quotes, the 25 supportive homes left out of the count -->
+<section class="sec slab" id="checked" aria-labelledby="checked-h">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2 id="checked-h">Checked against the City's own report.</h2>
+      <p class="sub">The first run on 375 Glen Drive, set beside the City's report. It was wrong about the rezoning, and because every answer shows its rule, the miss could be traced to one.</p>
+    </div>
+    <div class="proof">
+      <div class="reveal">
+        <p class="eyebrow proof-cap" id="proof-cap">375 Glen Drive · the City's report against the first run</p>
+        <table class="st-table" aria-labelledby="proof-cap">
+          <thead><tr><th scope="col">Item</th><th scope="col">The report</th><th scope="col">First Read</th><th scope="col">Reading</th></tr></thead>
+          <tbody>
+            <tr><td>Zoning</td><td data-k="The report">CD-1 (819)</td><td data-k="First Read">CD-1 (819), from the address</td><td data-k="Reading"><span class="rd match">Match</span></td></tr>
+            <tr><td>Family homes</td><td data-k="The report">40 of 163</td><td data-k="First Read">40 of 163</td><td data-k="Reading"><span class="rd match">Match</span></td></tr>
+            <tr><td>Lot area</td><td data-k="The report">2,134 m², before a rail dedication</td><td data-k="First Read">1,942 m², today's parcel</td><td data-k="Reading"><span class="rd explained">Explained</span></td></tr>
+            <tr><td>Rezoning</td><td data-k="The report">Approved: the area plan asks 25%</td><td data-k="First Read">No: the city-wide rule asks 35%</td><td data-k="Reading"><span class="rd miss">Miss</span></td></tr>
+            <tr><td>Funders</td><td data-k="The report">Still seeking funds</td><td data-k="First Read">No: not the fund's rent mix</td><td data-k="Reading"><span class="rd miss">Miss</span></td></tr>
+          </tbody>
+        </table>
+        <p class="proof-line"><b>Facts right, verdict wrong.</b> Each miss traced to a named rule; two are now in the rules.</p>
+      </div>
+      <div class="reveal">
+        <p class="eyebrow proof-cap" id="trace-cap">The rezoning miss, traced</p>
+        <ol class="trace" aria-labelledby="trace-cap">
+          <li><span class="trace-v">24.5%</span><p class="trace-l"><b><span class="rd miss">The first run: no.</span></b> 40 of 163 homes have two bedrooms or more, against the city-wide rule's 35%.</p></li>
+          <li><span class="trace-v">25%</span><p class="trace-l"><b>The rule it lacked.</b> Here the Downtown Eastside Plan asks 25%, not 35%. Added to the rules, cited to the City's report.</p></li>
+          <li><span class="trace-v">29.0%</span><p class="trace-l"><b><span class="rd match">Today's run: passes.</span></b> 40 of 138 homes: the plan leaves the 25 supportive homes out of the count.</p></li>
+        </ol>
+      </div>
+    </div>
+    <div class="sec-foot reveal">
+      <a class="btn btn-ghost" href="app.html?run=375-glen-drive/as-proposed&amp;compare=375-glen-drive/first-run">Open the two runs side by side <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
+      <a class="text-link" href="presentation.html#evidence">The whole test, in the final presentation <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
     </div>
   </div>
 </section>

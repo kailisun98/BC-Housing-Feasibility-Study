@@ -4432,6 +4432,19 @@ in this repository and kailisun.com (a Wix site) links to it.
   more" tests (1,542 then). `tests/test_presentation_page.py` keeps the page's rule count equal to the rule list, and
   checks that every file it names exists and is served, every recording has a poster and ordered captions, every jump
   lands, and the static build carries the page and its media.
+- **The home page borrows three things from it** (13 Dec 2026, the same evening: Kai asked whether the presentation
+  should replace the home page, and chose to keep the home page and add these). (1) Under the hero's form, "Watch it
+  run on 375 Glen Drive" (`.hh-watch`) jumps to `#watch`. (2) `#watch`, after `#found`: the fourth recording
+  (`media/case-bc-housing.*`) in a `figure.clip`, with `preload="none"` so a visitor who came to type an address
+  fetches only the poster. Its caption says it was recorded in the BC Housing check with the rules as of 27 Nov 2026,
+  because that tool's screens and figures are not the ones the address box opens. (3) `#checked`: the presentation's
+  evidence table (`.proof`, the readings as `.rd`) and, beside it, the rezoning miss traced in three figures
+  (`ol.trace`), each a committed ledger's: `first-run` fails `cov.family_units` at 24.5% against 35%, and
+  `as-proposed` passes `cov.dtes.family_units` at 29.0% against 25%. Its button opens the two runs side by side. The
+  home page states no second rule count (it still says 196). The styles are in site.css.
+  `tests/test_home_recording.py` keeps the two tables' rows equal, the figures equal to the ledgers, and the recording
+  waiting for play. Smooth scrolling does not run in the Claude app's browser pane, so a jump to `#watch` is checked
+  there with `scroll-behavior: auto`.
 
 ## Rules from the assignment brief (binding)
 

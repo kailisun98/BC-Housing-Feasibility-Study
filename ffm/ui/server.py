@@ -97,8 +97,12 @@ SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
 # the folder is not served.
 MODULE_DIRS = ("core", "memo", "figures", "editors")
 STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-                ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png"}
-STATIC_PATH = re.compile(r"^(?:(?:brand|%s)/)?[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html|js|css|svg|jpg|png)$" % "|".join(MODULE_DIRS))
+                ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png",
+                ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8"}
+# media/ holds the presentation page's recordings, their posters and captions (13 Dec 2026): the only place a
+# recording or a caption file is served from
+STATIC_PATH = re.compile(r"^(?:(?:(?:brand|%s)/)?[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html|js|css|svg|jpg|png)"
+                         r"|media/[A-Za-z0-9][A-Za-z0-9_-]*\.(?:mp4|vtt|jpg|png))$" % "|".join(MODULE_DIRS))
 # text worth compressing (the modules are about 430 KB together, a ledger up to 250 KB; gzip takes them to about a fifth)
 GZIP_TYPES = ("text/", "application/json", "image/svg+xml")
 _GZIP_CACHE: dict[str, bytes] = {}   # a static file's compressed bytes, by its ETag
@@ -116,7 +120,10 @@ then open <a href="http://127.0.0.1:{BCHFT_PORT}/__REST__">http://127.0.0.1:{BCH
 SITE_PAGES = ("home.html", "how.html", "who.html", "case.html", "brand.html",
               # the Who page's six situations (1 Dec 2026), one page each
               "who-church-lot.html", "who-house.html", "who-households.html", "who-two-lots.html",
-              "who-supportive-housing.html", "who-block.html")
+              "who-supportive-housing.html", "who-block.html",
+              # the final review's deck as a page (13 Dec 2026, the course's final submission): its recordings,
+              # posters and captions are in media/, which pages.py copies whole
+              "presentation.html")
 # copied by the static build as they are; the tool's modules are found from main.js by ffm/pages.py
 SITE_FILES = ("app.css", "brand.css", "site.css", "site.js", "home-hero.js",
               # 998 E 19th Ave's captures (30 Nov 2026, headless Edge at 1440 px from the committed R1), now on the

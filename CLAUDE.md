@@ -4399,6 +4399,40 @@ Kai: "yes fix the section and 3d", after the homes board had coloured each home.
 - Not done: the 3D view's words and the section's labels are small at the default zoom (about 7 to 12 px); a turned
   plate's 3D blocks are drawn but not checked on a turned courtyard; the group's PDF has no 3D or section.
 
+## The final presentation as a page (13 Dec 2026, the course's final submission)
+
+The brief for the final submission (due by the end of Sun 13 Dec 2026, by email): a link that opens the tool, the
+repository's link, and the final presentation as a web page in a public repository, with a narrative so it reads
+without a presenter (title, short description, demo video, tool link, diagrams and images). Kai chose: the page lives
+in this repository and kailisun.com (a Wix site) links to it.
+- **The page** is `ffm/ui/presentation.html`, in `SITE_PAGES`, published at `…/presentation.html`; home.html's footer
+  links to it ("The final presentation"). It is the final review's deck of 10 Dec 2026 (fifteen slides,
+  `02 A2\05 final presentation\First Read - final review.pptx`) in its order: who it is for, the logic, the four cases
+  (homeowner, cohousing group, architect to city planner, non-profit), the evidence on 375 Glen Drive, the limits, the
+  close. The words are the slides' and the speaker notes', cut short. The diagrams are the site's own, as live HTML and
+  SVG: the four situation drawings (`<!-- thumb:…:start -->` in who-house, who-households, who-block and
+  who-supportive-housing), each situation's flow (`figure.pipe-sit`, without its caption), and how.html's twelve steps.
+  Its own styles (`.pp-*`) are a `<style>` block in the page, so site.css was not touched. It was written by a scratch
+  script that pasted those pieces in; the page is the record, so a change to a situation's flow does not reach it.
+- **`ffm/ui/media/`** holds what the page plays: four recordings (`case-homeowner`, `case-cohousing`,
+  `case-architect-planner`, `case-bc-housing`, each `.mp4` with a `.jpg` poster and a `.vtt` captions file) and the
+  homeowner's three summary pages as JPEGs. The first three recordings are the deck's own files, unchanged; the fourth
+  (the 375 Glen Drive demo) was re-encoded from 47 MB to 20 MB with CapCut's ffmpeg (`h264_nvenc`; that ffmpeg has no
+  libx264). About 56 MB in all. The captions are the voice-over scripts at their times
+  (`02 A2\03 presentation\First Read - final review - voiceover script.md` and the 375 Glen Drive demo's): the voiced
+  captures run 1.2 s and 0.5 s behind the scripts' times, the architect-to-planner one has no sound so its captions
+  are on by default, and the fourth's cues sit at the top because it has captions burnt in at the foot.
+- **Serving and building.** `server.STATIC_PATH` serves `media/*.mp4|vtt|jpg|png` (and a recording or a captions file
+  from nowhere else); `STATIC_TYPES` has both types. The local server sends no byte ranges, so a recording plays but
+  does not seek there; GitHub Pages does both. `pages.build` copies `media/` whole.
+- **Addresses.** The homeowner and cohousing recordings show two house lots' addresses that were not in the
+  repository before. Kai was asked and chose to publish all four recordings as presented (13 Dec 2026). This does not
+  change the rule for other private lots: they are still described, never addressed.
+- **Figures.** The page says 197 rules (the rule ids on 13 Dec 2026; the deck and how.html say 196) and "1,500 and
+  more" tests (1,542 then). `tests/test_presentation_page.py` keeps the page's rule count equal to the rule list, and
+  checks that every file it names exists and is served, every recording has a poster and ordered captions, every jump
+  lands, and the static build carries the page and its media.
+
 ## Rules from the assignment brief (binding)
 
 - Ask permission before using anyone's documents or data.

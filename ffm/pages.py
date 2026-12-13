@@ -213,6 +213,10 @@ def build(out: Path, pyodide_url: str = PYODIDE_URL) -> dict:
         n += 1
     shutil.copytree(ui.STATIC_DIR / "brand", out / "brand")
     n += len(list((out / "brand").iterdir()))
+    # the presentation page's recordings, posters and captions (13 Dec 2026), as they are
+    if (ui.STATIC_DIR / "media").is_dir():
+        shutil.copytree(ui.STATIC_DIR / "media", out / "media")
+        n += len(list((out / "media").iterdir()))
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
     # inputs
